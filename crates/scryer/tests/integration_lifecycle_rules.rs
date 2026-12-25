@@ -11,8 +11,8 @@
 
 mod common;
 
-use async_graphql::Variables;
 use common::TestContext;
+use graphql_turbo::Variables;
 use scryer_application::{TitleRepository, UserRepository};
 use scryer_domain::{Id, MediaFacet, Title, User, UserAuthorization};
 use serde_json::{Value, json};
@@ -35,7 +35,7 @@ async fn gql(ctx: &TestContext, query: &str, variables: Value) -> Value {
 
 /// Execute against the schema directly so the test can choose the actor.
 async fn gql_as(ctx: &TestContext, query: &str, variables: Value, actor: &User) -> Value {
-    let request = async_graphql::Request::new(query)
+    let request = graphql_turbo::Request::new(query)
         .variables(Variables::from_json(variables))
         .data(actor.clone());
     let response = ctx.schema.execute(request).await;

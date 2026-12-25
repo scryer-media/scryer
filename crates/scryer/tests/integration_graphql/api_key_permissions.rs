@@ -481,7 +481,7 @@ async fn key_management_exec(ctx: &TestContext, actor: &User, query: &str) -> Va
     let response = ctx
         .schema
         .execute(
-            async_graphql::Request::new(query)
+            graphql_turbo::Request::new(query)
                 .data(actor.clone())
                 .data(scryer_interface::context::ApiKeyManagementSession)
                 .data(scryer_interface::context::MfaVerification {

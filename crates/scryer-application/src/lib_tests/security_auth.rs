@@ -663,9 +663,8 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
 
 #[test]
 fn session_signing_salt_follows_explicit_secret_or_master_key() {
-    use base64::Engine as _;
-    let master_key = base64::engine::general_purpose::STANDARD.encode([7u8; 32]);
-    let other_master_key = base64::engine::general_purpose::STANDARD.encode([8u8; 32]);
+    let master_key = base64_simd::STANDARD.encode_to_string([7u8; 32]);
+    let other_master_key = base64_simd::STANDARD.encode_to_string([8u8; 32]);
 
     assert_eq!(
         JwtAuthConfig::select_session_signing_salt(Some("explicit-secret"), &master_key).unwrap(),
@@ -688,7 +687,7 @@ fn session_signing_salt_follows_explicit_secret_or_master_key() {
     assert!(JwtAuthConfig::derive_session_signing_salt("not base64!").is_err());
     assert!(
         JwtAuthConfig::derive_session_signing_salt(
-            &base64::engine::general_purpose::STANDARD.encode([7u8; 16])
+            &base64_simd::STANDARD.encode_to_string([7u8; 16])
         )
         .is_err()
     );
@@ -1181,8 +1180,8 @@ async fn release_candidate_token_resolves_password_without_exposing_it() {
         .expect("candidate token should issue");
     let payload = token.split('.').nth(1).expect("jwt payload segment");
     let payload_json = String::from_utf8(
-        base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(payload)
+        base64_simd::URL_SAFE_NO_PAD
+            .decode_to_vec(payload)
             .expect("jwt payload should decode"),
     )
     .expect("jwt payload should be utf-8");

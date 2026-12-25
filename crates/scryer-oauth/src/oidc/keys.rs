@@ -1,7 +1,6 @@
 //! Signing algorithms and the provider's key set (JWKS).
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use jsonwebtoken::DecodingKey;
 use scryer_codec::json::lenient::{Array, OptionalObject, StringOrNumber, Text};
 use scryer_codec::lenient_object;
@@ -230,7 +229,7 @@ fn parse_key(jwk: JwkWire) -> Option<VerificationKey> {
     let (kind, key) = match jwk.kty.as_deref()? {
         "RSA" => {
             let n = jwk.n.as_deref()?;
-            let modulus = URL_SAFE_NO_PAD.decode(n).ok()?;
+            let modulus = URL_SAFE_NO_PAD.decode_to_vec(n).ok()?;
             let significant = modulus.iter().skip_while(|byte| **byte == 0).count();
             if significant * 8 < MIN_RSA_MODULUS_BITS {
                 return None;
@@ -247,8 +246,8 @@ fn parse_key(jwk: JwkWire) -> Option<VerificationKey> {
                 _ => return None,
             };
             let (x, y) = (jwk.x.as_deref()?, jwk.y.as_deref()?);
-            if URL_SAFE_NO_PAD.decode(x).ok()?.len() != len
-                || URL_SAFE_NO_PAD.decode(y).ok()?.len() != len
+            if URL_SAFE_NO_PAD.decode_to_vec(x).ok()?.len() != len
+                || URL_SAFE_NO_PAD.decode_to_vec(y).ok()?.len() != len
             {
                 return None;
             }
@@ -259,7 +258,7 @@ fn parse_key(jwk: JwkWire) -> Option<VerificationKey> {
                 return None;
             }
             let x = jwk.x.as_deref()?;
-            if URL_SAFE_NO_PAD.decode(x).ok()?.len() != 32 {
+            if URL_SAFE_NO_PAD.decode_to_vec(x).ok()?.len() != 32 {
                 return None;
             }
             (KeyKind::Ed25519, DecodingKey::from_ed_components(x).ok()?)
@@ -285,8 +284,8 @@ mod tests {
     fn ec_key(kid: &str) -> serde_json::Value {
         serde_json::json!({
             "kty": "EC", "crv": "P-256", "kid": kid, "use": "sig",
-            "x": URL_SAFE_NO_PAD.encode([1_u8; 32]),
-            "y": URL_SAFE_NO_PAD.encode([2_u8; 32]),
+            "x": URL_SAFE_NO_PAD.encode_to_string([1_u8; 32]),
+            "y": URL_SAFE_NO_PAD.encode_to_string([2_u8; 32]),
         })
     }
 
@@ -299,7 +298,7 @@ mod tests {
         let oct = serde_json::json!({"kty": "oct", "k": "c2VjcmV0", "kid": "oct"});
         let small_rsa = serde_json::json!({
             "kty": "RSA", "kid": "small",
-            "n": URL_SAFE_NO_PAD.encode([0xff_u8; 128]), "e": "AQAB"
+            "n": URL_SAFE_NO_PAD.encode_to_string([0xff_u8; 128]), "e": "AQAB"
         });
         let mut mismatched = ec_key("mismatch");
         mismatched["alg"] = "RS256".into();

@@ -4692,11 +4692,10 @@ impl JwtAuthConfig {
     /// key (standard base64, 32 bytes) with HKDF-SHA256.
     pub fn derive_session_signing_salt(master_key_base64: &str) -> Result<String, String> {
         use aws_lc_rs::hkdf;
-        use base64::Engine as _;
 
-        let master_key = base64::engine::general_purpose::STANDARD
-            .decode(master_key_base64.trim())
-            .map_err(|error| format!("encryption master key is not valid base64: {error}"))?;
+        let master_key = base64_simd::STANDARD
+            .decode_to_vec(master_key_base64.trim())
+            .map_err(|_| "encryption master key is not valid base64".to_string())?;
         if master_key.len() != 32 {
             return Err(format!(
                 "encryption master key must be exactly 32 bytes, got {}",
@@ -4709,7 +4708,7 @@ impl JwtAuthConfig {
             .expand(&[Self::SESSION_SIGNING_SALT_INFO], hkdf::HKDF_SHA256)
             .and_then(|okm| okm.fill(&mut output))
             .map_err(|_| "session signing salt derivation failed".to_string())?;
-        Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(output))
+        Ok(base64_simd::URL_SAFE_NO_PAD.encode_to_string(output))
     }
 }
 

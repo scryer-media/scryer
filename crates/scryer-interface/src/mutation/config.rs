@@ -1,19 +1,7 @@
-use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
+use crate::resolve::*;
 use chrono::{DateTime, Utc};
-use scryer_application::{
-    AppError, DownloadClientConfigUpdate, IndexerConfigUpdate, NewProxyConfig, NewSeedingProfile,
-    ProxyConfigUpdate, SeedingProfileUpdate, SubtitleProviderConfigUpdate,
-};
-use scryer_domain::{AppPermission, NewDownloadClientConfig, NewIndexerConfig, ProxyProviderType};
+use graphql_turbo::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 
-use crate::context::{actor_from_ctx, app_from_ctx, require_config_app_permission, to_gql_error};
-use crate::mappers::{
-    from_download_client_config_with_fields, from_indexer_config_sync_result,
-    from_indexer_config_with_fields, from_proxy_config, from_proxy_test_result,
-    from_rss_sync_report, from_seeding_profile, from_subtitle_provider_config,
-    post_import_tracking_from_value, provider_config_values_to_json,
-    season_pack_seed_mode_from_value, seed_goal_met_action_from_value,
-};
 use crate::types::*;
 
 fn should_seed_download_client_routing(client_type: &str) -> bool {
@@ -58,56 +46,6 @@ fn optional_scalar_input<T>(value: MaybeUndefined<T>) -> Option<Option<T>> {
     }
 }
 
-/// Narrow a GraphQL `Int` onto the `u16` a WireGuard link setting is.
-///
-/// GraphQL has no unsigned type, so a negative or oversized MTU or keepalive
-/// arrives as a perfectly valid `Int` and has to be refused here. The range
-/// itself belongs to the workflow; this only rejects what cannot be a link
-/// setting at all.
-fn proxy_link_setting(value: Option<i32>, field: &str) -> GqlResult<Option<u16>> {
-    value
-        .map(|value| {
-            u16::try_from(value).map_err(|_| {
-                to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_CONFIG_VALUE_OUT_OF_RANGE,
-                    format!("{field} must be between 0 and {}", u16::MAX),
-                ))
-            })
-        })
-        .transpose()
-}
-
-/// The patch form of [`proxy_link_setting`]: omission preserves, null restores
-/// the engine's default.
-fn optional_proxy_link_setting(
-    value: MaybeUndefined<i32>,
-    field: &str,
-) -> GqlResult<Option<Option<u16>>> {
-    match value {
-        MaybeUndefined::Undefined => Ok(None),
-        MaybeUndefined::Null => Ok(Some(None)),
-        MaybeUndefined::Value(value) => proxy_link_setting(Some(value), field).map(Some),
-    }
-}
-
-/// Parse an optional challenge-solver protocol from GraphQL input.
-///
-/// Whether a protocol is *allowed* for the provider is the workflow's call —
-/// this only rejects a value that names no protocol at all.
-fn parse_challenge_solver_protocol(
-    raw: Option<&str>,
-) -> GqlResult<Option<scryer_domain::ChallengeSolverProtocol>> {
-    raw.map(|value| {
-        scryer_domain::ChallengeSolverProtocol::parse(value).ok_or_else(|| {
-            to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_PROXY_PROTOCOL_UNSUPPORTED,
-                format!("unsupported proxy protocol '{value}'"),
-            ))
-        })
-    })
-    .transpose()
-}
-
 async fn enrich_download_client_config_json(
     _client_type: &str,
     config_json: String,
@@ -115,35 +53,7 @@ async fn enrich_download_client_config_json(
     Ok(config_json)
 }
 
-fn download_client_config_fields(
-    app: &scryer_application::AppUseCase,
-    client_type: &str,
-) -> Vec<scryer_domain::ConfigFieldDef> {
-    app.available_download_client_provider_types()
-        .into_iter()
-        .find_map(|(provider_type, _, fields, _)| {
-            provider_type
-                .eq_ignore_ascii_case(client_type)
-                .then_some(fields)
-        })
-        .unwrap_or_default()
-}
-
-/// The fields that decide which stored values a save keeps when it omits
-/// them. Values a payload redacted for want of field definitions are kept.
-fn download_client_merge_fields(
-    config_fields: Vec<scryer_domain::ConfigFieldDef>,
-    client_type: &str,
-    existing_json: &str,
-) -> Vec<scryer_domain::ConfigFieldDef> {
-    if !config_fields.is_empty() {
-        return config_fields;
-    }
-    scryer_application::download_client_stored_config_fallback_fields(client_type, existing_json)
-        .unwrap_or(config_fields)
-}
-
-fn provider_config_key_looks_secret(key: &str) -> bool {
+pub(crate) fn provider_config_key_looks_secret(key: &str) -> bool {
     let normalized = key.trim().to_ascii_lowercase();
     normalized.contains("password")
         || normalized.contains("secret")
@@ -153,78 +63,6 @@ fn provider_config_key_looks_secret(key: &str) -> bool {
         || normalized == "api_key"
         || normalized == "apikey"
         || normalized.contains("api_key")
-}
-
-fn merge_omitted_provider_secrets(
-    incoming_json: String,
-    existing_json: &str,
-    config_fields: &[scryer_domain::ConfigFieldDef],
-) -> scryer_application::AppResult<String> {
-    let mut incoming =
-        scryer_codec::json::from_str::<serde_json::Value>(&incoming_json).map_err(|error| {
-            scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_CONFIG_JSON_INVALID,
-                error.to_string(),
-            )
-        })?;
-    let existing =
-        scryer_codec::json::from_str::<serde_json::Value>(existing_json).map_err(|error| {
-            scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_CONFIG_JSON_INVALID,
-                error.to_string(),
-            )
-        })?;
-    let Some(incoming_object) = incoming.as_object_mut() else {
-        return Ok(incoming_json);
-    };
-    let Some(existing_object) = existing.as_object() else {
-        return Ok(incoming_json);
-    };
-    let configured_secret_keys = config_fields
-        .iter()
-        .filter(|field| field.field_type == scryer_domain::ConfigFieldType::Password)
-        .map(|field| field.key.as_str())
-        .collect::<std::collections::HashSet<_>>();
-
-    for (key, value) in existing_object {
-        let is_secret =
-            configured_secret_keys.contains(key.as_str()) || provider_config_key_looks_secret(key);
-        if is_secret && !incoming_object.contains_key(key) {
-            incoming_object.insert(key.clone(), value.clone());
-        }
-    }
-
-    scryer_codec::json::to_string(&incoming).map_err(|error| {
-        scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CONFIG_JSON_INVALID,
-            error.to_string(),
-        )
-    })
-}
-
-fn prepare_download_client_connection_test_config(
-    id: &str,
-    requested_client_type: &str,
-    incoming_json: String,
-    existing: Option<(&str, &str)>,
-    config_fields: &[scryer_domain::ConfigFieldDef],
-) -> scryer_application::AppResult<String> {
-    let Some((existing_client_type, existing_json)) = existing else {
-        return Err(AppError::not_found_reason(
-            scryer_interface_core::refusal::INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND,
-            format!("download client {id}"),
-        ));
-    };
-    if !existing_client_type.eq_ignore_ascii_case(requested_client_type) {
-        return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_DOWNLOAD_CLIENT_PROVIDER_MISMATCH,
-            format!(
-                "download client {id} uses provider type '{existing_client_type}', not '{requested_client_type}'"
-            ),
-        ));
-    }
-
-    merge_omitted_provider_secrets(incoming_json, existing_json, config_fields)
 }
 
 #[derive(Default)]
@@ -1059,9 +897,9 @@ impl ConfigMutations {
             config_json.as_deref(),
             input.indexer_id.as_ref().map(|id| id.as_ref()),
             match &input.proxy_config_id {
-                async_graphql::MaybeUndefined::Undefined => None,
-                async_graphql::MaybeUndefined::Null => Some(None),
-                async_graphql::MaybeUndefined::Value(id) => Some(Some(id.as_ref())),
+                graphql_turbo::MaybeUndefined::Undefined => None,
+                graphql_turbo::MaybeUndefined::Null => Some(None),
+                graphql_turbo::MaybeUndefined::Value(id) => Some(Some(id.as_ref())),
             },
         )
         .await

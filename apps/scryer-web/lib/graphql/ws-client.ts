@@ -1,13 +1,26 @@
 import { createClient } from "graphql-ws";
-import { getAuthlessWebClientProof } from "@/lib/authless-web-client";
+import {
+  dropAuthlessWebClientProof,
+  getAuthlessWebClientProof,
+} from "@/lib/authless-web-client";
 import { getAuthToken } from "@/lib/hooks/use-auth";
 import { getRuntimeGraphqlUrl } from "@/lib/runtime-config";
 import { createWsLiveness } from "@/lib/graphql/ws-liveness";
+import { createWsSignIn } from "@/lib/graphql/ws-sign-in";
+import { redirectToLogin } from "@/lib/login-redirect";
 
 const WS_KEEP_ALIVE_MS = 20_000;
 const WS_PONG_TIMEOUT_MS = 5_000;
 
 const liveness = createWsLiveness({ pongTimeoutMs: WS_PONG_TIMEOUT_MS });
+
+const signIn = createWsSignIn({
+  currentToken: () => getAuthToken(),
+  // Called late: this module and the session import each other through the
+  // backend client.
+  signInAgain: () => redirectToLogin(),
+  dropProof: dropAuthlessWebClientProof,
+});
 
 function resolveWsUrl(): string {
   const graphqlUrl = getRuntimeGraphqlUrl();
@@ -25,9 +38,16 @@ function resolveWsUrl(): string {
 export const wsClient = createClient({
   // Resolved on each connection attempt, not at import: modules that import
   // the client must still load where `window` does not exist.
-  url: resolveWsUrl,
+  url: async () => {
+    // The server matches the proof with the cookie of the handshake, and a new
+    // proof comes with a new cookie: it has to be there before the socket
+    // opens.
+    if (!getAuthToken()) await getAuthlessWebClientProof();
+    return resolveWsUrl();
+  },
   connectionParams: async () => {
     const token = getAuthToken();
+    signIn.sending(token);
     if (token) {
       return { Authorization: `Bearer ${token}` };
     }
@@ -43,8 +63,9 @@ export const wsClient = createClient({
   keepAlive: WS_KEEP_ALIVE_MS,
   // An installed app cannot be reloaded, so the socket never gives up: it
   // keeps retrying with the capped backoff below, network errors included.
+  // Only a refused session stops it: the user has to sign in again.
   retryAttempts: Infinity,
-  shouldRetry: () => true,
+  shouldRetry: signIn.shouldRetry,
   retryWait: async (retries) => {
     await new Promise((resolve) =>
       setTimeout(resolve, Math.min(1000 * 2 ** retries, 30_000)),
@@ -53,7 +74,10 @@ export const wsClient = createClient({
   on: {
     connected: (socket, _payload, wasRetry) =>
       liveness.connected(socket, wasRetry),
-    closed: () => liveness.closed(),
+    closed: (event) => {
+      liveness.closed();
+      signIn.closed(event);
+    },
     ping: (received) => liveness.ping(received),
     pong: (received) => liveness.pong(received),
   },

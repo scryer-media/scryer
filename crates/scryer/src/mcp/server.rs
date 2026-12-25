@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use async_graphql::Response as GraphQLResponse;
+use graphql_turbo::Response as GraphQLResponse;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
     InitializeResult, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
@@ -232,10 +232,8 @@ pub(crate) fn graphql_value(response: GraphQLResponse) -> (Value, bool) {
         .into_iter()
         .map(|error| {
             let mut entry = Map::new();
-            let mut facts = error
-                .extensions
-                .as_ref()
-                .and_then(|extensions| serde_json::to_value(extensions).ok())
+            let mut facts = serde_json::to_value(error.sent_extensions())
+                .ok()
                 .and_then(|value| match value {
                     Value::Object(map) => Some(map),
                     _ => None,
@@ -249,11 +247,11 @@ pub(crate) fn graphql_value(response: GraphQLResponse) -> (Value, bool) {
             if let Some(reason) = facts.remove("reason").filter(Value::is_string) {
                 entry.insert("reason".into(), reason);
             }
-            entry.insert("message".into(), Value::String(error.message));
-            if !error.path.is_empty() {
+            entry.insert("message".into(), Value::String(error.message.clone()));
+            if !error.path().is_empty() {
                 entry.insert(
                     "path".into(),
-                    serde_json::to_value(&error.path).unwrap_or(Value::Null),
+                    serde_json::to_value(error.path()).unwrap_or(Value::Null),
                 );
             }
             for (key, value) in facts {

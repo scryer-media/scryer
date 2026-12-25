@@ -356,10 +356,9 @@ impl InteractiveReleaseSearchSnapshot {
     }
 
     pub fn raw_continuation(&self) -> Option<String> {
-        use base64::Engine;
         let page = self.raw_page.as_ref().filter(|page| !page.terminal)?;
         let next = page.offset.checked_add(page.rows.len())?;
-        Some(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("{}:{next}", self.id)))
+        Some(base64_simd::URL_SAFE_NO_PAD.encode_to_string(format!("{}:{next}", self.id)))
     }
 }
 
@@ -1209,15 +1208,14 @@ impl AppUseCase {
         continuation: &str,
         limit: usize,
     ) -> AppResult<InteractiveReleaseSearchSnapshot> {
-        use base64::Engine;
         let invalid = || {
             AppError::validation_refused(
                 crate::error_reasons::raw_search::OFFSET_INVALID,
                 "Raw search continuation is invalid",
             )
         };
-        let decoded = base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(continuation)
+        let decoded = base64_simd::URL_SAFE_NO_PAD
+            .decode_to_vec(continuation)
             .map_err(|_| invalid())?;
         let decoded = std::str::from_utf8(&decoded).map_err(|_| invalid())?;
         let (id, offset) = decoded.rsplit_once(':').ok_or_else(invalid)?;

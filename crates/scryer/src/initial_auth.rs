@@ -192,8 +192,8 @@ pub(crate) async fn admit_http(
     next.run(request).await
 }
 
-pub(crate) fn allows_graphql(request: &async_graphql::Request, stage: &SetupState) -> bool {
-    use async_graphql::parser::{
+pub(crate) fn allows_graphql(request: &graphql_turbo::Request, stage: &SetupState) -> bool {
+    use graphql_turbo::parser::{
         parse_query,
         types::{ExecutableDocument, OperationType, Selection, SelectionSet},
     };
@@ -438,13 +438,13 @@ mod tests {
     fn initial_auth_graphql_admission_checks_actual_fields_and_stage() {
         let choice = SetupState::Choice;
         assert!(allows_graphql(
-            &async_graphql::Request::new(
+            &graphql_turbo::Request::new(
                 "query { alias: authRuntimeState { initialAuthenticationStage } }"
             ),
             &choice
         ));
         assert!(allows_graphql(
-            &async_graphql::Request::new(
+            &graphql_turbo::Request::new(
                 "query { ...F } fragment F on Query { authRuntimeState { passwordMinLength } }"
             ),
             &choice
@@ -459,7 +459,7 @@ mod tests {
             "mutation { login(input: {username: \"admin\", password: \"test\"}) { token } }",
         ] {
             assert!(
-                !allows_graphql(&async_graphql::Request::new(query), &choice),
+                !allows_graphql(&graphql_turbo::Request::new(query), &choice),
                 "{query}"
             );
         }
@@ -467,13 +467,13 @@ mod tests {
             user_id: "admin".into(),
         };
         assert!(allows_graphql(
-            &async_graphql::Request::new(
+            &graphql_turbo::Request::new(
                 "mutation { completeRequiredPasswordChange(input: {password: \"replacement\"}) { token } }"
             ),
             &replacement
         ));
         assert!(!allows_graphql(
-            &async_graphql::Request::new(
+            &graphql_turbo::Request::new(
                 "mutation { completeInitialAuthentication(input: {}) { completed } }"
             ),
             &replacement
@@ -818,7 +818,8 @@ mod tests {
                 context.auth_runtime.clone(),
                 None,
                 None,
-            );
+            )
+            .expect("the schema is valid");
             let code = context
                 .auth_runtime
                 .initial_authentication
@@ -958,7 +959,8 @@ mod tests {
                     panic!("no restore was staged")
                 }),
             }),
-        );
+        )
+        .expect("the schema is valid");
         let router = http_router(&context);
         for query in [
             "query($code: String) { result: restoreStatus(setupCode: $code) { id } }",
@@ -993,17 +995,17 @@ mod tests {
         let direct = context
             .schema
             .execute(
-                async_graphql::Request::new(
+                graphql_turbo::Request::new(
                     "query($code: String) { restoreStatus(setupCode: $code) { id } }",
                 )
-                .variables(async_graphql::Variables::from_json(
+                .variables(graphql_turbo::Variables::from_json(
                     serde_json::json!({"code": code}),
                 )),
             )
             .await;
         assert_eq!(
-            direct.errors[0].extensions.as_ref().unwrap().get("reason"),
-            Some(&async_graphql::Value::from(refusal::REQUIRED))
+            direct.errors[0].extensions().get("reason"),
+            Some(&graphql_turbo::Value::from(refusal::REQUIRED))
         );
         // Exercise the browser's multipart upload boundary as well as JSON controls.
         for (supplied_code, filename) in [
@@ -1025,6 +1027,7 @@ mod tests {
                     "content-type",
                     "multipart/form-data; boundary=fixture-boundary",
                 )
+                .header("x-graphql-turbo-preflight", "1")
                 .body(Body::from(body))
                 .unwrap();
             request.extensions_mut().insert(axum::extract::ConnectInfo(

@@ -6,8 +6,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use async_graphql::extensions::{Extension, ExtensionContext, ExtensionFactory, NextExecute};
-use async_graphql::{Request, Response, Schema};
+use graphql_turbo::extensions::{Extension, ExtensionContext, ExtensionFactory, NextExecute};
+use graphql_turbo::{BoxFuture, Request, Response, Schema, ServerError};
 use scryer_interface::mutation::MutationRoot;
 use scryer_interface::query::QueryRoot;
 use scryer_interface::subscription::SubscriptionRoot;
@@ -24,15 +24,14 @@ impl ExtensionFactory for ValidateOnly {
 
 struct ValidateOnlyExtension;
 
-#[async_trait::async_trait]
 impl Extension for ValidateOnlyExtension {
-    async fn execute(
-        &self,
-        _ctx: &ExtensionContext<'_>,
-        _operation_name: Option<&str>,
-        _next: NextExecute<'_>,
-    ) -> Response {
-        Response::default()
+    fn execute<'a>(
+        &'a self,
+        _ctx: &'a ExtensionContext<'_>,
+        _operation_name: Option<&'a str>,
+        _next: NextExecute<'a>,
+    ) -> BoxFuture<'a, Response> {
+        Box::pin(async { Response::default() })
     }
 }
 
@@ -66,14 +65,7 @@ fn operation_files(root: &Path) -> Vec<PathBuf> {
 
 #[tokio::test]
 async fn every_skill_operation_file_validates_against_the_served_schema() {
-    let schema = Schema::build(
-        QueryRoot::default(),
-        MutationRoot::default(),
-        SubscriptionRoot,
-    )
-    .limit_recursive_depth(scryer_interface::GRAPHQL_RECURSIVE_DEPTH_LIMIT)
-    .extension(ValidateOnly)
-    .finish();
+    let schema = validating_schema();
 
     let root = repository_root();
     let files = operation_files(&root);
@@ -87,11 +79,10 @@ async fn every_skill_operation_file_validates_against_the_served_schema() {
     let mut failures = Vec::new();
     for path in &files {
         let document = std::fs::read_to_string(path).expect("read operation file");
-        let response = schema.execute(Request::new(document)).await;
-        if !response.errors.is_empty() {
+        let errors = validate(&schema, &document).await;
+        if !errors.is_empty() {
             let relative = path.trim_prefix(&root);
-            let messages = response
-                .errors
+            let messages = errors
                 .iter()
                 .map(|error| error.message.as_str())
                 .collect::<Vec<_>>()
@@ -108,6 +99,22 @@ async fn every_skill_operation_file_validates_against_the_served_schema() {
     );
 }
 
+/// What validation says of `document`.
+///
+/// The request also checks the values of the variables of the operation it
+/// selects, and the files come without values. So it selects an operation of its
+/// own beside those of the document; the rules read them all.
+async fn validate(
+    schema: &Schema<QueryRoot, MutationRoot, SubscriptionRoot>,
+    document: &str,
+) -> Vec<ServerError> {
+    let request = Request::new(format!(
+        "{document}\nquery ContractSelected {{ __typename }}"
+    ))
+    .operation_name("ContractSelected");
+    schema.execute(request).await.errors
+}
+
 fn validating_schema() -> Schema<QueryRoot, MutationRoot, SubscriptionRoot> {
     Schema::build(
         QueryRoot::default(),
@@ -115,8 +122,10 @@ fn validating_schema() -> Schema<QueryRoot, MutationRoot, SubscriptionRoot> {
         SubscriptionRoot,
     )
     .limit_recursive_depth(scryer_interface::GRAPHQL_RECURSIVE_DEPTH_LIMIT)
+    .int_width(scryer_interface::GRAPHQL_INT_WIDTH)
     .extension(ValidateOnly)
     .finish()
+    .expect("the schema is valid")
 }
 
 /// Every catalog document, each variant of a name with differing texts
@@ -143,12 +152,9 @@ async fn every_catalog_operation_validates_against_the_served_schema() {
     }
     let mut failures = Vec::new();
     for (name, document) in &documents {
-        let response = schema
-            .execute(Request::new(*document).operation_name(*name))
-            .await;
-        if !response.errors.is_empty() {
-            let messages = response
-                .errors
+        let errors = validate(&schema, document).await;
+        if !errors.is_empty() {
+            let messages = errors
                 .iter()
                 .map(|error| error.message.as_str())
                 .collect::<Vec<_>>()
@@ -184,14 +190,31 @@ fn no_catalog_operation_is_an_authentication_operation() {
 }
 
 #[tokio::test]
-async fn a_document_naming_an_unknown_field_fails_validation() {
-    // Guards the check itself: a document the schema does not serve must not
-    // pass because execution was skipped.
+async fn a_document_the_schema_does_not_serve_fails_validation() {
+    // Guards the check itself: such a document must not pass because another
+    // operation is selected or because execution is skipped.
     let schema = validating_schema();
-    let response = schema
-        .execute(Request::new(
-            "query Fixture { me { notAFieldScryerServes } }",
-        ))
-        .await;
-    assert!(!response.errors.is_empty());
+    for refused in [
+        "query Fixture { me { notAFieldScryerServes } }",
+        "query Fixture($limit: Int!) { importHistory(limit: $notDeclared) { __typename } }",
+        r#"query Fixture { importHistory(limit: "ten") { __typename } }"#,
+        "query Fixture($limit: String!) { importHistory(limit: $limit) { __typename } }",
+    ] {
+        assert!(!validate(&schema, refused).await.is_empty(), "{refused}");
+    }
+    let served = "query Fixture($limit: Int!) { importHistory(limit: $limit) { __typename } }";
+    let errors = validate(&schema, served).await;
+    assert!(errors.is_empty(), "{errors:?}");
+}
+
+#[tokio::test]
+async fn the_served_schema_reads_an_int_past_32_bits() {
+    let document = r#"mutation Fixture {
+        submitExternalRelease(input: {
+            name: "Title.2020.1080p", downloadUrl: "https://indexer.invalid/1",
+            protocol: USENET, source: "Indexer", sizeBytes: 3000000000
+        }) { __typename }
+    }"#;
+    let errors = validate(&validating_schema(), document).await;
+    assert!(errors.is_empty(), "{errors:?}");
 }

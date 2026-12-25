@@ -5,7 +5,7 @@ edition.workspace = true
 
 [dependencies]
 async-trait = { workspace = true }
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 blake3 = { workspace = true }
 bytes = "1"
 chrono = { workspace = true }

@@ -1709,7 +1709,7 @@ async fn an_unvouched_read_is_offered_as_accepted_only_with_a_registration() {
                     r#"mutation {{ import: answerOpticalImport(importId: "{IMPORT}", answers: {{ acceptUnvouched: {accept} }}) {{ answers {{ acceptUnvouched acceptUnvouchedDefault }} }} }}"#
                 ),
             };
-            let request = async_graphql::Request::new(query).data(import.admin.clone());
+            let request = graphql_turbo::Request::new(query).data(import.admin.clone());
             let body =
                 serde_json::to_value(import.ctx.schema.execute(request).await).expect("json");
             assert!(body["errors"].is_null(), "{body}");

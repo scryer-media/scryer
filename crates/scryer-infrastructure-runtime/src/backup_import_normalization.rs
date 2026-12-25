@@ -1,4 +1,4 @@
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+use base64_simd::STANDARD as BASE64;
 use chrono::{DateTime, Utc};
 use scryer_application::{AppError, AppResult, restore_resets_hydration_derived_state};
 use scryer_domain::MediaFacet;
@@ -291,7 +291,7 @@ fn blob_value(bytes: &[u8]) -> JsonValue {
         ),
         (
             "base64".to_string(),
-            JsonValue::String(BASE64.encode(bytes)),
+            JsonValue::String(BASE64.encode_to_string(bytes)),
         ),
     ]))
 }
@@ -737,7 +737,7 @@ impl InsertStatements {
 mod tests {
     use std::collections::BTreeMap;
 
-    use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+    use base64_simd::STANDARD as BASE64;
     use chrono::TimeZone;
     use serde_json::{Map as JsonMap, Value as JsonValue, json};
 
@@ -1429,6 +1429,8 @@ mod tests {
             .and_then(|object| object.get("base64"))
             .and_then(JsonValue::as_str)
             .expect("blob marker should contain base64");
-        BASE64.decode(encoded).expect("blob marker should decode")
+        BASE64
+            .decode_to_vec(encoded)
+            .expect("blob marker should decode")
     }
 }

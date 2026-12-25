@@ -10,7 +10,7 @@
 use std::sync::Arc;
 
 use super::*;
-use async_graphql::Variables;
+use graphql_turbo::Variables;
 
 use scryer_application::external_import::{ArrMovie, ArrRootFolder, ArrSourceFile};
 use scryer_application::{
@@ -54,7 +54,7 @@ query WarmupStatus($sessionId: ID!) {
 "#;
 
 async fn schema_exec(ctx: &TestContext, query: &str, variables: Value, user: &User) -> Value {
-    let request = async_graphql::Request::new(query)
+    let request = graphql_turbo::Request::new(query)
         .variables(Variables::from_json(variables))
         .data(user.clone());
     let response = ctx.schema.execute(request).await;

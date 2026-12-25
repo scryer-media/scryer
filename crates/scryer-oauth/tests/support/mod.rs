@@ -6,8 +6,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use aws_lc_rs::rand::SystemRandom;
 use aws_lc_rs::signature::{self, EcdsaKeyPair, KeyPair};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use scryer_oauth::oidc::claims::GroupsClaimName;
 use scryer_oauth::oidc::{OidcProvider, ProviderSettings};
 use scryer_oauth::{HttpClient, Secret};
@@ -35,7 +34,7 @@ pub fn now_secs() -> i64 {
 }
 
 pub fn b64(bytes: &[u8]) -> String {
-    URL_SAFE_NO_PAD.encode(bytes)
+    URL_SAFE_NO_PAD.encode_to_string(bytes)
 }
 
 /// A compact JWS with `header` and `claims`, signed by `sign` over the

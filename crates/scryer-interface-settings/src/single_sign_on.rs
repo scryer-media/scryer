@@ -1,48 +1,12 @@
 //! Single sign-on: the provider's settings, the sign-in page's option, and
 //! trading the callback's one-time codes for sessions.
 
-use async_graphql::{Context, ID, Object, Result as GqlResult};
-use scryer_application::identity::oidc::{OidcGroupMapping, OidcProviderInput, OidcProviderRecord};
-use scryer_application::{LoginVerificationMethod, LoginVerificationRequirement};
-use scryer_interface_core::{
-    account_security_actor_from_ctx, actor_from_ctx, app_from_ctx, auth_runtime_from_ctx,
-    default_persist_session_from_ctx, interactive_session_actor_from_ctx,
-    login_verification_required_gql_error, oidc_code_binding_from_ctx, persist_session_or_default,
-    require_config_app_permission, to_gql_error,
-};
+use crate::resolve::*;
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
+
 use scryer_interface_media::types::*;
 
-use crate::mutation::{
-    SessionIssue, login_mfa_enrollment_payload_from_user, login_payload_from_user,
-};
-
-fn from_oidc_provider(provider: OidcProviderRecord) -> OidcProviderPayload {
-    OidcProviderPayload {
-        id: ID(provider.id),
-        display_name: provider.display_name,
-        enabled: provider.enabled,
-        issuer: provider.issuer,
-        client_id: provider.client_id,
-        client_secret_set: !provider.client_secret.is_empty(),
-        extra_scopes: provider.extra_scopes,
-        groups_claim: provider.groups_claim,
-        required_group: provider.required_group,
-        add_new_users: provider.add_new_users,
-        ca_certificate_pem: provider.ca_certificate_pem,
-        require_second_factor: provider.require_second_factor,
-        callback_url: provider.callback_url,
-        starting_group_ids: provider.starting_group_ids.into_iter().map(ID).collect(),
-        mappings: provider
-            .mappings
-            .into_iter()
-            .map(|mapping| OidcGroupMappingPayload {
-                provider_group: mapping.provider_group,
-                group_id: ID(mapping.group_id),
-            })
-            .collect(),
-        updated_at: provider.updated_at,
-    }
-}
+use crate::mutation::SessionIssue;
 
 #[derive(Default)]
 pub struct SingleSignOnQueries;
@@ -311,45 +275,5 @@ impl SingleSignOnMutations {
         app.start_oidc_step_up(&actor, return_to.as_deref())
             .await
             .map_err(to_gql_error)
-    }
-}
-
-fn mapping_of(input: OidcGroupMappingInput) -> OidcGroupMapping {
-    OidcGroupMapping {
-        provider_group: input.provider_group,
-        group_id: input.group_id.to_string(),
-    }
-}
-
-async fn mapping_editor(
-    ctx: &Context<'_>,
-) -> GqlResult<(scryer_application::AppUseCase, scryer_domain::User, bool)> {
-    let app = app_from_ctx(ctx)?;
-    let actor =
-        require_config_app_permission(ctx, scryer_domain::AppPermission::ManagePermissions).await?;
-    let form_login_enabled = auth_runtime_from_ctx(ctx)
-        .snapshot()
-        .effective_form_login_enabled;
-    Ok((app, actor, form_login_enabled))
-}
-
-fn provider_input(input: SaveOidcProviderInput) -> OidcProviderInput {
-    OidcProviderInput {
-        display_name: input.display_name,
-        enabled: input.enabled,
-        issuer: input.issuer,
-        client_id: input.client_id,
-        client_secret: input.client_secret,
-        extra_scopes: input.extra_scopes,
-        groups_claim: input.groups_claim,
-        required_group: input.required_group,
-        add_new_users: input.add_new_users,
-        ca_certificate_pem: input.ca_certificate_pem,
-        require_second_factor: input.require_second_factor,
-        starting_group_ids: input
-            .starting_group_ids
-            .into_iter()
-            .map(|id| id.to_string())
-            .collect(),
     }
 }

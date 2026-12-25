@@ -1,7 +1,6 @@
-use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
-use scryer_application::transcode_profiles as domain;
-use scryer_application::transcoding;
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
+use crate::resolve::*;
+use graphql_turbo::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
+
 use scryer_interface_media::types::{Long, ScheduleWeekdayValue};
 
 /// A GraphQL enum mirroring a domain enum, converted both ways.
@@ -14,7 +13,8 @@ macro_rules! mirrored_enum {
             $($(#[$vmeta])* $variant),+
         }
 
-        impl From<$name> for domain::$domain {
+        #[cfg(feature = "resolvers")]
+        impl From<$name> for app_profiles::$domain {
             fn from(value: $name) -> Self {
                 match value {
                     $($name::$variant => Self::$variant),+
@@ -22,10 +22,11 @@ macro_rules! mirrored_enum {
             }
         }
 
-        impl From<domain::$domain> for $name {
-            fn from(value: domain::$domain) -> Self {
+        #[cfg(feature = "resolvers")]
+        impl From<app_profiles::$domain> for $name {
+            fn from(value: app_profiles::$domain) -> Self {
                 match value {
-                    $(domain::$domain::$variant => Self::$variant),+
+                    $(app_profiles::$domain::$variant => Self::$variant),+
                 }
             }
         }
@@ -209,81 +210,30 @@ pub struct TranscodeExpert {
     pub audio_arguments: Option<String>,
 }
 
-impl From<TranscodeExpert> for domain::TranscodeExpert {
-    fn from(value: TranscodeExpert) -> Self {
-        Self {
-            video_arguments: value.video_arguments,
-            audio_arguments: value.audio_arguments,
-        }
-    }
-}
-
-impl From<domain::TranscodeExpert> for TranscodeExpert {
-    fn from(value: domain::TranscodeExpert) -> Self {
-        Self {
-            video_arguments: value.video_arguments,
-            audio_arguments: value.audio_arguments,
-        }
-    }
-}
-
 /// How a profile converts video. A setting left out takes the level's default:
 /// AV1, the source's size, Balanced at Simple, the best result on HDR, bit
 /// depth and effort, and a GPU when one is offered.
 #[derive(InputObject)]
 pub struct TranscodeVideoInput {
     /// Defaults to AV1.
-    format: Option<TranscodeVideoFormatValue>,
+    pub(crate) format: Option<TranscodeVideoFormatValue>,
     /// Defaults to the source's size.
-    resolution: Option<TranscodeResolutionValue>,
+    pub(crate) resolution: Option<TranscodeResolutionValue>,
     /// Simple's quality.
-    quality_preset: Option<TranscodeQualityPresetValue>,
+    pub(crate) quality_preset: Option<TranscodeQualityPresetValue>,
     /// Intermediate's and Expert's quality, 1 to 10. Required at those levels.
-    quality_scale: Option<u8>,
+    pub(crate) quality_scale: Option<u8>,
     /// Defaults to the level's choice.
-    hdr: Option<TranscodeHdrValue>,
+    pub(crate) hdr: Option<TranscodeHdrValue>,
     /// Defaults to 10-bit.
-    bit_depth: Option<TranscodeBitDepthValue>,
+    pub(crate) bit_depth: Option<TranscodeBitDepthValue>,
     /// Defaults to Slow.
-    effort: Option<TranscodeEffortValue>,
+    pub(crate) effort: Option<TranscodeEffortValue>,
     /// Defaults to a GPU when one is offered.
-    hardware: Option<TranscodeHardwareValue>,
+    pub(crate) hardware: Option<TranscodeHardwareValue>,
     /// Choose encoder settings by the title's content type. Defaults to on,
     /// except at Expert, which refuses it; Simple refuses it off.
-    by_content: Option<bool>,
-}
-
-impl TranscodeVideoInput {
-    fn into_domain(self, level: domain::TranscodeLevel) -> domain::TranscodeVideo {
-        let simple = level == domain::TranscodeLevel::Simple;
-        domain::TranscodeVideo {
-            format: self
-                .format
-                .map_or(domain::TranscodeVideoFormat::Av1, Into::into),
-            resolution: self
-                .resolution
-                .map_or(domain::TranscodeResolution::SameAsSource, Into::into),
-            quality_preset: match self.quality_preset {
-                Some(preset) => Some(preset.into()),
-                None if simple => Some(domain::TranscodeQualityPreset::Balanced),
-                None => None,
-            },
-            quality_scale: self.quality_scale,
-            hdr: self.hdr.map_or(level.default_hdr(), Into::into),
-            bit_depth: self
-                .bit_depth
-                .map_or(domain::TranscodeBitDepth::Ten, Into::into),
-            effort: self
-                .effort
-                .map_or(domain::TranscodeEffort::Slow, Into::into),
-            hardware: self
-                .hardware
-                .map_or(domain::TranscodeHardware::PreferGpu, Into::into),
-            by_content: self
-                .by_content
-                .unwrap_or(level != domain::TranscodeLevel::Expert),
-        }
-    }
+    pub(crate) by_content: Option<bool>,
 }
 
 /// How a profile converts audio. A setting left out takes the level's default:
@@ -292,243 +242,130 @@ impl TranscodeVideoInput {
 #[derive(InputObject)]
 pub struct TranscodeAudioInput {
     /// Defaults to converting every track.
-    action: Option<TranscodeAudioActionValue>,
+    pub(crate) action: Option<TranscodeAudioActionValue>,
     /// Defaults to Opus.
-    format: Option<TranscodeAudioFormatValue>,
+    pub(crate) format: Option<TranscodeAudioFormatValue>,
     /// Simple's quality.
-    quality_preset: Option<TranscodeQualityPresetValue>,
+    pub(crate) quality_preset: Option<TranscodeQualityPresetValue>,
     /// Intermediate's and Expert's bitrate per channel, in kbit/s. Required at
     /// those levels: 32, 48, 64, 80, 96, 128 or 160.
-    bitrate_per_channel_kbps: Option<u16>,
+    pub(crate) bitrate_per_channel_kbps: Option<u16>,
     /// Defaults to the source's channels.
-    channels: Option<TranscodeAudioChannelsValue>,
+    pub(crate) channels: Option<TranscodeAudioChannelsValue>,
     /// Defaults to keeping lossless tracks.
-    lossless: Option<TranscodeLosslessAudioValue>,
+    pub(crate) lossless: Option<TranscodeLosslessAudioValue>,
     /// Defaults to every language.
-    languages: Option<TranscodeAudioLanguagesValue>,
-}
-
-impl TranscodeAudioInput {
-    fn into_domain(self, level: domain::TranscodeLevel) -> domain::TranscodeAudio {
-        domain::TranscodeAudio {
-            action: self
-                .action
-                .map_or(domain::TranscodeAudioAction::ConvertEveryTrack, Into::into),
-            format: self
-                .format
-                .map_or(domain::TranscodeAudioFormat::Opus, Into::into),
-            quality_preset: match self.quality_preset {
-                Some(preset) => Some(preset.into()),
-                None if level == domain::TranscodeLevel::Simple => {
-                    Some(domain::TranscodeQualityPreset::Balanced)
-                }
-                None => None,
-            },
-            bitrate_per_channel_kbps: self.bitrate_per_channel_kbps,
-            channels: self
-                .channels
-                .map_or(domain::TranscodeAudioChannels::SameAsSource, Into::into),
-            lossless: self
-                .lossless
-                .map_or(domain::TranscodeLosslessAudio::Keep, Into::into),
-            languages: self
-                .languages
-                .map_or(domain::TranscodeAudioLanguages::All, Into::into),
-        }
-    }
+    pub(crate) languages: Option<TranscodeAudioLanguagesValue>,
 }
 
 /// A transcode profile as sent to create or replace one.
 #[derive(InputObject)]
 pub struct TranscodeProfileInput {
     /// Unique ignoring case.
-    name: String,
+    pub(crate) name: String,
     /// Encode, or Remux for Blu-ray discs only.
-    kind: TranscodeProfileKindValue,
+    pub(crate) kind: TranscodeProfileKindValue,
     /// How many settings the profile exposes. Required for ENCODE; refused
     /// for REMUX.
-    level: Option<TranscodeLevelValue>,
+    pub(crate) level: Option<TranscodeLevelValue>,
     /// Simple and Intermediate. Omit to copy the video unchanged. Refused at
     /// EXPERT and for REMUX.
-    video: Option<TranscodeVideoInput>,
+    pub(crate) video: Option<TranscodeVideoInput>,
     /// Simple and Intermediate. Omit to copy every audio track unchanged.
     /// Refused at EXPERT and for REMUX.
-    audio: Option<TranscodeAudioInput>,
+    pub(crate) audio: Option<TranscodeAudioInput>,
     /// EXPERT only: at least one of the two texts must be set.
-    expert: Option<TranscodeExpert>,
-}
-
-impl From<TranscodeProfileInput> for domain::TranscodeProfileDraft {
-    fn from(value: TranscodeProfileInput) -> Self {
-        let level: Option<domain::TranscodeLevel> = value.level.map(Into::into);
-        // Defaults follow the level; without one (a Remux profile, which
-        // refuses settings) they follow Simple's.
-        let defaults = level.unwrap_or(domain::TranscodeLevel::Simple);
-        Self {
-            name: value.name,
-            kind: value.kind.into(),
-            level,
-            video: value.video.map(|video| video.into_domain(defaults)),
-            audio: value.audio.map(|audio| audio.into_domain(defaults)),
-            expert: value.expert.map(Into::into),
-        }
-    }
+    pub(crate) expert: Option<TranscodeExpert>,
 }
 
 /// How a profile converts video.
 #[derive(SimpleObject)]
 pub struct TranscodeVideoPayload {
     /// The video format.
-    format: TranscodeVideoFormatValue,
+    pub(crate) format: TranscodeVideoFormatValue,
     /// The picture size.
-    resolution: TranscodeResolutionValue,
+    pub(crate) resolution: TranscodeResolutionValue,
     /// Simple's quality.
-    quality_preset: Option<TranscodeQualityPresetValue>,
+    pub(crate) quality_preset: Option<TranscodeQualityPresetValue>,
     /// Intermediate's and Expert's quality, 1 to 10.
-    quality_scale: Option<u8>,
+    pub(crate) quality_scale: Option<u8>,
     /// What happens to HDR.
-    hdr: TranscodeHdrValue,
+    pub(crate) hdr: TranscodeHdrValue,
     /// The bit depth.
-    bit_depth: TranscodeBitDepthValue,
+    pub(crate) bit_depth: TranscodeBitDepthValue,
     /// The encode effort.
-    effort: TranscodeEffortValue,
+    pub(crate) effort: TranscodeEffortValue,
     /// Whether a GPU is used.
-    hardware: TranscodeHardwareValue,
+    pub(crate) hardware: TranscodeHardwareValue,
     /// Whether encoder settings are chosen by the title's content type.
-    by_content: bool,
-}
-
-impl From<domain::TranscodeVideo> for TranscodeVideoPayload {
-    fn from(value: domain::TranscodeVideo) -> Self {
-        Self {
-            format: value.format.into(),
-            resolution: value.resolution.into(),
-            quality_preset: value.quality_preset.map(Into::into),
-            quality_scale: value.quality_scale,
-            hdr: value.hdr.into(),
-            bit_depth: value.bit_depth.into(),
-            effort: value.effort.into(),
-            hardware: value.hardware.into(),
-            by_content: value.by_content,
-        }
-    }
+    pub(crate) by_content: bool,
 }
 
 /// How a profile converts audio.
 #[derive(SimpleObject)]
 pub struct TranscodeAudioPayload {
     /// Convert every track or add a stereo track.
-    action: TranscodeAudioActionValue,
+    pub(crate) action: TranscodeAudioActionValue,
     /// The audio format.
-    format: TranscodeAudioFormatValue,
+    pub(crate) format: TranscodeAudioFormatValue,
     /// Simple's quality.
-    quality_preset: Option<TranscodeQualityPresetValue>,
+    pub(crate) quality_preset: Option<TranscodeQualityPresetValue>,
     /// Intermediate's and Expert's bitrate per channel, in kbit/s.
-    bitrate_per_channel_kbps: Option<u16>,
+    pub(crate) bitrate_per_channel_kbps: Option<u16>,
     /// The channel layout.
-    channels: TranscodeAudioChannelsValue,
+    pub(crate) channels: TranscodeAudioChannelsValue,
     /// What happens to lossless tracks.
-    lossless: TranscodeLosslessAudioValue,
+    pub(crate) lossless: TranscodeLosslessAudioValue,
     /// Which languages are kept.
-    languages: TranscodeAudioLanguagesValue,
-}
-
-impl From<domain::TranscodeAudio> for TranscodeAudioPayload {
-    fn from(value: domain::TranscodeAudio) -> Self {
-        Self {
-            action: value.action.into(),
-            format: value.format.into(),
-            quality_preset: value.quality_preset.map(Into::into),
-            bitrate_per_channel_kbps: value.bitrate_per_channel_kbps,
-            channels: value.channels.into(),
-            lossless: value.lossless.into(),
-            languages: value.languages.into(),
-        }
-    }
+    pub(crate) languages: TranscodeAudioLanguagesValue,
 }
 
 /// A quality profile or lifecycle rule that names a transcode profile.
 #[derive(SimpleObject, Clone)]
 pub struct TranscodeProfileUser {
     /// The quality profile's or rule's id.
-    id: ID,
+    pub(crate) id: ID,
     /// Its name.
-    name: String,
-}
-
-impl From<domain::TranscodeProfileUser> for TranscodeProfileUser {
-    fn from(value: domain::TranscodeProfileUser) -> Self {
-        Self {
-            id: ID(value.id),
-            name: value.name,
-        }
-    }
+    pub(crate) name: String,
 }
 
 /// What names a transcode profile.
 #[derive(SimpleObject, Clone, Default)]
 pub struct TranscodeProfileUsage {
     /// The quality profiles that choose it, by name.
-    quality_profiles: Vec<TranscodeProfileUser>,
+    pub(crate) quality_profiles: Vec<TranscodeProfileUser>,
     /// The lifecycle rules whose transcode step names it in the revision in
     /// force, by name. Empty for a viewer who may not see rules.
-    rules: Vec<TranscodeProfileUser>,
-}
-
-impl From<domain::TranscodeProfileUsage> for TranscodeProfileUsage {
-    fn from(value: domain::TranscodeProfileUsage) -> Self {
-        Self {
-            quality_profiles: value.quality_profiles.into_iter().map(Into::into).collect(),
-            rules: value.rules.into_iter().map(Into::into).collect(),
-        }
-    }
+    pub(crate) rules: Vec<TranscodeProfileUser>,
 }
 
 /// A saved transcode profile.
 #[derive(SimpleObject)]
 pub struct TranscodeProfilePayload {
     /// The profile's id.
-    id: ID,
+    pub(crate) id: ID,
     /// The profile's name.
-    name: String,
+    pub(crate) name: String,
     /// Encode, or Remux for Blu-ray discs only.
-    kind: TranscodeProfileKindValue,
+    pub(crate) kind: TranscodeProfileKindValue,
     /// How many settings an Encode profile exposes; null for Remux.
-    level: Option<TranscodeLevelValue>,
+    pub(crate) level: Option<TranscodeLevelValue>,
     /// Null when the video is copied unchanged, at Expert and for Remux.
-    video: Option<TranscodeVideoPayload>,
+    pub(crate) video: Option<TranscodeVideoPayload>,
     /// Null when every audio track is copied unchanged, at Expert and for
     /// Remux.
-    audio: Option<TranscodeAudioPayload>,
+    pub(crate) audio: Option<TranscodeAudioPayload>,
     /// An Expert profile's own ffmpeg arguments; null otherwise.
-    expert: Option<TranscodeExpert>,
+    pub(crate) expert: Option<TranscodeExpert>,
     /// The quality profiles and lifecycle rules that name the profile.
     /// Computed only when selected.
-    used_by: TranscodeProfileUsage,
+    pub(crate) used_by: TranscodeProfileUsage,
     /// Rises when what the profile produces changes; a rename leaves it.
-    revision: Long,
+    pub(crate) revision: Long,
     /// When it was created.
-    created_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
     /// When it was last saved.
-    updated_at: chrono::DateTime<chrono::Utc>,
-}
-
-impl From<domain::TranscodeProfile> for TranscodeProfilePayload {
-    fn from(value: domain::TranscodeProfile) -> Self {
-        Self {
-            id: ID(value.id),
-            name: value.name,
-            kind: value.kind.into(),
-            level: value.level.map(Into::into),
-            video: value.video.map(Into::into),
-            audio: value.audio.map(Into::into),
-            expert: value.expert.map(Into::into),
-            used_by: TranscodeProfileUsage::default(),
-            revision: Long(value.revision),
-            created_at: value.created_at,
-            updated_at: value.updated_at,
-        }
-    }
+    pub(crate) updated_at: chrono::DateTime<chrono::Utc>,
 }
 
 /// The transcode profile a quality profile names, and what is to happen to
@@ -536,21 +373,11 @@ impl From<domain::TranscodeProfile> for TranscodeProfilePayload {
 #[derive(SimpleObject)]
 pub struct QualityProfileTranscodingPayload {
     /// The quality profile.
-    quality_profile_id: ID,
+    pub(crate) quality_profile_id: ID,
     /// The transcode profile it names.
-    transcode_profile_id: ID,
+    pub(crate) transcode_profile_id: ID,
     /// What is to happen to the original.
-    original: TranscodeOriginalValue,
-}
-
-impl From<domain::QualityProfileTranscoding> for QualityProfileTranscodingPayload {
-    fn from(value: domain::QualityProfileTranscoding) -> Self {
-        Self {
-            quality_profile_id: ID(value.quality_profile_id),
-            transcode_profile_id: ID(value.transcode_profile_id),
-            original: value.original.into(),
-        }
-    }
+    pub(crate) original: TranscodeOriginalValue,
 }
 
 /// One weekly window transcoding may run in, in the instance's local time.
@@ -560,31 +387,11 @@ impl From<domain::QualityProfileTranscoding> for QualityProfileTranscodingPayloa
 #[graphql(input_name = "TranscodeWindowInput")]
 pub struct TranscodeWindow {
     /// The days the window starts on.
-    days: Vec<ScheduleWeekdayValue>,
+    pub(crate) days: Vec<ScheduleWeekdayValue>,
     /// `HH:MM`.
-    start_local: String,
+    pub(crate) start_local: String,
     /// `HH:MM`.
-    end_local: String,
-}
-
-impl From<TranscodeWindow> for transcoding::schedule::TranscodeWindow {
-    fn from(value: TranscodeWindow) -> Self {
-        Self {
-            days: value.days.into_iter().map(Into::into).collect(),
-            start_local: value.start_local,
-            end_local: value.end_local,
-        }
-    }
-}
-
-impl From<transcoding::schedule::TranscodeWindow> for TranscodeWindow {
-    fn from(value: transcoding::schedule::TranscodeWindow) -> Self {
-        Self {
-            days: value.days.into_iter().map(Into::into).collect(),
-            start_local: value.start_local,
-            end_local: value.end_local,
-        }
-    }
+    pub(crate) end_local: String,
 }
 
 /// Why transcoding is not allowed now.
@@ -597,47 +404,20 @@ pub enum TranscodeBlockValue {
     OutsideWindow,
 }
 
-impl From<transcoding::schedule::TranscodeBlock> for TranscodeBlockValue {
-    fn from(block: transcoding::schedule::TranscodeBlock) -> Self {
-        match block {
-            transcoding::schedule::TranscodeBlock::Paused => Self::Paused,
-            transcoding::schedule::TranscodeBlock::OutsideWindow => Self::OutsideWindow,
-        }
-    }
-}
-
 /// The transcoding settings and whether they allow transcoding at the moment
 /// they were read.
 #[derive(SimpleObject)]
 pub struct TranscodeSettingsPayload {
     /// Whether the pause switch is on.
-    paused: bool,
+    pub(crate) paused: bool,
     /// No windows means transcoding is allowed at any time.
-    windows: Vec<TranscodeWindow>,
+    pub(crate) windows: Vec<TranscodeWindow>,
     /// Whether transcoding is allowed at the moment the settings were read.
-    allowed_now: bool,
+    pub(crate) allowed_now: bool,
     /// Null while allowed.
-    blocked_by: Option<TranscodeBlockValue>,
+    pub(crate) blocked_by: Option<TranscodeBlockValue>,
     /// When the answer next changes on its own; null when it never does.
-    changes_at: Option<chrono::DateTime<chrono::Utc>>,
-}
-
-impl From<transcoding::TranscodeSettingsState> for TranscodeSettingsPayload {
-    fn from(value: transcoding::TranscodeSettingsState) -> Self {
-        Self {
-            paused: value.settings.paused,
-            windows: value
-                .settings
-                .schedule
-                .windows
-                .into_iter()
-                .map(Into::into)
-                .collect(),
-            allowed_now: value.allowance.allowed,
-            blocked_by: value.allowance.blocked_by.map(Into::into),
-            changes_at: value.allowance.changes_at,
-        }
-    }
+    pub(crate) changes_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 /// The transcoding settings to save.
@@ -647,45 +427,6 @@ pub struct UpdateTranscodeSettingsInput {
     paused: bool,
     /// At most 28 windows; an empty list allows transcoding at any time.
     windows: Vec<TranscodeWindow>,
-}
-
-/// `profiles` as payloads, with `usedBy` filled in only when `selected`:
-/// one usage read for the whole list.
-async fn profile_payloads(
-    ctx: &Context<'_>,
-    profiles: Vec<domain::TranscodeProfile>,
-    selected: bool,
-) -> GqlResult<Vec<TranscodeProfilePayload>> {
-    let mut usage = if selected {
-        let app = app_from_ctx(ctx)?;
-        let actor = actor_from_ctx(ctx)?;
-        app.transcode_profile_usage(&actor, &profiles)
-            .await
-            .map_err(to_gql_error)?
-    } else {
-        Default::default()
-    };
-    Ok(profiles
-        .into_iter()
-        .map(|profile| {
-            let used_by = usage.remove(&profile.id).unwrap_or_default();
-            let mut payload = TranscodeProfilePayload::from(profile);
-            payload.used_by = used_by.into();
-            payload
-        })
-        .collect())
-}
-
-/// One profile as a payload, `usedBy` filled in only when selected.
-async fn profile_payload(
-    ctx: &Context<'_>,
-    profile: domain::TranscodeProfile,
-) -> GqlResult<TranscodeProfilePayload> {
-    let selected = ctx.look_ahead().field("usedBy").exists();
-    Ok(profile_payloads(ctx, vec![profile], selected)
-        .await?
-        .pop()
-        .expect("one profile in, one payload out"))
 }
 
 /// One piece of a previewed ffmpeg command. The pieces, joined as they
@@ -835,49 +576,26 @@ pub enum TranscodeComparisonState {
 #[derive(SimpleObject)]
 pub struct TranscodeComparisonPayload {
     /// Names the comparison in its files' paths.
-    id: ID,
+    pub(crate) id: ID,
     /// Where it stands.
-    state: TranscodeComparisonState,
+    pub(crate) state: TranscodeComparisonState,
     /// Where the stretch was asked to start, in seconds. The copy starts on
     /// the key frame at or before it.
-    start_seconds: f64,
+    pub(crate) start_seconds: f64,
     /// How long the stretch is, in seconds.
-    length_seconds: f64,
+    pub(crate) length_seconds: f64,
     /// How much of the stretch the encode has got through, in seconds, as
     /// the machine last reported it. At most `lengthSeconds`.
-    encoded_seconds: f64,
+    pub(crate) encoded_seconds: f64,
     /// The copied stretch's size, once it arrived.
-    source_bytes: Option<Long>,
+    pub(crate) source_bytes: Option<Long>,
     /// The encode's size, once it arrived.
-    encode_bytes: Option<Long>,
+    pub(crate) encode_bytes: Option<Long>,
     /// Why a comparison failed: a `TRANSCODE_TEST_*` reason, the machine's
     /// guard code for a pass it refused, or its pass end code.
-    reason: Option<String>,
+    pub(crate) reason: Option<String>,
     /// What the machine said of a failure, for people.
-    error_output: Option<String>,
-}
-
-impl From<transcoding::compare::TranscodeComparison> for TranscodeComparisonPayload {
-    fn from(value: transcoding::compare::TranscodeComparison) -> Self {
-        use transcoding::compare::ComparisonState;
-        let bytes =
-            |bytes: Option<u64>| bytes.map(|bytes| Long(i64::try_from(bytes).unwrap_or(i64::MAX)));
-        Self {
-            id: ID(value.id),
-            state: match value.state {
-                ComparisonState::Running => TranscodeComparisonState::Running,
-                ComparisonState::Ready => TranscodeComparisonState::Ready,
-                ComparisonState::Failed => TranscodeComparisonState::Failed,
-            },
-            start_seconds: value.start_seconds,
-            length_seconds: value.length_seconds,
-            encoded_seconds: value.encoded_seconds,
-            source_bytes: bytes(value.source_bytes),
-            encode_bytes: bytes(value.encode_bytes),
-            reason: value.reason.as_ref().map(|reason| reason.code().to_owned()),
-            error_output: value.error_output,
-        }
-    }
+    pub(crate) error_output: Option<String>,
 }
 
 /// What to compare: a library file, a profile's settings, and where to
@@ -911,20 +629,9 @@ pub enum TranscodeTestMachineKind {
 #[derive(InputObject)]
 pub struct TranscodeTestMachineInput {
     /// Which kind of machine it is.
-    kind: TranscodeTestMachineKind,
+    pub(crate) kind: TranscodeTestMachineKind,
     /// The SSH host's or the worker's id; not used for Scryer's own ffmpeg.
-    id: Option<ID>,
-}
-
-impl From<TranscodeTestMachineInput> for domain::arguments_test::TestMachine {
-    fn from(value: TranscodeTestMachineInput) -> Self {
-        let id = value.id.map(|id| id.0).unwrap_or_default();
-        match value.kind {
-            TranscodeTestMachineKind::ScryerFfmpeg => Self::ScryerFfmpeg,
-            TranscodeTestMachineKind::SshHost => Self::SshHost(id),
-            TranscodeTestMachineKind::RemoteWorker => Self::RemoteWorker(id),
-        }
-    }
+    pub(crate) id: Option<ID>,
 }
 
 /// How a test of Expert arguments ended. A test the machine did not take
@@ -932,37 +639,21 @@ impl From<TranscodeTestMachineInput> for domain::arguments_test::TestMachine {
 #[derive(SimpleObject)]
 pub struct TranscodeArgumentsTestPayload {
     /// ffmpeg exited 0.
-    passed: bool,
+    pub(crate) passed: bool,
     /// The frames ffmpeg last reported.
-    frames: Option<i32>,
+    pub(crate) frames: Option<i32>,
     /// The output length ffmpeg last reported, in seconds.
-    seconds: Option<f64>,
+    pub(crate) seconds: Option<f64>,
     /// The end of ffmpeg's log, for a test that did not pass.
-    error_output: Option<String>,
+    pub(crate) error_output: Option<String>,
     /// Why the test ended other than by ffmpeg's exit:
     /// `TRANSCODE_TEST_TIMED_OUT`, `TRANSCODE_TEST_MACHINE_UNABLE`, or the
     /// code the machine refused the arguments with.
-    reason: Option<String>,
+    pub(crate) reason: Option<String>,
     /// The argument the machine refused, when it named one.
-    argument: Option<String>,
+    pub(crate) argument: Option<String>,
     /// The spelling the machine accepts instead, when it named one.
-    accepted: Option<String>,
-}
-
-impl From<domain::arguments_test::ArgumentsTest> for TranscodeArgumentsTestPayload {
-    fn from(value: domain::arguments_test::ArgumentsTest) -> Self {
-        Self {
-            passed: value.passed,
-            frames: value
-                .frames
-                .map(|frames| i32::try_from(frames).unwrap_or(i32::MAX)),
-            seconds: value.seconds,
-            error_output: value.error_output,
-            reason: value.reason.as_ref().map(|reason| reason.code().to_owned()),
-            argument: value.argument,
-            accepted: value.accepted,
-        }
-    }
+    pub(crate) accepted: Option<String>,
 }
 
 #[derive(Default)]
@@ -1143,9 +834,9 @@ impl TranscodeProfileMutations {
 #[graphql(name = "TranscodeEncodingMachine")]
 pub struct TranscodeEncodingMachinePayload {
     /// Its worker id.
-    id: ID,
+    pub(crate) id: ID,
     /// Its worker name.
-    name: String,
+    pub(crate) name: String,
 }
 
 /// What this instance's machines can encode in one video format.
@@ -1153,14 +844,14 @@ pub struct TranscodeEncodingMachinePayload {
 #[graphql(name = "TranscodeVideoFormatChoice")]
 pub struct TranscodeVideoFormatChoicePayload {
     /// The video format.
-    format: TranscodeVideoFormatValue,
+    pub(crate) format: TranscodeVideoFormatValue,
     /// Ids of the machines with a software encoder for it.
-    software_machine_ids: Vec<ID>,
+    pub(crate) software_machine_ids: Vec<ID>,
     /// Ids of the machines with a hardware encoder for it that passed its
     /// probe.
-    hardware_machine_ids: Vec<ID>,
+    pub(crate) hardware_machine_ids: Vec<ID>,
     /// Those hardware encoders, by ffmpeg name.
-    hardware_encoders: Vec<String>,
+    pub(crate) hardware_encoders: Vec<String>,
 }
 
 /// The video formats and hardware a profile is offered.
@@ -1168,40 +859,10 @@ pub struct TranscodeVideoFormatChoicePayload {
 #[graphql(name = "TranscodeVideoChoices")]
 pub struct TranscodeVideoChoicesPayload {
     /// The machines that reported; empty while none has.
-    machines: Vec<TranscodeEncodingMachinePayload>,
+    pub(crate) machines: Vec<TranscodeEncodingMachinePayload>,
     /// Every video format Scryer encodes, with the machines that can.
-    formats: Vec<TranscodeVideoFormatChoicePayload>,
+    pub(crate) formats: Vec<TranscodeVideoFormatChoicePayload>,
     /// Ids of the machines that convert HDR to SDR, which an SDR profile
     /// needs for an HDR source.
-    tone_mapping_machine_ids: Vec<ID>,
-}
-
-impl From<domain::TranscodeVideoChoices> for TranscodeVideoChoicesPayload {
-    fn from(value: domain::TranscodeVideoChoices) -> Self {
-        Self {
-            machines: value
-                .machines
-                .into_iter()
-                .map(|machine| TranscodeEncodingMachinePayload {
-                    id: ID(machine.id),
-                    name: machine.name,
-                })
-                .collect(),
-            formats: value
-                .formats
-                .into_iter()
-                .map(|choice| TranscodeVideoFormatChoicePayload {
-                    format: choice.format.into(),
-                    software_machine_ids: choice.software.into_iter().map(ID).collect(),
-                    hardware_machine_ids: choice.hardware.into_iter().map(ID).collect(),
-                    hardware_encoders: choice
-                        .hardware_encoders
-                        .into_iter()
-                        .map(str::to_string)
-                        .collect(),
-                })
-                .collect(),
-            tone_mapping_machine_ids: value.tone_mapping.into_iter().map(ID).collect(),
-        }
-    }
+    pub(crate) tone_mapping_machine_ids: Vec<ID>,
 }

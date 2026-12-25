@@ -1,111 +1,154 @@
-//! Base64 for payloads: one engine per alphabet and padding rule, running on
+//! Base64 for payloads: one encoding per alphabet and padding rule, running on
 //! the vector instructions the machine has.
 //!
-//! An engine looks for AVX2 on x86_64 and NEON on aarch64 the first time it is
-//! used, and does the same work in scalar code when the machine has neither.
-//! What it writes, what it accepts and the error it returns are the same
-//! either way.
+//! `base64-simd` picks AVX2 or SSSE3 on x86_64 when it runs and uses NEON on
+//! aarch64, and does the same work in scalar code when the machine has none of
+//! them. What it writes and what it accepts are the same either way. It says
+//! that text is not base64, not where or why.
 //!
-//! Its table lookups are not constant-time. Keys, tokens, password hashes and
+//! It is not constant-time throughout. Keys, tokens, password hashes and
 //! sign-in challenges do not go through here.
 
-use std::sync::LazyLock;
+/// The text is not base64 in the alphabet and padding rule asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DecodeError;
 
-use ::base64::Engine as _;
-use ::base64::engine::Config as _;
-use ::base64::engine::general_purpose::{GeneralPurposeConfig, NO_PAD, PAD};
+impl std::fmt::Display for DecodeError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("the text is not valid base64")
+    }
+}
 
-pub use ::base64::DecodeError;
-
-// Chosen by architecture alone. Building without the crate's vector engine is
-// an error on these targets, not a quiet switch to the slow one.
-#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-type Engine = ::base64::engine::Simd;
-#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-type Engine = ::base64::engine::GeneralPurpose;
+impl std::error::Error for DecodeError {}
 
 /// `+` and `/`, padded. Decoding requires the padding.
-pub static STANDARD: Base64 = Base64(LazyLock::new(|| standard(PAD)));
+pub static STANDARD: Base64 = Base64(base64_simd::STANDARD);
 /// `+` and `/`, without padding. Decoding refuses padding.
-pub static STANDARD_NO_PAD: Base64 = Base64(LazyLock::new(|| standard(NO_PAD)));
+pub static STANDARD_NO_PAD: Base64 = Base64(base64_simd::STANDARD_NO_PAD);
 /// `-` and `_`, padded. Decoding requires the padding.
-pub static URL_SAFE: Base64 = Base64(LazyLock::new(|| url_safe(PAD)));
+pub static URL_SAFE: Base64 = Base64(base64_simd::URL_SAFE);
 /// `-` and `_`, without padding. Decoding refuses padding.
-pub static URL_SAFE_NO_PAD: Base64 = Base64(LazyLock::new(|| url_safe(NO_PAD)));
+pub static URL_SAFE_NO_PAD: Base64 = Base64(base64_simd::URL_SAFE_NO_PAD);
 
-/// One alphabet and padding rule.
+/// One alphabet and padding rule. Decoding also refuses white space and a last
+/// character that carries bits past the last byte.
 #[derive(Debug)]
-pub struct Base64(LazyLock<Engine>);
-
-#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-fn standard(config: GeneralPurposeConfig) -> Engine {
-    Engine::standard(config)
-}
-
-#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-fn url_safe(config: GeneralPurposeConfig) -> Engine {
-    Engine::url_safe(config)
-}
-
-#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-fn standard(config: GeneralPurposeConfig) -> Engine {
-    Engine::new(&::base64::alphabet::STANDARD, config)
-}
-
-#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
-fn url_safe(config: GeneralPurposeConfig) -> Engine {
-    Engine::new(&::base64::alphabet::URL_SAFE, config)
-}
+pub struct Base64(base64_simd::Base64);
 
 impl Base64 {
-    /// The characters `bytes` raw bytes encode to, or none past what a length
+    /// The characters `bytes` raw bytes encode to, or none past what a buffer
     /// can hold.
     pub fn encoded_len(&self, bytes: usize) -> Option<usize> {
-        ::base64::encoded_len(bytes, self.0.config().encode_padding())
+        // `encoded_length` panics past this.
+        (bytes <= usize::MAX / 2).then(|| self.0.encoded_length(bytes))
     }
 
     /// Encode into one string of exactly the encoded length.
     pub fn encode(&self, bytes: impl AsRef<[u8]>) -> String {
-        self.0.encode(bytes)
+        self.0.encode_to_string(bytes)
     }
 
     /// Encode onto the end of `text`. A payload can be encoded in pieces when
     /// every piece but the last is a multiple of three bytes long.
     pub fn encode_onto(&self, bytes: impl AsRef<[u8]>, text: &mut String) {
-        self.0.encode_string(bytes, text);
+        let bytes = bytes.as_ref();
+        // `encode_append` grows `text` to the exact length each time, which
+        // would copy it once per piece. Growing it here first does not.
+        text.reserve(self.0.encoded_length(bytes.len()));
+        self.0.encode_append(bytes, text);
     }
 
-    /// Decode into one buffer sized from the length of `text`.
+    /// Decode into one buffer of exactly the decoded length.
     pub fn decode(&self, text: impl AsRef<[u8]>) -> Result<Vec<u8>, DecodeError> {
-        self.0.decode(text)
+        self.0.decode_to_vec(text).map_err(|_| DecodeError)
     }
 
-    /// Decode onto the end of `bytes`. After an error, what was added to
-    /// `bytes` is unspecified.
+    /// Decode onto the end of `bytes`. After an error, `bytes` holds what it
+    /// held before.
     pub fn decode_onto(
         &self,
         text: impl AsRef<[u8]>,
         bytes: &mut Vec<u8>,
     ) -> Result<(), DecodeError> {
-        self.0.decode_vec(text, bytes)
+        let text = text.as_ref();
+        // As in `encode_onto`: grow for the pieces still to come.
+        bytes.reserve(self.0.estimated_decoded_length(text.len()));
+        self.0.decode_append(text, bytes).map_err(|_| DecodeError)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::hint::black_box;
-    use std::time::Instant;
-
-    use ::base64::engine::GeneralPurpose;
-    use ::base64::engine::general_purpose as scalar;
-
     use super::*;
 
-    const ENGINES: [(&Base64, &GeneralPurpose); 4] = [
-        (&STANDARD, &scalar::STANDARD),
-        (&STANDARD_NO_PAD, &scalar::STANDARD_NO_PAD),
-        (&URL_SAFE, &scalar::URL_SAFE),
-        (&URL_SAFE_NO_PAD, &scalar::URL_SAFE_NO_PAD),
+    /// The encoding written out from RFC 4648, one character at a time.
+    #[derive(Clone, Copy)]
+    struct Plain {
+        last_two: [u8; 2],
+        padded: bool,
+    }
+
+    impl Plain {
+        fn alphabet(self) -> Vec<u8> {
+            (b'A'..=b'Z')
+                .chain(b'a'..=b'z')
+                .chain(b'0'..=b'9')
+                .chain(self.last_two)
+                .collect()
+        }
+
+        fn encode(self, raw: &[u8]) -> String {
+            let alphabet = self.alphabet();
+            let mut text = String::new();
+            for group in raw.chunks(3) {
+                let mut bytes = [0_u8; 3];
+                bytes[..group.len()].copy_from_slice(group);
+                let bits = u32::from_be_bytes([0, bytes[0], bytes[1], bytes[2]]);
+                for at in 0..4 {
+                    if at <= group.len() {
+                        let value = (bits >> (18 - 6 * at)) & 0x3f;
+                        text.push(char::from(alphabet[value as usize]));
+                    } else if self.padded {
+                        text.push('=');
+                    }
+                }
+            }
+            text
+        }
+
+        /// The bytes of `text`, or none when it is not what [`Self::encode`]
+        /// writes for them.
+        fn decode(self, text: &[u8]) -> Option<Vec<u8>> {
+            let mut values = [None; 256];
+            for (value, known) in (0_u32..).zip(self.alphabet()) {
+                values[usize::from(known)] = Some(value);
+            }
+            let end = text.iter().rposition(|byte| *byte != b'=');
+            let mut raw = Vec::new();
+            for group in text[..end.map_or(0, |at| at + 1)].chunks(4) {
+                let mut bits = 0_u32;
+                for at in 0..4 {
+                    let value = match group.get(at) {
+                        Some(byte) => values[usize::from(*byte)]?,
+                        None => 0,
+                    };
+                    bits = (bits << 6) | value;
+                }
+                raw.extend_from_slice(&bits.to_be_bytes()[1..group.len()]);
+            }
+            (self.encode(&raw).as_bytes() == text).then_some(raw)
+        }
+    }
+
+    const fn plain(last_two: [u8; 2], padded: bool) -> Plain {
+        Plain { last_two, padded }
+    }
+
+    const ENGINES: [(&Base64, Plain); 4] = [
+        (&STANDARD, plain(*b"+/", true)),
+        (&STANDARD_NO_PAD, plain(*b"+/", false)),
+        (&URL_SAFE, plain(*b"-_", true)),
+        (&URL_SAFE_NO_PAD, plain(*b"-_", false)),
     ];
 
     /// Bytes that differ per seed and are the same on every run.
@@ -153,12 +196,14 @@ mod tests {
     }
 
     #[test]
-    fn every_length_encodes_and_decodes_as_the_scalar_engine_does() {
-        let larger = [4_095, 4_096, 65_537, 1_000_001, 3 * 1024 * 1024];
-        for (engine, scalar) in ENGINES {
-            for len in (0..=1024).chain(larger) {
+    fn every_length_encodes_and_decodes_as_the_rfc_says() {
+        // Every length up to several of the widest vector blocks, then a few
+        // that keep the vector loop going, with and without a tail.
+        let larger = [1_023, 1_024, 1_025, 4_095, 4_096, 16_385];
+        for (engine, plain) in ENGINES {
+            for len in (0..=260).chain(larger) {
                 let raw = noise(len as u64 + 1, len);
-                let expected = scalar.encode(&raw);
+                let expected = plain.encode(&raw);
 
                 let encoded = engine.encode(&raw);
                 assert_eq!(encoded, expected, "{len}");
@@ -174,143 +219,109 @@ mod tests {
                 assert_eq!(engine.decode_onto(&expected, &mut bytes), Ok(()));
                 assert_eq!(bytes.strip_prefix(b"before:"), Some(raw.as_slice()));
             }
+            assert_eq!(engine.encoded_len(usize::MAX), None);
         }
     }
 
     #[test]
     fn pieces_of_three_bytes_join_into_one_encoding() {
         let raw = noise(7, 100_001);
-        for (engine, scalar) in ENGINES {
+        for (engine, plain) in ENGINES {
             for step in [3, 768, 24 * 1024, 48 * 1024] {
                 let mut text = String::new();
                 for piece in raw.chunks(step) {
                     engine.encode_onto(piece, &mut text);
                 }
-                assert_eq!(text, scalar.encode(&raw), "{step}");
+                assert_eq!(text, plain.encode(&raw), "{step}");
+
+                // Pieces share the buffer's growth: it does not end at the
+                // exact length after every one of them.
+                let mut growths = 0;
+                let mut text = String::new();
+                for piece in raw.chunks(step) {
+                    let before = text.capacity();
+                    engine.encode_onto(piece, &mut text);
+                    growths += usize::from(text.capacity() != before);
+                }
+                assert!(growths <= 20, "{step}: {growths}");
             }
         }
     }
 
     #[test]
-    fn refusals_name_the_same_cause_and_place() {
+    fn refused_text_leaves_the_buffer_as_it_was() {
         // The bad byte sits inside the vector loop.
         let mut text = "A".repeat(400).into_bytes();
         text[200] = b'!';
         for (engine, _) in ENGINES {
-            assert_eq!(
-                engine.decode(&text),
-                Err(DecodeError::InvalidByte(200, b'!'))
-            );
+            assert_eq!(engine.decode(&text), Err(DecodeError));
+            let mut bytes = b"before".to_vec();
+            assert_eq!(engine.decode_onto(&text, &mut bytes), Err(DecodeError));
+            assert_eq!(bytes, b"before");
         }
         // The other alphabet's characters are invalid bytes in this one.
         text[200] = b'-';
-        assert_eq!(
-            STANDARD.decode(&text),
-            Err(DecodeError::InvalidByte(200, b'-'))
-        );
+        assert_eq!(STANDARD.decode(&text), Err(DecodeError));
         text[200] = b'+';
-        assert_eq!(
-            URL_SAFE.decode(&text),
-            Err(DecodeError::InvalidByte(200, b'+'))
-        );
+        assert_eq!(URL_SAFE.decode(&text), Err(DecodeError));
 
-        assert_eq!(STANDARD.decode("Zg"), Err(DecodeError::InvalidPadding));
-        assert_eq!(
-            STANDARD_NO_PAD.decode("Zg=="),
-            Err(DecodeError::InvalidPadding)
-        );
-        assert!(matches!(
-            STANDARD.decode("Zh=="),
-            Err(DecodeError::InvalidLastSymbol { .. })
-        ));
-        assert!(matches!(
-            STANDARD.decode("A".repeat(401)),
-            Err(DecodeError::InvalidLength(_))
-        ));
+        for refused in ["Zg", "Zg=", "Zh==", "Zg==\n", "Zm9v\nZm9v", "===="] {
+            assert_eq!(STANDARD.decode(refused), Err(DecodeError), "{refused:?}");
+        }
+        for refused in ["Zg==", "Zg=", "Zh", "Z", "Zg\n"] {
+            assert_eq!(
+                STANDARD_NO_PAD.decode(refused),
+                Err(DecodeError),
+                "{refused:?}"
+            );
+        }
     }
 
     #[test]
-    fn damaged_text_is_refused_exactly_as_the_scalar_engine_refuses_it() {
-        let same = |engine: &Base64, scalar: &GeneralPurpose, text: &[u8]| {
-            let expected = scalar.decode(text);
-            assert_eq!(engine.decode(text), expected);
-            expected.is_err()
+    fn damaged_text_is_refused_unless_it_is_another_encoding() {
+        let same = |engine: &Base64, plain: Plain, text: &[u8]| {
+            let expected = plain.decode(text);
+            assert_eq!(engine.decode(text).ok(), expected);
+            expected.is_none()
         };
+        // Both sides of every range an alphabet is made of, and the bytes that
+        // whitespace, padding and text that is not ASCII would bring.
+        let edges = b"\0\t\n\r +,-./09:=@AZ[^_`az{~\x7f\x80\xc3\xff";
         let mut refused = 0_usize;
-        for (engine, scalar) in ENGINES {
-            // Every byte value, at the edges of the vector blocks and between.
-            for len in [96, 97, 98, 300] {
-                let text = scalar.encode(noise(len as u64, len)).into_bytes();
+        for (engine, plain) in ENGINES {
+            // Every byte value in the vector loop and at the very end, and the
+            // edge values at the block boundaries and in the rest of the tail.
+            for len in [96, 97, 98] {
+                let text = plain.encode(&noise(len as u64, len)).into_bytes();
+                let all: Vec<u8> = (0..=u8::MAX).collect();
+                let last = text.len() - 1;
                 for at in [0, 1, 15, 16, 31, 32, 63, 64, text.len() / 2]
                     .into_iter()
                     .chain(text.len() - 5..text.len())
                 {
-                    for value in 0..=u8::MAX {
+                    let values = if at == 0 || at == 32 || at == last {
+                        all.as_slice()
+                    } else {
+                        edges
+                    };
+                    for &value in values {
                         let mut damaged = text.clone();
                         damaged[at] = value;
-                        refused += usize::from(same(engine, scalar, &damaged));
+                        refused += usize::from(same(engine, plain, &damaged));
                     }
                 }
             }
             // Every truncation, and padding added or taken away.
-            let text = scalar.encode(noise(3, 200)).into_bytes();
+            let text = plain.encode(&noise(3, 200)).into_bytes();
             for end in 0..text.len() {
-                refused += usize::from(same(engine, scalar, &text[..end]));
+                refused += usize::from(same(engine, plain, &text[..end]));
                 for padding in ["=", "==", "===", "===="] {
                     let mut padded = text[..end].to_vec();
                     padded.extend_from_slice(padding.as_bytes());
-                    refused += usize::from(same(engine, scalar, &padded));
+                    refused += usize::from(same(engine, plain, &padded));
                 }
             }
         }
-        assert!(refused > 10_000, "{refused}");
-    }
-
-    /// Time per call for a 10 MB and a 40 MB payload. Reports only.
-    #[test]
-    #[ignore = "measurement, run by hand"]
-    fn report_scalar_and_vector_time() {
-        fn best_of_five<T>(mut run: impl FnMut() -> T) -> f64 {
-            (0..5)
-                .map(|_| {
-                    let started = Instant::now();
-                    black_box(run());
-                    started.elapsed().as_secs_f64() * 1_000.0
-                })
-                .fold(f64::INFINITY, f64::min)
-        }
-
-        // The end of the engine's description names the instruction set in use.
-        let engine = format!("{:?}", *STANDARD.0);
-        println!("{}", engine.rsplit("config:").next().unwrap_or(&engine));
-        for megabytes in [10, 40] {
-            let raw = noise(11, megabytes * 1_000_000);
-            let text = scalar::STANDARD.encode(&raw);
-            let in_pieces = |encode: &dyn Fn(&[u8], &mut String)| {
-                let mut step = String::new();
-                for piece in raw.chunks(24 * 1024) {
-                    step.clear();
-                    encode(piece, &mut step);
-                    black_box(&step);
-                }
-            };
-            println!(
-                "{megabytes} MB encode: scalar {:.2} ms, vector {:.2} ms",
-                best_of_five(|| scalar::STANDARD.encode(&raw)),
-                best_of_five(|| STANDARD.encode(&raw)),
-            );
-            println!(
-                "{megabytes} MB encode in 24 KiB steps: scalar {:.2} ms, vector {:.2} ms",
-                best_of_five(|| in_pieces(
-                    &|piece, step| scalar::STANDARD.encode_string(piece, step)
-                )),
-                best_of_five(|| in_pieces(&|piece, step| STANDARD.encode_onto(piece, step))),
-            );
-            println!(
-                "{megabytes} MB decode: scalar {:.2} ms, vector {:.2} ms",
-                best_of_five(|| scalar::STANDARD.decode(&text)),
-                best_of_five(|| STANDARD.decode(&text)),
-            );
-        }
+        assert!(refused > 5_000, "{refused}");
     }
 }

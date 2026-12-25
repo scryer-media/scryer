@@ -3,8 +3,7 @@ use std::time::{Duration as StdDuration, Instant};
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use aws_lc_rs::hmac;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 
 use super::*;
 use crate::quality::release_listing::ReleaseListingSnapshot;
@@ -145,7 +144,7 @@ impl AppUseCase {
                 "failed to generate release candidate password reference: {error}"
             ))
         })?;
-        Ok(URL_SAFE_NO_PAD.encode(bytes))
+        Ok(URL_SAFE_NO_PAD.encode_to_string(bytes))
     }
 
     #[expect(

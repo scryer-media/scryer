@@ -1,5 +1,4 @@
 use async_trait::async_trait;
-use base64::Engine as _;
 use chrono::TimeZone;
 use chrono::{DateTime, Utc};
 use reqwest::multipart;
@@ -1847,9 +1846,8 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        let after = offset.map(|value| {
-            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("off:{value}"))
-        });
+        let after = offset
+            .map(|value| base64_simd::URL_SAFE_NO_PAD.encode_to_string(format!("off:{value}")));
         self.graphql_listing::<HistoryItemsPayload>(
             document,
             json!({
@@ -3110,7 +3108,7 @@ impl DownloadClient for WeaverDownloadClient {
                             graphql_docs::SUBMIT_NZB_COMPAT_MUTATION,
                             json!({
                                 "source": {
-                                    "nzbBase64": base64::engine::general_purpose::STANDARD.encode(nzb_bytes),
+                                    "nzbBase64": base64_simd::STANDARD.encode_to_string(nzb_bytes),
                                 },
                                 "filename": nzb_filename,
                                 "password": password,
@@ -4027,7 +4025,6 @@ mod tests {
     #[tokio::test]
     async fn staged_header_passwords_reach_each_client_without_changing_nzb_body() {
         use super::super::{nzbget::NzbgetDownloadClient, sabnzbd::SabnzbdDownloadClient};
-        use base64::Engine;
         use serde_json::Value;
         let body = b"<?xml version=\"1.0\"?>\r\n<nzb><head><meta type=\"password\">synthetic-body-only</meta></head></nzb>\r\n";
         for client_type in ["weaver", "sabnzbd", "nzbget"] {
@@ -4126,8 +4123,8 @@ mod tests {
                 "nzbget" => {
                     let json: Value = serde_json::from_slice(&upload.body).unwrap();
                     assert_eq!(
-                        base64::engine::general_purpose::STANDARD
-                            .decode(json["params"][1].as_str().unwrap())
+                        base64_simd::STANDARD
+                            .decode_to_vec(json["params"][1].as_str().unwrap())
                             .unwrap(),
                         body
                     );
@@ -4207,7 +4204,6 @@ mod tests {
 
     #[tokio::test]
     async fn exact_observation_advances_capped_pages_and_finishes_history() {
-        use base64::Engine;
         use scryer_application::{ClientJobLocator, DownloadClientObservation};
         let server = MockServer::start().await;
         Mock::given(method("POST"))
@@ -4226,8 +4222,7 @@ mod tests {
             .mount(&server)
             .await;
         for offset in 0..=2 {
-            let cursor =
-                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("off:{offset}"));
+            let cursor = base64_simd::URL_SAFE_NO_PAD.encode_to_string(format!("off:{offset}"));
             let items = if offset == 2 {
                 json!([])
             } else {

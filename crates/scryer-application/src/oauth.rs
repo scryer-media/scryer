@@ -1,7 +1,6 @@
 use aws_lc_rs::hmac;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
 use scryer_domain::{Id, MediaServerProvider, User};
 use std::collections::BTreeSet;
@@ -1145,7 +1144,7 @@ fn random_oauth_secret() -> AppResult<String> {
     let mut bytes = [0_u8; OAUTH_SECRET_BYTES];
     rng.fill(&mut bytes)
         .map_err(|_| AppError::Repository("failed to generate OAuth token".into()))?;
-    Ok(URL_SAFE_NO_PAD.encode(bytes))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(bytes))
 }
 
 pub(crate) fn oauth_scope_has_jellyfin_link(scope: &str) -> bool {

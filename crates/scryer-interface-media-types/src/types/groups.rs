@@ -2,8 +2,8 @@ use super::{
     AppPermissionValue, LibraryPermissionGrantInput, LibraryPermissionValue,
     UserLibraryPermissionGrantPayload,
 };
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 /// Where a group membership comes from.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

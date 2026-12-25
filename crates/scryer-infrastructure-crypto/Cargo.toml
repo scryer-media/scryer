@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 aws-lc-rs = { workspace = true }
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 scryer-application = { path = "../scryer-application" }
 serde = { workspace = true }
 

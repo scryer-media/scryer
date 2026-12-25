@@ -2,7 +2,7 @@ use std::io::Cursor;
 use std::ops::Deref;
 
 use aws_lc_rs::{digest, rand::SecureRandom, rand::SystemRandom, signature};
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64_simd::URL_SAFE_NO_PAD;
 use ciborium::value::Value as CborValue;
 use coset::{AsCborValue, CborSerializable, CoseKey, CoseKeyBuilder, iana};
 use passkey_types::{
@@ -667,7 +667,7 @@ impl Serialize for Base64UrlSafeData {
     where
         S: Serializer,
     {
-        serializer.serialize_str(&URL_SAFE_NO_PAD.encode(&self.0))
+        serializer.serialize_str(&URL_SAFE_NO_PAD.encode_to_string(&self.0))
     }
 }
 
@@ -691,8 +691,8 @@ impl<'de> Deserialize<'de> for Base64UrlSafeData {
             {
                 let value = value.trim();
                 URL_SAFE_NO_PAD
-                    .decode(value)
-                    .or_else(|_| base64::engine::general_purpose::STANDARD.decode(value))
+                    .decode_to_vec(value)
+                    .or_else(|_| base64_simd::STANDARD.decode_to_vec(value))
                     .map(Base64UrlSafeData)
                     .map_err(|_| E::invalid_value(serde::de::Unexpected::Str(value), &self))
             }
@@ -923,7 +923,7 @@ fn validate_client_data_json(
     if client_data.ty != expected_type {
         return Err(WebauthnError::InvalidClientData);
     }
-    if client_data.challenge != URL_SAFE_NO_PAD.encode(expected_challenge) {
+    if client_data.challenge != URL_SAFE_NO_PAD.encode_to_string(expected_challenge) {
         return Err(WebauthnError::InvalidClientData);
     }
     if client_data.origin != expected_origin {
@@ -1258,6 +1258,26 @@ mod tests {
     };
     use std::assert_matches;
 
+    #[test]
+    fn binary_fields_accept_unpadded_url_safe_or_padded_standard_base64() {
+        let read = |text: &str| {
+            Base64UrlSafeData::deserialize(serde::de::value::StrDeserializer::<
+                serde::de::value::Error,
+            >::new(text))
+            .map(Vec::from)
+        };
+        let raw = vec![0xfb, 0xff, 0xbf, 0xfb];
+        for accepted in ["-_-_-w", "+/+/+w==", " -_-_-w\n"] {
+            assert_eq!(read(accepted).as_ref(), Ok(&raw), "{accepted:?}");
+        }
+        assert_eq!(read(""), Ok(Vec::new()));
+        // Neither form: padded URL-safe, unpadded standard, both alphabets
+        // at once, an invalid byte, and bits past the last byte.
+        for refused in ["-_-_-w==", "+/+/+w", "-/-_-w", "-_!_-w", "-_-_-x"] {
+            assert!(read(refused).is_err(), "{refused:?}");
+        }
+    }
+
     // WebAuthn fixes rpIdHash and clientDataHash as SHA-256.
     #[allow(clippy::disallowed_methods)]
     fn authenticator_data_for(rp_id: &str, flags: u8, counter: u32) -> Vec<u8> {
@@ -1390,7 +1410,7 @@ mod tests {
         assert!(payload["publicKey"]["challenge"].as_str().unwrap().len() > 20);
         assert_eq!(
             payload["publicKey"]["user"]["id"],
-            URL_SAFE_NO_PAD.encode(user_uuid.as_bytes())
+            URL_SAFE_NO_PAD.encode_to_string(user_uuid.as_bytes())
         );
         assert_eq!(
             payload["publicKey"]["authenticatorSelection"]["residentKey"],
@@ -1552,12 +1572,12 @@ mod tests {
         );
         let client_data_json = serde_json::json!({
             "type": "webauthn.create",
-            "challenge": URL_SAFE_NO_PAD.encode(&state.challenge),
+            "challenge": URL_SAFE_NO_PAD.encode_to_string(&state.challenge),
             "origin": "https://scryer.test"
         })
         .to_string();
         let credential = RegisterPublicKeyCredential {
-            id: URL_SAFE_NO_PAD.encode(&credential_id),
+            id: URL_SAFE_NO_PAD.encode_to_string(&credential_id),
             raw_id: credential_id.into(),
             response: AuthenticatorAttestationResponseRaw {
                 attestation_object: attestation_object.into(),
