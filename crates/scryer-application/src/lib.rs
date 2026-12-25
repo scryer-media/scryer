@@ -30,10 +30,10 @@ pub use discovery::{
     DISCOVERY_DISMISSALS_PER_USER, DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT,
     DISCOVERY_NEIGHBORS_DEFAULT_LIMIT, DiscoveryCollectionMembersQuery, DiscoveryDismissalOutcome,
     DiscoveryDismissalPage, DiscoveryDismissalRecord, DiscoveryDismissalRefusal,
-    DiscoveryDismissalRepository, DiscoveryNeighborsQuery, DiscoveryNeighborsView,
-    DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge, LibraryGraphNode,
-    LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
-    catalog_ownership_decisions,
+    DiscoveryDismissalRepository, DiscoveryItemRunKind, DiscoveryNeighborsQuery,
+    DiscoveryNeighborsView, DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge,
+    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, StoredDiscoveryItemRunKind,
+    catalog_owned_probe_for_targets, catalog_ownership_decisions,
 };
 #[cfg(test)]
 pub(crate) use discovery::{
@@ -143,6 +143,10 @@ mod library_scan_progress;
 mod library_scan_titles;
 #[path = "library/scan/unmatched.rs"]
 mod library_scan_unmatched;
+pub use library::linked_adoption::LinkedFolderReason;
+pub use library_scan_unmatched::{
+    AnimeIdLookupReason, LibraryScanReason, PendingImportReason, StoredPendingImportReason,
+};
 pub mod lifecycle_claims;
 pub mod lists;
 pub mod media_file_profile_move_refusal;
@@ -608,11 +612,10 @@ pub use integration::workflow::{
 pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
 pub use library::rename::{
-    LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
-    RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
-    RenameApplyItemResult, RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy,
-    RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem, RenamePlanTitleFolder,
-    RenameSkipReason, RenameWriteAction, build_rename_plan_fingerprint, render_rename_template,
+    LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer, RenameApplyItemResult,
+    RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy, RenameMissingMetadataPolicy,
+    RenamePlan, RenamePlanItem, RenamePlanTitleFolder, RenameReason, RenameWriteAction,
+    StoredRenameReason, build_rename_plan_fingerprint, render_rename_template,
     sanitize_filesystem_component,
 };
 pub(crate) use library::rename::{
@@ -1200,9 +1203,9 @@ pub enum AppError {
     /// language instead of reading prose.
     ///
     /// One variant serves every feature. A feature adopts it by naming its
-    /// reasons in SCREAMING_SNAKE (lists keep theirs in `lists::refusal`), not
-    /// by adding a variant. A reason names the condition, never the wording,
-    /// and is part of the API once released.
+    /// reasons in SCREAMING_SNAKE (lists keep theirs in
+    /// `lists::refusal::ListReason`), not by adding a variant. A reason names
+    /// the condition, never the wording, and is part of the API once released.
     ///
     /// `facts` are values a client needs to act on the refusal (the id of the
     /// record in the way, say). Each travels as its own extension beside

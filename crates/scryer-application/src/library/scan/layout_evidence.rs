@@ -229,7 +229,7 @@ impl AppUseCase {
             .library_scan_unmatched_items
             .delete_pending_for_title_with_reason(
                 title_id,
-                crate::library_scan_unmatched::LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED,
+                crate::LibraryScanReason::LibraryLayoutChoiceRequired,
             )
             .await
         {

@@ -185,6 +185,11 @@ impl<R: ReasonCode> StoredReason<R> {
             Self::Unknown(_) => None,
         }
     }
+
+    /// Whether this is `reason`.
+    pub fn is(&self, reason: impl Into<R>) -> bool {
+        self.known() == Some(reason.into())
+    }
 }
 
 impl<R: ReasonCode> std::fmt::Display for StoredReason<R> {

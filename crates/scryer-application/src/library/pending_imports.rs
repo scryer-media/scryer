@@ -190,7 +190,7 @@ fn pending_import_item_from_unmatched(
         folder_path,
         query: item.query,
         year_hint: item.year_hint,
-        reason_class: PendingImportReasonClass::from_reason_code(&item.reason_code),
+        reason_class: PendingImportReasonClass::from_reason_code(item.reason_code.code()),
         reason: item.reason_code,
         search_attempts,
         size_bytes: item.size_bytes,
@@ -395,15 +395,16 @@ fn library_scan_summary_has_pending_import_success(summary: &LibraryScanSummary)
 /// deliberately took a folder away from its owner (FR-007).
 fn pending_import_item_is_folder_ownership_item(item: &LibraryScanUnmatchedItem) -> bool {
     item.reason_code
-        == crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
-        || item.reason_code
-            == crate::library_scan_unmatched::LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER
+        .is(crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder)
+        || item
+            .reason_code
+            .is(crate::LibraryScanReason::FolderOwnershipChangedByUser)
 }
 
 /// The reason codes [`pending_import_item_is_folder_ownership_item`] matches.
-pub const PENDING_IMPORT_FOLDER_OWNERSHIP_REASON_CODES: [&str; 2] = [
-    crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER,
-    crate::library_scan_unmatched::LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER,
+pub const PENDING_IMPORT_FOLDER_OWNERSHIP_REASON_CODES: [crate::LibraryScanReason; 2] = [
+    crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder,
+    crate::LibraryScanReason::FolderOwnershipChangedByUser,
 ];
 
 /// Whether a pending item still needs a person: a folder-ownership item, or
@@ -418,12 +419,16 @@ pub fn pending_import_item_requires_action(item: &LibraryScanUnmatchedItem) -> b
 /// scan bound to a title that already owns another folder.
 fn pending_import_item_allows_fix_match(item: &LibraryScanUnmatchedItem) -> bool {
     !crate::facet_definition(&item.facet).has_episodes
-        && item.reason_code
-            == crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
+        && item
+            .reason_code
+            .is(crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder)
 }
 
 fn reject_folder_ownership_conflict_resolution(item: &LibraryScanUnmatchedItem) -> AppResult<()> {
-    if item.reason_code == crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY {
+    if item
+        .reason_code
+        .is(crate::LibraryScanReason::InvalidTitleBoundary)
+    {
         return Err(AppError::validation_refused(
             crate::error_reasons::library::FOLDER_NOT_TITLE_BOUNDARY,
             "this folder is not a title boundary; select an individual title folder through Change folder",
@@ -711,11 +716,12 @@ impl AppUseCase {
                 item.title_name = Some(title_name.clone());
                 item.title_slug = title_slug.clone();
                 item.title_folder_path = title_folder_path.clone();
-                if item.reason
-                    == crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
+                if item
+                    .reason
+                    .is(crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder)
                     && invalid_ownership.contains(title_id)
                 {
-                    item.reason = "invalid_title_folder_ownership".into();
+                    item.reason = crate::LibraryScanReason::InvalidTitleFolderOwnership.into();
                 }
             }
         }
@@ -1734,8 +1740,9 @@ impl AppUseCase {
             )
         };
         if item.status != PendingImportStatus::Pending
-            || item.reason_code
-                != crate::library_scan_unmatched::LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED
+            || !item
+                .reason_code
+                .is(crate::LibraryScanReason::LibraryLayoutChoiceRequired)
         {
             return Err(not_pending());
         }

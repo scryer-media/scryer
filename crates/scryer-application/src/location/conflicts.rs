@@ -90,8 +90,8 @@ pub mod refusal {
 }
 
 /// Existing scanner reason identifying a duplicate folder bound to a title.
-pub const PENDING_REASON: &str =
-    crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER;
+pub const PENDING_REASON: crate::LibraryScanReason =
+    crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder;
 
 const MAX_SELECTION: usize = 1_000;
 const MAX_FILES: usize = 100_000;
@@ -707,8 +707,9 @@ impl AppUseCase {
             .await?;
         if crate::facet_definition(&item.facet).has_episodes
             || item.status != PendingImportStatus::Pending
-            || item.reason_code
-                != crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER
+            || !item
+                .reason_code
+                .is(crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder)
         {
             return Err(refused(
                 refusal::UNSUPPORTED,

@@ -2742,7 +2742,7 @@ pub struct PendingImportItem {
     pub folder_path: Option<String>,
     pub query: String,
     pub year_hint: Option<i32>,
-    pub reason: String,
+    pub reason: crate::StoredPendingImportReason,
     /// Coarse bucket derived from `reason`, for UI grouping and filtering.
     pub reason_class: PendingImportReasonClass,
     pub search_attempts: Vec<PendingImportSearchAttempt>,
@@ -2776,30 +2776,52 @@ impl PendingImportReasonClass {
     /// [`PendingImportReasonClass::Other`] rather than erroring, so the scanner
     /// can add codes without a coordinated API change.
     pub fn from_reason_code(reason_code: &str) -> Self {
-        match reason_code.trim() {
+        crate::PendingImportReason::parse(reason_code.trim()).map_or(Self::Other, Self::from_reason)
+    }
+
+    /// Bucket a reason the scanner knows.
+    pub fn from_reason(reason: crate::PendingImportReason) -> Self {
+        use crate::{LibraryScanReason, PendingImportReason};
+        match reason {
             // A lookup ran and produced nothing to choose from.
-            // `metadata_id_lookup_unresolved` is the same outcome for a folder
-            // that carries an external id: the id-anchored lookup came back
-            // empty and there is no title-text fallback to widen it.
-            "no_metadata_search_results"
-            | "no_metadata_match"
-            | "metadata_id_lookup_unresolved"
-            | "episode_lookup_failed" => Self::Unmatched,
-            // An anime id with no series behind it. A folder still held for the
-            // gateway's answer has not failed to match.
-            code if crate::library_scan_unmatched::AnimeIdLookupReason::from_code(code)
-                .is_some_and(|reason| !reason.is_held()) =>
-            {
-                Self::Unmatched
-            }
+            // An unresolved id lookup is the same outcome for a folder that
+            // carries an external id: the id-anchored lookup came back empty
+            // and there is no title-text fallback to widen it.
+            PendingImportReason::Scan(
+                LibraryScanReason::NoMetadataSearchResults
+                | LibraryScanReason::NoMetadataMatch
+                | LibraryScanReason::MetadataIdLookupUnresolved
+                | LibraryScanReason::EpisodeLookupFailed,
+            ) => Self::Unmatched,
             // A lookup produced candidates but none could be accepted.
-            "no_acceptable_metadata_match" => Self::Ambiguous,
+            PendingImportReason::Scan(LibraryScanReason::NoAcceptableMetadataMatch) => {
+                Self::Ambiguous
+            }
             // Media analysis failed, so the file's quality is unknown.
-            "skipped_file_metadata_unreadable" => Self::QualityUnknown,
-            // `episode_identity_missing`, `skipped_unusable_title_evidence`, and
-            // `title_already_owns_another_folder` are parse/ownership problems
-            // rather than match outcomes, so they fall through to `Other`.
-            _ => Self::Other,
+            PendingImportReason::Scan(LibraryScanReason::SkippedFileMetadataUnreadable) => {
+                Self::QualityUnknown
+            }
+            // Parse and ownership problems rather than match outcomes.
+            PendingImportReason::Scan(
+                LibraryScanReason::SkippedUnusableTitleEvidence
+                | LibraryScanReason::InvalidTitleBoundary
+                | LibraryScanReason::TitleAlreadyOwnsAnotherFolder
+                | LibraryScanReason::InvalidTitleFolderOwnership
+                | LibraryScanReason::FolderOwnershipChangedByUser
+                | LibraryScanReason::LibraryLayoutChoiceRequired
+                | LibraryScanReason::MetadataSearchFailed
+                | LibraryScanReason::TitleCreateFromSearchFailed
+                | LibraryScanReason::TitleFolderBoundaryUnresolved
+                | LibraryScanReason::EpisodeIdentityMissing
+                | LibraryScanReason::AnimeNumberingAmbiguous
+                | LibraryScanReason::UnresolvedPackScope
+                | LibraryScanReason::SeriesMovieAmbiguous,
+            ) => Self::Other,
+            // A folder still held for the gateway's answer has not failed to
+            // match; any other anime id has no series behind it.
+            PendingImportReason::AnimeId(reason) if reason.is_held() => Self::Other,
+            PendingImportReason::AnimeId(_) => Self::Unmatched,
+            PendingImportReason::LinkedFolder(_) => Self::Other,
         }
     }
 
@@ -2967,7 +2989,7 @@ pub struct LibraryScanUnmatchedItem {
     pub display_name: String,
     pub query: String,
     pub year_hint: Option<i32>,
-    pub reason_code: String,
+    pub reason_code: crate::StoredPendingImportReason,
     pub error_message: Option<String>,
     pub search_attempts: Vec<LibraryScanUnmatchedSearchAttempt>,
     /// Size of the unmatched file when the scanner knew it. `None` for

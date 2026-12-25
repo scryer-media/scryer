@@ -25,14 +25,14 @@ use crate::{
     DiscoveryContextSnapshotSubmitInput, DiscoveryContextSnapshotSubmitResult,
     DiscoveryDashboardResult, DiscoveryDashboardSection, DiscoveryFacetRecord,
     DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryItemDetailQuery,
-    DiscoveryItemRecord, DiscoveryItemsQuery, DiscoveryPendingContextChangeRecord,
-    DiscoveryPublicFeedCommit, DiscoveryPublicFeedInput, DiscoveryRelatedResult,
-    DiscoveryRepository, DiscoverySectionRecord, DiscoverySnapshotFacetGroup,
-    DiscoverySnapshotFacetValue, DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord,
-    DiscoverySyncStateRecord, DiscoveryTitle, DomainEventRepository, JobCategory, JobKey, JobRun,
-    JobRunStatus, JobSection, JobTriggerSource, LibraryRootDraft, MetadataGateway,
-    MetadataSearchItem, MetadataSearchQuery, MovieMetadata, MultiMetadataSearchResult,
-    RichMetadataSearchItem, TitleRecommendationsInput,
+    DiscoveryItemRecord, DiscoveryItemRunKind, DiscoveryItemsQuery,
+    DiscoveryPendingContextChangeRecord, DiscoveryPublicFeedCommit, DiscoveryPublicFeedInput,
+    DiscoveryRelatedResult, DiscoveryRepository, DiscoverySectionRecord,
+    DiscoverySnapshotFacetGroup, DiscoverySnapshotFacetValue, DiscoverySubmittedSubjectRecord,
+    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoveryTitle, DomainEventRepository,
+    JobCategory, JobKey, JobRun, JobRunStatus, JobSection, JobTriggerSource, LibraryRootDraft,
+    MetadataGateway, MetadataSearchItem, MetadataSearchQuery, MovieMetadata,
+    MultiMetadataSearchResult, RichMetadataSearchItem, TitleRecommendationsInput,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Datelike, TimeZone, Utc};
@@ -4546,7 +4546,10 @@ async fn discovery_sync_incremental_reload_calls_smg_and_commits_patch() {
     );
     assert_eq!(commit.tombstone_target_keys, vec!["tmdb:movie:604"]);
     assert_eq!(commit.items.len(), 1);
-    assert_eq!(commit.items[0].source_run_kind, "context_incremental");
+    assert_eq!(
+        commit.items[0].source_run_kind.known(),
+        Some(DiscoveryItemRunKind::ContextIncremental)
+    );
     assert_eq!(commit.clear_pending_through_sequence, Some(12));
     assert_eq!(commit.state.last_seen_domain_event_sequence, Some(12));
     drop(commits);
@@ -5520,7 +5523,10 @@ async fn discovery_sync_public_feed_runs_while_scan_and_context_backoff_are_acti
     assert_eq!(commit.sections.len(), 1);
     assert_eq!(commit.sections[0].section_type, "TRENDING_NOW");
     assert_eq!(commit.items.len(), 1);
-    assert_eq!(commit.items[0].source_run_kind, "public_feed");
+    assert_eq!(
+        commit.items[0].source_run_kind.known(),
+        Some(DiscoveryItemRunKind::PublicFeed)
+    );
     assert!(commit.items[0].matched_subjects.is_empty());
     assert!(commit.items[0].matched_subject_titles.is_empty());
     assert_eq!(commit.items[0].matched_subject_count, 0);
@@ -8589,9 +8595,9 @@ fn discovery_item_record(
         run_id: run_id.to_string(),
         base_generation_id: Some(base_generation_id.to_string()),
         source_run_kind: if run_id == base_generation_id && run_id.starts_with("public") {
-            "public_feed".to_string()
+            DiscoveryItemRunKind::PublicFeed.into()
         } else {
-            "context_snapshot".to_string()
+            DiscoveryItemRunKind::ContextSnapshot.into()
         },
         section_id: section_id.map(str::to_string),
         sort_index: 0,
@@ -10265,7 +10271,7 @@ async fn discovery_browse_includes_public_and_weak_candidates_without_rail_limit
         public.target_key = "tmdb:movie:80000".into();
         public.run_id = "section-public".into();
         public.base_generation_id = Some("section-public".into());
-        public.source_run_kind = "public_feed".into();
+        public.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
         public.library_provenance.clear();
         let mut duplicate = public.clone();
         duplicate.id = "public-duplicate".into();

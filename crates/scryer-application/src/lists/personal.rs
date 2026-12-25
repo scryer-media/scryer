@@ -6,7 +6,7 @@ use super::public::{
     ListMembershipPage, ListPreview, ListSourceDraft, PublicListInput, PublicListPatch,
     membership_page, validate_public_settings,
 };
-use super::refusal::{self, refused};
+use super::refusal::{ListReason, refused};
 use crate::{AppError, AppResult, AppUseCase};
 use chrono::Utc;
 use scryer_domain::{
@@ -95,13 +95,13 @@ impl AppUseCase {
         let account = self.owned_list_account(actor, account_id).await?;
         if account.status != UserListAccountStatus::Active {
             return Err(refused(
-                refusal::ACCOUNT_RECONNECT_REQUIRED,
+                ListReason::AccountReconnectRequired,
                 "reconnect this list account",
             ));
         }
         if provider.is_some_and(|provider| provider != account.provider) {
             return Err(refused(
-                refusal::ACCOUNT_PROVIDER_MISMATCH,
+                ListReason::AccountProviderMismatch,
                 "the account belongs to another provider",
             ));
         }
@@ -135,7 +135,7 @@ impl AppUseCase {
             .find(|item| item.personal && Some(item.source_type.as_str()) == source_type)
             .ok_or_else(|| {
                 refused(
-                    refusal::SOURCE_NOT_OFFERED,
+                    ListReason::SourceNotOffered,
                     "choose a personal list offered by this provider",
                 )
             })?;
@@ -145,7 +145,7 @@ impl AppUseCase {
                 .iter()
                 .find(|field| &field.key == key)
                 .ok_or_else(|| {
-                    refused(refusal::PARAM_UNKNOWN, "unknown personal list parameter")
+                    refused(ListReason::ParamUnknown, "unknown personal list parameter")
                 })?;
             if super::catalog::is_media_param(field) && value == super::catalog::INCLUDE_MEDIA_PARAM
             {
@@ -153,7 +153,7 @@ impl AppUseCase {
             }
             if value.len() > 2048 || (!field.options.is_empty() && !field.options.contains(value)) {
                 return Err(refused(
-                    refusal::PARAM_INVALID,
+                    ListReason::ParamInvalid,
                     "invalid personal list parameter",
                 ));
             }
@@ -165,7 +165,7 @@ impl AppUseCase {
                     .is_none_or(|value| value.trim().is_empty())
         }) {
             return Err(refused(
-                refusal::PARAM_REQUIRED,
+                ListReason::ParamRequired,
                 "a required personal list parameter is missing",
             ));
         }
@@ -195,7 +195,7 @@ impl AppUseCase {
         )?;
         if !matches!(input.mode, ListMode::Add | ListMode::Request) {
             return Err(refused(
-                refusal::MODE_NOT_ALLOWED,
+                ListReason::ModeNotAllowed,
                 "a personal list can add or request",
             ));
         }
@@ -204,7 +204,7 @@ impl AppUseCase {
             .any(|kind| !input.routes.iter().any(|route| &route.kind == kind))
         {
             return Err(refused(
-                refusal::ROUTE_MISSING_FOR_KIND,
+                ListReason::RouteMissingForKind,
                 "choose a library for every title kind",
             ));
         }
@@ -217,13 +217,13 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     refused(
-                        refusal::ROUTE_LIBRARY_NOT_FOUND,
+                        ListReason::RouteLibraryNotFound,
                         "a routed library does not exist",
                     )
                 })?;
             if library.facet != route.kind {
                 return Err(refused(
-                    refusal::ROUTE_LIBRARY_KIND_MISMATCH,
+                    ListReason::RouteLibraryKindMismatch,
                     "the routed library has another title kind",
                 ));
             }
@@ -288,7 +288,7 @@ impl AppUseCase {
         let account = self.owned_list_account(actor, account_id).await?;
         if account.status != UserListAccountStatus::Active {
             return Err(refused(
-                refusal::ACCOUNT_RECONNECT_REQUIRED,
+                ListReason::AccountReconnectRequired,
                 "reconnect this list account",
             ));
         }
@@ -302,7 +302,7 @@ impl AppUseCase {
             row.credential_id.as_deref() == Some(account_id) && row.source == classified.source
         }) {
             return Err(refused(
-                refusal::ALREADY_FOLLOWED,
+                ListReason::AlreadyFollowed,
                 "this personal list is already followed",
             ));
         }
@@ -359,7 +359,7 @@ impl AppUseCase {
         let id = draft
             .credential_id
             .as_deref()
-            .ok_or_else(|| refused(refusal::ACCOUNT_REQUIRED, "choose a linked account"))?;
+            .ok_or_else(|| refused(ListReason::AccountRequired, "choose a linked account"))?;
         let classified = self
             .classify_personal_source(
                 actor,

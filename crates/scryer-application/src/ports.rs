@@ -1112,7 +1112,7 @@ pub struct DiscoveryItemRecord {
     pub id: String,
     pub run_id: String,
     pub base_generation_id: Option<String>,
-    pub source_run_kind: String,
+    pub source_run_kind: crate::StoredDiscoveryItemRunKind,
     pub section_id: Option<String>,
     pub sort_index: i32,
     pub target_key: String,
@@ -10282,12 +10282,12 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
     async fn delete_for_title(&self, title_id: &str) -> AppResult<u32>;
 
     /// Remove the pending rows bound to `title_id` whose reason is
-    /// `reason_code`, and return how many went. Only catalog rows; no file is
+    /// `reason`, and return how many went. Only catalog rows; no file is
     /// touched. Stores without the rows remove nothing.
     async fn delete_pending_for_title_with_reason(
         &self,
         _title_id: &str,
-        _reason_code: &str,
+        _reason: crate::LibraryScanReason,
     ) -> AppResult<u32> {
         Ok(0)
     }
@@ -10310,7 +10310,13 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
                 )
                 .await?;
             let complete = page.len() < 1_000;
-            matches.extend(page.into_iter().filter(|item| item.library_id == library_id && item.title_id.as_deref() == Some(title_id) && item.reason_code == crate::library_scan_unmatched::LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER));
+            matches.extend(page.into_iter().filter(|item| {
+                item.library_id == library_id
+                    && item.title_id.as_deref() == Some(title_id)
+                    && item
+                        .reason_code
+                        .is(crate::LibraryScanReason::TitleAlreadyOwnsAnotherFolder)
+            }));
             if complete {
                 return Ok(matches);
             }
@@ -10339,12 +10345,12 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
 
     /// Pending movie, series and anime rows per `(library id, facet)` that
     /// still need a person: the reason code is one of
-    /// `folder_ownership_reason_codes`, or the row is not a movie bound to a
+    /// `folder_ownership_reasons`, or the row is not a movie bound to a
     /// title. A row without a library counts under its facet's default
     /// library. `None` when the store cannot count in place.
     async fn count_pending_library_scan_items_requiring_action(
         &self,
-        _folder_ownership_reason_codes: &[&str],
+        _folder_ownership_reasons: &[crate::LibraryScanReason],
     ) -> AppResult<Option<Vec<(String, MediaFacet, i64)>>> {
         Ok(None)
     }
@@ -10360,7 +10366,7 @@ pub trait LibraryScanUnmatchedItemRepository: Send + Sync {
         _facet: MediaFacet,
         _status: PendingImportStatus,
         _library_ids: &[String],
-        _folder_ownership_reason_codes: &[&str],
+        _folder_ownership_reasons: &[crate::LibraryScanReason],
         _limit: i64,
         _offset: i64,
     ) -> AppResult<Option<(i64, Vec<LibraryScanUnmatchedItem>)>> {

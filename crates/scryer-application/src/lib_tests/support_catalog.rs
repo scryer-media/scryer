@@ -1389,7 +1389,9 @@ impl TitleRepository for MockTitleRepo {
                     && item.facet == title.facet
                     && (item.title_id.is_none()
                         || (title.facet == MediaFacet::Movie
-                            && item.reason_code == crate::location::conflicts::PENDING_REASON))
+                            && item
+                                .reason_code
+                                .is(crate::location::conflicts::PENDING_REASON)))
             })
             .ok_or_else(|| {
                 AppError::Validation(format!(

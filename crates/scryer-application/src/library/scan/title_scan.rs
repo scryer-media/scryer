@@ -14,8 +14,7 @@ use crate::library_filename_parser::{
     LibraryFilenameTitleIndex, parse_library_filename_with_index,
 };
 use crate::library_scan_unmatched::{
-    ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs,
-    LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED, LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
+    ClearedLibraryScanUnmatchedItems, IgnoredLibraryScanItemArgs, LibraryScanReason,
     build_title_bound_unmatched_scan_item, persist_ignored_library_scan_item,
 };
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
@@ -3762,7 +3761,7 @@ impl AppUseCase {
                             &anchor.display_name,
                             &title.name,
                             title.year.map(|value| value as u32),
-                            LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED,
+                            LibraryScanReason::LibraryLayoutChoiceRequired,
                             anchor.size_bytes,
                         );
                         cleared_unmatched
@@ -3868,7 +3867,8 @@ impl AppUseCase {
                                     display_name: &display_name,
                                     query: &display_name,
                                     year_hint: title.year.and_then(|year| u32::try_from(year).ok()),
-                                    reason_code: LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE,
+                                    reason_code: LibraryScanReason::SkippedFileMetadataUnreadable
+                                        .into(),
                                     error_message: Some(error.to_string()),
                                     size_bytes: file.size_bytes,
                                 },
@@ -4019,9 +4019,9 @@ impl AppUseCase {
                 if !is_disc_image && target_episodes.is_empty() && series_movie_link_id.is_none() {
                     let reason = filename_parse.unmatched_reason().unwrap_or_else(|| {
                         if filename_parse.episode_identity.is_some() {
-                            "episode_lookup_failed"
+                            LibraryScanReason::EpisodeLookupFailed
                         } else {
-                            "episode_identity_missing"
+                            LibraryScanReason::EpisodeIdentityMissing
                         }
                     });
                     // A file on disk that the scan cannot place is a gap in the
@@ -4038,7 +4038,7 @@ impl AppUseCase {
                         parsed_episode = ?filename_parse.episode_identity,
                         strategy = ?filename_parse.strategy,
                         release_fallback_used = filename_parse.release_fallback_used,
-                        reason,
+                        %reason,
                         "title scan: episode target missing"
                     );
                     let unmatched_item = build_title_bound_unmatched_scan_item(

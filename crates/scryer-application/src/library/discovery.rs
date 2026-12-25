@@ -5,7 +5,7 @@ use std::time::{Instant, UNIX_EPOCH};
 
 use super::*;
 use crate::disk::{Disk, DiskError, EntryKind, Listed, PathReading, Visited};
-use crate::library::linked_adoption::{self, LinkedFolder};
+use crate::library::linked_adoption::{self, LinkedFolder, LinkedFolderReason};
 #[cfg(test)]
 use crate::library_filename_parser::library_title_walk;
 #[cfg(test)]
@@ -103,7 +103,7 @@ pub(crate) struct TitleFolderBoundary {
     pub(crate) rejection: Option<String>,
     /// The reason code of a rejection a client tells apart; `None` for the
     /// plain boundary rejections.
-    pub(crate) rejection_code: Option<&'static str>,
+    pub(crate) rejection_code: Option<LinkedFolderReason>,
     pub(crate) evidence: Option<DiscoveredBoundaryEvidence>,
     /// Linked folders of this boundary, its own path first when it is one:
     /// converted into real folders of links once a title is matched to it.
@@ -1650,8 +1650,7 @@ async fn discover_title_folder_boundaries(
                 note_boundary_probe(&path, BoundaryProbe::Canonicalize);
                 match Disk::process().canonicalize(&path).await {
                     Err(error) => {
-                        rejection_code =
-                            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE);
+                        rejection_code = Some(LinkedFolderReason::TargetUnavailable);
                         rejection = Some(format!(
                             "the folder this link points at cannot be read: {}",
                             error.words()
@@ -1669,9 +1668,7 @@ async fn discover_title_folder_boundaries(
                             }),
                         };
                         if linked_adoption::overlaps_a_root(&resolved, roots) {
-                            rejection_code = Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY,
-                            );
+                            rejection_code = Some(LinkedFolderReason::TargetInLibrary);
                             rejection = Some(
                                 "linked folder points at a library root or a folder inside one"
                                     .to_owned(),
@@ -1682,9 +1679,7 @@ async fn discover_title_folder_boundaries(
                                 .as_ref()
                                 .is_some_and(|walked| walked.starts_with(&resolved))
                         }) {
-                            rejection_code = Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
-                            );
+                            rejection_code = Some(LinkedFolderReason::TargetInTitleFolder);
                             rejection = Some(
                                 "linked folder points back at a folder that holds it".to_owned(),
                             );
@@ -1694,9 +1689,7 @@ async fn discover_title_folder_boundaries(
                                     .iter()
                                     .any(|frame| frame.resolved.as_ref() == Some(walked))
                         }) {
-                            rejection_code = Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER,
-                            );
+                            rejection_code = Some(LinkedFolderReason::TargetInTitleFolder);
                             rejection = Some(
                                 "linked folder points at a folder another linked folder here already leads to"
                                     .to_owned(),
@@ -1788,9 +1781,7 @@ async fn discover_title_folder_boundaries(
                             rejection: Some(format!(
                                 "the folder this link points at cannot be read: {error}"
                             )),
-                            rejection_code: Some(
-                                crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE,
-                            ),
+                            rejection_code: Some(LinkedFolderReason::TargetUnavailable),
                             linked: Vec::new(),
                         });
                     }
@@ -3367,7 +3358,10 @@ mod tests {
 
     /// The rejection a linked folder at `relative` under `root` gets.
     #[cfg(unix)]
-    fn linked_rejection(boundaries: &[TitleFolderBoundary], path: &Path) -> Option<&'static str> {
+    fn linked_rejection(
+        boundaries: &[TitleFolderBoundary],
+        path: &Path,
+    ) -> Option<LinkedFolderReason> {
         boundaries
             .iter()
             .find(|boundary| boundary.path == path)
@@ -3389,7 +3383,7 @@ mod tests {
             collect_nested_boundaries(&root, discovery_policy(MediaFacet::Movie)).await;
         assert_eq!(
             linked_rejection(&boundaries, &root.join("Film Beta (2021)")),
-            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_LIBRARY)
+            Some(LinkedFolderReason::TargetInLibrary)
         );
     }
 
@@ -3408,7 +3402,7 @@ mod tests {
             collect_nested_boundaries(&root, discovery_policy(MediaFacet::Series)).await;
         assert_eq!(
             linked_rejection(&boundaries, &root.join("Show Theta/Again")),
-            Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_IN_TITLE_FOLDER),
+            Some(LinkedFolderReason::TargetInTitleFolder),
             "{boundaries:?}"
         );
     }
@@ -3449,7 +3443,7 @@ mod tests {
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert!(failed.is_none(), "{failed:?}");
         let unavailable = linked_rejection(&entries, &root.join("Film Gamma (2022)"))
-            == Some(crate::error_reasons::library::LINKED_FOLDER_TARGET_UNAVAILABLE);
+            == Some(LinkedFolderReason::TargetUnavailable);
         assert_eq!(unavailable, unreadable, "{entries:?}");
         assert!(
             entries

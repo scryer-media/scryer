@@ -21,10 +21,6 @@ const DISCOVERY_WATCHLIST_SECTION_TITLE: &str = "From Your Watchlist";
 /// one statement past a database's bound-parameter limit.
 const DISCOVERY_WATCHLIST_KEY_CHUNK: usize = 400;
 
-/// `source_run_kind` of a card built from a list row rather than a stored
-/// discovery item.
-const DISCOVERY_WATCHLIST_ROW_RUN_KIND: &str = "watchlist";
-
 /// One personal list source that is a member's "want to watch" list.
 struct DiscoveryWatchlistSource {
     provider: &'static str,
@@ -843,7 +839,7 @@ fn discovery_watchlist_row_card(
         year: title.year(),
         external_ids,
         ..bare_discovery_item_record(
-            DISCOVERY_WATCHLIST_ROW_RUN_KIND,
+            DiscoveryItemRunKind::Watchlist,
             target_key,
             crate::facet_definition(kind).metadata_entity,
             media_kind,

@@ -9,10 +9,6 @@ use crate::{
     SeriesTitleRef, TitleExternalRef, TitleRatingSummary,
 };
 
-/// `source_run_kind` of an item built from a gateway title rather than read
-/// from storage.
-const DISCOVERY_GATEWAY_ITEM_RUN_KIND: &str = "gateway_title";
-
 /// The middle part of a target key: what its id counts.
 enum TargetKeyKind {
     Entity(MetadataEntity),
@@ -293,7 +289,7 @@ impl GatewayTitle {
             external_ratings: self.ratings.external_ratings,
             external_ids,
             ..bare_discovery_item_record(
-                DISCOVERY_GATEWAY_ITEM_RUN_KIND,
+                DiscoveryItemRunKind::GatewayTitle,
                 &ask.target_key,
                 ask.entity,
                 ask.entity.as_str(),
@@ -318,7 +314,7 @@ impl GatewayTitle {
                 })
                 .map(|id| id.key.clone())
         {
-            item.id = format!("{DISCOVERY_GATEWAY_ITEM_RUN_KIND}:{key}");
+            item.id = format!("{}:{key}", DiscoveryItemRunKind::GatewayTitle);
             item.target_key = key;
         }
         Some(item)

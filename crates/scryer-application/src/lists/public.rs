@@ -31,7 +31,7 @@ use super::gateway::{
     GatewayListChartSource, GatewayListItemResolver, LIST_CHART_LANGUAGE, ListChartCatalogEntry,
 };
 use super::ports::ListSubscriptionQuery;
-use super::refusal::{self, refused};
+use super::refusal::{ListReason, refused};
 use super::resolve::resolve_items;
 use super::runtime::{AppListActions, AppListLibraryLookup};
 use super::sync::{deleted_additions, without_rows};
@@ -365,7 +365,7 @@ pub fn validate_public_settings(
 ) -> AppResult<Vec<MediaFacet>> {
     if matches!(mode, ListMode::Request | ListMode::Discover) {
         return Err(refused(
-            refusal::MODE_NOT_ALLOWED,
+            ListReason::ModeNotAllowed,
             "a public list can search, add, or hold for review",
         ));
     }
@@ -375,7 +375,7 @@ pub fn validate_public_settings(
             for kind in kinds {
                 if !declared_kinds.is_empty() && !declared_kinds.contains(kind) {
                     return Err(refused(
-                        refusal::KIND_NOT_IN_LIST,
+                        ListReason::KindNotInList,
                         format!("this list does not contain {} titles", kind.as_str()),
                     ));
                 }
@@ -389,7 +389,7 @@ pub fn validate_public_settings(
     };
     if kinds.is_empty() {
         return Err(refused(
-            refusal::KINDS_REQUIRED,
+            ListReason::KindsRequired,
             "choose at least one kind of title",
         ));
     }
@@ -397,7 +397,7 @@ pub fn validate_public_settings(
     for route in routes {
         if !kinds.contains(&route.kind) {
             return Err(refused(
-                refusal::ROUTE_KIND_NOT_KEPT,
+                ListReason::RouteKindNotKept,
                 format!(
                     "a route targets {} titles, which this list does not keep",
                     route.kind.as_str()
@@ -406,13 +406,13 @@ pub fn validate_public_settings(
         }
         if seen.contains(&route.kind) {
             return Err(refused(
-                refusal::ROUTE_KIND_DUPLICATED,
+                ListReason::RouteKindDuplicated,
                 format!("only one route per kind; {} has two", route.kind.as_str()),
             ));
         }
         if route.library_id.trim().is_empty() {
             return Err(refused(
-                refusal::ROUTE_LIBRARY_REQUIRED,
+                ListReason::RouteLibraryRequired,
                 "a route needs a library",
             ));
         }
@@ -420,7 +420,7 @@ pub fn validate_public_settings(
     }
     if max_per_sync == Some(0) {
         return Err(refused(
-            refusal::SYNC_CAP_INVALID,
+            ListReason::SyncCapInvalid,
             "the per-sync cap must be at least 1",
         ));
     }
@@ -651,7 +651,7 @@ impl AppUseCase {
                 _ => {
                     let Some(url) = trimmed(url) else {
                         return Err(refused(
-                            refusal::SOURCE_REQUIRED,
+                            ListReason::SourceRequired,
                             "name a provider and a list, or paste a link",
                         ));
                     };
@@ -687,13 +687,13 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     refused(
-                        refusal::ROUTE_LIBRARY_NOT_FOUND,
+                        ListReason::RouteLibraryNotFound,
                         "a routed library does not exist",
                     )
                 })?;
             if library.facet != route.kind {
                 return Err(refused(
-                    refusal::ROUTE_LIBRARY_KIND_MISMATCH,
+                    ListReason::RouteLibraryKindMismatch,
                     format!(
                         "{} titles cannot go to the {} library",
                         route.kind.as_str(),
@@ -855,7 +855,7 @@ impl AppUseCase {
     ) -> AppResult<ListPreview> {
         if subscription.max_per_sync == Some(0) {
             return Err(refused(
-                refusal::SYNC_CAP_INVALID,
+                ListReason::SyncCapInvalid,
                 "the per-sync cap must be at least 1",
             ));
         }
@@ -1032,7 +1032,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 refused(
-                    refusal::LINK_NOT_RECOGNIZED,
+                    ListReason::LinkNotRecognized,
                     "that link is not a list Scryer can follow",
                 )
             })?;
@@ -1055,7 +1055,7 @@ impl AppUseCase {
             .any(|subscription| same_source(subscription, &classified))
         {
             return Err(refused(
-                refusal::ALREADY_FOLLOWED,
+                ListReason::AlreadyFollowed,
                 "this list is already followed",
             ));
         }
@@ -1283,7 +1283,7 @@ impl AppUseCase {
             .await?;
         let subscription = self.public_subscription(id).await?;
         if !subscription.enabled {
-            return Err(refused(refusal::DISABLED, "this list is turned off"));
+            return Err(refused(ListReason::Disabled, "this list is turned off"));
         }
         self.queue_list_syncs(actor, vec![subscription]).await
     }
@@ -1349,13 +1349,13 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         if external_ids.is_empty() {
             return Err(refused(
-                refusal::EXCLUSION_IDS_REQUIRED,
+                ListReason::ExclusionIdsRequired,
                 "an exclusion needs at least one id",
             ));
         }
         let display_title = trimmed(Some(&input.display_title)).ok_or_else(|| {
             refused(
-                refusal::EXCLUSION_TITLE_REQUIRED,
+                ListReason::ExclusionTitleRequired,
                 "an exclusion needs a title",
             )
         })?;

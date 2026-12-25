@@ -1173,36 +1173,72 @@ pub struct ListAccountPayload {
     /// Personal status collections, populated by the account detail query.
     pub statuses: Vec<ListAccountStatusPayload>,
 }
+
+/// The providers whose account lists have a shape of their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AccountListProvider {
+    Trakt,
+    Anilist,
+    Tmdb,
+    Mdblist,
+    Plex,
+    /// Any other provider; providers come from plugins.
+    Other,
+}
+
+impl AccountListProvider {
+    /// The provider a plugin's key names.
+    fn parse(key: &str) -> Self {
+        match key {
+            "trakt" => Self::Trakt,
+            "anilist" => Self::Anilist,
+            "tmdb" => Self::Tmdb,
+            "mdblist" => Self::Mdblist,
+            "plex" => Self::Plex,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// How a member's own list is followed: the source type and the parameter
+/// that carries the list's id, as the provider's plugin declares them.
+struct OwnedListSource {
+    source_type: &'static str,
+    param: Option<&'static str>,
+}
+
+impl OwnedListSource {
+    fn of(provider: AccountListProvider) -> Self {
+        let (source_type, param) = match provider {
+            AccountListProvider::Trakt => ("my_list", Some("list")),
+            AccountListProvider::Anilist => ("custom_list", Some("list")),
+            AccountListProvider::Tmdb => ("account_list", Some("list_id")),
+            AccountListProvider::Mdblist => ("my_list", Some("list_id")),
+            AccountListProvider::Plex => ("watchlist", None),
+            AccountListProvider::Other => ("list", Some("list_id")),
+        };
+        Self { source_type, param }
+    }
+}
+
 impl ListAccountPayload {
     pub fn from_view(view: scryer_application::lists::accounts::ListAccountView) -> Self {
         let account = view.account;
-        let provider = account.provider.as_str();
-        let source = match provider {
-            "trakt" => "my_list",
-            "anilist" => "custom_list",
-            "tmdb" => "account_list",
-            "mdblist" => "my_list",
-            "plex" => "watchlist",
-            _ => "list",
-        };
-        let param = if matches!(provider, "anilist" | "trakt") {
-            "list"
-        } else {
-            "list_id"
-        };
+        let provider = AccountListProvider::parse(&account.provider);
+        let owned_source = OwnedListSource::of(provider);
         let owned_lists = view
             .sources
             .owned_lists
             .into_iter()
             .map(|list| ListAccountSourcePayload {
-                params: if provider == "plex" {
-                    Vec::new()
-                } else {
-                    vec![ListParamPayload {
-                        key: param.into(),
+                params: owned_source
+                    .param
+                    .map(|key| ListParamPayload {
+                        key: key.into(),
                         value: list.id.clone(),
-                    }]
-                },
+                    })
+                    .into_iter()
+                    .collect(),
                 id: list.id,
                 name: list.name,
                 kinds: list
@@ -1214,7 +1250,7 @@ impl ListAccountPayload {
                         ))
                     })
                     .collect(),
-                source_type: source.into(),
+                source_type: owned_source.source_type.into(),
             })
             .collect();
         let statuses = view
@@ -1222,7 +1258,7 @@ impl ListAccountPayload {
             .statuses
             .into_iter()
             .map(|status| {
-                let (source_type, params) = if provider == "anilist" {
+                let (source_type, params) = if provider == AccountListProvider::Anilist {
                     (
                         "status".into(),
                         vec![ListParamPayload {
@@ -1372,6 +1408,8 @@ mod account_projection_tests {
             ("anilist", "custom_list", "list", "Weekend anime", "anime"),
             ("tmdb", "account_list", "list_id", "42", "movie"),
             ("mdblist", "my_list", "list_id", "42", "movie"),
+            // A provider without a shape of its own.
+            ("simkl", "list", "list_id", "42", "movie"),
         ] {
             let payload = project(
                 provider,

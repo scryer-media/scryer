@@ -24,6 +24,7 @@ use crate::domain_events::{
 };
 use crate::facet_handler::{RenameFacetSettings, rename_facet_settings};
 use crate::media::release_labels::resolve_release_labels_from_analysis;
+use crate::reason_codes::StoredReason;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{
     AppError, AppResult, AppUseCase, ClientJobLocator, CollectionUpdate,
@@ -124,7 +125,7 @@ pub struct RenamePlanItem {
     pub proposed_path: Option<String>,
     pub normalized_filename: Option<String>,
     pub collision: bool,
-    pub reason_code: String,
+    pub reason_code: StoredRenameReason,
     pub write_action: RenameWriteAction,
     pub source_size_bytes: Option<u64>,
     pub source_mtime_unix_ms: Option<i64>,
@@ -156,9 +157,86 @@ pub struct RenameEpisodeCollision {
     pub occupant_episode_ids: Vec<String>,
 }
 
-/// Reason code of an item skipped because another episode's file of the same
-/// title sits at its destination.
-pub const RENAME_COLLISION_WITH_OTHER_EPISODE: &str = "collision_with_other_episode";
+crate::reason_codes! {
+    /// Why a rename plan item moves or keeps its name, and how applying it
+    /// ended.
+    pub enum RenameReason {
+        /// Another episode's file of the same title sits at the destination.
+        CollisionWithOtherEpisode => "collision_with_other_episode",
+        /// Another item of the same plan claimed the destination.
+        CollisionWithinPlan => "collision_within_plan",
+        /// A file the catalog tracks sits at the destination.
+        CollisionExistingTracked => "collision_existing_tracked",
+        /// The title's files are under no configured root of its library, so there
+        /// is no root to rename inside. Change Folder or a root move is the way
+        /// back.
+        TitleOutsideLibraryRoots => "title_outside_library_roots",
+        /// The destination left the root the source is under. Always a planning
+        /// bug; never executed.
+        CrossRootRefused => "cross_root_rename_refused",
+        /// The file moved, but its title's new folder could not be recorded: the
+        /// title still records its previous folder.
+        FolderRecordFailed => "folder_record_failed",
+        /// A sidecar (external subtitle, `.nfo`) follows its media file.
+        CompanionMove => "rename_companion_move",
+        /// The title holds a file under an added quality profile, and the names of
+        /// its quality profiles could not be read, so its files keep their names.
+        QualityProfileNamesUnavailable => "quality_profile_names_unavailable",
+        /// The file holds an episode of a type this version does not know, so it
+        /// keeps its name.
+        EpisodeTypeUnknown => "RENAME_EPISODE_TYPE_UNKNOWN",
+        /// The title's folder cannot move while it holds an additional file the
+        /// rename does not move.
+        AdditionalFolderMoveBlocked => "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED",
+        /// The title folder template renders no usable folder.
+        InvalidTitleFolderTemplate => "invalid_title_folder_template",
+        /// The catalog records no path for the file.
+        NoSourcePath => "no_source_path",
+        /// The template renders nothing for the file, and the policy is to skip it.
+        MissingMetadata => "missing_metadata",
+        /// The file already has its name.
+        SamePath => "same_path",
+        /// The file moves to its new name.
+        Move => "rename_move",
+        /// The title's rename plan has no item for the file, such as a movie's
+        /// additional file.
+        NotPlanned => "not_planned",
+        /// The rename could not be planned.
+        PlanFailed => "rename_plan_failed",
+        /// The apply was refused as a whole.
+        Refused => "rename_refused",
+        /// The renamer reported nothing for the file.
+        MissingResult => "missing_result",
+        /// The file moved, but the catalog could not record its new path.
+        DbUpdateFailed => "db_update_failed",
+        /// A sidecar stayed because its media file did not move.
+        CompanionPrimaryNotApplied => "companion_primary_not_applied",
+        /// A sidecar went back with its media file.
+        CompanionRolledBackWithPrimary => "companion_rolled_back_with_primary",
+        /// A sidecar could not be put back beside its media file.
+        CompanionRollbackFailed => "companion_rollback_failed",
+        /// The plan asks for a replacement, which the renamer does not do.
+        ReplaceNotSupported => "replace_not_supported",
+        /// A planned move names no destination.
+        MissingTarget => "missing_target",
+        /// Another file is at the destination.
+        TargetExists => "target_exists",
+        /// The destination's folder could not be created.
+        TargetParentUnwritable => "target_parent_unwritable",
+        /// The file to rename could not be read.
+        SourceMissing => "source_missing",
+        /// The path to rename is a folder.
+        SourceNotFile => "source_not_file",
+        /// The move failed.
+        IoFailed => "rename_io_failed",
+        /// A folder on the way is still a link. The rename waits for a library scan
+        /// or refresh to convert it.
+        LinkNotFollowed => "DISK_LINK_NOT_FOLLOWED",
+    }
+}
+
+/// A rename item's reason as a plan or result carries it.
+pub type StoredRenameReason = StoredReason<RenameReason>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RenamePlan {
@@ -338,7 +416,7 @@ pub struct RenameApplyItemResult {
     pub final_path: Option<String>,
     pub write_action: RenameWriteAction,
     pub status: RenameApplyStatus,
-    pub reason_code: String,
+    pub reason_code: StoredRenameReason,
     pub error_message: Option<String>,
 }
 
@@ -406,44 +484,6 @@ const RENAME_MISSING_METADATA_POLICY_GLOBAL_KEY: &str = "rename.missing_metadata
 const DEFAULT_COLLISION_POLICY: RenameCollisionPolicy = RenameCollisionPolicy::Skip;
 const DEFAULT_MISSING_METADATA_POLICY: RenameMissingMetadataPolicy =
     RenameMissingMetadataPolicy::FallbackTitle;
-/// The title's files are under no configured root of its library, so there is
-/// no root to rename inside. Change Folder or a root move is the way back.
-pub const RENAME_TITLE_OUTSIDE_LIBRARY_ROOTS: &str = "title_outside_library_roots";
-/// A planned item whose destination left the root its source is under. Always a
-/// planning bug; never executed.
-pub const RENAME_CROSS_ROOT_REFUSED: &str = "cross_root_rename_refused";
-/// An applied item of a title whose new folder could not be recorded. The file
-/// moved; the title still records its previous folder.
-pub const RENAME_FOLDER_RECORD_FAILED: &str = "folder_record_failed";
-/// A sidecar (external subtitle, `.nfo`) following its media file.
-pub const RENAME_COMPANION_MOVE: &str = "rename_companion_move";
-/// The title holds a file under an added quality profile, and the names of
-/// its quality profiles could not be read, so its files keep their names.
-pub const RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE: &str = "quality_profile_names_unavailable";
-
-/// Why a planned item keeps its current name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RenameSkipReason {
-    /// The file holds an episode of a type this version does not know.
-    EpisodeTypeUnknown,
-}
-
-impl RenameSkipReason {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::EpisodeTypeUnknown => "RENAME_EPISODE_TYPE_UNKNOWN",
-        }
-    }
-
-    /// The reason a code names; `None` for one this version does not know.
-    pub fn from_code(code: &str) -> Option<Self> {
-        match code {
-            "RENAME_EPISODE_TYPE_UNKNOWN" => Some(Self::EpisodeTypeUnknown),
-            _ => None,
-        }
-    }
-}
-
 /// Applied media-file paths recorded per write transaction.
 const RENAME_PATH_WRITE_CHUNK: usize = 500;
 const GENERATED_COMPONENT_MAX_BYTES: usize = 240;
@@ -506,10 +546,6 @@ impl RenameItemTitleIds {
 /// keeps a large selection from monopolizing the database pool.
 const RENAME_PREVIEW_TITLE_CONCURRENCY: usize = 8;
 
-/// The reason a single-file rename gives when the title's rename plan has
-/// no item for the file, such as a movie's additional file.
-pub(crate) const RENAME_NOT_PLANNED: &str = "not_planned";
-
 /// Where the rename half of an episode reassignment left the file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ReassignedFileRename {
@@ -521,10 +557,13 @@ pub(crate) enum ReassignedFileRename {
     },
     /// The renamer would not move the file; it is where it was. `occupied`
     /// means another file holds the target name.
-    Refused { reason_code: String, occupied: bool },
+    Refused {
+        reason_code: StoredRenameReason,
+        occupied: bool,
+    },
     /// The move was attempted and failed; the renamer put the file back.
     Failed {
-        reason_code: String,
+        reason_code: StoredRenameReason,
         message: String,
     },
 }
@@ -541,7 +580,7 @@ fn reassigned_file_outcome(
         .find(|applied| applied.media_file_id.as_deref() == Some(file_id))
     else {
         return ReassignedFileRename::Failed {
-            reason_code: "missing_result".into(),
+            reason_code: RenameReason::MissingResult.into(),
             message: "the renamer reported nothing for the file".into(),
         };
     };
@@ -550,7 +589,7 @@ fn reassigned_file_outcome(
             previous_path,
             file_path: final_path.to_string(),
         },
-        _ if applied.reason_code == "target_exists" => ReassignedFileRename::Refused {
+        _ if applied.reason_code.is(RenameReason::TargetExists) => ReassignedFileRename::Refused {
             reason_code: applied.reason_code.clone(),
             occupied: true,
         },
@@ -1495,7 +1534,7 @@ impl AppUseCase {
                 .cloned()
             else {
                 outcomes.push(Some(ReassignedFileRename::Refused {
-                    reason_code: RENAME_NOT_PLANNED.into(),
+                    reason_code: RenameReason::NotPlanned.into(),
                     occupied: false,
                 }));
                 continue;
@@ -1563,7 +1602,7 @@ impl AppUseCase {
                 outcomes[index] = Some(match &applied {
                     Ok(result) => reassigned_file_outcome(result, file_id, previous_path),
                     Err(error) => ReassignedFileRename::Failed {
-                        reason_code: "rename_refused".into(),
+                        reason_code: RenameReason::Refused.into(),
                         message: error.to_string(),
                     },
                 });
@@ -1576,7 +1615,7 @@ impl AppUseCase {
             .into_iter()
             .map(|outcome| {
                 outcome.unwrap_or_else(|| ReassignedFileRename::Failed {
-                    reason_code: "missing_result".into(),
+                    reason_code: RenameReason::MissingResult.into(),
                     message: "the renamer reported nothing for the file".into(),
                 })
             })
@@ -1832,7 +1871,7 @@ impl AppUseCase {
 
             let item = &mut stage_results[index];
             item.status = RenameApplyStatus::Failed;
-            item.reason_code = "db_update_failed".into();
+            item.reason_code = RenameReason::DbUpdateFailed.into();
             item.error_message = Some(format!(
                 "{}; {}{companion_detail}",
                 failure.error, rollback.detail
@@ -2109,7 +2148,7 @@ impl AppUseCase {
                 continue;
             }
             item.status = RenameApplyStatus::Failed;
-            item.reason_code = RENAME_FOLDER_RECORD_FAILED.into();
+            item.reason_code = RenameReason::FolderRecordFailed.into();
             item.error_message = Some(
                 "the file moved, but the title's new folder could not be recorded; its previous folder is kept"
                     .to_string(),
@@ -2148,7 +2187,7 @@ impl AppUseCase {
             match rollback {
                 Ok(_) => {
                     restored += 1;
-                    item.reason_code = "companion_rolled_back_with_primary".into();
+                    item.reason_code = RenameReason::CompanionRolledBackWithPrimary.into();
                     item.error_message = Some(
                         "companion restored because its media file was rolled back".to_string(),
                     );
@@ -2164,7 +2203,7 @@ impl AppUseCase {
                     );
                     // The companion is still where the rename put it, so the
                     // result keeps that destination as its final path.
-                    item.reason_code = "companion_rollback_failed".into();
+                    item.reason_code = RenameReason::CompanionRollbackFailed.into();
                     item.error_message = Some(format!(
                         "its media file was rolled back but this companion could not be restored: {error}"
                     ));
@@ -2562,7 +2601,7 @@ impl AppUseCase {
                 item.write_action,
                 RenameWriteAction::Move | RenameWriteAction::Replace
             ) || (item.write_action == RenameWriteAction::Skip
-                && item.reason_code == "collision_within_plan")
+                && item.reason_code.is(RenameReason::CollisionWithinPlan))
         }) {
             // A sidecar belongs to the title of the media file it follows.
             let owner = match item.companion_of.as_deref() {
@@ -3515,8 +3554,7 @@ impl AppUseCase {
                     )
                 }) {
                     item.write_action = RenameWriteAction::Error;
-                    item.reason_code =
-                        crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED.into();
+                    item.reason_code = RenameReason::AdditionalFolderMoveBlocked.into();
                 }
             }
             if let Some(planned) = title_folder.as_ref()
@@ -3783,7 +3821,7 @@ impl AppUseCase {
                         .collect::<Vec<_>>(),
                 );
                 for item in &mut items {
-                    item.reason_code = RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE.into();
+                    item.reason_code = RenameReason::QualityProfileNamesUnavailable.into();
                 }
                 return Ok((items, None));
             }
@@ -3806,7 +3844,7 @@ impl AppUseCase {
             tracing::warn!(title_id = %title.id, %error, "title skipped by rename template validation");
             let mut items = rename_items_outside_library_roots(&media_files);
             for item in &mut items {
-                item.reason_code = "invalid_title_folder_template".into();
+                item.reason_code = RenameReason::InvalidTitleFolderTemplate.into();
             }
             return Ok((items, None));
         }
@@ -4021,7 +4059,7 @@ impl AppUseCase {
                 "refusing a rename item that would move a file across library roots"
             );
             item.write_action = RenameWriteAction::Skip;
-            item.reason_code = RENAME_CROSS_ROOT_REFUSED.to_string();
+            item.reason_code = RenameReason::CrossRootRefused.into();
         }
 
         Ok(items)
@@ -4158,10 +4196,10 @@ impl AppUseCase {
                         RenameWriteAction::Skip
                     };
                 let collision = matches!(write_action, RenameWriteAction::Skip);
-                let reason_code = if collision {
-                    "collision_within_plan"
+                let reason = if collision {
+                    RenameReason::CollisionWithinPlan
                 } else {
-                    RENAME_COMPANION_MOVE
+                    RenameReason::CompanionMove
                 };
                 let mut companion = rename_plan_item(
                     RenamePlanItemIds {
@@ -4173,7 +4211,7 @@ impl AppUseCase {
                     Some(companion_proposed),
                     Some(new_name),
                     collision,
-                    reason_code,
+                    reason,
                     write_action,
                     None,
                     None,
@@ -4389,7 +4427,7 @@ impl AppUseCase {
             // making every previewed file pay for a stat.
             if tracked_media_conflict || tracked_collection_conflict {
                 item.collision = true;
-                item.reason_code = "collision_existing_tracked".into();
+                item.reason_code = RenameReason::CollisionExistingTracked.into();
                 item.write_action = RenameWriteAction::Error;
             }
 
@@ -5718,7 +5756,7 @@ impl RenamePlanSource {
         proposed_path: Option<String>,
         normalized_filename: Option<String>,
         collision: bool,
-        reason_code: &'static str,
+        reason: RenameReason,
         write_action: RenameWriteAction,
     ) -> RenamePlanItem {
         rename_plan_item(
@@ -5727,7 +5765,7 @@ impl RenamePlanSource {
             proposed_path,
             normalized_filename,
             collision,
-            reason_code,
+            reason,
             write_action,
             self.source_size_bytes,
             self.source_mtime_unix_ms,
@@ -5745,7 +5783,7 @@ fn rename_plan_item(
     proposed_path: Option<String>,
     normalized_filename: Option<String>,
     collision: bool,
-    reason_code: &'static str,
+    reason: RenameReason,
     write_action: RenameWriteAction,
     source_size_bytes: Option<u64>,
     source_mtime_unix_ms: Option<i64>,
@@ -5758,7 +5796,7 @@ fn rename_plan_item(
         proposed_path,
         normalized_filename,
         collision,
-        reason_code: reason_code.into(),
+        reason_code: reason.into(),
         write_action,
         source_size_bytes,
         source_mtime_unix_ms,
@@ -6029,7 +6067,7 @@ fn rename_item_left_for_occupant(item: &RenamePlanItem) -> RenameApplyItemResult
         final_path: None,
         write_action: item.write_action.clone(),
         status: RenameApplyStatus::Skipped,
-        reason_code: RENAME_COLLISION_WITH_OTHER_EPISODE.to_string(),
+        reason_code: RenameReason::CollisionWithOtherEpisode.into(),
         error_message: Some(
             "left in place because the file at its destination did not move".to_string(),
         ),
@@ -6061,7 +6099,7 @@ fn rename_apply_probe_for_item(item: &RenamePlanItem) -> RenameApplyItemResult {
         final_path: None,
         write_action: item.write_action.clone(),
         status: RenameApplyStatus::Skipped,
-        reason_code: String::new(),
+        reason_code: StoredRenameReason::parse(""),
         error_message: None,
     }
 }
@@ -6194,7 +6232,7 @@ fn rename_items_outside_library_roots(media_files: &[TitleMediaFile]) -> Vec<Ren
                 None,
                 None,
                 false,
-                RENAME_TITLE_OUTSIDE_LIBRARY_ROOTS,
+                RenameReason::TitleOutsideLibraryRoots,
                 RenameWriteAction::Skip,
                 u64::try_from(file.size_bytes).ok(),
                 None,
@@ -6217,7 +6255,7 @@ fn prepare_rename_plan_source(
             None,
             None,
             false,
-            "no_source_path",
+            RenameReason::NoSourcePath,
             RenameWriteAction::Skip,
             None,
             None,
@@ -6884,7 +6922,7 @@ fn resolve_rendered_rename_filename(
                 None,
                 None,
                 false,
-                "missing_metadata",
+                RenameReason::MissingMetadata,
                 RenameWriteAction::Skip,
             )));
         }
@@ -6962,7 +7000,7 @@ fn finalize_rename_plan_item(
             Some(proposed_path_str),
             Some(rendered),
             false,
-            "same_path",
+            RenameReason::SamePath,
             RenameWriteAction::Noop,
         );
     }
@@ -6973,7 +7011,7 @@ fn finalize_rename_plan_item(
             Some(proposed_path_str),
             Some(rendered),
             true,
-            "collision_within_plan",
+            RenameReason::CollisionWithinPlan,
             RenameWriteAction::Skip,
         );
     }
@@ -6983,7 +7021,7 @@ fn finalize_rename_plan_item(
         Some(proposed_path_str),
         Some(rendered),
         false,
-        "rename_move",
+        RenameReason::Move,
         RenameWriteAction::Move,
     )
 }
@@ -7121,7 +7159,7 @@ fn mark_episode_destination_collisions(
 
 fn skip_for_episode_collision(item: &mut RenamePlanItem, collision: RenameEpisodeCollision) {
     item.collision = true;
-    item.reason_code = RENAME_COLLISION_WITH_OTHER_EPISODE.to_string();
+    item.reason_code = RenameReason::CollisionWithOtherEpisode.into();
     item.write_action = RenameWriteAction::Skip;
     item.episode_collision = Some(collision);
     item.moves_after = None;
@@ -7336,7 +7374,7 @@ fn build_series_media_file_rename_plan_item(
             None,
             None,
             false,
-            RenameSkipReason::EpisodeTypeUnknown.as_str(),
+            RenameReason::EpisodeTypeUnknown,
             RenameWriteAction::Skip,
             u64::try_from(source.file.size_bytes).ok(),
             None,
@@ -8285,7 +8323,7 @@ async fn first_library_id_in_plan(app: &AppUseCase, preview: &RenamePlan) -> Opt
             final_path: None,
             write_action: item.write_action.clone(),
             status: RenameApplyStatus::Skipped,
-            reason_code: String::new(),
+            reason_code: StoredRenameReason::parse(""),
             error_message: None,
         };
         if let Some(library_id) = app.library_id_for_rename_item(&probe).await {
@@ -8308,6 +8346,28 @@ pub struct RenameTitlesJobAccepted {
     pub accepted_title_ids: Vec<String>,
 }
 
+/// Writes a job status as its stored text.
+fn job_status_text<S: serde::Serializer>(
+    status: &crate::JobRunStatus,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(status.as_str())
+}
+
+/// Where a title rename job is, as its progress reports it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum TitleRenamePhase {
+    /// Accepted; no title was started.
+    Queued,
+    /// Renaming title after title.
+    Renaming,
+    /// Stopped before every title was done.
+    Cancelled,
+    /// Every title was tried.
+    Completed,
+}
+
 /// How often a running title rename job writes its progress row.
 const TITLE_RENAME_PROGRESS_PERSIST_INTERVAL: std::time::Duration =
     std::time::Duration::from_secs(1);
@@ -8315,8 +8375,9 @@ const TITLE_RENAME_PROGRESS_PERSIST_INTERVAL: std::time::Duration =
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TitleRenameProgress {
-    pub(crate) status: String,
-    pub(crate) phase: String,
+    #[serde(serialize_with = "job_status_text")]
+    pub(crate) status: crate::JobRunStatus,
+    pub(crate) phase: TitleRenamePhase,
     pub(crate) total: usize,
     pub(crate) processed: usize,
     pub(crate) succeeded: usize,
@@ -8460,8 +8521,8 @@ impl AppUseCase {
                 .owner(Some(actor.id.clone()))
                 .progress_json(
                     scryer_codec::json::to_string(&TitleRenameProgress {
-                        status: crate::JobRunStatus::Running.as_str().to_string(),
-                        phase: "queued".to_string(),
+                        status: crate::JobRunStatus::Running,
+                        phase: TitleRenamePhase::Queued,
                         total: accepted_title_ids.len(),
                         processed: 0,
                         succeeded: 0,
@@ -8513,8 +8574,8 @@ impl AppUseCase {
                 break;
             }
             let progress = TitleRenameProgress {
-                status: crate::JobRunStatus::Running.as_str().to_string(),
-                phase: "renaming".to_string(),
+                status: crate::JobRunStatus::Running,
+                phase: TitleRenamePhase::Renaming,
                 total,
                 processed: index,
                 succeeded,
@@ -8655,7 +8716,7 @@ impl AppUseCase {
         run.progress_json = Some(
             serde_json::json!({
                 "status": status.as_str(),
-                "phase": if status == crate::JobRunStatus::Cancelled { "cancelled" } else { "completed" },
+                "phase": if status == crate::JobRunStatus::Cancelled { TitleRenamePhase::Cancelled } else { TitleRenamePhase::Completed },
                 "total": summary.total,
                 "processed": summary.succeeded + summary.failed,
                 "succeeded": summary.succeeded,

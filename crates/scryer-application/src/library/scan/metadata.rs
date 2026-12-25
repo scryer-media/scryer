@@ -16,7 +16,7 @@ use crate::library_filename_parser::{
     LibraryFilenameParseInput, parse_library_filename, strip_parser_unknown_id_tags,
 };
 use crate::library_scan_coordinator::LibraryScanCoordinator;
-use crate::library_scan_unmatched::AnimeIdLookupReason;
+use crate::library_scan_unmatched::{AnimeIdLookupReason, LibraryScanReason};
 use crate::nfo::{NfoMetadata, NfoRootKind, parse_nfo, parse_plexmatch};
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{
@@ -758,26 +758,20 @@ pub(crate) fn external_id_hint_label(identity_hint: &MetadataIdentityHint) -> Op
     (!label.is_empty()).then_some(label)
 }
 
-/// An id-anchored candidate never falls back to a title-text search, so an
-/// empty result set means SMG could not resolve *that id* yet — not that
-/// nothing matched the folder's name. The distinct code keeps the pending
-/// import honest and tells the operator the next scan retries the id.
-pub(crate) const LIBRARY_SCAN_METADATA_ID_LOOKUP_UNRESOLVED: &str = "metadata_id_lookup_unresolved";
-
 pub(crate) fn library_scan_unmatched_reason_code(
     identity_hint: Option<&MetadataIdentityHint>,
     search_attempts: &[LibraryScanUnmatchedSearchAttempt],
-) -> &'static str {
+) -> LibraryScanReason {
     if search_attempts
         .iter()
         .all(|attempt| attempt.result_count == 0)
     {
         if identity_hint.is_some_and(MetadataIdentityHint::has_external_ids) {
-            return LIBRARY_SCAN_METADATA_ID_LOOKUP_UNRESOLVED;
+            return LibraryScanReason::MetadataIdLookupUnresolved;
         }
-        "no_metadata_search_results"
+        LibraryScanReason::NoMetadataSearchResults
     } else {
-        "no_acceptable_metadata_match"
+        LibraryScanReason::NoAcceptableMetadataMatch
     }
 }
 
@@ -3421,7 +3415,7 @@ mod tests {
         );
         assert_eq!(
             library_scan_unmatched_reason_code(candidate.identity_hint.as_ref(), &attempts),
-            "no_metadata_search_results"
+            LibraryScanReason::NoMetadataSearchResults
         );
     }
 
@@ -4751,7 +4745,7 @@ mod tests {
         assert_eq!(attempts[0].query, "tmdb-900001");
         assert_eq!(
             library_scan_unmatched_reason_code(candidate.identity_hint.as_ref(), &attempts),
-            LIBRARY_SCAN_METADATA_ID_LOOKUP_UNRESOLVED
+            LibraryScanReason::MetadataIdLookupUnresolved
         );
     }
 

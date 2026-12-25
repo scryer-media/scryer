@@ -455,7 +455,9 @@ async fn a_first_scan_that_adopts_a_numbering_clears_the_titles_choice() {
             display_name: "Tidewater Lanterns - held.mkv".to_string(),
             query: "Tidewater Lanterns".to_string(),
             year_hint: None,
-            reason_code: "library_layout_choice_required".to_string(),
+            reason_code: scryer_application::StoredPendingImportReason::parse(
+                "library_layout_choice_required",
+            ),
             error_message: None,
             search_attempts: Vec::new(),
             size_bytes: None,

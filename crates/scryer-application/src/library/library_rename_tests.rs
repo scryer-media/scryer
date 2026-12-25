@@ -1189,7 +1189,7 @@ fn fingerprint_deterministic() {
         proposed_path: Some("/data/Movie (2024).mkv".to_string()),
         normalized_filename: Some("Movie (2024).mkv".to_string()),
         collision: false,
-        reason_code: "rename".to_string(),
+        reason_code: crate::StoredRenameReason::parse("rename"),
         write_action: RenameWriteAction::Move,
         source_size_bytes: Some(1024),
         source_mtime_unix_ms: Some(1000),
@@ -2514,7 +2514,7 @@ fn apply_result(
         final_path: None,
         write_action,
         status,
-        reason_code: String::new(),
+        reason_code: crate::StoredRenameReason::parse(""),
         error_message: None,
     }
 }
@@ -2713,7 +2713,7 @@ fn golden_full_item(write_action: RenameWriteAction) -> RenamePlanItem {
         proposed_path: Some("/library/Show/Season 01/Show - S01E01.mkv".to_string()),
         normalized_filename: Some("Show - S01E01.mkv".to_string()),
         collision: true,
-        reason_code: "collision_with_other_episode".to_string(),
+        reason_code: crate::StoredRenameReason::parse("collision_with_other_episode"),
         write_action,
         source_size_bytes: Some(1_234_567_890),
         source_mtime_unix_ms: Some(-42),
@@ -2736,7 +2736,7 @@ fn golden_bare_item() -> RenamePlanItem {
         proposed_path: None,
         normalized_filename: None,
         collision: false,
-        reason_code: "noop".to_string(),
+        reason_code: crate::StoredRenameReason::parse("noop"),
         write_action: RenameWriteAction::Noop,
         source_size_bytes: None,
         source_mtime_unix_ms: None,
@@ -2934,4 +2934,64 @@ fn each_facet_takes_its_own_naming_tokens_and_only_a_movie_drops_the_year() {
             "Lantern Harbor (2018)"
         ]
     );
+}
+
+#[test]
+fn rename_reason_codes_keep_their_text_and_read_back() {
+    assert_eq!(
+        crate::RenameReason::CODES,
+        [
+            "collision_with_other_episode",
+            "collision_within_plan",
+            "collision_existing_tracked",
+            "title_outside_library_roots",
+            "cross_root_rename_refused",
+            "folder_record_failed",
+            "rename_companion_move",
+            "quality_profile_names_unavailable",
+            "RENAME_EPISODE_TYPE_UNKNOWN",
+            "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED",
+            "invalid_title_folder_template",
+            "no_source_path",
+            "missing_metadata",
+            "same_path",
+            "rename_move",
+            "not_planned",
+            "rename_plan_failed",
+            "rename_refused",
+            "missing_result",
+            "db_update_failed",
+            "companion_primary_not_applied",
+            "companion_rolled_back_with_primary",
+            "companion_rollback_failed",
+            "replace_not_supported",
+            "missing_target",
+            "target_exists",
+            "target_parent_unwritable",
+            "source_missing",
+            "source_not_file",
+            "rename_io_failed",
+            "DISK_LINK_NOT_FOLLOWED",
+        ]
+    );
+    let distinct = crate::RenameReason::CODES
+        .iter()
+        .collect::<std::collections::HashSet<_>>();
+    assert_eq!(distinct.len(), crate::RenameReason::ALL.len());
+    assert_eq!(
+        crate::RenameReason::AdditionalFolderMoveBlocked.code(),
+        crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED
+    );
+    assert_eq!(
+        crate::RenameReason::LinkNotFollowed.code(),
+        crate::disk::reason::DISK_LINK_NOT_FOLLOWED
+    );
+    for code in crate::RenameReason::CODES
+        .iter()
+        .copied()
+        .chain(["", "noop"])
+    {
+        assert_eq!(crate::StoredRenameReason::parse(code).code(), code);
+    }
+    assert_eq!(crate::StoredRenameReason::parse("noop").known(), None);
 }
