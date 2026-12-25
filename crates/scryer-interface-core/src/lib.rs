@@ -2150,7 +2150,7 @@ mod tests {
 
     #[test]
     fn repository_facts_travel_beside_the_masked_sentence() {
-        let reason = scryer_application::error_reasons::import::COPY_KEPT_SOURCE_GONE;
+        let reason = scryer_application::ImportReason::CopyKeptSourceGone.code();
         let key = scryer_application::error_reasons::import::KEPT_PATH_FACT;
         let error = to_gql_error(AppError::RepositoryFailedWithFacts {
             message: "copy verification failed at private path".into(),
@@ -2174,7 +2174,7 @@ mod tests {
 
     #[test]
     fn a_named_manual_reconciliation_keeps_its_code_and_names_its_reason() {
-        let reason = scryer_application::error_reasons::import::DESTINATION_IS_SOURCE;
+        let reason = scryer_application::ImportReason::DestinationIsSource.code();
         let error = to_gql_error(AppError::ManualReconciliationRefused {
             message: "the destination is the source".into(),
             reason,

@@ -58,7 +58,7 @@ impl AppUseCase {
             .collect();
         if library_ids.is_empty() {
             return Err(crate::AppError::unauthorized_reason(
-                crate::error_reasons::integration::LIBRARY_ACCESS_DENIED,
+                crate::IntegrationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ));
         }

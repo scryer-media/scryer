@@ -14,14 +14,16 @@ pub const IMPORT_CONTENT_PROOF_SCHEME: &str = "import_content_proof_v1";
 
 /// Retain an import filesystem failure's native kind beside its diagnostic.
 pub fn import_io_failure(error: &std::io::Error, message: String) -> AppError {
-    use crate::error_reasons::import as reason;
     let reason = match error.kind() {
-        std::io::ErrorKind::NotFound => reason::FILE_NOT_FOUND,
-        std::io::ErrorKind::PermissionDenied => reason::PERMISSION_DENIED,
-        std::io::ErrorKind::StorageFull => reason::DISK_FULL,
-        _ => reason::IO_FAILED,
+        std::io::ErrorKind::NotFound => crate::ImportReason::FileNotFound,
+        std::io::ErrorKind::PermissionDenied => crate::ImportReason::PermissionDenied,
+        std::io::ErrorKind::StorageFull => crate::ImportReason::DiskFull,
+        _ => crate::ImportReason::IoFailed,
     };
-    AppError::RepositoryFailed { reason, message }
+    AppError::RepositoryFailed {
+        reason: reason.code(),
+        message,
+    }
 }
 
 /// The disk service's sample of `path`, for a caller to keep as the file's
@@ -40,7 +42,7 @@ pub fn recorded_content_proof(path: &Path) -> AppResult<ImportContentProof> {
             sample_blake3: sample.sample_blake3,
         }),
         Ok(None) => Err(AppError::RepositoryFailed {
-            reason: crate::error_reasons::import::IO_FAILED,
+            reason: crate::ImportReason::IoFailed.code(),
             message: format!(
                 "import content proof path changed while it was sampled: {}",
                 path.display()

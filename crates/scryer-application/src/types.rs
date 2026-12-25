@@ -1746,7 +1746,7 @@ pub struct DownloadRemovalOptions {
     /// The download client can be asked to delete the download's files.
     pub delete_files_available: bool,
     /// Why the files cannot be deleted with the removal, when they cannot.
-    pub delete_files_unavailable_reason: Option<&'static str>,
+    pub delete_files_unavailable_reason: Option<crate::IntegrationReason>,
     /// Whether "delete the files" starts ticked: the download client's
     /// "remove completed" setting for the download's library and facet.
     pub delete_files_by_default: bool,

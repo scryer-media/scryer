@@ -204,7 +204,7 @@ async fn an_import_is_answered_only_by_who_resolves_imports_in_its_library() {
     for (refused, reason) in [
         (
             viewer,
-            scryer_application::error_reasons::integration::LIBRARY_ACCESS_DENIED,
+            scryer_application::IntegrationReason::LibraryAccessDenied.code(),
         ),
         (elsewhere, "OPTICAL_IMPORT_NOT_FOUND"),
     ] {

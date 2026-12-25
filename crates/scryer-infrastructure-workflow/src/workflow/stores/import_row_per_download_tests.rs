@@ -231,8 +231,8 @@ impl Fixture {
             .await
             .expect_err(case);
         assert_eq!(
-            error.reason(),
-            Some(scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED),
+            scryer_application::ImportReason::of(&error),
+            Some(scryer_application::ImportReason::DownloadAlreadyBeingImported),
             "{case}: {error:?}"
         );
         let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM imports")

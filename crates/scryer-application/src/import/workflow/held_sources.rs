@@ -410,7 +410,7 @@ async fn authorized_release_titles(
     let mut titles: HashMap<String, Title> = HashMap::new();
     for record in pending {
         let title_id = held_import_title_id(record).ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_NO_TITLE_AUTHORIZE_RELEASE_AGAINST, "an import of this download has no title to authorize its release against")
+            AppError::validation_refused(crate::ImportReason::DownloadNoTitleAuthorizeReleaseAgainst, "an import of this download has no title to authorize its release against")
         })?;
         if titles.contains_key(&title_id) {
             continue;
@@ -432,7 +432,7 @@ async fn authorized_release_titles(
         {
             Ok(()) => {}
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }) => {
-                return Err(AppError::unauthorized_reason(crate::error_reasons::import::RELEASING_THESE_SOURCES_ALSO_RELEASES_IMPORT_TITLE_MAY_NOT_RESOLVE_IMPORTS, "releasing these sources also releases an import for a title you may not \
+                return Err(AppError::unauthorized_reason(crate::ImportReason::ReleasingTheseSourcesAlsoReleasesImportTitleMayNotResolveImports, "releasing these sources also releases an import for a title you may not \
                      resolve imports for"
                         ));
             }
@@ -740,13 +740,13 @@ pub async fn release_held_import_sources(
     let record = imports
         .get_import_by_id(import_id)
         .await?
-        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::import::RESOURCE_NOT_FOUND, format!("import {import_id}")))?;
+        .ok_or_else(|| AppError::not_found_reason(crate::ImportReason::ResourceNotFound, format!("import {import_id}")))?;
     let source = held_import_source(&record);
     // The cleanup claim and the release serialize on the canonical download.
     // Without one there is nothing to serialize on, so the sources stay held.
     let Some(canonical_download_id) = imports.canonical_download_id_for_import(&record.id).await?
     else {
-        return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_NO_STABLE_IDENTITY_YET, "this download has no stable identity yet; its sources stay held"));
+        return Err(AppError::validation_refused(crate::ImportReason::DownloadNoStableIdentityYet, "this download has no stable identity yet; its sources stay held"));
     };
     // The release covers every import of the download, including those a
     // different client locator recorded, as the store's release does.
@@ -762,14 +762,14 @@ pub async fn release_held_import_sources(
         }
     }
     if source_imports.iter().any(|other| other.status.is_active()) {
-        return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_STILL_BEING_IMPORTED, "this download is still being imported; release its sources once that finishes"));
+        return Err(AppError::validation_refused(crate::ImportReason::DownloadStillBeingImported, "this download is still being imported; release its sources once that finishes"));
     }
     let pending: Vec<&ImportRecord> = source_imports
         .iter()
         .filter(|other| import_release_pending(other))
         .collect();
     if !pending.iter().any(|other| other.id == record.id) {
-        return Err(AppError::validation_refused(crate::error_reasons::import::NOT_HOLDING_SOURCES, format!(
+        return Err(AppError::validation_refused(crate::ImportReason::NotHoldingSources, format!(
             "import {import_id} is not holding its sources"
         )));
     }

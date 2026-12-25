@@ -2719,20 +2719,31 @@ pub(crate) async fn persist_media_analysis_result(
                 let current = media_files
                     .get_media_file_by_id(file_id)
                     .await?
-                    .ok_or_else(|| crate::AppError::not_found_reason(crate::error_reasons::import::MEDIA_FILE_NOT_FOUND, format!("media file {file_id}")))?;
+                    .ok_or_else(|| {
+                        crate::AppError::not_found_reason(
+                            crate::ImportReason::MediaFileNotFound,
+                            format!("media file {file_id}"),
+                        )
+                    })?;
                 if current.analysis_details.revision > 0
                     && current.analysis_details.disc.as_ref().is_some_and(|disc| {
                         Some(&disc.selection)
                             != analysis.details.disc.as_ref().map(|next| &next.selection)
                     })
                 {
-                    return Err(crate::AppError::validation_refused(crate::error_reasons::import::SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED, "saved disc selection changed before import metadata was published"));
+                    return Err(crate::AppError::validation_refused(
+                        crate::ImportReason::SavedDiscSelectionChangedBeforeImportMetadataPublished,
+                        "saved disc selection changed before import metadata was published",
+                    ));
                 }
                 if !media_files
                     .update_media_file_analysis_if_unchanged(&current, analysis.clone())
                     .await?
                 {
-                    return Err(crate::AppError::validation_refused(crate::error_reasons::import::MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED, "media file changed before import metadata was published"));
+                    return Err(crate::AppError::validation_refused(
+                        crate::ImportReason::MediaFileChangedBeforeImportMetadataPublished,
+                        "media file changed before import metadata was published",
+                    ));
                 }
                 Ok(())
             }
