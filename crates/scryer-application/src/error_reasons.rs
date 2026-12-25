@@ -2124,75 +2124,86 @@ pub mod rules {
 
 pub mod oauth {
     /// The requested authorization scope is not supported.
-    pub const INVALID_SCOPE: &str = "OAUTH_INVALID_SCOPE";
+    pub const INVALID_SCOPE: &str = crate::OAuthReason::InvalidScope.code();
     /// Unknown OAuth client.
-    pub const CLIENT_UNKNOWN: &str = "OAUTH_CLIENT_UNKNOWN";
+    pub const CLIENT_UNKNOWN: &str = crate::OAuthReason::ClientUnknown.code();
     /// Invalid OAuth redirect URI.
-    pub const REDIRECT_URI_INVALID: &str = "OAUTH_REDIRECT_URI_INVALID";
+    pub const REDIRECT_URI_INVALID: &str = crate::OAuthReason::RedirectUriInvalid.code();
     /// Redirect_uri is not allowed for this OAuth client.
     pub const REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT: &str =
-        "OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT";
+        crate::OAuthReason::RedirectUriNotAllowedOauthClient.code();
     /// Oauth client was not found.
-    pub const CLIENT_NOT_FOUND: &str = "OAUTH_CLIENT_NOT_FOUND";
+    pub const CLIENT_NOT_FOUND: &str = crate::OAuthReason::ClientNotFound.code();
     /// OAuth client is disabled or unavailable.
-    pub const CLIENT_DISABLED_UNAVAILABLE: &str = "OAUTH_CLIENT_DISABLED_UNAVAILABLE";
+    pub const CLIENT_DISABLED_UNAVAILABLE: &str =
+        crate::OAuthReason::ClientDisabledUnavailable.code();
     /// OAuth grant is revoked or unavailable.
-    pub const GRANT_REVOKED_UNAVAILABLE: &str = "OAUTH_GRANT_REVOKED_UNAVAILABLE";
+    pub const GRANT_REVOKED_UNAVAILABLE: &str = crate::OAuthReason::GrantRevokedUnavailable.code();
     /// Code_challenge_method must be S256.
-    pub const CODE_CHALLENGE_METHOD_INVALID: &str = "OAUTH_CODE_CHALLENGE_METHOD_INVALID";
+    pub const CODE_CHALLENGE_METHOD_INVALID: &str =
+        crate::OAuthReason::CodeChallengeMethodInvalid.code();
     /// Authorization code is invalid.
-    pub const AUTHORIZATION_CODE_INVALID: &str = "OAUTH_AUTHORIZATION_CODE_INVALID";
+    pub const AUTHORIZATION_CODE_INVALID: &str =
+        crate::OAuthReason::AuthorizationCodeInvalid.code();
     /// Authorization code is expired or already used.
     pub const AUTHORIZATION_CODE_EXPIRED_ALREADY_USED: &str =
-        "OAUTH_AUTHORIZATION_CODE_EXPIRED_ALREADY_USED";
+        crate::OAuthReason::AuthorizationCodeExpiredAlreadyUsed.code();
     /// Authorization code binding mismatch.
     pub const AUTHORIZATION_CODE_BINDING_MISMATCH: &str =
-        "OAUTH_AUTHORIZATION_CODE_BINDING_MISMATCH";
+        crate::OAuthReason::AuthorizationCodeBindingMismatch.code();
     /// Authless authorization code is no longer allowed.
     pub const AUTHLESS_AUTHORIZATION_CODE_NO_LONGER_ALLOWED: &str =
-        "OAUTH_AUTHLESS_AUTHORIZATION_CODE_NO_LONGER_ALLOWED";
+        crate::OAuthReason::AuthlessAuthorizationCodeNoLongerAllowed.code();
     /// PKCE verification failed.
-    pub const PKCE_VERIFICATION_FAILED: &str = "OAUTH_PKCE_VERIFICATION_FAILED";
+    pub const PKCE_VERIFICATION_FAILED: &str = crate::OAuthReason::PkceVerificationFailed.code();
     /// OAuth user no longer exists.
-    pub const USER_NO_LONGER_EXISTS: &str = "OAUTH_USER_NO_LONGER_EXISTS";
+    pub const USER_NO_LONGER_EXISTS: &str = crate::OAuthReason::UserNoLongerExists.code();
     /// Authorization code session is no longer valid.
     pub const AUTHORIZATION_CODE_SESSION_UNAVAILABLE: &str =
-        "OAUTH_AUTHORIZATION_CODE_SESSION_UNAVAILABLE";
+        crate::OAuthReason::AuthorizationCodeSessionUnavailable.code();
     /// Authorization code is no longer valid.
-    pub const AUTHORIZATION_CODE_UNAVAILABLE: &str = "OAUTH_AUTHORIZATION_CODE_UNAVAILABLE";
+    pub const AUTHORIZATION_CODE_UNAVAILABLE: &str =
+        crate::OAuthReason::AuthorizationCodeUnavailable.code();
     /// Refresh token is invalid.
-    pub const REFRESH_TOKEN_INVALID: &str = "OAUTH_REFRESH_TOKEN_INVALID";
+    pub const REFRESH_TOKEN_INVALID: &str = crate::OAuthReason::RefreshTokenInvalid.code();
     /// Refresh token client mismatch.
-    pub const REFRESH_TOKEN_CLIENT_MISMATCH: &str = "OAUTH_REFRESH_TOKEN_CLIENT_MISMATCH";
+    pub const REFRESH_TOKEN_CLIENT_MISMATCH: &str =
+        crate::OAuthReason::RefreshTokenClientMismatch.code();
     /// Refresh token is revoked.
-    pub const REFRESH_TOKEN_REVOKED: &str = "OAUTH_REFRESH_TOKEN_REVOKED";
+    pub const REFRESH_TOKEN_REVOKED: &str = crate::OAuthReason::RefreshTokenRevoked.code();
     /// Authless refresh grant is no longer allowed.
     pub const AUTHLESS_REFRESH_GRANT_NO_LONGER_ALLOWED: &str =
-        "OAUTH_AUTHLESS_REFRESH_GRANT_NO_LONGER_ALLOWED";
+        crate::OAuthReason::AuthlessRefreshGrantNoLongerAllowed.code();
     /// Refresh token was reused.
-    pub const REFRESH_TOKEN_REUSED: &str = "OAUTH_REFRESH_TOKEN_REUSED";
+    pub const REFRESH_TOKEN_REUSED: &str = crate::OAuthReason::RefreshTokenReused.code();
     /// Refresh token session is no longer valid.
-    pub const REFRESH_TOKEN_SESSION_UNAVAILABLE: &str = "OAUTH_REFRESH_TOKEN_SESSION_UNAVAILABLE";
+    pub const REFRESH_TOKEN_SESSION_UNAVAILABLE: &str =
+        crate::OAuthReason::RefreshTokenSessionUnavailable.code();
     /// OAuth client display name is required.
-    pub const CLIENT_DISPLAY_NAME_REQUIRED: &str = "OAUTH_CLIENT_DISPLAY_NAME_REQUIRED";
+    pub const CLIENT_DISPLAY_NAME_REQUIRED: &str =
+        crate::OAuthReason::ClientDisplayNameRequired.code();
     /// OAuth client display name must not exceed 120 characters.
-    pub const CLIENT_DISPLAY_NAME_TOO_LONG: &str = "OAUTH_CLIENT_DISPLAY_NAME_TOO_LONG";
+    pub const CLIENT_DISPLAY_NAME_TOO_LONG: &str =
+        crate::OAuthReason::ClientDisplayNameTooLong.code();
     /// At least one OAuth redirect URI is required.
-    pub const REDIRECT_URI_REQUIRED: &str = "OAUTH_REDIRECT_URI_REQUIRED";
+    pub const REDIRECT_URI_REQUIRED: &str = crate::OAuthReason::RedirectUriRequired.code();
     /// Custom OAuth redirect URIs must be absolute HTTPS URLs without credentials.
-    pub const CUSTOM_OAUTH_REDIRECT_URIS_INVALID: &str = "OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID";
+    pub const CUSTOM_OAUTH_REDIRECT_URIS_INVALID: &str =
+        crate::OAuthReason::CustomOauthRedirectUrisInvalid.code();
     /// OAuth redirect URIs must be unique.
-    pub const REDIRECT_URIS_INVALID: &str = "OAUTH_REDIRECT_URIS_INVALID";
+    pub const REDIRECT_URIS_INVALID: &str = crate::OAuthReason::RedirectUrisInvalid.code();
     /// OAuth token is malformed.
-    pub const TOKEN_MALFORMED: &str = "OAUTH_TOKEN_MALFORMED";
+    pub const TOKEN_MALFORMED: &str = crate::OAuthReason::TokenMalformed.code();
     /// Code_challenge must be a valid S256 base64url value.
-    pub const CODE_CHALLENGE_INVALID: &str = "OAUTH_CODE_CHALLENGE_INVALID";
+    pub const CODE_CHALLENGE_INVALID: &str = crate::OAuthReason::CodeChallengeInvalid.code();
     /// Code_verifier must be 43-128 RFC7636 unreserved characters.
-    pub const CODE_VERIFIER_INVALID: &str = "OAUTH_CODE_VERIFIER_INVALID";
+    pub const CODE_VERIFIER_INVALID: &str = crate::OAuthReason::CodeVerifierInvalid.code();
     /// Redirect_uri must not contain a fragment.
-    pub const REDIRECT_URI_FRAGMENT_FORBIDDEN: &str = "OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN";
+    pub const REDIRECT_URI_FRAGMENT_FORBIDDEN: &str =
+        crate::OAuthReason::RedirectUriFragmentForbidden.code();
     /// More than one Jellyfin connection matches. Choose a connection.
-    pub const JELLYFIN_CONNECTION_AMBIGUOUS: &str = "OAUTH_JELLYFIN_CONNECTION_AMBIGUOUS";
+    pub const JELLYFIN_CONNECTION_AMBIGUOUS: &str =
+        crate::OAuthReason::JellyfinConnectionAmbiguous.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         INVALID_SCOPE,

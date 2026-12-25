@@ -385,6 +385,7 @@ pub use metrics_support::describe_freshness_and_health_metrics;
 pub use notifications::runtime::{
     NotificationSubscriptionTargetCreate, NotificationSubscriptionTargetUpdate,
 };
+pub use oauth::reasons::OAuthReason;
 pub use oauth::{
     CreateOAuthClientRegistration, OAUTH_E2E_CLIENT_ENV, OAUTH_E2E_CLIENT_ID,
     OAUTH_GENERIC_NATIVE_CLIENT_ID, OAUTH_JELLYFIN_LINK_SCOPE, OAUTH_LIBRARY_SCOPE,

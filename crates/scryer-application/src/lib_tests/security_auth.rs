@@ -995,8 +995,8 @@ async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     {
         AppError::ValidationRefused { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::oauth::REDIRECT_URI_FRAGMENT_FORBIDDEN
+                crate::OAuthReason::parse(reason),
+                Some(crate::OAuthReason::RedirectUriFragmentForbidden)
             );
         }
         other => panic!("expected redirect_uri validation error, got {other}"),
@@ -1015,8 +1015,8 @@ async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     {
         AppError::ValidationRefused { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::oauth::REDIRECT_URI_FRAGMENT_FORBIDDEN
+                crate::OAuthReason::parse(reason),
+                Some(crate::OAuthReason::RedirectUriFragmentForbidden)
             );
         }
         other => panic!("expected token redirect_uri validation error, got {other}"),
