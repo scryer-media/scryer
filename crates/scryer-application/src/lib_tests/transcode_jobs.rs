@@ -7308,7 +7308,7 @@ fn queued_disc_import_record() -> ImportRecord {
             "source_path": "/synthetic-disc/BDMV/STREAM/00000.m2ts",
             "episode_ids": [],
             "error_message": "The film is being copied.",
-            "reason_code": crate::error_reasons::import::DISC_REMUX_QUEUED,
+            "reason_code": crate::error_reasons::disc::DiscImportReason::RemuxQueued.code(),
             "started_at": now,
             "completed_at": now,
         })
@@ -7341,7 +7341,7 @@ impl DiscFixture {
         assert_eq!(record.status, ImportStatus::Skipped, "still held");
         assert_eq!(
             result.reason_code.as_deref(),
-            Some(crate::error_reasons::import::DISC_REMUX_ENDED),
+            Some(crate::error_reasons::disc::DiscImportReason::RemuxEnded.code()),
             "{result:?}"
         );
         assert_eq!(
@@ -7364,7 +7364,7 @@ impl DiscFixture {
         let overlay = crate::integration::workflow::import_record_result_overlay(&record);
         assert_eq!(
             overlay.reason_code.as_deref(),
-            Some(crate::error_reasons::import::DISC_REMUX_ENDED),
+            Some(crate::error_reasons::disc::DiscImportReason::RemuxEnded.code()),
             "the queue row reads the ended copy"
         );
     }
@@ -7516,7 +7516,9 @@ async fn a_disc_copys_end_leaves_an_import_that_no_longer_waits_for_it() {
         let mut result: serde_json::Value =
             serde_json::from_str(record.result_json.as_deref().unwrap()).unwrap();
         if status == ImportStatus::Skipped {
-            result["reason_code"] = crate::error_reasons::import::DISC_TITLE_UNCLEAR.into();
+            result["reason_code"] = crate::error_reasons::disc::DiscImportReason::TitleUnclear
+                .code()
+                .into();
         }
         record.result_json = Some(result.to_string());
         let stored = record.result_json.clone();

@@ -129,7 +129,7 @@ impl FileImporter for CopyingFileImporter {
                         "import destination appeared with different content: {}",
                         dest.display()
                     ),
-                    reason: crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS,
+                    reason: crate::ImportReason::DestinationContentDiffers.code(),
                     facts: Vec::new(),
                 });
             }
@@ -2120,7 +2120,7 @@ impl ImportRepository for TrackingImportRepo {
             }) {
                 if record.status != ImportStatus::Pending || !ended.contains(&held) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+                        crate::ImportReason::DownloadAlreadyBeingImported,
                         "another download of the same client job is still being imported",
                     ));
                 }

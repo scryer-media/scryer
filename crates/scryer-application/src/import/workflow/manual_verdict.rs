@@ -86,7 +86,7 @@ pub async fn manual_import_verdicts(
             .any(|request| request.episode_ids.len() > MANUAL_IMPORT_VERDICT_MAX_EPISODES_PER_ROW)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE,
+            crate::ImportReason::ManualImportVerdictRequestTooLarge,
             format!(
                 "a manual import verdict request may name at most {MANUAL_IMPORT_VERDICT_MAX_ROWS} files and {MANUAL_IMPORT_VERDICT_MAX_EPISODES_PER_ROW} episodes per file"
             ),

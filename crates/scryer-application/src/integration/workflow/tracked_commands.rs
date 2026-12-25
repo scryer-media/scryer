@@ -312,13 +312,16 @@ fn apply_tracked_download_queue_metadata(
 /// Names the wait for another import of the client job by its code, and takes
 /// it back once the wait is over. An import's own error keeps its reason.
 fn apply_running_import_wait(item: &mut DownloadQueueItem, tracked: &TrackedDownloadQueueMetadata) {
-    const WAITING: &str = crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED;
+    const WAITING: crate::ImportReason = crate::ImportReason::DownloadAlreadyBeingImported;
     if tracked.waits_for_running_import {
-        item.attention_reason_code = Some(WAITING.to_string());
+        item.attention_reason_code = Some(WAITING.code().to_string());
         item.attention_reason = tracked.status_messages.first().cloned();
         item.attention_declared_extent = None;
     } else if item.import_error_message.is_none()
-        && item.attention_reason_code.as_deref() == Some(WAITING)
+        && item.attention_reason_code
+            .as_deref()
+            .and_then(crate::ImportReason::parse)
+            == Some(WAITING)
     {
         item.attention_reason_code = None;
         item.attention_reason = None;
@@ -3726,7 +3729,7 @@ async fn retry_waiting_tracked_import_now(
         .await
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+            crate::ImportReason::DownloadAlreadyBeingImported,
             "this download is already being imported",
         ));
     }

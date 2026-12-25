@@ -6340,493 +6340,537 @@ pub mod import {
     use super::disc::DiscImportReason;
 
     /// Cannot safely upgrade this file because no configured media root could be resolved.
-    pub const MEDIA_ROOT_REQUIRED: &str = "IMPORT_MEDIA_ROOT_REQUIRED";
+    pub const MEDIA_ROOT_REQUIRED: &str = crate::ImportReason::MediaRootRequired.code();
     /// Refusing to upgrade because the old file is outside the current media roots; keep the old root configured until existing files are moved, replaced, or deleted.
-    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = "IMPORT_PATH_OUTSIDE_LIBRARY_ROOT";
+    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = crate::ImportReason::PathOutsideLibraryRoot.code();
     /// Refusing to upgrade because no recycle bin settings could be resolved for the old file's root.
-    pub const RECYCLE_BIN_CONFIG_REQUIRED: &str = "IMPORT_RECYCLE_BIN_CONFIG_REQUIRED";
+    pub const RECYCLE_BIN_CONFIG_REQUIRED: &str =
+        crate::ImportReason::RecycleBinConfigRequired.code();
     /// Refusing to replace the old file during the upgrade because it is a symlink.
-    pub const SYMLINK_REFUSED: &str = "IMPORT_SYMLINK_REFUSED";
+    pub const SYMLINK_REFUSED: &str = crate::ImportReason::SymlinkRefused.code();
     /// Refusing to replace the old file during the upgrade because it is not a regular file.
-    pub const REGULAR_FILE_REQUIRED: &str = "IMPORT_REGULAR_FILE_REQUIRED";
+    pub const REGULAR_FILE_REQUIRED: &str = crate::ImportReason::RegularFileRequired.code();
     /// Refusing to upgrade because the recycle bin path is unsafe.
-    pub const UPGRADE_RECYCLE_BIN_PATH_UNSAFE: &str = "IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE";
+    pub const UPGRADE_RECYCLE_BIN_PATH_UNSAFE: &str =
+        crate::ImportReason::UpgradeRecycleBinPathUnsafe.code();
     /// The destination holds something this import did not place: a file that appeared before the copy, or one in the way of restoring the old file's backup. Nothing there was replaced.
-    pub const DESTINATION_OCCUPIED: &str = "IMPORT_DESTINATION_OCCUPIED";
+    pub const DESTINATION_OCCUPIED: &str = crate::ImportReason::DestinationOccupied.code();
     /// A script's trigger cannot be changed after it is created.
     pub const SCRIPT_S_TRIGGER_CANNOT_CHANGED_AFTER_CREATED: &str =
-        "IMPORT_SCRIPT_S_TRIGGER_CANNOT_CHANGED_AFTER_CREATED";
+        crate::ImportReason::ScriptSTriggerCannotChangedAfterCreated.code();
     /// Script was not found.
-    pub const SCRIPT_NOT_FOUND: &str = "IMPORT_SCRIPT_NOT_FOUND";
+    pub const SCRIPT_NOT_FOUND: &str = crate::ImportReason::ScriptNotFound.code();
     /// Scheduled scripts require a schedule.
     pub const SCHEDULED_SCRIPTS_REQUIRE_SCHEDULE: &str =
-        "IMPORT_SCHEDULED_SCRIPTS_REQUIRE_SCHEDULE";
+        crate::ImportReason::ScheduledScriptsRequireSchedule.code();
     /// No arr source warmup result was not found.
     pub const ARR_SOURCE_WARMUP_RESULT_NOT_FOUND: &str =
-        "IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND";
+        crate::ImportReason::ArrSourceWarmupResultNotFound.code();
     /// No prowlarr warmup result was not found.
-    pub const PROWLARR_WARMUP_RESULT_NOT_FOUND: &str = "IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND";
+    pub const PROWLARR_WARMUP_RESULT_NOT_FOUND: &str =
+        crate::ImportReason::ProwlarrWarmupResultNotFound.code();
     /// External import setup secret draft cannot be empty; clear the draft instead.
     pub const EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_CANNOT_EMPTY: &str =
-        "IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_CANNOT_EMPTY";
+        crate::ImportReason::ExternalImportSetupSecretDraftCannotEmpty.code();
     /// The external import setup supports at most 25 instance API keys.
     pub const EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST_INSTANCE_API_KEYS: &str =
-        "IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST_INSTANCE_API_KEYS";
+        crate::ImportReason::ExternalImportSetupSecretDraftSupportsMostInstanceApiKeys.code();
     /// The external import setup supports at most 500 overrides of each kind.
     pub const EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST: &str =
-        "IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST";
+        crate::ImportReason::ExternalImportSetupSecretDraftSupportsMost.code();
     /// Duplicate external import setup instanceId.
     pub const EXTERNAL_IMPORT_SETUP_INSTANCEID_DUPLICATED: &str =
-        "IMPORT_EXTERNAL_IMPORT_SETUP_INSTANCEID_DUPLICATED";
+        crate::ImportReason::ExternalImportSetupInstanceidDuplicated.code();
     /// The external import setup lists the same entry more than once.
     pub const EXTERNAL_IMPORT_SETUP_DEDUPKEY_DUPLICATED: &str =
-        "IMPORT_EXTERNAL_IMPORT_SETUP_DEDUPKEY_DUPLICATED";
+        crate::ImportReason::ExternalImportSetupDedupkeyDuplicated.code();
     /// An external import setup secret cannot be empty.
     pub const EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_REQUIRED: &str =
-        "IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_REQUIRED";
+        crate::ImportReason::ExternalImportSetupSecretDraftRequired.code();
     /// An external import setup secret is too long.
     pub const EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_OUT_OF_RANGE: &str =
-        "IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_OUT_OF_RANGE";
+        crate::ImportReason::ExternalImportSetupSecretDraftOutOfRange.code();
     /// The completed download has not been observed yet; release again once it has.
     pub const COMPLETED_DOWNLOAD_NOT_OBSERVED_YET: &str =
-        "IMPORT_COMPLETED_DOWNLOAD_NOT_OBSERVED_YET";
+        crate::ImportReason::CompletedDownloadNotObservedYet.code();
     /// The grab this download came from could not be resolved; release again once it can.
     pub const GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED: &str =
-        "IMPORT_GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED";
+        crate::ImportReason::GrabDownloadCameCouldNotResolved.code();
     /// Manual import path is not accessible.
-    pub const MANUAL_IMPORT_PATH_UNAVAILABLE: &str = "IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE";
+    pub const MANUAL_IMPORT_PATH_UNAVAILABLE: &str =
+        crate::ImportReason::ManualImportPathUnavailable.code();
     /// Manual import file must have a file name.
-    pub const MANUAL_IMPORT_FILE_INVALID: &str = "IMPORT_MANUAL_IMPORT_FILE_INVALID";
+    pub const MANUAL_IMPORT_FILE_INVALID: &str =
+        crate::ImportReason::ManualImportFileInvalid.code();
     /// Manual import source root is not accessible.
     pub const MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE: &str =
-        "IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE";
+        crate::ImportReason::ManualImportSourceRootUnavailable.code();
     /// Manual import file is not accessible.
-    pub const MANUAL_IMPORT_FILE_UNAVAILABLE: &str = "IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE";
+    pub const MANUAL_IMPORT_FILE_UNAVAILABLE: &str =
+        crate::ImportReason::ManualImportFileUnavailable.code();
     /// Manual import file is outside the trusted source root.
     pub const MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT: &str =
-        "IMPORT_MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT";
+        crate::ImportReason::ManualImportFileOutsideTrustedSourceRoot.code();
     /// Manual import source root is not a file or directory.
     pub const MANUAL_IMPORT_SOURCE_ROOT_NOT_FILE_DIRECTORY: &str =
-        "IMPORT_MANUAL_IMPORT_SOURCE_ROOT_NOT_FILE_DIRECTORY";
+        crate::ImportReason::ManualImportSourceRootNotFileDirectory.code();
     /// Manual import file path is outside the trusted source root.
     pub const MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT: &str =
-        "IMPORT_MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT";
+        crate::ImportReason::ManualImportFilePathOutsideTrustedSourceRoot.code();
     /// Manual import source is not a file.
-    pub const MANUAL_IMPORT_SOURCE_NOT_FILE: &str = "IMPORT_MANUAL_IMPORT_SOURCE_NOT_FILE";
+    pub const MANUAL_IMPORT_SOURCE_NOT_FILE: &str =
+        crate::ImportReason::ManualImportSourceNotFile.code();
     /// Disc import targets must exactly match its explicit episode mappings.
-    pub const DISC_IMPORT_TARGETS_INVALID: &str = "IMPORT_DISC_IMPORT_TARGETS_INVALID";
+    pub const DISC_IMPORT_TARGETS_INVALID: &str =
+        crate::ImportReason::DiscImportTargetsInvalid.code();
     /// Import was not found.
-    pub const RESOURCE_NOT_FOUND: &str = "IMPORT_RESOURCE_NOT_FOUND";
+    pub const RESOURCE_NOT_FOUND: &str = crate::ImportReason::ResourceNotFound.code();
     /// Only failed or skipped imports can be retried.
     pub const STATUS_ONLY_FAILED_SKIPPED_IMPORTS_RETRIED: &str =
-        "IMPORT_STATUS_ONLY_FAILED_SKIPPED_IMPORTS_RETRIED";
+        crate::ImportReason::StatusOnlyFailedSkippedImportsRetried.code();
     /// You do not have access to this library.
-    pub const LIBRARY_ACCESS_DENIED: &str = "IMPORT_LIBRARY_ACCESS_DENIED";
+    pub const LIBRARY_ACCESS_DENIED: &str = crate::ImportReason::LibraryAccessDenied.code();
     /// This download is already being imported.
-    pub const DOWNLOAD_ALREADY_BEING_IMPORTED: &str = "IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED";
+    pub const DOWNLOAD_ALREADY_BEING_IMPORTED: &str =
+        crate::ImportReason::DownloadAlreadyBeingImported.code();
     /// The import changed while retry was requested; refresh its history.
-    pub const CHANGED_WHILE_RETRY_REQUESTED: &str = "IMPORT_CHANGED_WHILE_RETRY_REQUESTED";
+    pub const CHANGED_WHILE_RETRY_REQUESTED: &str =
+        crate::ImportReason::ChangedWhileRetryRequested.code();
     /// The manual import source is unavailable.
-    pub const SOURCE_UNAVAILABLE: &str = "IMPORT_SOURCE_UNAVAILABLE";
+    pub const SOURCE_UNAVAILABLE: &str = crate::ImportReason::SourceUnavailable.code();
     /// The download is busy or the import changed; refresh and retry.
-    pub const DOWNLOAD_BUSY_IMPORT_CHANGED: &str = "IMPORT_DOWNLOAD_BUSY_IMPORT_CHANGED";
+    pub const DOWNLOAD_BUSY_IMPORT_CHANGED: &str =
+        crate::ImportReason::DownloadBusyImportChanged.code();
     /// An import of this download has no title to authorize its release against.
     pub const DOWNLOAD_NO_TITLE_AUTHORIZE_RELEASE_AGAINST: &str =
-        "IMPORT_DOWNLOAD_NO_TITLE_AUTHORIZE_RELEASE_AGAINST";
+        crate::ImportReason::DownloadNoTitleAuthorizeReleaseAgainst.code();
     /// Releasing these sources also releases an import for a title you may not resolve imports for.
     pub const RELEASING_THESE_SOURCES_ALSO_RELEASES_IMPORT_TITLE_MAY_NOT_RESOLVE_IMPORTS: &str =
-        "IMPORT_RELEASING_THESE_SOURCES_ALSO_RELEASES_IMPORT_TITLE_MAY_NOT_RESOLVE_IMPORTS";
+        crate::ImportReason::ReleasingTheseSourcesAlsoReleasesImportTitleMayNotResolveImports
+            .code();
     /// This download has no stable identity yet; its sources stay held.
-    pub const DOWNLOAD_NO_STABLE_IDENTITY_YET: &str = "IMPORT_DOWNLOAD_NO_STABLE_IDENTITY_YET";
+    pub const DOWNLOAD_NO_STABLE_IDENTITY_YET: &str =
+        crate::ImportReason::DownloadNoStableIdentityYet.code();
     /// This download is still being imported; release its sources once that finishes.
-    pub const DOWNLOAD_STILL_BEING_IMPORTED: &str = "IMPORT_DOWNLOAD_STILL_BEING_IMPORTED";
+    pub const DOWNLOAD_STILL_BEING_IMPORTED: &str =
+        crate::ImportReason::DownloadStillBeingImported.code();
     /// This import is not holding its sources.
-    pub const NOT_HOLDING_SOURCES: &str = "IMPORT_NOT_HOLDING_SOURCES";
+    pub const NOT_HOLDING_SOURCES: &str = crate::ImportReason::NotHoldingSources.code();
     /// The archive matched a title, but its extracted files could not be moved to the title's destination without copying.
     pub const ARCHIVE_MATCHED_TITLE_BUT_EXTRACTED_WORKSPACE_COULD_NOT_MOVED_WITHOUT_COPYING: &str =
-        "IMPORT_ARCHIVE_MATCHED_TITLE_BUT_EXTRACTED_WORKSPACE_COULD_NOT_MOVED_WITHOUT_COPYING";
+        crate::ImportReason::ArchiveMatchedTitleButExtractedWorkspaceCouldNotMovedWithoutCopying
+            .code();
     /// The archive matched a title but could not be extracted again under the title's destination.
-    pub const ARCHIVE_REEXTRACTION_FAILED: &str = "IMPORT_ARCHIVE_REEXTRACTION_FAILED";
+    pub const ARCHIVE_REEXTRACTION_FAILED: &str =
+        crate::ImportReason::ArchiveReextractionFailed.code();
     /// The manually chosen title is not the title this download was submitted for.
     pub const MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE: &str =
-        "IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE";
+        crate::ImportReason::ManualTitleOutsideDurableScryerSubmissionTitle.code();
     /// Scene subtitle file count limit exceeded; workspace preserved.
     pub const SCENE_SUBTITLE_FILE_COUNT_LIMIT_EXCEEDED: &str =
-        "IMPORT_SCENE_SUBTITLE_FILE_COUNT_LIMIT_EXCEEDED";
+        crate::ImportReason::SceneSubtitleFileCountLimitExceeded.code();
     /// Scene subtitle aggregate size limit exceeded; workspace preserved.
     pub const SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED: &str =
-        "IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED";
+        crate::ImportReason::SceneSubtitleAggregateSizeLimitExceeded.code();
     /// Scene subtitle delivery context is unavailable.
     pub const SCENE_SUBTITLE_DELIVERY_CONTEXT_UNAVAILABLE: &str =
-        "IMPORT_SCENE_SUBTITLE_DELIVERY_CONTEXT_UNAVAILABLE";
+        crate::ImportReason::SceneSubtitleDeliveryContextUnavailable.code();
     /// Imported video has no filename stem.
-    pub const IMPORTED_VIDEO_NO_FILENAME_STEM: &str = "IMPORT_IMPORTED_VIDEO_NO_FILENAME_STEM";
+    pub const IMPORTED_VIDEO_NO_FILENAME_STEM: &str =
+        crate::ImportReason::ImportedVideoNoFilenameStem.code();
     /// Imported video has no parent directory.
     pub const IMPORTED_VIDEO_NO_PARENT_DIRECTORY: &str =
-        "IMPORT_IMPORTED_VIDEO_NO_PARENT_DIRECTORY";
+        crate::ImportReason::ImportedVideoNoParentDirectory.code();
     /// Multiple scene subtitles map to the same destination; sources preserved.
     pub const MULTIPLE_SCENE_SUBTITLES_MAP_SAME_DESTINATION: &str =
-        "IMPORT_MULTIPLE_SCENE_SUBTITLES_MAP_SAME_DESTINATION";
+        crate::ImportReason::MultipleSceneSubtitlesMapSameDestination.code();
     /// Scene subtitle staging workspace is unavailable.
     pub const SCENE_SUBTITLE_STAGING_WORKSPACE_UNAVAILABLE: &str =
-        "IMPORT_SCENE_SUBTITLE_STAGING_WORKSPACE_UNAVAILABLE";
+        crate::ImportReason::SceneSubtitleStagingWorkspaceUnavailable.code();
     /// Insufficient disk allowance for scene subtitles; workspace preserved.
     pub const INSUFFICIENT_DISK_ALLOWANCE_SCENE_SUBTITLES: &str =
-        "IMPORT_INSUFFICIENT_DISK_ALLOWANCE_SCENE_SUBTITLES";
+        crate::ImportReason::InsufficientDiskAllowanceSceneSubtitles.code();
     /// Scene subtitle lies outside its owned workspace.
     pub const SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE: &str =
-        "IMPORT_SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE";
+        crate::ImportReason::SceneSubtitleLiesOutsideOwnedWorkspace.code();
     /// Scene subtitle workspace identity changed.
     pub const SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED: &str =
-        "IMPORT_SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED";
+        crate::ImportReason::SceneSubtitleWorkspaceIdentityChanged.code();
     /// Invalid scene subtitle path component.
     pub const SCENE_SUBTITLE_PATH_COMPONENT_INVALID: &str =
-        "IMPORT_SCENE_SUBTITLE_PATH_COMPONENT_INVALID";
+        crate::ImportReason::SceneSubtitlePathComponentInvalid.code();
     /// Invalid scene subtitle path.
-    pub const SCENE_SUBTITLE_PATH_INVALID: &str = "IMPORT_SCENE_SUBTITLE_PATH_INVALID";
+    pub const SCENE_SUBTITLE_PATH_INVALID: &str =
+        crate::ImportReason::SceneSubtitlePathInvalid.code();
     /// Scene subtitle is not a regular file.
-    pub const SCENE_SUBTITLE_NOT_REGULAR_FILE: &str = "IMPORT_SCENE_SUBTITLE_NOT_REGULAR_FILE";
+    pub const SCENE_SUBTITLE_NOT_REGULAR_FILE: &str =
+        crate::ImportReason::SceneSubtitleNotRegularFile.code();
     /// Scene subtitle path has no filename.
-    pub const SCENE_SUBTITLE_PATH_NO_FILENAME: &str = "IMPORT_SCENE_SUBTITLE_PATH_NO_FILENAME";
+    pub const SCENE_SUBTITLE_PATH_NO_FILENAME: &str =
+        crate::ImportReason::SceneSubtitlePathNoFilename.code();
     /// Scene subtitle handle lies outside its owned workspace or is a reparse point.
     pub const SCENE_SUBTITLE_HANDLE_LIES_OUTSIDE_OWNED_WORKSPACE_REPARSE_POINT: &str =
-        "IMPORT_SCENE_SUBTITLE_HANDLE_LIES_OUTSIDE_OWNED_WORKSPACE_REPARSE_POINT";
+        crate::ImportReason::SceneSubtitleHandleLiesOutsideOwnedWorkspaceReparsePoint.code();
     /// Scene subtitle handle path is invalid UTF-16.
     pub const SCENE_SUBTITLE_HANDLE_PATH_INVALID_UTF_16: &str =
-        "IMPORT_SCENE_SUBTITLE_HANDLE_PATH_INVALID_UTF_16";
+        crate::ImportReason::SceneSubtitleHandlePathInvalidUtf16.code();
     /// Scene subtitle path contains a symlink.
     pub const SCENE_SUBTITLE_PATH_CONTAINS_SYMLINK: &str =
-        "IMPORT_SCENE_SUBTITLE_PATH_CONTAINS_SYMLINK";
+        crate::ImportReason::SceneSubtitlePathContainsSymlink.code();
     /// Client-reported subtitle is a reparse point.
     pub const CLIENT_REPORTED_SUBTITLE_REPARSE_POINT: &str =
-        "IMPORT_CLIENT_REPORTED_SUBTITLE_REPARSE_POINT";
+        crate::ImportReason::ClientReportedSubtitleReparsePoint.code();
     /// Client-reported subtitle is not a regular file.
     pub const CLIENT_REPORTED_SUBTITLE_NOT_REGULAR_FILE: &str =
-        "IMPORT_CLIENT_REPORTED_SUBTITLE_NOT_REGULAR_FILE";
+        crate::ImportReason::ClientReportedSubtitleNotRegularFile.code();
     /// Scene subtitle directory nesting limit exceeded.
     pub const SCENE_SUBTITLE_DIRECTORY_NESTING_LIMIT_EXCEEDED: &str =
-        "IMPORT_SCENE_SUBTITLE_DIRECTORY_NESTING_LIMIT_EXCEEDED";
+        crate::ImportReason::SceneSubtitleDirectoryNestingLimitExceeded.code();
     /// Scene subtitle directory entry limit exceeded.
     pub const SCENE_SUBTITLE_DIRECTORY_ENTRY_LIMIT_EXCEEDED: &str =
-        "IMPORT_SCENE_SUBTITLE_DIRECTORY_ENTRY_LIMIT_EXCEEDED";
+        crate::ImportReason::SceneSubtitleDirectoryEntryLimitExceeded.code();
     /// Scene subtitle staging requires an owned archive workspace.
     pub const SCENE_SUBTITLE_STAGING_REQUIRES_OWNED_ARCHIVE_WORKSPACE: &str =
-        "IMPORT_SCENE_SUBTITLE_STAGING_REQUIRES_OWNED_ARCHIVE_WORKSPACE";
+        crate::ImportReason::SceneSubtitleStagingRequiresOwnedArchiveWorkspace.code();
     /// Scene subtitle is not a bounded regular file.
     pub const SCENE_SUBTITLE_NOT_BOUNDED_REGULAR_FILE: &str =
-        "IMPORT_SCENE_SUBTITLE_NOT_BOUNDED_REGULAR_FILE";
+        crate::ImportReason::SceneSubtitleNotBoundedRegularFile.code();
     /// Scene subtitle size limit exceeded.
     pub const SCENE_SUBTITLE_SIZE_LIMIT_EXCEEDED: &str =
-        "IMPORT_SCENE_SUBTITLE_SIZE_LIMIT_EXCEEDED";
+        crate::ImportReason::SceneSubtitleSizeLimitExceeded.code();
     /// Scene subtitle destination already exists with different contents; source preserved.
     pub const SCENE_SUBTITLE_DESTINATION_ALREADY_EXISTS_DIFFERENT_CONTENTS: &str =
-        "IMPORT_SCENE_SUBTITLE_DESTINATION_ALREADY_EXISTS_DIFFERENT_CONTENTS";
+        crate::ImportReason::SceneSubtitleDestinationAlreadyExistsDifferentContents.code();
     /// The import record conflicts with its completed source identity; use manual import.
     pub const RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY: &str =
-        "IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY";
+        crate::ImportReason::RecordConflictsCompletedSourceIdentity.code();
     /// The completed source has no trustworthy download identity; use manual import.
     pub const COMPLETED_SOURCE_NO_TRUSTWORTHY_DOWNLOAD_IDENTITY: &str =
-        "IMPORT_COMPLETED_SOURCE_NO_TRUSTWORTHY_DOWNLOAD_IDENTITY";
+        crate::ImportReason::CompletedSourceNoTrustworthyDownloadIdentity.code();
     /// The client job ID now belongs to a different download; use manual import for the retained files.
     pub const CLIENT_JOB_ID_NOW_BELONGS_DIFFERENT_DOWNLOAD: &str =
-        "IMPORT_CLIENT_JOB_ID_NOW_BELONGS_DIFFERENT_DOWNLOAD";
+        crate::ImportReason::ClientJobIdNowBelongsDifferentDownload.code();
     /// This import retry is already running or awaiting reconciliation.
     pub const RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION: &str =
-        "IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION";
+        crate::ImportReason::RetryAlreadyRunningAwaitingReconciliation.code();
     /// The download failed; retry the download before importing.
-    pub const DOWNLOAD_FAILED: &str = "IMPORT_DOWNLOAD_FAILED";
+    pub const DOWNLOAD_FAILED: &str = crate::ImportReason::DownloadFailed.code();
     /// The download is already settled; refresh its history.
-    pub const DOWNLOAD_ALREADY_SETTLED: &str = "IMPORT_DOWNLOAD_ALREADY_SETTLED";
+    pub const DOWNLOAD_ALREADY_SETTLED: &str = crate::ImportReason::DownloadAlreadySettled.code();
     /// The download client configuration no longer matches this source; use manual import.
     pub const DOWNLOAD_CLIENT_CONFIGURATION_NO_LONGER_MATCHES_SOURCE: &str =
-        "IMPORT_DOWNLOAD_CLIENT_CONFIGURATION_NO_LONGER_MATCHES_SOURCE";
+        crate::ImportReason::DownloadClientConfigurationNoLongerMatchesSource.code();
     /// The client returned a different download identity; refresh and retry.
     pub const CLIENT_RETURNED_DIFFERENT_DOWNLOAD_IDENTITY: &str =
-        "IMPORT_CLIENT_RETURNED_DIFFERENT_DOWNLOAD_IDENTITY";
+        crate::ImportReason::ClientReturnedDifferentDownloadIdentity.code();
     /// The client does not report a completed download; import retry cannot restart a failed or active download.
     pub const CLIENT_DOES_NOT_REPORT_COMPLETED_DOWNLOAD: &str =
-        "IMPORT_CLIENT_DOES_NOT_REPORT_COMPLETED_DOWNLOAD";
+        crate::ImportReason::ClientDoesNotReportCompletedDownload.code();
     /// The client's current download state could not be established; try again when its history is available.
-    pub const DOWNLOAD_STATE_UNAVAILABLE: &str = "IMPORT_DOWNLOAD_STATE_UNAVAILABLE";
+    pub const DOWNLOAD_STATE_UNAVAILABLE: &str =
+        crate::ImportReason::DownloadStateUnavailable.code();
     /// No completed import attempt is available to retry; use manual import.
     pub const NO_COMPLETED_IMPORT_ATTEMPT_UNAVAILABLE: &str =
-        "IMPORT_NO_COMPLETED_IMPORT_ATTEMPT_UNAVAILABLE";
+        crate::ImportReason::NoCompletedImportAttemptUnavailable.code();
     /// A newer import attempt owns this download; refresh its history.
     pub const NEWER_IMPORT_ATTEMPT_OWNS_DOWNLOAD: &str =
-        "IMPORT_NEWER_IMPORT_ATTEMPT_OWNS_DOWNLOAD";
+        crate::ImportReason::NewerImportAttemptOwnsDownload.code();
     /// Retry import record was not found.
-    pub const RETRY_IMPORT_RECORD_NOT_FOUND: &str = "IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND";
+    pub const RETRY_IMPORT_RECORD_NOT_FOUND: &str =
+        crate::ImportReason::RetryImportRecordNotFound.code();
     /// This download is awaiting import retry reconciliation.
     pub const DOWNLOAD_AWAITING_IMPORT_RETRY_RECONCILIATION: &str =
-        "IMPORT_DOWNLOAD_AWAITING_IMPORT_RETRY_RECONCILIATION";
+        crate::ImportReason::DownloadAwaitingImportRetryReconciliation.code();
     /// Media file was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "IMPORT_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::ImportReason::MediaFileNotFound.code();
     /// Saved disc selection changed before import metadata was published.
     pub const SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED: &str =
-        "IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED";
+        crate::ImportReason::SavedDiscSelectionChangedBeforeImportMetadataPublished.code();
     /// Media file changed before import metadata was published.
     pub const MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED: &str =
-        "IMPORT_MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED";
+        crate::ImportReason::MediaFileChangedBeforeImportMetadataPublished.code();
     /// Archive extraction requires a resolved import destination before staging output.
     pub const ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT: &str =
-        "IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT";
+        crate::ImportReason::ArchiveExtractionRequiresResolvedImportDestinationBeforeStagingOutput
+            .code();
     /// The archive holds archives nested more than 2 levels deep.
     pub const ARCHIVE_HOLDS_ARCHIVES_NESTED_MORE_LEVELS_DEEP: &str =
-        "IMPORT_ARCHIVE_HOLDS_ARCHIVES_NESTED_MORE_LEVELS_DEEP";
+        crate::ImportReason::ArchiveHoldsArchivesNestedMoreLevelsDeep.code();
     /// The archive holds more than 16 nested archives.
     pub const ARCHIVE_HOLDS_MORE_NESTED_ARCHIVES: &str =
-        "IMPORT_ARCHIVE_HOLDS_MORE_NESTED_ARCHIVES";
+        crate::ImportReason::ArchiveHoldsMoreNestedArchives.code();
     /// The archive output directory is not inside the staging workspace.
     pub const ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE: &str =
-        "IMPORT_ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE";
+        crate::ImportReason::ArchiveOutputDirectoryNotInsideStagingWorkspace.code();
     /// The archive staging output directory is not empty.
     pub const ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY: &str =
-        "IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY";
+        crate::ImportReason::ArchiveStagingOutputDirectoryNotEmpty.code();
     /// The archive source lies inside its own extraction output.
     pub const ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT: &str =
-        "IMPORT_ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT";
+        crate::ImportReason::ArchiveSourceLiesInsideOwnExtractionOutput.code();
     /// Archive source must not be a symlink.
-    pub const ARCHIVE_SOURCE_SYMLINK_FORBIDDEN: &str = "IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN";
+    pub const ARCHIVE_SOURCE_SYMLINK_FORBIDDEN: &str =
+        crate::ImportReason::ArchiveSourceSymlinkForbidden.code();
     /// The download holds more than 256 archive sets.
-    pub const DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS: &str = "IMPORT_DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS";
+    pub const DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS: &str =
+        crate::ImportReason::DownloadHoldsMoreArchiveSets.code();
     /// Archive source metadata exceeds entry limit.
     pub const ARCHIVE_SOURCE_METADATA_EXCEEDS_ENTRY_LIMIT: &str =
-        "IMPORT_ARCHIVE_SOURCE_METADATA_EXCEEDS_ENTRY_LIMIT";
+        crate::ImportReason::ArchiveSourceMetadataExceedsEntryLimit.code();
     /// Archive source metadata must identify a regular file.
     pub const ARCHIVE_SOURCE_METADATA_MUST_IDENTIFY_REGULAR_FILE: &str =
-        "IMPORT_ARCHIVE_SOURCE_METADATA_MUST_IDENTIFY_REGULAR_FILE";
+        crate::ImportReason::ArchiveSourceMetadataMustIdentifyRegularFile.code();
     /// Archive source metadata escapes its source directory.
     pub const ARCHIVE_SOURCE_METADATA_ESCAPES_SOURCE_DIRECTORY: &str =
-        "IMPORT_ARCHIVE_SOURCE_METADATA_ESCAPES_SOURCE_DIRECTORY";
+        crate::ImportReason::ArchiveSourceMetadataEscapesSourceDirectory.code();
     /// The archive plugin does not support extracting this archive format.
     pub const ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_EXTRACTION: &str =
-        "IMPORT_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_EXTRACTION";
+        crate::ImportReason::ArchivePluginDoesNotSupportExtraction.code();
     /// Archive plugin manifest output is not a regular file.
     pub const ARCHIVE_PLUGIN_MANIFEST_OUTPUT_NOT_REGULAR_FILE: &str =
-        "IMPORT_ARCHIVE_PLUGIN_MANIFEST_OUTPUT_NOT_REGULAR_FILE";
+        crate::ImportReason::ArchivePluginManifestOutputNotRegularFile.code();
     /// The archive plugin's manifest lists a different size for an extracted file.
     pub const ARCHIVE_PLUGIN_MANIFEST_SIZE_MISMATCH: &str =
-        "IMPORT_ARCHIVE_PLUGIN_MANIFEST_SIZE_MISMATCH";
+        crate::ImportReason::ArchivePluginManifestSizeMismatch.code();
     /// Archive plugin output contains too many entries.
     pub const ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_ENTRIES: &str =
-        "IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_ENTRIES";
+        crate::ImportReason::ArchivePluginOutputContainsTooManyEntries.code();
     /// Archive plugin output contains a symlink.
     pub const ARCHIVE_PLUGIN_OUTPUT_CONTAINS_SYMLINK: &str =
-        "IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_SYMLINK";
+        crate::ImportReason::ArchivePluginOutputContainsSymlink.code();
     /// Archive plugin output contains too many directories.
     pub const ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_DIRECTORIES: &str =
-        "IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_DIRECTORIES";
+        crate::ImportReason::ArchivePluginOutputContainsTooManyDirectories.code();
     /// Archive plugin output is not a regular file.
     pub const ARCHIVE_PLUGIN_OUTPUT_NOT_REGULAR_FILE: &str =
-        "IMPORT_ARCHIVE_PLUGIN_OUTPUT_NOT_REGULAR_FILE";
+        crate::ImportReason::ArchivePluginOutputNotRegularFile.code();
     /// Archive plugin output contains too many files.
     pub const ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_FILES: &str =
-        "IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_FILES";
+        crate::ImportReason::ArchivePluginOutputContainsTooManyFiles.code();
     /// Archive plugin output is too large.
-    pub const ARCHIVE_PLUGIN_OUTPUT_TOO_LARGE: &str = "IMPORT_ARCHIVE_PLUGIN_OUTPUT_TOO_LARGE";
+    pub const ARCHIVE_PLUGIN_OUTPUT_TOO_LARGE: &str =
+        crate::ImportReason::ArchivePluginOutputTooLarge.code();
     /// The archive plugin's output exceeds the 2 TiB limit.
     pub const ARCHIVE_PLUGIN_OUTPUT_EXCEEDS_BYTES: &str =
-        "IMPORT_ARCHIVE_PLUGIN_OUTPUT_EXCEEDS_BYTES";
+        crate::ImportReason::ArchivePluginOutputExceedsBytes.code();
     /// Unsafe archive entry path.
-    pub const UNSAFE_ARCHIVE_ENTRY_PATH: &str = "IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH";
+    pub const UNSAFE_ARCHIVE_ENTRY_PATH: &str = crate::ImportReason::UnsafeArchiveEntryPath.code();
     /// Archive entry escapes extraction directory.
     pub const ARCHIVE_ENTRY_ESCAPES_EXTRACTION_DIRECTORY: &str =
-        "IMPORT_ARCHIVE_ENTRY_ESCAPES_EXTRACTION_DIRECTORY";
+        crate::ImportReason::ArchiveEntryEscapesExtractionDirectory.code();
     /// Archive source is not a regular directory.
     pub const ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY: &str =
-        "IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY";
+        crate::ImportReason::ArchiveSourceNotRegularDirectory.code();
     /// Archive discovery entry limit exceeded.
     pub const ARCHIVE_DISCOVERY_ENTRY_LIMIT_EXCEEDED: &str =
-        "IMPORT_ARCHIVE_DISCOVERY_ENTRY_LIMIT_EXCEEDED";
+        crate::ImportReason::ArchiveDiscoveryEntryLimitExceeded.code();
     /// Archive discovery directory or depth limit exceeded.
     pub const ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED: &str =
-        "IMPORT_ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED";
+        crate::ImportReason::ArchiveDiscoveryDirectoryDepthLimitExceeded.code();
     /// Manual import source has a conflicting canonical download identity.
     pub const MANUAL_IMPORT_SOURCE_CONFLICTING_CANONICAL_DOWNLOAD_IDENTITY: &str =
-        "IMPORT_MANUAL_IMPORT_SOURCE_CONFLICTING_CANONICAL_DOWNLOAD_IDENTITY";
+        crate::ImportReason::ManualImportSourceConflictingCanonicalDownloadIdentity.code();
     /// Manual import title does not match the Scryer submission that grabbed this download.
     pub const MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD: &str =
-        "IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD";
+        crate::ImportReason::ManualImportTitleDoesNotMatchScryerSubmissionGrabbedDownload.code();
     /// Extracted archive workspace is not accessible.
     pub const EXTRACTED_ARCHIVE_WORKSPACE_UNAVAILABLE: &str =
-        "IMPORT_EXTRACTED_ARCHIVE_WORKSPACE_UNAVAILABLE";
+        crate::ImportReason::ExtractedArchiveWorkspaceUnavailable.code();
     /// Disc selection cannot include a separate episode or series-movie target.
     pub const DISC_SELECTION_CANNOT_INCLUDE_SEPARATE_EPISODE_SERIES_MOVIE_TARGET: &str =
-        "IMPORT_DISC_SELECTION_CANNOT_INCLUDE_SEPARATE_EPISODE_SERIES_MOVIE_TARGET";
+        crate::ImportReason::DiscSelectionCannotIncludeSeparateEpisodeSeriesMovieTarget.code();
     /// Invalid disc selection or mapping limit exceeded.
     pub const DISC_SELECTION_MAPPING_LIMIT_EXCEEDED_INVALID: &str =
-        "IMPORT_DISC_SELECTION_MAPPING_LIMIT_EXCEEDED_INVALID";
+        crate::ImportReason::DiscSelectionMappingLimitExceededInvalid.code();
     /// Disc titles require distinct, explicit single-episode mappings.
     pub const DISC_TITLES_REQUIRE_DISTINCT_EXPLICIT_SINGLE_EPISODE_MAPPINGS: &str =
-        "IMPORT_DISC_TITLES_REQUIRE_DISTINCT_EXPLICIT_SINGLE_EPISODE_MAPPINGS";
+        crate::ImportReason::DiscTitlesRequireDistinctExplicitSingleEpisodeMappings.code();
     /// Episodic discs require playback-title mappings; movie discs cannot map episodes.
     pub const EPISODIC_DISCS_REQUIRE_PLAYBACK_TITLE_MAPPINGS: &str =
-        "IMPORT_EPISODIC_DISCS_REQUIRE_PLAYBACK_TITLE_MAPPINGS";
+        crate::ImportReason::EpisodicDiscsRequirePlaybackTitleMappings.code();
     /// Manual import mapping requires episode_id or series_movie_link_id.
     pub const MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID: &str =
-        "IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID";
+        crate::ImportReason::ManualImportMappingRequiresEpisodeIdSeriesMovieLinkId.code();
     /// Manual import mapping cannot include both episode_id and series_movie_link_id.
     pub const MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID: &str =
-        "IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID";
+        crate::ImportReason::ManualImportMappingCannotIncludeBothEpisodeIdSeriesMovieLinkId.code();
     /// At least one manual import candidate is required.
-    pub const MANUAL_IMPORT_CANDIDATE_REQUIRED: &str = "IMPORT_MANUAL_IMPORT_CANDIDATE_REQUIRED";
+    pub const MANUAL_IMPORT_CANDIDATE_REQUIRED: &str =
+        crate::ImportReason::ManualImportCandidateRequired.code();
     /// Manual import candidate id is required.
     pub const MANUAL_IMPORT_CANDIDATE_ID_REQUIRED: &str =
-        "IMPORT_MANUAL_IMPORT_CANDIDATE_ID_REQUIRED";
+        crate::ImportReason::ManualImportCandidateIdRequired.code();
     /// Manual import candidate ids must be unique.
     pub const MANUAL_IMPORT_CANDIDATE_IDS_INVALID: &str =
-        "IMPORT_MANUAL_IMPORT_CANDIDATE_IDS_INVALID";
+        crate::ImportReason::ManualImportCandidateIdsInvalid.code();
     /// Manual import episode target is unavailable.
     pub const MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE: &str =
-        "IMPORT_MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE";
+        crate::ImportReason::ManualImportEpisodeTargetUnavailable.code();
     /// A manual import episode target does not belong to this title.
     pub const MANUAL_IMPORT_EPISODE_TARGET_DOES_NOT_BELONG_TITLE: &str =
-        "IMPORT_MANUAL_IMPORT_EPISODE_TARGET_DOES_NOT_BELONG_TITLE";
+        crate::ImportReason::ManualImportEpisodeTargetDoesNotBelongTitle.code();
     /// Manual import series movie target is unavailable.
     pub const MANUAL_IMPORT_SERIES_MOVIE_TARGET_UNAVAILABLE: &str =
-        "IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_UNAVAILABLE";
+        crate::ImportReason::ManualImportSeriesMovieTargetUnavailable.code();
     /// A manual import series movie target does not belong to this title.
     pub const MANUAL_IMPORT_SERIES_MOVIE_TARGET_DOES_NOT_BELONG_TITLE: &str =
-        "IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_DOES_NOT_BELONG_TITLE";
+        crate::ImportReason::ManualImportSeriesMovieTargetDoesNotBelongTitle.code();
     /// Manual import source root is required.
     pub const MANUAL_IMPORT_SOURCE_ROOT_REQUIRED: &str =
-        "IMPORT_MANUAL_IMPORT_SOURCE_ROOT_REQUIRED";
+        crate::ImportReason::ManualImportSourceRootRequired.code();
     /// A mapped disc episode no longer belongs to the import title.
     pub const MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE: &str =
-        "IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE";
+        crate::ImportReason::MappedDiscEpisodeNoLongerBelongsImportTitle.code();
     /// Manual import request is missing an actor.
     pub const MANUAL_IMPORT_REQUEST_MISSING_ACTOR: &str =
-        "IMPORT_MANUAL_IMPORT_REQUEST_MISSING_ACTOR";
+        crate::ImportReason::ManualImportRequestMissingActor.code();
     /// Manual import request actor no longer exists.
     pub const MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS: &str =
-        "IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS";
+        crate::ImportReason::ManualImportRequestActorNoLongerExists.code();
     /// Cleanup locator is reused or identity is ambiguous.
     pub const CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS: &str =
-        "IMPORT_CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS";
+        crate::ImportReason::CleanupLocatorReusedIdentityAmbiguous.code();
     /// The download client's completed download is unavailable for payload cleanup.
     pub const DOWNLOAD_CLIENT_COMPLETED_DOWNLOAD_NOT_FOUND: &str =
-        "IMPORT_DOWNLOAD_CLIENT_COMPLETED_DOWNLOAD_NOT_FOUND";
+        crate::ImportReason::DownloadClientCompletedDownloadNotFound.code();
     /// The download payload directory has too many entries to inventory safely.
     pub const DOWNLOAD_PAYLOAD_DIRECTORY_TOO_MANY_ENTRIES_INVENTORY_SAFELY: &str =
-        "IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_TOO_MANY_ENTRIES_INVENTORY_SAFELY";
+        crate::ImportReason::DownloadPayloadDirectoryTooManyEntriesInventorySafely.code();
     /// The download payload directory is no longer a real directory.
     pub const DOWNLOAD_PAYLOAD_DIRECTORY_NO_LONGER_REAL_DIRECTORY: &str =
-        "IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_NO_LONGER_REAL_DIRECTORY";
+        crate::ImportReason::DownloadPayloadDirectoryNoLongerRealDirectory.code();
     /// A download payload inventory entry is not a safe relative path.
     pub const DOWNLOAD_PAYLOAD_INVENTORY_ENTRY_NOT_SAFE_RELATIVE_PATH: &str =
-        "IMPORT_DOWNLOAD_PAYLOAD_INVENTORY_ENTRY_NOT_SAFE_RELATIVE_PATH";
+        crate::ImportReason::DownloadPayloadInventoryEntryNotSafeRelativePath.code();
     /// NZBGet cleanup identity changed.
-    pub const NZBGET_CLEANUP_IDENTITY_CHANGED: &str = "IMPORT_NZBGET_CLEANUP_IDENTITY_CHANGED";
+    pub const NZBGET_CLEANUP_IDENTITY_CHANGED: &str =
+        crate::ImportReason::NzbgetCleanupIdentityChanged.code();
     /// Nzbget terminal cleanup metadata is unavailable was not found.
     pub const NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND: &str =
-        "IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND";
+        crate::ImportReason::NzbgetTerminalCleanupMetadataNotFound.code();
     /// NZBGet native deletion path is unverified.
     pub const NZBGET_NATIVE_DELETION_PATH_UNVERIFIED: &str =
-        "IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED";
+        crate::ImportReason::NzbgetNativeDeletionPathUnverified.code();
     /// NZBGet native deletion parent is unavailable.
     pub const NZBGET_NATIVE_DELETION_PARENT_UNAVAILABLE: &str =
-        "IMPORT_NZBGET_NATIVE_DELETION_PARENT_UNAVAILABLE";
+        crate::ImportReason::NzbgetNativeDeletionParentUnavailable.code();
     /// NZBGet history removal would delete retained or unverified data.
     pub const NZBGET_HISTORY_REMOVAL_WOULD_DELETE_RETAINED_UNVERIFIED_DATA: &str =
-        "IMPORT_NZBGET_HISTORY_REMOVAL_WOULD_DELETE_RETAINED_UNVERIFIED_DATA";
+        crate::ImportReason::NzbgetHistoryRemovalWouldDeleteRetainedUnverifiedData.code();
     /// Download client payload cleanup requires a configured client id.
     pub const DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_REQUIRES_CONFIGURED_CLIENT_ID: &str =
-        "IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_REQUIRES_CONFIGURED_CLIENT_ID";
+        crate::ImportReason::DownloadClientPayloadCleanupRequiresConfiguredClientId.code();
     /// Download client was not found.
-    pub const DOWNLOAD_CLIENT_NOT_FOUND: &str = "IMPORT_DOWNLOAD_CLIENT_NOT_FOUND";
+    pub const DOWNLOAD_CLIENT_NOT_FOUND: &str = crate::ImportReason::DownloadClientNotFound.code();
     /// Download client path mapping has an unusable local root.
     pub const DOWNLOAD_CLIENT_PATH_MAPPING_UNUSABLE_LOCAL_ROOT: &str =
-        "IMPORT_DOWNLOAD_CLIENT_PATH_MAPPING_UNUSABLE_LOCAL_ROOT";
+        crate::ImportReason::DownloadClientPathMappingUnusableLocalRoot.code();
     /// Download client payload path must be absolute.
     pub const DOWNLOAD_CLIENT_PAYLOAD_PATH_INVALID: &str =
-        "IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_INVALID";
+        crate::ImportReason::DownloadClientPayloadPathInvalid.code();
     /// Download client payload path must not be a filesystem root or contain traversal.
-    pub const PAYLOAD_PATH_UNSAFE: &str = "IMPORT_PAYLOAD_PATH_UNSAFE";
+    pub const PAYLOAD_PATH_UNSAFE: &str = crate::ImportReason::PayloadPathUnsafe.code();
     /// Refusing to delete the download client's output root.
-    pub const CLEANUP_TARGET_IS_OUTPUT_ROOT: &str = "IMPORT_CLEANUP_TARGET_IS_OUTPUT_ROOT";
+    pub const CLEANUP_TARGET_IS_OUTPUT_ROOT: &str =
+        crate::ImportReason::CleanupTargetIsOutputRoot.code();
     /// Payload overlaps a recycle root.
-    pub const PAYLOAD_OVERLAPS_RECYCLE_ROOT: &str = "IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT";
+    pub const PAYLOAD_OVERLAPS_RECYCLE_ROOT: &str =
+        crate::ImportReason::PayloadOverlapsRecycleRoot.code();
     /// Refusing to delete the download client payload because it overlaps a configured library root.
     pub const CLEANUP_TARGET_OVERLAPS_LIBRARY_ROOT: &str =
-        "IMPORT_CLEANUP_TARGET_OVERLAPS_LIBRARY_ROOT";
+        crate::ImportReason::CleanupTargetOverlapsLibraryRoot.code();
     /// File payload cleanup requires durable job ownership.
     pub const FILE_PAYLOAD_CLEANUP_REQUIRES_DURABLE_JOB_OWNERSHIP: &str =
-        "IMPORT_FILE_PAYLOAD_CLEANUP_REQUIRES_DURABLE_JOB_OWNERSHIP";
+        crate::ImportReason::FilePayloadCleanupRequiresDurableJobOwnership.code();
     /// File payload ownership is unverified; retaining source and client entry.
-    pub const FILE_PAYLOAD_OWNERSHIP_UNVERIFIED: &str = "IMPORT_FILE_PAYLOAD_OWNERSHIP_UNVERIFIED";
+    pub const FILE_PAYLOAD_OWNERSHIP_UNVERIFIED: &str =
+        crate::ImportReason::FilePayloadOwnershipUnverified.code();
     /// File payload changed since import; retaining source and client entry.
-    pub const FILE_PAYLOAD_CHANGED_SINCE_IMPORT: &str = "IMPORT_FILE_PAYLOAD_CHANGED_SINCE_IMPORT";
+    pub const FILE_PAYLOAD_CHANGED_SINCE_IMPORT: &str =
+        crate::ImportReason::FilePayloadChangedSinceImport.code();
     /// Payload directory ownership is unverified; refusing shared-directory deletion.
     pub const PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED: &str =
-        "IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED";
+        crate::ImportReason::PayloadDirectoryOwnershipUnverified.code();
     /// The download client payload path is not a file, directory, or symlink.
     pub const DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK: &str =
-        "IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK";
+        crate::ImportReason::DownloadClientPayloadPathNotFileDirectorySymlink.code();
     /// The download client payload cleanup checkpoint is not a directory.
     pub const DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_CHECKPOINT_NOT_DIRECTORY: &str =
-        "IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_CHECKPOINT_NOT_DIRECTORY";
+        crate::ImportReason::DownloadClientPayloadCleanupCheckpointNotDirectory.code();
     /// The download client payload path is outside the client's output root.
     pub const DOWNLOAD_CLIENT_PAYLOAD_PATH_OUTSIDE_OUTPUT_ROOT: &str =
-        "IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_OUTSIDE_OUTPUT_ROOT";
+        crate::ImportReason::DownloadClientPayloadPathOutsideOutputRoot.code();
     /// The download client payload path passes through a symlink.
     pub const DOWNLOAD_CLIENT_PAYLOAD_PATH_TRAVERSES_SYMLINK: &str =
-        "IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_TRAVERSES_SYMLINK";
+        crate::ImportReason::DownloadClientPayloadPathTraversesSymlink.code();
     /// You do not have access to any libraries.
-    pub const DO_NOT_ACCESS_ANY_LIBRARIES: &str = "IMPORT_DO_NOT_ACCESS_ANY_LIBRARIES";
+    pub const DO_NOT_ACCESS_ANY_LIBRARIES: &str =
+        crate::ImportReason::DoNotAccessAnyLibraries.code();
     /// Active import stream was not found.
-    pub const ACTIVE_IMPORT_STREAM_NOT_FOUND: &str = "IMPORT_ACTIVE_IMPORT_STREAM_NOT_FOUND";
+    pub const ACTIVE_IMPORT_STREAM_NOT_FOUND: &str =
+        crate::ImportReason::ActiveImportStreamNotFound.code();
     /// The import is no longer cancellable.
-    pub const UNAVAILABLE: &str = "IMPORT_UNAVAILABLE";
+    pub const UNAVAILABLE: &str = crate::ImportReason::Unavailable.code();
     /// The recorded cleanup state is invalid.
-    pub const CLEANUP_STATE_INVALID: &str = "IMPORT_CLEANUP_STATE_INVALID";
+    pub const CLEANUP_STATE_INVALID: &str = crate::ImportReason::CleanupStateInvalid.code();
     /// The recorded cleanup has no valid routing attribution.
-    pub const CLEANUP_ATTRIBUTION_MISSING: &str = "IMPORT_CLEANUP_ATTRIBUTION_MISSING";
+    pub const CLEANUP_ATTRIBUTION_MISSING: &str =
+        crate::ImportReason::CleanupAttributionMissing.code();
     /// The source file was not found.
-    pub const FILE_NOT_FOUND: &str = "IMPORT_FILE_NOT_FOUND";
+    pub const FILE_NOT_FOUND: &str = crate::ImportReason::FileNotFound.code();
     /// The filesystem denied access to the import.
-    pub const PERMISSION_DENIED: &str = "IMPORT_PERMISSION_DENIED";
+    pub const PERMISSION_DENIED: &str = crate::ImportReason::PermissionDenied.code();
     /// There is not enough disk space to import the file.
-    pub const DISK_FULL: &str = "IMPORT_DISK_FULL";
+    pub const DISK_FULL: &str = crate::ImportReason::DiskFull.code();
     /// The filesystem operation failed.
-    pub const IO_FAILED: &str = "IMPORT_IO_FAILED";
+    pub const IO_FAILED: &str = crate::ImportReason::IoFailed.code();
     /// The episode was not found.
-    pub const EPISODE_NOT_FOUND: &str = "IMPORT_EPISODE_NOT_FOUND";
+    pub const EPISODE_NOT_FOUND: &str = crate::ImportReason::EpisodeNotFound.code();
     /// The episode could not be loaded.
-    pub const EPISODE_LOOKUP_FAILED: &str = "IMPORT_EPISODE_LOOKUP_FAILED";
+    pub const EPISODE_LOOKUP_FAILED: &str = crate::ImportReason::EpisodeLookupFailed.code();
     /// The source download failed.
-    pub const SOURCE_JOB_FAILED: &str = "IMPORT_SOURCE_JOB_FAILED";
+    pub const SOURCE_JOB_FAILED: &str = crate::ImportReason::SourceJobFailed.code();
     /// The existing destination is the source's own entry, so removing the source would remove the only copy. Nothing was removed. An import of a download ends on that file, and the client may remove its entry but not its data; the import is held only when that could not be recorded.
-    pub const DESTINATION_IS_SOURCE: &str = "IMPORT_DESTINATION_IS_SOURCE";
+    pub const DESTINATION_IS_SOURCE: &str = crate::ImportReason::DestinationIsSource.code();
     /// Could not tell whether the existing destination, or the library file a re-run found already imported, is the source's own entry: a read failed, the source could not be set aside or its set-aside name was taken, or it could not be put back. Nothing was removed. An import that holds no sources fails and is retried; it stops for reconciliation where it holds its sources, or where a set-aside source could not be put back at its name, which [`KEPT_PATH_FACT`] then names.
-    pub const DESTINATION_ALIAS_UNKNOWN: &str = "IMPORT_DESTINATION_ALIAS_UNKNOWN";
+    pub const DESTINATION_ALIAS_UNKNOWN: &str = crate::ImportReason::DestinationAliasUnknown.code();
     /// A copy that failed was kept at its destination, named by [`KEPT_PATH_FACT`], because the source no longer holds the file.
-    pub const COPY_KEPT_SOURCE_GONE: &str = "IMPORT_COPY_KEPT_SOURCE_GONE";
+    pub const COPY_KEPT_SOURCE_GONE: &str = crate::ImportReason::CopyKeptSourceGone.code();
     /// A file this import did not record already holds the destination name, and its content is not the source's at the operator's verification depth. Both files were kept.
-    pub const DESTINATION_CONTENT_DIFFERS: &str = "IMPORT_DESTINATION_CONTENT_DIFFERS";
+    pub const DESTINATION_CONTENT_DIFFERS: &str =
+        crate::ImportReason::DestinationContentDiffers.code();
     /// The library file an import would replace could not be compared with the source, so it was left in place and the import is retried.
-    pub const INCUMBENT_IDENTITY_UNDECIDED: &str = "IMPORT_INCUMBENT_IDENTITY_UNDECIDED";
+    pub const INCUMBENT_IDENTITY_UNDECIDED: &str =
+        crate::ImportReason::IncumbentIdentityUndecided.code();
     /// Automatic import of a download ran several passes in a row that ended the same way and imported nothing new, so it stopped retrying. Retrying the import starts the count again.
-    pub const RETRY_LIMIT_REACHED: &str = "IMPORT_RETRY_LIMIT_REACHED";
+    pub const RETRY_LIMIT_REACHED: &str = crate::ImportReason::RetryLimitReached.code();
     /// The library file a re-run would replace was placed by this same download, so it was kept and counted as already present.
-    pub const INCUMBENT_PLACED_BY_THIS_DOWNLOAD: &str = "IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD";
+    pub const INCUMBENT_PLACED_BY_THIS_DOWNLOAD: &str =
+        crate::ImportReason::IncumbentPlacedByThisDownload.code();
     /// An extra video beside the download's episode names no episode; it was left in the download and not imported.
-    pub const UNPARSEABLE_EPISODE_MEMBER: &str = "IMPORT_UNPARSEABLE_EPISODE_MEMBER";
+    pub const UNPARSEABLE_EPISODE_MEMBER: &str =
+        crate::ImportReason::UnparseableEpisodeMember.code();
     /// A file's number resolved to one episode, but its name carries the title of exactly one other episode of the series and not that episode's own, so it is held for manual import rather than filed by number or remapped.
     pub const EPISODE_TITLE_NAMES_ANOTHER_EPISODE: &str =
-        "IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE";
+        crate::ImportReason::EpisodeTitleNamesAnotherEpisode.code();
     /// The destination folder no longer resolved to the folder the import approved once the file was placed, so the placed file was not catalogued and the import is retried.
-    pub const DESTINATION_PARENT_CHANGED: &str = "IMPORT_DESTINATION_PARENT_CHANGED";
+    pub const DESTINATION_PARENT_CHANGED: &str =
+        crate::ImportReason::DestinationParentChanged.code();
     /// Preparing to replace the library file failed, so the new file was not placed and the existing file was kept.
-    pub const UPGRADE_PREPARATION_FAILED: &str = "IMPORT_UPGRADE_PREPARATION_FAILED";
+    pub const UPGRADE_PREPARATION_FAILED: &str =
+        crate::ImportReason::UpgradePreparationFailed.code();
     /// A manual-import verdict request named more files, or more episodes for one file, than one request may carry.
     pub const MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE: &str =
-        "IMPORT_MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE";
+        crate::ImportReason::ManualImportVerdictRequestTooLarge.code();
     /// The library file an upgrade would replace is kept for another quality profile of the title, so it was left in place.
-    pub const INCUMBENT_OTHER_QUALITY_PROFILE: &str = "IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE";
+    pub const INCUMBENT_OTHER_QUALITY_PROFILE: &str =
+        crate::ImportReason::IncumbentOtherQualityProfile.code();
     /// The import's destination path is already catalogued for another quality profile of the title.
-    pub const DESTINATION_OTHER_QUALITY_PROFILE: &str = "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE";
+    pub const DESTINATION_OTHER_QUALITY_PROFILE: &str =
+        crate::ImportReason::DestinationOtherQualityProfile.code();
     /// The import names a quality profile the title does not have, or no longer has, so it is held for manual import.
-    pub const QUALITY_PROFILE_NOT_ON_TITLE: &str = "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE";
+    pub const QUALITY_PROFILE_NOT_ON_TITLE: &str =
+        crate::ImportReason::QualityProfileNotOnTitle.code();
     /// The disc does not say which of its titles is the film: no title, too many, several of similar length, or a DVD title whose play order, and so whose length, is not known. Carries [`DISC_CANDIDATE_COUNT_FACT`] and [`DISC_TOP_DURATIONS_FACT`], and [`DISC_TITLE_FACT`] for such a DVD title.
     pub const DISC_TITLE_UNCLEAR: &str = DiscImportReason::TitleUnclear.code();
     /// The chosen title's stream list is not the same for every clip it plays, names a stream that cannot be carried over, or (on a DVD) has subpictures without a palette or a video object file missing from the folder. Carries [`DISC_PLAY_ITEM_FACT`], [`DISC_STREAM_CATEGORY_FACT`] and [`DISC_STREAM_POSITION_FACT`].

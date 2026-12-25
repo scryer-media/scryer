@@ -1670,8 +1670,8 @@ async fn a_disc_pick_never_reopens_or_overwrites_its_import() {
     // A second pick while the first is still pending is refused.
     let refused = queue_manual_pick(&store, DISC_CLIP, "title-b").await.unwrap_err();
     assert_eq!(
-        refused.validation_reason(),
-        Some(scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED)
+        refused.validation_reason().and_then(scryer_application::error_reasons::disc::DiscImportReason::parse),
+        Some(scryer_application::error_reasons::disc::DiscImportReason::OtherTitleQueued)
     );
 
     // The copy is queued and the download kept: still refused.
@@ -1695,8 +1695,8 @@ async fn a_disc_pick_never_reopens_or_overwrites_its_import() {
             .unwrap();
         let refused = queue_manual_pick(&store, DISC_CLIP, "title-b").await.unwrap_err();
         assert_eq!(
-            refused.validation_reason(),
-            Some(scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED),
+            refused.validation_reason().and_then(scryer_application::error_reasons::disc::DiscImportReason::parse),
+            Some(scryer_application::error_reasons::disc::DiscImportReason::OtherTitleQueued),
             "{waiting}"
         );
     }
@@ -1722,8 +1722,8 @@ async fn a_disc_pick_never_reopens_or_overwrites_its_import() {
     for pick in [DISC_CLIP, "/downloads/Film.2020.BluRay/extras.mkv"] {
         let refused = queue_manual_pick(&store, pick, "title-c").await.unwrap_err();
         assert_eq!(
-            refused.validation_reason(),
-            Some(scryer_application::error_reasons::import::DISC_TITLE_ALREADY_PLACED)
+            refused.validation_reason().and_then(scryer_application::error_reasons::disc::DiscImportReason::parse),
+            Some(scryer_application::error_reasons::disc::DiscImportReason::TitleAlreadyPlaced)
         );
     }
     let after = store.get_import_by_id(&id).await.unwrap().unwrap();
@@ -1816,8 +1816,8 @@ async fn two_disc_picks_queued_at_once_land_only_once() {
         other => panic!("exactly one pick must land: {other:?}"),
     };
     assert_eq!(
-        refused.validation_reason(),
-        Some(scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED)
+        refused.validation_reason().and_then(scryer_application::error_reasons::disc::DiscImportReason::parse),
+        Some(scryer_application::error_reasons::disc::DiscImportReason::OtherTitleQueued)
     );
     assert_eq!(payload_of(&store, &landed).await["title_id"], title);
 }

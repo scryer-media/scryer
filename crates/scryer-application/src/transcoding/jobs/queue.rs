@@ -7813,16 +7813,16 @@ impl AppUseCase {
                 retry: result
                     .reason_code
                     .as_deref()
-                    .filter(|code| {
+                    .and_then(crate::ImportReason::parse)
+                    .filter(|reason| {
                         matches!(
-                            *code,
-                            crate::error_reasons::import::DISK_FULL
-                                | crate::error_reasons::import::IO_FAILED
+                            reason,
+                            crate::ImportReason::DiskFull | crate::ImportReason::IoFailed
                         )
                     })
-                    .map(|code| super::place::PlacementRetry {
-                        cause: Some(code.to_string()),
-                        out_of_space: code == crate::error_reasons::import::DISK_FULL,
+                    .map(|reason| super::place::PlacementRetry {
+                        cause: Some(reason.code().to_string()),
+                        out_of_space: reason == crate::ImportReason::DiskFull,
                     }),
                 code: refusal::JobReason::OutputRejected,
                 facts: result
@@ -7847,8 +7847,8 @@ impl AppUseCase {
                 retry: super::place::placement_error_may_pass(&error).then(|| {
                     super::place::PlacementRetry {
                         cause: error.reason().map(str::to_string),
-                        out_of_space: error.reason()
-                            == Some(crate::error_reasons::import::DISK_FULL),
+                        out_of_space: crate::ImportReason::of(&error)
+                            == Some(crate::ImportReason::DiskFull),
                     }
                 }),
             }),

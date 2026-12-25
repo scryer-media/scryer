@@ -610,7 +610,7 @@ pub async fn extract_archives_if_needed(
         return Ok(None);
     }
     let Some(destination) = destination else {
-        return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT, format!(
+        return Err(AppError::validation_refused(crate::ImportReason::ArchiveExtractionRequiresResolvedImportDestinationBeforeStagingOutput, format!(
             "archive extraction requires a resolved import destination before staging output for {}",
             redact_archive_diagnostic(&dir.to_string_lossy())
         )));
@@ -869,16 +869,15 @@ pub(crate) async fn remove_download_workspace(root: &Path, owner_id: &str) -> bo
 /// output sit relative to the download. They say nothing of the archives, so
 /// they are kept as Scryer's side rather than turned into an archive failure.
 fn is_layout_refusal(error: &AppError) -> bool {
-    use crate::error_reasons::import as reasons;
-    error.validation_reason().is_some_and(|reason| {
-        [
-            reasons::ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT,
-            reasons::ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE,
-            reasons::ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY,
-            reasons::ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT,
-        ]
-        .contains(&reason)
-    })
+    matches!(
+        error.validation_reason().and_then(crate::ImportReason::parse),
+        Some(
+            crate::ImportReason::ArchiveSourceLiesInsideOwnExtractionOutput
+                | crate::ImportReason::ArchiveOutputDirectoryNotInsideStagingWorkspace
+                | crate::ImportReason::ArchiveStagingOutputDirectoryNotEmpty
+                | crate::ImportReason::ArchiveExtractionRequiresResolvedImportDestinationBeforeStagingOutput
+        )
+    )
 }
 
 fn classify_archive_failure(error: AppError) -> AppError {
@@ -970,7 +969,7 @@ async fn extract_into_workspace(
         }
         if depth > MAX_NESTED_ARCHIVE_DEPTH {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_HOLDS_ARCHIVES_NESTED_MORE_LEVELS_DEEP,
+                crate::ImportReason::ArchiveHoldsArchivesNestedMoreLevelsDeep,
                 format!(
                     "archive holds archives nested more than {MAX_NESTED_ARCHIVE_DEPTH} levels deep"
                 ),
@@ -979,7 +978,7 @@ async fn extract_into_workspace(
         nested_archives += inner_sets.len();
         if nested_archives > MAX_NESTED_ARCHIVES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_HOLDS_MORE_NESTED_ARCHIVES,
+                crate::ImportReason::ArchiveHoldsMoreNestedArchives,
                 format!("archive holds more than {MAX_NESTED_ARCHIVES} nested archives"),
             ));
         }
@@ -1065,7 +1064,7 @@ fn nested_archive_sets(outputs: &[PathBuf]) -> AppResult<Vec<(PathBuf, ArchiveTy
         sets.extend(find_archive_sets(output)?);
         if sets.len() > MAX_NESTED_ARCHIVES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_HOLDS_MORE_NESTED_ARCHIVES,
+                crate::ImportReason::ArchiveHoldsMoreNestedArchives,
                 format!("archive holds more than {MAX_NESTED_ARCHIVES} nested archives"),
             ));
         }
@@ -1212,7 +1211,7 @@ enum ArchiveAttempt {
 async fn prepare_workspace_output_dir(workspace_root: &Path, output_dir: &Path) -> AppResult<()> {
     if output_dir.parent() != Some(workspace_root) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE,
+            crate::ImportReason::ArchiveOutputDirectoryNotInsideStagingWorkspace,
             format!(
                 "archive output directory {} is not inside the staging workspace",
                 redact_archive_diagnostic(&output_dir.to_string_lossy())
@@ -1233,7 +1232,7 @@ async fn prepare_workspace_output_dir(workspace_root: &Path, output_dir: &Path) 
                 return Ok(());
             }
             Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY,
+                crate::ImportReason::ArchiveStagingOutputDirectoryNotEmpty,
                 format!(
                     "archive staging output directory {} is not empty",
                     redact_archive_diagnostic(&output_dir.to_string_lossy())
@@ -1289,7 +1288,7 @@ fn ensure_source_outside_output(source_dir: &Path, output_dir: &Path) -> AppResu
     };
     if canonical(source_dir)?.starts_with(canonical(output_dir)?) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT,
+            crate::ImportReason::ArchiveSourceLiesInsideOwnExtractionOutput,
             format!(
                 "archive source {} lies inside its own extraction output",
                 redact_archive_diagnostic(&source_dir.to_string_lossy())
@@ -1342,7 +1341,7 @@ fn plan_archive_sets_sized(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType, O
     };
     if kind == EntryKind::Symlink {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_SOURCE_SYMLINK_FORBIDDEN,
+            crate::ImportReason::ArchiveSourceSymlinkForbidden,
             "archive source must not be a symlink",
         ));
     }
@@ -1356,7 +1355,7 @@ fn plan_archive_sets_sized(dir: &Path) -> AppResult<Vec<(PathBuf, ArchiveType, O
     let sets = find_archive_sets_sized(dir)?;
     if sets.len() > MAX_ARCHIVE_SETS {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS,
+            crate::ImportReason::DownloadHoldsMoreArchiveSets,
             format!("download holds more than {MAX_ARCHIVE_SETS} archive sets"),
         ));
     }
@@ -1613,7 +1612,7 @@ async fn archive_storage_is_shared(output: &Path, scratch: &Path) -> bool {
 fn validate_reported_sources(source_dir: &Path, paths: &[String]) -> AppResult<Vec<PathBuf>> {
     if paths.len() > MAX_PLUGIN_OUTPUT_ENTRIES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_SOURCE_METADATA_EXCEEDS_ENTRY_LIMIT,
+            crate::ImportReason::ArchiveSourceMetadataExceedsEntryLimit,
             "archive source metadata exceeds entry limit",
         ));
     }
@@ -1626,13 +1625,19 @@ fn validate_reported_sources(source_dir: &Path, paths: &[String]) -> AppResult<V
         .map(|relative| {
             let path = safe_archive_output_path(&source, relative)?;
             if disk.fresh_blocking(&path).kind() != Some(EntryKind::File) {
-                return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_SOURCE_METADATA_MUST_IDENTIFY_REGULAR_FILE, "archive source metadata must identify a regular file"));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::ArchiveSourceMetadataMustIdentifyRegularFile,
+                    "archive source metadata must identify a regular file",
+                ));
             }
             let canonical = disk
                 .canonicalize_blocking(&path)
                 .map_err(|error| AppError::Repository(error.to_string()))?;
             if !canonical.starts_with(&source) {
-                return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_SOURCE_METADATA_ESCAPES_SOURCE_DIRECTORY, "archive source metadata escapes its source directory"));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::ArchiveSourceMetadataEscapesSourceDirectory,
+                    "archive source metadata escapes its source directory",
+                ));
             }
             Ok(canonical)
         })
@@ -1922,7 +1927,7 @@ fn handle_archive_plugin_response(
             }
         }
         ArchivePluginStatus::UnsupportedFormat => Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_EXTRACTION,
+            crate::ImportReason::ArchivePluginDoesNotSupportExtraction,
             format!(
                 "archive plugin does not support {} extraction",
                 archive_type.as_str()
@@ -2020,7 +2025,7 @@ fn validate_archive_plugin_output(
         };
         if kind != EntryKind::File {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_MANIFEST_OUTPUT_NOT_REGULAR_FILE,
+                crate::ImportReason::ArchivePluginManifestOutputNotRegularFile,
                 format!(
                     "archive plugin manifest output is not a regular file: {}",
                     redact_archive_diagnostic(&path.to_string_lossy())
@@ -2032,7 +2037,7 @@ fn validate_archive_plugin_output(
             && Some(expected_size) != len
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_MANIFEST_SIZE_MISMATCH,
+                crate::ImportReason::ArchivePluginManifestSizeMismatch,
                 format!(
                     "archive plugin manifest size mismatch for {}",
                     redact_archive_diagnostic(&path.to_string_lossy())
@@ -2056,7 +2061,7 @@ fn validate_archive_plugin_output(
         entry_count += 1;
         if entry_count > MAX_PLUGIN_OUTPUT_ENTRIES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_ENTRIES,
+                crate::ImportReason::ArchivePluginOutputContainsTooManyEntries,
                 "archive plugin output contains too many entries".to_string(),
             ));
         }
@@ -2074,7 +2079,7 @@ fn validate_archive_plugin_output(
         };
         if kind == EntryKind::Symlink {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_CONTAINS_SYMLINK,
+                crate::ImportReason::ArchivePluginOutputContainsSymlink,
                 format!(
                     "archive plugin output contains a symlink: {}",
                     redact_archive_diagnostic(&path.to_string_lossy())
@@ -2085,7 +2090,10 @@ fn validate_archive_plugin_output(
         if kind == EntryKind::Directory {
             directory_count += 1;
             if directory_count > MAX_PLUGIN_OUTPUT_DIRECTORIES {
-                return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_DIRECTORIES, "archive plugin output contains too many directories".to_string()));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::ArchivePluginOutputContainsTooManyDirectories,
+                    "archive plugin output contains too many directories".to_string(),
+                ));
             }
             for entry in disk.list_blocking(&path).map_err(|error| {
                 AppError::Repository(format!(
@@ -2094,7 +2102,10 @@ fn validate_archive_plugin_output(
                 ))
             })? {
                 if entry_count + stack.len() >= MAX_PLUGIN_OUTPUT_ENTRIES {
-                    return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_ENTRIES, "archive plugin output contains too many entries".to_string()));
+                    return Err(AppError::validation_refused(
+                        crate::ImportReason::ArchivePluginOutputContainsTooManyEntries,
+                        "archive plugin output contains too many entries".to_string(),
+                    ));
                 }
                 stack.push((entry.path, entry.reading));
             }
@@ -2102,7 +2113,7 @@ fn validate_archive_plugin_output(
         }
         if kind != EntryKind::File {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_NOT_REGULAR_FILE,
+                crate::ImportReason::ArchivePluginOutputNotRegularFile,
                 format!(
                     "archive plugin output is not a regular file: {}",
                     redact_archive_diagnostic(&path.to_string_lossy())
@@ -2113,7 +2124,7 @@ fn validate_archive_plugin_output(
         file_count += 1;
         if file_count > MAX_PLUGIN_OUTPUT_FILES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_FILES,
+                crate::ImportReason::ArchivePluginOutputContainsTooManyFiles,
                 "archive plugin output contains too many files".to_string(),
             ));
         }
@@ -2125,13 +2136,13 @@ fn validate_archive_plugin_output(
         })?;
         expanded_bytes = expanded_bytes.checked_add(len).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_TOO_LARGE,
+                crate::ImportReason::ArchivePluginOutputTooLarge,
                 "archive plugin output is too large".to_string(),
             )
         })?;
         if expanded_bytes > MAX_PLUGIN_OUTPUT_BYTES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::ARCHIVE_PLUGIN_OUTPUT_EXCEEDS_BYTES,
+                crate::ImportReason::ArchivePluginOutputExceedsBytes,
                 format!(
                     "archive plugin output exceeds {} bytes",
                     MAX_PLUGIN_OUTPUT_BYTES
@@ -2153,7 +2164,7 @@ fn validate_archive_plugin_output(
 fn safe_archive_output_path(output_dir: &Path, entry_name: &str) -> AppResult<PathBuf> {
     if entry_name.trim().is_empty() || entry_name.contains('\\') {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::UNSAFE_ARCHIVE_ENTRY_PATH,
+            crate::ImportReason::UnsafeArchiveEntryPath,
             format!("unsafe archive entry path: {entry_name}"),
         ));
     }
@@ -2165,7 +2176,7 @@ fn safe_archive_output_path(output_dir: &Path, entry_name: &str) -> AppResult<Pa
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::UNSAFE_ARCHIVE_ENTRY_PATH,
+                    crate::ImportReason::UnsafeArchiveEntryPath,
                     format!("unsafe archive entry path: {entry_name}"),
                 ));
             }
@@ -2174,7 +2185,7 @@ fn safe_archive_output_path(output_dir: &Path, entry_name: &str) -> AppResult<Pa
 
     if relative.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::UNSAFE_ARCHIVE_ENTRY_PATH,
+            crate::ImportReason::UnsafeArchiveEntryPath,
             format!("unsafe archive entry path: {entry_name}"),
         ));
     }
@@ -2191,7 +2202,7 @@ fn ensure_path_under_output_with_root(path: &Path, output_root: &Path) -> AppRes
     })?;
     if !canonical.starts_with(output_root) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_ENTRY_ESCAPES_EXTRACTION_DIRECTORY,
+            crate::ImportReason::ArchiveEntryEscapesExtractionDirectory,
             format!(
                 "archive entry escapes extraction directory: {}",
                 redact_archive_diagnostic(&path.to_string_lossy())
@@ -2275,7 +2286,7 @@ fn archive_inventory_sized(dir: &Path, max_depth: usize) -> AppResult<Vec<(PathB
     }
     if reading.kind() != Some(EntryKind::Directory) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY,
+            crate::ImportReason::ArchiveSourceNotRegularDirectory,
             "archive source is not a regular directory",
         ));
     }
@@ -2292,7 +2303,7 @@ fn archive_inventory_sized(dir: &Path, max_depth: usize) -> AppResult<Vec<(PathB
             entries_seen += 1;
             if entries_seen > MAX_PLUGIN_OUTPUT_ENTRIES {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::ARCHIVE_DISCOVERY_ENTRY_LIMIT_EXCEEDED,
+                    crate::ImportReason::ArchiveDiscoveryEntryLimitExceeded,
                     "archive discovery entry limit exceeded",
                 ));
             }
@@ -2303,7 +2314,10 @@ fn archive_inventory_sized(dir: &Path, max_depth: usize) -> AppResult<Vec<(PathB
             if kind == EntryKind::Directory && !is_excluded_archive_discovery_dir(&path) {
                 directories += 1;
                 if depth >= max_depth || directories > MAX_ARCHIVE_DISCOVERY_DIRECTORIES {
-                    return Err(AppError::validation_refused(crate::error_reasons::import::ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED, "archive discovery directory or depth limit exceeded"));
+                    return Err(AppError::validation_refused(
+                        crate::ImportReason::ArchiveDiscoveryDirectoryDepthLimitExceeded,
+                        "archive discovery directory or depth limit exceeded",
+                    ));
                 }
                 children.push(path);
             } else if kind == EntryKind::File {

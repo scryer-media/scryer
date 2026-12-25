@@ -173,7 +173,7 @@ mod tests {
         );
         assert_eq!(
             ImportResultAttentionCode::DiskFull.as_str(),
-            crate::error_reasons::import::DISK_FULL,
+            crate::ImportReason::DiskFull.code(),
         );
         assert_eq!(
             import_result_attention_code(None, Some(&ImportSkipReason::DownloadInProgress)),
@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn only_an_imports_codes_are_import_codes() {
         assert!(is_import_attention_code(
-            crate::error_reasons::import::RETRY_LIMIT_REACHED
+            crate::ImportReason::RetryLimitReached.code()
         ));
         assert!(is_import_attention_code("IMPORT_FAILED"));
         assert!(is_import_attention_code(

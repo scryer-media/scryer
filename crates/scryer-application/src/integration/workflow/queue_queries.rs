@@ -420,8 +420,8 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         return ImportRecordResultOverlay::default();
     };
     let reason_code = known_import_reason_code(result.reason_code.as_deref());
-    let already_imported_note = reason_code.as_deref()
-        == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
+    let already_imported_note = reason_code.as_deref().and_then(crate::ImportReason::parse)
+        == Some(crate::ImportReason::IncumbentPlacedByThisDownload)
         && scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
             .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     ImportRecordResultOverlay {
