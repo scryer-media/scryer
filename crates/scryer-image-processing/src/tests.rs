@@ -23,14 +23,7 @@ fn pattern(width: u32, height: u32) -> RgbaImage {
 }
 
 fn jpeg_of(image: &DynamicImage) -> Vec<u8> {
-    let mut out = Vec::new();
-    image
-        .write_to(
-            &mut std::io::Cursor::new(&mut out),
-            image::ImageFormat::Jpeg,
-        )
-        .unwrap();
-    out
+    crate::test_jpeg::of(image)
 }
 
 fn png_of(data: &[u8], width: u32, height: u32, color: ExtendedColorType) -> Vec<u8> {
@@ -98,11 +91,10 @@ fn a_cropped_view_reads_its_rectangle_and_copies_packed() {
     assert_eq!(crop.row(2), &expected.as_raw()[24..36]);
 }
 
-/// `image` rounds its inverse transform and its colours otherwise than
-/// libjpeg-turbo, which the decoder follows to the bit, so a level may differ
-/// by two.
+/// Colour and grey both come out as RGBA with full alpha, sample for sample
+/// what jpeg-turbo decodes.
 #[test]
-fn jpeg_decodes_to_nearly_the_same_pixels_as_image() {
+fn jpeg_decodes_to_the_pixels_jpeg_turbo_gives() {
     let rgb = DynamicImage::ImageRgba8(pattern(33, 17)).to_rgb8();
     for source in [
         DynamicImage::ImageRgb8(rgb.clone()),
@@ -110,16 +102,10 @@ fn jpeg_decodes_to_nearly_the_same_pixels_as_image() {
     ] {
         let bytes = jpeg_of(&source);
         let ours = decode_jpeg(&bytes, 10_000).unwrap();
-        let theirs = image::load_from_memory(&bytes).unwrap().into_rgba8();
+        let theirs = crate::test_jpeg::load(&bytes).unwrap().into_rgba8();
         assert_eq!((ours.width(), ours.height()), (33, 17));
         assert_eq!(ours.as_bytes().len(), theirs.as_raw().len());
-        let most = ours
-            .as_bytes()
-            .iter()
-            .zip(theirs.as_raw())
-            .map(|(ours, theirs)| ours.abs_diff(*theirs))
-            .max();
-        assert!(most <= Some(2), "a level differs by {most:?}");
+        assert!(ours.as_bytes() == theirs.as_raw().as_slice());
     }
 }
 

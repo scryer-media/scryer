@@ -3056,8 +3056,6 @@ dependencies = [
  "moxcms",
  "num-traits",
  "png",
- "zune-core",
- "zune-jpeg",
 ]
 
 [[package]]
@@ -5933,6 +5931,7 @@ dependencies = [
  "blake3",
  "chrono",
  "image",
+ "jpeg-turbo",
  "kamadak-exif",
  "png",
  "quick-xml",

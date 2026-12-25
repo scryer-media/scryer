@@ -15,10 +15,7 @@ fn jpeg(width: u32, height: u32) -> Vec<u8> {
             ((x * y) * 255 / (width * height)) as u8,
         ])
     });
-    let mut out = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 95)
-        .encode_image(&picture)
-        .unwrap();
+    let out = crate::test_jpeg::rgb(&picture, 95);
     out
 }
 
@@ -62,10 +59,7 @@ fn planes_encode_to_nearly_the_same_picture_as_rgb() {
 #[test]
 fn a_jpeg_without_chroma_goes_through_rgb() {
     let grey = image::GrayImage::from_pixel(32, 32, image::Luma([90]));
-    let mut jpeg = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
-        .encode_image(&grey)
-        .unwrap();
+    let jpeg = crate::test_jpeg::gray(&grey, crate::test_jpeg::QUALITY);
     let planes = resize_jpeg_planes(
         &jpeg,
         u64::MAX,

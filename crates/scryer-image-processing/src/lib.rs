@@ -290,4 +290,7 @@ fn expand_to_rgba(data: &mut [u8], channels: usize) {
 }
 
 #[cfg(all(test, feature = "codecs"))]
+#[allow(dead_code)]
+mod test_jpeg;
+#[cfg(all(test, feature = "codecs"))]
 mod tests;

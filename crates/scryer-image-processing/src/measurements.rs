@@ -185,10 +185,7 @@ fn orient_memory() {
 
 fn photo_jpeg(width: u32, height: u32) -> Vec<u8> {
     let rgb = image::DynamicImage::ImageRgba8(source(width, height, Source::PhotoLike)).to_rgb8();
-    let mut out = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
-        .encode_image(&rgb)
-        .unwrap();
+    let out = crate::test_jpeg::rgb(&rgb, 90);
     out
 }
 

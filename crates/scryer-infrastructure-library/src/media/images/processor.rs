@@ -477,7 +477,7 @@ mod tests {
         BACKGROUND_AVIF_QUALITY, BACKGROUND_AVIF_SPEED, POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED,
     };
     use crate::media::images::synthesize_local_title_image_url;
-    use image::{DynamicImage, ImageEncoder, ImageFormat, RgbaImage};
+    use image::{DynamicImage, ImageFormat, RgbaImage};
     use scryer_image_processing::Rgba8;
     use scryer_image_processing::artwork::encode_avif;
     use std::borrow::Cow;
@@ -568,10 +568,7 @@ mod tests {
             (1600, 900, 1280, (1280, 720)),
         ] {
             let rgb = image::RgbImage::from_pixel(w, h, image::Rgb([45, 89, 120]));
-            let mut jpeg = Vec::new();
-            image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
-                .write_image(rgb.as_raw(), w, h, image::ExtendedColorType::Rgb8)
-                .unwrap();
+            let jpeg = crate::test_jpeg::rgb(&rgb, crate::test_jpeg::QUALITY);
             let encoded = processor.encode_cached_jpeg(jpeg, target).await.unwrap();
             assert_eq!(image::guess_format(&encoded).unwrap(), ImageFormat::WebP);
             let decoded = image::load_from_memory(&encoded).unwrap();
@@ -643,6 +640,9 @@ mod tests {
 
     fn encode_test_image(format: ImageFormat) -> Vec<u8> {
         let dynamic = DynamicImage::ImageRgba8(test_image());
+        if format == ImageFormat::Jpeg {
+            return crate::test_jpeg::of(&dynamic);
+        }
         let mut bytes = Vec::new();
         dynamic
             .write_to(&mut Cursor::new(&mut bytes), format)
@@ -1083,10 +1083,7 @@ mod tests {
     /// A real JPEG whose frame header is rewritten to claim other dimensions.
     fn jpeg_claiming(width: u16, height: u16) -> Vec<u8> {
         let rgb = image::RgbImage::from_pixel(8, 8, image::Rgb([45, 89, 120]));
-        let mut jpeg = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
-            .write_image(rgb.as_raw(), 8, 8, image::ExtendedColorType::Rgb8)
-            .unwrap();
+        let mut jpeg = crate::test_jpeg::rgb(&rgb, crate::test_jpeg::QUALITY);
         let sof = jpeg
             .windows(2)
             .position(|marker| marker == [0xFF, 0xC0])
@@ -1099,12 +1096,7 @@ mod tests {
     #[test]
     fn artwork_past_the_pixel_limit_is_refused_before_it_is_decoded() {
         let oversized = jpeg_claiming(20_000, 20_000);
-        assert_eq!(
-            image::ImageReader::with_format(Cursor::new(&oversized), ImageFormat::Jpeg)
-                .into_dimensions()
-                .expect("header parses"),
-            (20_000, 20_000)
-        );
+        assert_eq!(crate::test_jpeg::dimensions(&oversized), (20_000, 20_000));
         let processor = HttpTitleImageProcessor::new_for_tests();
         let refused = processor
             .process_bytes_for_tests(

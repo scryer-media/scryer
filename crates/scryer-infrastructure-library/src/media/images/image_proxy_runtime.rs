@@ -3373,11 +3373,15 @@ mod tests {
             (ImageFormat::Jpeg, image::ImageFormat::Jpeg),
             (ImageFormat::Png, image::ImageFormat::Png),
         ] {
-            let mut encoded = std::io::Cursor::new(Vec::new());
-            image
-                .write_to(&mut encoded, format)
-                .expect("encode fixture image");
-            let mut bytes = encoded.into_inner();
+            let mut bytes = if format == image::ImageFormat::Jpeg {
+                crate::test_jpeg::of(&image)
+            } else {
+                let mut encoded = std::io::Cursor::new(Vec::new());
+                image
+                    .write_to(&mut encoded, format)
+                    .expect("encode fixture image");
+                encoded.into_inner()
+            };
             assert!(valid_raster_bytes(content_type, &bytes));
             bytes.extend_from_slice(b"\ntrailer");
             assert!(valid_raster_bytes(content_type, &bytes));

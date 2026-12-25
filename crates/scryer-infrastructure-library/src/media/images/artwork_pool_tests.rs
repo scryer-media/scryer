@@ -45,10 +45,7 @@ async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
 
     // Cached JPEG proxy: decode, resize and a lossy WebP on the pool.
     let rgb = image::RgbImage::from_pixel(120, 180, image::Rgb([45, 89, 120]));
-    let mut jpeg = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
-        .write_image(rgb.as_raw(), 120, 180, image::ExtendedColorType::Rgb8)
-        .unwrap();
+    let jpeg = crate::test_jpeg::rgb(&rgb, crate::test_jpeg::QUALITY);
     let proxy = processor.encode_cached_jpeg(jpeg, 100).await.unwrap();
     assert_eq!(
         image::guess_format(&proxy).unwrap(),
