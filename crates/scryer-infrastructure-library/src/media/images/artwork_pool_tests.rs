@@ -137,3 +137,28 @@ fn a_pool_named_like_the_artwork_pool_is_refused() {
         .unwrap();
     assert!(impostor.install(|| encode_artwork_avif(&card(8, 8)).is_err()));
 }
+
+/// An image alone on the pool encodes on all of its threads, and images side
+/// by side on one each; a job that is over, or that panicked, no longer
+/// counts.
+#[tokio::test]
+async fn encodes_side_by_side_take_one_thread_each() {
+    let processor = HttpTitleImageProcessor::with_workers(4);
+    let threads = || {
+        processor.run_on_artwork_pool(
+            "encoder threads",
+            || Ok(super::processor::encoder_threads()),
+        )
+    };
+    assert_eq!(threads().await.unwrap(), 4);
+    let other = processor.pool().await.unwrap().job();
+    assert_eq!(threads().await.unwrap(), 1);
+    drop(other);
+    let panicked = processor
+        .run_on_artwork_pool("panicking", || -> scryer_application::AppResult<()> {
+            panic!("on purpose")
+        })
+        .await;
+    assert!(panicked.is_err());
+    assert_eq!(threads().await.unwrap(), 4);
+}

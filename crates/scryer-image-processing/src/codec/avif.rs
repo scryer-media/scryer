@@ -14,7 +14,9 @@
 
 use std::borrow::Cow;
 
-use dav1fe::{EncodeError, EncodeOptions};
+use dav1fe::{EncodeError, EncodeOptions, RowEncoder};
+
+use crate::{ImageResult, RowSink};
 
 /// The longest frame side the encoder accepts.
 pub const MAX_DIMENSION: u32 = dav1fe::MAX_DIMENSION;
@@ -31,7 +33,8 @@ pub enum AvifEncodeError {
     /// A side is zero or exceeds [`MAX_DIMENSION`], or the area exceeds
     /// [`MAX_PIXELS`].
     Dimensions { width: u32, height: u32 },
-    /// The buffer is not `width * height * 4` bytes.
+    /// The pixels are not `width * height * 4` bytes of RGBA, or the rows
+    /// `width * height * 3` of RGB.
     BufferLength { expected: usize, actual: usize },
     /// The speed is outside 1 to 10.
     Speed(u8),
@@ -96,7 +99,8 @@ pub fn encode_rgba8(
     quality: u8,
     exif: Option<&[u8]>,
 ) -> Result<Vec<u8>, AvifEncodeError> {
-    encode(Cow::Borrowed(rgba), width, height, speed, quality, exif)
+    let options = options(speed, quality, exif, pool_threads());
+    Ok(dav1fe::encode_rgba8(rgba, width, height, &options)?)
 }
 
 /// [`encode_rgba8`] of a buffer the caller gives up: it is freed once the
@@ -111,23 +115,96 @@ pub fn encode_rgba8_owned(
     quality: u8,
     exif: Option<&[u8]>,
 ) -> Result<Vec<u8>, AvifEncodeError> {
-    encode(Cow::Owned(rgba), width, height, speed, quality, exif)
+    let options = options(speed, quality, exif, pool_threads());
+    Ok(dav1fe::encode_rgba8(rgba, width, height, &options)?)
 }
 
-fn encode(
+/// [`encode_rgba8`] without Exif, or [`encode_rgba8_owned`] for an owned
+/// buffer, on up to `threads` threads: with 1 the calling thread does all of
+/// the work, on a pool or off it. The bytes do not depend on it.
+pub(crate) fn encode_on(
     rgba: Cow<'_, [u8]>,
     width: u32,
     height: u32,
     speed: u8,
     quality: u8,
-    exif: Option<&[u8]>,
+    threads: u16,
 ) -> Result<Vec<u8>, AvifEncodeError> {
-    let threads = u16::try_from(rayon::current_num_threads()).unwrap_or(u16::MAX);
-    let mut options = EncodeOptions::new(speed, quality).with_threads(threads);
-    if let Some(exif) = exif {
-        options = options.with_exif(exif);
-    }
+    let options = options(speed, quality, None, threads);
     Ok(dav1fe::encode_rgba8(rgba, width, height, &options)?)
+}
+
+/// As many threads as the calling Rayon pool has.
+pub fn pool_threads() -> u16 {
+    u16::try_from(rayon::current_num_threads()).unwrap_or(u16::MAX)
+}
+
+fn options(speed: u8, quality: u8, exif: Option<&[u8]>, threads: u16) -> EncodeOptions<'_> {
+    let options = EncodeOptions::new(speed, quality).with_threads(threads);
+    match exif {
+        Some(exif) => options.with_exif(exif),
+        None => options,
+    }
+}
+
+/// An opaque picture's AVIF made from its rows as they come, so that no
+/// picture is held beside the encoder's planes, three bytes a pixel. The file
+/// is the one [`encode_rgba8`] gives of the same pixels.
+pub struct AvifRows {
+    width: u32,
+    height: u32,
+    speed: u8,
+    quality: u8,
+    threads: fn() -> u16,
+    /// Made with the first row: until then a source is still being read, and
+    /// its buffers are not held beside the planes.
+    encoder: Option<RowEncoder<'static>>,
+}
+
+impl AvifRows {
+    /// For `width` by `height` pixels at `speed` and `quality`, encoded on as
+    /// many threads as `threads` says when the first row comes.
+    pub fn new(width: u32, height: u32, speed: u8, quality: u8, threads: fn() -> u16) -> Self {
+        Self {
+            width,
+            height,
+            speed,
+            quality,
+            threads,
+            encoder: None,
+        }
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
+    fn make(&self) -> Result<RowEncoder<'static>, AvifEncodeError> {
+        let options = options(self.speed, self.quality, None, (self.threads)());
+        Ok(RowEncoder::rgb8(self.width, self.height, &options)?)
+    }
+
+    /// Encodes the picture once all of its rows have come. This is where
+    /// nearly all of the time goes.
+    pub fn finish(mut self) -> Result<Vec<u8>, AvifEncodeError> {
+        let encoder = match self.encoder.take() {
+            Some(encoder) => encoder,
+            None => self.make()?,
+        };
+        Ok(encoder.finish()?)
+    }
+}
+
+impl RowSink for AvifRows {
+    fn push_row(&mut self, rgb: &[u8]) -> ImageResult<()> {
+        if self.encoder.is_none() {
+            self.encoder = Some(self.make()?);
+        }
+        if let Some(encoder) = &mut self.encoder {
+            encoder.push_rows(rgb).map_err(AvifEncodeError::from)?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

@@ -42,6 +42,40 @@ impl Lanes {
     }
 }
 
+/// Takes the finished rows of one target of an [`OpaqueResize`] fed RGB rows,
+/// so that nothing holds the resized picture. An encoder that takes rows is
+/// one.
+pub trait RowSink {
+    /// The next row, top first: three bytes a pixel.
+    fn push_row(&mut self, rgb: &[u8]) -> ImageResult<()>;
+}
+
+/// Where a target's finished rows go.
+enum Output<'s> {
+    /// Into one RGBA8 picture, alpha 255.
+    Picture(Vec<u8>),
+    /// To a sink, as they are made. Only for a source pushed as RGB.
+    #[cfg_attr(
+        not(any(test, feature = "codecs", feature = "harness")),
+        allow(dead_code)
+    )]
+    Rows(&'s mut dyn RowSink),
+}
+
+impl Output<'_> {
+    /// Row `y` of the target, as RGB.
+    fn put(&mut self, passes: &Passes, y: usize, rgb: &[u8]) -> ImageResult<()> {
+        match self {
+            Self::Picture(out) => {
+                let row = rgb.len() / 3 * 4;
+                (passes.widen)(rgb, &mut out[y * row..][..row]);
+                Ok(())
+            }
+            Self::Rows(sink) => sink.push_row(rgb),
+        }
+    }
+}
+
 /// Which code runs the passes. Every kernel gives the same bytes.
 // Off x86-64 nothing but `resize_harness` names the x86 kernels.
 #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
@@ -831,7 +865,7 @@ mod neon {
     }
 }
 
-struct Target {
+struct Target<'s> {
     passes: Passes,
     /// Bytes per source pixel.
     source_lanes: usize,
@@ -851,7 +885,7 @@ struct Target {
     next: usize,
     /// One RGB output row before it is spread to RGBA; empty for RGBA.
     rgb: Vec<u8>,
-    out: Vec<u8>,
+    out: Output<'s>,
 }
 
 /// A target's across taps, in the layout its kernel reads.
@@ -860,8 +894,15 @@ enum AcrossTaps {
     Paired(PairedTaps),
 }
 
-impl Target {
-    fn new(passes: Passes, lanes: Lanes, source: (u32, u32), (width, height): (u32, u32)) -> Self {
+impl<'s> Target<'s> {
+    /// Into a picture, or to `sink` when there is one.
+    fn new(
+        passes: Passes,
+        lanes: Lanes,
+        source: (u32, u32),
+        (width, height): (u32, u32),
+        sink: Option<&'s mut dyn RowSink>,
+    ) -> Self {
         let across = (width != source.0).then(|| match passes.across {
             Across::Bytes { .. } | Across::Colour { .. } => {
                 AcrossTaps::Bytes(fixed_taps(source.0, width, true))
@@ -893,13 +934,16 @@ impl Target {
             } else {
                 Vec::new()
             },
-            out: vec![0; width * height * 4],
+            out: match sink {
+                Some(sink) => Output::Rows(sink),
+                None => Output::Picture(vec![0; width * height * 4]),
+            },
         }
     }
 
     /// Source row `y`: its bytes and its pairs (when the kernel reads
     /// those).
-    fn push(&mut self, y: usize, source: &[u8], pairs: &[i16]) {
+    fn push(&mut self, y: usize, source: &[u8], pairs: &[i16]) -> ImageResult<()> {
         let len = self.width * self.lanes;
         let slot = (y % self.ring_rows) * len;
         let filtered = &mut self.ring[slot..slot + len];
@@ -942,18 +986,19 @@ impl Target {
         let Some(taps) = &self.down else {
             let row = &self.ring[slot..slot + len];
             if self.lanes == 4 {
-                let out = &mut self.out[y * len..][..len];
-                for (out, &sample) in out.iter_mut().zip(row) {
+                let Output::Picture(out) = &mut self.out else {
+                    return Err(ImageError::NoPixels);
+                };
+                for (out, &sample) in out[y * len..][..len].iter_mut().zip(row) {
                     *out = ring_to_byte(sample);
                 }
             } else {
                 for (out, &sample) in self.rgb.iter_mut().zip(row) {
                     *out = ring_to_byte(sample);
                 }
-                let out = &mut self.out[y * self.width * 4..][..self.width * 4];
-                (self.passes.widen)(&self.rgb, out);
+                self.out.put(&self.passes, y, &self.rgb)?;
             }
-            return;
+            return Ok(());
         };
         while self.next < self.height {
             let start = taps.starts[self.next];
@@ -965,29 +1010,36 @@ impl Target {
                 .extend((start..start + taps.len).map(|r| (r % self.ring_rows) * len));
             let rows = &self.rows;
             let weights = &taps.weights[self.next * taps.len..][..taps.len];
-            let row = self.width * 4;
             if self.lanes == 4 {
+                let Output::Picture(out) = &mut self.out else {
+                    return Err(ImageError::NoPixels);
+                };
                 (self.passes.down)(
                     &self.ring,
                     rows,
                     weights,
-                    &mut self.out[self.next * row..][..row],
+                    &mut out[self.next * len..][..len],
                 );
             } else {
                 (self.passes.down)(&self.ring, rows, weights, &mut self.rgb);
-                (self.passes.widen)(&self.rgb, &mut self.out[self.next * row..][..row]);
+                self.out.put(&self.passes, self.next, &self.rgb)?;
             }
             self.next += 1;
         }
+        Ok(())
     }
 
-    fn finish(self) -> Rgba8 {
-        Rgba8 {
+    /// The picture, unless its rows went to a sink.
+    fn finish(self) -> Option<Rgba8> {
+        let Output::Picture(data) = self.out else {
+            return None;
+        };
+        Some(Rgba8 {
             width: self.width as u32,
             height: self.height as u32,
-            data: self.out,
+            data,
             opaque: true,
-        }
+        })
     }
 }
 
@@ -995,22 +1047,22 @@ impl Target {
 /// to one or more sizes in one pass, fed a source row at a time.
 ///
 /// Each target holds its taps, `taps` rows of its own width in the ring
-/// (`i16` per lane) and its output; no source row is kept after
+/// (`i16` per lane) and its output, unless that goes to a [`RowSink`]; no source row is kept after
 /// [`push`](Self::push) returns, so a decoder can hand rows over as it
 /// produces them. A kernel that reads pairs has each row paired once into
 /// one buffer shared by every target.
-pub struct OpaqueResize {
+pub struct OpaqueResize<'s> {
     passes: Passes,
     lanes: Lanes,
     source: (u32, u32),
     pushed: u32,
-    targets: Vec<Target>,
+    targets: Vec<Target<'s>>,
     /// The current row's pairs, long enough for every target's windows;
     /// empty when unread.
     pairs: Vec<i16>,
 }
 
-impl OpaqueResize {
+impl<'s> OpaqueResize<'s> {
     /// A resize of a `source`-sized picture whose rows will arrive as
     /// `lanes`, to each of `sizes`, by `kernel`. Refused when a side of the
     /// source or of a size is zero.
@@ -1020,16 +1072,44 @@ impl OpaqueResize {
         source: (u32, u32),
         sizes: &[(u32, u32)],
     ) -> ImageResult<Self> {
+        let targets = sizes.iter().map(|&size| (size, None)).collect();
+        Self::with_targets(kernel, lanes, source, targets)
+    }
+
+    /// [`Self::new`] for rows that arrive as RGB, handing each target's
+    /// finished rows to its sink; [`Self::finish`] then has no pictures.
+    #[cfg_attr(
+        not(any(test, feature = "codecs", feature = "harness")),
+        allow(dead_code)
+    )]
+    pub fn into_sinks(
+        kernel: Kernel,
+        source: (u32, u32),
+        targets: Vec<((u32, u32), &'s mut dyn RowSink)>,
+    ) -> ImageResult<Self> {
+        let targets = targets
+            .into_iter()
+            .map(|(size, sink)| (size, Some(sink)))
+            .collect();
+        Self::with_targets(kernel, Lanes::Rgb, source, targets)
+    }
+
+    fn with_targets(
+        kernel: Kernel,
+        lanes: Lanes,
+        source: (u32, u32),
+        targets: Vec<((u32, u32), Option<&'s mut dyn RowSink>)>,
+    ) -> ImageResult<Self> {
         let passes = kernel.passes();
         if source.0 == 0 || source.1 == 0 {
             return Err(ImageError::DimensionsEmpty);
         }
-        if sizes.iter().any(|&(w, h)| w == 0 || h == 0) {
+        if targets.iter().any(|&((w, h), _)| w == 0 || h == 0) {
             return Err(ImageError::TargetEmpty);
         }
-        let targets: Vec<Target> = sizes
-            .iter()
-            .map(|&size| Target::new(passes, lanes, source, size))
+        let targets: Vec<Target<'s>> = targets
+            .into_iter()
+            .map(|(size, sink)| Target::new(passes, lanes, source, size, sink))
             .collect();
         let pixels = targets
             .iter()
@@ -1071,14 +1151,14 @@ impl OpaqueResize {
             }
         }
         for target in &mut self.targets {
-            target.push(self.pushed as usize, row, &self.pairs);
+            target.push(self.pushed as usize, row, &self.pairs)?;
         }
         self.pushed += 1;
         Ok(())
     }
 
-    /// The resized pictures, in the order of the sizes; refused unless
-    /// every source row was pushed.
+    /// The resized pictures, in the order of the sizes, without the targets
+    /// that went to a sink; refused unless every source row was pushed.
     pub fn finish(self) -> ImageResult<Vec<Rgba8>> {
         if self.pushed != self.source.1 {
             return Err(ImageError::RowCount {
@@ -1086,7 +1166,11 @@ impl OpaqueResize {
                 pushed: self.pushed,
             });
         }
-        Ok(self.targets.into_iter().map(Target::finish).collect())
+        Ok(self
+            .targets
+            .into_iter()
+            .filter_map(Target::finish)
+            .collect())
     }
 }
 

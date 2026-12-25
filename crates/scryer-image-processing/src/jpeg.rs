@@ -10,7 +10,9 @@ use zune_jpeg::JpegDecoder;
 use zune_jpeg::errors::DecodeErrors;
 
 use super::jpeg_sampling::refuse_unsupported_jpeg_sampling;
-use super::{ImageError, ImageResult, Kernel, Lanes, OpaqueResize, Rgba8, decode_failed, orient};
+use super::{
+    ImageError, ImageResult, Kernel, Lanes, OpaqueResize, Rgba8, RowSink, decode_failed, orient,
+};
 
 /// RGBA output written by the decoder itself, and no side limit of the decoder's own: the caller's pixel
 /// limit decides, and a JPEG side cannot pass 65,535 anyway.
@@ -138,21 +140,51 @@ pub fn resize_jpeg_rows(
     orientation: u16,
     sizes: &[(u32, u32)],
 ) -> ImageResult<Vec<Rgba8>> {
+    feed_jpeg_rows(bytes, max_pixels, progressive, orientation, |upright| {
+        OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, upright, sizes)
+    })?
+    .finish()
+}
+
+/// [`resize_jpeg_rows`] handing the rows of each size to its sink as they
+/// are made, so that no resized picture is held either.
+pub fn resize_jpeg_rows_into(
+    bytes: &[u8],
+    max_pixels: u64,
+    progressive: ProgressiveRows,
+    orientation: u16,
+    targets: Vec<((u32, u32), &mut dyn RowSink)>,
+) -> ImageResult<()> {
+    feed_jpeg_rows(bytes, max_pixels, progressive, orientation, |upright| {
+        OpaqueResize::into_sinks(Kernel::dispatched(), upright, targets)
+    })?
+    .finish()
+    .map(drop)
+}
+
+/// The resize that `resize` makes for the upright size, fed every upright
+/// row.
+fn feed_jpeg_rows<'s>(
+    bytes: &[u8],
+    max_pixels: u64,
+    progressive: ProgressiveRows,
+    orientation: u16,
+    resize: impl FnOnce((u32, u32)) -> ImageResult<OpaqueResize<'s>>,
+) -> ImageResult<OpaqueResize<'s>> {
     let (decoder, width, height) = row_decoder(bytes, max_pixels)?;
     let stored = (width as usize, height as usize);
     let upright = orient::upright_size((width, height), orientation);
-    let resize = || OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, upright, sizes);
     if (3..=8).contains(&orientation) {
         let mut rgb = Vec::with_capacity(stored.0 * stored.1 * 3);
         push_rows(decoder, progressive, |row| {
             rgb.extend_from_slice(row);
             Ok(())
         })?;
-        let mut resize = resize()?;
+        let mut resize = resize(upright)?;
         orient::for_each_upright_row(&rgb, stored, 3, orientation, |row| resize.push(row))?;
-        return resize.finish();
+        return Ok(resize);
     }
-    let mut resize = resize()?;
+    let mut resize = resize(upright)?;
     let mut flipped = Vec::new();
     push_rows(decoder, progressive, |row| {
         if orientation != 2 {
@@ -162,7 +194,7 @@ pub fn resize_jpeg_rows(
         flipped.extend(row.as_chunks::<3>().0.iter().rev().flatten());
         resize.push(&flipped)
     })?;
-    resize.finish()
+    Ok(resize)
 }
 
 /// Hands every row `decoder` produces to `push`, stopping at the first

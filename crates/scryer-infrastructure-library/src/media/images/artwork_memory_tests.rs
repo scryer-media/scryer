@@ -14,6 +14,8 @@ use crate::media::overlays::{encode_episode_master, encode_master};
 #[derive(Clone, Copy, Debug)]
 enum Path {
     Title(TitleImageKind),
+    /// A backdrop encoded on one thread, as beside other images.
+    TitleOneThread,
     /// A title variant as wide as its source beside a narrower one.
     TitleFullWidth,
     PosterMaster,
@@ -46,6 +48,10 @@ async fn run(processor: HttpTitleImageProcessor, path: Path, body: Vec<u8>) -> A
     };
     match path {
         Path::Title(TitleImageKind::Fanart) => title(TitleImageKind::Fanart, &[1280], body).await,
+        Path::TitleOneThread => {
+            let _other = processor.pool().await?.job();
+            title(TitleImageKind::Fanart, &[1280], body).await
+        }
         Path::Title(kind) => title(kind, &[250, 70], body).await,
         Path::TitleFullWidth => title(TitleImageKind::Poster, &[u32::MAX, 70], body).await,
         Path::PosterMaster => {
@@ -112,6 +118,7 @@ async fn artwork_path_peaks() {
         let paths: &[Path] = if label.contains("backdrop") || label.contains("corpus") {
             &[
                 Path::Title(TitleImageKind::Fanart),
+                Path::TitleOneThread,
                 Path::EpisodeMaster,
                 Path::Proxy,
             ]

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use image::RgbaImage;
 
 use super::Rgba8;
+use super::codec::avif::pool_threads;
 
 const WARMUP: usize = 3;
 const ITERATIONS: usize = 21;
@@ -455,7 +456,9 @@ fn avif_encode_of_files() {
     for (within, speed, quality) in [("w250", 4, 85), ("w70", 4, 85), ("w1280", 7, 80)] {
         for (name, png) in files("SCRYER_MEASURE_ARTWORK", within) {
             let picture = crate::png::decode_png(&png, u64::MAX).unwrap();
-            let encode = || crate::artwork::encode_avif(picture.view(), speed, quality).unwrap();
+            let encode = || {
+                crate::artwork::encode_avif(picture.view(), speed, quality, pool_threads()).unwrap()
+            };
             for pool in &pools {
                 let (median, least) = time(|| pool.install(encode));
                 let (out, peak) = counting::peak_every_thread(|| pool.install(encode));
@@ -576,7 +579,9 @@ fn title_artwork_stages() {
                     resize_jpeg_rows(&jpeg, u64::MAX, progressive, 1, &sizes)
                         .unwrap()
                         .into_iter()
-                        .map(|variant| encode_avif_owned(variant, speed, quality).unwrap())
+                        .map(|variant| {
+                            encode_avif_owned(variant, speed, quality, pool_threads()).unwrap()
+                        })
                         .collect::<Vec<_>>()
                 };
                 for pool in &pools {
@@ -614,7 +619,7 @@ fn title_artwork_stages() {
                         for variant in resized {
                             let start = Instant::now();
                             std::hint::black_box(
-                                encode_avif_owned(variant, speed, quality).unwrap(),
+                                encode_avif_owned(variant, speed, quality, pool_threads()).unwrap(),
                             );
                             took.push(ms(start));
                         }
@@ -664,7 +669,7 @@ fn title_artwork_stages() {
                 for variant in resize(&sizes) {
                     let size = (variant.width(), variant.height());
                     let (avif, peak) = counting::peak_every_thread(|| {
-                        encode_avif_owned(variant.clone(), speed, quality).unwrap()
+                        encode_avif_owned(variant.clone(), speed, quality, pool_threads()).unwrap()
                     });
                     // The container alone: a tiny file with and without a
                     // payload as long as this one's.

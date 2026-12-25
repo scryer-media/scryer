@@ -407,12 +407,9 @@ impl Canvas {
 /// AVIF at the master's speed and the poster quality, with no metadata. Runs
 /// on an artwork worker. An owned `source` is freed before the encode.
 pub fn encode_master(source: impl AsRef<[u8]>) -> AppResult<Vec<u8>> {
-    let master = pixels::load_fitted(source.as_ref(), |(width, height)| {
-        fit_within(width, height, MASTER_BOUNDS)
-    })?;
-    drop(source);
-    pixels::encode_avif_owned(
-        master,
+    pixels::encode_fitted_avif(
+        source,
+        |(width, height)| fit_within(width, height, MASTER_BOUNDS),
         OVERLAY_MASTER_AVIF_SPEED,
         OVERLAY_MASTER_AVIF_QUALITY,
     )
@@ -1259,6 +1256,7 @@ mod stage_measure {
             Rgba8View::new(16, 24, &tiny_pixels).unwrap(),
             POSTER_AVIF_SPEED,
             POSTER_AVIF_QUALITY,
+            1,
         )
         .unwrap();
         row(

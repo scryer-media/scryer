@@ -27,9 +27,15 @@ pub fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -
     }
 }
 
-/// AVIF on an artwork worker; a strided view is packed first.
+/// AVIF on an artwork worker, on up to `threads` threads of its pool, which
+/// the bytes do not depend on; a strided view is packed first.
 #[cfg(feature = "codecs")]
-pub fn encode_avif(picture: Rgba8View<'_>, speed: u8, quality: u8) -> ImageResult<Vec<u8>> {
+pub fn encode_avif(
+    picture: Rgba8View<'_>,
+    speed: u8,
+    quality: u8,
+    threads: u16,
+) -> ImageResult<Vec<u8>> {
     let packed;
     let data = match picture.as_packed() {
         Some(data) => data,
@@ -38,28 +44,33 @@ pub fn encode_avif(picture: Rgba8View<'_>, speed: u8, quality: u8) -> ImageResul
             packed.as_bytes()
         }
     };
-    Ok(avif_encoder::encode_rgba8(
-        data,
+    Ok(avif_encoder::encode_on(
+        data.into(),
         picture.width(),
         picture.height(),
         speed,
         quality,
-        None,
+        threads,
     )?)
 }
 
 /// [`encode_avif`] of a picture the caller gives up: its pixels are freed
 /// before the encode runs, once the encoder has read them. Same bytes.
 #[cfg(feature = "codecs")]
-pub fn encode_avif_owned(picture: Rgba8, speed: u8, quality: u8) -> ImageResult<Vec<u8>> {
+pub fn encode_avif_owned(
+    picture: Rgba8,
+    speed: u8,
+    quality: u8,
+    threads: u16,
+) -> ImageResult<Vec<u8>> {
     let (width, height) = (picture.width(), picture.height());
-    Ok(avif_encoder::encode_rgba8_owned(
-        picture.into_vec(),
+    Ok(avif_encoder::encode_on(
+        picture.into_vec().into(),
         width,
         height,
         speed,
         quality,
-        None,
+        threads,
     )?)
 }
 

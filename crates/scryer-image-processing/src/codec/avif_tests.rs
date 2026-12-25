@@ -1,5 +1,6 @@
 use super::*;
-use crate::codec::avif_decode::{AlphaOutput, read_avif};
+use crate::ImageError;
+use crate::codec::avif_decode::{AlphaOutput, DecodeLimits, read_avif};
 
 /// The items of an encoded file.
 const COLOR_ID: u16 = 1;
@@ -1142,4 +1143,69 @@ fn an_owned_buffer_encodes_to_the_borrowed_bytes() {
             actual: 15
         })
     );
+}
+
+/// The rows of a picture make the file its pixels make, on one thread and on
+/// a pool, at sizes on and off the block grid.
+#[test]
+fn a_file_made_from_rows_is_the_whole_pictures_file() {
+    for (width, height) in [(1, 1), (65, 33), (300, 450)] {
+        let rgba = test_card(width, height, 7);
+        let rgb: Vec<u8> = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| [p[0], p[1], p[2]])
+            .collect();
+        for (speed, quality) in [(4, 85), (7, 80)] {
+            let whole = pool(4)
+                .install(|| encode_rgba8(&rgba, width, height, speed, quality, None))
+                .unwrap();
+            for threads in [(|| 1) as fn() -> u16, pool_threads] {
+                let rows = pool(4).install(|| {
+                    let mut rows = AvifRows::new(width, height, speed, quality, threads);
+                    for row in rgb.chunks_exact(width as usize * 3) {
+                        rows.push_row(row).unwrap();
+                    }
+                    rows.finish().unwrap()
+                });
+                assert!(rows == whole, "{width}x{height} speed {speed}");
+            }
+            let one = pool(4)
+                .install(|| encode_on((&rgba[..]).into(), width, height, speed, quality, 1))
+                .unwrap();
+            assert!(one == whole, "{width}x{height} speed {speed} on one thread");
+        }
+    }
+}
+
+/// A picture whose rows did not all come is refused.
+#[test]
+fn a_file_missing_rows_is_refused() {
+    let mut rows = AvifRows::new(8, 4, 10, 60, || 1);
+    assert!(AvifRows::new(8, 4, 10, 60, || 1).finish().is_err());
+    rows.push_row(&[90; 8 * 3]).unwrap();
+    assert!(rows.finish().is_err());
+}
+
+/// A still whose decode may take more than the memory allowed is refused as
+/// that, with both figures, and not before the limit.
+#[test]
+fn a_still_over_the_memory_limit_is_refused() {
+    let file = encode_rgba8(&test_card(256, 256, 3), 256, 256, 10, 60, None).unwrap();
+    let decode = |max_memory| {
+        let limits = DecodeLimits::from(u64::MAX).with_max_memory(max_memory);
+        let still = read_avif(&file, limits)?;
+        let mut rgba = vec![0; still.rgba_len()];
+        still.write_rgba(&mut rgba, AlphaOutput::Straight)
+    };
+    let Err(ImageError::DecodeTooMuchMemory {
+        estimate,
+        max_memory: 1024,
+    }) = decode(1024)
+    else {
+        panic!("not refused for its memory");
+    };
+    assert!(estimate > 1024);
+    assert!(decode(128 << 20).is_ok());
 }

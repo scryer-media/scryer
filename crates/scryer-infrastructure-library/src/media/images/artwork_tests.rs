@@ -17,6 +17,7 @@ use crate::media::images::encode_policy;
 use crate::media::images::processor::{self, HttpTitleImageProcessor, source_pixel_limit};
 use scryer_image_processing::Rgba8;
 use scryer_image_processing::artwork::{encode_avif, resize, scaled_height};
+use scryer_image_processing::codec::avif::pool_threads;
 use scryer_image_processing::jpeg::ProgressiveRows;
 
 const LIMIT: u64 = scryer_image_processing::limits::MAX_SOURCE_PIXELS;
@@ -153,7 +154,7 @@ fn image_oracle(bytes: &[u8], orientation: u16) -> RgbaImage {
 
 /// An artwork pool of `threads` workers, built as the processor builds its
 /// own.
-fn artwork_pool(threads: usize) -> rayon::ThreadPool {
+fn artwork_pool(threads: usize) -> processor::ArtworkPool {
     processor::artwork_pool(threads).unwrap()
 }
 
@@ -361,7 +362,12 @@ fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
         } else {
             let expected = pool
                 .install(|| {
-                    encode_avif(resize(picture.view(), width, height).unwrap().view(), 4, 85)
+                    encode_avif(
+                        resize(picture.view(), width, height).unwrap().view(),
+                        4,
+                        85,
+                        pool_threads(),
+                    )
                 })
                 .unwrap();
             assert!(expected == new.bytes, "{case} {}", new.variant_key);
@@ -761,7 +767,7 @@ fn a_premultiplied_master_reports_the_alpha_it_has() {
     for translucent in [false, true] {
         let source = Rgba8::from_vec(40, 60, pattern(40, 60, translucent).into_raw()).unwrap();
         let avif = artwork_pool(1)
-            .install(|| encode_avif(source.view(), 10, 85))
+            .install(|| encode_avif(source.view(), 10, 85, pool_threads()))
             .unwrap();
         let still = read_avif(&avif, LIMIT).unwrap();
         assert_eq!(still.has_alpha(), translucent);
@@ -806,6 +812,7 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
                 picture.view(),
                 encode_policy::POSTER_AVIF_SPEED,
                 encode_policy::POSTER_AVIF_QUALITY,
+                pool_threads(),
             )
         })
         .unwrap();
@@ -955,6 +962,7 @@ fn masters_from_jpeg_rows_are_the_whole_picture_masters() {
                         within((1000, 1500)).view(),
                         encode_policy::OVERLAY_MASTER_AVIF_SPEED,
                         encode_policy::OVERLAY_MASTER_AVIF_QUALITY,
+                        pool_threads(),
                     )
                 })
                 .unwrap();
@@ -991,7 +999,7 @@ fn an_owned_source_gives_the_borrowed_bytes_with_the_full_size_repeated() {
             (
                 build_width_variants(Cow::Borrowed(&picture), &specs, 4, 85).unwrap(),
                 build_width_variants(Cow::Owned(picture.clone()), &specs, 4, 85).unwrap(),
-                encode_avif(picture.view(), 4, 85).unwrap(),
+                encode_avif(picture.view(), 4, 85, pool_threads()).unwrap(),
             )
         });
         assert_eq!(borrowed.len(), specs.len());

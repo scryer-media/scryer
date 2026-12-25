@@ -206,6 +206,42 @@ fn fixed_point_rgb_rows_match_rgba_rows() {
     );
 }
 
+/// A target's rows handed to a sink are its picture's, for every kernel, at
+/// sizes that change both sides, one side and neither, in one resize.
+#[test]
+fn rows_handed_to_sinks_are_the_picture_of_each_size() {
+    struct Rows(Vec<u8>);
+    impl crate::RowSink for Rows {
+        fn push_row(&mut self, rgb: &[u8]) -> crate::ImageResult<()> {
+            self.0.extend_from_slice(rgb);
+            Ok(())
+        }
+    }
+    let source = (37u32, 29u32);
+    let rgb: Vec<u8> = (0..37 * 29 * 3).map(|i| (i * 89 % 251) as u8).collect();
+    let sizes = [(18, 14), (37, 11), (12, 29), (37, 29), (50, 40)];
+    for kernel in Kernel::available() {
+        let mut pictures = OpaqueResize::new(kernel, Lanes::Rgb, source, &sizes).unwrap();
+        let mut sinks = sizes.map(|_| Rows(Vec::new()));
+        let targets = sizes
+            .into_iter()
+            .zip(&mut sinks)
+            .map(|(size, sink)| (size, sink as &mut dyn crate::RowSink))
+            .collect();
+        let mut rows = OpaqueResize::into_sinks(kernel, source, targets).unwrap();
+        for row in rgb.chunks_exact(37 * 3) {
+            pictures.push(row).unwrap();
+            rows.push(row).unwrap();
+        }
+        assert!(rows.finish().unwrap().is_empty());
+        for (picture, sink) in pictures.finish().unwrap().iter().zip(&sinks) {
+            let pixels = picture.as_bytes().as_chunks::<4>().0;
+            let expected: Vec<u8> = pixels.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+            assert!(expected == sink.0, "{} {picture:?}", kernel.name());
+        }
+    }
+}
+
 /// Every kernel's premultiplied passes give the scalar ones' bytes, on
 /// opaque, translucent, holed, clear and tiny pictures, on extreme values
 /// (lanes at both ends, sums at the limits of their halves) and at sizes

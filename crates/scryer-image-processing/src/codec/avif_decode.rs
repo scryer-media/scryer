@@ -9,6 +9,9 @@ use crate::{ImageError, ImageResult, Rgba8, decode_failed};
 /// How alpha lands in the output: straight, as `image` and the encoders
 /// expect, or multiplied into the colour, as tiny-skia's canvas holds it.
 pub use dav1fe::AlphaOutput;
+/// The most pixels and the most memory a still may take; a bare `u64` is the
+/// pixels alone.
+pub use dav1fe::DecodeLimits;
 
 /// An AVIF still whose container is read and checked, not yet decoded.
 pub struct AvifStill<'a>(dav1fe::Still<'a>);
@@ -71,10 +74,10 @@ impl AvifStill<'_> {
 }
 
 /// Read the container and the headers of an AVIF still, refusing it when
-/// they declare more than `max_pixels`. Nothing is decoded until
+/// they declare more than `limits` allow. Nothing is decoded until
 /// [`AvifStill::write_rgba`].
-pub fn read_avif(bytes: &[u8], max_pixels: u64) -> ImageResult<AvifStill<'_>> {
-    dav1fe::read(bytes, max_pixels)
+pub fn read_avif(bytes: &[u8], limits: impl Into<DecodeLimits>) -> ImageResult<AvifStill<'_>> {
+    dav1fe::read(bytes, limits)
         .map(AvifStill)
         .map_err(image_error)
 }
@@ -92,6 +95,10 @@ fn image_error(error: DecodeError) -> ImageError {
             height,
             max_pixels: limits.max_pixels(),
             pixels: u64::from(width) * u64::from(height),
+        },
+        DecodeError::TooMuchMemory { estimate, limits } => ImageError::DecodeTooMuchMemory {
+            estimate,
+            max_memory: limits.max_memory(),
         },
         DecodeError::OutOfMemory | DecodeError::BufferLength { .. } => {
             ImageError::Decoder(error.to_string())

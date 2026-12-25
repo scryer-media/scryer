@@ -17,6 +17,9 @@ pub enum ImageError {
         max_pixels: u64,
         pixels: u64,
     },
+    /// Decoding the picture may take more memory than it may have, by its
+    /// headers: refused before anything is decoded.
+    DecodeTooMuchMemory { estimate: u64, max_memory: u64 },
     /// The decoder refused the file or failed partway.
     DecodeFailed(String),
     /// A progressive JPEG with a later channel sampled three across, more
@@ -56,6 +59,13 @@ impl std::fmt::Display for ImageError {
             } => write!(
                 f,
                 "image is {width}x{height}, more than the {max_pixels} pixels artwork may have"
+            ),
+            Self::DecodeTooMuchMemory {
+                estimate,
+                max_memory,
+            } => write!(
+                f,
+                "decoding the image may take {estimate} bytes, more than the {max_memory} it may use"
             ),
             Self::DecodeFailed(detail) => write!(f, "failed to decode image: {detail}"),
             Self::JpegSamplingUnsupported => f.write_str(

@@ -570,6 +570,7 @@ fn rendering_a_poster_measures_its_peak_memory() {
             rgba8(&pixels).view(),
             crate::media::images::encode_policy::POSTER_AVIF_SPEED,
             crate::media::images::encode_policy::POSTER_AVIF_QUALITY,
+            scryer_image_processing::codec::avif::pool_threads(),
         )
     })
     .expect("encode");
@@ -2180,8 +2181,14 @@ fn measured_source(translucent: bool) -> Vec<u8> {
 fn measure_a_full_poster_render() {
     use crate::media::images::encode_policy::{POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED};
     use crate::media::images::processor::artwork_pool;
-    let encode =
-        |image: &Rgba8| artwork::encode_avif(image.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY);
+    let encode = |image: &Rgba8| {
+        artwork::encode_avif(
+            image.view(),
+            POSTER_AVIF_SPEED,
+            POSTER_AVIF_QUALITY,
+            scryer_image_processing::codec::avif::pool_threads(),
+        )
+    };
     const RUNS: usize = 5;
     let renderer = OverlayRenderer::new();
     let values = sample_fields();

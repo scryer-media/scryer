@@ -40,6 +40,7 @@ mod resample_reference;
 #[cfg(feature = "codecs")]
 use error::decode_failed;
 pub use error::{ImageError, ImageResult};
+pub use lanczos_fixed::RowSink;
 // The kernel-choosing resize is public only to the `resize_harness` binary,
 // which checks and times each kernel; every other dependent resizes through
 // `artwork::resize` and `artwork::resize_many`.
