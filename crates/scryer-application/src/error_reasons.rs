@@ -3838,73 +3838,80 @@ pub mod download_client_path_mappings {
 pub mod media_requests {
     /// External ids map to multiple titles.
     pub const EXTERNAL_IDS_MAP_MULTIPLE_TITLES: &str =
-        "MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES";
+        crate::MediaRequestReason::ExternalIdsMapMultipleTitles.code();
     /// Title is being modified; retry approval.
-    pub const TITLE_BEING_MODIFIED: &str = "MEDIA_REQUEST_TITLE_BEING_MODIFIED";
+    pub const TITLE_BEING_MODIFIED: &str = crate::MediaRequestReason::TitleBeingModified.code();
     /// Title changed during approval; retry.
-    pub const TITLE_CHANGED_DURING_APPROVAL: &str = "MEDIA_REQUEST_TITLE_CHANGED_DURING_APPROVAL";
+    pub const TITLE_CHANGED_DURING_APPROVAL: &str =
+        crate::MediaRequestReason::TitleChangedDuringApproval.code();
     /// Request title is required.
-    pub const REQUEST_TITLE_REQUIRED: &str = "MEDIA_REQUEST_REQUEST_TITLE_REQUIRED";
+    pub const REQUEST_TITLE_REQUIRED: &str = crate::MediaRequestReason::RequestTitleRequired.code();
     /// Media requests must include a searchable SMG identifier.
-    pub const MEDIA_REQUESTS_INVALID: &str = "MEDIA_REQUEST_MEDIA_REQUESTS_INVALID";
+    pub const MEDIA_REQUESTS_INVALID: &str = crate::MediaRequestReason::MediaRequestsInvalid.code();
     /// Library was not found.
-    pub const LIBRARY_NOT_FOUND: &str = "MEDIA_REQUEST_LIBRARY_NOT_FOUND";
+    pub const LIBRARY_NOT_FOUND: &str = crate::MediaRequestReason::LibraryNotFound.code();
     /// Library facet does not match requested media facet.
     pub const LIBRARY_FACET_DOES_NOT_MATCH_REQUESTED_MEDIA_FACET: &str =
-        "MEDIA_REQUEST_LIBRARY_FACET_DOES_NOT_MATCH_REQUESTED_MEDIA_FACET";
+        crate::MediaRequestReason::LibraryFacetDoesNotMatchRequestedMediaFacet.code();
     /// A list movie approval must retain its selected movie.
     pub const LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE: &str =
-        "MEDIA_REQUEST_LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE";
+        crate::MediaRequestReason::ListMovieApprovalMustRetainSelectedMovie.code();
     /// Media request id is required.
-    pub const ID_REQUIRED: &str = "MEDIA_REQUEST_ID_REQUIRED";
+    pub const ID_REQUIRED: &str = crate::MediaRequestReason::IdRequired.code();
     /// Media request was not found.
-    pub const RESOURCE_NOT_FOUND: &str = "MEDIA_REQUEST_RESOURCE_NOT_FOUND";
+    pub const RESOURCE_NOT_FOUND: &str = crate::MediaRequestReason::ResourceNotFound.code();
     /// Only a dismissed media request can be reopened.
     pub const ONLY_DISMISSED_MEDIA_REQUEST_REOPENED: &str =
-        "MEDIA_REQUEST_ONLY_DISMISSED_MEDIA_REQUEST_REOPENED";
+        crate::MediaRequestReason::OnlyDismissedMediaRequestReopened.code();
     /// A list movie request must retain its selected movie.
     pub const LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE: &str =
-        "MEDIA_REQUEST_LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE";
+        crate::MediaRequestReason::ListMovieRequestMustRetainSelectedMovie.code();
     /// Approved quality profile is required.
     pub const APPROVED_QUALITY_PROFILE_REQUIRED: &str =
-        "MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_REQUIRED";
+        crate::MediaRequestReason::ApprovedQualityProfileRequired.code();
     /// Approved quality profile name is required.
     pub const APPROVED_QUALITY_PROFILE_NAME_REQUIRED: &str =
-        "MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_NAME_REQUIRED";
+        crate::MediaRequestReason::ApprovedQualityProfileNameRequired.code();
     /// Title was not found.
-    pub const TITLE_NOT_FOUND: &str = "MEDIA_REQUEST_TITLE_NOT_FOUND";
+    pub const TITLE_NOT_FOUND: &str = crate::MediaRequestReason::TitleNotFound.code();
     /// Claim extension must lengthen a finite lease into the future.
     pub const CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE: &str =
-        "MEDIA_REQUEST_CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE";
+        crate::MediaRequestReason::ClaimExtensionMustLengthenFiniteLeaseIntoFuture.code();
     /// A release reason is required.
-    pub const RELEASE_REASON_REQUIRED: &str = "MEDIA_REQUEST_RELEASE_REASON_REQUIRED";
+    pub const RELEASE_REASON_REQUIRED: &str =
+        crate::MediaRequestReason::ReleaseReasonRequired.code();
     /// Lifecycle claim was not found.
-    pub const LIFECYCLE_CLAIM_NOT_FOUND: &str = "MEDIA_REQUEST_LIFECYCLE_CLAIM_NOT_FOUND";
+    pub const LIFECYCLE_CLAIM_NOT_FOUND: &str =
+        crate::MediaRequestReason::LifecycleClaimNotFound.code();
     /// Media request is no longer pending.
-    pub const NO_LONGER_PENDING: &str = "MEDIA_REQUEST_NO_LONGER_PENDING";
+    pub const NO_LONGER_PENDING: &str = crate::MediaRequestReason::NoLongerPending.code();
     /// You do not own this media request.
-    pub const DO_NOT_OWN_MEDIA_REQUEST: &str = "MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST";
+    pub const DO_NOT_OWN_MEDIA_REQUEST: &str =
+        crate::MediaRequestReason::DoNotOwnMediaRequest.code();
     /// Title already exists in the target library.
     pub const TITLE_ALREADY_EXISTS_TARGET_LIBRARY: &str =
-        "MEDIA_REQUEST_TITLE_ALREADY_EXISTS_TARGET_LIBRARY";
+        crate::MediaRequestReason::TitleAlreadyExistsTargetLibrary.code();
     /// Requested quality profile is not allowed for this library.
     pub const REQUESTED_QUALITY_PROFILE_NOT_ALLOWED_LIBRARY: &str =
-        "MEDIA_REQUEST_REQUESTED_QUALITY_PROFILE_NOT_ALLOWED_LIBRARY";
+        crate::MediaRequestReason::RequestedQualityProfileNotAllowedLibrary.code();
     /// Quality profile id is required.
-    pub const QUALITY_PROFILE_ID_REQUIRED: &str = "MEDIA_REQUEST_QUALITY_PROFILE_ID_REQUIRED";
+    pub const QUALITY_PROFILE_ID_REQUIRED: &str =
+        crate::MediaRequestReason::QualityProfileIdRequired.code();
     /// The selected quality profile is unknown.
-    pub const QUALITY_PROFILE_UNKNOWN: &str = "MEDIA_REQUEST_QUALITY_PROFILE_UNKNOWN";
+    pub const QUALITY_PROFILE_UNKNOWN: &str =
+        crate::MediaRequestReason::QualityProfileUnknown.code();
     /// Movie metadata response missing title was not found.
     pub const MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND: &str =
-        "MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND";
+        crate::MediaRequestReason::MovieMetadataResponseMissingTitleNotFound.code();
     /// Advanced monitoring is only valid for series and anime titles.
     pub const ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES: &str =
-        "MEDIA_REQUEST_ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES";
+        crate::MediaRequestReason::AdvancedMonitoringOnlyValidSeriesAnimeTitles.code();
     /// The request monitor type is not supported.
     pub const REQUEST_MONITOR_TYPE_UNSUPPORTED: &str =
-        "MEDIA_REQUEST_REQUEST_MONITOR_TYPE_UNSUPPORTED";
+        crate::MediaRequestReason::RequestMonitorTypeUnsupported.code();
     /// Advanced monitoring requires at least one season or series movie.
-    pub const MONITORING_TARGET_REQUIRED: &str = "MEDIA_REQUEST_MONITORING_TARGET_REQUIRED";
+    pub const MONITORING_TARGET_REQUIRED: &str =
+        crate::MediaRequestReason::MonitoringTargetRequired.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         EXTERNAL_IDS_MAP_MULTIPLE_TITLES,

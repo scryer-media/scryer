@@ -948,7 +948,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_requests::RESOURCE_NOT_FOUND,
+                    crate::MediaRequestReason::ResourceNotFound,
                     "media issue not found",
                 )
             })

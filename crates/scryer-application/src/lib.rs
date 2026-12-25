@@ -639,6 +639,7 @@ pub use media::language::{
     stored_audio_languages,
 };
 pub use media_file_source::{MediaFileSource, MediaFileSourceFacts, MediaFileSourceKind};
+pub use media_requests::reasons::MediaRequestReason;
 pub use media_requests::snapshot::{
     MEDIA_REQUEST_SNAPSHOT_SCHEMA_VERSION, MediaRequestMetadataSnapshot,
     MediaRequestMetadataSnapshotExt,
