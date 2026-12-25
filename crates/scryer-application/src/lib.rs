@@ -648,6 +648,7 @@ pub use media_requests::{
     MEDIA_REQUEST_LIST_MAX_LIMIT, MediaRequestAdmission, SubmitMediaRequestInput,
     SubmitMediaRequestOutcome, UpdateMediaRequestInput,
 };
+pub use media_servers::refusal::MediaServerReason;
 pub use media_servers::{
     EmbyConnectionMode, EmbyLocalSetupMethod, MediaServerConnectionAccount,
     MediaServerConnectionDraft, MediaServerConnectionPatch, MediaServerPlaybackLink,

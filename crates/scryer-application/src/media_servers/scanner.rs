@@ -504,7 +504,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_servers::CONNECTION_NOT_FOUND,
+                    crate::MediaServerReason::ConnectionNotFound,
                     format!("media server connection {connection_id}"),
                 )
             })?;

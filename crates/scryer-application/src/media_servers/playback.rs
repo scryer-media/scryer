@@ -42,7 +42,7 @@ impl AppUseCase {
             MediaServerPlaybackEntityKind::Episode => {
                 self.get_episode(actor, entity_id).await?.ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::media_servers::EPISODE_NOT_FOUND,
+                        crate::MediaServerReason::EpisodeNotFound,
                         format!("episode {entity_id}"),
                     )
                 })?;

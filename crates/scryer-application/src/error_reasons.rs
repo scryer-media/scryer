@@ -4659,135 +4659,142 @@ pub mod lists {
 
 pub mod media_servers {
     /// Media server base URL is required.
-    pub const BASE_URL_REQUIRED: &str = "MEDIA_SERVER_BASE_URL_REQUIRED";
+    pub const BASE_URL_REQUIRED: &str = crate::MediaServerReason::BaseUrlRequired.code();
     /// Media server base URL must be an HTTP or HTTPS URL.
-    pub const BASE_URL_INVALID: &str = "MEDIA_SERVER_BASE_URL_INVALID";
+    pub const BASE_URL_INVALID: &str = crate::MediaServerReason::BaseUrlInvalid.code();
     /// Media server base URL must not include a query or fragment.
-    pub const BASE_URL_QUERY_OR_FRAGMENT: &str = "MEDIA_SERVER_BASE_URL_QUERY_OR_FRAGMENT";
+    pub const BASE_URL_QUERY_OR_FRAGMENT: &str =
+        crate::MediaServerReason::BaseUrlQueryOrFragment.code();
     /// Media server external URL must be an HTTP or HTTPS URL.
-    pub const EXTERNAL_URL_INVALID: &str = "MEDIA_SERVER_EXTERNAL_URL_INVALID";
+    pub const EXTERNAL_URL_INVALID: &str = crate::MediaServerReason::ExternalUrlInvalid.code();
     /// Media server external URL must not include credentials.
     pub const EXTERNAL_URL_CREDENTIALS_FORBIDDEN: &str =
-        "MEDIA_SERVER_EXTERNAL_URL_CREDENTIALS_FORBIDDEN";
+        crate::MediaServerReason::ExternalUrlCredentialsForbidden.code();
     /// Media server external URL must not include a query or fragment.
-    pub const EXTERNAL_URL_QUERY_OR_FRAGMENT: &str = "MEDIA_SERVER_EXTERNAL_URL_QUERY_OR_FRAGMENT";
+    pub const EXTERNAL_URL_QUERY_OR_FRAGMENT: &str =
+        crate::MediaServerReason::ExternalUrlQueryOrFragment.code();
     /// Media server path mappings must have unique source paths.
-    pub const PATH_MAPPINGS_INVALID: &str = "MEDIA_SERVER_PATH_MAPPINGS_INVALID";
+    pub const PATH_MAPPINGS_INVALID: &str = crate::MediaServerReason::PathMappingsInvalid.code();
     /// The Silo API address is not an HTTP or HTTPS URL without credentials,
     /// query or fragment.
-    pub const SILO_API_URL_INVALID: &str = "MEDIA_SERVER_SILO_API_URL_INVALID";
+    pub const SILO_API_URL_INVALID: &str = crate::MediaServerReason::SiloApiUrlInvalid.code();
     /// The Silo API address did not answer as Silo's native v2 API.
-    pub const SILO_NOT_DETECTED: &str = "MEDIA_SERVER_SILO_NOT_DETECTED";
+    pub const SILO_NOT_DETECTED: &str = crate::MediaServerReason::SiloNotDetected.code();
     /// Plex did not return any accessible servers for that account.
     pub const PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT: &str =
-        "MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT";
+        crate::MediaServerReason::PlexDidNotReturnAnyAccessibleServersAccount.code();
     /// The selected Plex server was not returned by Plex discovery.
     pub const SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY: &str =
-        "MEDIA_SERVER_SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY";
+        crate::MediaServerReason::SelectedPlexServerNotReturnedPlexDiscovery.code();
     /// Select a Plex server before saving this connection.
     pub const SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION: &str =
-        "MEDIA_SERVER_SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION";
+        crate::MediaServerReason::SelectPlexServerBeforeSavingConnection.code();
     /// Sign in with Plex before selecting a Plex server.
     pub const SIGN_PLEX_BEFORE_SELECTING_PLEX_SERVER: &str =
-        "MEDIA_SERVER_SIGN_PLEX_BEFORE_SELECTING_PLEX_SERVER";
+        crate::MediaServerReason::SignPlexBeforeSelectingPlexServer.code();
     /// Media server connection id is required.
-    pub const CONNECTION_ID_REQUIRED: &str = "MEDIA_SERVER_CONNECTION_ID_REQUIRED";
+    pub const CONNECTION_ID_REQUIRED: &str = crate::MediaServerReason::ConnectionIdRequired.code();
     /// Media server connection was not found.
-    pub const CONNECTION_NOT_FOUND: &str = "MEDIA_SERVER_CONNECTION_NOT_FOUND";
+    pub const CONNECTION_NOT_FOUND: &str = crate::MediaServerReason::ConnectionNotFound.code();
     /// Cannot change provider for a connection with linked accounts.
     pub const CANNOT_CHANGE_PROVIDER_CONNECTION_LINKED_ACCOUNTS: &str =
-        "MEDIA_SERVER_CANNOT_CHANGE_PROVIDER_CONNECTION_LINKED_ACCOUNTS";
+        crate::MediaServerReason::CannotChangeProviderConnectionLinkedAccounts.code();
     /// An enabled Emby connection must retain a verified API key.
     pub const ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY: &str =
-        "MEDIA_SERVER_ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY";
+        crate::MediaServerReason::EnabledEmbyConnectionMustRetainVerifiedApiKey.code();
     /// Changing an Emby server URL requires a stored API key.
     pub const CHANGING_EMBY_SERVER_URL_REQUIRES_STORED_API_KEY: &str =
-        "MEDIA_SERVER_CHANGING_EMBY_SERVER_URL_REQUIRES_STORED_API_KEY";
+        crate::MediaServerReason::ChangingEmbyServerUrlRequiresStoredApiKey.code();
     /// Emby Connect login requires a verified server identity.
     pub const EMBY_CONNECT_LOGIN_REQUIRES_VERIFIED_SERVER_IDENTITY: &str =
-        "MEDIA_SERVER_EMBY_CONNECT_LOGIN_REQUIRES_VERIFIED_SERVER_IDENTITY";
+        crate::MediaServerReason::EmbyConnectLoginRequiresVerifiedServerIdentity.code();
     /// Media server connection is referenced by linked accounts; disable it instead.
     pub const CONNECTION_REFERENCED_LINKED_ACCOUNTS: &str =
-        "MEDIA_SERVER_CONNECTION_REFERENCED_LINKED_ACCOUNTS";
+        crate::MediaServerReason::ConnectionReferencedLinkedAccounts.code();
     /// Media server connection is referenced by notification channels; disable it instead.
     pub const CONNECTION_REFERENCED_NOTIFICATION_CHANNELS: &str =
-        "MEDIA_SERVER_CONNECTION_REFERENCED_NOTIFICATION_CHANNELS";
+        crate::MediaServerReason::ConnectionReferencedNotificationChannels.code();
     /// Emby connection test requires a saved integration API key.
     pub const EMBY_CONNECTION_TEST_REQUIRES_SAVED_INTEGRATION_API_KEY: &str =
-        "MEDIA_SERVER_EMBY_CONNECTION_TEST_REQUIRES_SAVED_INTEGRATION_API_KEY";
+        crate::MediaServerReason::EmbyConnectionTestRequiresSavedIntegrationApiKey.code();
     /// Discover and select a Plex server before enabling login, linking, or auto-add.
     pub const DISCOVER_SELECT_PLEX_SERVER_BEFORE_ENABLING_LOGIN_LINKING_AUTO_ADD: &str =
-        "MEDIA_SERVER_DISCOVER_SELECT_PLEX_SERVER_BEFORE_ENABLING_LOGIN_LINKING_AUTO_ADD";
+        crate::MediaServerReason::DiscoverSelectPlexServerBeforeEnablingLoginLinkingAutoAdd.code();
     /// Sign in with Plex to test this connection.
-    pub const SIGN_PLEX_TEST_CONNECTION: &str = "MEDIA_SERVER_SIGN_PLEX_TEST_CONNECTION";
+    pub const SIGN_PLEX_TEST_CONNECTION: &str =
+        crate::MediaServerReason::SignPlexTestConnection.code();
     /// Plex account does not have access to the selected server.
     pub const PLEX_ACCOUNT_DOES_NOT_ACCESS_SELECTED_SERVER: &str =
-        "MEDIA_SERVER_PLEX_ACCOUNT_DOES_NOT_ACCESS_SELECTED_SERVER";
+        crate::MediaServerReason::PlexAccountDoesNotAccessSelectedServer.code();
     /// Emby connection requires a verified integration API key.
     pub const EMBY_CONNECTION_REQUIRES_VERIFIED_INTEGRATION_API_KEY: &str =
-        "MEDIA_SERVER_EMBY_CONNECTION_REQUIRES_VERIFIED_INTEGRATION_API_KEY";
+        crate::MediaServerReason::EmbyConnectionRequiresVerifiedIntegrationApiKey.code();
     /// Emby server identity does not match the saved connection.
     pub const EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION: &str =
-        "MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION";
+        crate::MediaServerReason::EmbyServerIdentityDoesNotMatchSavedConnection.code();
     /// Episode was not found.
-    pub const EPISODE_NOT_FOUND: &str = "MEDIA_SERVER_EPISODE_NOT_FOUND";
+    pub const EPISODE_NOT_FOUND: &str = crate::MediaServerReason::EpisodeNotFound.code();
     /// Jellyfin user listing requires a Jellyfin connection.
     pub const JELLYFIN_USER_LISTING_REQUIRES_JELLYFIN_CONNECTION: &str =
-        "MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_JELLYFIN_CONNECTION";
+        crate::MediaServerReason::JellyfinUserListingRequiresJellyfinConnection.code();
     /// Jellyfin user listing requires a saved API key; save an API key to load Jellyfin users.
     pub const JELLYFIN_USER_LISTING_REQUIRES_SAVED_API_KEY: &str =
-        "MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_SAVED_API_KEY";
+        crate::MediaServerReason::JellyfinUserListingRequiresSavedApiKey.code();
     /// Choose either a Jellyfin API key or Jellyfin admin login credentials, not both.
     pub const CHOOSE_EITHER_JELLYFIN_API_KEY_JELLYFIN_ADMIN_LOGIN_CREDENTIALS_NOT_BOTH: &str =
-        "MEDIA_SERVER_CHOOSE_EITHER_JELLYFIN_API_KEY_JELLYFIN_ADMIN_LOGIN_CREDENTIALS_NOT_BOTH";
+        crate::MediaServerReason::ChooseEitherJellyfinApiKeyJellyfinAdminLoginCredentialsNotBoth
+            .code();
     /// Both Jellyfin admin username and password are required.
     pub const BOTH_JELLYFIN_ADMIN_USERNAME_PASSWORD_REQUIRED: &str =
-        "MEDIA_SERVER_BOTH_JELLYFIN_ADMIN_USERNAME_PASSWORD_REQUIRED";
+        crate::MediaServerReason::BothJellyfinAdminUsernamePasswordRequired.code();
     /// Emby Connect test requires an Emby connection.
     pub const EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION: &str =
-        "MEDIA_SERVER_EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION";
+        crate::MediaServerReason::EmbyConnectTestRequiresEmbyConnection.code();
     /// Emby Connect sign-in is disabled for this connection.
     pub const EMBY_CONNECT_SIGN_DISABLED_CONNECTION: &str =
-        "MEDIA_SERVER_EMBY_CONNECT_SIGN_DISABLED_CONNECTION";
+        crate::MediaServerReason::EmbyConnectSignDisabledConnection.code();
     /// Emby connection has no verified server identity.
     pub const EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY: &str =
-        "MEDIA_SERVER_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY";
+        crate::MediaServerReason::EmbyConnectionNoVerifiedServerIdentity.code();
     /// Emby user listing requires an Emby connection.
     pub const EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION: &str =
-        "MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION";
+        crate::MediaServerReason::EmbyUserListingRequiresEmbyConnection.code();
     /// Emby user listing requires a saved integration API key.
     pub const EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY: &str =
-        "MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY";
+        crate::MediaServerReason::EmbyUserListingRequiresSavedIntegrationApiKey.code();
     /// Choosing an account from the server's list needs a Jellyfin or Emby
     /// connection; Plex accounts are linked by signing in with Plex.
     pub const ACCOUNT_LISTING_REQUIRES_JELLYFIN_OR_EMBY_CONNECTION: &str =
-        "MEDIA_SERVER_ACCOUNT_LISTING_REQUIRES_JELLYFIN_OR_EMBY_CONNECTION";
+        crate::MediaServerReason::AccountListingRequiresJellyfinOrEmbyConnection.code();
     /// Emby avatar was not found.
-    pub const EMBY_AVATAR_NOT_FOUND: &str = "MEDIA_SERVER_EMBY_AVATAR_NOT_FOUND";
+    pub const EMBY_AVATAR_NOT_FOUND: &str = crate::MediaServerReason::EmbyAvatarNotFound.code();
     /// Local Emby setup does not accept Emby Connect credentials.
     pub const LOCAL_EMBY_SETUP_DOES_NOT_ACCEPT_EMBY_CONNECT_CREDENTIALS: &str =
-        "MEDIA_SERVER_LOCAL_EMBY_SETUP_DOES_NOT_ACCEPT_EMBY_CONNECT_CREDENTIALS";
+        crate::MediaServerReason::LocalEmbySetupDoesNotAcceptEmbyConnectCredentials.code();
     /// Choose either an Emby API key or local administrator credentials, not both.
     pub const CHOOSE_EITHER_EMBY_API_KEY_LOCAL_ADMINISTRATOR_CREDENTIALS_NOT_BOTH: &str =
-        "MEDIA_SERVER_CHOOSE_EITHER_EMBY_API_KEY_LOCAL_ADMINISTRATOR_CREDENTIALS_NOT_BOTH";
+        crate::MediaServerReason::ChooseEitherEmbyApiKeyLocalAdministratorCredentialsNotBoth.code();
     /// Emby API key is required.
-    pub const EMBY_API_KEY_REQUIRED: &str = "MEDIA_SERVER_EMBY_API_KEY_REQUIRED";
+    pub const EMBY_API_KEY_REQUIRED: &str = crate::MediaServerReason::EmbyApiKeyRequired.code();
     /// Both Emby administrator username and password are required.
     pub const BOTH_EMBY_ADMINISTRATOR_USERNAME_PASSWORD_REQUIRED: &str =
-        "MEDIA_SERVER_BOTH_EMBY_ADMINISTRATOR_USERNAME_PASSWORD_REQUIRED";
+        crate::MediaServerReason::BothEmbyAdministratorUsernamePasswordRequired.code();
     /// Emby Connect setup does not accept a pasted API key or local administrator credentials.
     pub const EMBY_CONNECT_LOCAL_CREDENTIALS_FORBIDDEN: &str =
-        "MEDIA_SERVER_EMBY_CONNECT_LOCAL_CREDENTIALS_FORBIDDEN";
+        crate::MediaServerReason::EmbyConnectLocalCredentialsForbidden.code();
     /// Emby Connect username or email is required.
     pub const EMBY_CONNECT_USERNAME_EMAIL_REQUIRED: &str =
-        "MEDIA_SERVER_EMBY_CONNECT_USERNAME_EMAIL_REQUIRED";
+        crate::MediaServerReason::EmbyConnectUsernameEmailRequired.code();
     /// Emby Connect password is required.
-    pub const EMBY_CONNECT_PASSWORD_REQUIRED: &str = "MEDIA_SERVER_EMBY_CONNECT_PASSWORD_REQUIRED";
+    pub const EMBY_CONNECT_PASSWORD_REQUIRED: &str =
+        crate::MediaServerReason::EmbyConnectPasswordRequired.code();
     /// Select an Emby Connect server.
-    pub const SELECT_EMBY_CONNECT_SERVER: &str = "MEDIA_SERVER_SELECT_EMBY_CONNECT_SERVER";
+    pub const SELECT_EMBY_CONNECT_SERVER: &str =
+        crate::MediaServerReason::SelectEmbyConnectServer.code();
     /// Selected Emby Connect server identity does not match the reachable server.
     pub const SELECTED_EMBY_CONNECT_SERVER_IDENTITY_DOES_NOT_MATCH_REACHABLE_SERVER: &str =
-        "MEDIA_SERVER_SELECTED_EMBY_CONNECT_SERVER_IDENTITY_DOES_NOT_MATCH_REACHABLE_SERVER";
+        crate::MediaServerReason::SelectedEmbyConnectServerIdentityDoesNotMatchReachableServer
+            .code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BASE_URL_REQUIRED,
