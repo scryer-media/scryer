@@ -1,5 +1,5 @@
 use crate::transcode_worker_schedules::*;
-use async_graphql::{Context, ID, Result as GqlResult};
+use graphql_turbo::{Context, ID, Result as GqlResult};
 use scryer_application::transcoding::schedule::TranscodeSchedule;
 use scryer_application::transcoding::worker_schedule::{
     WorkerScheduleInput, WorkerScheduleMode, WorkerScheduleState,

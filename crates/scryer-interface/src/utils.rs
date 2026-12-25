@@ -1,4 +1,4 @@
-use async_graphql::Result as GqlResult;
+use graphql_turbo::Result as GqlResult;
 use scryer_domain::{ExternalId, NewTitle};
 
 use crate::context::to_gql_error;
@@ -389,7 +389,7 @@ mod tests {
             let code = error.extensions().get("reason").cloned();
             assert_eq!(
                 code,
-                Some(async_graphql::Value::from(
+                Some(graphql_turbo::Value::from(
                     scryer_interface_core::refusal::INTERFACE_RESERVED_TAG
                 )),
                 "{tag}"
@@ -418,7 +418,7 @@ mod tests {
         let error = map_add_input(input, None).expect_err("fifty-one labels should be refused");
         assert_eq!(
             error.extensions().get("reason").cloned(),
-            Some(async_graphql::Value::from("CATALOG_TITLE_CARRY_MOST_TAGS"))
+            Some(graphql_turbo::Value::from("CATALOG_TITLE_CARRY_MOST_TAGS"))
         );
     }
 

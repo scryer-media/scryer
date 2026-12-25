@@ -1,6 +1,6 @@
 use crate::*;
-use async_graphql::{Error, ErrorExtensions, Result as GqlResult};
 use chrono::Utc;
+use graphql_turbo::{Error, ErrorExtensions, Result as GqlResult};
 use scryer_interface_core::to_gql_error;
 use scryer_interface_media::mappers::from_user_with_auth_factor_status;
 

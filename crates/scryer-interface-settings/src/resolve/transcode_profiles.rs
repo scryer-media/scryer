@@ -1,5 +1,5 @@
 use crate::transcode_profiles::*;
-use async_graphql::{Context, ID, Result as GqlResult};
+use graphql_turbo::{Context, ID, Result as GqlResult};
 use scryer_application::transcode_profiles as app_profiles;
 use scryer_application::transcoding;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};

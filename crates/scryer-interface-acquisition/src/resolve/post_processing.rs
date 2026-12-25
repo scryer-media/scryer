@@ -1,4 +1,4 @@
-use async_graphql::Result as GqlResult;
+use graphql_turbo::Result as GqlResult;
 use scryer_application::AppError;
 use scryer_domain::{ExecutionMode, ScriptSchedule, ScriptType};
 use scryer_interface_core::to_gql_error;

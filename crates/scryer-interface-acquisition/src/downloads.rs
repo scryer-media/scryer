@@ -1,5 +1,5 @@
 use crate::resolve::*;
-use async_graphql::{Context, Object, Result as GqlResult};
+use graphql_turbo::{Context, Object, Result as GqlResult};
 
 use scryer_interface_media::types::*;
 
@@ -7,12 +7,12 @@ use scryer_interface_media::types::*;
 pub struct DownloadMutations;
 
 /// The exact grab whose import warning is dismissed or whose tracking is resumed.
-#[derive(async_graphql::InputObject)]
+#[derive(graphql_turbo::InputObject)]
 pub struct TrackedDownloadImportTrackingInput {
     /// Canonical grab identity; a re-added torrent must not inherit a stale action.
-    pub download_id: async_graphql::ID,
+    pub download_id: graphql_turbo::ID,
     /// Configured download client owning the item.
-    pub client_id: Option<async_graphql::ID>,
+    pub client_id: Option<graphql_turbo::ID>,
     /// Download client type.
     pub client_type: String,
     /// Native client-side item id.
@@ -22,12 +22,12 @@ pub struct TrackedDownloadImportTrackingInput {
 }
 
 /// Replacement archive password for one failed download client job.
-#[derive(async_graphql::InputObject)]
+#[derive(graphql_turbo::InputObject)]
 pub struct RetryDownloadPasswordInput {
     /// Canonical Scryer download ID of the submission whose job is retried.
-    pub download_id: async_graphql::ID,
+    pub download_id: graphql_turbo::ID,
     /// Download client ID that owns the failed job; required for a retry.
-    pub client_id: async_graphql::ID,
+    pub client_id: graphql_turbo::ID,
     /// Download client type; only `sabnzbd`, `nzbget`, and `weaver` support password retries.
     pub client_type: String,
     /// Client-side item ID of the failed job.
@@ -38,7 +38,7 @@ pub struct RetryDownloadPasswordInput {
 }
 
 /// Outcome of a single password retry dispatch to the download client.
-#[derive(async_graphql::Enum, Copy, Clone, Eq, PartialEq)]
+#[derive(graphql_turbo::Enum, Copy, Clone, Eq, PartialEq)]
 pub enum DownloadPasswordRetryStatusValue {
     /// The download client accepted the retry.
     Accepted,
@@ -49,7 +49,7 @@ pub enum DownloadPasswordRetryStatusValue {
 }
 
 /// Result of a download password retry.
-#[derive(async_graphql::SimpleObject)]
+#[derive(graphql_turbo::SimpleObject)]
 pub struct DownloadPasswordRetryPayload {
     /// Whether the download client accepted, refused, or has not confirmed the retry.
     pub status: DownloadPasswordRetryStatusValue,
@@ -281,7 +281,7 @@ impl DownloadMutations {
                     .map(scryer_application::parse_quality_profile_key)
                     .transpose()
                     .map_err(to_gql_error)?;
-                Ok::<_, async_graphql::Error>((file, profile_slot))
+                Ok::<_, graphql_turbo::Error>((file, profile_slot))
             })
             .collect::<GqlResult<Vec<_>>>()?;
         let queued = app
@@ -454,7 +454,7 @@ impl DownloadMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "Opaque identity of the queued or active import stream.")]
-        stream_id: async_graphql::ID,
+        stream_id: graphql_turbo::ID,
     ) -> GqlResult<bool> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;

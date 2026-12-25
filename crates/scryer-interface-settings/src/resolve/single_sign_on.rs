@@ -1,4 +1,4 @@
-use async_graphql::{Context, ID, Result as GqlResult};
+use graphql_turbo::{Context, ID, Result as GqlResult};
 use scryer_application::identity::oidc::{OidcGroupMapping, OidcProviderInput, OidcProviderRecord};
 use scryer_interface_core::{app_from_ctx, auth_runtime_from_ctx, require_config_app_permission};
 use scryer_interface_media::types::*;

@@ -584,7 +584,7 @@ impl FromApplication<scryer_application::ServiceStatus> for ServiceStatusPayload
             last_activity_at: value.last_activity_at,
             next_wake_at: value.next_wake_at,
             last_error: value.last_error,
-            active_run_id: value.active_run_id.map(async_graphql::ID::from),
+            active_run_id: value.active_run_id.map(graphql_turbo::ID::from),
         }
     }
 }
@@ -855,8 +855,8 @@ mod release_decision_tests {
         ] {
             let value = release_decision_from_recorded(Some(code)).expect("a known code");
             assert_eq!(
-                async_graphql::resolver_utils::enum_value(value),
-                async_graphql::Value::Enum(async_graphql::Name::new(code.to_uppercase()))
+                graphql_turbo::resolver_utils::enum_value(value),
+                graphql_turbo::Value::Enum(graphql_turbo::Name::new(code.to_uppercase()))
             );
         }
         assert_eq!(release_decision_from_recorded(Some("accepted")), None);

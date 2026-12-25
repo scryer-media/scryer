@@ -4,7 +4,7 @@ version = "0.24.1"
 edition.workspace = true
 
 [dependencies]
-async-graphql = { workspace = true, features = ["dataloader", "resolvers", "serde_json", "tokio"] }
+graphql-turbo = { workspace = true, features = ["dataloader", "resolvers", "serde_json", "tokio"] }
 scryer-application = { path = "../scryer-application" }
 scryer-domain = { path = "../scryer-domain" }
 tokio = { workspace = true }

@@ -406,8 +406,8 @@ async fn graphql_library_graph_is_not_unchanged_when_the_viewers_libraries_chang
             if let Some(known) = known {
                 input["knownViewKey"] = json!(known);
             }
-            let request = async_graphql::Request::new(QUERY)
-                .variables(async_graphql::Variables::from_json(
+            let request = graphql_turbo::Request::new(QUERY)
+                .variables(graphql_turbo::Variables::from_json(
                     json!({ "input": input }),
                 ))
                 .data(viewer);

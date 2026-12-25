@@ -1,6 +1,6 @@
 //! Typed GraphQL projections of the shared media analysis contract.
 use super::Long;
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 #[derive(InputObject)]
 /// Disc title override and explicit episode mappings for one intact image.

@@ -184,7 +184,7 @@ async fn exec_with_request_loaders(
     user: scryer_domain::User,
 ) -> Value {
     let loaders = scryer_interface::RequestLoaders::new(ctx.app.clone(), user.clone());
-    let request = async_graphql::Request::new(query).data(user).data(loaders);
+    let request = graphql_turbo::Request::new(query).data(user).data(loaders);
     serde_json::to_value(&ctx.schema.execute(request).await).expect("serialize gql response")
 }
 
@@ -315,7 +315,7 @@ async fn enrichment_size_summary_is_batched_across_titles_with_loaders() {
     let loaders = scryer_interface::RequestLoaders::new(counting_app.clone(), user.clone());
     let batched = schema
         .execute(
-            async_graphql::Request::new(query)
+            graphql_turbo::Request::new(query)
                 .data(user.clone())
                 .data(loaders),
         )
@@ -348,7 +348,7 @@ async fn enrichment_size_summary_is_batched_across_titles_with_loaders() {
     // artifact.
     size_summary_calls.store(0, Ordering::SeqCst);
     let fallback = schema
-        .execute(async_graphql::Request::new(query).data(user.clone()))
+        .execute(graphql_turbo::Request::new(query).data(user.clone()))
         .await;
     let fallback = serde_json::to_value(&fallback).expect("serialize fallback response");
     assert_ok(&fallback);
@@ -466,7 +466,7 @@ async fn catalog_tiered_overrides_batch_settings_reads_with_loader_parity() {
     }"#;
 
     let direct = schema
-        .execute(async_graphql::Request::new(query).data(user.clone()))
+        .execute(graphql_turbo::Request::new(query).data(user.clone()))
         .await;
     let direct = serde_json::to_value(&direct).expect("serialize direct response");
     assert_ok(&direct);
@@ -481,7 +481,7 @@ async fn catalog_tiered_overrides_batch_settings_reads_with_loader_parity() {
     global_reads.store(0, Ordering::SeqCst);
     let loaders = scryer_interface::RequestLoaders::new(counting_app, user.clone());
     let batched = schema
-        .execute(async_graphql::Request::new(query).data(user).data(loaders))
+        .execute(graphql_turbo::Request::new(query).data(user).data(loaders))
         .await;
     let batched = serde_json::to_value(&batched).expect("serialize batched response");
     assert_ok(&batched);
@@ -1009,7 +1009,7 @@ async fn library_request_default_fields_are_batched_with_loaders() {
     counts();
 
     let direct = schema
-        .execute(async_graphql::Request::new(query).data(admin.clone()))
+        .execute(graphql_turbo::Request::new(query).data(admin.clone()))
         .await;
     let direct = serde_json::to_value(&direct).expect("serialize direct response");
     assert_ok(&direct);
@@ -1019,7 +1019,7 @@ async fn library_request_default_fields_are_batched_with_loaders() {
         let loaders = scryer_interface::RequestLoaders::new(counting_app.clone(), admin.clone());
         let batched = schema
             .execute(
-                async_graphql::Request::new(query)
+                graphql_turbo::Request::new(query)
                     .data(admin.clone())
                     .data(loaders),
             )

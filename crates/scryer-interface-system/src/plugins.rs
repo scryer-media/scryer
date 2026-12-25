@@ -1,5 +1,5 @@
 use crate::resolve::*;
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
 use scryer_interface_media::types::*;
 
@@ -16,13 +16,13 @@ impl PluginMutations {
         #[graphql(
             desc = "Object mapping declared setting keys to a new value, or null to clear the stored value; omitted keys are unchanged and unknown keys are rejected."
         )]
-        changes: async_graphql::Json<std::collections::BTreeMap<String, Option<String>>>,
-    ) -> GqlResult<async_graphql::Json<PluginSettingsView>> {
+        changes: graphql_turbo::Json<std::collections::BTreeMap<String, Option<String>>>,
+    ) -> GqlResult<graphql_turbo::Json<PluginSettingsView>> {
         let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         app_from_ctx(ctx)?
             .update_installed_plugin_settings(&actor, plugin_id.as_str(), changes.0)
             .await
-            .map(async_graphql::Json)
+            .map(graphql_turbo::Json)
             .map_err(to_gql_error)
     }
 

@@ -11,8 +11,8 @@ resolvers = [
     "chrono/clock",
     "chrono/serde",
     "dep:serde",
-    "async-graphql/serde_json",
-    "async-graphql/resolvers",
+    "graphql-turbo/serde_json",
+    "graphql-turbo/resolvers",
     "dep:scryer-codec",
     "dep:scryer-application",
     "dep:scryer-domain",
@@ -24,7 +24,7 @@ resolvers = [
 
 [dependencies]
 scryer-codec = { path = "../scryer-codec", optional = true }
-async-graphql = { workspace = true }
+graphql-turbo = { workspace = true }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 scryer-application = { path = "../scryer-application", optional = true }
 scryer-domain = { path = "../scryer-domain", optional = true }

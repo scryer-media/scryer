@@ -1,5 +1,5 @@
 use crate::*;
-use async_graphql::ID;
+use graphql_turbo::ID;
 use scryer_interface_core::AuthRuntimeStateSnapshot;
 use scryer_interface_media::types::*;
 
@@ -592,7 +592,7 @@ pub(crate) fn from_ui_settings(settings: scryer_application::UiSettings) -> UiSe
                         y: item.y,
                         w: item.w,
                         h: item.h,
-                        settings: item.settings.map(async_graphql::Json),
+                        settings: item.settings.map(graphql_turbo::Json),
                     })
                     .collect(),
             })
@@ -684,8 +684,8 @@ pub(crate) fn from_saved_filter(filter: scryer_application::SavedFilter) -> Save
         id: ID::from(filter.id),
         scope: from_saved_filter_scope(filter.scope),
         name: filter.name,
-        conditions: async_graphql::Json(filter.conditions),
-        view: filter.view.map(async_graphql::Json),
+        conditions: graphql_turbo::Json(filter.conditions),
+        view: filter.view.map(graphql_turbo::Json),
         default_for: filter
             .default_for
             .into_iter()

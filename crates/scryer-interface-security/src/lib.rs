@@ -3,7 +3,7 @@
 pub(crate) use resolve::*;
 use std::time::Instant;
 
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
 use scryer_interface_media::types::*;
 
@@ -35,10 +35,10 @@ mod tests {
             assert_eq!(error.message, "Jellyfin account could not be linked");
             let extensions = error.extensions();
             assert_matches!(
-                extensions.get("code"), Some(async_graphql::Value::String(code)) if code == "REQUEST_CONFLICT"
+                extensions.get("code"), Some(graphql_turbo::Value::String(code)) if code == "REQUEST_CONFLICT"
             );
             assert_matches!(
-                extensions.get("reason"), Some(async_graphql::Value::String(code)) if code == "EXTERNAL_ACCOUNT_LINK_FAILED"
+                extensions.get("reason"), Some(graphql_turbo::Value::String(code)) if code == "EXTERNAL_ACCOUNT_LINK_FAILED"
             );
             assert_eq!(extensions.get("detail"), None);
         }

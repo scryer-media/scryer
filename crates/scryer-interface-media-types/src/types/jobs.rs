@@ -1,8 +1,8 @@
 use super::{LibraryScanSummaryPayload, Long, MediaFacetValue};
-use async_graphql::{
+use chrono::{DateTime, Utc};
+use graphql_turbo::{
     ComplexObject, Context, Enum, ID, InputObject, Json, Result as GqlResult, SimpleObject,
 };
-use chrono::{DateTime, Utc};
 
 /// Stable key identifying a scheduled or manually triggered job.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -625,14 +625,14 @@ pub struct JobRunPayload {
     /// UTC completion time, or null while the run is active.
     pub completed_at: Option<DateTime<Utc>>,
     /// Structured result summary, or null before completion or when unavailable.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub summary_json: Option<Json<serde_json::Value>>,
     /// Human-readable result summary, or null when unavailable.
     pub summary_text: Option<String>,
     /// Failure detail, or null when the run has not failed.
     pub error_text: Option<String>,
     /// Structured progress data, or null when the job does not expose it.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub progress_json: Option<Json<serde_json::Value>>,
     /// Library-scan progress, or null for jobs without scan progress.
     pub library_scan_progress: Option<LibraryScanProgressPayload>,

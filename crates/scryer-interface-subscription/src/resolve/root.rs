@@ -1,5 +1,5 @@
 use crate::*;
-use async_graphql::{
+use graphql_turbo::{
     Context, ID,
     futures_util::{
         StreamExt,

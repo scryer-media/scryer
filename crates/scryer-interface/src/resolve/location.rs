@@ -1,7 +1,7 @@
 use crate::context::to_gql_error;
 use crate::mappers::location_destination_into_application;
 use crate::types::{LocationDestinationInput, LocationRootScopeTargetInput};
-use async_graphql::{ID, Result as GqlResult};
+use graphql_turbo::{ID, Result as GqlResult};
 use scryer_application::AppError;
 use scryer_application::location::classify::DestinationRequest;
 

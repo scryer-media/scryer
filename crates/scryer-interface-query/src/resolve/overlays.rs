@@ -1,4 +1,4 @@
-use async_graphql::Lookahead;
+use graphql_turbo::Lookahead;
 use scryer_application::AppError;
 use scryer_application::overlays::EpisodeMasterCountParts;
 

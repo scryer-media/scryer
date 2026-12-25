@@ -1,7 +1,7 @@
 use crate::context::to_gql_error;
 use crate::mutation::lifecycle_rules::*;
 use crate::types::*;
-use async_graphql::Result as GqlResult;
+use graphql_turbo::Result as GqlResult;
 use scryer_application::AppError;
 use scryer_application::lifecycle_rules::{LifecyclePreviewSelection, LifecyclePreviewSource};
 
@@ -116,7 +116,7 @@ pub(crate) fn preview_selection(
 #[cfg(test)]
 mod lifecycle_scope_tests {
     use super::*;
-    use async_graphql::{InputType, value};
+    use graphql_turbo::{InputType, value};
     use std::assert_matches;
 
     #[test]

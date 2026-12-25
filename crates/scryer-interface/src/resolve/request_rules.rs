@@ -1,6 +1,6 @@
 use crate::context::to_gql_error;
 use crate::types::*;
-use async_graphql::{Context, Result as GqlResult};
+use graphql_turbo::{Context, Result as GqlResult};
 use scryer_application::AppError;
 use scryer_application::request_rules::RequestRulePreviewSource;
 

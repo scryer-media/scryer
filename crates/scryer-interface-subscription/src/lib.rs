@@ -1,12 +1,12 @@
 #![cfg_attr(not(feature = "resolvers"), allow(unused))]
 
+use futures_core::stream::BoxStream;
 #[cfg(feature = "resolvers")]
-use async_graphql::futures_util::{
+use graphql_turbo::futures_util::{
     StreamExt,
     stream::{self, unfold},
 };
-use async_graphql::{Context, ID, Subscription};
-use futures_core::stream::BoxStream;
+use graphql_turbo::{Context, ID, Subscription};
 #[cfg(feature = "resolvers")]
 pub(crate) use resolve::*;
 
@@ -1043,7 +1043,7 @@ impl SubscriptionRoot {
     async fn plugin_install_progress(
         &self,
         ctx: &Context<'_>,
-        plugin_id: async_graphql::ID,
+        plugin_id: graphql_turbo::ID,
     ) -> BoxStream<'static, PluginInstallProgressPayload> {
         let plugin_id = String::from(plugin_id);
         let app = match app_from_ctx(ctx) {
@@ -1100,7 +1100,7 @@ impl SubscriptionRoot {
     async fn external_import_monitor_warmup_progress(
         &self,
         ctx: &Context<'_>,
-        session_id: async_graphql::ID,
+        session_id: graphql_turbo::ID,
     ) -> BoxStream<'static, ExternalImportMonitorWarmupProgressPayload> {
         let session_id = String::from(session_id);
         let app = match app_from_ctx(ctx) {
@@ -1224,7 +1224,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_lagged_service_stream_sends_every_service_as_it_is_now() {
-        use async_graphql::futures_util::StreamExt;
+        use graphql_turbo::futures_util::StreamExt;
         use scryer_application::{ServiceKey, ServiceTracker};
 
         let tracker = ServiceTracker::new();

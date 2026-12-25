@@ -1,5 +1,5 @@
 use crate::indexer_clients::*;
-use async_graphql::{Context, Result as GqlResult};
+use graphql_turbo::{Context, Result as GqlResult};
 use scryer_application::indexer_clients::{
     IndexerClientConfiguration, IndexerClientGrant, IndexerClientProtocol, IndexerClientRecord,
     IndexerClientUseOutcome,

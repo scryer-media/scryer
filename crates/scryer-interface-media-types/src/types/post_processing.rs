@@ -1,6 +1,6 @@
 use super::{ExecutionModeValue, MediaFacetValue};
-use async_graphql::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 
 // ── Post-Processing Scripts ────────────────────────────────────────────────
 

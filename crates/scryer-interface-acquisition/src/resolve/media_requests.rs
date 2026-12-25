@@ -1,4 +1,4 @@
-use async_graphql::Result as GqlResult;
+use graphql_turbo::Result as GqlResult;
 use scryer_interface_core::to_gql_error;
 
 /// Resolve an approver's lease override into the application layer's

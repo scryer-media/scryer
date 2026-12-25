@@ -1,5 +1,5 @@
 use crate::wanted::*;
-use async_graphql::{ID, Result as GqlResult};
+use graphql_turbo::{ID, Result as GqlResult};
 use scryer_application::{AppUseCase, WantedSearchOutcome};
 use scryer_domain::User;
 use scryer_interface_core::to_gql_error;

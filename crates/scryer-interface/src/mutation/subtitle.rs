@@ -1,5 +1,5 @@
 use crate::resolve::*;
-use async_graphql::{Context, Enum, ID, InputObject, Object, SimpleObject};
+use graphql_turbo::{Context, Enum, ID, InputObject, Object, SimpleObject};
 
 #[derive(InputObject)]
 /// Identifies an external subtitle deletion and its optional destructive-action confirmation.
@@ -25,7 +25,7 @@ pub struct BlocklistExternalSubtitleInput {
     pub typed_confirmation: Option<String>,
 }
 
-type GqlResult<T> = async_graphql::Result<T>;
+type GqlResult<T> = graphql_turbo::Result<T>;
 
 #[derive(Default)]
 pub struct SubtitleMutations;
@@ -350,7 +350,7 @@ impl SubtitleMutations {
         #[graphql(desc = "Media file, language and flags of the subtitle.")]
         input: crate::types::UploadSubtitleInput,
         #[graphql(desc = "The subtitle file, through GraphQL multipart upload.")]
-        file: async_graphql::Upload,
+        file: graphql_turbo::Upload,
     ) -> GqlResult<crate::types::UploadSubtitlePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;

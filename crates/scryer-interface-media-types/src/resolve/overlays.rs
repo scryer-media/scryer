@@ -1,6 +1,6 @@
 use crate::types::overlays::*;
 use crate::types::{Long, MediaServerProviderValue};
-use async_graphql::ID;
+use graphql_turbo::ID;
 use scryer_application::AppError;
 use scryer_application::overlays::reasons;
 use scryer_application::overlays::{

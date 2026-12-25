@@ -1,5 +1,5 @@
 use crate::resolve::*;
-use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult};
+use graphql_turbo::{Context, Enum, ID, InputObject, Object, Result as GqlResult};
 
 use scryer_interface_media::types::*;
 

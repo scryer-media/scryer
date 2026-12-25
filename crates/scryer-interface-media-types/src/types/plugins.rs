@@ -1,6 +1,6 @@
 use super::{CatalogRefreshStateValue, Long, MediaFacetValue};
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 // ── Plugins ────────────────────────────────────────────────────────────────
 
@@ -357,7 +357,7 @@ pub struct ManualPluginUploadInput {
 /// Identifier returned after uninstalling a plugin.
 pub struct UninstallPluginPayload {
     /// Uninstalled plugin ID.
-    pub plugin_id: async_graphql::ID,
+    pub plugin_id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]

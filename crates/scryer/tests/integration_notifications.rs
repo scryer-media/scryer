@@ -4,13 +4,13 @@
 
 mod common;
 
-use async_graphql::Request;
 use async_trait::async_trait;
 use chrono::Utc;
 use common::{
     TestContext, WAIT_UNTIL_TIMEOUT, disabled_auth_runtime_handle,
     initialize_wasm_runtime_for_tests, wait_until,
 };
+use graphql_turbo::Request;
 use scryer_application::DomainEventRepository as _;
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{

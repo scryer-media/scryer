@@ -4,8 +4,8 @@ use super::{
     PluginConfigFieldTypeValue, PluginConfigValueSourceValue, QueueDownloadPurposeValue,
     QueueDownloadScopeInput, ReleaseDecidingStepValue, WantedKindValue, WantedStatusValue,
 };
-use async_graphql::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 
 #[derive(SimpleObject, Clone)]
 /// One blocked release for a title.
@@ -103,7 +103,7 @@ pub struct IndexerSearchResultPayload {
 }
 
 /// Acquisition scope targeted by a queued download.
-#[derive(async_graphql::Union, Clone)]
+#[derive(graphql_turbo::Union, Clone)]
 pub enum QueueDownloadScopePayload {
     /// A single episode target.
     Episode(EpisodeScopePayload),
@@ -369,7 +369,7 @@ pub struct ProviderConfigValuePayload {
 }
 
 /// Typed provider configuration value; secret variants expose presence but not plaintext.
-#[derive(async_graphql::Union, Clone)]
+#[derive(graphql_turbo::Union, Clone)]
 pub enum ProviderConfigFieldValue {
     /// Stored string value.
     String(StringConfigValuePayload),
@@ -1396,7 +1396,7 @@ pub struct DeleteProxyConfigPayload {
 /// Identity returned after deleting an indexer configuration.
 pub struct DeleteIndexerConfigPayload {
     /// Deleted indexer configuration identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]
@@ -1436,7 +1436,7 @@ pub struct UpdateDownloadClientConfigInput {
 /// Result of deleting a download-client configuration.
 pub struct DeleteDownloadClientConfigPayload {
     /// Deleted download-client identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Number of indexer mappings cleared as a consequence.
     pub cleared_indexer_mapping_count: i32,
 }
@@ -1507,7 +1507,7 @@ pub struct UpdateSubtitleProviderConfigInput {
 /// Identity returned after deleting a subtitle provider.
 pub struct DeleteSubtitleProviderConfigPayload {
     /// Deleted subtitle-provider identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]
@@ -2000,14 +2000,14 @@ pub struct CutoffUnmetTitlesPagePayload {
 /// Identifier returned after pausing a wanted state row or convergence scope.
 pub struct PauseWantedItemPayload {
     /// State-row ID or convergence scope key that was paused.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(SimpleObject, Clone)]
 /// Identifier returned after resuming a wanted state row or convergence scope.
 pub struct ResumeWantedItemPayload {
     /// State-row ID or convergence scope key that was resumed.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -2270,7 +2270,7 @@ pub struct RssSyncReportPayload {
 /// Result of requesting an immediate grab for a pending release.
 pub struct ForceGrabPendingReleasePayload {
     /// Pending release ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Whether the release was accepted for grabbing.
     pub grabbed: bool,
 }
@@ -2317,5 +2317,5 @@ pub struct GrabJobResultPayload {
 /// Identifier of a dismissed pending release.
 pub struct DismissPendingReleasePayload {
     /// Pending release ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }

@@ -1,5 +1,5 @@
 use crate::transcode_jobs::*;
-use async_graphql::ID;
+use graphql_turbo::ID;
 use scryer_application::transcoding::jobs::{
     RunningTranscodeJob, TranscodeExecutorKind, TranscodeJob, TranscodeJobCounts,
     TranscodeJobStage, TranscodeJobState, TranscodeWaitingFor, WaitingTranscodeJob,

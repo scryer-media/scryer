@@ -1,5 +1,5 @@
 use crate::resolve::*;
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
 use scryer_interface_media::types::{
     ApproveMediaRequestInput, ApproveMediaRequestPayload, MediaRequestActionPayload,
@@ -169,9 +169,9 @@ impl MediaRequestMutations {
                         .requested_monitor_selection
                         .map(monitor_selection_from_input),
                     requested_lease_days: match input.requested_lease_days {
-                        async_graphql::MaybeUndefined::Undefined => None,
-                        async_graphql::MaybeUndefined::Null => Some(None),
-                        async_graphql::MaybeUndefined::Value(days) => Some(Some(i64::from(days))),
+                        graphql_turbo::MaybeUndefined::Undefined => None,
+                        graphql_turbo::MaybeUndefined::Null => Some(None),
+                        graphql_turbo::MaybeUndefined::Value(days) => Some(Some(i64::from(days))),
                     },
                     requested_required_audio_languages: maybe_undefined_override(
                         input.requested_required_audio_languages,
@@ -219,10 +219,10 @@ impl MediaRequestMutations {
 }
 
 /// Omitted keeps what is there, null clears it, a value replaces it.
-fn maybe_undefined_override<T>(value: async_graphql::MaybeUndefined<T>) -> Option<Option<T>> {
+fn maybe_undefined_override<T>(value: graphql_turbo::MaybeUndefined<T>) -> Option<Option<T>> {
     match value {
-        async_graphql::MaybeUndefined::Undefined => None,
-        async_graphql::MaybeUndefined::Null => Some(None),
-        async_graphql::MaybeUndefined::Value(value) => Some(Some(value)),
+        graphql_turbo::MaybeUndefined::Undefined => None,
+        graphql_turbo::MaybeUndefined::Null => Some(None),
+        graphql_turbo::MaybeUndefined::Value(value) => Some(Some(value)),
     }
 }

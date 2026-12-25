@@ -1,6 +1,6 @@
 use crate::resolve::*;
 use crate::types::*;
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
 /// Whether the selection asks for the declared actions of a detail's rule
 /// set. The scan parses the source, so it runs only then.
@@ -68,9 +68,9 @@ impl RequestRuleMutations {
         let rule_set_id = String::from(input.rule_set_id);
         // Omitted keeps the stored builder document, null clears it.
         let builder_model = match input.builder_model {
-            async_graphql::MaybeUndefined::Undefined => None,
-            async_graphql::MaybeUndefined::Null => Some(None),
-            async_graphql::MaybeUndefined::Value(model) => Some(Some(model.0)),
+            graphql_turbo::MaybeUndefined::Undefined => None,
+            graphql_turbo::MaybeUndefined::Null => Some(None),
+            graphql_turbo::MaybeUndefined::Value(model) => Some(Some(model.0)),
         };
         let detail = app
             .update_request_rule_source(&actor, &rule_set_id, &input.rego_source, builder_model)

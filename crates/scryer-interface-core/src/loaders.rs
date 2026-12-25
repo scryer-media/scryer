@@ -19,8 +19,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use async_graphql::dataloader::{DataLoader, Loader, in_order};
-use async_graphql::runtime::{TokioSpawner, TokioTimer};
+use graphql_turbo::dataloader::{DataLoader, Loader, in_order};
+use graphql_turbo::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
@@ -32,7 +32,7 @@ use scryer_domain::{Collection, Episode, Library, SeriesMovieLink, Title, User};
 
 use crate::to_gql_error;
 
-type GqlError = async_graphql::Error;
+type GqlError = graphql_turbo::Error;
 
 /// Shared per-request context captured by every loader.
 struct LoaderCtx {
@@ -878,7 +878,7 @@ impl RequestLoaders {
 /// `None` on the WebSocket/subscription path (and any other path that does
 /// not inject loaders) — callers must fall back to direct application calls.
 pub fn loaders_from_ctx<'a>(
-    ctx: &'a async_graphql::Context<'_>,
+    ctx: &'a graphql_turbo::Context<'_>,
 ) -> Option<&'a Arc<RequestLoaders>> {
     ctx.data_opt::<Arc<RequestLoaders>>()
 }

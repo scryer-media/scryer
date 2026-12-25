@@ -2,8 +2,8 @@ use super::{
     ActorKindValue, Long, MediaFacetValue, QualityProfileAssignmentPayload,
     ReleaseDecidingStepValue, TitleCatalogDateOperatorValue,
 };
-use async_graphql::{ComplexObject, Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{ComplexObject, Enum, ID, InputObject, Json, SimpleObject};
 
 // ── Subtitle downloads ──────────────────────────────────────────────────────
 
@@ -205,7 +205,7 @@ pub struct AppliedSubtitlePayload {
     pub synced: bool,
 }
 
-#[derive(async_graphql::SimpleObject)]
+#[derive(graphql_turbo::SimpleObject)]
 /// Subtitle file downloaded for a media file.
 pub struct ExternalSubtitlePayload {
     /// Subtitle record ID.
@@ -250,7 +250,7 @@ pub struct ExternalSubtitlePayload {
     pub downloaded_at: DateTime<Utc>,
 }
 
-#[derive(async_graphql::SimpleObject)]
+#[derive(graphql_turbo::SimpleObject)]
 /// Subtitle provider record blocked for a media file.
 pub struct ExternalSubtitleBlocklistEntryPayload {
     /// Blocklist entry ID.
@@ -409,7 +409,7 @@ pub struct TitleHistoryEventPayload {
     #[graphql(skip)]
     pub profile_slot: scryer_domain::ProfileSlot,
     /// Additional event data as JSON, or null when absent.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub data_json: Option<Json<serde_json::Value>>,
     /// Time the event occurred in UTC.
     pub occurred_at: DateTime<Utc>,

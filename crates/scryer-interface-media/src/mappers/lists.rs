@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use async_graphql::MaybeUndefined;
+use graphql_turbo::MaybeUndefined;
 use scryer_application::AppError;
 use scryer_application::lists::catalog::{
     ListProviderGroup, ListProviderManifest, ListProviderNote, ListProviderTile, ListSourceParam,
@@ -659,7 +659,7 @@ mod episode_policy_tests {
     fn a_route_with_an_unknown_audio_language_names_the_rejected_code() {
         let error = route_from_input(ListRouteInput {
             kind: MediaFacetValue::Movie,
-            library_id: async_graphql::ID::from("library-movie"),
+            library_id: graphql_turbo::ID::from("library-movie"),
             quality_profile_id: None,
             root_folder_id: None,
             monitor_type: String::new(),

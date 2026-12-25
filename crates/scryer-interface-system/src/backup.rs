@@ -2,8 +2,8 @@ use crate::resolve::*;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use async_graphql::{Context, ID, Object, Result as GqlResult, SimpleObject, Upload};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult, SimpleObject, Upload};
 
 use scryer_interface_media::types::{
     BackupInfoPayload, BackupRowCountPayload, CreateBackupInput, DeleteBackupInput,

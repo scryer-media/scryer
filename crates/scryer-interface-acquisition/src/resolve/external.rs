@@ -5,7 +5,7 @@ use scryer_application::{
 };
 
 impl SubmitExternalReleaseInput {
-    pub fn into_application(self) -> async_graphql::Result<ExternalReleaseInput> {
+    pub fn into_application(self) -> graphql_turbo::Result<ExternalReleaseInput> {
         Ok(ExternalReleaseInput {
             name: self.name,
             download_url: self.download_url,

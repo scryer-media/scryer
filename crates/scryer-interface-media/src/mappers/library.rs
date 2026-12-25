@@ -646,7 +646,7 @@ pub fn from_ignore_pending_import_result(
     result: IgnorePendingImportResult,
 ) -> IgnorePendingImportPayload {
     IgnorePendingImportPayload {
-        id: async_graphql::ID::from(result.id),
+        id: graphql_turbo::ID::from(result.id),
         status: PendingImportStatusValue::from_application(result.status),
     }
 }
@@ -655,7 +655,7 @@ pub fn from_cancel_library_scan_result(
     result: scryer_application::CancelLibraryScanResult,
 ) -> CancelLibraryScanPayload {
     CancelLibraryScanPayload {
-        session_id: async_graphql::ID::from(result.session_id),
+        session_id: graphql_turbo::ID::from(result.session_id),
         accepted: result.accepted,
     }
 }
@@ -1320,7 +1320,7 @@ fn release_listing_payload(raw: &str) -> Option<crate::types::ReleaseListingPayl
         thumbs_down: view.thumbs_down,
         is_password_protected: view.is_password_protected,
         indexer_languages: view.indexer_languages,
-        extra: async_graphql::Json(serde_json::Value::Object(view.extra.into_iter().collect())),
+        extra: graphql_turbo::Json(serde_json::Value::Object(view.extra.into_iter().collect())),
         captured_at: view.captured_at,
     })
 }

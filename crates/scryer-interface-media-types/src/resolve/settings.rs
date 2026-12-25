@@ -1,5 +1,5 @@
 use crate::types::settings::*;
-use async_graphql::ID;
+use graphql_turbo::ID;
 
 impl From<scryer_application::subtitles::wanted::SubtitleHearingImpaired>
     for SubtitleHearingImpairedModeValue

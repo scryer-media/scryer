@@ -1,4 +1,4 @@
-use async_graphql::{Enum, InputObject, SimpleObject};
+use graphql_turbo::{Enum, InputObject, SimpleObject};
 use scryer_interface_media::types::Long;
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -57,9 +57,9 @@ pub struct ExternalReleasePayload {
     /// Decision explanations, including delay or rejection reasons.
     pub reasons: Vec<String>,
     /// Matched authorized catalog title, when one was resolved.
-    pub title_id: Option<async_graphql::ID>,
+    pub title_id: Option<graphql_turbo::ID>,
     /// New or existing canonical download identity, when applicable.
-    pub download_id: Option<async_graphql::ID>,
+    pub download_id: Option<graphql_turbo::ID>,
     /// Durable pending-release identity when acquisition is delayed.
-    pub pending_id: Option<async_graphql::ID>,
+    pub pending_id: Option<graphql_turbo::ID>,
 }

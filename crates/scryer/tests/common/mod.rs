@@ -7,7 +7,6 @@ use std::{
     sync::{Arc, Once},
 };
 
-use async_graphql_axum::GraphQLRequest;
 use async_trait::async_trait;
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -15,6 +14,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, Request as HttpRequest, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use graphql_turbo_axum::GraphQLRequest;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tower::ServiceExt as _;
@@ -2220,7 +2220,7 @@ async fn test_graphql_handler(
     {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
-    let mut response = async_graphql_axum::GraphQLResponse::from(graphql_response).into_response();
+    let mut response = graphql_turbo_axum::GraphQLResponse::from(graphql_response).into_response();
     *response.status_mut() = response_status;
     response
 }
@@ -2236,7 +2236,7 @@ fn authorization_token_from_headers(headers: &HeaderMap) -> Option<&str> {
     Some(token)
 }
 
-fn graphql_response_status(request: &mut async_graphql::Request) -> StatusCode {
+fn graphql_response_status(request: &mut graphql_turbo::Request) -> StatusCode {
     let _ = request;
     StatusCode::OK
 }

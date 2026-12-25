@@ -20,8 +20,8 @@ mod transcode_worker_capabilities;
 mod transcode_worker_schedules;
 mod transcode_workers;
 
-use async_graphql::{Context, ID, Object, Result as GqlResult};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 pub use resolve::*;
 
 use scryer_interface_media::types::*;

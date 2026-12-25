@@ -4,8 +4,8 @@ use super::{
     Date, ExternalIdInput, ExternalIdPayload, MediaFacetValue, PluginConfigFieldOptionPayload,
     PluginConfigFieldTypeValue,
 };
-use async_graphql::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 
 /// Which side of the privacy boundary a list sits on.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

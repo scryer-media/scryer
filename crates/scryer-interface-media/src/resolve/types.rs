@@ -1,6 +1,6 @@
 use crate::types::*;
-use async_graphql::ID;
 use chrono::{DateTime, Utc};
+use graphql_turbo::ID;
 use scryer_interface_media_types::*;
 
 impl From<scryer_application::FileScoreEvaluationView> for FileScoreEvaluationPayload {
@@ -56,12 +56,12 @@ impl From<scryer_domain::MediaIssueExecutionStatus> for MediaIssueExecutionStatu
 }
 
 impl MediaIssuePayload {
-    pub fn from_domain(issue: scryer_domain::MediaIssue) -> async_graphql::Result<Self> {
+    pub fn from_domain(issue: scryer_domain::MediaIssue) -> graphql_turbo::Result<Self> {
         let parse_timestamp = |value: &str, field: &str| {
             DateTime::parse_from_rfc3339(value)
                 .map(|value| value.with_timezone(&Utc))
                 .map_err(|error| {
-                    async_graphql::Error::new(format!("invalid {field} timestamp: {error}"))
+                    graphql_turbo::Error::new(format!("invalid {field} timestamp: {error}"))
                 })
         };
         Ok(Self {

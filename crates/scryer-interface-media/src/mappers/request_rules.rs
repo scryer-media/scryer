@@ -272,7 +272,7 @@ pub fn from_request_rule_set_detail(
     RequestRuleSetDetail {
         rule_set: from_request_rule_set(&detail.rule_set, decision_count, declared_actions),
         revision: from_request_rule_revision(detail.revision),
-        builder_model: detail.builder_model.map(async_graphql::Json),
+        builder_model: detail.builder_model.map(graphql_turbo::Json),
     }
 }
 
@@ -579,7 +579,7 @@ pub fn from_request_rule_preview_result(
         },
         metadata_partial: result.metadata_partial,
         undefined_tags: result.undefined_tags,
-        input_document: async_graphql::Json(
+        input_document: graphql_turbo::Json(
             scryer_codec::json::from_str(&result.input_json).unwrap_or(serde_json::Value::Null),
         ),
         report_vote: result.report_vote.map(|vote| match vote {
@@ -856,7 +856,7 @@ pub use crate::types::RequestRuleInputReference;
 /// The request family's Rules Context Reference, served from the crate's own
 /// copy of the contract.
 pub fn request_rule_input_reference() -> RequestRuleInputReference {
-    async_graphql::Json(
+    graphql_turbo::Json(
         scryer_codec::json::from_str(scryer_rules::validation::request_input_contract_json())
             .unwrap_or(serde_json::Value::Null),
     )
@@ -955,9 +955,9 @@ mod tests {
     /// may read either one.
     #[test]
     fn typed_request_codes_are_the_stored_codes_in_capitals() {
-        fn name<T: async_graphql::resolver_utils::EnumType>(value: T) -> String {
-            match async_graphql::resolver_utils::enum_value(value) {
-                async_graphql::Value::Enum(name) => name.to_string(),
+        fn name<T: graphql_turbo::resolver_utils::EnumType>(value: T) -> String {
+            match graphql_turbo::resolver_utils::enum_value(value) {
+                graphql_turbo::Value::Enum(name) => name.to_string(),
                 other => panic!("not an enum: {other}"),
             }
         }
@@ -1025,7 +1025,7 @@ mod tests {
     /// can key its builder descriptors and its translations on either.
     #[test]
     fn every_head_is_named_as_the_head_table_names_it() {
-        use async_graphql::resolver_utils::EnumType;
+        use graphql_turbo::resolver_utils::EnumType;
         for head in RequestActionHead::ALL {
             let value = request_action_head_value(head);
             assert_eq!(EnumType::name(value), head.spec().id, "{head:?}");

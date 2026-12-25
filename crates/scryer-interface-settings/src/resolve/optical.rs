@@ -1,6 +1,6 @@
 use crate::optical::*;
 use crate::optical_imports::{OpticalCopyModeValue, OpticalImportPayload, OpticalReaderKindValue};
-use async_graphql::{Context, ID, Result as GqlResult};
+use graphql_turbo::{Context, ID, Result as GqlResult};
 use scryer_application::AppUseCase;
 use scryer_application::optical::{
     OpticalAnswersInput, OpticalImportProgress, OpticalImportViewer, OpticalKeyFileView,

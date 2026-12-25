@@ -8,8 +8,8 @@
 //! moves nothing states a verification depth that applies to no files.
 
 use super::{Long, MediaFacetValue, VerificationDepthValue};
-use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, SimpleObject};
 
 /// Why one title in a location transfer did not simply finish: the sentence,
 /// and beside it the stable reason code and facts of the error that failed it.
@@ -23,7 +23,7 @@ pub struct LocationTransferTitleOutcomePayload {
     /// Facts that error carried, as one object keyed by fact name whose values
     /// are a string or a list of strings, in the shape a GraphQL error
     /// extension gives them. Null when the error carried none.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub refusal_facts: Option<Json<serde_json::Value>>,
 }
 

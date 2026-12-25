@@ -1,4 +1,4 @@
-// async-graphql schema expansion exceeded the default macro recursion depth.
+// graphql-turbo schema expansion exceeded the default macro recursion depth.
 #![recursion_limit = "256"]
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
@@ -2943,7 +2943,7 @@ async fn bootstrap_application(
         .route(
             "/graphql",
             post(graphql_handler).with_state(auth_state.clone()).layer(
-                async_graphql_axum::GraphQLOptions(middleware::graphql_request_options()),
+                graphql_turbo_axum::GraphQLOptions(middleware::graphql_request_options()),
             ),
         )
         .route(

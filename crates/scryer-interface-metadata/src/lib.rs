@@ -3,7 +3,7 @@
 pub(crate) use resolve::*;
 use std::collections::HashMap;
 
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
 use scryer_interface_media::types::*;
 

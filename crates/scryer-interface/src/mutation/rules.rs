@@ -1,6 +1,6 @@
 use crate::resolve::*;
 use crate::types::*;
-use async_graphql::{Context, ID, Json, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, Json, Object, Result as GqlResult};
 
 #[derive(Default)]
 pub(crate) struct RulesMutations;

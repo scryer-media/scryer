@@ -1,6 +1,6 @@
 use crate::resolve::*;
-use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 use chrono::Utc;
+use graphql_turbo::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 
 use scryer_interface_media::types::*;
 

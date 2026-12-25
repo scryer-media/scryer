@@ -1,5 +1,5 @@
 use crate::resolve::*;
-use async_graphql::{Context, Object, Result as GqlResult};
+use graphql_turbo::{Context, Object, Result as GqlResult};
 
 use crate::types::DirectoryEntryPayload;
 

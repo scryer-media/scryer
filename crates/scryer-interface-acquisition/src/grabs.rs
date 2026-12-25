@@ -7,7 +7,7 @@
 //! once the job has finished.
 
 use crate::resolve::*;
-use async_graphql::{Context, ID, InputObject, Object, OneofObject, Result as GqlResult};
+use graphql_turbo::{Context, ID, InputObject, Object, OneofObject, Result as GqlResult};
 
 use scryer_interface_media::grab_results::remember_grab_result;
 use scryer_interface_media::types::*;

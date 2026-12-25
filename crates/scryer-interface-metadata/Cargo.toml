@@ -8,8 +8,8 @@ default = ["resolvers"]
 # The bodies of the resolvers and what only they use. A build without it is the
 # one that exports the SDL.
 resolvers = [
-    "async-graphql/serde_json",
-    "async-graphql/resolvers",
+    "graphql-turbo/serde_json",
+    "graphql-turbo/resolvers",
     "dep:scryer-application",
     "dep:scryer-domain",
     "dep:scryer-interface-core",
@@ -17,7 +17,7 @@ resolvers = [
 ]
 
 [dependencies]
-async-graphql = { workspace = true }
+graphql-turbo = { workspace = true }
 scryer-application = { path = "../scryer-application", optional = true }
 scryer-domain = { path = "../scryer-domain", optional = true }
 scryer-interface-core = { path = "../scryer-interface-core", optional = true }

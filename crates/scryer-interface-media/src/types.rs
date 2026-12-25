@@ -1,12 +1,12 @@
 use crate::resolve::*;
-use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, SimpleObject};
 
 pub use crate::conversions::{FromApplication, IntoApplication};
 pub use scryer_interface_media_types::*;
 
 /// Explicit scope for an on-demand score refresh. Exactly one selection kind is required.
-#[derive(async_graphql::OneofObject)]
+#[derive(graphql_turbo::OneofObject)]
 pub enum FileScoreSelectionInput {
     /// Media file IDs to evaluate, limited to 1000 selections.
     FileIds(Vec<ID>),
@@ -1200,7 +1200,7 @@ pub struct ReleaseListingPayload {
     /// Languages the indexer reported for the release.
     pub indexer_languages: Vec<String>,
     /// Indexer-specific scalar attributes, as a JSON object.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub extra: Json<serde_json::Value>,
     /// Time when the listing facts were captured, in UTC.
     pub captured_at: DateTime<Utc>,
@@ -1822,7 +1822,7 @@ pub struct TitleAcquisitionDiagnosticsPayload {
 }
 
 /// Why a stored release decision or a held release ended up as it did.
-#[derive(async_graphql::Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[derive(graphql_turbo::Enum, Copy, Clone, Debug, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum ReleaseDecisionCodeValue {
     /// An automatic search would grab the release.
@@ -1990,7 +1990,7 @@ pub struct PendingReleasePayload {
     /// Score assigned to the pending release.
     pub release_score: i32,
     /// Structured scoring explanation, or null when unavailable.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub scoring_log_json: Option<Json<serde_json::Value>>,
     /// Provider label, or null when unavailable.
     pub indexer_source: Option<String>,
@@ -2143,5 +2143,5 @@ pub struct RecordToastInput {
 ///
 /// Aliased so resolver crates can name the return type without taking a
 /// `serde_json` dependency of their own.
-// async-graphql's JSON scalar is built on serde_json::Value.
-pub type RequestRuleInputReference = async_graphql::Json<serde_json::Value>;
+// graphql-turbo's JSON scalar is built on serde_json::Value.
+pub type RequestRuleInputReference = graphql_turbo::Json<serde_json::Value>;

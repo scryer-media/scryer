@@ -1,5 +1,5 @@
 use crate::transcode_records::*;
-use async_graphql::ID;
+use graphql_turbo::ID;
 use scryer_application::transcoding::content::{ContentClassification, ContentType};
 use scryer_application::transcoding::jobs::plan::{
     PassPreset, PassRate, PlannedBitDepth, PlannedQuality,

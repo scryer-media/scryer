@@ -1,5 +1,5 @@
 use crate::downloads::*;
-use async_graphql::Result as GqlResult;
+use graphql_turbo::Result as GqlResult;
 use scryer_application::{
     AppError, AppUseCase, QueueDownloadOutcome, SubmissionConflictPolicy, SubmissionScopeConflict,
 };

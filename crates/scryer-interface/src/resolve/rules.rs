@@ -1,6 +1,6 @@
 use crate::context::{require_config_app_permission, to_gql_error};
 use crate::types::*;
-use async_graphql::{Context, ID, Json, MaybeUndefined, Result as GqlResult};
+use graphql_turbo::{Context, ID, Json, MaybeUndefined, Result as GqlResult};
 use scryer_domain::{AppPermission, RulePackInstallation, RuleSet, User};
 use std::collections::HashMap;
 
@@ -114,7 +114,7 @@ pub(crate) async fn tracked_rule_pack_payload(
 /// document, null clears it, and a value replaces it.
 
 pub(crate) fn builder_model_change(
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     field: MaybeUndefined<Json<serde_json::Value>>,
 ) -> scryer_application::BuilderModelChange {
     scryer_application::BuilderModelChange::from_input(match field {

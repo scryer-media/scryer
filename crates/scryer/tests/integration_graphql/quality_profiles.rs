@@ -159,8 +159,8 @@ impl ProfilesFixture {
         let response = self
             .schema
             .execute(
-                async_graphql::Request::new(query)
-                    .variables(async_graphql::Variables::from_json(variables))
+                graphql_turbo::Request::new(query)
+                    .variables(graphql_turbo::Variables::from_json(variables))
                     .data(actor.clone())
                     .data(loaders),
             )

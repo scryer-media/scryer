@@ -1,5 +1,5 @@
 pub use crate::resolve::*;
-use async_graphql::{Schema, SchemaBuilder, SchemaError};
+use graphql_turbo::{Schema, SchemaBuilder, SchemaError};
 
 use crate::{mutation::MutationRoot, query::QueryRoot, subscription::SubscriptionRoot};
 

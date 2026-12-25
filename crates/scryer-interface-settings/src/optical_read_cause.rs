@@ -1,5 +1,5 @@
 //! Why a disc read did not end well, as GraphQL shows it.
-use async_graphql::{Enum, SimpleObject};
+use graphql_turbo::{Enum, SimpleObject};
 
 use scryer_interface_media::types::Long;
 

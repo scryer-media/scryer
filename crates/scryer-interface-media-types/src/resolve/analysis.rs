@@ -127,10 +127,10 @@ pub(crate) fn analysis_attempt_projection_keeps_failure_separate_and_exposes_typ
     assert_eq!(payload.report.status, MediaProbeStatusValue::Encrypted);
     assert_eq!(payload.report.warnings[0].code, "encrypted_payload");
     assert_eq!(payload.disc.as_ref().unwrap().titles[0].id, "00077");
-    let schema = async_graphql::Schema::build(
+    let schema = graphql_turbo::Schema::build(
         payload,
-        async_graphql::EmptyMutation,
-        async_graphql::EmptySubscription,
+        graphql_turbo::EmptyMutation,
+        graphql_turbo::EmptySubscription,
     )
     .finish()
     .expect("the schema is valid")
@@ -202,10 +202,10 @@ pub(crate) fn a_probe_warning_names_its_dvd_navigation_cause() {
     for other in ["bluray_still", "dvd_something_later"] {
         assert_eq!(payload(other).dvd_navigation, None, "{other}");
     }
-    let schema = async_graphql::Schema::build(
+    let schema = graphql_turbo::Schema::build(
         payload("dvd_pgc_loop"),
-        async_graphql::EmptyMutation,
-        async_graphql::EmptySubscription,
+        graphql_turbo::EmptyMutation,
+        graphql_turbo::EmptySubscription,
     )
     .finish()
     .expect("the schema is valid")

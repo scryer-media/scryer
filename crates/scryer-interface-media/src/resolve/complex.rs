@@ -1,6 +1,6 @@
 use crate::mappers::ExplanationSelection;
 use crate::types::*;
-use async_graphql::{Context, ID, Result as GqlResult};
+use graphql_turbo::{Context, ID, Result as GqlResult};
 use scryer_interface_core::{
     actor_from_ctx, app_from_ctx, loaders::loaders_from_ctx, to_gql_error,
 };

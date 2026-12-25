@@ -1,6 +1,6 @@
 use crate::context::to_gql_error;
 use crate::mutation::config::*;
-use async_graphql::{MaybeUndefined, Result as GqlResult};
+use graphql_turbo::{MaybeUndefined, Result as GqlResult};
 use scryer_application::AppError;
 
 /// Narrow a GraphQL `Int` onto the `u16` a WireGuard link setting is.

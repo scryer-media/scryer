@@ -1,7 +1,7 @@
 #![recursion_limit = "256"]
 #![cfg_attr(not(feature = "resolvers"), allow(unused))]
 
-use async_graphql::{
+use graphql_turbo::{
     Context, Enum, ID, MaybeUndefined, MergedObject, Object, Result as GqlResult, SimpleObject,
 };
 pub use resolve::*;
@@ -4290,7 +4290,7 @@ impl AcquisitionQueries {
                 .get_rule_set_builder_model(&actor, id.as_ref())
                 .await
                 .map_err(to_gql_error)?
-                .map(async_graphql::Json);
+                .map(graphql_turbo::Json);
         }
         Ok(Some(payload))
     }
@@ -4861,14 +4861,14 @@ impl AcquisitionQueries {
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "Installed plugin ID whose settings are returned.")] plugin_id: ID,
-    ) -> GqlResult<async_graphql::Json<async_graphql::Value>> {
+    ) -> GqlResult<graphql_turbo::Json<graphql_turbo::Value>> {
         let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let settings = app_from_ctx(ctx)?
             .installed_plugin_settings(&actor, plugin_id.as_str())
             .await
             .map_err(to_gql_error)?;
-        async_graphql::Value::from_json(settings)
-            .map(async_graphql::Json)
+        graphql_turbo::Value::from_json(settings)
+            .map(graphql_turbo::Json)
             .map_err(|_| {
                 to_gql_error(scryer_application::AppError::Repository(
                     "unable to serialize plugin settings".into(),
@@ -5432,7 +5432,7 @@ impl UtilityQueries {
 
 /// Whether a delete preview's `linkedFilm` selection needs the other side's
 /// own delete preview: its fingerprint, or what the both-names choice removes.
-fn linked_film_other_previews_selected(linked_film: &async_graphql::Lookahead<'_>) -> bool {
+fn linked_film_other_previews_selected(linked_film: &graphql_turbo::Lookahead<'_>) -> bool {
     linked_film
         .field("others")
         .field("previewFingerprint")

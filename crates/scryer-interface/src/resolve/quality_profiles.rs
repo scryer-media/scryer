@@ -1,6 +1,6 @@
 use crate::context::{actor_from_ctx, app_from_ctx, to_gql_error};
 use crate::types::*;
-use async_graphql::{Context, Result as GqlResult};
+use graphql_turbo::{Context, Result as GqlResult};
 
 pub(crate) async fn library_added_quality_profiles(
     ctx: &Context<'_>,

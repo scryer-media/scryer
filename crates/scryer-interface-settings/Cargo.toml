@@ -10,8 +10,8 @@ default = ["resolvers"]
 resolvers = [
     "chrono/clock",
     "chrono/serde",
-    "async-graphql/serde_json",
-    "async-graphql/resolvers",
+    "graphql-turbo/serde_json",
+    "graphql-turbo/resolvers",
     "dep:scryer-codec",
     "dep:scryer-application",
     "dep:scryer-domain",
@@ -22,7 +22,7 @@ resolvers = [
 
 [dependencies]
 scryer-codec = { path = "../scryer-codec", optional = true }
-async-graphql = { workspace = true }
+graphql-turbo = { workspace = true }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 # Disc inspection reads navigation files with media analysis.
 scryer-application = { path = "../scryer-application", features = ["runtime-media-analysis"], optional = true }

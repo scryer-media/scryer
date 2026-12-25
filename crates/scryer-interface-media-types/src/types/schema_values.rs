@@ -1,5 +1,5 @@
-use async_graphql::{Enum, InputValueError, InputValueResult, Scalar, ScalarType, Value};
 use chrono::NaiveDate;
+use graphql_turbo::{Enum, InputValueError, InputValueResult, Scalar, ScalarType, Value};
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub struct Long(pub i64);
@@ -683,12 +683,12 @@ mod media_file_deletion_exclusion_tests {
     #[test]
     fn every_exclusion_is_sent_under_its_code() {
         for reason in scryer_application::MediaFileDeletionExclusion::ALL {
-            let sent = async_graphql::resolver_utils::enum_value(
+            let sent = graphql_turbo::resolver_utils::enum_value(
                 MediaFileDeletionExclusionValue::from_application(*reason),
             );
             assert_eq!(
                 sent,
-                async_graphql::Value::Enum(async_graphql::Name::new(reason.as_str()))
+                graphql_turbo::Value::Enum(graphql_turbo::Name::new(reason.as_str()))
             );
         }
     }

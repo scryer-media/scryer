@@ -1,5 +1,5 @@
 use crate::*;
-use async_graphql::{ID, Result as GqlResult};
+use graphql_turbo::{ID, Result as GqlResult};
 use scryer_application::{
     AppUseCase, ImageProxyKind, ImageProxyOwnerType, TitleTrailerKind, TitleTrailerSite,
     TitleWatchAccess, facet_definition_by_id,

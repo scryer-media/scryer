@@ -1,5 +1,5 @@
 use crate::grabs::*;
-use async_graphql::Result as GqlResult;
+use graphql_turbo::Result as GqlResult;
 use scryer_application::{AppUseCase, GrabJobOutcome, GrabJobReport};
 use scryer_domain::User;
 use scryer_interface_core::to_gql_error;
@@ -96,7 +96,7 @@ pub(crate) fn grab_job_report(result: &GqlResult<GrabJobResultPayload>) -> GrabJ
                 .extensions()
                 .get("reason")
                 .and_then(|reason| match reason {
-                    async_graphql::Value::String(reason) => Some(reason.clone()),
+                    graphql_turbo::Value::String(reason) => Some(reason.clone()),
                     _ => None,
                 });
             return GrabJobReport {
@@ -162,13 +162,13 @@ pub(crate) fn grab_job_report(result: &GqlResult<GrabJobResultPayload>) -> GrabJ
 
 #[cfg(test)]
 mod tests {
-    use async_graphql::{ErrorExtensions, ID};
+    use graphql_turbo::{ErrorExtensions, ID};
 
     use super::*;
 
     #[test]
     fn a_refusal_reports_its_reason_code_apart_from_its_sentence() {
-        let refusal = async_graphql::Error::new("validation: the source is gone").extend_with(
+        let refusal = graphql_turbo::Error::new("validation: the source is gone").extend_with(
             |_, extensions| {
                 extensions.set("code", "VALIDATION_ERROR");
                 extensions.set("reason", "EXAMPLE_SOURCE_GONE");

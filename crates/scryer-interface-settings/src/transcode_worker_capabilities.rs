@@ -2,7 +2,7 @@
 //! that mirror the worker's report.
 
 use crate::resolve::*;
-use async_graphql::{Enum, SimpleObject};
+use graphql_turbo::{Enum, SimpleObject};
 
 /// What kind of stream a codec handles.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

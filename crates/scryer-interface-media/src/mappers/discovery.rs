@@ -597,8 +597,8 @@ mod section_kind_tests {
         for kind in scryer_application::DiscoverySectionKind::ALL {
             let value = discovery_section_kind(kind.as_str()).expect("a known section type");
             assert_eq!(
-                async_graphql::resolver_utils::enum_value(value),
-                async_graphql::Value::Enum(async_graphql::Name::new(kind.as_str()))
+                graphql_turbo::resolver_utils::enum_value(value),
+                graphql_turbo::Value::Enum(graphql_turbo::Name::new(kind.as_str()))
             );
         }
         assert_eq!(discovery_section_kind("SOMETHING_NEWER"), None);

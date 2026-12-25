@@ -8,8 +8,8 @@ use super::{
     ReleaseNumberingValue, RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue,
     ScoringPersonaValue, StopMonitoringDefaultValue,
 };
-use async_graphql::{Enum, ID, InputObject, MaybeUndefined, OneofObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, MaybeUndefined, OneofObject, SimpleObject};
 
 #[derive(SimpleObject, Clone)]
 /// Root-folder path and default marker.
@@ -1394,7 +1394,7 @@ pub struct DeleteTitleInput {
 /// Identity returned after deleting a title.
 pub struct DeleteTitlePayload {
     /// Deleted title identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]
@@ -1425,7 +1425,7 @@ pub struct DeleteTitlesItemInput {
 /// Identity returned after clearing a title release blocklist entry.
 pub struct ClearTitleReleaseBlocklistEntryPayload {
     /// Cleared release-blocklist entry identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]
@@ -1766,7 +1766,7 @@ pub struct LibrarySettingsInput {
 /// A library delete accepted to run in the background.
 pub struct DeleteLibraryPayload {
     /// Identity of the library being deleted.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Background job that deletes the library and its titles' catalog
     /// records. The library stays listed until the job finishes.
     pub job_run: JobRunPayload,
@@ -1812,7 +1812,7 @@ pub struct ReassignEpisodeFileInput {
 /// Result of a media-file deletion request.
 pub struct DeleteMediaFilePayload {
     /// Deleted media-file identity.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Background job accepted to complete deletion and related cleanup.
     pub job_run: JobRunPayload,
 }

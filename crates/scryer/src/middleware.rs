@@ -1,9 +1,3 @@
-use async_graphql::http::ALL_WEBSOCKET_PROTOCOLS;
-use async_graphql::{
-    Data, ErrorExtensionValues, Executor, Request as GraphQLRequest, Response as GraphQLResponse,
-    ServerError,
-};
-use async_graphql_axum::{GraphQLProtocol, GraphQLWebSocket};
 use aws_lc_rs::hmac;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use axum::Json;
@@ -16,6 +10,12 @@ use futures_util::{
     Stream, StreamExt,
     stream::{self, BoxStream},
 };
+use graphql_turbo::http::ALL_WEBSOCKET_PROTOCOLS;
+use graphql_turbo::{
+    Data, ErrorExtensionValues, Executor, Request as GraphQLRequest, Response as GraphQLResponse,
+    ServerError,
+};
+use graphql_turbo_axum::{GraphQLProtocol, GraphQLWebSocket};
 use scryer_application::{
     AppError, AppResult, AppUseCase, AuthenticatedTokenClaims, CallerCredential,
     CallerRequestFacts, IdentifiedCaller, JwtSessionScope, is_api_key_credential,
@@ -62,11 +62,11 @@ pub(crate) const GRAPHQL_MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
 /// multipart one, are bounded like a WebSocket message. An uploaded file goes
 /// to a temporary file and has no bound here: a restore bundle is as large as
 /// the instance it was made from, and each upload operation states its own.
-pub(crate) fn graphql_request_options() -> async_graphql::http::RequestOptions {
-    async_graphql::http::RequestOptions::default()
+pub(crate) fn graphql_request_options() -> graphql_turbo::http::RequestOptions {
+    graphql_turbo::http::RequestOptions::default()
         .max_json_size(GRAPHQL_MAX_MESSAGE_BYTES)
         .multipart(
-            async_graphql::http::MultipartOptions::default()
+            graphql_turbo::http::MultipartOptions::default()
                 .max_file_size(None)
                 .max_upload_size(None),
         )
@@ -1431,7 +1431,7 @@ pub(crate) async fn graphql_ws_handler(
             let sign_in_failed_for_init = sign_in_failed.clone();
             let connection = GraphQLWebSocket::new(stream, executor, protocol)
                 .with_data(initial_data)
-                .on_connection_init(move |value: async_graphql::Value| {
+                .on_connection_init(move |value: graphql_turbo::Value| {
                     let connection_span = connection_span_for_init.clone();
                     let connection_context = connection_context_for_init.clone();
                     let oauth_session = oauth_session_for_init.clone();
@@ -1834,7 +1834,7 @@ fn oauth_access_revoked_response() -> GraphQLResponse {
 }
 
 fn oauth_access_revoked_graphql_response() -> Response {
-    let batch = async_graphql::BatchResponse::Single(oauth_access_revoked_response());
+    let batch = graphql_turbo::BatchResponse::Single(oauth_access_revoked_response());
     let body = scryer_codec::json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
     Response::builder()
         .status(StatusCode::UNAUTHORIZED)
@@ -1848,7 +1848,7 @@ fn api_key_unauthorized_graphql_response() -> Response {
     extensions.set("code", AUTHENTICATION_REQUIRED_CODE);
     let mut error = ServerError::new("API key is invalid or no longer authorized", None);
     *error.extensions_mut() = extensions;
-    let batch = async_graphql::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]));
+    let batch = graphql_turbo::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]));
     let body = scryer_codec::json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
     Response::builder()
         .status(StatusCode::UNAUTHORIZED)
@@ -1880,7 +1880,7 @@ fn authentication_mutation_single_field_response() -> GraphQLResponse {
 
 fn authentication_mutation_single_field_http_response() -> Response {
     let batch =
-        async_graphql::BatchResponse::Single(authentication_mutation_single_field_response());
+        graphql_turbo::BatchResponse::Single(authentication_mutation_single_field_response());
     let body = scryer_codec::json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
     Response::builder()
         .status(StatusCode::OK)
@@ -1951,8 +1951,8 @@ impl RestoreRequestShape {
 /// parse, names no single operation, or exceeds the analysis bounds); the
 /// schema refuses such requests itself when they reach normal execution.
 fn restore_control_request(request: &GraphQLRequest) -> Option<RestoreRequestShape> {
-    use async_graphql::parser::types::{OperationType, Selection, SelectionSet};
-    let document = async_graphql::parser::parse_query(&request.query).ok()?;
+    use graphql_turbo::parser::types::{OperationType, Selection, SelectionSet};
+    let document = graphql_turbo::parser::parse_query(&request.query).ok()?;
     let selected = match request.operation_name.as_deref() {
         Some(name) => document
             .operations
@@ -1976,7 +1976,7 @@ fn restore_control_request(request: &GraphQLRequest) -> Option<RestoreRequestSha
     }
     fn allowed(
         set: &SelectionSet,
-        document: &async_graphql::parser::types::ExecutableDocument,
+        document: &graphql_turbo::parser::types::ExecutableDocument,
         depth: usize,
         remaining: &mut usize,
     ) -> Option<RestoreRequestShape> {
@@ -2171,7 +2171,7 @@ pub(crate) async fn graphql_handler(
     uri: Uri,
     ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
     setup_admission: Option<axum::Extension<crate::initial_auth::SetupAdmission>>,
-    body: async_graphql_axum::GraphQLBatchRequest,
+    body: graphql_turbo_axum::GraphQLBatchRequest,
 ) -> Response {
     let batch = body.into_inner();
     // The general cap runs before per-operation analysis so an oversized
@@ -2199,10 +2199,10 @@ pub(crate) async fn graphql_handler(
         client_ip: rate_limit_provenance.client_ip,
     };
     let batch = match batch {
-        async_graphql::BatchRequest::Single(request) => {
-            async_graphql::BatchRequest::Single(request.data(initial_authentication_request))
+        graphql_turbo::BatchRequest::Single(request) => {
+            graphql_turbo::BatchRequest::Single(request.data(initial_authentication_request))
         }
-        async_graphql::BatchRequest::Batch(requests) => async_graphql::BatchRequest::Batch(
+        graphql_turbo::BatchRequest::Batch(requests) => graphql_turbo::BatchRequest::Batch(
             requests
                 .into_iter()
                 .map(|request| request.data(initial_authentication_request))
@@ -2374,10 +2374,10 @@ pub(crate) async fn graphql_handler(
     };
     let caller = actor.as_ref().zip(loaders.as_ref());
     let batch = match batch {
-        async_graphql::BatchRequest::Single(req) => async_graphql::BatchRequest::Single(
+        graphql_turbo::BatchRequest::Single(req) => graphql_turbo::BatchRequest::Single(
             attach_graphql_request_data(req, caller, &facts, &state.list_account_origin_policy),
         ),
-        async_graphql::BatchRequest::Batch(reqs) => async_graphql::BatchRequest::Batch(
+        graphql_turbo::BatchRequest::Batch(reqs) => graphql_turbo::BatchRequest::Batch(
             reqs.into_iter()
                 .map(|req| {
                     attach_graphql_request_data(
@@ -2831,7 +2831,7 @@ pub(crate) async fn enforce_authless_access_guard(
     }
 }
 
-fn graphql_response_status(response: &async_graphql::BatchResponse) -> StatusCode {
+fn graphql_response_status(response: &graphql_turbo::BatchResponse) -> StatusCode {
     if graphql_response_has_error_code(response, AUTHENTICATION_REQUIRED_CODE) {
         return StatusCode::UNAUTHORIZED;
     }
@@ -2854,14 +2854,14 @@ fn authless_web_client_forbidden_response(message: &str) -> Response {
 
 /// Transport-level failures have no document position, but keep the same
 /// extension and source information as errors raised during execution.
-fn unpositioned_graphql_error(error: async_graphql::Error) -> ServerError {
+fn unpositioned_graphql_error(error: graphql_turbo::Error) -> ServerError {
     error.into_server_error_without_position()
 }
 
-fn graphql_response_has_error_code(response: &async_graphql::BatchResponse, code: &str) -> bool {
+fn graphql_response_has_error_code(response: &graphql_turbo::BatchResponse, code: &str) -> bool {
     match response {
-        async_graphql::BatchResponse::Single(response) => response_has_error_code(response, code),
-        async_graphql::BatchResponse::Batch(responses) => responses
+        graphql_turbo::BatchResponse::Single(response) => response_has_error_code(response, code),
+        graphql_turbo::BatchResponse::Batch(responses) => responses
             .iter()
             .any(|response| response_has_error_code(response, code)),
     }
@@ -2874,8 +2874,8 @@ fn response_has_error_code(response: &GraphQLResponse, code: &str) -> bool {
         .any(|error| error.sent_code() == Some(code))
 }
 
-fn graphql_execution_timeout_response() -> async_graphql::BatchResponse {
-    async_graphql::BatchResponse::Single(graphql_execution_timeout_single_response())
+fn graphql_execution_timeout_response() -> graphql_turbo::BatchResponse {
+    graphql_turbo::BatchResponse::Single(graphql_execution_timeout_single_response())
 }
 
 fn graphql_execution_timeout_single_response() -> GraphQLResponse {
@@ -2905,7 +2905,7 @@ fn graphql_batch_limit_response(max_operations: usize) -> Response {
     );
     *error.extensions_mut() = extensions;
     let batch_response =
-        async_graphql::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]));
+        graphql_turbo::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]));
     let body = scryer_codec::json::to_vec(&batch_response).unwrap_or_else(|_| b"{}".to_vec());
 
     Response::builder()
@@ -2958,7 +2958,7 @@ impl ResolvedActorSource {
 }
 
 fn graphql_request_log_context(
-    batch: &async_graphql::BatchRequest,
+    batch: &graphql_turbo::BatchRequest,
     actor: Option<&ResolvedActor>,
     client_ip: IpAddr,
 ) -> LogContext {
@@ -3012,7 +3012,7 @@ fn actor_log_context(actor: &ResolvedActor) -> ActorContext {
 }
 
 fn graphql_operation_metadata(
-    batch: &async_graphql::BatchRequest,
+    batch: &graphql_turbo::BatchRequest,
 ) -> (Option<String>, Option<String>) {
     let mut requests = batch.iter();
     let Some(request) = requests.next() else {
@@ -3029,7 +3029,7 @@ fn graphql_request_operation_metadata(
     request: &GraphQLRequest,
 ) -> (Option<String>, Option<String>) {
     let requested_name = request.operation_name.clone();
-    let Ok(document) = async_graphql::parser::parse_query(&request.query) else {
+    let Ok(document) = graphql_turbo::parser::parse_query(&request.query) else {
         return (requested_name, None);
     };
 
@@ -3200,7 +3200,7 @@ struct WsConnectionInitActorRequest<'a> {
 async fn refuse_ws_sign_in(
     error: AppError,
     failed: &tokio_util::sync::CancellationToken,
-) -> async_graphql::Error {
+) -> graphql_turbo::Error {
     match error {
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => to_gql_error(error),
         error => {
@@ -5091,13 +5091,13 @@ mod tests {
         preflight: bool,
         body: String,
     ) -> StatusCode {
-        async fn accept(_request: async_graphql_axum::GraphQLBatchRequest) -> StatusCode {
+        async fn accept(_request: graphql_turbo_axum::GraphQLBatchRequest) -> StatusCode {
             StatusCode::NO_CONTENT
         }
         let router = axum::Router::new().route(
             "/graphql",
             axum::routing::post(accept)
-                .layer(async_graphql_axum::GraphQLOptions(graphql_request_options())),
+                .layer(graphql_turbo_axum::GraphQLOptions(graphql_request_options())),
         );
         let mut request =
             http::Request::post("/graphql").header(header::CONTENT_TYPE, content_type);
@@ -5424,12 +5424,12 @@ mod tests {
         clear_cors_env();
     }
 
-    fn graphql_error_response_with_code(code: &str) -> async_graphql::BatchResponse {
+    fn graphql_error_response_with_code(code: &str) -> graphql_turbo::BatchResponse {
         let mut extensions = ErrorExtensionValues::default();
         extensions.set("code", code);
         let mut error = ServerError::new("graphQL error", None);
         *error.extensions_mut() = extensions;
-        async_graphql::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]))
+        graphql_turbo::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]))
     }
 
     #[test]
@@ -5462,8 +5462,8 @@ mod tests {
         extensions.set("code", MFA_STEP_UP_REQUIRED_CODE);
         let mut error = ServerError::new("MFA step-up required", None);
         *error.extensions_mut() = extensions;
-        let response = async_graphql::BatchResponse::Batch(vec![
-            GraphQLResponse::new(async_graphql::Value::Null),
+        let response = graphql_turbo::BatchResponse::Batch(vec![
+            GraphQLResponse::new(graphql_turbo::Value::Null),
             GraphQLResponse::from_errors(vec![error]),
         ]);
 
@@ -5485,7 +5485,7 @@ mod tests {
         let mut mfa_error = ServerError::new("MFA step-up required", None);
         *mfa_error.extensions_mut() = mfa_extensions;
 
-        let response = async_graphql::BatchResponse::Batch(vec![
+        let response = graphql_turbo::BatchResponse::Batch(vec![
             GraphQLResponse::from_errors(vec![mfa_error]),
             GraphQLResponse::from_errors(vec![auth_error]),
         ]);
@@ -8183,8 +8183,8 @@ mod tests {
 
     #[test]
     fn graphql_log_context_records_safe_operation_metadata_without_query_text() {
-        let batch = async_graphql::BatchRequest::Single(
-            async_graphql::Request::new("mutation Submit($password: String!) { submit }")
+        let batch = graphql_turbo::BatchRequest::Single(
+            graphql_turbo::Request::new("mutation Submit($password: String!) { submit }")
                 .operation_name("Submit"),
         );
 

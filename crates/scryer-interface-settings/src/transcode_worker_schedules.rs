@@ -1,5 +1,5 @@
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 use crate::transcode_profiles::{TranscodeBlockValue, TranscodeWindow};
 

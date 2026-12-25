@@ -26,7 +26,7 @@ use scryer_interface_import::ExternalImportMutations;
 use scryer_interface_security::UserMutations;
 use scryer_interface_system::{BackupMutations, PluginMutations};
 
-use async_graphql::MergedObject;
+use graphql_turbo::MergedObject;
 use scryer_interface_settings::SettingsMutations;
 
 #[derive(MergedObject, Default)]

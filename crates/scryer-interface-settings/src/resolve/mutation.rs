@@ -1,7 +1,7 @@
 use super::*;
 use crate::mutation::*;
-use async_graphql::{Error, Result as GqlResult};
 use chrono::Utc;
+use graphql_turbo::{Error, Result as GqlResult};
 use scryer_application::{
     AppError, MediaServerConnectionDraft, MediaServerConnectionPatch, QualityProfile,
     QualityProfileCriteria,

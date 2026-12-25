@@ -10,11 +10,11 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
 
-use async_graphql::parser::parse_query;
-use async_graphql::parser::types::{
+use graphql_turbo::parser::parse_query;
+use graphql_turbo::parser::types::{
     DocumentOperations, FragmentDefinition, OperationType, Selection, SelectionSet,
 };
-use async_graphql::{Name, Positioned};
+use graphql_turbo::{Name, Positioned};
 
 use super::search::{Place, TermIndex};
 use crate::rate_limit::{GraphqlRateLimitClass, classify_graphql_request};
@@ -304,7 +304,7 @@ fn parse(file: &SkillOperationFile) -> Option<Operation> {
         &mut root_fields,
     )?;
     let class = classify_graphql_request(
-        &async_graphql::Request::new(file.text).operation_name(name.as_str()),
+        &graphql_turbo::Request::new(file.text).operation_name(name.as_str()),
     );
     let variables = definition
         .variable_definitions
@@ -337,7 +337,7 @@ fn parse(file: &SkillOperationFile) -> Option<Operation> {
 /// spreads; `None` for a spread of an unknown fragment or a fragment cycle.
 fn collect_root_fields(
     selection: &SelectionSet,
-    fragments: &async_graphql::hash::IndexMap<Name, Positioned<FragmentDefinition>>,
+    fragments: &graphql_turbo::hash::IndexMap<Name, Positioned<FragmentDefinition>>,
     visiting: &mut Vec<Name>,
     fields: &mut Vec<String>,
 ) -> Option<()> {

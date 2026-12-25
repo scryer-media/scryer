@@ -2,7 +2,7 @@
 //! trading the callback's one-time codes for sessions.
 
 use crate::resolve::*;
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
 use scryer_interface_media::types::*;
 

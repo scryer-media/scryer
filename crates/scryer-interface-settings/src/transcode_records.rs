@@ -1,7 +1,7 @@
 //! The transcode record: what a transcode was made with.
 
 use crate::resolve::*;
-use async_graphql::{Enum, ID, SimpleObject};
+use graphql_turbo::{Enum, ID, SimpleObject};
 
 use scryer_interface_media::types::Long;
 
@@ -264,7 +264,7 @@ pub struct TranscodeRecordInputPayload {
     pub(crate) pass: Option<TranscodePass>,
 }
 
-#[async_graphql::ComplexObject]
+#[graphql_turbo::ComplexObject]
 impl TranscodeRecordInputPayload {
     /// The pass the executor was sent, as JSON; null when it was too large
     /// to keep.

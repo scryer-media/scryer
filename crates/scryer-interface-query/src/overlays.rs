@@ -2,7 +2,7 @@
 //! progress, plus template validation and previews.
 
 use crate::resolve::*;
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
 use scryer_interface_media::types::{
     OverlayDiskEstimatePayload, OverlayEpisodeMastersPayload, OverlayLimitsPayload,
@@ -344,7 +344,7 @@ impl OverlayQueries {
 #[cfg(test)]
 mod episode_master_selection_tests {
     use super::episode_master_parts;
-    use async_graphql::{Context, EmptyMutation, EmptySubscription, Object, Schema, SimpleObject};
+    use graphql_turbo::{Context, EmptyMutation, EmptySubscription, Object, Schema, SimpleObject};
 
     #[derive(SimpleObject)]
     struct Counts {

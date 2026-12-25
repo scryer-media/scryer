@@ -1,5 +1,5 @@
 use crate::mutation::subtitle::*;
-use async_graphql::ID;
+use graphql_turbo::ID;
 use scryer_application::SubtitleSearchStatus as AppSubtitleSearchStatus;
 
 impl From<AppSubtitleSearchStatus> for SubtitleSearchStatus {

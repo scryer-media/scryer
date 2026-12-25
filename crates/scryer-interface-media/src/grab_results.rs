@@ -22,7 +22,7 @@ const REMEMBERED_GRAB_RESULTS_PER_ACTOR: usize = 64;
 /// holds none; it never replaces another user's outcome.
 const REMEMBERED_GRAB_RESULTS: usize = 4096;
 
-type GrabResult = Result<GrabJobResultPayload, async_graphql::Error>;
+type GrabResult = Result<GrabJobResultPayload, graphql_turbo::Error>;
 
 struct RememberedGrab {
     actor_user_id: String,
@@ -117,7 +117,7 @@ pub fn grab_result_for(run_id: &str, actor_user_id: &str) -> Option<GrabResult> 
 
 #[cfg(test)]
 mod tests {
-    use async_graphql::ErrorExtensions;
+    use graphql_turbo::ErrorExtensions;
 
     use super::*;
 
@@ -138,7 +138,7 @@ mod tests {
     #[test]
     fn a_refusal_keeps_its_code_and_reason() {
         let id = run_id("refusal");
-        let refusal = async_graphql::Error::new("validation: refused").extend_with(|_, e| {
+        let refusal = graphql_turbo::Error::new("validation: refused").extend_with(|_, e| {
             e.set("code", "VALIDATION_ERROR");
             e.set("reason", "EXAMPLE_REASON");
         });
@@ -150,7 +150,7 @@ mod tests {
         let extensions = error.extensions();
         assert_eq!(
             extensions.get("reason"),
-            Some(&async_graphql::Value::from("EXAMPLE_REASON"))
+            Some(&graphql_turbo::Value::from("EXAMPLE_REASON"))
         );
     }
 

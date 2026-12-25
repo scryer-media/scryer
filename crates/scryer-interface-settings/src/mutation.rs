@@ -1,8 +1,8 @@
 pub(crate) use crate::resolve::*;
 use std::time::Instant;
 
-use async_graphql::{Context, Error, ID, MaybeUndefined, Object, Result as GqlResult};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Context, Error, ID, MaybeUndefined, Object, Result as GqlResult};
 
 use scryer_interface_media::types::*;
 
@@ -2305,7 +2305,7 @@ mod tests {
     use std::assert_matches;
 
     fn pack_threshold_input(criteria: serde_json::Value) -> QualityProfileInput {
-        use async_graphql::InputType;
+        use graphql_turbo::InputType;
         let mut input = serde_json::json!({
             "id": "pack-policy", "name": "Pack policy",
             "criteria": {
@@ -2322,7 +2322,7 @@ mod tests {
         for (key, value) in criteria.as_object().expect("criteria object") {
             input["criteria"][key] = value.clone();
         }
-        QualityProfileInput::parse(Some(async_graphql::Value::from_json(input).unwrap()))
+        QualityProfileInput::parse(Some(graphql_turbo::Value::from_json(input).unwrap()))
             .unwrap_or_else(|_| panic!("invalid profile input"))
     }
 
@@ -2373,7 +2373,7 @@ mod tests {
         for count in [0, -1] {
             assert_eq!(
                 reason(serde_json::json!({ "minMissingEpisodesForPack": count })),
-                Some(async_graphql::Value::from(
+                Some(graphql_turbo::Value::from(
                     scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_PACK_MIN_MISSING_EPISODES_INVALID
                 )),
                 "count {count}"
@@ -2382,7 +2382,7 @@ mod tests {
         for percent in [-1, 101] {
             assert_eq!(
                 reason(serde_json::json!({ "minMissingPercentForSeriesPack": percent })),
-                Some(async_graphql::Value::from(
+                Some(graphql_turbo::Value::from(
                     scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_SERIES_PACK_MIN_MISSING_PERCENT_INVALID
                 )),
                 "percent {percent}"
@@ -2404,7 +2404,7 @@ mod tests {
 
     #[test]
     fn omitted_revision_policy_preserves_existing_profile() {
-        use async_graphql::InputType;
+        use graphql_turbo::InputType;
 
         let mut input = serde_json::json!({
             "id": "revision-policy", "name": "Revision policy",
@@ -2420,7 +2420,7 @@ mod tests {
             }
         });
         let parse = |value| {
-            QualityProfileInput::parse(Some(async_graphql::Value::from_json(value).unwrap()))
+            QualityProfileInput::parse(Some(graphql_turbo::Value::from_json(value).unwrap()))
                 .unwrap_or_else(|_| panic!("invalid profile input"))
         };
         let mut existing = quality_profile_from_input(parse(input.clone()), None).unwrap();
@@ -2438,7 +2438,7 @@ mod tests {
 
     #[test]
     fn a_sent_decision_order_settles_the_revision_switch_and_an_omitted_one_is_kept() {
-        use async_graphql::InputType;
+        use graphql_turbo::InputType;
         use scryer_application::{DecisionGate, DecisionPipeline};
 
         let mut input = serde_json::json!({
@@ -2455,7 +2455,7 @@ mod tests {
             }
         });
         let parse = |value| {
-            QualityProfileInput::parse(Some(async_graphql::Value::from_json(value).unwrap()))
+            QualityProfileInput::parse(Some(graphql_turbo::Value::from_json(value).unwrap()))
                 .unwrap_or_else(|_| panic!("invalid profile input"))
         };
 
@@ -2517,7 +2517,7 @@ mod tests {
         let reason = error.extensions().get("reason").cloned();
         assert_eq!(
             reason,
-            Some(async_graphql::Value::from(
+            Some(graphql_turbo::Value::from(
                 scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_DECISION_PIPELINE_DUPLICATE_GATE
             ))
         );

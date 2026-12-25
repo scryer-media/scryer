@@ -1,8 +1,8 @@
 //! GraphQL types for poster overlays: per-library enablement, custom SVG
 //! templates, render settings and progress counts.
 
-use async_graphql::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 
 use super::{Long, MediaServerProviderValue};
 

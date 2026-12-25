@@ -1849,7 +1849,7 @@ async fn graphql_instance_features_report_transcoding_turned_off_by_the_environm
     let admin = app.find_or_create_default_user().await.expect("operator");
     let disabled = serde_json::to_value(
         schema
-            .execute(async_graphql::Request::new(query).data(admin))
+            .execute(graphql_turbo::Request::new(query).data(admin))
             .await,
     )
     .expect("response json");

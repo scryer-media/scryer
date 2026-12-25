@@ -190,7 +190,7 @@ fn test_totp_code(secret_base32: &str) -> String {
 /// through the HTTP test server.  This gives full control over what data
 /// (e.g. `User`) is attached to the request.
 async fn schema_exec(ctx: &TestContext, query: &str, user: Option<scryer_domain::User>) -> Value {
-    let mut req = async_graphql::Request::new(query);
+    let mut req = graphql_turbo::Request::new(query);
     if let Some(u) = user {
         req = req.data(u);
     }

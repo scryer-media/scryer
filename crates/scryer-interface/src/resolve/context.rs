@@ -1,6 +1,6 @@
 use crate::context::*;
 use crate::metrics_extension::GraphqlMetricsExtension;
-use async_graphql::SchemaError;
+use graphql_turbo::SchemaError;
 use scryer_application::{AppUseCase, application_upgrade::InstallationAssessment};
 use scryer_interface_core::{ApiContext, AuthRuntimeStateHandle, LogBuffer, RestoreContext};
 

@@ -4,8 +4,8 @@
 
 mod common;
 
-use async_graphql::{Request, Variables};
 use common::TestContext;
+use graphql_turbo::{Request, Variables};
 use scryer_application::{
     TotpCredentialRecord, TotpRepository, UserRepository, testing::AppUseCaseTestExt,
 };
@@ -44,7 +44,7 @@ fn request(
     request
 }
 
-fn error_field(response: &async_graphql::Response, field: &str) -> String {
+fn error_field(response: &graphql_turbo::Response, field: &str) -> String {
     assert_eq!(response.errors.len(), 1, "{response:?}");
     serde_json::to_value(&response.errors[0]).unwrap()["extensions"][field]
         .as_str()
@@ -52,7 +52,7 @@ fn error_field(response: &async_graphql::Response, field: &str) -> String {
         .to_owned()
 }
 
-fn data(response: async_graphql::Response) -> Value {
+fn data(response: graphql_turbo::Response) -> Value {
     assert!(response.errors.is_empty(), "{:?}", response.errors);
     response.data.into_json().unwrap()
 }

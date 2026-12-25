@@ -1,6 +1,6 @@
 use crate::backup::*;
-use async_graphql::{Context, Result as GqlResult};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Context, Result as GqlResult};
 use scryer_application::disk::{
     Access, Disk, EntryKind, IfPresent, Open, OwnerOnly, Parents, PathReading, Remove, Replace,
 };
@@ -353,7 +353,7 @@ pub(crate) async fn prune_stale_restore_uploads(data_dir: &Path) {
 }
 
 pub(crate) async fn write_uploaded_bundle(
-    upload: async_graphql::UploadValue,
+    upload: graphql_turbo::UploadValue,
     bundle_path: PathBuf,
     guard: tokio::sync::OwnedMutexGuard<()>,
 ) -> Result<tokio::sync::OwnedMutexGuard<()>, AppError> {

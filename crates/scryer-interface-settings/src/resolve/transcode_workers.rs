@@ -1,5 +1,5 @@
 use crate::transcode_workers::*;
-use async_graphql::ID;
+use graphql_turbo::ID;
 use scryer_application::transcoding::workers::{
     self as app_workers,
     check_in::{FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerRuntime},

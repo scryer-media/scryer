@@ -10,8 +10,8 @@ default = ["resolvers"]
 resolvers = [
     "chrono/clock",
     "chrono/serde",
-    "async-graphql/serde_json",
-    "async-graphql/resolvers",
+    "graphql-turbo/serde_json",
+    "graphql-turbo/resolvers",
     "dep:scryer-application",
     "dep:scryer-domain",
     "dep:scryer-interface-core",
@@ -32,7 +32,7 @@ scryer-interface-core = { path = "../scryer-interface-core", optional = true }
 scryer-interface-media = { path = "../scryer-interface-media", default-features = false }
 scryer-interface-metadata = { path = "../scryer-interface-metadata", default-features = false }
 scryer-interface-settings = { path = "../scryer-interface-settings", default-features = false }
-async-graphql = { workspace = true }
+graphql-turbo = { workspace = true }
 base64-simd = { workspace = true, optional = true }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 tokio = { workspace = true, optional = true }

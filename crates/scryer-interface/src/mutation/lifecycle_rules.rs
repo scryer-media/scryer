@@ -1,6 +1,6 @@
 use crate::resolve::*;
 use crate::types::*;
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
 /// Grace periods arrive as GraphQL `Int` and are stored as days; a negative
 /// value is rejected by the service, not silently clamped here.
@@ -15,11 +15,11 @@ fn max_titles_per_run(value: i32) -> u32 {
 }
 
 /// Omitted keeps the stored maximum, null clears it, a value replaces it.
-fn max_titles_per_run_change(value: async_graphql::MaybeUndefined<i32>) -> Option<Option<u32>> {
+fn max_titles_per_run_change(value: graphql_turbo::MaybeUndefined<i32>) -> Option<Option<u32>> {
     match value {
-        async_graphql::MaybeUndefined::Undefined => None,
-        async_graphql::MaybeUndefined::Null => Some(None),
-        async_graphql::MaybeUndefined::Value(max) => Some(Some(max_titles_per_run(max))),
+        graphql_turbo::MaybeUndefined::Undefined => None,
+        graphql_turbo::MaybeUndefined::Null => Some(None),
+        graphql_turbo::MaybeUndefined::Value(max) => Some(Some(max_titles_per_run(max))),
     }
 }
 

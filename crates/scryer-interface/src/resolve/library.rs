@@ -1,7 +1,7 @@
 use crate::context::to_gql_error;
 use crate::mutation::library::*;
 use crate::types::*;
-use async_graphql::Result as GqlResult;
+use graphql_turbo::Result as GqlResult;
 use scryer_application::AppError;
 
 pub(crate) fn claim_rename_idempotency_key(

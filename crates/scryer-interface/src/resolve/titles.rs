@@ -3,7 +3,7 @@ use crate::mappers::monitor_selection_from_input;
 use crate::mutation::titles::*;
 use crate::types::*;
 use crate::utils::ResolvedTitleOptionsInput;
-use async_graphql::{ID, MaybeUndefined, Result as GqlResult};
+use graphql_turbo::{ID, MaybeUndefined, Result as GqlResult};
 use scryer_application::{AppError, AppUseCase, TitleOptionsPatch};
 use scryer_domain::{Library, LibraryPermission, LibraryRoot, MediaFacet, Title, User};
 
@@ -27,7 +27,7 @@ pub(crate) fn queued_download_payload(
 pub(crate) fn validation_error(
     reason: &'static str,
     message: impl Into<String>,
-) -> async_graphql::Error {
+) -> graphql_turbo::Error {
     to_gql_error(AppError::validation_refused(reason, message))
 }
 

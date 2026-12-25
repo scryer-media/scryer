@@ -1,6 +1,6 @@
 use crate::resolve::*;
-use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 
 use crate::types::*;
 
@@ -897,9 +897,9 @@ impl ConfigMutations {
             config_json.as_deref(),
             input.indexer_id.as_ref().map(|id| id.as_ref()),
             match &input.proxy_config_id {
-                async_graphql::MaybeUndefined::Undefined => None,
-                async_graphql::MaybeUndefined::Null => Some(None),
-                async_graphql::MaybeUndefined::Value(id) => Some(Some(id.as_ref())),
+                graphql_turbo::MaybeUndefined::Undefined => None,
+                graphql_turbo::MaybeUndefined::Null => Some(None),
+                graphql_turbo::MaybeUndefined::Value(id) => Some(Some(id.as_ref())),
             },
         )
         .await

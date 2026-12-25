@@ -1,6 +1,6 @@
 use super::{Long, MediaFacetValue};
-use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 
 // ── Rule Sets ──────────────────────────────────────────────────────────────
 
@@ -61,7 +61,7 @@ pub struct RuleSetPayload {
     /// The simple builder's document for this rule, or null when the rule was
     /// written by hand. Loaded only by `ruleSet(id)`, which is the editor's
     /// one reader; lists and mutation payloads return null.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub builder_model: Option<Json<serde_json::Value>>,
 }
 
@@ -69,7 +69,7 @@ pub struct RuleSetPayload {
 /// Identifier returned after deleting a rule set.
 pub struct DeleteRuleSetPayload {
     /// Deleted rule-set ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 /// Structured rule diagnostic. Coordinates refer to the compiled Rego source.
@@ -172,14 +172,14 @@ pub struct RuleSetTestListingInput {
     pub details_url: Option<String>,
     /// Indexer-specific attributes as a flat JSON object. Nested values are
     /// dropped and the map is size-bounded, as for a live listing.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub extra: Option<Json<serde_json::Value>>,
 }
 
 #[cfg(test)]
 mod saved_rule_preview_input_tests {
     use super::TestRuleSetInput;
-    use async_graphql::{InputType, value};
+    use graphql_turbo::{InputType, value};
 
     #[test]
     fn saved_rule_preview_input_needs_no_draft_or_copy_flag() {
@@ -345,7 +345,7 @@ pub struct RuleSetTestListingPayload {
     /// The torrent's number on `tracker`, or null when `tracker` is null.
     pub tracker_torrent_id: Option<String>,
     /// Bounded indexer-specific attributes rules read as `input.release.extra`.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub extra: Json<serde_json::Value>,
     /// When the facts were captured: the grab for a stored file, now for a
     /// tested release name. Release age is measured at this instant.
@@ -403,7 +403,7 @@ pub struct CreateRuleSetInput {
     pub enabled: Option<bool>,
     /// The simple builder's document for the source, or omitted for a rule
     /// written by hand.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub builder_model: MaybeUndefined<Json<serde_json::Value>>,
 }
 
@@ -428,7 +428,7 @@ pub struct UpdateRuleSetInput {
     pub managed_tag_filter: Option<Vec<String>>,
     /// The simple builder's document. Omit to keep the stored one, pass null
     /// to clear it, or pass a document to replace it.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub builder_model: MaybeUndefined<Json<serde_json::Value>>,
 }
 

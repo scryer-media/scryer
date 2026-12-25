@@ -1,7 +1,7 @@
 use super::{JobRunStatusValue, LibraryScanPhaseProgressPayload, MediaFacetValue};
 use crate::resolve::*;
-use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, SimpleObject};
 
 // ── External Import (Sonarr/Radarr) ────────────────────────────────────────
 

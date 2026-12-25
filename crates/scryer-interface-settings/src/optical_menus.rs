@@ -2,7 +2,7 @@
 //! Pictures and preview files are never carried inline: each names the
 //! authenticated route that serves it.
 
-use async_graphql::{Enum, InputObject, OneofObject, SimpleObject};
+use graphql_turbo::{Enum, InputObject, OneofObject, SimpleObject};
 
 use scryer_interface_media::types::Long;
 

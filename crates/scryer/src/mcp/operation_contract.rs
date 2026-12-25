@@ -6,8 +6,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use async_graphql::extensions::{Extension, ExtensionContext, ExtensionFactory, NextExecute};
-use async_graphql::{BoxFuture, Request, Response, Schema, ServerError};
+use graphql_turbo::extensions::{Extension, ExtensionContext, ExtensionFactory, NextExecute};
+use graphql_turbo::{BoxFuture, Request, Response, Schema, ServerError};
 use scryer_interface::mutation::MutationRoot;
 use scryer_interface::query::QueryRoot;
 use scryer_interface::subscription::SubscriptionRoot;

@@ -1,7 +1,7 @@
 use crate::*;
-use async_graphql::{Context, ID, Result as GqlResult};
 use base64_simd::STANDARD as BASE64;
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Context, ID, Result as GqlResult};
 use scryer_application::{
     AppError, ExternalImportSetupSecretDraft as AppExternalImportSetupSecretDraft,
     ExternalImportSetupSecretDraftStatus, ExternalImportSetupSecretInstanceKind,

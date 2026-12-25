@@ -1,5 +1,5 @@
 use crate::resolve::*;
-use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 
 use crate::types::*;
 

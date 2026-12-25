@@ -1,5 +1,5 @@
 use crate::resolve::*;
-use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 
 use std::collections::HashSet;
 use std::sync::{LazyLock, Mutex};
@@ -348,7 +348,7 @@ impl LibraryMutations {
                     let error = to_gql_error(error);
                     let extension = |name: &str| {
                         error.extensions().get(name).and_then(|value| match value {
-                            async_graphql::Value::String(value) => Some(value.clone()),
+                            graphql_turbo::Value::String(value) => Some(value.clone()),
                             _ => None,
                         })
                     };

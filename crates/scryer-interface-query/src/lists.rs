@@ -1,7 +1,7 @@
 //! List reads with owner-only access to personal accounts and subscriptions.
 
 use crate::resolve::*;
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
 use scryer_interface_media::types::{
     ListAccountPayload, ListExclusionPayload, ListMembershipPagePayload, ListPolicyValue,
@@ -10,7 +10,7 @@ use scryer_interface_media::types::{
 };
 
 /// Cached canonical genre and theme vocabulary supplied by the metadata gateway.
-#[derive(async_graphql::SimpleObject)]
+#[derive(graphql_turbo::SimpleObject)]
 struct CanonicalTagVocabularyPayload {
     /// BLAKE3 content version of the canonical registry snapshot.
     version: String,
@@ -19,7 +19,7 @@ struct CanonicalTagVocabularyPayload {
 }
 
 /// Registry category of a canonical tag.
-#[derive(async_graphql::Enum, Copy, Clone, Eq, PartialEq)]
+#[derive(graphql_turbo::Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub(crate) enum CanonicalTagCategoryValue {
     /// A genre.
@@ -29,7 +29,7 @@ pub(crate) enum CanonicalTagCategoryValue {
 }
 
 /// A registered canonical genre or theme available to list filters.
-#[derive(async_graphql::SimpleObject)]
+#[derive(graphql_turbo::SimpleObject)]
 struct CanonicalTagVocabularyEntryPayload {
     /// Stable canonical key stored in saved filters.
     key: String,
@@ -257,7 +257,7 @@ impl ListQueries {
         #[graphql(desc = "Draft facet override for this preview; omitted uses the saved facets.")]
         kinds: Option<Vec<scryer_interface_media::types::MediaFacetValue>>,
         #[graphql(desc = "Draft per-sync cap; omitted keeps the saved cap, null removes it.")]
-        max_per_sync: async_graphql::MaybeUndefined<u32>,
+        max_per_sync: graphql_turbo::MaybeUndefined<u32>,
     ) -> GqlResult<ListPreviewPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -271,9 +271,9 @@ impl ListQueries {
                     .map_err(to_gql_error)?,
                 kinds.map(|kinds| kinds.into_iter().map(|kind| kind.into_domain()).collect()),
                 match max_per_sync {
-                    async_graphql::MaybeUndefined::Undefined => None,
-                    async_graphql::MaybeUndefined::Null => Some(None),
-                    async_graphql::MaybeUndefined::Value(value) => Some(Some(value)),
+                    graphql_turbo::MaybeUndefined::Undefined => None,
+                    graphql_turbo::MaybeUndefined::Null => Some(None),
+                    graphql_turbo::MaybeUndefined::Value(value) => Some(Some(value)),
                 },
             )
             .await

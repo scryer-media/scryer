@@ -1,5 +1,5 @@
 use crate::optical_imports::*;
-use async_graphql::{ID, Json};
+use graphql_turbo::{ID, Json};
 use scryer_application::optical::{
     OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
     OpticalEpisodeSuggestionSource, OpticalEpisodeSuggestionStatus, OpticalImportOverall,
@@ -348,7 +348,7 @@ impl From<OpticalImportProgress> for OpticalImportProgressPayload {
     }
 }
 
-pub(crate) fn progress_not_loaded() -> async_graphql::Error {
+pub(crate) fn progress_not_loaded() -> graphql_turbo::Error {
     scryer_interface_core::to_gql_error(scryer_application::AppError::Repository(
         "the progress was not loaded".into(),
     ))

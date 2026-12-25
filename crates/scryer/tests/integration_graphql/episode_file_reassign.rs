@@ -30,8 +30,8 @@ async fn media_issue_graphql_permissions_and_stale_identity() {
     };
     let execute = |query, variables, actor: User| {
         schema.execute(
-            async_graphql::Request::new(query)
-                .variables(async_graphql::Variables::from_json(variables))
+            graphql_turbo::Request::new(query)
+                .variables(graphql_turbo::Variables::from_json(variables))
                 .data(actor),
         )
     };
@@ -620,12 +620,12 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     };
     let submit_as = |actor: User, file_id: &str, remediation: &str| {
         schema.execute(
-            async_graphql::Request::new(
+            graphql_turbo::Request::new(
                 "mutation($input: SubmitMediaIssueInput!) {
                     submitMediaIssue(input: $input) { id status authorizedRemediation }
                 }",
             )
-            .variables(async_graphql::Variables::from_json(json!({
+            .variables(graphql_turbo::Variables::from_json(json!({
                 "input": {"mediaFileId": file_id, "reasonCode": "corrupted", "remediation": remediation}
             })))
             .data(actor),
@@ -670,14 +670,14 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     let preview = serde_json::to_value(
         schema
             .execute(
-                async_graphql::Request::new(
+                graphql_turbo::Request::new(
                     "query($id: ID!) {
                         mediaFileBadRecyclePreview(mediaFileId: $id) {
                             preview { fingerprint }
                         }
                     }",
                 )
-                .variables(async_graphql::Variables::from_json(
+                .variables(graphql_turbo::Variables::from_json(
                     json!({"id": recycle_file_id}),
                 ))
                 .data(manager_actor.clone()),
@@ -693,12 +693,12 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     let confirmed = serde_json::to_value(
         schema
             .execute(
-                async_graphql::Request::new(
+                graphql_turbo::Request::new(
                     "mutation($input: SubmitMediaIssueInput!) {
                         submitMediaIssue(input: $input) { id status authorizedRemediation }
                     }",
                 )
-                .variables(async_graphql::Variables::from_json(json!({
+                .variables(graphql_turbo::Variables::from_json(json!({
                     "input": {
                         "mediaFileId": recycle_file_id,
                         "reasonCode": "corrupted",
@@ -721,10 +721,10 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     let listed = serde_json::to_value(
         schema
             .execute(
-                async_graphql::Request::new(
+                graphql_turbo::Request::new(
                     "query($library: ID!) { mediaIssues(libraryId: $library) { id } }",
                 )
-                .variables(async_graphql::Variables::from_json(
+                .variables(graphql_turbo::Variables::from_json(
                     json!({"library": fixture.title.library_id}),
                 ))
                 .data(manager_actor),
@@ -771,12 +771,12 @@ async fn reporting_a_file_never_tells_an_existing_file_from_a_missing_one() {
             let response = serde_json::to_value(
                 schema
                     .execute(
-                        async_graphql::Request::new(
+                        graphql_turbo::Request::new(
                             "mutation($input: SubmitMediaIssueInput!) {
                                 submitMediaIssue(input: $input) { id }
                             }",
                         )
-                        .variables(async_graphql::Variables::from_json(json!({
+                        .variables(graphql_turbo::Variables::from_json(json!({
                             "input": {
                                 "mediaFileId": media_file_id,
                                 "reasonCode": "corrupted",
