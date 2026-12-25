@@ -41,7 +41,7 @@ scryer-plugins = { path = "../scryer-plugins" }
 scryer-rules = { path = "../scryer-rules" }
 scryer-runtime-info = { path = "../scryer-runtime-info" }
 graphql-turbo = { workspace = true, features = ["resolvers", "tempfile"] }
-graphql-turbo-axum = { path = "../../../../../graphql-turbo/integrations/axum", features = ["ws"] }
+graphql-turbo-axum = { version = "1.0.0", features = ["ws"] }
 axum = { version = "0.8", features = ["macros", "http1", "http2", "json", "multipart", "ws"] }
 futures-util = "0.3"
 axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }

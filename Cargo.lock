@@ -2440,6 +2440,8 @@ dependencies = [
 [[package]]
 name = "graphql-turbo"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ed51820c29ca776170decd38d669049392e74a2b71a2f7a585e3843c0b65bc7"
 dependencies = [
  "base64-simd",
  "bytes",
@@ -2464,6 +2466,8 @@ dependencies = [
 [[package]]
 name = "graphql-turbo-axum"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0482c78e2269bb45bb31df19a8977d6658f371035c11b6ed583f063d8be3b821"
 dependencies = [
  "axum",
  "bytes",
@@ -2477,6 +2481,8 @@ dependencies = [
 [[package]]
 name = "graphql-turbo-codegen"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db9100c1ee8af1c80c752ebfde1e7bf55a44836a4a5ab6a994be6be880ce612"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2486,6 +2492,8 @@ dependencies = [
 [[package]]
 name = "graphql-turbo-derive"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2085adfb266b40493b7e8eee982ecc2185749e237635c9c94a740d4fa8133fda"
 dependencies = [
  "graphql-turbo-codegen",
  "proc-macro2",
@@ -2495,6 +2503,8 @@ dependencies = [
 [[package]]
 name = "graphql-turbo-parser"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ad869cf2fd3061933cd0df5272cd4a304a32c8a9d98fa70b5c9852d6e4e5cb1"
 dependencies = [
  "graphql-turbo-value",
  "indexmap",
@@ -2504,6 +2514,8 @@ dependencies = [
 [[package]]
 name = "graphql-turbo-value"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cbd1cb41f436105c35010c26fe92ea5fe70677a10d2a2c0beb98025fc5346860"
 dependencies = [
  "bytes",
  "foldhash 0.2.0",
