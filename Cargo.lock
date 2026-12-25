@@ -3063,7 +3063,8 @@ dependencies = [
 [[package]]
 name = "image-resize-turbo"
 version = "0.1.0"
-source = "git+https://github.com/scryer-media/image-resize-turbo.git?rev=256608dae2dac8ac3436b7adfede9513f95dda9e#256608dae2dac8ac3436b7adfede9513f95dda9e"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f412712468b224a3706616d372a5f1d8b701b8d8dc611fd6104e2b09cb998789"
 
 [[package]]
 name = "image-webp"
