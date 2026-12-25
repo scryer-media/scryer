@@ -133,217 +133,240 @@ pub mod raw_search {
 
 pub mod library {
     /// A library scan is already running.
-    pub const SCAN_ALREADY_RUNNING: &str = "LIBRARY_SCAN_ALREADY_RUNNING";
+    pub const SCAN_ALREADY_RUNNING: &str = crate::LibraryReason::ScanAlreadyRunning.code();
     /// Library roots must be unique within a library.
-    pub const ROOT_DUPLICATED: &str = "LIBRARY_ROOT_DUPLICATED";
+    pub const ROOT_DUPLICATED: &str = crate::LibraryReason::RootDuplicated.code();
     /// This library root is already used by another library.
-    pub const ROOT_ALREADY_ASSIGNED: &str = "LIBRARY_ROOT_ALREADY_ASSIGNED";
+    pub const ROOT_ALREADY_ASSIGNED: &str = crate::LibraryReason::RootAlreadyAssigned.code();
     /// This library root cannot be used.
-    pub const ROOT_CANNOT_USED: &str = "LIBRARY_ROOT_CANNOT_USED";
+    pub const ROOT_CANNOT_USED: &str = crate::LibraryReason::RootCannotUsed.code();
     /// Library was not found.
-    pub const RESOURCE_NOT_FOUND: &str = "LIBRARY_RESOURCE_NOT_FOUND";
+    pub const RESOURCE_NOT_FOUND: &str = crate::LibraryReason::ResourceNotFound.code();
     /// Library name is required.
-    pub const NAME_REQUIRED: &str = "LIBRARY_NAME_REQUIRED";
+    pub const NAME_REQUIRED: &str = crate::LibraryReason::NameRequired.code();
     /// Libraries require at least one root folder.
-    pub const ROOT_REQUIRED: &str = "LIBRARY_ROOT_REQUIRED";
+    pub const ROOT_REQUIRED: &str = crate::LibraryReason::RootRequired.code();
     /// A title under a root being removed is held by a location operation or an in-flight deletion.
-    pub const ROOT_TITLES_BUSY: &str = "LIBRARY_ROOT_TITLES_BUSY";
+    pub const ROOT_TITLES_BUSY: &str = crate::LibraryReason::RootTitlesBusy.code();
     /// A stored library root was resubmitted by path without its id.
-    pub const ROOT_ID_REQUIRED: &str = "LIBRARY_ROOT_ID_REQUIRED";
+    pub const ROOT_ID_REQUIRED: &str = crate::LibraryReason::RootIdRequired.code();
     /// An edit drops stored roots it did not list as removed. Carries
     /// [`ROOT_REMOVAL_UNACKNOWLEDGED_IDS_FACT`] and
     /// [`ROOT_REMOVAL_UNACKNOWLEDGED_PATHS_FACT`].
-    pub const ROOT_REMOVAL_NOT_ACKNOWLEDGED: &str = "LIBRARY_ROOT_REMOVAL_NOT_ACKNOWLEDGED";
+    pub const ROOT_REMOVAL_NOT_ACKNOWLEDGED: &str =
+        crate::LibraryReason::RootRemovalNotAcknowledged.code();
     /// An edit lists as removed a root it keeps or the library does not have.
     /// Carries [`ROOT_REMOVAL_MISMATCHED_IDS_FACT`].
-    pub const ROOT_REMOVAL_MISMATCH: &str = "LIBRARY_ROOT_REMOVAL_MISMATCH";
+    pub const ROOT_REMOVAL_MISMATCH: &str = crate::LibraryReason::RootRemovalMismatch.code();
     /// One edit names the same stored root id more than once.
-    pub const ROOT_ID_DUPLICATED: &str = "LIBRARY_ROOT_ID_DUPLICATED";
+    pub const ROOT_ID_DUPLICATED: &str = crate::LibraryReason::RootIdDuplicated.code();
     /// Another library of the same facet already has this name.
-    pub const NAME_TAKEN: &str = "LIBRARY_NAME_TAKEN";
+    pub const NAME_TAKEN: &str = crate::LibraryReason::NameTaken.code();
     /// Default libraries cannot be deleted.
-    pub const DEFAULT_LIBRARIES_CANNOT_DELETED: &str = "LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED";
+    pub const DEFAULT_LIBRARIES_CANNOT_DELETED: &str =
+        crate::LibraryReason::DefaultLibrariesCannotDeleted.code();
     /// The library is already being deleted by a running job.
-    pub const DELETION_ALREADY_RUNNING: &str = "LIBRARY_DELETION_ALREADY_RUNNING";
+    pub const DELETION_ALREADY_RUNNING: &str = crate::LibraryReason::DeletionAlreadyRunning.code();
     /// Library scan session was not found.
-    pub const SCAN_SESSION_NOT_FOUND: &str = "LIBRARY_SCAN_SESSION_NOT_FOUND";
+    pub const SCAN_SESSION_NOT_FOUND: &str = crate::LibraryReason::ScanSessionNotFound.code();
     /// Library scan session is not cancelable.
-    pub const SCAN_CANCEL_UNAVAILABLE: &str = "LIBRARY_SCAN_CANCEL_UNAVAILABLE";
+    pub const SCAN_CANCEL_UNAVAILABLE: &str = crate::LibraryReason::ScanCancelUnavailable.code();
     /// No library roots are configured for this media type.
-    pub const ROOTS_NOT_CONFIGURED: &str = "LIBRARY_ROOTS_NOT_CONFIGURED";
+    pub const ROOTS_NOT_CONFIGURED: &str = crate::LibraryReason::RootsNotConfigured.code();
     /// Library path is not a directory.
-    pub const PATH_NOT_DIRECTORY: &str = "LIBRARY_PATH_NOT_DIRECTORY";
+    pub const PATH_NOT_DIRECTORY: &str = crate::LibraryReason::PathNotDirectory.code();
     /// Default  library was not found.
-    pub const DEFAULT_LIBRARY_NOT_FOUND: &str = "LIBRARY_DEFAULT_LIBRARY_NOT_FOUND";
+    pub const DEFAULT_LIBRARY_NOT_FOUND: &str = crate::LibraryReason::DefaultLibraryNotFound.code();
     /// Requested facet does not match title facet.
     pub const REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET: &str =
-        "LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET";
+        crate::LibraryReason::RequestedFacetDoesNotMatchTitleFacet.code();
     /// Renamer_disabled.
-    pub const RENAMER_DISABLED: &str = "LIBRARY_RENAMER_DISABLED";
+    pub const RENAMER_DISABLED: &str = crate::LibraryReason::RenamerDisabled.code();
     /// Rename_stale_plan.
-    pub const RENAME_STALE_PLAN: &str = "LIBRARY_RENAME_STALE_PLAN";
+    pub const RENAME_STALE_PLAN: &str = crate::LibraryReason::RenameStalePlan.code();
     /// A title with files changes Library numbering only together with the
     /// rename that moves its files to the new numbering.
-    pub const NUMBERING_CHANGE_REQUIRES_RENAME: &str = "LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME";
+    pub const NUMBERING_CHANGE_REQUIRES_RENAME: &str =
+        crate::LibraryReason::NumberingChangeRequiresRename.code();
     /// The rename for the new Library numbering has a file it cannot move, so
     /// the numbering is left as it was.
-    pub const NUMBERING_SWITCH_PLAN_BLOCKED: &str = "LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED";
+    pub const NUMBERING_SWITCH_PLAN_BLOCKED: &str =
+        crate::LibraryReason::NumberingSwitchPlanBlocked.code();
     /// The episode layout for the title's new Library numbering could not be
     /// written, so its files are not recorded as following it.
-    pub const LAYOUT_NOT_WRITTEN: &str = "LIBRARY_LAYOUT_NOT_WRITTEN";
+    pub const LAYOUT_NOT_WRITTEN: &str = crate::LibraryReason::LayoutNotWritten.code();
     /// The episode layout for the title's new Library numbering could not be
     /// written, and putting the previous numbering back failed too: the new
     /// numbering stays saved without its layout, and no file moved.
-    pub const NUMBERING_RESTORE_FAILED: &str = "LIBRARY_NUMBERING_RESTORE_FAILED";
+    pub const NUMBERING_RESTORE_FAILED: &str = crate::LibraryReason::NumberingRestoreFailed.code();
     /// The pending import is not a first scan waiting for its Library
     /// numbering to be chosen.
-    pub const NUMBERING_CHOICE_NOT_PENDING: &str = "LIBRARY_NUMBERING_CHOICE_NOT_PENDING";
+    pub const NUMBERING_CHOICE_NOT_PENDING: &str =
+        crate::LibraryReason::NumberingChoiceNotPending.code();
     /// Destination folder already contains other title folders; it is an organizing folder, not a title folder.
-    pub const FOLDER_NOT_TITLE_BOUNDARY: &str = "LIBRARY_FOLDER_NOT_TITLE_BOUNDARY";
+    pub const FOLDER_NOT_TITLE_BOUNDARY: &str = crate::LibraryReason::FolderNotTitleBoundary.code();
     /// Refusing to delete or restore this path because it is outside the configured media roots.
-    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = "LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT";
+    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = crate::LibraryReason::PathOutsideLibraryRoot.code();
     /// The path or naming template contains an invalid path component; use only relative, non-empty components other than . and ..
-    pub const PATH_COMPONENT_INVALID: &str = "LIBRARY_PATH_COMPONENT_INVALID";
+    pub const PATH_COMPONENT_INVALID: &str = crate::LibraryReason::PathComponentInvalid.code();
     /// The naming template must include an identity token.
-    pub const TEMPLATE_IDENTITY_TOKEN_REQUIRED: &str = "LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED";
+    pub const TEMPLATE_IDENTITY_TOKEN_REQUIRED: &str =
+        crate::LibraryReason::TemplateIdentityTokenRequired.code();
     /// Invalid episode folder optional group.
     pub const EPISODE_FOLDER_OPTIONAL_GROUP_INVALID: &str =
-        "LIBRARY_EPISODE_FOLDER_OPTIONAL_GROUP_INVALID";
+        crate::LibraryReason::EpisodeFolderOptionalGroupInvalid.code();
     /// Unclosed episode folder token.
-    pub const UNCLOSED_EPISODE_FOLDER_TOKEN: &str = "LIBRARY_UNCLOSED_EPISODE_FOLDER_TOKEN";
+    pub const UNCLOSED_EPISODE_FOLDER_TOKEN: &str =
+        crate::LibraryReason::UnclosedEpisodeFolderToken.code();
     /// Invalid episode folder pattern.
-    pub const EPISODE_FOLDER_PATTERN_INVALID: &str = "LIBRARY_EPISODE_FOLDER_PATTERN_INVALID";
+    pub const EPISODE_FOLDER_PATTERN_INVALID: &str =
+        crate::LibraryReason::EpisodeFolderPatternInvalid.code();
     /// The naming template contains an unmatched brace.
-    pub const TEMPLATE_BRACES_UNBALANCED: &str = "LIBRARY_TEMPLATE_BRACES_UNBALANCED";
+    pub const TEMPLATE_BRACES_UNBALANCED: &str =
+        crate::LibraryReason::TemplateBracesUnbalanced.code();
     /// The naming template uses an unsupported token.
-    pub const TEMPLATE_TOKEN_UNSUPPORTED: &str = "LIBRARY_TEMPLATE_TOKEN_UNSUPPORTED";
+    pub const TEMPLATE_TOKEN_UNSUPPORTED: &str =
+        crate::LibraryReason::TemplateTokenUnsupported.code();
     /// Rename template is required.
-    pub const TEMPLATE_REQUIRED: &str = "LIBRARY_TEMPLATE_REQUIRED";
+    pub const TEMPLATE_REQUIRED: &str = crate::LibraryReason::TemplateRequired.code();
     /// Pending import path is missing or invalid.
-    pub const PENDING_IMPORT_PATH_INVALID: &str = "LIBRARY_PENDING_IMPORT_PATH_INVALID";
+    pub const PENDING_IMPORT_PATH_INVALID: &str =
+        crate::LibraryReason::PendingImportPathInvalid.code();
     /// Pending import file is unavailable.
-    pub const PENDING_IMPORT_FILE_UNAVAILABLE: &str = "LIBRARY_PENDING_IMPORT_FILE_UNAVAILABLE";
+    pub const PENDING_IMPORT_FILE_UNAVAILABLE: &str =
+        crate::LibraryReason::PendingImportFileUnavailable.code();
     /// Pending import path is not a file.
-    pub const PENDING_IMPORT_PATH_NOT_FILE: &str = "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE";
+    pub const PENDING_IMPORT_PATH_NOT_FILE: &str =
+        crate::LibraryReason::PendingImportPathNotFile.code();
     /// Folder ownership conflicts cannot be bound or adopted.
-    pub const FOLDER_OWNERSHIP_CONFLICT: &str = "LIBRARY_FOLDER_OWNERSHIP_CONFLICT";
+    pub const FOLDER_OWNERSHIP_CONFLICT: &str =
+        crate::LibraryReason::FolderOwnershipConflict.code();
     /// This pending import is already being resolved.
     pub const PENDING_IMPORT_ALREADY_BEING_RESOLVED: &str =
-        "LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED";
+        crate::LibraryReason::PendingImportAlreadyBeingResolved.code();
     /// Pending import path is a folder, not a file, so it cannot be bound to episodes; its stale title link was cleared, so reload pending imports and attach the folder to a title again.
     pub const PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES: &str =
-        "LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES";
+        crate::LibraryReason::PendingImportPathFolderNotFileSoCannotBoundEpisodes.code();
     /// Pending import id is required.
-    pub const PENDING_IMPORT_ID_REQUIRED: &str = "LIBRARY_PENDING_IMPORT_ID_REQUIRED";
+    pub const PENDING_IMPORT_ID_REQUIRED: &str =
+        crate::LibraryReason::PendingImportIdRequired.code();
     /// One bulk ignore names more distinct pending imports than it accepts.
     /// Carries [`PENDING_IMPORT_IGNORE_MAX_IDS_FACT`] and
     /// [`PENDING_IMPORT_IGNORE_REQUESTED_IDS_FACT`].
     pub const PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE: &str =
-        "LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE";
+        crate::LibraryReason::PendingImportIgnoreBatchTooLarge.code();
     /// Pending import was not found.
-    pub const PENDING_IMPORT_NOT_FOUND: &str = "LIBRARY_PENDING_IMPORT_NOT_FOUND";
+    pub const PENDING_IMPORT_NOT_FOUND: &str = crate::LibraryReason::PendingImportNotFound.code();
     /// Pending import requires explicit episode binding.
     pub const PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING: &str =
-        "LIBRARY_PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING";
+        crate::LibraryReason::PendingImportRequiresExplicitEpisodeBinding.code();
     /// A title identity is required.
-    pub const TITLE_IDENTITY_REQUIRED: &str = "LIBRARY_TITLE_IDENTITY_REQUIRED";
+    pub const TITLE_IDENTITY_REQUIRED: &str = crate::LibraryReason::TitleIdentityRequired.code();
     /// Title already exists in this library.
-    pub const TITLE_ALREADY_EXISTS_LIBRARY: &str = "LIBRARY_TITLE_ALREADY_EXISTS_LIBRARY";
+    pub const TITLE_ALREADY_EXISTS_LIBRARY: &str =
+        crate::LibraryReason::TitleAlreadyExistsLibrary.code();
     /// Pending import path is unavailable.
-    pub const PENDING_IMPORT_PATH_UNAVAILABLE: &str = "LIBRARY_PENDING_IMPORT_PATH_UNAVAILABLE";
+    pub const PENDING_IMPORT_PATH_UNAVAILABLE: &str =
+        crate::LibraryReason::PendingImportPathUnavailable.code();
     /// Pending import path is not a file or directory.
     pub const PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY: &str =
-        "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY";
+        crate::LibraryReason::PendingImportPathNotFileDirectory.code();
     /// Pending import directory contains no files to attach.
     pub const PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH: &str =
-        "LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH";
+        crate::LibraryReason::PendingImportDirectoryContainsNoFilesAttach.code();
     /// Pending import path has no parent folder.
     pub const PENDING_IMPORT_PATH_NO_PARENT_FOLDER: &str =
-        "LIBRARY_PENDING_IMPORT_PATH_NO_PARENT_FOLDER";
+        crate::LibraryReason::PendingImportPathNoParentFolder.code();
     /// Failed to attach pending import file to selected movie.
     pub const FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE: &str =
-        "LIBRARY_FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE";
+        crate::LibraryReason::FailedAttachPendingImportFileSelectedMovie.code();
     /// Pending import does not have a known title.
     pub const PENDING_IMPORT_DOES_NOT_KNOWN_TITLE: &str =
-        "LIBRARY_PENDING_IMPORT_DOES_NOT_KNOWN_TITLE";
+        crate::LibraryReason::PendingImportDoesNotKnownTitle.code();
     /// The collection does not belong to this title.
-    pub const COLLECTION_DOES_NOT_BELONG_TITLE: &str = "LIBRARY_COLLECTION_DOES_NOT_BELONG_TITLE";
+    pub const COLLECTION_DOES_NOT_BELONG_TITLE: &str =
+        crate::LibraryReason::CollectionDoesNotBelongTitle.code();
     /// At least one episode must be selected.
-    pub const EPISODE_SELECTION_REQUIRED: &str = "LIBRARY_EPISODE_SELECTION_REQUIRED";
+    pub const EPISODE_SELECTION_REQUIRED: &str =
+        crate::LibraryReason::EpisodeSelectionRequired.code();
     /// One or more selected episodes do not belong to the target title.
     pub const ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE: &str =
-        "LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE";
+        crate::LibraryReason::OneMoreSelectedEpisodesDoNotBelongTargetTitle.code();
     /// Failed to bind pending import file to selected episodes.
     pub const FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES: &str =
-        "LIBRARY_FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES";
+        crate::LibraryReason::FailedBindPendingImportFileSelectedEpisodes.code();
     /// Recycle entry id is not a valid opaque id.
     pub const RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID: &str =
-        "LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID";
+        crate::LibraryReason::RecycleEntryIdNotValidOpaqueId.code();
     /// Refusing to delete or restore this file because it is a symlink.
-    pub const SYMLINK_REFUSED: &str = "LIBRARY_SYMLINK_REFUSED";
+    pub const SYMLINK_REFUSED: &str = crate::LibraryReason::SymlinkRefused.code();
     /// Refusing to delete or restore this file because it is not a regular file.
-    pub const REGULAR_FILE_REQUIRED: &str = "LIBRARY_REGULAR_FILE_REQUIRED";
+    pub const REGULAR_FILE_REQUIRED: &str = crate::LibraryReason::RegularFileRequired.code();
     /// Refusing to recycle this file because the recycle bin path is unsafe.
-    pub const RECYCLE_BIN_PATH_UNSAFE: &str = "LIBRARY_RECYCLE_BIN_PATH_UNSAFE";
+    pub const RECYCLE_BIN_PATH_UNSAFE: &str = crate::LibraryReason::RecycleBinPathUnsafe.code();
     /// Refusing to delete or restore this file because no configured media roots are available.
-    pub const MEDIA_ROOT_REQUIRED: &str = "LIBRARY_MEDIA_ROOT_REQUIRED";
+    pub const MEDIA_ROOT_REQUIRED: &str = crate::LibraryReason::MediaRootRequired.code();
     /// Refusing to restore this recycled file because its destination is occupied.
-    pub const DESTINATION_OCCUPIED: &str = "LIBRARY_DESTINATION_OCCUPIED";
+    pub const DESTINATION_OCCUPIED: &str = crate::LibraryReason::DestinationOccupied.code();
     /// At least one episode id is required.
-    pub const EPISODE_ID_REQUIRED: &str = "LIBRARY_EPISODE_ID_REQUIRED";
+    pub const EPISODE_ID_REQUIRED: &str = crate::LibraryReason::EpisodeIdRequired.code();
     /// Scoped policy deletion cannot remove directories.
     pub const SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES: &str =
-        "LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES";
+        crate::LibraryReason::ScopedPolicyDeletionCannotRemoveDirectories.code();
     /// Lifecycle deletion targets changed; re-evaluation required.
     pub const LIFECYCLE_DELETION_TARGETS_CHANGED: &str =
-        "LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED";
+        crate::LibraryReason::LifecycleDeletionTargetsChanged.code();
     /// Lifecycle deletion file changed; re-evaluation required.
-    pub const LIFECYCLE_DELETION_FILE_CHANGED: &str = "LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED";
+    pub const LIFECYCLE_DELETION_FILE_CHANGED: &str =
+        crate::LibraryReason::LifecycleDeletionFileChanged.code();
     /// Lifecycle deletion fingerprint changed.
     pub const LIFECYCLE_DELETION_FINGERPRINT_CHANGED: &str =
-        "LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED";
+        crate::LibraryReason::LifecycleDeletionFingerprintChanged.code();
     /// External subtitle was not found.
-    pub const EXTERNAL_SUBTITLE_NOT_FOUND: &str = "LIBRARY_EXTERNAL_SUBTITLE_NOT_FOUND";
+    pub const EXTERNAL_SUBTITLE_NOT_FOUND: &str =
+        crate::LibraryReason::ExternalSubtitleNotFound.code();
     /// Only provider-backed downloaded subtitles can be blocklisted.
     pub const ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED: &str =
-        "LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED";
+        crate::LibraryReason::OnlyProviderBackedDownloadedSubtitlesBlocklisted.code();
     /// Media file was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "LIBRARY_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::LibraryReason::MediaFileNotFound.code();
     /// Recorded media path is outside its title's owned folder.
     pub const RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER: &str =
-        "LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER";
+        crate::LibraryReason::RecordedMediaPathOutsideTitleSOwnedFolder.code();
     /// Title folder overlaps another title; refusing media deletion.
     pub const TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE: &str =
-        "LIBRARY_TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE";
+        crate::LibraryReason::TitleFolderOverlapsAnotherTitle.code();
     /// Recorded subtitle path is outside its title's owned folder.
     pub const RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER: &str =
-        "LIBRARY_RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER";
+        crate::LibraryReason::RecordedSubtitlePathOutsideTitleSOwnedFolder.code();
     /// Recorded media path has no folder.
-    pub const RECORDED_MEDIA_PATH_NO_FOLDER: &str = "LIBRARY_RECORDED_MEDIA_PATH_NO_FOLDER";
+    pub const RECORDED_MEDIA_PATH_NO_FOLDER: &str =
+        crate::LibraryReason::RecordedMediaPathNoFolder.code();
     /// Title has no recorded media.
-    pub const TITLE_NO_RECORDED_MEDIA: &str = "LIBRARY_TITLE_NO_RECORDED_MEDIA";
+    pub const TITLE_NO_RECORDED_MEDIA: &str = crate::LibraryReason::TitleNoRecordedMedia.code();
     /// Batch size must be positive.
-    pub const BATCH_SIZE_OUT_OF_RANGE: &str = "LIBRARY_BATCH_SIZE_OUT_OF_RANGE";
+    pub const BATCH_SIZE_OUT_OF_RANGE: &str = crate::LibraryReason::BatchSizeOutOfRange.code();
     /// Title directory is not a directory.
-    pub const TITLE_DIRECTORY_NOT_DIRECTORY: &str = "LIBRARY_TITLE_DIRECTORY_NOT_DIRECTORY";
+    pub const TITLE_DIRECTORY_NOT_DIRECTORY: &str =
+        crate::LibraryReason::TitleDirectoryNotDirectory.code();
     /// Title has no owned folder.
-    pub const TITLE_NO_OWNED_FOLDER: &str = "LIBRARY_TITLE_NO_OWNED_FOLDER";
+    pub const TITLE_NO_OWNED_FOLDER: &str = crate::LibraryReason::TitleNoOwnedFolder.code();
     /// Owned folder is unavailable.
-    pub const OWNED_FOLDER_UNAVAILABLE: &str = "LIBRARY_OWNED_FOLDER_UNAVAILABLE";
+    pub const OWNED_FOLDER_UNAVAILABLE: &str = crate::LibraryReason::OwnedFolderUnavailable.code();
     /// Library scan is not supported for this facet.
-    pub const SCAN_UNSUPPORTED: &str = "LIBRARY_SCAN_UNSUPPORTED";
+    pub const SCAN_UNSUPPORTED: &str = crate::LibraryReason::ScanUnsupported.code();
     /// Title library scan is only supported for episodic titles.
     pub const TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES: &str =
-        "LIBRARY_TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES";
+        crate::LibraryReason::TitleLibraryScanOnlySupportedEpisodicTitles.code();
     /// Selected folder is an organizing folder or mixed title layout; select the title folder containing its media.
     pub const SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT: &str =
-        "LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT";
+        crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout.code();
     /// Media identity conflicts with the proposed title folder.
     pub const MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER: &str =
-        "LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER";
+        crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder.code();
     /// Linked folder requires explicit ownership resolution before scanning.
     pub const LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING: &str =
-        "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING";
+        crate::LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning.code();
     /// A linked title folder points at a library root, at a folder that holds
     /// one, or at a folder inside one, so it is not converted.
     pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str =
@@ -364,50 +387,57 @@ pub mod library {
         crate::LinkedFolderReason::ConversionFailed.code();
     /// Automatic title discovery depth limit reached.
     pub const AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED: &str =
-        "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED";
+        crate::LibraryReason::AutomaticTitleDiscoveryDepthLimitReached.code();
     /// Destination folder contains an independent or unresolved title boundary.
     pub const DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY: &str =
-        "LIBRARY_DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY";
+        crate::LibraryReason::DestinationFolderContainsIndependentUnresolvedTitleBoundary.code();
     /// At least one title is required for renaming.
-    pub const TITLE_REQUIRED: &str = "LIBRARY_TITLE_REQUIRED";
+    pub const TITLE_REQUIRED: &str = crate::LibraryReason::TitleRequired.code();
     /// Duplicate title id in rename request.
     pub const TITLE_ID_RENAME_REQUEST_DUPLICATED: &str =
-        "LIBRARY_TITLE_ID_RENAME_REQUEST_DUPLICATED";
+        crate::LibraryReason::TitleIdRenameRequestDuplicated.code();
     /// A rename is already running for this title.
-    pub const RENAME_ALREADY_RUNNING: &str = "LIBRARY_RENAME_ALREADY_RUNNING";
+    pub const RENAME_ALREADY_RUNNING: &str = crate::LibraryReason::RenameAlreadyRunning.code();
     /// Refusing to delete this path because it has no parent directory.
-    pub const DELETE_TARGET_PARENT_REQUIRED: &str = "LIBRARY_DELETE_TARGET_PARENT_REQUIRED";
+    pub const DELETE_TARGET_PARENT_REQUIRED: &str =
+        crate::LibraryReason::DeleteTargetParentRequired.code();
     /// Refusing to delete this path because it is outside the configured root folders.
-    pub const DELETE_TARGET_OUTSIDE_ROOTS: &str = "LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS";
+    pub const DELETE_TARGET_OUTSIDE_ROOTS: &str =
+        crate::LibraryReason::DeleteTargetOutsideRoots.code();
     /// A configured root folder is invalid.
-    pub const CONFIGURED_ROOT_FOLDER_INVALID: &str = "LIBRARY_CONFIGURED_ROOT_FOLDER_INVALID";
+    pub const CONFIGURED_ROOT_FOLDER_INVALID: &str =
+        crate::LibraryReason::ConfiguredRootFolderInvalid.code();
     /// No configured root folders are available for safe deletion.
-    pub const NO_ROOT_FOLDERS_UNAVAILABLE: &str = "LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE";
+    pub const NO_ROOT_FOLDERS_UNAVAILABLE: &str =
+        crate::LibraryReason::NoRootFoldersUnavailable.code();
     /// Path must be absolute.
-    pub const PATH_INVALID: &str = "LIBRARY_PATH_INVALID";
+    pub const PATH_INVALID: &str = crate::LibraryReason::PathInvalid.code();
     /// Path cannot escape its root.
-    pub const PATH_CANNOT_ESCAPE_ROOT: &str = "LIBRARY_PATH_CANNOT_ESCAPE_ROOT";
+    pub const PATH_CANNOT_ESCAPE_ROOT: &str = crate::LibraryReason::PathCannotEscapeRoot.code();
     /// Refusing to delete a directory from a single-file delete.
-    pub const DELETE_TARGET_NOT_FILE: &str = "LIBRARY_DELETE_TARGET_NOT_FILE";
+    pub const DELETE_TARGET_NOT_FILE: &str = crate::LibraryReason::DeleteTargetNotFile.code();
     /// The proposed rename path lies outside its library root.
-    pub const RENAME_PATH_OUTSIDE_ROOT: &str = "LIBRARY_RENAME_PATH_OUTSIDE_ROOT";
+    pub const RENAME_PATH_OUTSIDE_ROOT: &str = crate::LibraryReason::RenamePathOutsideRoot.code();
     /// The selected title folders overlap.
-    pub const RENAME_FOLDERS_OVERLAP: &str = "LIBRARY_RENAME_FOLDERS_OVERLAP";
+    pub const RENAME_FOLDERS_OVERLAP: &str = crate::LibraryReason::RenameFoldersOverlap.code();
     /// An Additional movie or its companion cannot safely follow a folder rename.
     pub const RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED: &str =
-        "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED";
+        crate::LibraryReason::RenameAdditionalFolderMoveBlocked.code();
     /// The template optional group is invalid.
-    pub const TEMPLATE_OPTIONAL_GROUP_INVALID: &str = "LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID";
+    pub const TEMPLATE_OPTIONAL_GROUP_INVALID: &str =
+        crate::LibraryReason::TemplateOptionalGroupInvalid.code();
     /// The folder is not a valid title boundary for scanning.
-    pub const SCAN_FOLDER_BOUNDARY_INVALID: &str = "LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID";
+    pub const SCAN_FOLDER_BOUNDARY_INVALID: &str =
+        crate::LibraryReason::ScanFolderBoundaryInvalid.code();
     /// The requested default monitoring choice is not supported for the library's facet.
-    pub const DEFAULT_MONITOR_TYPE_INVALID: &str = "LIBRARY_DEFAULT_MONITOR_TYPE_INVALID";
+    pub const DEFAULT_MONITOR_TYPE_INVALID: &str =
+        crate::LibraryReason::DefaultMonitorTypeInvalid.code();
     /// The library keeps an added quality profile's files beside the main profile's, so its file name template must use the quality profile token.
     pub const TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED: &str =
-        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED";
+        crate::LibraryReason::TemplateQualityProfileTokenRequired.code();
     /// The file name template puts the quality profile token, or the optional group holding it, directly after a dot.
     pub const TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT: &str =
-        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT";
+        crate::LibraryReason::TemplateQualityProfileTokenAfterDot.code();
     /// What a library or root still holds that keeps it from being removed.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum HeldLibraryReason {

@@ -2980,7 +2980,7 @@ fn rename_reason_codes_keep_their_text_and_read_back() {
     assert_eq!(distinct.len(), crate::RenameReason::ALL.len());
     assert_eq!(
         crate::RenameReason::AdditionalFolderMoveBlocked.code(),
-        crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED
+        crate::LibraryReason::RenameAdditionalFolderMoveBlocked.code()
     );
     assert_eq!(
         crate::RenameReason::LinkNotFollowed.code(),

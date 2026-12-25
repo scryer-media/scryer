@@ -144,6 +144,7 @@ mod library_scan_titles;
 #[path = "library/scan/unmatched.rs"]
 mod library_scan_unmatched;
 pub use library::linked_adoption::LinkedFolderReason;
+pub use library::refusal::LibraryReason;
 pub use library_scan_unmatched::{
     AnimeIdLookupReason, LibraryScanReason, PendingImportReason, StoredPendingImportReason,
 };

@@ -586,8 +586,10 @@ async fn library_delete_job_stopped_partway_leaves_the_library_listed_and_can_be
         .await
         .expect_err("a second delete should be refused while one runs");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::DELETION_ALREADY_RUNNING)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::DeletionAlreadyRunning)
     );
 
     // Stop the job where it is, as a restart would.
@@ -755,7 +757,7 @@ async fn library_delete_job_refuses_before_starting_a_job() {
         (
             &user,
             "cinderwake-missing-library",
-            crate::error_reasons::library::RESOURCE_NOT_FOUND,
+            crate::LibraryReason::ResourceNotFound.code(),
         ),
         (
             &viewer,
@@ -775,8 +777,8 @@ async fn library_delete_job_refuses_before_starting_a_job() {
         .await
         .expect_err("a default library delete should be refused");
     assert_eq!(
-        error.reason(),
-        Some(crate::error_reasons::library::DEFAULT_LIBRARIES_CANNOT_DELETED)
+        crate::LibraryReason::of(&error),
+        Some(crate::LibraryReason::DefaultLibrariesCannotDeleted)
     );
     assert!(
         job_runs.runs.lock().await.is_empty(),
@@ -3327,8 +3329,10 @@ async fn library_default_monitor_type_invalid_choice_writes_nothing() {
             .await
             .unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::DEFAULT_MONITOR_TYPE_INVALID)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::DefaultMonitorTypeInvalid)
         );
     }
     assert!(repo.write_log().is_empty());
@@ -3957,8 +3961,10 @@ async fn update_library_refuses_a_stored_root_resubmitted_without_its_id() {
         .expect_err("a stored root sent by path alone is refused");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::ROOT_ID_REQUIRED)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootIdRequired)
     );
     for title in fixture.titles_on_a.iter().chain([&fixture.title_on_b]) {
         assert!(fixture.title_exists(&title.id).await, "{} kept", title.name);
@@ -4012,8 +4018,10 @@ async fn update_library_dropping_a_root_refuses_while_a_title_under_it_is_claime
         .expect_err("a claimed title blocks dropping its root");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::ROOT_TITLES_BUSY)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootTitlesBusy)
     );
     for title in fixture.titles_on_a.iter().chain([&fixture.title_on_b]) {
         assert!(fixture.title_exists(&title.id).await, "{} kept", title.name);
@@ -4100,8 +4108,10 @@ async fn update_library_refuses_a_root_removal_it_does_not_acknowledge() {
             .expect_err("an unacknowledged root removal is refused");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::ROOT_REMOVAL_NOT_ACKNOWLEDGED)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::RootRemovalNotAcknowledged)
         );
         let facts = error.refusal_facts();
         let fact = |key: &str| {
@@ -4147,8 +4157,10 @@ async fn update_library_refuses_an_acknowledgement_for_a_root_it_does_not_drop()
             .expect_err("acknowledging a root the edit keeps is refused");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::ROOT_REMOVAL_MISMATCH),
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::RootRemovalMismatch),
             "{label}"
         );
         let mismatched = error
@@ -4219,8 +4231,10 @@ async fn update_library_refuses_a_duplicated_root_id_before_removing_anything() 
         .expect_err("one root id twice in a draft is refused");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::ROOT_ID_DUPLICATED)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootIdDuplicated)
     );
     fixture.assert_nothing_removed(&before).await;
 }
@@ -4261,8 +4275,10 @@ async fn update_library_refuses_a_taken_name_before_removing_titles() {
         .expect_err("a rename onto a taken name is refused");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::NAME_TAKEN)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::NameTaken)
     );
     fixture.assert_nothing_removed(&before).await;
 }
@@ -4295,8 +4311,10 @@ async fn update_library_dropping_a_root_refuses_while_a_title_under_it_is_being_
         .expect_err("a title already being deleted blocks dropping its root");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::ROOT_TITLES_BUSY)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootTitlesBusy)
     );
     fixture.assert_nothing_removed(&before).await;
 }

@@ -6834,7 +6834,7 @@ async fn episode_rename_preview_includes_additional_files() {
 /// the additional file appeared is refused.
 #[tokio::test]
 async fn only_a_movie_folder_move_is_blocked_by_an_additional_file_left_behind() {
-    let blocked = crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED;
+    let blocked = crate::LibraryReason::RenameAdditionalFolderMoveBlocked.code();
     let mut at_plan = Vec::new();
     let mut at_preflight = Vec::new();
     for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {

@@ -155,7 +155,7 @@ impl AppUseCase {
         if crate::library::rename::rename_template_names_quality_profile(template) {
             if crate::library::rename::rename_template_quality_profile_follows_dot(template) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
+                    crate::LibraryReason::TemplateQualityProfileTokenAfterDot,
                     "The file name template must not put {quality_profile} directly after a \
                      dot: the added quality profile's file would read as a subtitle or \
                      companion of the main profile's file. Separate it with a space or a \
@@ -191,7 +191,7 @@ impl AppUseCase {
             .find(|library| same_folder_libraries.contains(&library.id))
         {
             Some(library) => Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
+                crate::LibraryReason::TemplateQualityProfileTokenRequired,
                 format!(
                     "The library \"{}\" keeps an added quality profile's files in the same folder \
                      as the main profile's, so the file name template must include \

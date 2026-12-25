@@ -1156,8 +1156,8 @@ pub(crate) async fn cleanup_superseded_episode_incumbents(
                 // link inside the media roots is refused by the bin, and the
                 // link alone is removed here, never what it names.
                 Err(error)
-                    if error.validation_reason()
-                        == Some(crate::error_reasons::library::SYMLINK_REFUSED) =>
+                    if error.validation_reason().and_then(crate::LibraryReason::parse)
+                        == Some(crate::LibraryReason::SymlinkRefused) =>
                 {
                     if let Err(error) =
                         crate::upgrade::remove_superseded_library_link(&old_path).await

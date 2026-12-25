@@ -19,7 +19,7 @@ pub(crate) fn default_monitor_type_choices(facet: &MediaFacet) -> &'static [&'st
 fn validate_default_monitor_type(facet: &MediaFacet, value: &str) -> AppResult<()> {
     if !default_monitor_type_choices(facet).contains(&value) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::DEFAULT_MONITOR_TYPE_INVALID,
+            crate::LibraryReason::DefaultMonitorTypeInvalid,
             "Choose a monitoring default supported by this library",
         ));
     }

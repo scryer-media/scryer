@@ -1830,7 +1830,7 @@ async fn a_title_with_tracked_files_cannot_take_an_empty_folder() {
     seeded
         .assert_refused_and_unchanged(
             &seeded.empty_folder,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout.code(),
         )
         .await;
 }
@@ -1855,8 +1855,10 @@ async fn a_title_recorded_inside_its_library_cannot_take_an_empty_folder() {
         .await
         .expect_err("an empty folder is refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout)
     );
     assert_eq!(
         fixture.folder_path_of(&title.id).await.as_deref(),
@@ -1888,7 +1890,7 @@ async fn an_empty_folder_another_title_owns_is_never_taken() {
     seeded
         .assert_refused_and_unchanged(
             &owned,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout.code(),
         )
         .await;
     for resolution in [FolderMatchResolution::TakeOver, FolderMatchResolution::Swap] {
@@ -1903,10 +1905,10 @@ async fn an_empty_folder_another_title_owns_is_never_taken() {
             .await
             .expect_err("the owned folder is not taken");
         assert_eq!(
-            error.validation_reason(),
-            Some(
-                crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT
-            )
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout)
         );
     }
     assert_eq!(
@@ -1929,7 +1931,7 @@ async fn an_empty_folder_inside_or_around_another_titles_folder_is_never_taken()
     seeded
         .assert_refused_and_unchanged(
             &nested,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout.code(),
         )
         .await;
 
@@ -1941,7 +1943,7 @@ async fn an_empty_folder_inside_or_around_another_titles_folder_is_never_taken()
     seeded
         .assert_refused_and_unchanged(
             &around,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout.code(),
         )
         .await;
     assert_eq!(
@@ -1961,7 +1963,7 @@ async fn a_folder_holding_only_a_stray_file_is_not_taken_as_empty() {
     seeded
         .assert_refused_and_unchanged(
             &seeded.empty_folder,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout.code(),
         )
         .await;
 }
@@ -1976,7 +1978,7 @@ async fn a_folder_with_media_two_levels_down_is_not_taken_as_empty() {
     seeded
         .assert_refused_and_unchanged(
             &selection,
-            crate::error_reasons::library::SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT,
+            crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout.code(),
         )
         .await;
 }

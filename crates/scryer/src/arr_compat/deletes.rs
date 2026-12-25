@@ -10,7 +10,7 @@ use axum::{
 };
 use scryer_application::AppError;
 use scryer_application::arr_compat::{ArrFileDeleteOutcome, refusal};
-use scryer_application::error_reasons::{catalog, film_link, library};
+use scryer_application::error_reasons::{catalog, film_link};
 use serde_json::{Value, json};
 
 use super::repair::{arr_error, not_found, path_id, read_scope};
@@ -20,7 +20,7 @@ use super::{CompatState, Flavor, LibraryPath, validation};
 const CONFLICTS: &[&str] = &[
     film_link::FILE_ONLY_DELETE_SHARED_FILE,
     catalog::MEDIA_FILE_DELETION_ALREADY_RUNNING,
-    library::RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER,
+    scryer_application::LibraryReason::RecordedMediaPathOutsideTitleSOwnedFolder.code(),
 ];
 
 fn coded(status: StatusCode, reason: &str, message: impl Into<String>) -> Response {

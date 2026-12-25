@@ -1955,7 +1955,7 @@ impl AppUseCase {
                 .await
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::SCAN_ALREADY_RUNNING,
+                    crate::LibraryReason::ScanAlreadyRunning,
                     format!("{} library scan is already running", facet.as_str()),
                 ));
             }

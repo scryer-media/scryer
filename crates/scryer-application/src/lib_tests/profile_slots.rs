@@ -518,11 +518,11 @@ async fn a_refused_template_saves_nothing_and_the_stored_one_saves_again() {
     for (template, reason) in [
         (
             "{title} ({year}) - {quality}.{ext}",
-            crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
+            crate::LibraryReason::TemplateQualityProfileTokenRequired.code(),
         ),
         (
             "{title} ({year}) - {quality}{?quality_profile:.{quality_profile}}.{ext}",
-            crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
+            crate::LibraryReason::TemplateQualityProfileTokenAfterDot.code(),
         ),
     ] {
         settings.reset_write_log();

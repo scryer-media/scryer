@@ -661,13 +661,13 @@ impl AppUseCase {
 
         if title.facet != facet {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
+                crate::LibraryReason::RequestedFacetDoesNotMatchTitleFacet,
                 "requested facet does not match title facet",
             ));
         }
         if !self.resolve_rename_enabled(&facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -724,7 +724,7 @@ impl AppUseCase {
             .await?;
             if title.facet != facet {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
+                    crate::LibraryReason::RequestedFacetDoesNotMatchTitleFacet,
                     "requested facet does not match title facet",
                 ));
             }
@@ -733,7 +733,7 @@ impl AppUseCase {
 
         if !self.resolve_rename_enabled(&facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -773,7 +773,7 @@ impl AppUseCase {
             .await?;
         if !self.resolve_rename_enabled(&facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -975,7 +975,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::RENAME_ALREADY_RUNNING,
+                    crate::LibraryReason::RenameAlreadyRunning,
                     format!("a rename is already running for {}", title.name),
                 )
             })?;
@@ -984,7 +984,7 @@ impl AppUseCase {
             .await?;
         if proposed.fingerprint != plan_fingerprint {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAME_STALE_PLAN,
+                crate::LibraryReason::RenameStalePlan,
                 "rename_stale_plan",
             ));
         }
@@ -994,7 +994,7 @@ impl AppUseCase {
             .any(rename_item_blocks_numbering_switch)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::NUMBERING_SWITCH_PLAN_BLOCKED,
+                crate::LibraryReason::NumberingSwitchPlanBlocked,
                 "the rename for this numbering has files it cannot move; the numbering was not changed",
             ));
         }
@@ -1068,7 +1068,7 @@ impl AppUseCase {
         .await?;
         if &title.facet != facet {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
+                crate::LibraryReason::RequestedFacetDoesNotMatchTitleFacet,
                 "requested facet does not match title facet",
             ));
         }
@@ -1097,7 +1097,7 @@ impl AppUseCase {
                 .await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -1138,7 +1138,7 @@ impl AppUseCase {
             .await?;
         if !self.resolve_rename_enabled(&facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -1317,7 +1317,7 @@ impl AppUseCase {
     ) -> AppResult<RenameApplyResult> {
         if preview.fingerprint != plan_fingerprint {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAME_STALE_PLAN,
+                crate::LibraryReason::RenameStalePlan,
                 "rename_stale_plan",
             ));
         }
@@ -2418,7 +2418,7 @@ impl AppUseCase {
                 .await?
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::FOLDER_NOT_TITLE_BOUNDARY,
+                    crate::LibraryReason::FolderNotTitleBoundary,
                     format!(
                         "refusing to rename {}: its destination folder {} is not a title folder ({})",
                         title.name,
@@ -2562,7 +2562,7 @@ impl AppUseCase {
                     .await,
             );
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAME_FOLDERS_OVERLAP,
+                crate::LibraryReason::RenameFoldersOverlap,
                 if overlap.nested {
                     format!(
                         "refusing to rename: {inner} ({}) is inside {outer} ({})",
@@ -3610,13 +3610,13 @@ impl AppUseCase {
                 .max_by_key(|root| root.components().count())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::library::PATH_OUTSIDE_LIBRARY_ROOT,
+                        crate::LibraryReason::PathOutsideLibraryRoot,
                         "planned title folder is outside its library roots",
                     )
                 })?;
             let after = proposed.strip_prefix(&root).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::RENAME_PATH_OUTSIDE_ROOT,
+                    crate::LibraryReason::RenamePathOutsideRoot,
                     error.to_string(),
                 )
             })?;
@@ -4283,7 +4283,7 @@ impl AppUseCase {
                 .await?
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED,
+                    crate::LibraryReason::RenameAdditionalFolderMoveBlocked,
                     "This folder rename would leave an additional movie file outside the title folder. Keep the folder name or move the title with its additional files before renaming.",
                 ));
             }
@@ -4877,7 +4877,7 @@ pub(crate) fn validate_title_folder_rendering(title: &Title, template: &str) -> 
             .any(|component| component.trim().is_empty())
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PATH_COMPONENT_INVALID,
+            crate::LibraryReason::PathComponentInvalid,
             "title folder template renders an empty path component; supply the missing metadata or choose another template",
         ));
     }
@@ -4893,7 +4893,7 @@ pub(crate) fn validate_title_folder_template(template: &str) -> AppResult<()> {
             .any(|component| matches!(component.trim(), "." | ".."))
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PATH_COMPONENT_INVALID,
+            crate::LibraryReason::PathComponentInvalid,
             "folder template must contain only relative, non-empty path components".to_string(),
         ));
     }
@@ -4922,7 +4922,7 @@ pub(crate) fn validate_title_folder_template(template: &str) -> AppResult<()> {
     )?;
     if !state.saw_identity_token {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::TEMPLATE_IDENTITY_TOKEN_REQUIRED,
+            crate::LibraryReason::TemplateIdentityTokenRequired,
             "folder template's last folder must include a title or external ID token".to_string(),
         ));
     }
@@ -4969,7 +4969,7 @@ pub(crate) fn episode_folder_discovery_pattern(template: &str) -> AppResult<rege
             } else if ch == '{' && chars.get(cursor + 1) == Some(&'?') {
                 let group = parse_rename_template_optional_group(&chars, cursor).map_err(|_| {
                     AppError::validation_refused(
-                        crate::error_reasons::library::EPISODE_FOLDER_OPTIONAL_GROUP_INVALID,
+                        crate::LibraryReason::EpisodeFolderOptionalGroupInvalid,
                         "invalid episode folder optional group",
                     )
                 })?;
@@ -4982,7 +4982,7 @@ pub(crate) fn episode_folder_discovery_pattern(template: &str) -> AppResult<rege
                     .position(|ch| *ch == '}')
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            crate::error_reasons::library::UNCLOSED_EPISODE_FOLDER_TOKEN,
+                            crate::LibraryReason::UnclosedEpisodeFolderToken,
                             "unclosed episode folder token",
                         )
                     })?
@@ -5023,7 +5023,7 @@ pub(crate) fn episode_folder_discovery_pattern(template: &str) -> AppResult<rege
     };
     regex::Regex::new(&pattern).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::library::EPISODE_FOLDER_PATTERN_INVALID,
+            crate::LibraryReason::EpisodeFolderPatternInvalid,
             format!("invalid episode folder pattern: {error}"),
         )
     })
@@ -5073,10 +5073,7 @@ fn invalid_optional_group_error(
             format!("{template_label} template does not support optional-group fallback branches")
         }
     };
-    AppError::validation_refused(
-        crate::error_reasons::library::TEMPLATE_OPTIONAL_GROUP_INVALID,
-        message,
-    )
+    AppError::validation_refused(crate::LibraryReason::TemplateOptionalGroupInvalid, message)
 }
 
 fn validate_rename_template_fragment<F>(
@@ -5113,14 +5110,14 @@ where
                 continue;
             }
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_BRACES_UNBALANCED,
+                crate::LibraryReason::TemplateBracesUnbalanced,
                 format!("{template_label} template contains an unmatched '}}'"),
             ));
         }
         if ch != '{' {
             if is_illegal_literal.is_some_and(|is_illegal| is_illegal(ch)) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::PATH_COMPONENT_INVALID,
+                    crate::LibraryReason::PathComponentInvalid,
                     format!(
                         "{template_label} template contains an illegal filesystem character: {ch:?}"
                     ),
@@ -5135,7 +5132,7 @@ where
                 .map_err(|error| invalid_optional_group_error(template_label, error))?;
             if !is_supported_token(&group.guard) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::TEMPLATE_TOKEN_UNSUPPORTED,
+                    crate::LibraryReason::TemplateTokenUnsupported,
                     format!(
                         "unsupported {template_label} template token: {{{}}}",
                         group.guard
@@ -5163,7 +5160,7 @@ where
 
         let Some(end) = chars[cursor + 1..].iter().position(|value| *value == '}') else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_BRACES_UNBALANCED,
+                crate::LibraryReason::TemplateBracesUnbalanced,
                 format!("{template_label} template contains an unmatched '{{'"),
             ));
         };
@@ -5171,13 +5168,13 @@ where
         let token_spec: String = chars[cursor + 1..end_index].iter().collect();
         if token_spec.contains('{') {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_BRACES_UNBALANCED,
+                crate::LibraryReason::TemplateBracesUnbalanced,
                 format!("{template_label} template contains an unmatched '{{'"),
             ));
         }
         let Some(parsed_token) = parse_rename_template_token_spec(token_spec.trim()) else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_TOKEN_UNSUPPORTED,
+                crate::LibraryReason::TemplateTokenUnsupported,
                 format!(
                     "unsupported {template_label} template token: {{{}}}",
                     token_spec.trim()
@@ -5186,7 +5183,7 @@ where
         };
         if !is_supported_token(&parsed_token.name) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_TOKEN_UNSUPPORTED,
+                crate::LibraryReason::TemplateTokenUnsupported,
                 format!(
                     "unsupported {template_label} template token: {{{}}}",
                     token_spec.trim()
@@ -5218,7 +5215,7 @@ fn validate_folder_component_template(
     let trimmed = template.trim();
     if trimmed.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::TEMPLATE_REQUIRED,
+            crate::LibraryReason::TemplateRequired,
             format!("{template_label} template is required"),
         ));
     }
@@ -5236,7 +5233,7 @@ fn validate_folder_component_template(
         let component = component.trim();
         if component.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::PATH_COMPONENT_INVALID,
+                crate::LibraryReason::PathComponentInvalid,
                 format!(
                     "{template_label} template must contain only relative, non-empty path components"
                 ),
@@ -5254,13 +5251,13 @@ fn validate_folder_component_template(
 
     if require_any_token && !state.saw_token {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::TEMPLATE_IDENTITY_TOKEN_REQUIRED,
+            crate::LibraryReason::TemplateIdentityTokenRequired,
             format!("{template_label} template must include at least one supported token"),
         ));
     }
     if !state.saw_required_token {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::TEMPLATE_IDENTITY_TOKEN_REQUIRED,
+            crate::LibraryReason::TemplateIdentityTokenRequired,
             format!(
                 "{template_label} template must include {{{}}}",
                 required_token.unwrap_or_default()
@@ -5334,7 +5331,7 @@ fn validate_rename_template_with_token_checker(
     let trimmed = template.trim();
     if trimmed.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::TEMPLATE_REQUIRED,
+            crate::LibraryReason::TemplateRequired,
             "rename template is required".to_string(),
         ));
     }
@@ -5686,10 +5683,7 @@ pub(crate) fn rename_plan_context_fingerprint(
 /// A plan whose fingerprint cannot be taken is refused the way a plan that
 /// changed under the operator is: it can never be confirmed.
 fn rename_plan_unconfirmable(_: crate::helpers::IdentityEncodeError) -> AppError {
-    AppError::validation_refused(
-        crate::error_reasons::library::RENAME_STALE_PLAN,
-        "rename_stale_plan",
-    )
+    AppError::validation_refused(crate::LibraryReason::RenameStalePlan, "rename_stale_plan")
 }
 
 struct GroupedTitleMediaFile {
@@ -8422,13 +8416,13 @@ impl AppUseCase {
     ) -> AppResult<RenameTitlesJobAccepted> {
         if title_ids.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TITLE_REQUIRED,
+                crate::LibraryReason::TitleRequired,
                 "at least one title is required for renaming",
             ));
         }
         if !self.resolve_rename_enabled(&facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RENAMER_DISABLED,
+                crate::LibraryReason::RenamerDisabled,
                 "renamer_disabled",
             ));
         }
@@ -8456,7 +8450,7 @@ impl AppUseCase {
         for title_id in title_ids {
             if !seen.insert(title_id.clone()) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::TITLE_ID_RENAME_REQUEST_DUPLICATED,
+                    crate::LibraryReason::TitleIdRenameRequestDuplicated,
                     format!("duplicate title id in rename request: {title_id}"),
                 ));
             }
@@ -8477,7 +8471,7 @@ impl AppUseCase {
             }
             if title.facet != facet {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
+                    crate::LibraryReason::RequestedFacetDoesNotMatchTitleFacet,
                     "requested facet does not match title facet",
                 ));
             }
@@ -8496,7 +8490,7 @@ impl AppUseCase {
                 .await
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::library::RENAME_ALREADY_RUNNING,
+                        crate::LibraryReason::RenameAlreadyRunning,
                         format!("a rename is already running for {}", title.name),
                     )
                 })?;
