@@ -52,6 +52,9 @@ MakeMKV reader's `registration` says where it comes from: `WORKER` (the
 worker's own, which always comes first), `SCRYER` (the key kept in Scryer),
 `UNREGISTERED` (none; it takes the key from Scryer), `UNSUPPORTED` (the
 worker takes no key from Scryer, so it is set up on its host) or `UNKNOWN`.
+`keyUnused: true` means the worker holds the key from Scryer and does not use
+it, because MakeMKV has the operator's own registration on that host; nothing
+needs to be done.
 
 **MakeMKV contacts its vendor over the network when it runs, and Scryer
 cannot turn that off.** Say this whenever the operator chooses MakeMKV,
@@ -265,14 +268,20 @@ which Scryer decides when the read starts (`discPlace` on
 6. **Choose, answer and start.** Agree on the titles as in step 8 before the
    start, and on these answers, so nothing waits for the operator unless
    something goes wrong:
-   - `acceptUnvouched`: some readers (MakeMKV always) cannot confirm that
-     every file was read whole. `true` uses such files when the reader
-     reported nothing wrong. It never covers damage a reader reported, or a
-     file two attempts at the read got different bytes of.
+   - `acceptUnvouched`: rarely needed. After a whole DVD is read, its worker
+     checks the bytes of every title, and a title that passes is used
+     whichever reader read it. The answer is for what stays unconfirmed: a
+     title the checks cannot settle, and reads the worker does not check
+     (chosen titles, Blu-rays, an older worker) by a reader that cannot
+     confirm its files, as MakeMKV cannot. `true` uses those when nothing is
+     known to be wrong. It never covers damage, titles still scrambled or cut
+     short, or a file two attempts at the read got different bytes of.
      `answers.acceptUnvouchedDefault` in `OpticalImport.graphql` is what to
      propose: `true` when the drive's worker has MakeMKV with a registration,
-     null once it was answered, and then leave the saved answer. Nothing is
-     accepted by the default itself. Send `true` only on the operator's own
+     null once it was answered, and then leave the saved answer. It matters
+     only for a read that brings no findings of its own (chosen titles,
+     Blu-rays, an older worker): a whole DVD's titles are judged by their
+     check, whatever it says. Nothing is accepted by the default itself. Send `true` only on the operator's own
      yes; Scryer keeps who and when.
    - `existingFiles`: needed when a chosen episode or film has a file.
      `REPLACE` replaces it as an upgrade does, once the new file is in
@@ -310,18 +319,46 @@ which Scryer decides when the read starts (`discPlace` on
    then chosen in step 8, and the import waits for that. The title's own or
    inherited quality profile is used unless `qualityProfileId` names
    another; a disc read again keeps the profile it was started with. A
-   refused start starts nothing. A profile with no transcode
-   policy is refused with `OPTICAL_NO_TRANSCODE_POLICY`. To force one reader for this
+   refused start starts nothing.
+
+   `OPTICAL_NO_TRANSCODE_POLICY`, as the start check's `refusalCode` or the
+   start's refusal, means the quality profile that would be used names no
+   transcode profile. Offer the operator both ways out:
+   - Another quality profile that has one, for this import only: send its id
+     as `qualityProfileId`.
+   - A transcode profile for this quality profile: the operator picks one
+     under "Transcode profile" in the quality profile's settings in the web
+     app (transcode profiles are made under Automation, Transcoding), or, on
+     their yes, `setQualityProfileTranscoding` with `qualityProfileId`,
+     `transcodeProfileId` and `original`. This applies to every title that
+     uses the quality profile. The operator also chooses whether the original
+     files stay or go (`original`).
+
+   Then run `OpticalStartCheck.graphql` again, and start. Titles held with
+   the same code after a start lost their transcode profile since: set it
+   again as above, then run `RetryOpticalTitles.graphql`. The import keeps
+   the quality profile it was started with.
+
+   To force one reader for this
    read, `SelectOpticalReader.graphql` first (`null` returns to the default
    order: FreeMKV, then MakeMKV when `autoFallback` is on).
    Follow `readPhase` (`QUEUED`, `READING`, then `READY`). While
    `readerPhase` is `PREPARING`, the worker's reader is opening the disc,
    which can take a minute, and no byte count moves. While it is `READING`, the worker's reader is still reading the
    disc, `readerReadBytes` of `readerTotalBytes` (MakeMKV reads it all on
-   the worker before Scryer receives a byte). Once it is `FINISHED`, which
+   the worker before Scryer receives a byte). While it is `CHECKING`, the
+   worker checks what was read before sending it, and the same two counts
+   are the check's; it can go back to `READING` when the check has the disc
+   read again. Once it is `FINISHED`, which
    can be short of `readerTotalBytes`, follow `receivedBytes` of
-   `totalBytes`, the copy to Scryer. With `discPlace` `WORKER` nothing is
-   copied then, and the read ends with its reader. Both are written about once a minute, and a read that
+   `totalBytes`, the copy to Scryer. A DVD's files are checked on the worker
+   before they are sent, so `receivedBytes` stays 0 until its reader ended,
+   whichever reader it is; at the end of a whole-disc read it is
+   `totalBytes`. `readerKind` names the reader that runs: from the moment
+   the read is given to its worker when only one can run, otherwise once the
+   worker says so, and is null while that is not known. With `discPlace` `WORKER` nothing is
+   copied then, and the read ends with its reader. Both are
+   written as they move, at least about once a minute, and a read that
    `FAILED` keeps them as they were when it stopped. What reached Scryer of
    a whole-disc read is kept with the import: reading the same disc again
    (`StartOpticalImport.graphql` with the same import) goes on from there,
@@ -357,7 +394,9 @@ which Scryer decides when the read starts (`discPlace` on
    `READ_UPLOAD_FAILED` the `uploadFault`, `uploadStatus` and
    `uploadRefusal` (`UPLOAD_STORE_FULL`: Scryer's transcode scratch folder
    needs room; `UPLOAD_STORE_FAILED`: Scryer could not read or write there;
-   the others: read again). A reader with
+   the others: read again). `READ_UNVOUCHED` is no
+   damage: the read was clean, and its reader cannot confirm its files, so
+   the titles' own findings or `acceptUnvouched` decide. A reader with
    `READ_READER_NOT_STARTED` was never run. `hashesUnverified: true` means the disc's checksums could not
    be checked on this read. `discRelease` says whether the disc can leave
    the drive: `NEEDED` while the import may still read it, `REMOVABLE`
@@ -443,11 +482,24 @@ which Scryer decides when the read starts (`discPlace` on
    for all of them). While `readPhase` is `PAUSED` or `FAILED`, that starts
    the read again instead, and is refused as a start is. A title held with a `files` fact in `reasonFacts` plays
    files its read did not surely read whole: `OPTICAL_DISC_UNREADABLE` when
-   the reader reported damage, `OPTICAL_READS_DISAGREE` when two attempts at
+   the reader reported damage or the worker's checks found it,
+   `OPTICAL_READ_NOT_DESCRAMBLED` when part of it is still scrambled and
+   would not play, `OPTICAL_READ_INCOMPLETE_TITLE` when the files end before
+   the title does, `OPTICAL_READS_DISAGREE` when two attempts at
    the read got different bytes of them, so neither copy is known to be
    right (`acceptUnvouched` never covers this), or `OPTICAL_READ_UNVOUCHED`
-   when the reader reported nothing wrong but cannot confirm them (every
-   title of a MakeMKV read, unless `acceptUnvouched` was answered). Only the
+   when nothing is known to be wrong but nothing confirms them either (and
+   `acceptUnvouched` was not answered).
+   `evidence` is what the worker's checks found of the title, null when it
+   did not check: `verdict` (`VOUCHED`, `DAMAGED`, `NOT_DESCRAMBLED`,
+   `INCOMPLETE`, or `INCONCLUSIVE` with the cause in `undecided`), `checks`,
+   `badSectors` of `expectedSectors`, `firstFault` with the `firstFile` and
+   `firstSector` where it starts, and `reread`: the worker reads a disc once
+   more by itself when a check fails, `SAME` means the second read was no
+   better. `reasonFacts` gives `badSectors`, `bytes`, `firstBadFile` and
+   `firstBadSector` for such a title. Say where it failed. Accepting a title
+   that is still scrambled or cut short brings in a file that does not play
+   whole: advise reading again. Only the
    titles that play such a file wait; the others go on. A title whose
    existing file is kept shows `OPTICAL_EXISTING_FILE_KEPT` instead,
    whatever its read was like. Show the files and ask: the operator can clean
@@ -490,7 +542,9 @@ which Scryer decides when the read starts (`discPlace` on
   (Scryer's switch for the worker is off),
   `OPTICAL_WORKER_FFMPEG_UNSUPPORTED` (the worker does not run a recent
   enough build of Scryer's ffmpeg; `workerId` names it; see step 1),
-  `OPTICAL_SETTING_INVALID`.
+  `OPTICAL_WORKER_PAUSED` (the worker is paused on its machine and starts no
+  inspection or title scan; `workerId` names it; resume it there, then ask
+  again; a queued read waits and starts by itself), `OPTICAL_SETTING_INVALID`.
 - Drive and disc: `OPTICAL_DRIVE_NOT_FOUND`, `OPTICAL_DRIVE_BUSY` (another
   job holds it), `OPTICAL_DRIVE_PERMISSION_DENIED` (the worker cannot open
   the device; fix on its host), `OPTICAL_DISC_CHANGED`,
@@ -519,7 +573,7 @@ which Scryer decides when the read starts (`discPlace` on
   another job; start again), `OPTICAL_WORKER_SCRATCH_INSUFFICIENT` and
   `OPTICAL_SCRATCH_INSUFFICIENT` (not enough space on the worker or on
   Scryer), `OPTICAL_NO_TRANSCODE_POLICY` (the title's quality profile has no
-  transcode policy, so nothing is copied).
+  transcode policy, so nothing is copied; see step 6).
 - Reading chosen titles: `OPTICAL_TITLES_MODE_UNAVAILABLE` (the drive's
   worker has no MakeMKV that can do it), `OPTICAL_TITLE_SCAN_REQUIRED` (scan
   first), `OPTICAL_TITLE_SCAN_TIMED_OUT` (scan again),
@@ -538,9 +592,11 @@ which Scryer decides when the read starts (`discPlace` on
   for this step, a preview's files have not arrived yet, or a read is
   already queued or running),
   `OPTICAL_IMPORT_ENDED` (completed, expired or cancelled),
-  `OPTICAL_IMPORT_CANCELLED`, `OPTICAL_READ_UNVOUCHED` (the reader reported
-  nothing wrong but cannot confirm the title's `files`; accept the read or
-  read again), `OPTICAL_EXISTING_FILES_UNANSWERED` (a chosen episode or film
+  `OPTICAL_IMPORT_CANCELLED`, `OPTICAL_READ_UNVOUCHED` (nothing is known to
+  be wrong with the title's `files`, but nothing confirms them; accept the
+  read or read again), `OPTICAL_READ_NOT_DESCRAMBLED` (part of the title is
+  still scrambled; read again), `OPTICAL_READ_INCOMPLETE_TITLE` (the read
+  ends before the title does; read again), `OPTICAL_EXISTING_FILES_UNANSWERED` (a chosen episode or film
   has a file; answer `existingFiles`), `OPTICAL_EXISTING_FILE_KEPT` (held
   because the answer was `KEEP`), `OPTICAL_DOLBY_VISION_LOST` (`titleIds`
   would lose Dolby Vision with this profile),

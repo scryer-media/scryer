@@ -13,6 +13,7 @@ query OpticalWorkers {
       ready
       missing
       registration
+      keyUnused
     }
   }
 }
