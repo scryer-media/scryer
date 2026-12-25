@@ -199,7 +199,7 @@ mod tests {
             ImportExpiryReason::DownloadNoLongerTracked.as_str()
         ));
         assert!(!is_import_attention_code(
-            crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED
+            crate::MediaReason::ProbeContainerTruncated.code()
         ));
         assert!(!is_import_attention_code("IMPORT_NO_SUCH_CODE"));
     }

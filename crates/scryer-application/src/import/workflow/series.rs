@@ -240,8 +240,8 @@ async fn import_series_download(
                 declared_extent,
                 ..
             }) => {
-                if reason_code.as_deref()
-                    == Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+                if reason_code.as_deref().and_then(crate::MediaReason::parse)
+                    == Some(crate::MediaReason::ProbeContainerTruncated)
                 {
                     truncation_hold = Some(declared_extent);
                 }
@@ -355,7 +355,7 @@ async fn import_series_download(
     // container's declared extent.
     let (truncation_code, declared_extent) = match truncation_hold {
         Some(declared_extent) => (
-            Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED.to_string()),
+            Some(crate::MediaReason::ProbeContainerTruncated.code().to_string()),
             declared_extent,
         ),
         None => (None, None),

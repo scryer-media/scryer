@@ -348,7 +348,7 @@ async fn linking_content_the_empty_title_marked_bad_places_nothing_and_records_n
 
     assert_eq!(
         refusal_code(&error),
-        Some(crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE)
+        Some(crate::MediaReason::ImportMatchesBadFile.code())
     );
     assert!(fixture.files(&fixture.movie).await.is_empty());
     let entries = std::fs::read_dir(&fixture.movie_folder)
@@ -846,7 +846,7 @@ async fn a_follow_of_content_the_paired_title_marked_bad_places_nothing_and_brea
     assert_eq!(record.state, FilmFileLinkState::Broken);
     assert_eq!(
         record.reason.as_deref(),
-        Some(crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE)
+        Some(crate::MediaReason::ImportMatchesBadFile.code())
     );
 }
 

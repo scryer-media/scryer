@@ -1957,7 +1957,7 @@ impl AppUseCase {
         if !cfg!(unix) {
             // The persisted non-Unix version does not identify a file after a move.
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_UNSUPPORTED_PLATFORM,
+                crate::MediaReason::RecycleUnsupportedPlatform,
                 "recycling a reported file is not available on this platform",
             ));
         }

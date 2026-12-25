@@ -37,7 +37,7 @@ pub(crate) struct ImportedFileAcceptance {
     pub audio_language_warning: Option<String>,
     /// Set when an operator-chosen file was imported although it is shorter
     /// than its container declares. The import result carries it as a
-    /// warning with [`crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED`].
+    /// warning with [`crate::MediaReason::ProbeContainerTruncated`].
     pub container_truncation: Option<ContainerTruncation>,
 }
 
@@ -51,8 +51,7 @@ pub(crate) struct ContainerTruncation {
 
 impl ContainerTruncation {
     /// The warning's stable code.
-    pub(crate) const REASON_CODE: &'static str =
-        crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED;
+    pub(crate) const REASON_CODE: &'static str = crate::MediaReason::ProbeContainerTruncated.code();
 }
 
 pub(crate) struct PreparedImportCandidate {
@@ -202,7 +201,6 @@ impl TitleBadFiles {
         incumbent: Option<&crate::TitleMediaFile>,
         new_file: &Path,
     ) -> Option<&'static str> {
-        use crate::error_reasons::media;
         if let Some(incumbent) = incumbent
             && let Some(rejection) = self.upgrade_refusal(app, &[incumbent]).await
         {
@@ -211,12 +209,12 @@ impl TitleBadFiles {
         let identities = match self.identities(app).await {
             Ok([]) => return None,
             Ok(identities) => identities.iter().collect::<Vec<_>>(),
-            Err(_) => return Some(media::BAD_FILE_LOOKUP_FAILED),
+            Err(_) => return Some(crate::MediaReason::BadFileLookupFailed.code()),
         };
         match crate::media_issues::reported_content_among(new_file, &identities).await {
-            Ok(Some(_)) => Some(media::IMPORT_MATCHES_BAD_FILE),
+            Ok(Some(_)) => Some(crate::MediaReason::ImportMatchesBadFile.code()),
             Ok(None) => None,
-            Err(_) => Some(media::BAD_FILE_LOOKUP_FAILED),
+            Err(_) => Some(crate::MediaReason::BadFileLookupFailed.code()),
         }
     }
 }
@@ -227,7 +225,7 @@ pub struct ImportedFileRejection {
     pub recycle_reason: &'static str,
     pub skip_reason: Option<ImportSkipReason>,
     pub blocking_rule_codes: Vec<String>,
-    /// For a [`crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED`] hold,
+    /// For a [`crate::MediaReason::ProbeContainerTruncated`] hold,
     /// the structure that declares the file reaches further than it does,
     /// with its declared end and the file's length; `None` otherwise.
     pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
@@ -249,14 +247,18 @@ impl ImportedFileRejection {
                 | DISC_REVIEW_REQUIRED_CODE
                 | MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE
                 | POST_DOWNLOAD_RULE_ERROR_CODE
-                | crate::error_reasons::media::BAD_FILE_LOOKUP_FAILED
-                | crate::error_reasons::media::UPGRADE_REPLACES_BAD_FILE
-                | crate::error_reasons::media::UNVERIFIED_REPLACEMENT
-                | crate::error_reasons::media::REFERENCES_REQUIRE_REVIEW
-                | crate::error_reasons::media::PROBE_IO_FAILED
-                | crate::error_reasons::media::PROBE_MALFORMED
-                | crate::error_reasons::media::PROBE_ENCRYPTED
-                | crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED
+        ) || matches!(
+            crate::MediaReason::parse(self.recycle_reason),
+            Some(
+                crate::MediaReason::BadFileLookupFailed
+                    | crate::MediaReason::UpgradeReplacesBadFile
+                    | crate::MediaReason::UnverifiedReplacement
+                    | crate::MediaReason::ReferencesRequireReview
+                    | crate::MediaReason::ProbeIoFailed
+                    | crate::MediaReason::ProbeMalformed
+                    | crate::MediaReason::ProbeEncrypted
+                    | crate::MediaReason::ProbeContainerTruncated
+            )
         ) || self
             .blocking_rule_codes
             .iter()
@@ -284,10 +286,9 @@ pub(crate) fn review_hold_skip_reason_for_code(code: &str) -> ImportSkipReason {
         SOURCE_CHANGED_AFTER_PROBE_CODE | IMPORT_SOURCE_CHANGED_AFTER_PROBE_CODE
     ) {
         ImportSkipReason::SourceChanged
-    } else if matches!(
-        code,
-        SOURCE_SNAPSHOT_UNAVAILABLE_CODE | crate::error_reasons::media::BAD_FILE_LOOKUP_FAILED
-    ) {
+    } else if code == SOURCE_SNAPSHOT_UNAVAILABLE_CODE
+        || crate::MediaReason::parse(code) == Some(crate::MediaReason::BadFileLookupFailed)
+    {
         ImportSkipReason::SourceUnavailable
     } else {
         ImportSkipReason::PolicyMismatch
@@ -306,11 +307,11 @@ fn disc_review_rejection(message: impl Into<String>) -> ImportedFileRejection {
 
 /// A disc review hold whose cause travels as `reason`, a `media` code.
 fn coded_disc_review_rejection(
-    reason: &'static str,
+    reason: impl crate::reason_codes::IntoReasonCode,
     message: impl Into<String>,
 ) -> ImportedFileRejection {
     ImportedFileRejection {
-        blocking_rule_codes: vec![reason.to_string()],
+        blocking_rule_codes: vec![reason.into_reason_code().to_string()],
         ..disc_review_rejection(message)
     }
 }
@@ -333,19 +334,18 @@ pub(crate) async fn disc_selection_source(
     path: &Path,
     selection: &scryer_media_types::DiscSelection,
 ) -> Result<DiscSelectionSource, ImportedFileRejection> {
-    use crate::error_reasons::media as reasons;
     if scryer_domain::is_disc_image(path) {
         return Ok(DiscSelectionSource::Image);
     }
     let Some(root) = crate::import::disc_folder_pick::disc_folder_root(path) else {
         return Err(coded_disc_review_rejection(
-            reasons::DISC_SELECTION_REQUIRES_DISC,
+            crate::MediaReason::DiscSelectionRequiresDisc,
             "a disc title can only be chosen for an ISO image or a Blu-ray or DVD folder",
         ));
     };
     if !selection.episode_mappings.is_empty() {
         return Err(coded_disc_review_rejection(
-            reasons::DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE,
+            crate::MediaReason::DiscEpisodeMappingsRequireIsoImage,
             "disc titles can be mapped to episodes only on an ISO image",
         ));
     }
@@ -357,13 +357,13 @@ pub(crate) async fn disc_selection_source(
     {
         let Some(disc) = crate::import::disc_folder_pick::read_disc(root).await else {
             return Err(coded_disc_review_rejection(
-                reasons::REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED,
+                crate::MediaReason::RequestedDiscTitleCouldNotEstablished,
                 "the disc folder could not be read to find the chosen title",
             ));
         };
         if crate::media::disc_selection::find_title(&disc, title_id).is_none() {
             return Err(coded_disc_review_rejection(
-                reasons::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+                crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
                 format!("the disc folder has no title {title_id}"),
             ));
         }
@@ -373,7 +373,7 @@ pub(crate) async fn disc_selection_source(
     {
         let _ = (root, title_id);
         Err(coded_disc_review_rejection(
-            reasons::REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED,
+            crate::MediaReason::RequestedDiscTitleCouldNotEstablished,
             "native disc inspection is not available in this build; the chosen title cannot be checked",
         ))
     }
@@ -415,15 +415,14 @@ fn import_source_snapshot_unavailable_rejection(
 /// and the file left where it is; the release is blocklisted when its name is
 /// known.
 fn content_block_rejection(path: &Path) -> ImportedFileRejection {
-    use crate::error_reasons::media;
     ImportedFileRejection {
         message: format!(
             "import content matches a file confirmed bad for this title: {}",
             path.display()
         ),
-        recycle_reason: media::IMPORT_MATCHES_BAD_FILE,
+        recycle_reason: crate::MediaReason::ImportMatchesBadFile.code(),
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
-        blocking_rule_codes: vec![media::IMPORT_MATCHES_BAD_FILE.to_string()],
+        blocking_rule_codes: vec![crate::MediaReason::ImportMatchesBadFile.code().to_string()],
         declared_extent: None,
     }
 }
@@ -434,15 +433,14 @@ fn content_block_lookup_rejection(
     path: &Path,
     detail: impl std::fmt::Display,
 ) -> ImportedFileRejection {
-    use crate::error_reasons::media;
     ImportedFileRejection {
         message: format!(
             "could not check {} against the title's bad files: {detail}",
             path.display()
         ),
-        recycle_reason: media::BAD_FILE_LOOKUP_FAILED,
+        recycle_reason: crate::MediaReason::BadFileLookupFailed.code(),
         skip_reason: Some(ImportSkipReason::SourceUnavailable),
-        blocking_rule_codes: vec![media::BAD_FILE_LOOKUP_FAILED.to_string()],
+        blocking_rule_codes: vec![crate::MediaReason::BadFileLookupFailed.code().to_string()],
         declared_extent: None,
     }
 }
@@ -451,15 +449,18 @@ fn content_block_lookup_rejection(
 /// library only through the operator's confirmed recycle, so the upgrade is
 /// held and both files stay where they are.
 fn bad_incumbent_rejection(path: &Path) -> ImportedFileRejection {
-    use crate::error_reasons::media;
     ImportedFileRejection {
         message: format!(
             "the upgrade would replace a file marked bad for this title: {}",
             path.display()
         ),
-        recycle_reason: media::UPGRADE_REPLACES_BAD_FILE,
+        recycle_reason: crate::MediaReason::UpgradeReplacesBadFile.code(),
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
-        blocking_rule_codes: vec![media::UPGRADE_REPLACES_BAD_FILE.to_string()],
+        blocking_rule_codes: vec![
+            crate::MediaReason::UpgradeReplacesBadFile
+                .code()
+                .to_string(),
+        ],
         declared_extent: None,
     }
 }
@@ -1183,7 +1184,11 @@ fn path_is_symlink(path: &Path) -> bool {
         == Some(crate::disk::EntryKind::Symlink)
 }
 
-fn media_review_hold(code: &'static str, message: impl Into<String>) -> ImportedFileGateDecision {
+fn media_review_hold(
+    code: impl crate::reason_codes::IntoReasonCode,
+    message: impl Into<String>,
+) -> ImportedFileGateDecision {
+    let code = code.into_reason_code();
     ImportedFileGateDecision::Rejected(ImportedFileRejection {
         message: message.into(),
         recycle_reason: code,
@@ -1274,12 +1279,11 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         }));
     }
 
-    use crate::error_reasons::media as reasons;
     use scryer_media_types::formats::{MediaHandling, media_format_for_path};
     let handling = media_format_for_path(path).map(|entry| entry.handling);
     if handling == Some(MediaHandling::Companion) {
         return media_review_hold(
-            reasons::REFERENCES_REQUIRE_REVIEW,
+            crate::MediaReason::ReferencesRequireReview,
             "disc companion files require review with their referenced media",
         );
     }
@@ -1292,7 +1296,10 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
     {
         Ok(probe) => probe,
         Err(error)
-            if error.validation_reason() == Some(reasons::SOURCE_CHANGED_DURING_INSPECTION) =>
+            if error
+                .validation_reason()
+                .and_then(crate::MediaReason::parse)
+                == Some(crate::MediaReason::SourceChangedDuringInspection) =>
         {
             return ImportedFileGateDecision::Rejected(import_source_changed_rejection(
                 path, error,
@@ -1327,14 +1334,19 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
             if handling == Some(MediaHandling::Playlist)
                 && matches!(error, mediaprobe::ProbeError::Unsupported(_))
             {
-                return media_review_hold(reasons::REFERENCES_REQUIRE_REVIEW, error.to_string());
+                return media_review_hold(
+                    crate::MediaReason::ReferencesRequireReview,
+                    error.to_string(),
+                );
             }
             if runtime_sample_validation.mode == RuntimeSampleValidationMode::EnforceAutomatic {
                 let code = match &error {
                     mediaprobe::ProbeError::Io { .. } | mediaprobe::ProbeError::SourceChanged => {
-                        reasons::PROBE_IO_FAILED
+                        crate::MediaReason::ProbeIoFailed.code()
                     }
-                    mediaprobe::ProbeError::Malformed(_) => reasons::PROBE_MALFORMED,
+                    mediaprobe::ProbeError::Malformed(_) => {
+                        crate::MediaReason::ProbeMalformed.code()
+                    }
                     // Unsupported, and any kind this version does not know.
                     _ => MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
                 };
@@ -1363,10 +1375,16 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
     use scryer_media_types::ProbeStatus;
     match details.report.status {
         ProbeStatus::Encrypted => {
-            return media_review_hold(reasons::PROBE_ENCRYPTED, "encrypted media requires review");
+            return media_review_hold(
+                crate::MediaReason::ProbeEncrypted,
+                "encrypted media requires review",
+            );
         }
         ProbeStatus::Malformed => {
-            return media_review_hold(reasons::PROBE_MALFORMED, "malformed media requires review");
+            return media_review_hold(
+                crate::MediaReason::ProbeMalformed,
+                "malformed media requires review",
+            );
         }
         _ => {}
     }
@@ -1393,7 +1411,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         unavailable || !has_video_codec || (duration_seconds.is_none() && !operator_override);
     if unverified && has_existing_file {
         return media_review_hold(
-            reasons::UNVERIFIED_REPLACEMENT,
+            crate::MediaReason::UnverifiedReplacement,
             "unavailable media analysis cannot authorize replacing an existing file",
         );
     }
@@ -1788,12 +1806,11 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         return ImportedFileGateDecision::Accepted(Box::new(acceptance));
     }
 
-    use crate::error_reasons::media as reasons;
     use scryer_media_types::formats::{MediaHandling, media_format_for_path};
     let handling = media_format_for_path(path).map(|entry| entry.handling);
     if handling == Some(MediaHandling::Companion) {
         return media_review_hold(
-            reasons::REFERENCES_REQUIRE_REVIEW,
+            crate::MediaReason::ReferencesRequireReview,
             "disc companion files require review with their referenced media",
         );
     }
@@ -1802,16 +1819,18 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
             Ok(true) => {}
             Ok(false) => {
                 return media_review_hold(
-                    reasons::REFERENCES_REQUIRE_REVIEW,
+                    crate::MediaReason::ReferencesRequireReview,
                     "playlist references cannot safely survive relocation",
                 );
             }
-            Err(error) => return media_review_hold(reasons::PROBE_IO_FAILED, error.to_string()),
+            Err(error) => {
+                return media_review_hold(crate::MediaReason::ProbeIoFailed, error.to_string());
+            }
         }
     }
     if _has_existing_file && handling != Some(MediaHandling::StreamLink) {
         return media_review_hold(
-            reasons::UNVERIFIED_REPLACEMENT,
+            crate::MediaReason::UnverifiedReplacement,
             "unavailable media analysis cannot authorize replacing an existing file",
         );
     }
@@ -2866,9 +2885,9 @@ async fn finalize_import_rejection(
     }
     // A download that matched a file marked bad carries its code in its own
     // field, and its reason is the explanation alone.
-    let reason_code = (rejection.recycle_reason
-        == crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE)
-        .then(|| rejection.recycle_reason.to_string());
+    let reason_code = (crate::MediaReason::parse(rejection.recycle_reason)
+        == Some(crate::MediaReason::ImportMatchesBadFile))
+    .then(|| rejection.recycle_reason.to_string());
     let reason = if reason_code.is_some() {
         Some(rejection.message.clone())
     } else {
@@ -3159,11 +3178,11 @@ mod tests {
         };
         assert_eq!(
             rejection.recycle_reason,
-            crate::error_reasons::media::PROBE_IO_FAILED
+            crate::MediaReason::ProbeIoFailed.code()
         );
         assert_eq!(
             rejection.blocking_rule_codes,
-            vec![crate::error_reasons::media::PROBE_IO_FAILED]
+            vec![crate::MediaReason::ProbeIoFailed.code()]
         );
         assert_eq!(std::fs::read(&incumbent).unwrap(), b"preserve incumbent");
         assert!(!missing.exists());
@@ -3276,7 +3295,7 @@ mod tests {
         };
         assert_eq!(
             rejection.recycle_reason,
-            crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED
+            crate::MediaReason::ProbeContainerTruncated.code()
         );
         assert!(rejection.requires_review());
         assert_eq!(rejection.declared_extent, Some(expected));
@@ -3333,7 +3352,7 @@ mod tests {
             ImportedFileGateDecision::Rejected(rejection) => {
                 assert_ne!(
                     rejection.recycle_reason,
-                    crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED
+                    crate::MediaReason::ProbeContainerTruncated.code()
                 );
                 assert_eq!(rejection.declared_extent, None);
             }
@@ -3441,7 +3460,7 @@ mod tests {
         };
         assert_eq!(
             rejection.recycle_reason,
-            crate::error_reasons::media::PROBE_IO_FAILED
+            crate::MediaReason::ProbeIoFailed.code()
         );
 
         let ImportedFileGateDecision::Accepted(acceptance) =
@@ -5180,17 +5199,16 @@ mod source_review_reason_tests {
 
     #[test]
     fn media_review_codes_preserve_sources_for_every_import_origin() {
-        use crate::error_reasons::media;
         use crate::import_decide::{
             ImportOrigin, RejectionDisposition, prepare_rejection_disposition_for_origin,
         };
         for code in [
-            media::UNVERIFIED_REPLACEMENT,
-            media::REFERENCES_REQUIRE_REVIEW,
-            media::PROBE_IO_FAILED,
-            media::PROBE_MALFORMED,
-            media::PROBE_ENCRYPTED,
-            media::PROBE_CONTAINER_TRUNCATED,
+            crate::MediaReason::UnverifiedReplacement,
+            crate::MediaReason::ReferencesRequireReview,
+            crate::MediaReason::ProbeIoFailed,
+            crate::MediaReason::ProbeMalformed,
+            crate::MediaReason::ProbeEncrypted,
+            crate::MediaReason::ProbeContainerTruncated,
         ] {
             let ImportedFileGateDecision::Rejected(mut rejection) =
                 media_review_hold(code, "rewritten explanation")
@@ -5207,10 +5225,10 @@ mod source_review_reason_tests {
                 ImportSkipReason::PolicyMismatch
             );
             assert_eq!(
-                review_hold_skip_reason_for_code(code),
+                review_hold_skip_reason_for_code(code.code()),
                 ImportSkipReason::PolicyMismatch
             );
-            assert_eq!(rejection.blocking_rule_codes, vec![code.to_owned()]);
+            assert_eq!(rejection.blocking_rule_codes, vec![code.code().to_owned()]);
             // Safety follows the stable reason even if persisted rule details are absent.
             rejection.blocking_rule_codes.clear();
             assert!(rejection.requires_review(), "{code}");

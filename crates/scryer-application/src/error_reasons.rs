@@ -7410,122 +7410,131 @@ pub mod services {
 
 pub mod media {
     /// The file's content matches one of the title's bad-file blocklist entries.
-    pub const IMPORT_MATCHES_BAD_FILE: &str = "MEDIA_IMPORT_MATCHES_BAD_FILE";
+    pub const IMPORT_MATCHES_BAD_FILE: &str = crate::MediaReason::ImportMatchesBadFile.code();
     /// The title's bad-file entries could not be read, so the import waits for review.
-    pub const BAD_FILE_LOOKUP_FAILED: &str = "MEDIA_BAD_FILE_LOOKUP_FAILED";
+    pub const BAD_FILE_LOOKUP_FAILED: &str = crate::MediaReason::BadFileLookupFailed.code();
     /// An upgrade would replace a file marked bad, so it waits for review.
-    pub const UPGRADE_REPLACES_BAD_FILE: &str = "MEDIA_UPGRADE_REPLACES_BAD_FILE";
+    pub const UPGRADE_REPLACES_BAD_FILE: &str = crate::MediaReason::UpgradeReplacesBadFile.code();
     /// The report is not, or is no longer, an authorized delete.
-    pub const REMEDIATION_NOT_AVAILABLE: &str = "MEDIA_REMEDIATION_NOT_AVAILABLE";
+    pub const REMEDIATION_NOT_AVAILABLE: &str = crate::MediaReason::RemediationNotAvailable.code();
     /// A confirmed delete stopped before it finished.
-    pub const RECYCLE_FAILED: &str = "MEDIA_RECYCLE_FAILED";
+    pub const RECYCLE_FAILED: &str = crate::MediaReason::RecycleFailed.code();
     /// A report's details are longer than the limit.
-    pub const DETAILS_TOO_LONG: &str = "MEDIA_DETAILS_TOO_LONG";
+    pub const DETAILS_TOO_LONG: &str = crate::MediaReason::DetailsTooLong.code();
     /// A report with the reason `other` needs details.
-    pub const REASON_REQUIRES_DETAILS: &str = "MEDIA_REASON_REQUIRES_DETAILS";
+    pub const REASON_REQUIRES_DETAILS: &str = crate::MediaReason::ReasonRequiresDetails.code();
     /// A report reason is not one of the known reasons.
-    pub const REASON_UNKNOWN: &str = "MEDIA_REASON_UNKNOWN";
+    pub const REASON_UNKNOWN: &str = crate::MediaReason::ReasonUnknown.code();
     /// The reported file has other hard links, so deleting it would not free it.
-    pub const RECYCLE_HARDLINKED_FILE: &str = "MEDIA_RECYCLE_HARDLINKED_FILE";
+    pub const RECYCLE_HARDLINKED_FILE: &str = crate::MediaReason::RecycleHardlinkedFile.code();
     /// The reported file's only other name is its copy in the download folder;
     /// the delete takes both names only when the operator chooses that.
-    pub const RECYCLE_HARDLINKED_DOWNLOAD_COPY: &str = "MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY";
+    pub const RECYCLE_HARDLINKED_DOWNLOAD_COPY: &str =
+        crate::MediaReason::RecycleHardlinkedDownloadCopy.code();
     /// A title manager's delete of a file they mark bad needs its confirmed
     /// recycle preview.
-    pub const RECYCLE_CONFIRMATION_REQUIRED: &str = "MEDIA_RECYCLE_CONFIRMATION_REQUIRED";
+    pub const RECYCLE_CONFIRMATION_REQUIRED: &str =
+        crate::MediaReason::RecycleConfirmationRequired.code();
     /// Deleting a reported file is not supported on this platform.
-    pub const RECYCLE_UNSUPPORTED_PLATFORM: &str = "MEDIA_RECYCLE_UNSUPPORTED_PLATFORM";
+    pub const RECYCLE_UNSUPPORTED_PLATFORM: &str =
+        crate::MediaReason::RecycleUnsupportedPlatform.code();
     /// The recycled item is a file marked bad; confirm to restore it and clear the mark.
-    pub const RESTORE_MATCHES_BAD_FILE: &str = "MEDIA_RESTORE_MATCHES_BAD_FILE";
+    pub const RESTORE_MATCHES_BAD_FILE: &str = crate::MediaReason::RestoreMatchesBadFile.code();
     /// Unavailable media analysis cannot authorize replacement of an existing file.
-    pub const UNVERIFIED_REPLACEMENT: &str = "MEDIA_UNVERIFIED_REPLACEMENT";
+    pub const UNVERIFIED_REPLACEMENT: &str = crate::MediaReason::UnverifiedReplacement.code();
     /// References or companion files cannot safely survive relocation.
-    pub const REFERENCES_REQUIRE_REVIEW: &str = "MEDIA_REFERENCES_REQUIRE_REVIEW";
+    pub const REFERENCES_REQUIRE_REVIEW: &str = crate::MediaReason::ReferencesRequireReview.code();
     /// The source could not be read during media analysis.
-    pub const PROBE_IO_FAILED: &str = "MEDIA_PROBE_IO_FAILED";
+    pub const PROBE_IO_FAILED: &str = crate::MediaReason::ProbeIoFailed.code();
     /// The source has malformed media structure.
-    pub const PROBE_MALFORMED: &str = "MEDIA_PROBE_MALFORMED";
+    pub const PROBE_MALFORMED: &str = crate::MediaReason::ProbeMalformed.code();
     /// Encrypted media requires manual review.
-    pub const PROBE_ENCRYPTED: &str = "MEDIA_PROBE_ENCRYPTED";
+    pub const PROBE_ENCRYPTED: &str = crate::MediaReason::ProbeEncrypted.code();
     /// The file is shorter than its container declares, so part of it is
     /// missing; it is held for review instead of imported.
-    pub const PROBE_CONTAINER_TRUNCATED: &str = "MEDIA_PROBE_CONTAINER_TRUNCATED";
+    pub const PROBE_CONTAINER_TRUNCATED: &str = crate::MediaReason::ProbeContainerTruncated.code();
     /// Media file was not found.
-    pub const FILE_NOT_FOUND: &str = "MEDIA_FILE_NOT_FOUND";
+    pub const FILE_NOT_FOUND: &str = crate::MediaReason::FileNotFound.code();
     /// Registered media path changed before inspection.
     pub const REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION: &str =
-        "MEDIA_REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION";
+        crate::MediaReason::RegisteredMediaPathChangedBeforeInspection.code();
     /// Media source changed during inspection.
-    pub const SOURCE_CHANGED_DURING_INSPECTION: &str = "MEDIA_SOURCE_CHANGED_DURING_INSPECTION";
+    pub const SOURCE_CHANGED_DURING_INSPECTION: &str =
+        crate::MediaReason::SourceChangedDuringInspection.code();
     /// Disc episode mapping limit exceeded.
     pub const DISC_EPISODE_MAPPING_LIMIT_EXCEEDED: &str =
-        "MEDIA_DISC_EPISODE_MAPPING_LIMIT_EXCEEDED";
+        crate::MediaReason::DiscEpisodeMappingLimitExceeded.code();
     /// Map each complete disc title to one episode; combined episodes require separate authored playback titles.
     pub const MAP_EACH_COMPLETE_DISC_TITLE_ONE_EPISODE: &str =
-        "MEDIA_MAP_EACH_COMPLETE_DISC_TITLE_ONE_EPISODE";
+        crate::MediaReason::MapEachCompleteDiscTitleOneEpisode.code();
     /// A mapped disc title no longer exists; review the mapping.
-    pub const MAPPED_DISC_TITLE_NO_LONGER_EXISTS: &str = "MEDIA_MAPPED_DISC_TITLE_NO_LONGER_EXISTS";
+    pub const MAPPED_DISC_TITLE_NO_LONGER_EXISTS: &str =
+        crate::MediaReason::MappedDiscTitleNoLongerExists.code();
     /// A mapped disc title has incomplete or unsupported analysis.
     pub const MAPPED_DISC_TITLE_INCOMPLETE_UNSUPPORTED_ANALYSIS: &str =
-        "MEDIA_MAPPED_DISC_TITLE_INCOMPLETE_UNSUPPORTED_ANALYSIS";
+        crate::MediaReason::MappedDiscTitleIncompleteUnsupportedAnalysis.code();
     /// Each episode and distinct playback title can occur in only one mapping.
     pub const EACH_EPISODE_DISTINCT_PLAYBACK_TITLE_OCCUR_ONLY_ONE_MAPPING: &str =
-        "MEDIA_EACH_EPISODE_DISTINCT_PLAYBACK_TITLE_OCCUR_ONLY_ONE_MAPPING";
+        crate::MediaReason::EachEpisodeDistinctPlaybackTitleOccurOnlyOneMapping.code();
     /// Mapped episode does not belong to this title.
     pub const MAPPED_EPISODE_DOES_NOT_BELONG_TITLE: &str =
-        "MEDIA_MAPPED_EPISODE_DOES_NOT_BELONG_TITLE";
+        crate::MediaReason::MappedEpisodeDoesNotBelongTitle.code();
     /// A mapped disc title has no established runtime.
     pub const MAPPED_DISC_TITLE_NO_ESTABLISHED_RUNTIME: &str =
-        "MEDIA_MAPPED_DISC_TITLE_NO_ESTABLISHED_RUNTIME";
+        crate::MediaReason::MappedDiscTitleNoEstablishedRuntime.code();
     /// A disc title's runtime is implausible for the episode it is mapped to.
     pub const DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE: &str =
-        "MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE";
+        crate::MediaReason::DiscTitleRuntimeSecondsImplausibleEpisode.code();
     /// Image has no recognized disc titles.
-    pub const IMAGE_NO_RECOGNIZED_DISC_TITLES: &str = "MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES";
+    pub const IMAGE_NO_RECOGNIZED_DISC_TITLES: &str =
+        crate::MediaReason::ImageNoRecognizedDiscTitles.code();
     /// Episode mappings require a series title.
     pub const EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE: &str =
-        "MEDIA_EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE";
+        crate::MediaReason::EpisodeMappingsRequireSeriesTitle.code();
     /// Disc episode mappings require an ISO image.
     pub const DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE: &str =
-        "MEDIA_DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE";
+        crate::MediaReason::DiscEpisodeMappingsRequireIsoImage.code();
     /// Disc analysis requires review before episodes can be made available.
     pub const DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE: &str =
-        "MEDIA_DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE";
+        crate::MediaReason::DiscAnalysisRequiresReviewBeforeEpisodesMadeAvailable.code();
     /// Media source or selection changed during mapping; refresh and retry.
     pub const SOURCE_SELECTION_CHANGED_DURING_MAPPING: &str =
-        "MEDIA_SOURCE_SELECTION_CHANGED_DURING_MAPPING";
+        crate::MediaReason::SourceSelectionChangedDuringMapping.code();
     /// Disc selection requires an ISO image.
-    pub const DISC_SELECTION_REQUIRES_ISO_IMAGE: &str = "MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE";
+    pub const DISC_SELECTION_REQUIRES_ISO_IMAGE: &str =
+        crate::MediaReason::DiscSelectionRequiresIsoImage.code();
     /// A disc title was chosen for a source that is not a disc: neither an
     /// ISO image nor a clip of a Blu-ray folder.
-    pub const DISC_SELECTION_REQUIRES_DISC: &str = "MEDIA_DISC_SELECTION_REQUIRES_DISC";
+    pub const DISC_SELECTION_REQUIRES_DISC: &str =
+        crate::MediaReason::DiscSelectionRequiresDisc.code();
     /// Invalid numeric disc title identity.
     pub const NUMERIC_DISC_TITLE_IDENTITY_INVALID: &str =
-        "MEDIA_NUMERIC_DISC_TITLE_IDENTITY_INVALID";
+        crate::MediaReason::NumericDiscTitleIdentityInvalid.code();
     /// The requested disc title could not be established; review its inspection status.
     pub const REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED: &str =
-        "MEDIA_REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED";
+        crate::MediaReason::RequestedDiscTitleCouldNotEstablished.code();
     /// The requested disc title does not exist.
     pub const REQUESTED_DISC_TITLE_DOES_NOT_EXIST: &str =
         super::disc::DiscImportReason::RequestedTitleMissing.code();
     /// Media source or selection changed during inspection; refresh and retry.
     pub const SOURCE_SELECTION_CHANGED_DURING_INSPECTION: &str =
-        "MEDIA_SOURCE_SELECTION_CHANGED_DURING_INSPECTION";
+        crate::MediaReason::SourceSelectionChangedDuringInspection.code();
     /// A search language is unknown; choose a language offered by the search language picker.
     pub const SEARCH_LANGUAGE_CHOOSE_LANGUAGE_OFFERED_SEARCH_LANGUAGE_PICKER_UNKNOWN: &str =
-        "MEDIA_SEARCH_LANGUAGE_CHOOSE_LANGUAGE_OFFERED_SEARCH_LANGUAGE_PICKER_UNKNOWN";
+        crate::MediaReason::SearchLanguageChooseLanguageOfferedSearchLanguagePickerUnknown.code();
     /// At most 16 search languages are allowed.
-    pub const MOST_SEARCH_LANGUAGES_ALLOWED: &str = "MEDIA_MOST_SEARCH_LANGUAGES_ALLOWED";
+    pub const MOST_SEARCH_LANGUAGES_ALLOWED: &str =
+        crate::MediaReason::MostSearchLanguagesAllowed.code();
     /// Native diagnostics are not compiled into this target.
     pub const NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET: &str =
-        "MEDIA_NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET";
+        crate::MediaReason::NativeDiagnosticsNotCompiledIntoTarget.code();
     /// No video stream was found in the selected media.
-    pub const VIDEO_NOT_FOUND: &str = "MEDIA_VIDEO_NOT_FOUND";
+    pub const VIDEO_NOT_FOUND: &str = crate::MediaReason::VideoNotFound.code();
     /// The media analysis result is invalid.
-    pub const ANALYSIS_INVALID: &str = "MEDIA_ANALYSIS_INVALID";
+    pub const ANALYSIS_INVALID: &str = crate::MediaReason::AnalysisInvalid.code();
     /// An image host answered that the address no longer serves an image
     /// (HTTP 403, 404 or 410).
-    pub const IMAGE_SOURCE_GONE: &str = "MEDIA_IMAGE_SOURCE_GONE";
+    pub const IMAGE_SOURCE_GONE: &str = crate::MediaReason::ImageSourceGone.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         IMAGE_SOURCE_GONE,

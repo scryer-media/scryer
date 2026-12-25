@@ -22,7 +22,7 @@ use crate::{
 
 /// Whether a fetch failed because the image host said the image is gone.
 pub fn is_image_source_gone(error: &AppError) -> bool {
-    error.reason() == Some(crate::error_reasons::media::IMAGE_SOURCE_GONE)
+    error.reason().and_then(crate::MediaReason::parse) == Some(crate::MediaReason::ImageSourceGone)
 }
 
 /// Told when the image proxy finds a title's artwork gone at its host.

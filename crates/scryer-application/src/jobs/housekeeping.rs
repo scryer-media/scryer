@@ -2575,7 +2575,7 @@ impl AppUseCase {
         };
         if !clear_bad_file {
             return Err(AppError::validation_refused_with_facts(
-                crate::error_reasons::media::RESTORE_MATCHES_BAD_FILE,
+                crate::MediaReason::RestoreMatchesBadFile,
                 "this recycled file was marked bad for its title; confirm to restore it and clear the mark",
                 vec![crate::RefusalFact::new(
                     crate::media_issues::BAD_FILE_ENTRY_ID_FACT,

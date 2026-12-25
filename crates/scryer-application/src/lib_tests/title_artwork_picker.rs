@@ -189,7 +189,7 @@ impl TitleImageProcessor for AnsweringProcessor {
 fn gone() -> AppResult<()> {
     Err(AppError::RepositoryFailed {
         message: "image source answered 404".into(),
-        reason: crate::error_reasons::media::IMAGE_SOURCE_GONE,
+        reason: crate::MediaReason::ImageSourceGone.code(),
     })
 }
 

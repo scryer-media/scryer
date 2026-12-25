@@ -71,7 +71,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media::FILE_NOT_FOUND,
+                    crate::MediaReason::FileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;
@@ -124,13 +124,13 @@ impl AppUseCase {
         if let Some(id) = file_id {
             let saved = expected.as_ref().ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media::FILE_NOT_FOUND,
+                    crate::MediaReason::FileNotFound,
                     format!("media file {id}"),
                 )
             })?;
             if crate::stored_paths::stored_path_to_path_buf(&saved.file_path) != path {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media::REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION,
+                    crate::MediaReason::RegisteredMediaPathChangedBeforeInspection,
                     "registered media path changed before inspection",
                 ));
             }
@@ -148,7 +148,7 @@ impl AppUseCase {
             .await?;
         if source != MediaSourceVersion::read(&path).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
+                crate::MediaReason::SourceChangedDuringInspection,
                 "media source changed during inspection",
             ));
         }
@@ -172,7 +172,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media::FILE_NOT_FOUND,
+                    crate::MediaReason::FileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;
@@ -202,7 +202,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         if disc.selection.episode_mappings.len() > 512 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::DISC_EPISODE_MAPPING_LIMIT_EXCEEDED,
+                crate::MediaReason::DiscEpisodeMappingLimitExceeded,
                 "disc episode mapping limit exceeded",
             ));
         }
@@ -212,7 +212,7 @@ impl AppUseCase {
         for mapping in &disc.selection.episode_mappings {
             let [episode_id] = mapping.episode_ids.as_slice() else {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media::MAP_EACH_COMPLETE_DISC_TITLE_ONE_EPISODE,
+                    crate::MediaReason::MapEachCompleteDiscTitleOneEpisode,
                     "map each complete disc title to one episode; combined episodes require separate authored playback titles",
                 ));
             };
@@ -225,7 +225,7 @@ impl AppUseCase {
                 })
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::media::MAPPED_DISC_TITLE_NO_LONGER_EXISTS,
+                        crate::MediaReason::MappedDiscTitleNoLongerExists,
                         format!(
                             "mapped disc title {} no longer exists; review the mapping",
                             mapping.disc_title_id
@@ -234,7 +234,7 @@ impl AppUseCase {
                 })?;
             if authored.report.status != scryer_media_types::ProbeStatus::Complete {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media::MAPPED_DISC_TITLE_INCOMPLETE_UNSUPPORTED_ANALYSIS,
+                    crate::MediaReason::MappedDiscTitleIncompleteUnsupportedAnalysis,
                     format!(
                         "mapped disc title {} has incomplete or unsupported analysis",
                         authored.id
@@ -242,7 +242,10 @@ impl AppUseCase {
                 ));
             }
             if !episode_ids.insert(episode_id.clone()) || !title_ids.insert(authored.id.clone()) {
-                return Err(AppError::validation_refused(crate::error_reasons::media::EACH_EPISODE_DISTINCT_PLAYBACK_TITLE_OCCUR_ONLY_ONE_MAPPING, "each episode and distinct playback title can occur in only one mapping"));
+                return Err(AppError::validation_refused(
+                    crate::MediaReason::EachEpisodeDistinctPlaybackTitleOccurOnlyOneMapping,
+                    "each episode and distinct playback title can occur in only one mapping",
+                ));
             }
             let episode = self
                 .services
@@ -253,7 +256,7 @@ impl AppUseCase {
                 .filter(|episode| episode.title_id == title.id)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::media::MAPPED_EPISODE_DOES_NOT_BELONG_TITLE,
+                        crate::MediaReason::MappedEpisodeDoesNotBelongTitle,
                         "mapped episode does not belong to this title",
                     )
                 })?;
@@ -277,7 +280,7 @@ impl AppUseCase {
                 .filter(|value| value.is_finite() && *value > 0.0)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::media::MAPPED_DISC_TITLE_NO_ESTABLISHED_RUNTIME,
+                        crate::MediaReason::MappedDiscTitleNoEstablishedRuntime,
                         format!(
                             "mapped disc title {} has no established runtime",
                             authored.id
@@ -289,7 +292,7 @@ impl AppUseCase {
             });
             if !plausible {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media::DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE,
+                    crate::MediaReason::DiscTitleRuntimeSecondsImplausibleEpisode,
                     format!(
                         "disc title {} runtime ({actual:.3} seconds) is implausible for episode {episode_id}",
                         authored.id
@@ -321,14 +324,14 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let disc = analysis.details.disc.as_mut().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::media::IMAGE_NO_RECOGNIZED_DISC_TITLES,
+                crate::MediaReason::ImageNoRecognizedDiscTitles,
                 "image has no recognized disc titles",
             )
         })?;
         let validation = self.validate_disc_episode_mappings(title, disc).await;
         if *source != MediaSourceVersion::read(path).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
+                crate::MediaReason::SourceChangedDuringInspection,
                 "media source changed during inspection",
             ));
         }
@@ -362,14 +365,14 @@ impl AppUseCase {
     ) -> AppResult<TitleMediaFile> {
         if mappings.len() > 512 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::DISC_EPISODE_MAPPING_LIMIT_EXCEEDED,
+                crate::MediaReason::DiscEpisodeMappingLimitExceeded,
                 "disc episode mapping limit exceeded",
             ));
         }
         let files = &self.services.library.media_files;
         let expected = files.get_media_file_by_id(file_id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::media::FILE_NOT_FOUND,
+                crate::MediaReason::FileNotFound,
                 format!("media file {file_id}"),
             )
         })?;
@@ -384,14 +387,14 @@ impl AppUseCase {
             })?;
         if !crate::facet_definition(&title.facet).has_episodes {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE,
+                crate::MediaReason::EpisodeMappingsRequireSeriesTitle,
                 "episode mappings require a series title",
             ));
         }
         let path = crate::stored_paths::stored_path_to_path_buf(&expected.file_path);
         if !scryer_domain::is_disc_image(&path) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE,
+                crate::MediaReason::DiscEpisodeMappingsRequireIsoImage,
                 "disc episode mappings require an ISO image",
             ));
         }
@@ -410,7 +413,7 @@ impl AppUseCase {
             .await?;
         if source != MediaSourceVersion::read(&path).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
+                crate::MediaReason::SourceChangedDuringInspection,
                 "media source changed during inspection",
             ));
         }
@@ -420,17 +423,20 @@ impl AppUseCase {
                 files
                     .record_media_analysis_attempt(&expected, &analysis)
                     .await?;
-                return Err(AppError::validation_refused(crate::error_reasons::media::DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE, "disc analysis requires review before episodes can be made available"));
+                return Err(AppError::validation_refused(
+                    crate::MediaReason::DiscAnalysisRequiresReviewBeforeEpisodesMadeAvailable,
+                    "disc analysis requires review before episodes can be made available",
+                ));
             }
             MediaAnalysisOutcome::NoVideo => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media::VIDEO_NOT_FOUND,
+                    crate::MediaReason::VideoNotFound,
                     MediaAnalysisOutcome::NO_VIDEO_MESSAGE,
                 ));
             }
             MediaAnalysisOutcome::Invalid(error) => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media::ANALYSIS_INVALID,
+                    crate::MediaReason::AnalysisInvalid,
                     error,
                 ));
             }
@@ -442,13 +448,13 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_SELECTION_CHANGED_DURING_MAPPING,
+                crate::MediaReason::SourceSelectionChangedDuringMapping,
                 "media source or selection changed during mapping; refresh and retry",
             ));
         }
         files.get_media_file_by_id(file_id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::media::FILE_NOT_FOUND,
+                crate::MediaReason::FileNotFound,
                 format!("media file {file_id}"),
             )
         })
@@ -464,7 +470,7 @@ impl AppUseCase {
         let files = &self.services.library.media_files;
         let expected = files.get_media_file_by_id(file_id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::media::FILE_NOT_FOUND,
+                crate::MediaReason::FileNotFound,
                 format!("media file {file_id}"),
             )
         })?;
@@ -480,7 +486,7 @@ impl AppUseCase {
         let path = crate::stored_paths::stored_path_to_path_buf(&expected.file_path);
         if !scryer_domain::is_disc_image(&path) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::DISC_SELECTION_REQUIRES_ISO_IMAGE,
+                crate::MediaReason::DiscSelectionRequiresIsoImage,
                 "disc selection requires an ISO image",
             ));
         }
@@ -488,7 +494,7 @@ impl AppUseCase {
             id.is_empty() || id.len() > 16 || !id.bytes().all(|byte| byte.is_ascii_digit())
         }) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::NUMERIC_DISC_TITLE_IDENTITY_INVALID,
+                crate::MediaReason::NumericDiscTitleIdentityInvalid,
                 "invalid numeric disc title identity",
             ));
         }
@@ -507,7 +513,7 @@ impl AppUseCase {
             .await?;
         if source != MediaSourceVersion::read(&path).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
+                crate::MediaReason::SourceChangedDuringInspection,
                 "media source changed during inspection",
             ));
         }
@@ -518,19 +524,19 @@ impl AppUseCase {
                     .record_media_analysis_attempt(&expected, &analysis)
                     .await?;
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media::REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED,
+                    crate::MediaReason::RequestedDiscTitleCouldNotEstablished,
                     "the requested disc title could not be established; review its inspection status",
                 ));
             }
             MediaAnalysisOutcome::NoVideo => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media::VIDEO_NOT_FOUND,
+                    crate::MediaReason::VideoNotFound,
                     MediaAnalysisOutcome::NO_VIDEO_MESSAGE,
                 ));
             }
             MediaAnalysisOutcome::Invalid(error) => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media::ANALYSIS_INVALID,
+                    crate::MediaReason::AnalysisInvalid,
                     error,
                 ));
             }
@@ -553,13 +559,13 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::SOURCE_SELECTION_CHANGED_DURING_INSPECTION,
+                crate::MediaReason::SourceSelectionChangedDuringInspection,
                 "media source or selection changed during inspection; refresh and retry",
             ));
         }
         files.get_media_file_by_id(file_id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::media::FILE_NOT_FOUND,
+                crate::MediaReason::FileNotFound,
                 format!("media file {file_id}"),
             )
         })

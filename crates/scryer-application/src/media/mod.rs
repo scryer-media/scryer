@@ -17,5 +17,6 @@ pub(crate) mod language;
 pub(crate) mod language_data;
 pub(crate) mod language_preference;
 pub(crate) mod metrics;
+pub(crate) mod reasons;
 pub(crate) mod refresh;
 pub(crate) mod release_labels;

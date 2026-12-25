@@ -209,7 +209,7 @@ pub(crate) async fn probe_native_catalog(
     let source_after = super::discs::MediaSourceVersion::read(&source_path).await?;
     if key.source.as_ref() != Some(&source_after) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media::SOURCE_CHANGED_DURING_INSPECTION,
+            crate::MediaReason::SourceChangedDuringInspection,
             "media source changed during inspection",
         ));
     }
@@ -269,7 +269,7 @@ impl MediaAnalyzer for NativeMediaAnalyzer {
         {
             let _ = (path, selection);
             Err(AppError::validation_refused(
-                crate::error_reasons::media::NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET,
+                crate::MediaReason::NativeDiagnosticsNotCompiledIntoTarget,
                 "native diagnostics are not compiled into this target",
             ))
         }

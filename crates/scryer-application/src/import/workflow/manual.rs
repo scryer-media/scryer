@@ -3092,7 +3092,9 @@ fn with_container_truncation(
     reason_code: Option<&str>,
     declared_extent: Option<scryer_media_types::DeclaredExtent>,
 ) -> ManualImportFileResult {
-    if reason_code == Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED) {
+    if reason_code.and_then(crate::MediaReason::parse)
+        == Some(crate::MediaReason::ProbeContainerTruncated)
+    {
         result.reason_code = reason_code.map(str::to_string);
         result.declared_extent = declared_extent;
     }
