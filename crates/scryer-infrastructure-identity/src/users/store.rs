@@ -680,7 +680,7 @@ impl UserUiSettingsRepository for UserStore {
                         .await?;
                     if updated == 0 {
                         return Err(AppError::validation_refused(
-                            scryer_application::error_reasons::settings::CATALOG_VIEW_MODE_REQUIRED,
+                            scryer_application::SettingsReason::CatalogViewModeRequired,
                             "a catalog sort needs a saved layout; save it with a view mode",
                         ));
                     }
@@ -1168,7 +1168,7 @@ fn saved_filter_write_refusal(error: AppError) -> AppError {
     match error.repository_kind() {
         Some(scryer_application::RepositoryErrorKind::UniqueViolation) => {
             AppError::validation_refused(
-                scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN,
+                scryer_application::SettingsReason::SavedFilterNameTaken,
                 "a saved filter with this name already exists",
             )
         }
@@ -3492,14 +3492,14 @@ mod tests {
     #[test]
     fn saved_filter_unique_violations_refuse_by_index() {
         use scryer_application::RepositoryErrorKind;
-        use scryer_application::error_reasons::settings;
         let refusal = |kind| {
             saved_filter_write_refusal(AppError::repository_failure(kind, "driver"))
                 .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse)
         };
         assert_eq!(
             refusal(RepositoryErrorKind::UniqueViolation),
-            Some(settings::SAVED_FILTER_NAME_TAKEN)
+            Some(scryer_application::SettingsReason::SavedFilterNameTaken)
         );
         assert_eq!(refusal(RepositoryErrorKind::Other), None);
     }
@@ -3576,8 +3576,10 @@ mod tests {
         .await
         .expect_err("duplicate name on Files");
         assert_eq!(
-            files_taken.validation_reason(),
-            Some(scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN)
+            files_taken
+                .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse),
+            Some(scryer_application::SettingsReason::SavedFilterNameTaken)
         );
         let files_second = UserUiSettingsRepository::create_saved_filter(
             &store,
@@ -3640,8 +3642,10 @@ mod tests {
         .await
         .expect_err("duplicate name");
         assert_eq!(
-            taken.validation_reason(),
-            Some(scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN)
+            taken
+                .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse),
+            Some(scryer_application::SettingsReason::SavedFilterNameTaken)
         );
 
         // Ordered by name; the newer default replaced the older one.
@@ -3766,8 +3770,10 @@ mod tests {
         .await
         .expect_err("rename onto a taken name");
         assert_eq!(
-            rename.validation_reason(),
-            Some(scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN)
+            rename
+                .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse),
+            Some(scryer_application::SettingsReason::SavedFilterNameTaken)
         );
         let updated = UserUiSettingsRepository::update_saved_filter(
             &store,
@@ -4086,8 +4092,10 @@ mod tests {
         .await
         .expect_err("sort without a layout");
         assert_eq!(
-            refused.validation_reason(),
-            Some(scryer_application::error_reasons::settings::CATALOG_VIEW_MODE_REQUIRED)
+            refused
+                .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse),
+            Some(scryer_application::SettingsReason::CatalogViewModeRequired)
         );
 
         // Saved with the view mode, the sort is returned with it.

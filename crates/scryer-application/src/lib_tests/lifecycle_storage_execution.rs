@@ -1191,7 +1191,7 @@ async fn a_file_replaced_after_its_deletion_was_planned_is_preserved_on_retry() 
     assert!(
         recorded_reasons
             .iter()
-            .any(|reason| reason == crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED),
+            .any(|reason| reason == crate::LibraryReason::LifecycleDeletionFileChanged.code()),
         "the journal records why the file was kept: {recorded_reasons:?}"
     );
 }
@@ -1306,7 +1306,7 @@ async fn a_planned_file_rewritten_with_the_same_bytes_is_refused_then_planned_ag
     let (run_id, file) = deletion_journal(fixture.execution.evaluation.all_action_runs().await);
     assert_eq!(
         file["error_reason"].as_str(),
-        Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+        Some(crate::LibraryReason::LifecycleDeletionFileChanged.code())
     );
     assert_eq!(file["completed"].as_bool(), Some(false));
     assert_eq!(std::fs::read(&media_path).expect("planned file"), bytes);
@@ -1354,7 +1354,7 @@ async fn a_planned_file_that_changes_again_after_it_is_planned_again_is_kept() {
     assert_ne!(again_file["plan"], file["plan"], "planned again");
     assert_eq!(
         again_file["error_reason"].as_str(),
-        Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+        Some(crate::LibraryReason::LifecycleDeletionFileChanged.code())
     );
     assert_eq!(std::fs::read(&media_path).expect("planned file"), bytes);
     assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
@@ -2381,8 +2381,10 @@ async fn a_refused_video_delete_leaves_its_subs_folder_subtitles() {
         .await
         .expect_err("the delete is refused");
     assert_eq!(
-        refusal.validation_reason(),
-        Some(crate::error_reasons::library::RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER)
+        refusal
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RecordedSubtitlePathOutsideTitleSOwnedFolder)
     );
     app.delete_media_file(&fixture.execution.user, &media_file_id, true, None, None)
         .await

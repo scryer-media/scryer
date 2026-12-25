@@ -1896,7 +1896,7 @@ impl AppUseCase {
                     "failed to restore the library numbering after its layout could not be written"
                 );
                 Err(AppError::validation_refused(
-                    crate::error_reasons::library::NUMBERING_RESTORE_FAILED,
+                    crate::LibraryReason::NumberingRestoreFailed,
                     "the library numbering was changed, but its episode layout could not be written and the previous numbering could not be put back; no file moved",
                 ))
             }
@@ -3209,7 +3209,7 @@ pub(crate) fn library_layout_not_written(title: &Title, error: &AppError) -> App
         "failed to write the community library layout"
     );
     AppError::validation_refused(
-        crate::error_reasons::library::LAYOUT_NOT_WRITTEN,
+        crate::LibraryReason::LayoutNotWritten,
         "the episode layout for this library numbering could not be written; the numbering and the files were left as they are",
     )
 }

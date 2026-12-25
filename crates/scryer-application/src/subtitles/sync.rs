@@ -762,7 +762,7 @@ fn embedded_reference_subtitle(
             | scryer_matroska_join::TextTrackError::ElementLimit { .. },
         ) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT,
+                crate::SubtitleReason::ResyncEmbeddedReadLimit,
                 "the embedded subtitle track needs more of the video read than a re-sync reads",
             ));
         }
@@ -1239,8 +1239,10 @@ mod tests {
         for over in [budget(64, 1_000), budget(size, 4)] {
             let error = embedded_reference_subtitle(&video_path, 0, over).unwrap_err();
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT)
+                error
+                    .validation_reason()
+                    .and_then(crate::SubtitleReason::parse),
+                Some(crate::SubtitleReason::ResyncEmbeddedReadLimit)
             );
         }
     }

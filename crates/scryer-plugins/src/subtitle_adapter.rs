@@ -419,7 +419,7 @@ impl SubtitleProviderClient for WasmSubtitleClient {
                 let codec = sdk_image_codec(image.codec);
                 if !subtitle.capabilities.generates_from_image_codec(codec) {
                     return Err(AppError::validation_refused(
-                        scryer_application::error_reasons::subtitles::GENERATE_GENERATOR_UNAVAILABLE,
+                        scryer_application::SubtitleReason::GenerateGeneratorUnavailable,
                         format!(
                             "subtitle provider '{}' does not read {} subtitle streams",
                             self.provider_name,
@@ -639,7 +639,7 @@ impl WasmSubtitleClient {
         }
         let unavailable = |message: String| {
             AppError::validation_refused(
-                scryer_application::error_reasons::subtitles::GENERATE_RESOURCE_UNAVAILABLE,
+                scryer_application::SubtitleReason::GenerateResourceUnavailable,
                 message,
             )
         };

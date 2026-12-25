@@ -81,7 +81,7 @@ pub(crate) fn validated_preference_languages(
             && normalize_required_audio_requirements([value.to_string()]).is_empty()
     }) {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::settings::AUDIO_LANGUAGE_UNKNOWN,
+            crate::SettingsReason::AudioLanguageUnknown,
             format!("unknown {label} \"{}\"", unknown.trim()),
             vec![crate::RefusalFact::new(
                 crate::error_reasons::settings::AUDIO_LANGUAGE_FACT,
@@ -262,7 +262,7 @@ pub struct UpdateMediaSettings {
 fn parse_import_mode_setting(raw: Option<String>) -> AppResult<Option<ImportMode>> {
     raw.map(|value| {
         ImportMode::from_setting(&value).map_err(|message| {
-            AppError::validation_refused(crate::error_reasons::settings::SETTING_VALUE_INVALID, format!(
+            AppError::validation_refused(crate::SettingsReason::SettingValueInvalid, format!(
                 "invalid {IMPORT_MODE_KEY} setting value '{}': {message}",
                 value.trim()
             ))
@@ -282,7 +282,7 @@ fn normalize_chmod_setting(raw: Option<String>, key_name: &str) -> AppResult<Opt
 fn validate_chmod_setting(value: &str, key_name: &str) -> AppResult<()> {
     let len = value.len();
     if !(len == 3 || len == 4) || !value.bytes().all(|byte| (b'0'..=b'7').contains(&byte)) {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::SETTING_VALUE_INVALID, format!(
+        return Err(AppError::validation_refused(crate::SettingsReason::SettingValueInvalid, format!(
             "invalid {key_name} setting value '{value}': expected a 3 or 4 digit octal mask"
         )));
     }
@@ -294,11 +294,11 @@ fn normalize_chown_group_setting(raw: Option<String>) -> AppResult<Option<String
         return Ok(None);
     };
     if value.contains('\0') {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID, "invalid permissions.chown_group setting value: group cannot contain NUL".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::PermissionsChownGroupSettingValueInvalid, "invalid permissions.chown_group setting value: group cannot contain NUL".to_string()));
     }
     if value.chars().all(|ch| ch.is_ascii_digit()) {
         value.parse::<u32>().map_err(|_| {
-            AppError::validation_refused(crate::error_reasons::settings::PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID, format!(
+            AppError::validation_refused(crate::SettingsReason::PermissionsChownGroupSettingValueInvalid, format!(
                 "invalid permissions.chown_group setting value '{value}': numeric gid is outside range"
             ))
         })?;
@@ -1174,7 +1174,7 @@ impl AppUseCase {
                     .await
                 }
                 _ => Err(AppError::unauthorized_reason(
-                    crate::error_reasons::settings::LIBRARY_ACCESS_DENIED,
+                    crate::SettingsReason::LibraryAccessDenied,
                     "You do not have access to this library".to_string(),
                 )),
             };
@@ -1471,17 +1471,17 @@ impl AppUseCase {
                 || input.specials_folder_template.is_some()
                 || input.use_season_folders.is_some())
         {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME, "season folder templates are only supported for series and anime".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::SeasonFolderTemplatesOnlySupportedSeriesAnime, "season folder templates are only supported for series and anime".to_string()));
         }
         if definition.settings.monitor_specials_key.is_none() && input.monitor_specials.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+                crate::SettingsReason::MonitorSpecialsNotValidForMovies,
                 "monitor_specials is not valid for movies".to_string(),
             ));
         }
         let movie_availability = input.movie_availability.clone().normalized()?;
         if !definition.has_release_windows && !movie_availability.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE, "movie availability settings require scope movie".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::MovieAvailabilitySettingsRequireScopeMovie, "movie availability settings require scope movie".to_string()));
         }
         if let Some(template) = input.season_folder_template.as_deref() {
             crate::validate_season_folder_template(template)?;
@@ -1727,7 +1727,7 @@ impl AppUseCase {
 
         if let Some(value) = input.plexmatch_write_on_import {
             let Some(key) = definition.settings.plexmatch_write_on_import_key else {
-                return Err(AppError::validation_refused(crate::error_reasons::settings::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME, "plexmatch_write_on_import is only valid for series and anime".to_string()));
+                return Err(AppError::validation_refused(crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnime, "plexmatch_write_on_import is only valid for series and anime".to_string()));
             };
             self.services
                 .config
@@ -1969,7 +1969,7 @@ impl AppUseCase {
             || input.inter_season_movies.is_some()
             || input.monitor_filler_movies.is_some()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME, "anime-specific settings require scope anime".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::AnimeSpecificSettingsRequireScopeAnime, "anime-specific settings require scope anime".to_string()));
         }
 
         if !movie_availability.is_empty() {
@@ -1989,7 +1989,7 @@ impl AppUseCase {
         }
 
         if changed_keys.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::MEDIA_SETTING_CHANGE_REQUIRED, "at least one media setting change is required".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::MediaSettingChangeRequired, "at least one media setting change is required".to_string()));
         }
 
         self.emit_settings_saved(

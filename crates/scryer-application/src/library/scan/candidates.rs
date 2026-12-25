@@ -565,7 +565,7 @@ fn validate_owned_series_import_identity(
     };
     if series_identity_conflicts(hint, owner) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::FOLDER_OWNERSHIP_CONFLICT,
+            crate::LibraryReason::FolderOwnershipConflict,
             "Imported identity conflicts with the existing folder owner; resolve the title identity before scanning.",
         ));
     }
@@ -3002,8 +3002,10 @@ mod tests {
         let error = validate_owned_series_import_identity(&candidate, &owner)
             .expect_err("different source identity must be refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::FOLDER_OWNERSHIP_CONFLICT)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::FolderOwnershipConflict)
         );
         assert_eq!(owner.folder_path, original.folder_path);
         assert_eq!(owner.external_ids, original.external_ids);
@@ -3039,8 +3041,9 @@ mod tests {
             assert_eq!(
                 validate_owned_series_import_identity(&candidate, &owner)
                     .expect_err("a known provider disagreement still conflicts")
-                    .validation_reason(),
-                Some(crate::error_reasons::library::FOLDER_OWNERSHIP_CONFLICT)
+                    .validation_reason()
+                    .and_then(crate::LibraryReason::parse),
+                Some(crate::LibraryReason::FolderOwnershipConflict)
             );
         }
     }

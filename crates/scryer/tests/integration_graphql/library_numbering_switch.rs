@@ -467,8 +467,10 @@ async fn a_switch_whose_layout_cannot_be_written_moves_nothing() {
         .expect_err("the layout could not be written");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::library::LAYOUT_NOT_WRITTEN)
+        error
+            .validation_reason()
+            .and_then(scryer_application::LibraryReason::parse),
+        Some(scryer_application::LibraryReason::LayoutNotWritten)
     );
     assert_eq!(
         numbering_of(&ctx, &chain.title_id).await,
@@ -539,8 +541,10 @@ async fn a_restore_that_cannot_put_back_the_applied_record_still_restores_the_nu
         .expect_err("the layout could not be written");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::library::LAYOUT_NOT_WRITTEN)
+        error
+            .validation_reason()
+            .and_then(scryer_application::LibraryReason::parse),
+        Some(scryer_application::LibraryReason::LayoutNotWritten)
     );
     assert_eq!(
         numbering_of(&ctx, &chain.title_id).await,
@@ -604,8 +608,10 @@ async fn a_switch_whose_numbering_cannot_be_put_back_says_so() {
         .expect_err("neither the layout nor the restore could be written");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::library::NUMBERING_RESTORE_FAILED)
+        error
+            .validation_reason()
+            .and_then(scryer_application::LibraryReason::parse),
+        Some(scryer_application::LibraryReason::NumberingRestoreFailed)
     );
     assert_eq!(
         numbering_of(&ctx, &chain.title_id).await,

@@ -12,6 +12,7 @@ pub(crate) mod nfo;
 pub(crate) mod pending_imports;
 pub mod profile_slots;
 pub mod recycle_bin;
+pub(crate) mod refusal;
 pub(crate) mod rename;
 pub(crate) mod title_matching;
 pub(crate) mod user_delete;

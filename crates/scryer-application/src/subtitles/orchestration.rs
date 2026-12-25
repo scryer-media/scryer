@@ -388,7 +388,7 @@ async fn resolve_runtime_subtitle_providers(
     if enabled_configs.is_empty() {
         return Ok(RuntimeSubtitleProviders::NoProviders(
             AppError::validation_refused(
-                crate::error_reasons::subtitles::NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED,
+                crate::SubtitleReason::NoEnabledSubtitleProvidersNotConfigured,
                 "no enabled subtitle providers are configured".to_string(),
             ),
         ));
@@ -507,7 +507,7 @@ async fn runtime_subtitle_provider_for_download(
     }
 
     Err(AppError::not_found_reason(
-        crate::error_reasons::subtitles::SUBTITLE_PROVIDER_NOT_NOT_FOUND,
+        crate::SubtitleReason::SubtitleProviderNotNotFound,
         format!("subtitle provider '{provider_name}' is not configured"),
     ))
 }
@@ -589,8 +589,10 @@ async fn check_download_destination_on_disk(
 /// Whether `error` is the refusal to overwrite a subtitle Scryer did not
 /// download. It is the outcome of the search, not a provider failure.
 fn is_existing_subtitle_refusal(error: &AppError) -> bool {
-    error.validation_reason()
-        == Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+    error
+        .validation_reason()
+        .and_then(crate::SubtitleReason::parse)
+        == Some(crate::SubtitleReason::ExistingSubtitleNotDownloaded)
 }
 
 /// The configuration named by `provider_config_id` when it is among `usable`,
@@ -1110,7 +1112,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                    crate::SubtitleReason::MediaFileNotFound,
                     "media file not found".to_string(),
                 )
             })?;
@@ -1160,7 +1162,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                    crate::SubtitleReason::MediaFileNotFound,
                     "media file not found".to_string(),
                 )
             })?;
@@ -1312,7 +1314,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                    crate::SubtitleReason::MediaFileNotFound,
                     "media file not found".to_string(),
                 )
             })?;
@@ -1324,7 +1326,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::TITLE_NOT_FOUND,
+                    crate::SubtitleReason::TitleNotFound,
                     "title not found".to_string(),
                 )
             })?;
@@ -2628,7 +2630,7 @@ pub(crate) async fn run_subtitle_search_for_file(
         .await?
         .ok_or_else(|| {
             crate::AppError::not_found_reason(
-                crate::error_reasons::subtitles::TITLE_NOT_FOUND,
+                crate::SubtitleReason::TitleNotFound,
                 "title not found",
             )
         })?;
@@ -2655,7 +2657,7 @@ pub(crate) async fn run_subtitle_search_for_file(
         .await?
         .ok_or_else(|| {
             crate::AppError::not_found_reason(
-                crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                crate::SubtitleReason::MediaFileNotFound,
                 "media file not found",
             )
         })?;
@@ -2930,7 +2932,7 @@ async fn search_automatic_subtitles_for_file(
         .filter(|file| file.title_id == title.id)
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                crate::SubtitleReason::MediaFileNotFound,
                 "Media file no longer exists in this title",
             )
         })?;
@@ -2943,7 +2945,7 @@ async fn search_automatic_subtitles_for_file(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::subtitles::TITLE_NOT_FOUND,
+                crate::SubtitleReason::TitleNotFound,
                 "Title no longer exists",
             )
         })?;
@@ -2965,7 +2967,7 @@ async fn search_automatic_subtitles_for_file(
             Some(true) => {}
             Some(false) => {
                 return Err(AppError::not_found_reason(
-                    crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                    crate::SubtitleReason::MediaFileNotFound,
                     "Media file no longer exists",
                 ));
             }
@@ -2985,7 +2987,7 @@ async fn search_automatic_subtitles_for_file(
     let profile = search.profile_for(app, title).await?;
     if !settings.enabled || profile.items.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::BATCH_DISABLED,
+            crate::SubtitleReason::BatchDisabled,
             "Subtitle search is disabled or no languages are configured",
         ));
     }
@@ -4377,7 +4379,7 @@ mod tests {
             classify_cycle_download_failure(&staged_failure(
                 SubtitleDownloadStage::Extraction,
                 AppError::validation_refused(
-                    crate::error_reasons::subtitles::ARCHIVE_SUBTITLE_NOT_FOUND,
+                    crate::SubtitleReason::ArchiveSubtitleNotFound,
                     "subtitle archive did not contain a supported subtitle file",
                 ),
             )),

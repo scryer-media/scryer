@@ -19,7 +19,7 @@ pub(crate) fn default_monitor_type_choices(facet: &MediaFacet) -> &'static [&'st
 fn validate_default_monitor_type(facet: &MediaFacet, value: &str) -> AppResult<()> {
     if !default_monitor_type_choices(facet).contains(&value) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::DEFAULT_MONITOR_TYPE_INVALID,
+            crate::LibraryReason::DefaultMonitorTypeInvalid,
             "Choose a monitoring default supported by this library",
         ));
     }
@@ -62,7 +62,7 @@ fn normalize_root_folders(entries: Vec<RootFolderEntry>) -> AppResult<Vec<RootFo
     for entry in entries {
         let path = entry.path.trim().to_string();
         if path.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::ROOT_FOLDER_PATH_REQUIRED, "root folder path is required".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::RootFolderPathRequired, "root folder path is required".to_string()));
         }
         if !seen_paths.insert(path.clone()) {
             continue;
@@ -77,7 +77,7 @@ fn normalize_root_folders(entries: Vec<RootFolderEntry>) -> AppResult<Vec<RootFo
     }
 
     if normalized.is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::ROOT_REQUIRED, "at least one root folder is required".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::RootRequired, "at least one root folder is required".to_string()));
     }
 
     let default_index = default_index.unwrap_or(0);
@@ -356,7 +356,7 @@ impl AppUseCase {
             .default_for_facet(facet.clone())
             .await?
         else {
-            return Err(AppError::not_found_reason(crate::error_reasons::settings::DEFAULT_LIBRARY_NOT_FOUND, format!(
+            return Err(AppError::not_found_reason(crate::SettingsReason::DefaultLibraryNotFound, format!(
                 "default {} library",
                 facet.as_str()
             )));
@@ -496,7 +496,7 @@ impl AppUseCase {
                 .libraries
                 .default_for_facet(facet.clone())
                 .await?
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::DEFAULT_LIBRARY_NOT_FOUND, format!("default {} library", facet.as_str())))?;
+                .ok_or_else(|| AppError::not_found_reason(crate::SettingsReason::DefaultLibraryNotFound, format!("default {} library", facet.as_str())))?;
 
             let canonical_roots = root_folder_entries_from_library_roots(&library.roots);
             let legacy_roots = self.read_legacy_root_folders_for_facet(facet).await?;
@@ -719,14 +719,14 @@ fn configured_request_quality_profile_ids(
 
 fn library_not_found(library_id: &str) -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::settings::LIBRARY_NOT_FOUND,
+        crate::SettingsReason::LibraryNotFound,
         format!("library {library_id}"),
     )
 }
 
 fn library_access_denied() -> AppError {
     AppError::unauthorized_reason(
-        crate::error_reasons::settings::LIBRARY_ACCESS_DENIED,
+        crate::SettingsReason::LibraryAccessDenied,
         "You do not have access to this library".to_string(),
     )
 }
@@ -1267,7 +1267,7 @@ impl AppUseCase {
             .libraries
             .get_by_id(library_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::LIBRARY_NOT_FOUND, format!("library {library_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::SettingsReason::LibraryNotFound, format!("library {library_id}")))?;
         let definition = crate::facet_definition(&library.facet);
         self.require_library_management_permission(actor, &library.id)
             .await?;
@@ -1636,7 +1636,7 @@ impl AppUseCase {
             .libraries
             .get_by_id(library_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::LIBRARY_NOT_FOUND, format!("library {library_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::SettingsReason::LibraryNotFound, format!("library {library_id}")))?;
         let definition = crate::facet_definition(&library.facet);
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
@@ -1650,12 +1650,12 @@ impl AppUseCase {
         let monitor_specials_key = crate::settings::keys::monitor_specials_key(&library.facet);
         if monitor_specials_key.is_none() && settings.monitor_specials.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+                crate::SettingsReason::MonitorSpecialsNotValidForMovies,
                 "monitor_specials is not valid for movie libraries".to_string(),
             ));
         }
         if definition.settings.plexmatch_write_on_import_key.is_none() && settings.plexmatch_write_on_import.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES, "plexmatch_write_on_import is only valid for series and anime libraries"
+            return Err(AppError::validation_refused(crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnimeLibraries, "plexmatch_write_on_import is only valid for series and anime libraries"
                     .to_string()));
         }
 
@@ -1995,7 +1995,7 @@ impl AppUseCase {
             .libraries
             .get_by_id(library_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::LIBRARY_NOT_FOUND, format!("library {library_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::SettingsReason::LibraryNotFound, format!("library {library_id}")))?;
         let definition = crate::facet_definition(&library.facet);
         self.require_library_management_permission(actor, &library.id)
             .await?;
@@ -2014,7 +2014,7 @@ impl AppUseCase {
         let metadata_language_override = normalize_optional_string(settings.metadata_language.clone())
             .map(|value| {
                 crate::normalize_metadata_language_code(&value).ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::settings::METADATA_LANGUAGE_INVALID, format!("metadata language must be one of {}", crate::metadata_language_choices()))
+                    AppError::validation_refused(crate::SettingsReason::MetadataLanguageInvalid, format!("metadata language must be one of {}", crate::metadata_language_choices()))
                 })
             })
             .transpose()?;
@@ -2037,7 +2037,7 @@ impl AppUseCase {
         let monitor_specials_key = crate::settings::keys::monitor_specials_key(&library.facet);
         if monitor_specials_key.is_none() && settings.monitor_specials.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+                crate::SettingsReason::MonitorSpecialsNotValidForMovies,
                 "monitor_specials is not valid for movie libraries".to_string(),
             ));
         }
@@ -2047,13 +2047,13 @@ impl AppUseCase {
                 || settings.inter_season_movies.is_some()
                 || settings.monitor_filler_movies.is_some())
         {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY, "anime-specific settings require an anime library".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::AnimeSpecificSettingsRequireAnimeLibrary, "anime-specific settings require an anime library".to_string()));
         }
         if !definition.has_episodes && settings.use_season_folders.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES, "season folders are only valid for series and anime libraries".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::SeasonFoldersOnlyValidSeriesAnimeLibraries, "season folders are only valid for series and anime libraries".to_string()));
         }
         if definition.settings.plexmatch_write_on_import_key.is_none() && settings.plexmatch_write_on_import.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES, "plexmatch_write_on_import is only valid for series and anime libraries"
+            return Err(AppError::validation_refused(crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnimeLibraries, "plexmatch_write_on_import is only valid for series and anime libraries"
                     .to_string()));
         }
         if let Some(value) = &settings.default_monitor_type {
@@ -2065,7 +2065,7 @@ impl AppUseCase {
             .await?;
         let movie_availability = settings.movie_availability.clone().normalized()?;
         if !definition.has_release_windows && !movie_availability.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY, "movie availability settings require a movie library".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::MovieAvailabilitySettingsRequireMovieLibrary, "movie availability settings require a movie library".to_string()));
         }
         let movie_availability_before = if definition.has_release_windows {
             Some(self.movie_availability_policies().await?)
@@ -2233,7 +2233,7 @@ impl AppUseCase {
                     .iter()
                     .find(|profile_id| !catalog_profile_ids.contains(*profile_id))
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::settings::REQUEST_QUALITY_PROFILE_UNKNOWN, format!(
+                    return Err(AppError::validation_refused(crate::SettingsReason::RequestQualityProfileUnknown, format!(
                         "unknown request quality profile {missing_profile_id}"
                     )));
                 }

@@ -1299,7 +1299,7 @@ impl AppUseCase {
         let (config, _) = self.media_issue_bin_config(issue).await?;
         if config.enabled && !config.cleanup_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+                crate::LibraryReason::RecycleBinPathUnsafe,
                 "the recycle bin is turned on but cannot be used",
             ));
         }

@@ -133,217 +133,240 @@ pub mod raw_search {
 
 pub mod library {
     /// A library scan is already running.
-    pub const SCAN_ALREADY_RUNNING: &str = "LIBRARY_SCAN_ALREADY_RUNNING";
+    pub const SCAN_ALREADY_RUNNING: &str = crate::LibraryReason::ScanAlreadyRunning.code();
     /// Library roots must be unique within a library.
-    pub const ROOT_DUPLICATED: &str = "LIBRARY_ROOT_DUPLICATED";
+    pub const ROOT_DUPLICATED: &str = crate::LibraryReason::RootDuplicated.code();
     /// This library root is already used by another library.
-    pub const ROOT_ALREADY_ASSIGNED: &str = "LIBRARY_ROOT_ALREADY_ASSIGNED";
+    pub const ROOT_ALREADY_ASSIGNED: &str = crate::LibraryReason::RootAlreadyAssigned.code();
     /// This library root cannot be used.
-    pub const ROOT_CANNOT_USED: &str = "LIBRARY_ROOT_CANNOT_USED";
+    pub const ROOT_CANNOT_USED: &str = crate::LibraryReason::RootCannotUsed.code();
     /// Library was not found.
-    pub const RESOURCE_NOT_FOUND: &str = "LIBRARY_RESOURCE_NOT_FOUND";
+    pub const RESOURCE_NOT_FOUND: &str = crate::LibraryReason::ResourceNotFound.code();
     /// Library name is required.
-    pub const NAME_REQUIRED: &str = "LIBRARY_NAME_REQUIRED";
+    pub const NAME_REQUIRED: &str = crate::LibraryReason::NameRequired.code();
     /// Libraries require at least one root folder.
-    pub const ROOT_REQUIRED: &str = "LIBRARY_ROOT_REQUIRED";
+    pub const ROOT_REQUIRED: &str = crate::LibraryReason::RootRequired.code();
     /// A title under a root being removed is held by a location operation or an in-flight deletion.
-    pub const ROOT_TITLES_BUSY: &str = "LIBRARY_ROOT_TITLES_BUSY";
+    pub const ROOT_TITLES_BUSY: &str = crate::LibraryReason::RootTitlesBusy.code();
     /// A stored library root was resubmitted by path without its id.
-    pub const ROOT_ID_REQUIRED: &str = "LIBRARY_ROOT_ID_REQUIRED";
+    pub const ROOT_ID_REQUIRED: &str = crate::LibraryReason::RootIdRequired.code();
     /// An edit drops stored roots it did not list as removed. Carries
     /// [`ROOT_REMOVAL_UNACKNOWLEDGED_IDS_FACT`] and
     /// [`ROOT_REMOVAL_UNACKNOWLEDGED_PATHS_FACT`].
-    pub const ROOT_REMOVAL_NOT_ACKNOWLEDGED: &str = "LIBRARY_ROOT_REMOVAL_NOT_ACKNOWLEDGED";
+    pub const ROOT_REMOVAL_NOT_ACKNOWLEDGED: &str =
+        crate::LibraryReason::RootRemovalNotAcknowledged.code();
     /// An edit lists as removed a root it keeps or the library does not have.
     /// Carries [`ROOT_REMOVAL_MISMATCHED_IDS_FACT`].
-    pub const ROOT_REMOVAL_MISMATCH: &str = "LIBRARY_ROOT_REMOVAL_MISMATCH";
+    pub const ROOT_REMOVAL_MISMATCH: &str = crate::LibraryReason::RootRemovalMismatch.code();
     /// One edit names the same stored root id more than once.
-    pub const ROOT_ID_DUPLICATED: &str = "LIBRARY_ROOT_ID_DUPLICATED";
+    pub const ROOT_ID_DUPLICATED: &str = crate::LibraryReason::RootIdDuplicated.code();
     /// Another library of the same facet already has this name.
-    pub const NAME_TAKEN: &str = "LIBRARY_NAME_TAKEN";
+    pub const NAME_TAKEN: &str = crate::LibraryReason::NameTaken.code();
     /// Default libraries cannot be deleted.
-    pub const DEFAULT_LIBRARIES_CANNOT_DELETED: &str = "LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED";
+    pub const DEFAULT_LIBRARIES_CANNOT_DELETED: &str =
+        crate::LibraryReason::DefaultLibrariesCannotDeleted.code();
     /// The library is already being deleted by a running job.
-    pub const DELETION_ALREADY_RUNNING: &str = "LIBRARY_DELETION_ALREADY_RUNNING";
+    pub const DELETION_ALREADY_RUNNING: &str = crate::LibraryReason::DeletionAlreadyRunning.code();
     /// Library scan session was not found.
-    pub const SCAN_SESSION_NOT_FOUND: &str = "LIBRARY_SCAN_SESSION_NOT_FOUND";
+    pub const SCAN_SESSION_NOT_FOUND: &str = crate::LibraryReason::ScanSessionNotFound.code();
     /// Library scan session is not cancelable.
-    pub const SCAN_CANCEL_UNAVAILABLE: &str = "LIBRARY_SCAN_CANCEL_UNAVAILABLE";
+    pub const SCAN_CANCEL_UNAVAILABLE: &str = crate::LibraryReason::ScanCancelUnavailable.code();
     /// No library roots are configured for this media type.
-    pub const ROOTS_NOT_CONFIGURED: &str = "LIBRARY_ROOTS_NOT_CONFIGURED";
+    pub const ROOTS_NOT_CONFIGURED: &str = crate::LibraryReason::RootsNotConfigured.code();
     /// Library path is not a directory.
-    pub const PATH_NOT_DIRECTORY: &str = "LIBRARY_PATH_NOT_DIRECTORY";
+    pub const PATH_NOT_DIRECTORY: &str = crate::LibraryReason::PathNotDirectory.code();
     /// Default  library was not found.
-    pub const DEFAULT_LIBRARY_NOT_FOUND: &str = "LIBRARY_DEFAULT_LIBRARY_NOT_FOUND";
+    pub const DEFAULT_LIBRARY_NOT_FOUND: &str = crate::LibraryReason::DefaultLibraryNotFound.code();
     /// Requested facet does not match title facet.
     pub const REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET: &str =
-        "LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET";
+        crate::LibraryReason::RequestedFacetDoesNotMatchTitleFacet.code();
     /// Renamer_disabled.
-    pub const RENAMER_DISABLED: &str = "LIBRARY_RENAMER_DISABLED";
+    pub const RENAMER_DISABLED: &str = crate::LibraryReason::RenamerDisabled.code();
     /// Rename_stale_plan.
-    pub const RENAME_STALE_PLAN: &str = "LIBRARY_RENAME_STALE_PLAN";
+    pub const RENAME_STALE_PLAN: &str = crate::LibraryReason::RenameStalePlan.code();
     /// A title with files changes Library numbering only together with the
     /// rename that moves its files to the new numbering.
-    pub const NUMBERING_CHANGE_REQUIRES_RENAME: &str = "LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME";
+    pub const NUMBERING_CHANGE_REQUIRES_RENAME: &str =
+        crate::LibraryReason::NumberingChangeRequiresRename.code();
     /// The rename for the new Library numbering has a file it cannot move, so
     /// the numbering is left as it was.
-    pub const NUMBERING_SWITCH_PLAN_BLOCKED: &str = "LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED";
+    pub const NUMBERING_SWITCH_PLAN_BLOCKED: &str =
+        crate::LibraryReason::NumberingSwitchPlanBlocked.code();
     /// The episode layout for the title's new Library numbering could not be
     /// written, so its files are not recorded as following it.
-    pub const LAYOUT_NOT_WRITTEN: &str = "LIBRARY_LAYOUT_NOT_WRITTEN";
+    pub const LAYOUT_NOT_WRITTEN: &str = crate::LibraryReason::LayoutNotWritten.code();
     /// The episode layout for the title's new Library numbering could not be
     /// written, and putting the previous numbering back failed too: the new
     /// numbering stays saved without its layout, and no file moved.
-    pub const NUMBERING_RESTORE_FAILED: &str = "LIBRARY_NUMBERING_RESTORE_FAILED";
+    pub const NUMBERING_RESTORE_FAILED: &str = crate::LibraryReason::NumberingRestoreFailed.code();
     /// The pending import is not a first scan waiting for its Library
     /// numbering to be chosen.
-    pub const NUMBERING_CHOICE_NOT_PENDING: &str = "LIBRARY_NUMBERING_CHOICE_NOT_PENDING";
+    pub const NUMBERING_CHOICE_NOT_PENDING: &str =
+        crate::LibraryReason::NumberingChoiceNotPending.code();
     /// Destination folder already contains other title folders; it is an organizing folder, not a title folder.
-    pub const FOLDER_NOT_TITLE_BOUNDARY: &str = "LIBRARY_FOLDER_NOT_TITLE_BOUNDARY";
+    pub const FOLDER_NOT_TITLE_BOUNDARY: &str = crate::LibraryReason::FolderNotTitleBoundary.code();
     /// Refusing to delete or restore this path because it is outside the configured media roots.
-    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = "LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT";
+    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = crate::LibraryReason::PathOutsideLibraryRoot.code();
     /// The path or naming template contains an invalid path component; use only relative, non-empty components other than . and ..
-    pub const PATH_COMPONENT_INVALID: &str = "LIBRARY_PATH_COMPONENT_INVALID";
+    pub const PATH_COMPONENT_INVALID: &str = crate::LibraryReason::PathComponentInvalid.code();
     /// The naming template must include an identity token.
-    pub const TEMPLATE_IDENTITY_TOKEN_REQUIRED: &str = "LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED";
+    pub const TEMPLATE_IDENTITY_TOKEN_REQUIRED: &str =
+        crate::LibraryReason::TemplateIdentityTokenRequired.code();
     /// Invalid episode folder optional group.
     pub const EPISODE_FOLDER_OPTIONAL_GROUP_INVALID: &str =
-        "LIBRARY_EPISODE_FOLDER_OPTIONAL_GROUP_INVALID";
+        crate::LibraryReason::EpisodeFolderOptionalGroupInvalid.code();
     /// Unclosed episode folder token.
-    pub const UNCLOSED_EPISODE_FOLDER_TOKEN: &str = "LIBRARY_UNCLOSED_EPISODE_FOLDER_TOKEN";
+    pub const UNCLOSED_EPISODE_FOLDER_TOKEN: &str =
+        crate::LibraryReason::UnclosedEpisodeFolderToken.code();
     /// Invalid episode folder pattern.
-    pub const EPISODE_FOLDER_PATTERN_INVALID: &str = "LIBRARY_EPISODE_FOLDER_PATTERN_INVALID";
+    pub const EPISODE_FOLDER_PATTERN_INVALID: &str =
+        crate::LibraryReason::EpisodeFolderPatternInvalid.code();
     /// The naming template contains an unmatched brace.
-    pub const TEMPLATE_BRACES_UNBALANCED: &str = "LIBRARY_TEMPLATE_BRACES_UNBALANCED";
+    pub const TEMPLATE_BRACES_UNBALANCED: &str =
+        crate::LibraryReason::TemplateBracesUnbalanced.code();
     /// The naming template uses an unsupported token.
-    pub const TEMPLATE_TOKEN_UNSUPPORTED: &str = "LIBRARY_TEMPLATE_TOKEN_UNSUPPORTED";
+    pub const TEMPLATE_TOKEN_UNSUPPORTED: &str =
+        crate::LibraryReason::TemplateTokenUnsupported.code();
     /// Rename template is required.
-    pub const TEMPLATE_REQUIRED: &str = "LIBRARY_TEMPLATE_REQUIRED";
+    pub const TEMPLATE_REQUIRED: &str = crate::LibraryReason::TemplateRequired.code();
     /// Pending import path is missing or invalid.
-    pub const PENDING_IMPORT_PATH_INVALID: &str = "LIBRARY_PENDING_IMPORT_PATH_INVALID";
+    pub const PENDING_IMPORT_PATH_INVALID: &str =
+        crate::LibraryReason::PendingImportPathInvalid.code();
     /// Pending import file is unavailable.
-    pub const PENDING_IMPORT_FILE_UNAVAILABLE: &str = "LIBRARY_PENDING_IMPORT_FILE_UNAVAILABLE";
+    pub const PENDING_IMPORT_FILE_UNAVAILABLE: &str =
+        crate::LibraryReason::PendingImportFileUnavailable.code();
     /// Pending import path is not a file.
-    pub const PENDING_IMPORT_PATH_NOT_FILE: &str = "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE";
+    pub const PENDING_IMPORT_PATH_NOT_FILE: &str =
+        crate::LibraryReason::PendingImportPathNotFile.code();
     /// Folder ownership conflicts cannot be bound or adopted.
-    pub const FOLDER_OWNERSHIP_CONFLICT: &str = "LIBRARY_FOLDER_OWNERSHIP_CONFLICT";
+    pub const FOLDER_OWNERSHIP_CONFLICT: &str =
+        crate::LibraryReason::FolderOwnershipConflict.code();
     /// This pending import is already being resolved.
     pub const PENDING_IMPORT_ALREADY_BEING_RESOLVED: &str =
-        "LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED";
+        crate::LibraryReason::PendingImportAlreadyBeingResolved.code();
     /// Pending import path is a folder, not a file, so it cannot be bound to episodes; its stale title link was cleared, so reload pending imports and attach the folder to a title again.
     pub const PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES: &str =
-        "LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES";
+        crate::LibraryReason::PendingImportPathFolderNotFileSoCannotBoundEpisodes.code();
     /// Pending import id is required.
-    pub const PENDING_IMPORT_ID_REQUIRED: &str = "LIBRARY_PENDING_IMPORT_ID_REQUIRED";
+    pub const PENDING_IMPORT_ID_REQUIRED: &str =
+        crate::LibraryReason::PendingImportIdRequired.code();
     /// One bulk ignore names more distinct pending imports than it accepts.
     /// Carries [`PENDING_IMPORT_IGNORE_MAX_IDS_FACT`] and
     /// [`PENDING_IMPORT_IGNORE_REQUESTED_IDS_FACT`].
     pub const PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE: &str =
-        "LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE";
+        crate::LibraryReason::PendingImportIgnoreBatchTooLarge.code();
     /// Pending import was not found.
-    pub const PENDING_IMPORT_NOT_FOUND: &str = "LIBRARY_PENDING_IMPORT_NOT_FOUND";
+    pub const PENDING_IMPORT_NOT_FOUND: &str = crate::LibraryReason::PendingImportNotFound.code();
     /// Pending import requires explicit episode binding.
     pub const PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING: &str =
-        "LIBRARY_PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING";
+        crate::LibraryReason::PendingImportRequiresExplicitEpisodeBinding.code();
     /// A title identity is required.
-    pub const TITLE_IDENTITY_REQUIRED: &str = "LIBRARY_TITLE_IDENTITY_REQUIRED";
+    pub const TITLE_IDENTITY_REQUIRED: &str = crate::LibraryReason::TitleIdentityRequired.code();
     /// Title already exists in this library.
-    pub const TITLE_ALREADY_EXISTS_LIBRARY: &str = "LIBRARY_TITLE_ALREADY_EXISTS_LIBRARY";
+    pub const TITLE_ALREADY_EXISTS_LIBRARY: &str =
+        crate::LibraryReason::TitleAlreadyExistsLibrary.code();
     /// Pending import path is unavailable.
-    pub const PENDING_IMPORT_PATH_UNAVAILABLE: &str = "LIBRARY_PENDING_IMPORT_PATH_UNAVAILABLE";
+    pub const PENDING_IMPORT_PATH_UNAVAILABLE: &str =
+        crate::LibraryReason::PendingImportPathUnavailable.code();
     /// Pending import path is not a file or directory.
     pub const PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY: &str =
-        "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY";
+        crate::LibraryReason::PendingImportPathNotFileDirectory.code();
     /// Pending import directory contains no files to attach.
     pub const PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH: &str =
-        "LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH";
+        crate::LibraryReason::PendingImportDirectoryContainsNoFilesAttach.code();
     /// Pending import path has no parent folder.
     pub const PENDING_IMPORT_PATH_NO_PARENT_FOLDER: &str =
-        "LIBRARY_PENDING_IMPORT_PATH_NO_PARENT_FOLDER";
+        crate::LibraryReason::PendingImportPathNoParentFolder.code();
     /// Failed to attach pending import file to selected movie.
     pub const FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE: &str =
-        "LIBRARY_FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE";
+        crate::LibraryReason::FailedAttachPendingImportFileSelectedMovie.code();
     /// Pending import does not have a known title.
     pub const PENDING_IMPORT_DOES_NOT_KNOWN_TITLE: &str =
-        "LIBRARY_PENDING_IMPORT_DOES_NOT_KNOWN_TITLE";
+        crate::LibraryReason::PendingImportDoesNotKnownTitle.code();
     /// The collection does not belong to this title.
-    pub const COLLECTION_DOES_NOT_BELONG_TITLE: &str = "LIBRARY_COLLECTION_DOES_NOT_BELONG_TITLE";
+    pub const COLLECTION_DOES_NOT_BELONG_TITLE: &str =
+        crate::LibraryReason::CollectionDoesNotBelongTitle.code();
     /// At least one episode must be selected.
-    pub const EPISODE_SELECTION_REQUIRED: &str = "LIBRARY_EPISODE_SELECTION_REQUIRED";
+    pub const EPISODE_SELECTION_REQUIRED: &str =
+        crate::LibraryReason::EpisodeSelectionRequired.code();
     /// One or more selected episodes do not belong to the target title.
     pub const ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE: &str =
-        "LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE";
+        crate::LibraryReason::OneMoreSelectedEpisodesDoNotBelongTargetTitle.code();
     /// Failed to bind pending import file to selected episodes.
     pub const FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES: &str =
-        "LIBRARY_FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES";
+        crate::LibraryReason::FailedBindPendingImportFileSelectedEpisodes.code();
     /// Recycle entry id is not a valid opaque id.
     pub const RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID: &str =
-        "LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID";
+        crate::LibraryReason::RecycleEntryIdNotValidOpaqueId.code();
     /// Refusing to delete or restore this file because it is a symlink.
-    pub const SYMLINK_REFUSED: &str = "LIBRARY_SYMLINK_REFUSED";
+    pub const SYMLINK_REFUSED: &str = crate::LibraryReason::SymlinkRefused.code();
     /// Refusing to delete or restore this file because it is not a regular file.
-    pub const REGULAR_FILE_REQUIRED: &str = "LIBRARY_REGULAR_FILE_REQUIRED";
+    pub const REGULAR_FILE_REQUIRED: &str = crate::LibraryReason::RegularFileRequired.code();
     /// Refusing to recycle this file because the recycle bin path is unsafe.
-    pub const RECYCLE_BIN_PATH_UNSAFE: &str = "LIBRARY_RECYCLE_BIN_PATH_UNSAFE";
+    pub const RECYCLE_BIN_PATH_UNSAFE: &str = crate::LibraryReason::RecycleBinPathUnsafe.code();
     /// Refusing to delete or restore this file because no configured media roots are available.
-    pub const MEDIA_ROOT_REQUIRED: &str = "LIBRARY_MEDIA_ROOT_REQUIRED";
+    pub const MEDIA_ROOT_REQUIRED: &str = crate::LibraryReason::MediaRootRequired.code();
     /// Refusing to restore this recycled file because its destination is occupied.
-    pub const DESTINATION_OCCUPIED: &str = "LIBRARY_DESTINATION_OCCUPIED";
+    pub const DESTINATION_OCCUPIED: &str = crate::LibraryReason::DestinationOccupied.code();
     /// At least one episode id is required.
-    pub const EPISODE_ID_REQUIRED: &str = "LIBRARY_EPISODE_ID_REQUIRED";
+    pub const EPISODE_ID_REQUIRED: &str = crate::LibraryReason::EpisodeIdRequired.code();
     /// Scoped policy deletion cannot remove directories.
     pub const SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES: &str =
-        "LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES";
+        crate::LibraryReason::ScopedPolicyDeletionCannotRemoveDirectories.code();
     /// Lifecycle deletion targets changed; re-evaluation required.
     pub const LIFECYCLE_DELETION_TARGETS_CHANGED: &str =
-        "LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED";
+        crate::LibraryReason::LifecycleDeletionTargetsChanged.code();
     /// Lifecycle deletion file changed; re-evaluation required.
-    pub const LIFECYCLE_DELETION_FILE_CHANGED: &str = "LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED";
+    pub const LIFECYCLE_DELETION_FILE_CHANGED: &str =
+        crate::LibraryReason::LifecycleDeletionFileChanged.code();
     /// Lifecycle deletion fingerprint changed.
     pub const LIFECYCLE_DELETION_FINGERPRINT_CHANGED: &str =
-        "LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED";
+        crate::LibraryReason::LifecycleDeletionFingerprintChanged.code();
     /// External subtitle was not found.
-    pub const EXTERNAL_SUBTITLE_NOT_FOUND: &str = "LIBRARY_EXTERNAL_SUBTITLE_NOT_FOUND";
+    pub const EXTERNAL_SUBTITLE_NOT_FOUND: &str =
+        crate::LibraryReason::ExternalSubtitleNotFound.code();
     /// Only provider-backed downloaded subtitles can be blocklisted.
     pub const ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED: &str =
-        "LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED";
+        crate::LibraryReason::OnlyProviderBackedDownloadedSubtitlesBlocklisted.code();
     /// Media file was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "LIBRARY_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::LibraryReason::MediaFileNotFound.code();
     /// Recorded media path is outside its title's owned folder.
     pub const RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER: &str =
-        "LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER";
+        crate::LibraryReason::RecordedMediaPathOutsideTitleSOwnedFolder.code();
     /// Title folder overlaps another title; refusing media deletion.
     pub const TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE: &str =
-        "LIBRARY_TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE";
+        crate::LibraryReason::TitleFolderOverlapsAnotherTitle.code();
     /// Recorded subtitle path is outside its title's owned folder.
     pub const RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER: &str =
-        "LIBRARY_RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER";
+        crate::LibraryReason::RecordedSubtitlePathOutsideTitleSOwnedFolder.code();
     /// Recorded media path has no folder.
-    pub const RECORDED_MEDIA_PATH_NO_FOLDER: &str = "LIBRARY_RECORDED_MEDIA_PATH_NO_FOLDER";
+    pub const RECORDED_MEDIA_PATH_NO_FOLDER: &str =
+        crate::LibraryReason::RecordedMediaPathNoFolder.code();
     /// Title has no recorded media.
-    pub const TITLE_NO_RECORDED_MEDIA: &str = "LIBRARY_TITLE_NO_RECORDED_MEDIA";
+    pub const TITLE_NO_RECORDED_MEDIA: &str = crate::LibraryReason::TitleNoRecordedMedia.code();
     /// Batch size must be positive.
-    pub const BATCH_SIZE_OUT_OF_RANGE: &str = "LIBRARY_BATCH_SIZE_OUT_OF_RANGE";
+    pub const BATCH_SIZE_OUT_OF_RANGE: &str = crate::LibraryReason::BatchSizeOutOfRange.code();
     /// Title directory is not a directory.
-    pub const TITLE_DIRECTORY_NOT_DIRECTORY: &str = "LIBRARY_TITLE_DIRECTORY_NOT_DIRECTORY";
+    pub const TITLE_DIRECTORY_NOT_DIRECTORY: &str =
+        crate::LibraryReason::TitleDirectoryNotDirectory.code();
     /// Title has no owned folder.
-    pub const TITLE_NO_OWNED_FOLDER: &str = "LIBRARY_TITLE_NO_OWNED_FOLDER";
+    pub const TITLE_NO_OWNED_FOLDER: &str = crate::LibraryReason::TitleNoOwnedFolder.code();
     /// Owned folder is unavailable.
-    pub const OWNED_FOLDER_UNAVAILABLE: &str = "LIBRARY_OWNED_FOLDER_UNAVAILABLE";
+    pub const OWNED_FOLDER_UNAVAILABLE: &str = crate::LibraryReason::OwnedFolderUnavailable.code();
     /// Library scan is not supported for this facet.
-    pub const SCAN_UNSUPPORTED: &str = "LIBRARY_SCAN_UNSUPPORTED";
+    pub const SCAN_UNSUPPORTED: &str = crate::LibraryReason::ScanUnsupported.code();
     /// Title library scan is only supported for episodic titles.
     pub const TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES: &str =
-        "LIBRARY_TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES";
+        crate::LibraryReason::TitleLibraryScanOnlySupportedEpisodicTitles.code();
     /// Selected folder is an organizing folder or mixed title layout; select the title folder containing its media.
     pub const SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT: &str =
-        "LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT";
+        crate::LibraryReason::SelectedFolderOrganizingFolderMixedTitleLayout.code();
     /// Media identity conflicts with the proposed title folder.
     pub const MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER: &str =
-        "LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER";
+        crate::LibraryReason::MediaIdentityConflictsProposedTitleFolder.code();
     /// Linked folder requires explicit ownership resolution before scanning.
     pub const LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING: &str =
-        "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING";
+        crate::LibraryReason::LinkedFolderRequiresExplicitOwnershipResolutionBeforeScanning.code();
     /// A linked title folder points at a library root, at a folder that holds
     /// one, or at a folder inside one, so it is not converted.
     pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str =
@@ -364,50 +387,57 @@ pub mod library {
         crate::LinkedFolderReason::ConversionFailed.code();
     /// Automatic title discovery depth limit reached.
     pub const AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED: &str =
-        "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED";
+        crate::LibraryReason::AutomaticTitleDiscoveryDepthLimitReached.code();
     /// Destination folder contains an independent or unresolved title boundary.
     pub const DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY: &str =
-        "LIBRARY_DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY";
+        crate::LibraryReason::DestinationFolderContainsIndependentUnresolvedTitleBoundary.code();
     /// At least one title is required for renaming.
-    pub const TITLE_REQUIRED: &str = "LIBRARY_TITLE_REQUIRED";
+    pub const TITLE_REQUIRED: &str = crate::LibraryReason::TitleRequired.code();
     /// Duplicate title id in rename request.
     pub const TITLE_ID_RENAME_REQUEST_DUPLICATED: &str =
-        "LIBRARY_TITLE_ID_RENAME_REQUEST_DUPLICATED";
+        crate::LibraryReason::TitleIdRenameRequestDuplicated.code();
     /// A rename is already running for this title.
-    pub const RENAME_ALREADY_RUNNING: &str = "LIBRARY_RENAME_ALREADY_RUNNING";
+    pub const RENAME_ALREADY_RUNNING: &str = crate::LibraryReason::RenameAlreadyRunning.code();
     /// Refusing to delete this path because it has no parent directory.
-    pub const DELETE_TARGET_PARENT_REQUIRED: &str = "LIBRARY_DELETE_TARGET_PARENT_REQUIRED";
+    pub const DELETE_TARGET_PARENT_REQUIRED: &str =
+        crate::LibraryReason::DeleteTargetParentRequired.code();
     /// Refusing to delete this path because it is outside the configured root folders.
-    pub const DELETE_TARGET_OUTSIDE_ROOTS: &str = "LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS";
+    pub const DELETE_TARGET_OUTSIDE_ROOTS: &str =
+        crate::LibraryReason::DeleteTargetOutsideRoots.code();
     /// A configured root folder is invalid.
-    pub const CONFIGURED_ROOT_FOLDER_INVALID: &str = "LIBRARY_CONFIGURED_ROOT_FOLDER_INVALID";
+    pub const CONFIGURED_ROOT_FOLDER_INVALID: &str =
+        crate::LibraryReason::ConfiguredRootFolderInvalid.code();
     /// No configured root folders are available for safe deletion.
-    pub const NO_ROOT_FOLDERS_UNAVAILABLE: &str = "LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE";
+    pub const NO_ROOT_FOLDERS_UNAVAILABLE: &str =
+        crate::LibraryReason::NoRootFoldersUnavailable.code();
     /// Path must be absolute.
-    pub const PATH_INVALID: &str = "LIBRARY_PATH_INVALID";
+    pub const PATH_INVALID: &str = crate::LibraryReason::PathInvalid.code();
     /// Path cannot escape its root.
-    pub const PATH_CANNOT_ESCAPE_ROOT: &str = "LIBRARY_PATH_CANNOT_ESCAPE_ROOT";
+    pub const PATH_CANNOT_ESCAPE_ROOT: &str = crate::LibraryReason::PathCannotEscapeRoot.code();
     /// Refusing to delete a directory from a single-file delete.
-    pub const DELETE_TARGET_NOT_FILE: &str = "LIBRARY_DELETE_TARGET_NOT_FILE";
+    pub const DELETE_TARGET_NOT_FILE: &str = crate::LibraryReason::DeleteTargetNotFile.code();
     /// The proposed rename path lies outside its library root.
-    pub const RENAME_PATH_OUTSIDE_ROOT: &str = "LIBRARY_RENAME_PATH_OUTSIDE_ROOT";
+    pub const RENAME_PATH_OUTSIDE_ROOT: &str = crate::LibraryReason::RenamePathOutsideRoot.code();
     /// The selected title folders overlap.
-    pub const RENAME_FOLDERS_OVERLAP: &str = "LIBRARY_RENAME_FOLDERS_OVERLAP";
+    pub const RENAME_FOLDERS_OVERLAP: &str = crate::LibraryReason::RenameFoldersOverlap.code();
     /// An Additional movie or its companion cannot safely follow a folder rename.
     pub const RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED: &str =
-        "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED";
+        crate::LibraryReason::RenameAdditionalFolderMoveBlocked.code();
     /// The template optional group is invalid.
-    pub const TEMPLATE_OPTIONAL_GROUP_INVALID: &str = "LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID";
+    pub const TEMPLATE_OPTIONAL_GROUP_INVALID: &str =
+        crate::LibraryReason::TemplateOptionalGroupInvalid.code();
     /// The folder is not a valid title boundary for scanning.
-    pub const SCAN_FOLDER_BOUNDARY_INVALID: &str = "LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID";
+    pub const SCAN_FOLDER_BOUNDARY_INVALID: &str =
+        crate::LibraryReason::ScanFolderBoundaryInvalid.code();
     /// The requested default monitoring choice is not supported for the library's facet.
-    pub const DEFAULT_MONITOR_TYPE_INVALID: &str = "LIBRARY_DEFAULT_MONITOR_TYPE_INVALID";
+    pub const DEFAULT_MONITOR_TYPE_INVALID: &str =
+        crate::LibraryReason::DefaultMonitorTypeInvalid.code();
     /// The library keeps an added quality profile's files beside the main profile's, so its file name template must use the quality profile token.
     pub const TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED: &str =
-        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED";
+        crate::LibraryReason::TemplateQualityProfileTokenRequired.code();
     /// The file name template puts the quality profile token, or the optional group holding it, directly after a dot.
     pub const TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT: &str =
-        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT";
+        crate::LibraryReason::TemplateQualityProfileTokenAfterDot.code();
     /// What a library or root still holds that keeps it from being removed.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum HeldLibraryReason {
@@ -4106,229 +4136,249 @@ pub mod download_client_config {
 
 pub mod settings {
     /// Catalog view columns must match the saved device class and facet.
-    pub const CATALOG_VIEW_COLUMNS_INVALID: &str = "SETTINGS_CATALOG_VIEW_COLUMNS_INVALID";
+    pub const CATALOG_VIEW_COLUMNS_INVALID: &str =
+        crate::SettingsReason::CatalogViewColumnsInvalid.code();
     /// A catalog sort key is not one the catalog can sort by.
-    pub const CATALOG_SORT_KEY_UNSUPPORTED: &str = "SETTINGS_CATALOG_SORT_KEY_UNSUPPORTED";
+    pub const CATALOG_SORT_KEY_UNSUPPORTED: &str =
+        crate::SettingsReason::CatalogSortKeyUnsupported.code();
     /// A catalog sort was saved for a device class and facet with no saved layout; a view mode creates one.
-    pub const CATALOG_VIEW_MODE_REQUIRED: &str = "SETTINGS_CATALOG_VIEW_MODE_REQUIRED";
+    pub const CATALOG_VIEW_MODE_REQUIRED: &str =
+        crate::SettingsReason::CatalogViewModeRequired.code();
     /// A dashboard layout's column count is outside the supported range.
     pub const DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE: &str =
-        "SETTINGS_DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE";
+        crate::SettingsReason::DashboardLayoutColumnsOutOfRange.code();
     /// A dashboard layout has more panels than one layout may hold.
-    pub const DASHBOARD_LAYOUT_TOO_MANY_ITEMS: &str = "SETTINGS_DASHBOARD_LAYOUT_TOO_MANY_ITEMS";
+    pub const DASHBOARD_LAYOUT_TOO_MANY_ITEMS: &str =
+        crate::SettingsReason::DashboardLayoutTooManyItems.code();
     /// A dashboard panel id is empty, too long, or uses characters other than lowercase letters, digits and hyphens.
-    pub const DASHBOARD_PANEL_ID_INVALID: &str = "SETTINGS_DASHBOARD_PANEL_ID_INVALID";
+    pub const DASHBOARD_PANEL_ID_INVALID: &str =
+        crate::SettingsReason::DashboardPanelIdInvalid.code();
     /// A dashboard layout places the same panel more than once.
-    pub const DASHBOARD_PANEL_ID_DUPLICATED: &str = "SETTINGS_DASHBOARD_PANEL_ID_DUPLICATED";
+    pub const DASHBOARD_PANEL_ID_DUPLICATED: &str =
+        crate::SettingsReason::DashboardPanelIdDuplicated.code();
     /// A dashboard panel starts at a negative row or column.
     pub const DASHBOARD_ITEM_POSITION_OUT_OF_RANGE: &str =
-        "SETTINGS_DASHBOARD_ITEM_POSITION_OUT_OF_RANGE";
+        crate::SettingsReason::DashboardItemPositionOutOfRange.code();
     /// A dashboard panel is less than one cell wide or tall.
-    pub const DASHBOARD_ITEM_SIZE_OUT_OF_RANGE: &str = "SETTINGS_DASHBOARD_ITEM_SIZE_OUT_OF_RANGE";
+    pub const DASHBOARD_ITEM_SIZE_OUT_OF_RANGE: &str =
+        crate::SettingsReason::DashboardItemSizeOutOfRange.code();
     /// A dashboard panel extends past the layout's last column.
-    pub const DASHBOARD_ITEM_EXCEEDS_COLUMNS: &str = "SETTINGS_DASHBOARD_ITEM_EXCEEDS_COLUMNS";
+    pub const DASHBOARD_ITEM_EXCEEDS_COLUMNS: &str =
+        crate::SettingsReason::DashboardItemExceedsColumns.code();
     /// A dashboard panel's settings are not a JSON object, or are larger than one panel may store.
-    pub const DASHBOARD_PANEL_SETTINGS_INVALID: &str = "SETTINGS_DASHBOARD_PANEL_SETTINGS_INVALID";
+    pub const DASHBOARD_PANEL_SETTINGS_INVALID: &str =
+        crate::SettingsReason::DashboardPanelSettingsInvalid.code();
     /// Language must be a language code of at most 16 letters, digits or hyphens.
-    pub const LANGUAGE_OUT_OF_RANGE: &str = "SETTINGS_LANGUAGE_OUT_OF_RANGE";
+    pub const LANGUAGE_OUT_OF_RANGE: &str = crate::SettingsReason::LanguageOutOfRange.code();
     /// A tour id is empty, too long, or uses characters other than lowercase letters, digits, dots and hyphens.
-    pub const UI_TOUR_ID_INVALID: &str = "SETTINGS_UI_TOUR_ID_INVALID";
+    pub const UI_TOUR_ID_INVALID: &str = crate::SettingsReason::UiTourIdInvalid.code();
     /// Hidden facets would hide every facet; at least one must stay visible.
-    pub const UI_ALL_FACETS_HIDDEN: &str = "SETTINGS_UI_ALL_FACETS_HIDDEN";
+    pub const UI_ALL_FACETS_HIDDEN: &str = crate::SettingsReason::UiAllFacetsHidden.code();
     /// Disabled facets would turn off every facet; at least one must stay on.
-    pub const ALL_FACETS_DISABLED: &str = "SETTINGS_ALL_FACETS_DISABLED";
+    pub const ALL_FACETS_DISABLED: &str = crate::SettingsReason::AllFacetsDisabled.code();
     /// The work belongs to a facet an administrator turned off for this instance.
-    pub const FACET_DISABLED: &str = "SETTINGS_FACET_DISABLED";
+    pub const FACET_DISABLED: &str = crate::SettingsReason::FacetDisabled.code();
     /// The discovery country is not an assigned ISO 3166-1 alpha-2 country code.
-    pub const DISCOVERY_COUNTRY_INVALID: &str = "SETTINGS_DISCOVERY_COUNTRY_INVALID";
+    pub const DISCOVERY_COUNTRY_INVALID: &str =
+        crate::SettingsReason::DiscoveryCountryInvalid.code();
     /// A tour progress update names no tour, or more tours than one update may record.
-    pub const UI_TOUR_COUNT_OUT_OF_RANGE: &str = "SETTINGS_UI_TOUR_COUNT_OUT_OF_RANGE";
+    pub const UI_TOUR_COUNT_OUT_OF_RANGE: &str =
+        crate::SettingsReason::UiTourCountOutOfRange.code();
     /// The color must be a #RRGGBB hex color.
-    pub const MUST_RRGGBB_HEX_COLOR: &str = "SETTINGS_MUST_RRGGBB_HEX_COLOR";
+    pub const MUST_RRGGBB_HEX_COLOR: &str = crate::SettingsReason::MustRrggbbHexColor.code();
     /// A table's column settings list the same column more than once.
     pub const UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED: &str =
-        "SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED";
+        crate::SettingsReason::UiTableColumnSettingColumnDuplicated.code();
     /// Table column order must be greater than or equal to 0.
-    pub const TABLE_COLUMN_ORDER_OUT_OF_RANGE: &str = "SETTINGS_TABLE_COLUMN_ORDER_OUT_OF_RANGE";
+    pub const TABLE_COLUMN_ORDER_OUT_OF_RANGE: &str =
+        crate::SettingsReason::TableColumnOrderOutOfRange.code();
     /// A table column is not supported.
-    pub const TABLE_COLUMN_UNSUPPORTED: &str = "SETTINGS_TABLE_COLUMN_UNSUPPORTED";
+    pub const TABLE_COLUMN_UNSUPPORTED: &str = crate::SettingsReason::TableColumnUnsupported.code();
     /// Movies table settings cannot include the episodes column.
     pub const MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN: &str =
-        "SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN";
+        crate::SettingsReason::MoviesTableSettingsCannotIncludeEpisodesColumn.code();
     /// Title image cache refresh is already running.
     pub const TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING: &str =
-        "SETTINGS_TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING";
+        crate::SettingsReason::TitleImageCacheRefreshAlreadyRunning.code();
     /// Session duration must be between 1 and 365 days.
-    pub const SESSION_DURATION_OUT_OF_RANGE: &str = "SETTINGS_SESSION_DURATION_OUT_OF_RANGE";
+    pub const SESSION_DURATION_OUT_OF_RANGE: &str =
+        crate::SettingsReason::SessionDurationOutOfRange.code();
     /// Password minimum length must be at least 8.
     pub const PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE: &str =
-        "SETTINGS_PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE";
+        crate::SettingsReason::PasswordMinimumLengthOutOfRange.code();
     /// Change the default admin password before enabling form login.
     pub const CHANGE_DEFAULT_ADMIN_PASSWORD_BEFORE_ENABLING_FORM_LOGIN: &str =
-        "SETTINGS_CHANGE_DEFAULT_ADMIN_PASSWORD_BEFORE_ENABLING_FORM_LOGIN";
+        crate::SettingsReason::ChangeDefaultAdminPasswordBeforeEnablingFormLogin.code();
     /// Configure an enabled full administrator login before enabling form login.
     pub const CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN: &str =
-        "SETTINGS_CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN";
+        crate::SettingsReason::ConfigureEnabledFullAdministratorLoginBeforeEnablingFormLogin.code();
     /// Form login cannot be turned off while SCRYER_DISABLE_DEFAULT_ADMIN is true, because running without login uses the default admin account; remove that setting and restart first.
     pub const FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED: &str =
-        "SETTINGS_FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED";
+        crate::SettingsReason::FormLoginRequiredDefaultAdminDisabled.code();
     /// Cannot save and reset trusted proxies together.
     pub const CANNOT_SAVE_RESET_TRUSTED_PROXIES_TOGETHER: &str =
-        "SETTINGS_CANNOT_SAVE_RESET_TRUSTED_PROXIES_TOGETHER";
+        crate::SettingsReason::CannotSaveResetTrustedProxiesTogether.code();
     /// Default movie availability must be announced, in_cinemas, or released.
     pub const DEFAULT_MOVIE_AVAILABILITY_INVALID: &str =
-        "SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID";
+        crate::SettingsReason::DefaultMovieAvailabilityInvalid.code();
     /// Movie release market must be a two-letter ISO-3166 country code.
-    pub const MOVIE_RELEASE_MARKET_INVALID: &str = "SETTINGS_MOVIE_RELEASE_MARKET_INVALID";
+    pub const MOVIE_RELEASE_MARKET_INVALID: &str =
+        crate::SettingsReason::MovieReleaseMarketInvalid.code();
     /// Root folder path is required.
-    pub const ROOT_FOLDER_PATH_REQUIRED: &str = "SETTINGS_ROOT_FOLDER_PATH_REQUIRED";
+    pub const ROOT_FOLDER_PATH_REQUIRED: &str =
+        crate::SettingsReason::RootFolderPathRequired.code();
     /// At least one root folder is required.
-    pub const ROOT_REQUIRED: &str = "SETTINGS_ROOT_REQUIRED";
+    pub const ROOT_REQUIRED: &str = crate::SettingsReason::RootRequired.code();
     /// The interpreter must be an absolute path or a command name without path separators.
     pub const MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS: &str =
-        "SETTINGS_MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS";
+        crate::SettingsReason::MustAbsolutePathCommandNameWithoutPathSeparators.code();
     /// You do not have permission to view verification settings.
     pub const VIEW_VERIFICATION_SETTINGS_PERMISSION_DENIED: &str =
-        "SETTINGS_VIEW_VERIFICATION_SETTINGS_PERMISSION_DENIED";
+        crate::SettingsReason::ViewVerificationSettingsPermissionDenied.code();
     /// Subtitle search interval must be at least 1 hour.
     pub const SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE: &str =
-        "SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE";
+        crate::SettingsReason::SubtitleSearchIntervalOutOfRange.code();
     /// Subtitle minimum score percentages must be between 0 and 100.
     pub const SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE: &str =
-        "SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE";
+        crate::SettingsReason::SubtitleMinimumScorePercentagesOutOfRange.code();
     /// Subtitle sync threshold percentages must be between 0 and 100.
     pub const SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE: &str =
-        "SETTINGS_SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE";
+        crate::SettingsReason::SubtitleSyncThresholdPercentagesOutOfRange.code();
     /// Subtitle sync max offset cannot be negative.
     pub const SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE: &str =
-        "SETTINGS_SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE";
+        crate::SettingsReason::SubtitleSyncMaxOffsetCannotNegative.code();
     /// The subtitle upgrade window is outside 1 to 30 days.
     pub const SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE: &str =
-        "SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE";
+        crate::SettingsReason::SubtitleUpgradeWindowOutOfRange.code();
     /// The nightly OCR start time is not a 24-hour `HH:MM` time.
     pub const SUBTITLE_OCR_BACKLOG_TIME_INVALID: &str =
-        "SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID";
+        crate::SettingsReason::SubtitleOcrBacklogTimeInvalid.code();
     /// The nightly OCR run length is outside 1 to 24 hours.
     pub const SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE: &str =
-        "SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE";
+        crate::SettingsReason::SubtitleOcrBacklogHoursOutOfRange.code();
     /// This setting value is invalid. A permissions mask takes a 3 or 4 digit octal number.
-    pub const SETTING_VALUE_INVALID: &str = "SETTINGS_SETTING_VALUE_INVALID";
+    pub const SETTING_VALUE_INVALID: &str = crate::SettingsReason::SettingValueInvalid.code();
     /// The permissions group is invalid: its numeric group id is out of range.
     pub const PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID: &str =
-        "SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID";
+        crate::SettingsReason::PermissionsChownGroupSettingValueInvalid.code();
     /// Season folder templates are only supported for series and anime.
     pub const SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME: &str =
-        "SETTINGS_SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME";
+        crate::SettingsReason::SeasonFolderTemplatesOnlySupportedSeriesAnime.code();
     /// Movie availability settings require scope movie.
     pub const MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE: &str =
-        "SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE";
+        crate::SettingsReason::MovieAvailabilitySettingsRequireScopeMovie.code();
     /// Plexmatch_write_on_import is only valid for series and anime.
     pub const PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME: &str =
-        "SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME";
+        crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnime.code();
     /// Anime-specific settings require scope anime.
     pub const ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME: &str =
-        "SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME";
+        crate::SettingsReason::AnimeSpecificSettingsRequireScopeAnime.code();
     /// At least one media setting change is required.
-    pub const MEDIA_SETTING_CHANGE_REQUIRED: &str = "SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED";
+    pub const MEDIA_SETTING_CHANGE_REQUIRED: &str =
+        crate::SettingsReason::MediaSettingChangeRequired.code();
     /// Automatic backup key must be at least 8 non-whitespace characters.
     pub const AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE: &str =
-        "SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE";
+        crate::SettingsReason::AutomaticBackupKeyOutOfRange.code();
     /// Automatic backup key cannot be replaced and cleared in the same request.
     pub const AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST: &str =
-        "SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST";
+        crate::SettingsReason::AutomaticBackupKeyCannotReplacedClearedSameRequest.code();
     /// Automatic backup key cannot be cleared while automatic backups are enabled.
     pub const AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED: &str =
-        "SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED";
+        crate::SettingsReason::AutomaticBackupKeyCannotClearedWhileAutomaticBackupsDisabled.code();
     /// Automatic backups require a backup key.
     pub const AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY: &str =
-        "SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY";
+        crate::SettingsReason::AutomaticBackupsRequireBackupKey.code();
     /// Trusted certificate bundle must contain PEM-encoded X.509 certificates.
     pub const TRUSTED_CERTIFICATE_BUNDLE_INVALID: &str =
-        "SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_INVALID";
+        crate::SettingsReason::TrustedCertificateBundleInvalid.code();
     /// Trusted certificate bundle may only contain X.509 certificate PEM blocks.
     pub const TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS: &str =
-        "SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS";
+        crate::SettingsReason::TrustedCertificateBundleMayOnlyContainX509CertificatePemBlocks
+            .code();
     /// Trusted certificate bundle did not contain a readable X.509 certificate.
-    pub const CERTIFICATE_BUNDLE_EMPTY: &str = "SETTINGS_CERTIFICATE_BUNDLE_EMPTY";
+    pub const CERTIFICATE_BUNDLE_EMPTY: &str = crate::SettingsReason::CertificateBundleEmpty.code();
     /// Failed to parse trusted certificate PEM block.
     pub const FAILED_PARSE_TRUSTED_CERTIFICATE_PEM_BLOCK: &str =
-        "SETTINGS_FAILED_PARSE_TRUSTED_CERTIFICATE_PEM_BLOCK";
+        crate::SettingsReason::FailedParseTrustedCertificatePemBlock.code();
     /// Failed to parse trailing PEM content for trusted certificate.
     pub const FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE: &str =
-        "SETTINGS_FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE";
+        crate::SettingsReason::FailedParseTrailingPemContentTrustedCertificate.code();
     /// Each trusted certificate entry must contain exactly one X.509 certificate.
     pub const EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID: &str =
-        "SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID";
+        crate::SettingsReason::EachTrustedCertificateEntryInvalid.code();
     /// Backup path must be a directory.
-    pub const BACKUP_PATH_INVALID: &str = "SETTINGS_BACKUP_PATH_INVALID";
+    pub const BACKUP_PATH_INVALID: &str = crate::SettingsReason::BackupPathInvalid.code();
     /// Failed to create backup directory.
-    pub const FAILED_CREATE_BACKUP_DIRECTORY: &str = "SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY";
+    pub const FAILED_CREATE_BACKUP_DIRECTORY: &str =
+        crate::SettingsReason::FailedCreateBackupDirectory.code();
     /// Backup path is not writable.
-    pub const BACKUP_PATH_NOT_WRITABLE: &str = "SETTINGS_BACKUP_PATH_NOT_WRITABLE";
+    pub const BACKUP_PATH_NOT_WRITABLE: &str = crate::SettingsReason::BackupPathNotWritable.code();
     /// Failed to remove backup path probe.
-    pub const FAILED_REMOVE_BACKUP_PATH_PROBE: &str = "SETTINGS_FAILED_REMOVE_BACKUP_PATH_PROBE";
+    pub const FAILED_REMOVE_BACKUP_PATH_PROBE: &str =
+        crate::SettingsReason::FailedRemoveBackupPathProbe.code();
     /// History retention days must be at least 1.
     pub const HISTORY_RETENTION_DAYS_OUT_OF_RANGE: &str =
-        "SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE";
+        crate::SettingsReason::HistoryRetentionDaysOutOfRange.code();
     /// Image cache maximum size must be at least 1 MiB.
     pub const IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE: &str =
-        "SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE";
+        crate::SettingsReason::ImageCacheMaximumSizeOutOfRange.code();
     /// Acquisition thresholds cannot be negative.
     pub const ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE: &str =
-        "SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE";
+        crate::SettingsReason::AcquisitionThresholdsCannotNegative.code();
     /// Acquisition poll interval must be at least 1 second.
     pub const ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE: &str =
-        "SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE";
+        crate::SettingsReason::AcquisitionPollIntervalOutOfRange.code();
     /// Acquisition walk interval must be at least 1 second.
     pub const ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE: &str =
-        "SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE";
+        crate::SettingsReason::AcquisitionWalkIntervalOutOfRange.code();
     /// The stalled torrent timeout must be between 1 and 720 hours.
     pub const STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE: &str =
-        "SETTINGS_STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE";
+        crate::SettingsReason::StalledTorrentTimeoutOutOfRange.code();
     /// Convergence per-cycle scope ceiling must be at least 1.
     pub const CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE: &str =
-        "SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE";
+        crate::SettingsReason::ConvergencePerCycleScopeCeilingOutOfRange.code();
     /// Re-converge backstop cannot be negative.
     pub const RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE: &str =
-        "SETTINGS_RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE";
+        crate::SettingsReason::ReConvergeBackstopCannotNegative.code();
     /// This quality profile id is ambiguous because profile ids differ only by letter case.
     pub const QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE: &str =
-        "SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE";
+        crate::SettingsReason::QualityProfileIdAmbiguousProfileIdsDifferOnlyAsciiCase.code();
     /// Quality profile id is required.
-    pub const QUALITY_PROFILE_ID_REQUIRED: &str = "SETTINGS_QUALITY_PROFILE_ID_REQUIRED";
+    pub const QUALITY_PROFILE_ID_REQUIRED: &str =
+        crate::SettingsReason::QualityProfileIdRequired.code();
     /// Two quality profile ids differ only by letter case.
     pub const QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE: &str =
-        "SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE";
+        crate::SettingsReason::QualityProfileIdsDifferOnlyAsciiCase.code();
     /// A delay profile names an unknown library.
     pub const DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY: &str =
-        "SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY";
+        crate::SettingsReason::DelayProfileNamesUnknownLibrary.code();
     /// You do not have permission to view quality profiles.
     pub const VIEW_QUALITY_PROFILES_PERMISSION_DENIED: &str =
-        "SETTINGS_VIEW_QUALITY_PROFILES_PERMISSION_DENIED";
+        crate::SettingsReason::ViewQualityProfilesPermissionDenied.code();
     /// The quality profile is unknown.
-    pub const QUALITY_PROFILE_UNKNOWN: &str = "SETTINGS_QUALITY_PROFILE_UNKNOWN";
+    pub const QUALITY_PROFILE_UNKNOWN: &str = crate::SettingsReason::QualityProfileUnknown.code();
     /// Cannot remove this quality profile because it is the global default.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT";
+        crate::SettingsReason::CannotRemoveQualityProfileGlobalDefault.code();
     /// Cannot remove this quality profile because it is the configured profile for a media type.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_NOT_CONFIGURED: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_NOT_CONFIGURED";
+        crate::SettingsReason::CannotRemoveQualityProfileNotConfigured.code();
     /// Cannot remove this quality profile because a library uses it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_REFERENCES: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_REFERENCES";
+        crate::SettingsReason::CannotRemoveQualityProfileLibraryReferences.code();
     /// Cannot remove this quality profile because a library allows it for requests.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS";
+        crate::SettingsReason::CannotRemoveQualityProfileLibraryAllowsRequests.code();
     /// Cannot remove this quality profile because titles use it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE";
+        crate::SettingsReason::CannotRemoveQualityProfileTitleSReference.code();
     /// Cannot remove this quality profile because pending media requests use it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE";
+        crate::SettingsReason::CannotRemoveQualityProfilePendingMediaRequestSReference.code();
     /// Cannot remove this quality profile because a library adds it beside
     /// its main one, or a title fills an added quality profile with it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES: &str =
-        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES";
+        crate::SettingsReason::CannotRemoveQualityProfileAddedProfileReferences.code();
     /// Fact on an added-profile reference refusal: the quality profile that
     /// is still in use.
     pub const ADDED_PROFILE_REFERENCE_QUALITY_PROFILE_ID_FACT: &str = "qualityProfileId";
@@ -4337,103 +4387,116 @@ pub mod settings {
     pub const ADDED_PROFILE_REFERENCE_LIBRARY_ID_FACT: &str = "libraryId";
     /// Profile_id is required when inherit_global is false.
     pub const PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE: &str =
-        "SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE";
+        crate::SettingsReason::ProfileIdRequiredWhenInheritGlobalFalse.code();
     /// Persona is required when inherit_global is false.
     pub const PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE: &str =
-        "SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE";
+        crate::SettingsReason::PersonaRequiredWhenInheritGlobalFalse.code();
     /// Profile_id is required.
-    pub const PROFILE_ID_REQUIRED: &str = "SETTINGS_PROFILE_ID_REQUIRED";
+    pub const PROFILE_ID_REQUIRED: &str = crate::SettingsReason::ProfileIdRequired.code();
     /// Quality profile was not found.
-    pub const QUALITY_PROFILE_NOT_FOUND: &str = "SETTINGS_QUALITY_PROFILE_NOT_FOUND";
+    pub const QUALITY_PROFILE_NOT_FOUND: &str =
+        crate::SettingsReason::QualityProfileNotFound.code();
     /// Delay profile id is required.
-    pub const DELAY_PROFILE_ID_REQUIRED: &str = "SETTINGS_DELAY_PROFILE_ID_REQUIRED";
+    pub const DELAY_PROFILE_ID_REQUIRED: &str =
+        crate::SettingsReason::DelayProfileIdRequired.code();
     /// Delay profile was not found.
-    pub const DELAY_PROFILE_NOT_FOUND: &str = "SETTINGS_DELAY_PROFILE_NOT_FOUND";
+    pub const DELAY_PROFILE_NOT_FOUND: &str = crate::SettingsReason::DelayProfileNotFound.code();
     /// Download client routing entry requires client_id.
     pub const DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID: &str =
-        "SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID";
+        crate::SettingsReason::DownloadClientRoutingEntryRequiresClientId.code();
     /// Indexer routing entry requires indexer_id.
     pub const INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID: &str =
-        "SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID";
+        crate::SettingsReason::IndexerRoutingEntryRequiresIndexerId.code();
     /// You do not have permission to view recycle bin settings.
     pub const VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED: &str =
-        "SETTINGS_VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED";
+        crate::SettingsReason::ViewRecycleBinSettingsPermissionDenied.code();
     /// Recycle bin retention must be between 1 and 3650 days.
     pub const RECYCLE_BIN_RETENTION_OUT_OF_RANGE: &str =
-        "SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE";
+        crate::SettingsReason::RecycleBinRetentionOutOfRange.code();
     /// The free space the recycle bin keeps clear is outside the range its
     /// unit allows.
     pub const RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE: &str =
-        "SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE";
+        crate::SettingsReason::RecycleBinFreeSpaceThresholdOutOfRange.code();
     /// Limit is required and must be greater than zero.
-    pub const LIMIT_REQUIRED_OUT_OF_RANGE: &str = "SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE";
+    pub const LIMIT_REQUIRED_OUT_OF_RANGE: &str =
+        crate::SettingsReason::LimitRequiredOutOfRange.code();
     /// Source is required.
-    pub const SOURCE_REQUIRED: &str = "SETTINGS_SOURCE_REQUIRED";
+    pub const SOURCE_REQUIRED: &str = crate::SettingsReason::SourceRequired.code();
     /// Default  library was not found.
-    pub const DEFAULT_LIBRARY_NOT_FOUND: &str = "SETTINGS_DEFAULT_LIBRARY_NOT_FOUND";
+    pub const DEFAULT_LIBRARY_NOT_FOUND: &str =
+        crate::SettingsReason::DefaultLibraryNotFound.code();
     /// Library was not found.
-    pub const LIBRARY_NOT_FOUND: &str = "SETTINGS_LIBRARY_NOT_FOUND";
+    pub const LIBRARY_NOT_FOUND: &str = crate::SettingsReason::LibraryNotFound.code();
     /// You do not have access to this library.
-    pub const LIBRARY_ACCESS_DENIED: &str = "SETTINGS_LIBRARY_ACCESS_DENIED";
+    pub const LIBRARY_ACCESS_DENIED: &str = crate::SettingsReason::LibraryAccessDenied.code();
     /// Monitor_specials is only valid for anime libraries. No longer raised:
     /// series libraries take it too, and movies get
     /// [`MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES`].
     pub const MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES: &str =
-        "SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES";
+        crate::SettingsReason::MonitorSpecialsOnlyValidAnimeLibraries.code();
     /// Monitor specials applies to series and anime; movies have no specials.
     pub const MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES: &str =
-        "SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES";
+        crate::SettingsReason::MonitorSpecialsNotValidForMovies.code();
     /// Plexmatch_write_on_import is only valid for series and anime libraries.
     pub const PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES: &str =
-        "SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES";
+        crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnimeLibraries.code();
     /// The metadata language is not one Scryer offers.
-    pub const METADATA_LANGUAGE_INVALID: &str = "SETTINGS_METADATA_LANGUAGE_INVALID";
+    pub const METADATA_LANGUAGE_INVALID: &str =
+        crate::SettingsReason::MetadataLanguageInvalid.code();
     /// Anime-specific settings require an anime library.
     pub const ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY: &str =
-        "SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY";
+        crate::SettingsReason::AnimeSpecificSettingsRequireAnimeLibrary.code();
     /// Season folders are only valid for series and anime libraries.
     pub const SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES: &str =
-        "SETTINGS_SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES";
+        crate::SettingsReason::SeasonFoldersOnlyValidSeriesAnimeLibraries.code();
     /// Movie availability settings require a movie library.
     pub const MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY: &str =
-        "SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY";
+        crate::SettingsReason::MovieAvailabilitySettingsRequireMovieLibrary.code();
     /// A request quality profile is unknown.
-    pub const REQUEST_QUALITY_PROFILE_UNKNOWN: &str = "SETTINGS_REQUEST_QUALITY_PROFILE_UNKNOWN";
+    pub const REQUEST_QUALITY_PROFILE_UNKNOWN: &str =
+        crate::SettingsReason::RequestQualityProfileUnknown.code();
     /// The recycle bin path is unsafe or overlaps managed media.
-    pub const RECYCLE_BIN_PATH_UNSAFE: &str = "SETTINGS_RECYCLE_BIN_PATH_UNSAFE";
+    pub const RECYCLE_BIN_PATH_UNSAFE: &str = crate::SettingsReason::RecycleBinPathUnsafe.code();
     /// The delay profile catalog is invalid.
-    pub const DELAY_PROFILE_CATALOG_INVALID: &str = "SETTINGS_DELAY_PROFILE_CATALOG_INVALID";
+    pub const DELAY_PROFILE_CATALOG_INVALID: &str =
+        crate::SettingsReason::DelayProfileCatalogInvalid.code();
     /// The trusted proxy policy is invalid.
-    pub const TRUSTED_PROXY_POLICY_INVALID: &str = "SETTINGS_TRUSTED_PROXY_POLICY_INVALID";
+    pub const TRUSTED_PROXY_POLICY_INVALID: &str =
+        crate::SettingsReason::TrustedProxyPolicyInvalid.code();
     /// An allowed-host entry is not a host name or IP literal, or the list is
     /// longer than the limit.
-    pub const LOCAL_TRUST_HOST_INVALID: &str = "SETTINGS_LOCAL_TRUST_HOST_INVALID";
+    pub const LOCAL_TRUST_HOST_INVALID: &str = crate::SettingsReason::LocalTrustHostInvalid.code();
     /// The allowed-host list would refuse the host the saving request used.
-    pub const LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT: &str = "SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT";
+    pub const LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT: &str =
+        crate::SettingsReason::LocalTrustHostsWouldLockOut.code();
     /// Restricting local trust to listed proxies needs a non-empty trusted
     /// proxy list.
-    pub const LOCAL_TRUST_PROXY_LIST_EMPTY: &str = "SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY";
+    pub const LOCAL_TRUST_PROXY_LIST_EMPTY: &str =
+        crate::SettingsReason::LocalTrustProxyListEmpty.code();
     /// A required, preferred or optional audio language list names a language
     /// Scryer does not know.
-    pub const AUDIO_LANGUAGE_UNKNOWN: &str = "SETTINGS_AUDIO_LANGUAGE_UNKNOWN";
+    pub const AUDIO_LANGUAGE_UNKNOWN: &str = crate::SettingsReason::AudioLanguageUnknown.code();
     /// The extension naming the rejected code on an
     /// [`AUDIO_LANGUAGE_UNKNOWN`] refusal, and on the list route refusal that
     /// relays it.
     pub const AUDIO_LANGUAGE_FACT: &str = "audioLanguage";
     /// A saved filter was submitted with a blank name.
-    pub const SAVED_FILTER_NAME_REQUIRED: &str = "SETTINGS_SAVED_FILTER_NAME_REQUIRED";
+    pub const SAVED_FILTER_NAME_REQUIRED: &str =
+        crate::SettingsReason::SavedFilterNameRequired.code();
     /// A saved filter name is longer than the allowed length.
-    pub const SAVED_FILTER_NAME_TOO_LONG: &str = "SETTINGS_SAVED_FILTER_NAME_TOO_LONG";
+    pub const SAVED_FILTER_NAME_TOO_LONG: &str =
+        crate::SettingsReason::SavedFilterNameTooLong.code();
     /// The user already has a saved filter with this name in the same scope.
-    pub const SAVED_FILTER_NAME_TAKEN: &str = "SETTINGS_SAVED_FILTER_NAME_TAKEN";
+    pub const SAVED_FILTER_NAME_TAKEN: &str = crate::SettingsReason::SavedFilterNameTaken.code();
     /// The user already holds the maximum number of saved filters in this scope.
-    pub const SAVED_FILTER_LIMIT_REACHED: &str = "SETTINGS_SAVED_FILTER_LIMIT_REACHED";
+    pub const SAVED_FILTER_LIMIT_REACHED: &str =
+        crate::SettingsReason::SavedFilterLimitReached.code();
     /// No saved filter with this id belongs to the user.
-    pub const SAVED_FILTER_NOT_FOUND: &str = "SETTINGS_SAVED_FILTER_NOT_FOUND";
+    pub const SAVED_FILTER_NOT_FOUND: &str = crate::SettingsReason::SavedFilterNotFound.code();
     /// The saved filter's conditions or view are larger than allowed.
-    pub const SAVED_FILTER_TOO_LARGE: &str = "SETTINGS_SAVED_FILTER_TOO_LARGE";
+    pub const SAVED_FILTER_TOO_LARGE: &str = crate::SettingsReason::SavedFilterTooLarge.code();
     /// The saved filter's conditions or view are not a JSON object.
-    pub const SAVED_FILTER_INVALID: &str = "SETTINGS_SAVED_FILTER_INVALID";
+    pub const SAVED_FILTER_INVALID: &str = crate::SettingsReason::SavedFilterInvalid.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SAVED_FILTER_NAME_REQUIRED,
@@ -4739,135 +4802,142 @@ pub mod lists {
 
 pub mod media_servers {
     /// Media server base URL is required.
-    pub const BASE_URL_REQUIRED: &str = "MEDIA_SERVER_BASE_URL_REQUIRED";
+    pub const BASE_URL_REQUIRED: &str = crate::MediaServerReason::BaseUrlRequired.code();
     /// Media server base URL must be an HTTP or HTTPS URL.
-    pub const BASE_URL_INVALID: &str = "MEDIA_SERVER_BASE_URL_INVALID";
+    pub const BASE_URL_INVALID: &str = crate::MediaServerReason::BaseUrlInvalid.code();
     /// Media server base URL must not include a query or fragment.
-    pub const BASE_URL_QUERY_OR_FRAGMENT: &str = "MEDIA_SERVER_BASE_URL_QUERY_OR_FRAGMENT";
+    pub const BASE_URL_QUERY_OR_FRAGMENT: &str =
+        crate::MediaServerReason::BaseUrlQueryOrFragment.code();
     /// Media server external URL must be an HTTP or HTTPS URL.
-    pub const EXTERNAL_URL_INVALID: &str = "MEDIA_SERVER_EXTERNAL_URL_INVALID";
+    pub const EXTERNAL_URL_INVALID: &str = crate::MediaServerReason::ExternalUrlInvalid.code();
     /// Media server external URL must not include credentials.
     pub const EXTERNAL_URL_CREDENTIALS_FORBIDDEN: &str =
-        "MEDIA_SERVER_EXTERNAL_URL_CREDENTIALS_FORBIDDEN";
+        crate::MediaServerReason::ExternalUrlCredentialsForbidden.code();
     /// Media server external URL must not include a query or fragment.
-    pub const EXTERNAL_URL_QUERY_OR_FRAGMENT: &str = "MEDIA_SERVER_EXTERNAL_URL_QUERY_OR_FRAGMENT";
+    pub const EXTERNAL_URL_QUERY_OR_FRAGMENT: &str =
+        crate::MediaServerReason::ExternalUrlQueryOrFragment.code();
     /// Media server path mappings must have unique source paths.
-    pub const PATH_MAPPINGS_INVALID: &str = "MEDIA_SERVER_PATH_MAPPINGS_INVALID";
+    pub const PATH_MAPPINGS_INVALID: &str = crate::MediaServerReason::PathMappingsInvalid.code();
     /// The Silo API address is not an HTTP or HTTPS URL without credentials,
     /// query or fragment.
-    pub const SILO_API_URL_INVALID: &str = "MEDIA_SERVER_SILO_API_URL_INVALID";
+    pub const SILO_API_URL_INVALID: &str = crate::MediaServerReason::SiloApiUrlInvalid.code();
     /// The Silo API address did not answer as Silo's native v2 API.
-    pub const SILO_NOT_DETECTED: &str = "MEDIA_SERVER_SILO_NOT_DETECTED";
+    pub const SILO_NOT_DETECTED: &str = crate::MediaServerReason::SiloNotDetected.code();
     /// Plex did not return any accessible servers for that account.
     pub const PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT: &str =
-        "MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT";
+        crate::MediaServerReason::PlexDidNotReturnAnyAccessibleServersAccount.code();
     /// The selected Plex server was not returned by Plex discovery.
     pub const SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY: &str =
-        "MEDIA_SERVER_SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY";
+        crate::MediaServerReason::SelectedPlexServerNotReturnedPlexDiscovery.code();
     /// Select a Plex server before saving this connection.
     pub const SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION: &str =
-        "MEDIA_SERVER_SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION";
+        crate::MediaServerReason::SelectPlexServerBeforeSavingConnection.code();
     /// Sign in with Plex before selecting a Plex server.
     pub const SIGN_PLEX_BEFORE_SELECTING_PLEX_SERVER: &str =
-        "MEDIA_SERVER_SIGN_PLEX_BEFORE_SELECTING_PLEX_SERVER";
+        crate::MediaServerReason::SignPlexBeforeSelectingPlexServer.code();
     /// Media server connection id is required.
-    pub const CONNECTION_ID_REQUIRED: &str = "MEDIA_SERVER_CONNECTION_ID_REQUIRED";
+    pub const CONNECTION_ID_REQUIRED: &str = crate::MediaServerReason::ConnectionIdRequired.code();
     /// Media server connection was not found.
-    pub const CONNECTION_NOT_FOUND: &str = "MEDIA_SERVER_CONNECTION_NOT_FOUND";
+    pub const CONNECTION_NOT_FOUND: &str = crate::MediaServerReason::ConnectionNotFound.code();
     /// Cannot change provider for a connection with linked accounts.
     pub const CANNOT_CHANGE_PROVIDER_CONNECTION_LINKED_ACCOUNTS: &str =
-        "MEDIA_SERVER_CANNOT_CHANGE_PROVIDER_CONNECTION_LINKED_ACCOUNTS";
+        crate::MediaServerReason::CannotChangeProviderConnectionLinkedAccounts.code();
     /// An enabled Emby connection must retain a verified API key.
     pub const ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY: &str =
-        "MEDIA_SERVER_ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY";
+        crate::MediaServerReason::EnabledEmbyConnectionMustRetainVerifiedApiKey.code();
     /// Changing an Emby server URL requires a stored API key.
     pub const CHANGING_EMBY_SERVER_URL_REQUIRES_STORED_API_KEY: &str =
-        "MEDIA_SERVER_CHANGING_EMBY_SERVER_URL_REQUIRES_STORED_API_KEY";
+        crate::MediaServerReason::ChangingEmbyServerUrlRequiresStoredApiKey.code();
     /// Emby Connect login requires a verified server identity.
     pub const EMBY_CONNECT_LOGIN_REQUIRES_VERIFIED_SERVER_IDENTITY: &str =
-        "MEDIA_SERVER_EMBY_CONNECT_LOGIN_REQUIRES_VERIFIED_SERVER_IDENTITY";
+        crate::MediaServerReason::EmbyConnectLoginRequiresVerifiedServerIdentity.code();
     /// Media server connection is referenced by linked accounts; disable it instead.
     pub const CONNECTION_REFERENCED_LINKED_ACCOUNTS: &str =
-        "MEDIA_SERVER_CONNECTION_REFERENCED_LINKED_ACCOUNTS";
+        crate::MediaServerReason::ConnectionReferencedLinkedAccounts.code();
     /// Media server connection is referenced by notification channels; disable it instead.
     pub const CONNECTION_REFERENCED_NOTIFICATION_CHANNELS: &str =
-        "MEDIA_SERVER_CONNECTION_REFERENCED_NOTIFICATION_CHANNELS";
+        crate::MediaServerReason::ConnectionReferencedNotificationChannels.code();
     /// Emby connection test requires a saved integration API key.
     pub const EMBY_CONNECTION_TEST_REQUIRES_SAVED_INTEGRATION_API_KEY: &str =
-        "MEDIA_SERVER_EMBY_CONNECTION_TEST_REQUIRES_SAVED_INTEGRATION_API_KEY";
+        crate::MediaServerReason::EmbyConnectionTestRequiresSavedIntegrationApiKey.code();
     /// Discover and select a Plex server before enabling login, linking, or auto-add.
     pub const DISCOVER_SELECT_PLEX_SERVER_BEFORE_ENABLING_LOGIN_LINKING_AUTO_ADD: &str =
-        "MEDIA_SERVER_DISCOVER_SELECT_PLEX_SERVER_BEFORE_ENABLING_LOGIN_LINKING_AUTO_ADD";
+        crate::MediaServerReason::DiscoverSelectPlexServerBeforeEnablingLoginLinkingAutoAdd.code();
     /// Sign in with Plex to test this connection.
-    pub const SIGN_PLEX_TEST_CONNECTION: &str = "MEDIA_SERVER_SIGN_PLEX_TEST_CONNECTION";
+    pub const SIGN_PLEX_TEST_CONNECTION: &str =
+        crate::MediaServerReason::SignPlexTestConnection.code();
     /// Plex account does not have access to the selected server.
     pub const PLEX_ACCOUNT_DOES_NOT_ACCESS_SELECTED_SERVER: &str =
-        "MEDIA_SERVER_PLEX_ACCOUNT_DOES_NOT_ACCESS_SELECTED_SERVER";
+        crate::MediaServerReason::PlexAccountDoesNotAccessSelectedServer.code();
     /// Emby connection requires a verified integration API key.
     pub const EMBY_CONNECTION_REQUIRES_VERIFIED_INTEGRATION_API_KEY: &str =
-        "MEDIA_SERVER_EMBY_CONNECTION_REQUIRES_VERIFIED_INTEGRATION_API_KEY";
+        crate::MediaServerReason::EmbyConnectionRequiresVerifiedIntegrationApiKey.code();
     /// Emby server identity does not match the saved connection.
     pub const EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION: &str =
-        "MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION";
+        crate::MediaServerReason::EmbyServerIdentityDoesNotMatchSavedConnection.code();
     /// Episode was not found.
-    pub const EPISODE_NOT_FOUND: &str = "MEDIA_SERVER_EPISODE_NOT_FOUND";
+    pub const EPISODE_NOT_FOUND: &str = crate::MediaServerReason::EpisodeNotFound.code();
     /// Jellyfin user listing requires a Jellyfin connection.
     pub const JELLYFIN_USER_LISTING_REQUIRES_JELLYFIN_CONNECTION: &str =
-        "MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_JELLYFIN_CONNECTION";
+        crate::MediaServerReason::JellyfinUserListingRequiresJellyfinConnection.code();
     /// Jellyfin user listing requires a saved API key; save an API key to load Jellyfin users.
     pub const JELLYFIN_USER_LISTING_REQUIRES_SAVED_API_KEY: &str =
-        "MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_SAVED_API_KEY";
+        crate::MediaServerReason::JellyfinUserListingRequiresSavedApiKey.code();
     /// Choose either a Jellyfin API key or Jellyfin admin login credentials, not both.
     pub const CHOOSE_EITHER_JELLYFIN_API_KEY_JELLYFIN_ADMIN_LOGIN_CREDENTIALS_NOT_BOTH: &str =
-        "MEDIA_SERVER_CHOOSE_EITHER_JELLYFIN_API_KEY_JELLYFIN_ADMIN_LOGIN_CREDENTIALS_NOT_BOTH";
+        crate::MediaServerReason::ChooseEitherJellyfinApiKeyJellyfinAdminLoginCredentialsNotBoth
+            .code();
     /// Both Jellyfin admin username and password are required.
     pub const BOTH_JELLYFIN_ADMIN_USERNAME_PASSWORD_REQUIRED: &str =
-        "MEDIA_SERVER_BOTH_JELLYFIN_ADMIN_USERNAME_PASSWORD_REQUIRED";
+        crate::MediaServerReason::BothJellyfinAdminUsernamePasswordRequired.code();
     /// Emby Connect test requires an Emby connection.
     pub const EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION: &str =
-        "MEDIA_SERVER_EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION";
+        crate::MediaServerReason::EmbyConnectTestRequiresEmbyConnection.code();
     /// Emby Connect sign-in is disabled for this connection.
     pub const EMBY_CONNECT_SIGN_DISABLED_CONNECTION: &str =
-        "MEDIA_SERVER_EMBY_CONNECT_SIGN_DISABLED_CONNECTION";
+        crate::MediaServerReason::EmbyConnectSignDisabledConnection.code();
     /// Emby connection has no verified server identity.
     pub const EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY: &str =
-        "MEDIA_SERVER_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY";
+        crate::MediaServerReason::EmbyConnectionNoVerifiedServerIdentity.code();
     /// Emby user listing requires an Emby connection.
     pub const EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION: &str =
-        "MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION";
+        crate::MediaServerReason::EmbyUserListingRequiresEmbyConnection.code();
     /// Emby user listing requires a saved integration API key.
     pub const EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY: &str =
-        "MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY";
+        crate::MediaServerReason::EmbyUserListingRequiresSavedIntegrationApiKey.code();
     /// Choosing an account from the server's list needs a Jellyfin or Emby
     /// connection; Plex accounts are linked by signing in with Plex.
     pub const ACCOUNT_LISTING_REQUIRES_JELLYFIN_OR_EMBY_CONNECTION: &str =
-        "MEDIA_SERVER_ACCOUNT_LISTING_REQUIRES_JELLYFIN_OR_EMBY_CONNECTION";
+        crate::MediaServerReason::AccountListingRequiresJellyfinOrEmbyConnection.code();
     /// Emby avatar was not found.
-    pub const EMBY_AVATAR_NOT_FOUND: &str = "MEDIA_SERVER_EMBY_AVATAR_NOT_FOUND";
+    pub const EMBY_AVATAR_NOT_FOUND: &str = crate::MediaServerReason::EmbyAvatarNotFound.code();
     /// Local Emby setup does not accept Emby Connect credentials.
     pub const LOCAL_EMBY_SETUP_DOES_NOT_ACCEPT_EMBY_CONNECT_CREDENTIALS: &str =
-        "MEDIA_SERVER_LOCAL_EMBY_SETUP_DOES_NOT_ACCEPT_EMBY_CONNECT_CREDENTIALS";
+        crate::MediaServerReason::LocalEmbySetupDoesNotAcceptEmbyConnectCredentials.code();
     /// Choose either an Emby API key or local administrator credentials, not both.
     pub const CHOOSE_EITHER_EMBY_API_KEY_LOCAL_ADMINISTRATOR_CREDENTIALS_NOT_BOTH: &str =
-        "MEDIA_SERVER_CHOOSE_EITHER_EMBY_API_KEY_LOCAL_ADMINISTRATOR_CREDENTIALS_NOT_BOTH";
+        crate::MediaServerReason::ChooseEitherEmbyApiKeyLocalAdministratorCredentialsNotBoth.code();
     /// Emby API key is required.
-    pub const EMBY_API_KEY_REQUIRED: &str = "MEDIA_SERVER_EMBY_API_KEY_REQUIRED";
+    pub const EMBY_API_KEY_REQUIRED: &str = crate::MediaServerReason::EmbyApiKeyRequired.code();
     /// Both Emby administrator username and password are required.
     pub const BOTH_EMBY_ADMINISTRATOR_USERNAME_PASSWORD_REQUIRED: &str =
-        "MEDIA_SERVER_BOTH_EMBY_ADMINISTRATOR_USERNAME_PASSWORD_REQUIRED";
+        crate::MediaServerReason::BothEmbyAdministratorUsernamePasswordRequired.code();
     /// Emby Connect setup does not accept a pasted API key or local administrator credentials.
     pub const EMBY_CONNECT_LOCAL_CREDENTIALS_FORBIDDEN: &str =
-        "MEDIA_SERVER_EMBY_CONNECT_LOCAL_CREDENTIALS_FORBIDDEN";
+        crate::MediaServerReason::EmbyConnectLocalCredentialsForbidden.code();
     /// Emby Connect username or email is required.
     pub const EMBY_CONNECT_USERNAME_EMAIL_REQUIRED: &str =
-        "MEDIA_SERVER_EMBY_CONNECT_USERNAME_EMAIL_REQUIRED";
+        crate::MediaServerReason::EmbyConnectUsernameEmailRequired.code();
     /// Emby Connect password is required.
-    pub const EMBY_CONNECT_PASSWORD_REQUIRED: &str = "MEDIA_SERVER_EMBY_CONNECT_PASSWORD_REQUIRED";
+    pub const EMBY_CONNECT_PASSWORD_REQUIRED: &str =
+        crate::MediaServerReason::EmbyConnectPasswordRequired.code();
     /// Select an Emby Connect server.
-    pub const SELECT_EMBY_CONNECT_SERVER: &str = "MEDIA_SERVER_SELECT_EMBY_CONNECT_SERVER";
+    pub const SELECT_EMBY_CONNECT_SERVER: &str =
+        crate::MediaServerReason::SelectEmbyConnectServer.code();
     /// Selected Emby Connect server identity does not match the reachable server.
     pub const SELECTED_EMBY_CONNECT_SERVER_IDENTITY_DOES_NOT_MATCH_REACHABLE_SERVER: &str =
-        "MEDIA_SERVER_SELECTED_EMBY_CONNECT_SERVER_IDENTITY_DOES_NOT_MATCH_REACHABLE_SERVER";
+        crate::MediaServerReason::SelectedEmbyConnectServerIdentityDoesNotMatchReachableServer
+            .code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BASE_URL_REQUIRED,
@@ -5897,202 +5967,225 @@ pub mod application_upgrade {
 
 pub mod subtitles {
     /// Select between one and 1000 episodes from the same series.
-    pub const BATCH_SELECTION_INVALID: &str = "SUBTITLES_BATCH_SELECTION_INVALID";
+    pub const BATCH_SELECTION_INVALID: &str = crate::SubtitleReason::BatchSelectionInvalid.code();
     /// Subtitle handling is disabled.
-    pub const BATCH_DISABLED: &str = "SUBTITLES_BATCH_DISABLED";
+    pub const BATCH_DISABLED: &str = crate::SubtitleReason::BatchDisabled.code();
     /// No wanted subtitle languages are configured.
-    pub const BATCH_LANGUAGES_REQUIRED: &str = "SUBTITLES_BATCH_LANGUAGES_REQUIRED";
+    pub const BATCH_LANGUAGES_REQUIRED: &str = crate::SubtitleReason::BatchLanguagesRequired.code();
     /// An episode subtitle batch is already running.
-    pub const BATCH_ALREADY_RUNNING: &str = "SUBTITLES_BATCH_ALREADY_RUNNING";
+    pub const BATCH_ALREADY_RUNNING: &str = crate::SubtitleReason::BatchAlreadyRunning.code();
 
     /// Invalid subtitle language code.
-    pub const SUBTITLE_LANGUAGE_CODE_INVALID: &str = "SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID";
+    pub const SUBTITLE_LANGUAGE_CODE_INVALID: &str =
+        crate::SubtitleReason::SubtitleLanguageCodeInvalid.code();
     /// Unsupported subtitle format.
-    pub const SUBTITLE_FORMAT_UNSUPPORTED: &str = "SUBTITLES_SUBTITLE_FORMAT_UNSUPPORTED";
+    pub const SUBTITLE_FORMAT_UNSUPPORTED: &str =
+        crate::SubtitleReason::SubtitleFormatUnsupported.code();
     /// Subtitle provider config name must not be empty.
     pub const SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED: &str =
-        "SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED";
+        crate::SubtitleReason::SubtitleProviderConfigNameRequired.code();
     /// Subtitle provider type must not be empty.
-    pub const SUBTITLE_PROVIDER_TYPE_REQUIRED: &str = "SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED";
+    pub const SUBTITLE_PROVIDER_TYPE_REQUIRED: &str =
+        crate::SubtitleReason::SubtitleProviderTypeRequired.code();
     /// At least one subtitle provider config field must be provided.
     pub const SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED: &str =
-        "SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED";
+        crate::SubtitleReason::SubtitleProviderConfigFieldRequired.code();
     /// Subtitle provider config was not found.
     pub const SUBTITLE_PROVIDER_CONFIG_NOT_FOUND: &str =
-        "SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND";
+        crate::SubtitleReason::SubtitleProviderConfigNotFound.code();
     /// No subtitle plugin for provider type was not found.
     pub const SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND: &str =
-        "SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND";
+        crate::SubtitleReason::SubtitlePluginProviderTypeNotFound.code();
     /// Subtitle provider config_json must be a JSON object.
     pub const SUBTITLE_PROVIDER_CONFIG_JSON_INVALID: &str =
-        "SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID";
+        crate::SubtitleReason::SubtitleProviderConfigJsonInvalid.code();
     /// File too small for subtitle file hash.
     pub const FILE_TOO_SMALL_SUBTITLE_FILE_HASH: &str =
-        "SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH";
+        crate::SubtitleReason::FileTooSmallSubtitleFileHash.code();
     /// Unsupported subtitle artifact format.
     pub const SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED: &str =
-        "SUBTITLES_SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED";
+        crate::SubtitleReason::SubtitleArtifactFormatUnsupported.code();
     /// Subtitle sidecar must not be a symlink.
-    pub const SIDECAR_SYMLINK_FORBIDDEN: &str = "SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN";
+    pub const SIDECAR_SYMLINK_FORBIDDEN: &str =
+        crate::SubtitleReason::SidecarSymlinkForbidden.code();
     /// Subtitle sidecar must be a regular file.
-    pub const SUBTITLE_SIDECAR_INVALID: &str = "SUBTITLES_SUBTITLE_SIDECAR_INVALID";
+    pub const SUBTITLE_SIDECAR_INVALID: &str = crate::SubtitleReason::SubtitleSidecarInvalid.code();
     /// Subtitle sidecar exceeds content probe size limit.
     pub const SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT: &str =
-        "SUBTITLES_SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT";
+        crate::SubtitleReason::SubtitleSidecarExceedsContentProbeSizeLimit.code();
     /// Subtitle sidecar changed during content probe.
     pub const SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE: &str =
-        "SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE";
+        crate::SubtitleReason::SubtitleSidecarChangedDuringContentProbe.code();
     /// No enabled subtitle providers are configured.
     pub const NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED: &str =
-        "SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED";
+        crate::SubtitleReason::NoEnabledSubtitleProvidersNotConfigured.code();
     /// Subtitle provider  is not configured was not found.
-    pub const SUBTITLE_PROVIDER_NOT_NOT_FOUND: &str = "SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND";
+    pub const SUBTITLE_PROVIDER_NOT_NOT_FOUND: &str =
+        crate::SubtitleReason::SubtitleProviderNotNotFound.code();
     /// Media file was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "SUBTITLES_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::SubtitleReason::MediaFileNotFound.code();
     /// Title was not found.
-    pub const TITLE_NOT_FOUND: &str = "SUBTITLES_TITLE_NOT_FOUND";
+    pub const TITLE_NOT_FOUND: &str = crate::SubtitleReason::TitleNotFound.code();
     /// Subtitle archive did not contain a supported subtitle file.
-    pub const ARCHIVE_SUBTITLE_NOT_FOUND: &str = "SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND";
+    pub const ARCHIVE_SUBTITLE_NOT_FOUND: &str =
+        crate::SubtitleReason::ArchiveSubtitleNotFound.code();
     /// Subtitle artifact exceeds nesting or input limits.
     pub const SUBTITLE_ARTIFACT_EXCEEDS_NESTING_INPUT_LIMITS: &str =
-        "SUBTITLES_SUBTITLE_ARTIFACT_EXCEEDS_NESTING_INPUT_LIMITS";
+        crate::SubtitleReason::SubtitleArtifactExceedsNestingInputLimits.code();
     /// Subtitle artifacts contain too many files.
     pub const SUBTITLE_ARTIFACTS_CONTAIN_TOO_MANY_FILES: &str =
-        "SUBTITLES_SUBTITLE_ARTIFACTS_CONTAIN_TOO_MANY_FILES";
+        crate::SubtitleReason::SubtitleArtifactsContainTooManyFiles.code();
     /// Archive plugin does not support this subtitle archive format.
     pub const ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_SUBTITLE_ARCHIVE_FORMAT: &str =
-        "SUBTITLES_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_SUBTITLE_ARCHIVE_FORMAT";
+        crate::SubtitleReason::ArchivePluginDoesNotSupportSubtitleArchiveFormat.code();
     /// Subtitle archive has multiple equally ranked subtitle files.
     pub const SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES: &str =
-        "SUBTITLES_SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES";
+        crate::SubtitleReason::SubtitleArchiveMultipleEquallyRankedSubtitleFiles.code();
     /// Subtitle archive contains too many files.
     pub const SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES: &str =
-        "SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES";
+        crate::SubtitleReason::SubtitleArchiveContainsTooManyFiles.code();
     /// Archive plugin output escaped output root.
     pub const ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT: &str =
-        "SUBTITLES_ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT";
+        crate::SubtitleReason::ArchivePluginOutputEscapedOutputRoot.code();
     /// The subtitle artifact expands beyond the 128 MiB limit.
     pub const SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT: &str =
-        "SUBTITLES_SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT";
+        crate::SubtitleReason::SubtitleArtifactExpandsBeyondByteLimit.code();
     /// A subtitle Scryer did not download already sits where the download
     /// would be saved, and Scryer does not overwrite it.
-    pub const EXISTING_SUBTITLE_NOT_DOWNLOADED: &str = "SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED";
+    pub const EXISTING_SUBTITLE_NOT_DOWNLOADED: &str =
+        crate::SubtitleReason::ExistingSubtitleNotDownloaded.code();
     /// No subtitle language profile has this id.
-    pub const PROFILE_NOT_FOUND: &str = "SUBTITLES_PROFILE_NOT_FOUND";
+    pub const PROFILE_NOT_FOUND: &str = crate::SubtitleReason::ProfileNotFound.code();
     /// A library or title uses the subtitle language profile, so it is not
     /// deleted.
-    pub const PROFILE_IN_USE: &str = "SUBTITLES_PROFILE_IN_USE";
+    pub const PROFILE_IN_USE: &str = crate::SubtitleReason::ProfileInUse.code();
     /// The default subtitle language profile cannot be deleted.
-    pub const PROFILE_DEFAULT_NOT_DELETABLE: &str = "SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE";
+    pub const PROFILE_DEFAULT_NOT_DELETABLE: &str =
+        crate::SubtitleReason::ProfileDefaultNotDeletable.code();
     /// A subtitle language profile needs a name.
-    pub const PROFILE_NAME_REQUIRED: &str = "SUBTITLES_PROFILE_NAME_REQUIRED";
+    pub const PROFILE_NAME_REQUIRED: &str = crate::SubtitleReason::ProfileNameRequired.code();
     /// Another subtitle language profile already has this name.
-    pub const PROFILE_NAME_TAKEN: &str = "SUBTITLES_PROFILE_NAME_TAKEN";
+    pub const PROFILE_NAME_TAKEN: &str = crate::SubtitleReason::ProfileNameTaken.code();
     /// The profile's cutoff names a language the profile does not list.
-    pub const PROFILE_CUTOFF_NOT_IN_PROFILE: &str = "SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE";
+    pub const PROFILE_CUTOFF_NOT_IN_PROFILE: &str =
+        crate::SubtitleReason::ProfileCutoffNotInProfile.code();
     /// The cursor of a page of files missing a subtitle is not one the
     /// server handed out.
-    pub const MISSING_CURSOR_INVALID: &str = "SUBTITLES_MISSING_CURSOR_INVALID";
+    pub const MISSING_CURSOR_INVALID: &str = crate::SubtitleReason::MissingCursorInvalid.code();
     /// No subtitle is recorded with this id.
-    pub const SUBTITLE_NOT_FOUND: &str = "SUBTITLES_SUBTITLE_NOT_FOUND";
+    pub const SUBTITLE_NOT_FOUND: &str = crate::SubtitleReason::SubtitleNotFound.code();
     /// An uploaded subtitle has no content.
-    pub const UPLOAD_EMPTY: &str = "SUBTITLES_UPLOAD_EMPTY";
+    pub const UPLOAD_EMPTY: &str = crate::SubtitleReason::UploadEmpty.code();
     /// The uploaded file could not be read from the request.
-    pub const UPLOAD_UNREADABLE: &str = "SUBTITLES_UPLOAD_UNREADABLE";
+    pub const UPLOAD_UNREADABLE: &str = crate::SubtitleReason::UploadUnreadable.code();
     /// An uploaded subtitle could not be recorded; the file it wrote was
     /// taken back out when nothing else had changed it.
-    pub const UPLOAD_NOT_RECORDED: &str = "SUBTITLES_UPLOAD_NOT_RECORDED";
+    pub const UPLOAD_NOT_RECORDED: &str = crate::SubtitleReason::UploadNotRecorded.code();
     /// Another subtitle operation is working on this media file; applying a
     /// shift or re-sync waits for nothing and is refused.
-    pub const APPLY_BUSY: &str = "SUBTITLES_APPLY_BUSY";
+    pub const APPLY_BUSY: &str = crate::SubtitleReason::ApplyBusy.code();
     /// Applying a shift or re-sync needs the recycle bin for the old file,
     /// and it is off or cannot take files. Nothing was touched.
-    pub const APPLY_RECYCLE_BIN_UNAVAILABLE: &str = "SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE";
+    pub const APPLY_RECYCLE_BIN_UNAVAILABLE: &str =
+        crate::SubtitleReason::ApplyRecycleBinUnavailable.code();
     /// The subtitle file changed or went away while a shift or re-sync was
     /// applied. Nothing was replaced.
-    pub const APPLY_FILE_CHANGED: &str = "SUBTITLES_APPLY_FILE_CHANGED";
+    pub const APPLY_FILE_CHANGED: &str = crate::SubtitleReason::ApplyFileChanged.code();
     /// The shift or re-sync would leave the subtitle exactly as it is.
-    pub const APPLY_UNCHANGED: &str = "SUBTITLES_APPLY_UNCHANGED";
+    pub const APPLY_UNCHANGED: &str = crate::SubtitleReason::ApplyUnchanged.code();
     /// The sync engine did not find a new timing, so there is nothing to
     /// apply.
-    pub const APPLY_RESYNC_NOT_ALIGNED: &str = "SUBTITLES_APPLY_RESYNC_NOT_ALIGNED";
+    pub const APPLY_RESYNC_NOT_ALIGNED: &str = crate::SubtitleReason::ApplyResyncNotAligned.code();
     /// The result worked out for an apply differs from the one previewed.
-    pub const APPLY_PREVIEW_CHANGED: &str = "SUBTITLES_APPLY_PREVIEW_CHANGED";
+    pub const APPLY_PREVIEW_CHANGED: &str = crate::SubtitleReason::ApplyPreviewChanged.code();
     /// An uploaded subtitle is larger than an upload may be.
-    pub const UPLOAD_TOO_LARGE: &str = "SUBTITLES_UPLOAD_TOO_LARGE";
+    pub const UPLOAD_TOO_LARGE: &str = crate::SubtitleReason::UploadTooLarge.code();
     /// An uploaded file is not a text subtitle Scryer reads (SRT, ASS, SSA
     /// or WebVTT).
-    pub const UPLOAD_FORMAT_UNSUPPORTED: &str = "SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED";
+    pub const UPLOAD_FORMAT_UNSUPPORTED: &str =
+        crate::SubtitleReason::UploadFormatUnsupported.code();
     /// A file already sits where the uploaded subtitle would be saved, and
     /// an upload never replaces one.
-    pub const UPLOAD_DESTINATION_TAKEN: &str = "SUBTITLES_UPLOAD_DESTINATION_TAKEN";
+    pub const UPLOAD_DESTINATION_TAKEN: &str = crate::SubtitleReason::UploadDestinationTaken.code();
     /// The subtitle is not in a timing format Scryer can shift or re-sync.
-    pub const TIMING_FORMAT_UNSUPPORTED: &str = "SUBTITLES_TIMING_FORMAT_UNSUPPORTED";
+    pub const TIMING_FORMAT_UNSUPPORTED: &str =
+        crate::SubtitleReason::TimingFormatUnsupported.code();
     /// A timing shift is larger than a shift may be.
-    pub const SHIFT_OUT_OF_RANGE: &str = "SUBTITLES_SHIFT_OUT_OF_RANGE";
+    pub const SHIFT_OUT_OF_RANGE: &str = crate::SubtitleReason::ShiftOutOfRange.code();
     /// A re-sync reference subtitle is the subtitle being re-synced, or
     /// belongs to another media file.
-    pub const RESYNC_REFERENCE_INVALID: &str = "SUBTITLES_RESYNC_REFERENCE_INVALID";
+    pub const RESYNC_REFERENCE_INVALID: &str = crate::SubtitleReason::ResyncReferenceInvalid.code();
     /// The chosen audio track does not exist on the media file, or has no
     /// language tag to pick it out by.
-    pub const RESYNC_AUDIO_TRACK_INVALID: &str = "SUBTITLES_RESYNC_AUDIO_TRACK_INVALID";
+    pub const RESYNC_AUDIO_TRACK_INVALID: &str =
+        crate::SubtitleReason::ResyncAudioTrackInvalid.code();
     /// The chosen embedded subtitle track could not be read within the
     /// part of the video a re-sync reads for a reference.
-    pub const RESYNC_EMBEDDED_READ_LIMIT: &str = "SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT";
+    pub const RESYNC_EMBEDDED_READ_LIMIT: &str =
+        crate::SubtitleReason::ResyncEmbeddedReadLimit.code();
     /// The subtitle sync plugin is not installed, or too old, so nothing
     /// can be re-synced.
-    pub const SYNC_PLUGIN_UNAVAILABLE: &str = "SUBTITLES_SYNC_PLUGIN_UNAVAILABLE";
+    pub const SYNC_PLUGIN_UNAVAILABLE: &str = crate::SubtitleReason::SyncPluginUnavailable.code();
     /// The chosen source is not an image subtitle (a PGS or VobSub track, a
     /// `.sup` file, or an `.idx` and `.sub` pair) of the media file.
-    pub const GENERATE_SOURCE_INVALID: &str = "SUBTITLES_GENERATE_SOURCE_INVALID";
+    pub const GENERATE_SOURCE_INVALID: &str = crate::SubtitleReason::GenerateSourceInvalid.code();
     /// The image track is stored in a way that is not read: an encoding
     /// other than zlib or header stripping, or VobSub without its header.
-    pub const GENERATE_TRACK_UNSUPPORTED: &str = "SUBTITLES_GENERATE_TRACK_UNSUPPORTED";
+    pub const GENERATE_TRACK_UNSUPPORTED: &str =
+        crate::SubtitleReason::GenerateTrackUnsupported.code();
     /// The image subtitle could not be read: the file is damaged or not
     /// what its name says.
-    pub const GENERATE_INPUT_UNREADABLE: &str = "SUBTITLES_GENERATE_INPUT_UNREADABLE";
+    pub const GENERATE_INPUT_UNREADABLE: &str =
+        crate::SubtitleReason::GenerateInputUnreadable.code();
     /// The image subtitle holds no pictures.
-    pub const GENERATE_INPUT_EMPTY: &str = "SUBTITLES_GENERATE_INPUT_EMPTY";
+    pub const GENERATE_INPUT_EMPTY: &str = crate::SubtitleReason::GenerateInputEmpty.code();
     /// The image subtitle is larger than a generator reads.
-    pub const GENERATE_INPUT_TOO_LARGE: &str = "SUBTITLES_GENERATE_INPUT_TOO_LARGE";
+    pub const GENERATE_INPUT_TOO_LARGE: &str = crate::SubtitleReason::GenerateInputTooLarge.code();
     /// Reading the track would read more of the video than generation reads.
-    pub const GENERATE_READ_LIMIT: &str = "SUBTITLES_GENERATE_READ_LIMIT";
+    pub const GENERATE_READ_LIMIT: &str = crate::SubtitleReason::GenerateReadLimit.code();
     /// No installed subtitle generator reads this codec in this language.
-    pub const GENERATE_GENERATOR_UNAVAILABLE: &str = "SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE";
+    pub const GENERATE_GENERATOR_UNAVAILABLE: &str =
+        crate::SubtitleReason::GenerateGeneratorUnavailable.code();
     /// A subtitle is already being generated for this media file.
-    pub const GENERATE_ALREADY_RUNNING: &str = "SUBTITLES_GENERATE_ALREADY_RUNNING";
+    pub const GENERATE_ALREADY_RUNNING: &str = crate::SubtitleReason::GenerateAlreadyRunning.code();
     /// A file already exists where the generated subtitle would be saved.
-    pub const GENERATE_DESTINATION_TAKEN: &str = "SUBTITLES_GENERATE_DESTINATION_TAKEN";
+    pub const GENERATE_DESTINATION_TAKEN: &str =
+        crate::SubtitleReason::GenerateDestinationTaken.code();
     /// The generated subtitle was written but could not be recorded, so it
     /// was taken back out.
-    pub const GENERATE_NOT_RECORDED: &str = "SUBTITLES_GENERATE_NOT_RECORDED";
+    pub const GENERATE_NOT_RECORDED: &str = crate::SubtitleReason::GenerateNotRecorded.code();
     /// The track names no language and none was chosen.
-    pub const GENERATE_LANGUAGE_REQUIRED: &str = "SUBTITLES_GENERATE_LANGUAGE_REQUIRED";
+    pub const GENERATE_LANGUAGE_REQUIRED: &str =
+        crate::SubtitleReason::GenerateLanguageRequired.code();
     /// A file the generator needs, such as a recognition model, could not
     /// be fetched or did not match its declared size and hash.
-    pub const GENERATE_RESOURCE_UNAVAILABLE: &str = "SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE";
+    pub const GENERATE_RESOURCE_UNAVAILABLE: &str =
+        crate::SubtitleReason::GenerateResourceUnavailable.code();
     /// Image subtitle OCR is turned off in the subtitle settings.
-    pub const GENERATE_DISABLED: &str = "SUBTITLES_GENERATE_DISABLED";
+    pub const GENERATE_DISABLED: &str = crate::SubtitleReason::GenerateDisabled.code();
     /// Recognition found no text in the image subtitle.
-    pub const GENERATE_NO_TEXT: &str = "SUBTITLES_GENERATE_NO_TEXT";
+    pub const GENERATE_NO_TEXT: &str = crate::SubtitleReason::GenerateNoText.code();
     /// The generated subtitle is larger than a subtitle Scryer writes.
-    pub const GENERATE_OUTPUT_TOO_LARGE: &str = "SUBTITLES_GENERATE_OUTPUT_TOO_LARGE";
+    pub const GENERATE_OUTPUT_TOO_LARGE: &str =
+        crate::SubtitleReason::GenerateOutputTooLarge.code();
     /// The generator did not finish within its time budget.
-    pub const GENERATE_TIMED_OUT: &str = "SUBTITLES_GENERATE_TIMED_OUT";
+    pub const GENERATE_TIMED_OUT: &str = crate::SubtitleReason::GenerateTimedOut.code();
     /// The generator failed for a reason it did not name more closely.
-    pub const GENERATE_FAILED: &str = "SUBTITLES_GENERATE_FAILED";
+    pub const GENERATE_FAILED: &str = crate::SubtitleReason::GenerateFailed.code();
     /// No installed plugin has text correction rules for the subtitle's
     /// language.
-    pub const CLEANUP_LANGUAGE_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED";
+    pub const CLEANUP_LANGUAGE_UNSUPPORTED: &str =
+        crate::SubtitleReason::CleanupLanguageUnsupported.code();
     /// Text correction reads only SRT subtitles.
-    pub const CLEANUP_FORMAT_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED";
+    pub const CLEANUP_FORMAT_UNSUPPORTED: &str =
+        crate::SubtitleReason::CleanupFormatUnsupported.code();
     /// The text correction plugin failed.
-    pub const CLEANUP_FAILED: &str = "SUBTITLES_CLEANUP_FAILED";
+    pub const CLEANUP_FAILED: &str = crate::SubtitleReason::CleanupFailed.code();
     /// The nightly OCR run stopped at the end of its run length with files
     /// still waiting.
-    pub const OCR_BACKLOG_WINDOW_ENDED: &str = "SUBTITLES_OCR_BACKLOG_WINDOW_ENDED";
+    pub const OCR_BACKLOG_WINDOW_ENDED: &str = crate::SubtitleReason::OcrBacklogWindowEnded.code();
     /// The nightly OCR run could not make a subtitle for some files.
-    pub const OCR_BACKLOG_FILES_FAILED: &str = "SUBTITLES_OCR_BACKLOG_FILES_FAILED";
+    pub const OCR_BACKLOG_FILES_FAILED: &str = crate::SubtitleReason::OcrBacklogFilesFailed.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,

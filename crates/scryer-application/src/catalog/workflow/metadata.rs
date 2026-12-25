@@ -926,7 +926,7 @@ impl AppUseCase {
                 .await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::NUMBERING_CHANGE_REQUIRES_RENAME,
+                crate::LibraryReason::NumberingChangeRequiresRename,
                 "this title has files; change its library numbering from the rename preview",
             ));
         }

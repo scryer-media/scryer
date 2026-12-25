@@ -547,7 +547,7 @@ impl AppUseCase {
             .into_iter()
             .collect::<HashSet<_>>();
         if manageable_library_ids.is_empty() {
-            return Err(AppError::unauthorized_reason(crate::error_reasons::settings::VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED, "You do not have permission to view recycle bin settings".to_string()));
+            return Err(AppError::unauthorized_reason(crate::SettingsReason::ViewRecycleBinSettingsPermissionDenied, "You do not have permission to view recycle bin settings".to_string()));
         }
 
         self.load_recycle_bin_settings(Some(&manageable_library_ids))
@@ -571,7 +571,7 @@ impl AppUseCase {
                     .ok()
                     .filter(|days| (1..=RECYCLE_BIN_MAX_RETENTION_DAYS).contains(days))
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::settings::RECYCLE_BIN_RETENTION_OUT_OF_RANGE, format!(
+                        AppError::validation_refused(crate::SettingsReason::RecycleBinRetentionOutOfRange, format!(
                             "recycle bin retention must be between 1 and {RECYCLE_BIN_MAX_RETENTION_DAYS} days"
                         ))
                     })?,
@@ -582,7 +582,7 @@ impl AppUseCase {
             && !(1..=free_space.unit.max_value()).contains(&free_space.value)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE,
+                crate::SettingsReason::RecycleBinFreeSpaceThresholdOutOfRange,
                 format!(
                     "recycle bin free space threshold must be between 1 and {} {}",
                     free_space.unit.max_value(),
@@ -613,7 +613,7 @@ impl AppUseCase {
             if let Some(error) =
                 Self::recycle_bin_validation_error(Path::new(path), true, &configured_roots)
             {
-                return Err(AppError::validation_refused(crate::error_reasons::settings::RECYCLE_BIN_PATH_UNSAFE, error));
+                return Err(AppError::validation_refused(crate::SettingsReason::RecycleBinPathUnsafe, error));
             }
         }
         let bins_before_path_change = match path {

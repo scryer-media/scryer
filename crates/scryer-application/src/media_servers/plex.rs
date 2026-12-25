@@ -42,19 +42,28 @@ impl AppUseCase {
                 .discover_plex_servers(token)
                 .await?;
             if servers.is_empty() {
-                return Err(AppError::validation_refused(crate::error_reasons::media_servers::PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT, "Plex did not return any accessible servers for that account"));
+                return Err(AppError::validation_refused(
+                    crate::MediaServerReason::PlexDidNotReturnAnyAccessibleServersAccount,
+                    "Plex did not return any accessible servers for that account",
+                ));
             }
             let selected = if let Some(selected_server_id) = selected_server_id {
                 servers
                     .iter()
                     .find(|server| server.id == selected_server_id)
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::media_servers::SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY, "The selected Plex server was not returned by Plex discovery")
+                        AppError::validation_refused(
+                            crate::MediaServerReason::SelectedPlexServerNotReturnedPlexDiscovery,
+                            "The selected Plex server was not returned by Plex discovery",
+                        )
                     })?
             } else if servers.len() == 1 {
                 &servers[0]
             } else {
-                return Err(AppError::validation_refused(crate::error_reasons::media_servers::SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION, "Select a Plex server before saving this connection"));
+                return Err(AppError::validation_refused(
+                    crate::MediaServerReason::SelectPlexServerBeforeSavingConnection,
+                    "Select a Plex server before saving this connection",
+                ));
             };
             return Ok(ResolvedPlexServerSelection {
                 machine_id: Some(selected.id.clone()),
@@ -63,7 +72,7 @@ impl AppUseCase {
 
         if selected_server_id.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::SIGN_PLEX_BEFORE_SELECTING_PLEX_SERVER,
+                crate::MediaServerReason::SignPlexBeforeSelectingPlexServer,
                 "Sign in with Plex before selecting a Plex server",
             ));
         }

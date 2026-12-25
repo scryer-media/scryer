@@ -204,7 +204,7 @@ async fn build_pending_import_library_file(
     let item_path = item.item_path.trim();
     if item_path.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PENDING_IMPORT_PATH_INVALID,
+            crate::LibraryReason::PendingImportPathInvalid,
             "pending import path is missing or invalid",
         ));
     }
@@ -213,13 +213,13 @@ async fn build_pending_import_library_file(
     let reading = Disk::process().follow(&path).await;
     if reading.exists() != Some(true) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PENDING_IMPORT_FILE_UNAVAILABLE,
+            crate::LibraryReason::PendingImportFileUnavailable,
             format!("pending import file is unavailable: {}", path.display()),
         ));
     }
     if !reading.is(EntryKind::File) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PENDING_IMPORT_PATH_NOT_FILE,
+            crate::LibraryReason::PendingImportPathNotFile,
             "pending import path is not a file",
         ));
     }
@@ -430,13 +430,13 @@ fn reject_folder_ownership_conflict_resolution(item: &LibraryScanUnmatchedItem) 
         .is(crate::LibraryScanReason::InvalidTitleBoundary)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::FOLDER_NOT_TITLE_BOUNDARY,
+            crate::LibraryReason::FolderNotTitleBoundary,
             "this folder is not a title boundary; select an individual title folder through Change folder",
         ));
     }
     if pending_import_item_is_folder_ownership_item(item) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::FOLDER_OWNERSHIP_CONFLICT,
+            crate::LibraryReason::FolderOwnershipConflict,
             "folder ownership conflicts cannot be bound or adopted",
         ));
     }
@@ -467,7 +467,7 @@ impl AppUseCase {
             .map_err(|_| AppError::Repository("pending import resolution lock poisoned".into()))?;
         if !locks.insert(pending_import_id.to_string()) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::PENDING_IMPORT_ALREADY_BEING_RESOLVED,
+                crate::LibraryReason::PendingImportAlreadyBeingResolved,
                 format!("pending import {pending_import_id} is already being resolved"),
             ));
         }
@@ -500,10 +500,12 @@ impl AppUseCase {
                 .await?;
         }
 
-        Ok(AppError::validation_refused(crate::error_reasons::library::PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES, "pending import path is a folder, not a file, so it cannot be bound to episodes; \
+        Ok(AppError::validation_refused(
+            crate::LibraryReason::PendingImportPathFolderNotFileSoCannotBoundEpisodes,
+            "pending import path is a folder, not a file, so it cannot be bound to episodes; \
              its stale title link was cleared, so reload pending imports and attach the folder \
-             to a title again"
-                ))
+             to a title again",
+        ))
     }
 
     pub async fn pending_import_counts(&self, actor: &User) -> AppResult<PendingImportCounts> {
@@ -737,7 +739,7 @@ impl AppUseCase {
         let pending_import_id = pending_import_id.trim();
         if pending_import_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::PENDING_IMPORT_ID_REQUIRED,
+                crate::LibraryReason::PendingImportIdRequired,
                 "pending import id is required",
             ));
         }
@@ -752,7 +754,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::PENDING_IMPORT_NOT_FOUND,
+                    crate::LibraryReason::PendingImportNotFound,
                     format!("pending import {pending_import_id}"),
                 )
             })?;
@@ -800,7 +802,7 @@ impl AppUseCase {
         if requested.len() > PENDING_IMPORT_IGNORE_BATCH_MAX {
             use crate::error_reasons::library as reasons;
             return Err(AppError::validation_refused_with_facts(
-                reasons::PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE,
+                crate::LibraryReason::PendingImportIgnoreBatchTooLarge,
                 format!(
                     "one request may ignore at most {PENDING_IMPORT_IGNORE_BATCH_MAX} pending imports"
                 ),
@@ -824,7 +826,7 @@ impl AppUseCase {
             let id = raw_id.trim();
             if id.is_empty() {
                 outcomes.push(Some(Err(AppError::validation_refused(
-                    crate::error_reasons::library::PENDING_IMPORT_ID_REQUIRED,
+                    crate::LibraryReason::PendingImportIdRequired,
                     "pending import id is required",
                 ))));
                 continue;
@@ -856,7 +858,7 @@ impl AppUseCase {
             for (index, id) in guarded {
                 let Some(mut item) = items.remove(&id) else {
                     outcomes[index] = Some(Err(AppError::not_found_reason(
-                        crate::error_reasons::library::PENDING_IMPORT_NOT_FOUND,
+                        crate::LibraryReason::PendingImportNotFound,
                         format!("pending import {id}"),
                     )));
                     continue;
@@ -939,7 +941,7 @@ impl AppUseCase {
         let pending_import_id = pending_import_id.trim();
         if pending_import_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::PENDING_IMPORT_ID_REQUIRED,
+                crate::LibraryReason::PendingImportIdRequired,
                 "pending import id is required",
             ));
         }
@@ -954,7 +956,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::PENDING_IMPORT_NOT_FOUND,
+                    crate::LibraryReason::PendingImportNotFound,
                     format!("pending import {pending_import_id}"),
                 )
             })?;
@@ -984,7 +986,7 @@ impl AppUseCase {
         };
         if item.title_id.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING,
+                crate::LibraryReason::PendingImportRequiresExplicitEpisodeBinding,
                 "pending import requires explicit episode binding",
             ));
         }
@@ -1000,7 +1002,7 @@ impl AppUseCase {
             pending_import_target_identities(&item.facet, &request.external_ids);
         if target_identities.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::TITLE_IDENTITY_REQUIRED,
+                crate::LibraryReason::TitleIdentityRequired,
                 "a title identity is required",
             ));
         }
@@ -1026,7 +1028,7 @@ impl AppUseCase {
         if let Some(existing_title) = existing_match {
             if !attach_to_existing_title {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::TITLE_ALREADY_EXISTS_LIBRARY,
+                    crate::LibraryReason::TitleAlreadyExistsLibrary,
                     "title already exists in this library",
                 ));
             }
@@ -1057,7 +1059,7 @@ impl AppUseCase {
             // untouched whenever it reuses a title, so bind it here.
             if !attach_to_existing_title {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::TITLE_ALREADY_EXISTS_LIBRARY,
+                    crate::LibraryReason::TitleAlreadyExistsLibrary,
                     "title already exists in this library",
                 ));
             }
@@ -1117,7 +1119,7 @@ impl AppUseCase {
             let reading = Disk::process().follow(&item_path).await;
             if reading.exists() != Some(true) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::PENDING_IMPORT_PATH_UNAVAILABLE,
+                    crate::LibraryReason::PendingImportPathUnavailable,
                     format!(
                         "pending import path is unavailable: {}",
                         item_path.display()
@@ -1135,12 +1137,15 @@ impl AppUseCase {
                     .await?
             } else {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY,
+                    crate::LibraryReason::PendingImportPathNotFileDirectory,
                     "pending import path is not a file or directory",
                 ));
             };
             if discovered_files.is_empty() {
-                return Err(AppError::validation_refused(crate::error_reasons::library::PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH, "pending import directory contains no files to attach"));
+                return Err(AppError::validation_refused(
+                    crate::LibraryReason::PendingImportDirectoryContainsNoFilesAttach,
+                    "pending import directory contains no files to attach",
+                ));
             }
             let entry_path = pending_import_movie_entry_path(item);
             if is_dir
@@ -1161,7 +1166,7 @@ impl AppUseCase {
             } else if title.folder_path.is_some() {
                 let parent = item_path.parent().ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::library::PENDING_IMPORT_PATH_NO_PARENT_FOLDER,
+                        crate::LibraryReason::PendingImportPathNoParentFolder,
                         "pending import path has no parent folder",
                     )
                 })?;
@@ -1186,7 +1191,7 @@ impl AppUseCase {
                 .collect::<HashSet<_>>();
             if !expected_paths.is_subset(&attached_paths) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE,
+                    crate::LibraryReason::FailedAttachPendingImportFileSelectedMovie,
                     "failed to attach pending import file to selected movie",
                 ));
             }
@@ -1221,7 +1226,10 @@ impl AppUseCase {
                 .scan_library(path_to_stored_string(&item_path).as_str())
                 .await?;
             if discovered_files.is_empty() {
-                return Err(AppError::validation_refused(crate::error_reasons::library::PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH, "pending import directory contains no files to attach"));
+                return Err(AppError::validation_refused(
+                    crate::LibraryReason::PendingImportDirectoryContainsNoFilesAttach,
+                    "pending import directory contains no files to attach",
+                ));
             }
             refuse_library_root_as_title_folder(self, &item_path).await?;
             crate::folder_ownership::claim_title_folder_if_missing(self, &mut title, &item_path)
@@ -1267,7 +1275,7 @@ impl AppUseCase {
         let pending_import_id = pending_import_id.trim();
         if pending_import_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::PENDING_IMPORT_ID_REQUIRED,
+                crate::LibraryReason::PendingImportIdRequired,
                 "pending import id is required",
             ));
         }
@@ -1285,7 +1293,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::PENDING_IMPORT_NOT_FOUND,
+                    crate::LibraryReason::PendingImportNotFound,
                     format!("pending import {pending_import_id}"),
                 )
             })?;
@@ -1412,7 +1420,7 @@ impl AppUseCase {
         let pending_import_id = pending_import_id.trim();
         if pending_import_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::PENDING_IMPORT_ID_REQUIRED,
+                crate::LibraryReason::PendingImportIdRequired,
                 "pending import id is required",
             ));
         }
@@ -1425,7 +1433,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::PENDING_IMPORT_NOT_FOUND,
+                    crate::LibraryReason::PendingImportNotFound,
                     format!("pending import {pending_import_id}"),
                 )
             })?;
@@ -1441,7 +1449,7 @@ impl AppUseCase {
         }
         let title_id = item.title_id.as_deref().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::library::PENDING_IMPORT_DOES_NOT_KNOWN_TITLE,
+                crate::LibraryReason::PendingImportDoesNotKnownTitle,
                 "pending import does not have a known title",
             )
         })?;
@@ -1507,7 +1515,7 @@ impl AppUseCase {
         let pending_import_id = pending_import_id.trim();
         if pending_import_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::PENDING_IMPORT_ID_REQUIRED,
+                crate::LibraryReason::PendingImportIdRequired,
                 "pending import id is required",
             ));
         }
@@ -1522,7 +1530,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::PENDING_IMPORT_NOT_FOUND,
+                    crate::LibraryReason::PendingImportNotFound,
                     format!("pending import {pending_import_id}"),
                 )
             })?;
@@ -1538,7 +1546,7 @@ impl AppUseCase {
         }
         let title_id = item.title_id.as_deref().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::library::PENDING_IMPORT_DOES_NOT_KNOWN_TITLE,
+                crate::LibraryReason::PendingImportDoesNotKnownTitle,
                 "pending import does not have a known title",
             )
         })?;
@@ -1569,7 +1577,7 @@ impl AppUseCase {
                 .collect::<Vec<_>>();
             if episodes.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::COLLECTION_DOES_NOT_BELONG_TITLE,
+                    crate::LibraryReason::CollectionDoesNotBelongTitle,
                     format!(
                         "collection {collection_id} does not belong to title {}",
                         title.id
@@ -1585,7 +1593,7 @@ impl AppUseCase {
                 .collect::<HashSet<_>>();
             if requested_ids.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::EPISODE_SELECTION_REQUIRED,
+                    crate::LibraryReason::EpisodeSelectionRequired,
                     "at least one episode must be selected",
                 ));
             }
@@ -1595,7 +1603,10 @@ impl AppUseCase {
                 .cloned()
                 .collect::<Vec<_>>();
             if episodes.len() != requested_ids.len() {
-                return Err(AppError::validation_refused(crate::error_reasons::library::ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE, "one or more selected episodes do not belong to the target title"));
+                return Err(AppError::validation_refused(
+                    crate::LibraryReason::OneMoreSelectedEpisodesDoNotBelongTargetTitle,
+                    "one or more selected episodes do not belong to the target title",
+                ));
             }
             episodes
         };
@@ -1659,7 +1670,7 @@ impl AppUseCase {
 
         if !library_scan_summary_has_pending_import_success(&summary) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES,
+                crate::LibraryReason::FailedBindPendingImportFileSelectedEpisodes,
                 "failed to bind pending import file to selected episodes",
             ));
         }
@@ -1709,7 +1720,7 @@ impl AppUseCase {
         let pending_import_id = pending_import_id.trim();
         if pending_import_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::PENDING_IMPORT_ID_REQUIRED,
+                crate::LibraryReason::PendingImportIdRequired,
                 "pending import id is required",
             ));
         }
@@ -1723,7 +1734,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::PENDING_IMPORT_NOT_FOUND,
+                    crate::LibraryReason::PendingImportNotFound,
                     format!("pending import {pending_import_id}"),
                 )
             })?;
@@ -1735,7 +1746,7 @@ impl AppUseCase {
         .await?;
         let not_pending = || {
             AppError::validation_refused(
-                crate::error_reasons::library::NUMBERING_CHOICE_NOT_PENDING,
+                crate::LibraryReason::NumberingChoiceNotPending,
                 "this pending import is not waiting for a library numbering choice",
             )
         };
@@ -1856,7 +1867,7 @@ async fn refuse_library_root_as_title_folder(
     let folder_path = path_to_stored_string(folder_path);
     if crate::title_folder_rules::path_has_dot_segments(&folder_path) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PATH_COMPONENT_INVALID,
+            crate::LibraryReason::PathComponentInvalid,
             format!(
                 "{} must not contain . or .. components",
                 crate::stored_paths::stored_path_to_display_string(&folder_path)
@@ -1865,7 +1876,7 @@ async fn refuse_library_root_as_title_folder(
     }
     if crate::folder_ownership::folder_spans_a_library_root(app, &folder_path).await? {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::FOLDER_NOT_TITLE_BOUNDARY,
+            crate::LibraryReason::FolderNotTitleBoundary,
             format!(
                 "{} is a library root, not a title folder",
                 crate::stored_paths::stored_path_to_display_string(&folder_path)
