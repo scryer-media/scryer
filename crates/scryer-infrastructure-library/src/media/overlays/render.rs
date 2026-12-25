@@ -405,11 +405,12 @@ impl Canvas {
 /// A poster master: `source` decoded as the artwork pipeline decodes it,
 /// fitted within [`MASTER_BOUNDS`] without enlarging it, and encoded as
 /// AVIF at the master's speed and the poster quality, with no metadata. Runs
-/// on an artwork worker.
-pub fn encode_master(source: &[u8]) -> AppResult<Vec<u8>> {
-    let master = pixels::load_fitted(source, |(width, height)| {
+/// on an artwork worker. An owned `source` is freed before the encode.
+pub fn encode_master(source: impl AsRef<[u8]>) -> AppResult<Vec<u8>> {
+    let master = pixels::load_fitted(source.as_ref(), |(width, height)| {
         fit_within(width, height, MASTER_BOUNDS)
     })?;
+    drop(source);
     pixels::encode_avif_owned(
         master,
         OVERLAY_MASTER_AVIF_SPEED,

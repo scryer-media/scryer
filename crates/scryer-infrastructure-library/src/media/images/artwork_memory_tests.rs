@@ -36,7 +36,7 @@ async fn run(processor: HttpTitleImageProcessor, path: Path, body: Vec<u8>) -> A
     let title = |kind, widths: &[u32], body: Vec<u8>| {
         let (specs, this) = (specs(widths), processor.clone());
         processor.run_on_artwork_pool("measured title artwork", move || {
-            let made = this.process_bytes(kind, url, &body, None, None, specs)?;
+            let made = this.process_bytes(kind, url, body, None, None, specs)?;
             Ok(made
                 .variants
                 .iter()
@@ -51,14 +51,14 @@ async fn run(processor: HttpTitleImageProcessor, path: Path, body: Vec<u8>) -> A
         Path::PosterMaster => {
             processor
                 .run_on_artwork_pool("measured poster master", move || {
-                    Ok(encode_master(&body)?.len())
+                    Ok(encode_master(body)?.len())
                 })
                 .await
         }
         Path::EpisodeMaster => {
             processor
                 .run_on_artwork_pool("measured episode master", move || {
-                    let made = encode_episode_master(&body)?;
+                    let made = encode_episode_master(body)?;
                     Ok(made.master.2.len() + made.small.2.len())
                 })
                 .await

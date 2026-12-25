@@ -317,7 +317,7 @@ impl HttpTitleImageProcessor {
         &self,
         kind: TitleImageKind,
         source_url: &str,
-        bytes: &[u8],
+        bytes: impl AsRef<[u8]>,
         source_etag: Option<String>,
         source_last_modified: Option<String>,
         variant_specs: Vec<TitleImageVariantSpec>,
@@ -397,7 +397,7 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
 
     async fn encode_cached_jpeg(&self, bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>> {
         self.run_on_artwork_pool("cached JPEG task", move || {
-            pixels::encode_proxy_webp(&bytes, width, PROGRESSIVE_ROWS)
+            pixels::encode_proxy_webp(bytes, width, PROGRESSIVE_ROWS)
         })
         .await
     }
@@ -413,7 +413,7 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
         let this = self.clone();
         let mut result = self
             .run_on_artwork_pool("image encode task", move || {
-                this.process_bytes(kind, &source_url, &bytes, etag, last_modified, variants)
+                this.process_bytes(kind, &source_url, bytes, etag, last_modified, variants)
             })
             .await?;
         result.requested_source_url = requested_source_url;

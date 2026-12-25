@@ -315,7 +315,7 @@ pub(crate) fn build_width_variants(
 
 /// [`load_width_variants_within`] this host's [`source_pixel_limit`].
 pub(crate) fn load_width_variants(
-    bytes: &[u8],
+    bytes: impl AsRef<[u8]>,
     progressive: jpeg::ProgressiveRows,
     specs: &[TitleImageVariantSpec],
     speed: u8,
@@ -333,7 +333,8 @@ pub(crate) fn load_width_variants(
 
 /// Title artwork's source format, upright size and AVIF width variants,
 /// straight from its bytes, at `speed` and `quality`, refusing more than
-/// `max_pixels`. Runs on an artwork worker only.
+/// `max_pixels`. Runs on an artwork worker only. Owned `bytes` are freed
+/// once they are decoded, before any encode.
 ///
 /// A JPEG goes by its rows into one resize for every variant, a variant as
 /// wide as the source among them, and each size is encoded once. Any other
@@ -341,21 +342,23 @@ pub(crate) fn load_width_variants(
 /// [`build_width_variants`]. `progressive` chooses how a progressive JPEG's
 /// rows are decoded.
 pub(crate) fn load_width_variants_within(
-    bytes: &[u8],
+    bytes: impl AsRef<[u8]>,
     max_pixels: u64,
     progressive: jpeg::ProgressiveRows,
     specs: &[TitleImageVariantSpec],
     speed: u8,
     quality: u8,
 ) -> AppResult<(ImageFormat, (u32, u32), Vec<TitleImageVariantRecord>)> {
-    if sniff(bytes) == Some(ImageFormat::Jpeg) {
+    let source_bytes = bytes.as_ref();
+    if sniff(source_bytes) == Some(ImageFormat::Jpeg) {
         let mut sizes = Vec::new();
         let mut distinct = Vec::new();
-        let (source, pictures) = jpeg_at_sizes(bytes, max_pixels, progressive, |source| {
+        let (source, pictures) = jpeg_at_sizes(source_bytes, max_pixels, progressive, |source| {
             sizes = variant_sizes(source, specs);
             distinct = distinct_sizes(&sizes);
             distinct.clone()
         })?;
+        drop(bytes);
         let encoded = pictures
             .into_iter()
             .map(|picture| encode_avif_owned(picture, speed, quality))
@@ -364,7 +367,8 @@ pub(crate) fn load_width_variants_within(
         let variants = variant_records(specs, sizes, encoded)?;
         return Ok((ImageFormat::Jpeg, source, variants));
     }
-    let (format, picture) = load_within(bytes, max_pixels)?;
+    let (format, picture) = load_within(source_bytes, max_pixels)?;
+    drop(bytes);
     let source = (picture.width(), picture.height());
     let variants = build_width_variants(Cow::Owned(picture), specs, speed, quality)?;
     Ok((format, source, variants))
@@ -438,13 +442,14 @@ fn variant_records(
 
 /// A cached JPEG as lossy WebP with sharp chroma, no wider than `width`.
 /// Runs on an artwork worker. `progressive` chooses how a progressive JPEG's
-/// rows are decoded.
+/// rows are decoded. Owned `bytes` are freed before the encode.
 pub(crate) fn encode_proxy_webp(
-    bytes: &[u8],
+    bytes: impl AsRef<[u8]>,
     width: u32,
     progressive: jpeg::ProgressiveRows,
 ) -> AppResult<Vec<u8>> {
-    let picture = proxy_picture(bytes, width, progressive)?;
+    let picture = proxy_picture(bytes.as_ref(), width, progressive)?;
+    drop(bytes);
     webp::encode_webp_lossy(
         picture.as_bytes(),
         picture.width(),
