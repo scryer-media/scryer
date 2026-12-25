@@ -127,6 +127,7 @@ impl From<ManagedInstallStatus> for TranscodeManagedFfmpegPayload {
             path: status.path.map(|path| path.display().to_string()),
             binary_missing: status.binary_missing,
             default_version: status.default_version,
+            held_reason: status.held_reason.map(|reason| reason.code().to_owned()),
             latest_version: status.latest_version,
             update_version: status.update_version,
             auto_update: status.auto_update,

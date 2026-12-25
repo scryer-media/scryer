@@ -40,6 +40,7 @@ fragment MovieFields on TvdbMovie {
   imdb_id
   tmdb_id
   anidb_id
+  is_adult
   canonical_tags {
     affinity_signals {
       affinity_key
@@ -112,6 +113,7 @@ fragment SeriesFields on TvdbSeries {
   poster_url
   original_language
   country
+  is_adult
   canonical_tags {
     affinity_signals {
       affinity_key

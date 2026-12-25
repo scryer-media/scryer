@@ -13,6 +13,7 @@ export const OPTICAL_READ_CAUSE_KEYS: Readonly<
 > = {
   READ_DRIVE_CHECK_FAILED: "optical.cause.driveCheck",
   READ_NAVIGATION_FAILED: "optical.cause.navigation",
+  READ_MENU_CLIPS_FAILED: "optical.cause.menuClips",
   READ_SCRATCH_ROOM: "optical.cause.scratchRoom",
   READ_REREAD_ROOM: "optical.cause.rereadRoom",
   READ_SCRATCH_FOLDER: "optical.cause.scratchFolder",
@@ -43,6 +44,7 @@ export const OPTICAL_READ_CAUSE_KEYS: Readonly<
   READ_FILE_KEPT: "optical.cause.fileKept",
   READ_KEPT_IN_USE: "optical.cause.keptInUse",
   READ_DAMAGED: "optical.cause.damaged",
+  READ_UNVOUCHED: "optical.cause.unvouched",
   READ_READS_DISAGREE: "optical.cause.readsDisagree",
   READ_DISC_NOT_HELD: "optical.cause.notHeld",
   READ_TITLE_NOT_SENT: "optical.cause.titleNotSent",
@@ -119,16 +121,18 @@ export function opticalReadCauseText(
       }),
     );
   }
-  // A damaged read counts its files without how many it looked at.
+  // Such a read counts its files without how many it looked at.
   if (
-    cause.kind === "READ_DAMAGED" &&
+    (cause.kind === "READ_DAMAGED" || cause.kind === "READ_UNVOUCHED") &&
     cause.of === null &&
     Number(cause.count) > 0
   ) {
     facts.push(t("optical.fact.files", { count: String(cause.count) }));
   }
   const room =
-    cause.kind === "READ_SCRATCH_ROOM" || cause.kind === "READ_REREAD_ROOM";
+    cause.kind === "READ_SCRATCH_ROOM" ||
+    cause.kind === "READ_REREAD_ROOM" ||
+    cause.kind === "READ_MENU_CLIPS_FAILED";
   const wanted = size(cause.expectedBytes);
   const found = size(cause.actualBytes);
   // The size alone says nothing where the file has no other.
@@ -148,6 +152,7 @@ export function opticalReadCauseText(
     cause.message,
     cause.error,
     cause.exitStatus,
+    cause.ioFault === "UNKNOWN" ? null : cause.ioFault,
     cause.uploadStatus === null ? null : `HTTP ${cause.uploadStatus}`,
   ]) {
     if (code !== null) facts.push(t("optical.fact.code", { code }));

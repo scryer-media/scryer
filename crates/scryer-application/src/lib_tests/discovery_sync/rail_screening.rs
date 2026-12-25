@@ -151,7 +151,7 @@ async fn a_public_rail_and_its_page_hold_only_what_its_name_allows() {
                 false,
                 true,
             );
-            item.source_run_kind = "public_feed".to_string();
+            item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
             item.library_provenance.clear();
             // Every other title is old.
             item.year = Some(if index % 2 == 0 {

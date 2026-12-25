@@ -1,12 +1,10 @@
 use crate::resolve::*;
-use graphql_turbo::{ComplexObject, Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
-
-use scryer_interface_media::types::Long;
-
 use crate::transcode_worker_capabilities::TranscodeWorkerCapabilitiesPayload;
 use crate::transcode_worker_schedules::{
     TranscodeWorkerScheduleInput, TranscodeWorkerSchedulePayload,
 };
+use graphql_turbo::{ComplexObject, Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
+use scryer_interface_media::types::Long;
 
 /// A worker's state, from what Scryer has stored about it.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -91,6 +89,21 @@ pub enum TranscodeWorkerFfmpegSourceValue {
     /// Jellyfin's ffmpeg build.
     Jellyfin,
     /// Not reported, or a source this Scryer does not know.
+    Unknown,
+}
+
+/// Whose build a worker's ffmpeg is. Reading discs, drawing their menus and
+/// making previews need Scryer's own build at a recent enough level.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeWorkerFfmpegBuildValue {
+    /// Scryer's own build, recent enough for disc and menu work.
+    Current,
+    /// Scryer's own build, too old for disc and menu work.
+    Outdated,
+    /// A build that is not Scryer's: it does no disc or menu work.
+    Outside,
+    /// No ffmpeg was reported.
     Unknown,
 }
 
@@ -201,8 +214,9 @@ pub struct TranscodeWorkerPayload {
     pub(crate) protocol_version: Option<Long>,
     /// Whether it reported a job in progress.
     pub(crate) busy: bool,
-    /// Whether it may be given jobs. A worker that may not stays listed;
-    /// `problems`, `standing` and `status` say why.
+    /// Whether it may be given jobs; false while it is paused on its machine.
+    /// A worker that may not stays listed; `problems`, `standing` and
+    /// `status` say why.
     pub(crate) takes_jobs: bool,
     /// Problems Scryer found in its check-in. Its own reports are in
     /// `checkIn.healthProblems`.
@@ -212,6 +226,9 @@ pub struct TranscodeWorkerPayload {
     pub(crate) ffmpeg_release: Option<String>,
     /// Where the ffmpeg it chose came from.
     pub(crate) ffmpeg_source: TranscodeWorkerFfmpegSourceValue,
+    /// Whether the ffmpeg it chose is Scryer's own build, recent enough for
+    /// reading discs, drawing their menus and making previews.
+    pub(crate) ffmpeg_build: TranscodeWorkerFfmpegBuildValue,
     /// Its last check-in.
     pub(crate) check_in: Option<TranscodeWorkerCheckInPayload>,
     /// Jobs it parked that wait for an administrator to release them; see
@@ -323,14 +340,14 @@ pub struct TranscodeJobSubjectPayload {
 #[derive(SimpleObject)]
 pub struct RegisterTranscodeWorkerPayload {
     /// The worker, awaiting enrolment.
-    worker: TranscodeWorkerPayload,
+    pub(crate) worker: TranscodeWorkerPayload,
     /// The single-use enrolment token. Returned only here and never again;
     /// Scryer keeps only its hash.
-    enrolment_token: String,
+    pub(crate) enrolment_token: String,
     /// What the worker is given to enrol: Scryer's link address, the
     /// fingerprint of its link key and the token. Null while the worker link
     /// is not listening. Returned only here and never again.
-    enrolment_string: Option<String>,
+    pub(crate) enrolment_string: Option<String>,
 }
 
 #[derive(Default)]

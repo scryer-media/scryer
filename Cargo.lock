@@ -1851,7 +1851,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2297,6 +2297,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2eecf2d5dc9b66b732b97707a0210906b1d30523eb773193ab777c0c84b3e8d5"
 dependencies = [
  "polyval",
+]
+
+[[package]]
+name = "gif"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159"
+dependencies = [
+ "weezl",
 ]
 
 [[package]]
@@ -3738,9 +3747,9 @@ dependencies = [
 
 [[package]]
 name = "mediaprobe"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "10f2d4763348b5644ac80752ac696df9f3eef262911828449277b4d9c23234fe"
+checksum = "2ec6f0880fbf56c436f0d802fc2efd06d5e5c2e52ae0163cf44b87adbce7b0d9"
 dependencies = [
  "isolang",
  "mp4parse",
@@ -4110,7 +4119,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4952,7 +4961,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5555,7 +5564,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5623,7 +5632,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -5855,7 +5864,6 @@ dependencies = [
  "scryer-runtime-info",
  "scryer-transcode-command",
  "scryer-transcode-link",
- "scryer-transcode-menu",
  "scryer-transcode-run",
  "scryer-webauthn",
  "semver",
@@ -6482,8 +6490,8 @@ dependencies = [
 
 [[package]]
 name = "scryer-matroska-join"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
 dependencies = [
  "blake3",
  "crc-turbo",
@@ -6546,8 +6554,8 @@ dependencies = [
 
 [[package]]
 name = "scryer-optical-freemkv"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
 dependencies = [
  "serde",
  "serde_json",
@@ -6660,19 +6668,28 @@ name = "scryer-runtime-info"
 version = "0.24.1"
 
 [[package]]
+name = "scryer-transcode-bdj"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
+dependencies = [
+ "miniz_oxide 0.9.1",
+]
+
+[[package]]
 name = "scryer-transcode-command"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "scryer-transcode-link"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
 dependencies = [
  "aes-gcm",
+ "base64-simd",
  "blake3",
  "bytes",
  "crc-turbo",
@@ -6690,18 +6707,25 @@ dependencies = [
 
 [[package]]
 name = "scryer-transcode-menu"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
 dependencies = [
+ "gif",
  "mediaprobe",
  "png",
+ "scryer-transcode-bdj",
+ "scryer-transcode-command",
+ "scryer-transcode-link",
  "serde",
+ "webp-turbo",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
 name = "scryer-transcode-optical"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
 dependencies = [
  "blake3",
  "libc",
@@ -6719,8 +6743,8 @@ dependencies = [
 
 [[package]]
 name = "scryer-transcode-run"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
 dependencies = [
  "anyhow",
  "crc-turbo",
@@ -6734,8 +6758,8 @@ dependencies = [
 
 [[package]]
 name = "scryer-transcode-worker"
-version = "0.2.4"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=5ec69782de2760d62d0b6a6e4f5265f7bee18511#5ec69782de2760d62d0b6a6e4f5265f7bee18511"
+version = "0.2.5"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
 dependencies = [
  "anyhow",
  "blake3",
@@ -6748,13 +6772,16 @@ dependencies = [
  "scryer-matroska-join",
  "scryer-transcode-command",
  "scryer-transcode-link",
+ "scryer-transcode-menu",
  "scryer-transcode-optical",
  "scryer-transcode-run",
  "serde",
  "serde_json",
  "tokio",
  "tokio-util",
+ "toml",
  "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]
@@ -7804,7 +7831,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -9128,6 +9155,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "webp-turbo"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dae73c5a3c56fed0eaa4b95c8f7054baee47468fbeab56efac5ef0b504ca78b7"
+
+[[package]]
 name = "webpki-root-certs"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9189,6 +9222,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "weezl"
+version = "0.1.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
+
+[[package]]
 name = "whatlang"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9237,7 +9276,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -9503,7 +9542,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

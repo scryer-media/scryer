@@ -1442,6 +1442,9 @@ const ru: LocaleDictionary = {
   "settings.hiddenSubsystemsLabel": "Функции",
   "settings.hiddenSubsystemsHelp":
     "Отключите функцию, которой здесь никто не пользуется, и она исчезнет из меню и поиска у всех. Меняется только то, что показывается: всё уже настроенное продолжает работать, и ничего не удаляется.",
+  "settings.adultContentAllowedLabel": "Разрешить контент для взрослых",
+  "settings.adultContentAllowedHelp":
+    "Позволяет каждому пользователю самому решить, показывать ли тайтлы для взрослых в обзоре и поиске. Никто их не увидит, пока не включит эту настройку и в своём профиле. Уже добавленных тайтлов это не касается.",
   "settings.disabledFacetsLabel": "Типы медиа",
   "settings.disabledFacetsHelp":
     "Отключите тип медиа для всех. Он пропадёт из навигации, подборок, поиска и списков выбора, а его поиски, сканирования и обновления остановятся. Уже добавленные тайтлы остаются доступны.",
@@ -3984,6 +3987,14 @@ const ru: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Администратор отключил этот тип медиа для всех.",
   "profile.facetVisibilitySaved": "Настройка типов медиа сохранена.",
+  "profile.discoveryShowAdult":
+    "Показывать тайтлы для взрослых в обзоре и поиске",
+  "profile.discoveryShowAdultDescription":
+    "Тайтлы для взрослых не попадают в обзор, рекомендации и поиск тайтлов, пока вы не включите эту настройку. Уже добавленных тайтлов это не касается.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Администратор не разрешил контент для взрослых на этом сервере.",
+  "profile.discoveryShowAdultSaved":
+    "Настройка тайтлов для взрослых сохранена.",
   "profile.appearanceDescription":
     "Настройте внешний вид Scryer для своей учётной записи.",
   "profile.highlightColor": "Цвет выделения",
@@ -7680,6 +7691,8 @@ const ru: LocaleDictionary = {
   "error.fallback.failedToSave": "Не удалось сохранить",
   "error.fallback.failedToUpdateFacetVisibility":
     "Не удалось обновить показываемые типы медиа.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Не удалось обновить показ тайтлов для взрослых.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Не удалось обновить настройку Sponsor.",
   "error.fallback.importFailed": "Не удалось выполнить импорт",
@@ -8081,6 +8094,16 @@ const ru: LocaleDictionary = {
     "Добавление дополнительных файлов в очередь поддерживает только область тайтла или отдельного эпизода.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Добавление дополнительных файлов тайтла в очередь поддерживается только для тайтлов фильмов.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB не знает этот идентификатор AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "В AniDB нет пригодной записи для этого сериала.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Служба метаданных сейчас не добавляет сериалы по идентификаторам AniDB или MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Для этого идентификатора MyAnimeList сериал не найден.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Метаданные этого аниме ещё собираются. Повторите попытку позже.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Поиск лучшего релиза не поддерживается для области коллекции.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -11531,6 +11554,8 @@ const ru: LocaleDictionary = {
     "Хотя бы один тип медиа должен оставаться видимым.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Хотя бы один тип медиа должен оставаться включённым.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Контент для взрослых не разрешён на этом сервере.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Этот тип медиа отключён на этом сервере.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -12678,6 +12703,18 @@ const ru: LocaleDictionary = {
     "За этим тайтлом ошибочно закреплена корневая папка библиотеки или её родительская папка. Проверьте восстановление папки тайтла в разделе «Активность». Исходные файлы сохранены; не перемещайте файлы в записанную корневую папку.",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Поиск метаданных не смог определить внешний идентификатор этой папки; попытка повторится при следующем сканировании",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Метаданные этого аниме ещё собираются; следующее сканирование проверит эту папку снова",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Служба метаданных сейчас не смогла найти идентификатор этой папки; попытка повторится при следующем сканировании",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "В AniDB нет пригодной записи для идентификатора AniDB этой папки",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB не знает идентификатор AniDB этой папки",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Для идентификатора MyAnimeList этой папки сериал не найден",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Служба метаданных сейчас не добавляет сериалы по идентификаторам AniDB или MyAnimeList",
   "nzb.currentFile": "Текущий файл",
   "nzb.movieAvailabilityWarning": "Автоматический поиск ожидает: {{reason}}",
   "nzb.recommended": "Рекомендуется",
@@ -16182,6 +16219,12 @@ const ru: LocaleDictionary = {
     "Он остановился: не удалось использовать его рабочую папку.",
   "transcoding.localWorker.exit.scratchLocked":
     "Он остановился: его рабочую папку использует другой процесс обработчика.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Он остановился: он не зарегистрирован в Scryer.",
+  "transcoding.localWorker.exit.refused":
+    "Он остановился: Scryer отклонил его.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Он остановился: ответил не тот Scryer, в котором он зарегистрирован.",
   "transcoding.localWorker.exit.failed":
     "Он остановился после ошибки. Подробности в журнале Scryer.",
   "transcoding.localWorker.exit.killed":
@@ -16203,6 +16246,8 @@ const ru: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Проверить обновления",
   "transcoding.managedFfmpeg.install": "Установить ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Обновить до {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "ffmpeg от Scryer {{installed}} слишком стар, чтобы читать диски, показывать их меню и создавать предпросмотры. Остальные перекодирования он по-прежнему выполняет. Для работы с дисками обновите до {{required}}.",
   "transcoding.managedFfmpeg.installStarted":
     "ffmpeg от Scryer устанавливается в фоне.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16537,6 +16582,27 @@ const ru: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Смешанное или неясное, устранено с частотой полей",
   "transcoding.record.fields.UNKNOWN": "Неизвестно этой версии",
+  "transcoding.record.filmRate.APPLIED":
+    "Фильм с флагами pulldown, приведён к частоте кадров фильма",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Фильм с флагами pulldown, результат неизвестен этой версии",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Фильм с флагами pulldown, сохранены временные метки источника: у первого кадра нет временной метки",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Фильм с флагами pulldown, сохранены временные метки источника: у одного из кадров нет временной метки",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Фильм с флагами pulldown, сохранены временные метки источника: один из кадров показывается не 2 и не 3 поля",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Фильм с флагами pulldown, сохранены временные метки источника: один из кадров не соответствует частоте кадров фильма",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Фильм с флагами pulldown, сохранены временные метки источника: не удалось прочитать временные метки кадров",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Фильм с флагами pulldown, сохранены временные метки источника: чтение всех кадров заняло слишком много времени",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Фильм с флагами pulldown, сохранены временные метки источника: сравнения сохраняют временные метки источника",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Фильм с флагами pulldown, сохранены временные метки источника: причина неизвестна этой версии",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (кадр {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Как у источника",
   "transcoding.record.sourceBitDepth": "Разрядность источника",
   "transcoding.record.bits": "{{count}} бит",
@@ -16820,6 +16886,8 @@ const ru: LocaleDictionary = {
     "Обработчик не смог защитить чтение исходных файлов через ffmpeg, поэтому не принимает задания.",
   "transcoding.health.probing":
     "Обработчик запускается и ещё проверяет рабочую папку и ffmpeg. Он получит задания, когда проверки завершатся.",
+  "transcoding.health.paused":
+    "Обработчик приостановлен на своём компьютере. Он не получит новых заданий, пока его там не возобновят.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} обработчика старше {{minimum}} — самой старой версии, которую использует Scryer, поэтому он не получает заданий.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16884,6 +16952,11 @@ const ru: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Найден в системном пути",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Сборка Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Источник неизвестен",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Сборка Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Сборка Scryer, слишком старая для дисков и меню",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Сторонняя сборка, без дисков и меню",
   "transcoding.workers.encoders": "Кодировщики",
   "transcoding.workers.hardwareEncoders": "Аппаратные кодировщики",
   "transcoding.workers.standing.behind": "Доступно обновление: {{version}}",
@@ -17051,7 +17124,7 @@ const ru: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Включи прокси, прежде чем включать этот хост.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Укажи имя программы, например ffmpeg, или полный путь длиной не больше {{max}} символов.",
+    "Укажи полный путь длиной не больше {{max}} символов или оставь поле пустым для ffmpeg, который поставляется с обработчиком.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Укажи папку на хосте для результата кодирования.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17084,6 +17157,11 @@ const ru: LocaleDictionary = {
     "Обработчик не смог использовать рабочую папку.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Рабочую папку использует другой обработчик.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Обработчик не зарегистрирован в Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer отклонил обработчик.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Ответил не тот Scryer, в котором зарегистрирован обработчик.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Что-то на хосте вывело текст до запуска обработчика, обычно файл запуска оболочки. Сделайте так, чтобы без терминала он ничего не выводил.",
   "transcoding.refusal.sshWorkerFailed": "Обработчик завершился с ошибкой.",
@@ -17170,10 +17248,10 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Показаны только прокси SSH-туннеля.",
   "transcoding.sshHosts.ffmpegPath": "Путь к ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Имя программы из PATH хоста или полный путь. Оставь пустым для ffmpeg.",
+    "Оставь пустым для ffmpeg, который поставляется с обработчиком. Любому другому ffmpeg нужен полный путь, он не поддерживается и не работает с дисками и меню.",
   "transcoding.sshHosts.workerPath": "Путь к обработчику",
   "transcoding.sshHosts.workerPathHelp":
-    "Полный путь к исполняемому файлу scryer-transcode-worker на хосте, например /usr/local/bin/scryer-transcode-worker.",
+    "Полный путь к исполняемому файлу scryer-transcode-worker на хосте, например /opt/scryer-transcode/scryer-transcode-worker. Держи рядом остальное содержимое архива выпуска, включая папку ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Рабочая папка",
   "transcoding.sshHosts.scratchDirHelp":
     "Папка на хосте, куда кодирование записывает результат.",
@@ -17637,6 +17715,8 @@ const ru: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "В приводе другой диск. Верните диск, который читал этот импорт.",
   "optical.refusal.discUnreadable": "Диск не читается.",
+  "optical.refusal.discCopyProtected":
+    "Привод отказался читать информационные файлы этого диска из-за его защиты от копирования.",
   "optical.refusal.discFormatUnsupported":
     "Этот формат диска не поддерживается.",
   "optical.refusal.navigationTooLarge":
@@ -17674,7 +17754,7 @@ const ru: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Выбрано слишком много заголовков.",
   "optical.refusal.copyExpired": "Срок действия копии этого диска истёк.",
   "optical.refusal.previewUnavailable":
-    "Сейчас ни один обработчик не может создавать предпросмотры. Повторите попытку чуть позже.",
+    "Ни один подключённый обработчик не может создавать предпросмотры. Подключите тот, что использует ffmpeg от Scryer.",
   "optical.refusal.previewLimit":
     "Запущено слишком много предпросмотров. Повторите попытку чуть позже.",
   "optical.refusal.settingInvalid":
@@ -17692,6 +17772,10 @@ const ru: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Не удалось открыть лоток привода.",
   "optical.refusal.workerDisabled":
     "Чтение дисков для этого воркера выключено.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Этот воркер не может читать диски, показывать меню и создавать предпросмотры, потому что не использует достаточно новую сборку ffmpeg от Scryer. Обновите воркер и его ffmpeg и не задавайте ему другой ffmpeg.",
+  "optical.refusal.workerPaused":
+    "Воркер этого привода приостановлен на своём компьютере. Возобновите его там и повторите попытку.",
   "optical.refusal.keyFileNameInvalid":
     "Назовите файл ключей простым именем файла.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17713,7 +17797,6 @@ const ru: LocaleDictionary = {
     "Этот фрагмент больше нельзя открыть. Откройте его снова.",
   "optical.refusal.previewTicketExpired":
     "Доступ к этому фрагменту истёк. Откройте его снова.",
-  "optical.refusal.menuTimedOut": "Не удалось вовремя отрисовать меню.",
   "optical.drive.import": "Импортировать",
   "optical.drive.viewImport": "Открыть импорт",
   "optical.drive.viewTitleImport": "Открыть импорт этого названия",
@@ -17732,19 +17815,36 @@ const ru: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Выберите тайтл библиотеки, в который импортировать этот диск.",
   "optical.discImport.titlePlaceholder": "Поиск в библиотеке",
-  "optical.menu.pending":
-    "Меню диска появится, как только его файлы будут скопированы с диска.",
-  "optical.menu.fetchingAhead": "Получение меню с диска…",
+  "optical.menu.pending": "Меню диска появится, когда диск будет скопирован.",
+  "optical.menu.fetchingAhead":
+    "Получение и отрисовка меню диска… Это может занять много минут; тем временем можно выбирать тайтлы.",
+  "optical.menu.fetchingProtected":
+    "Чтение защищённого меню с диска: {{read}} из {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Меню появится во время копирования. Оно может прийти до копирования, если MakeMKV на воркере зарегистрирован.",
+    "Меню появится после копирования. Оно может прийти до копирования, если MakeMKV на воркере зарегистрирован.",
   "optical.menu.aheadLibraryMissing":
-    "Меню появится во время копирования: библиотека MakeMKV не установлена на воркере.",
-  "optical.menu.drawing": "Меню диска рисуется…",
-  "optical.menu.restNotDrawn":
-    "Остальную часть меню не удалось вовремя отрисовать.",
+    "Меню появится после копирования: библиотека MakeMKV не установлена на воркере.",
+  "optical.menu.aheadNoRoom":
+    "Меню появится после копирования: воркеру не хватает свободного места для файлов меню.",
+  "optical.menu.aheadCopyProtected":
+    "Меню появится после копирования: защита диска от копирования не позволила воркеру прочитать его раньше.",
+  "optical.menu.aheadStalled":
+    "Меню появится после копирования: диск перестал отдавать данные, пока воркер читал меню.",
   "optical.menu.language": "Язык меню: {{language}}",
   "optical.menu.java":
-    "Меню этого диска — Java-меню, его нельзя прочитать. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
+    "Меню этого диска — Java-меню, и что воспроизводят его пункты, неизвестно. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
+  "optical.menu.partial":
+    "Меню этого диска не удалось показать полностью, поэтому страницы, пункты или изображения могут отсутствовать.",
+  "optical.menu.nothing":
+    "В меню этого диска нет страницы, на которой можно что-то выбрать.",
+  "optical.menu.cutShort":
+    "Отрисовка меню этого диска была прервана до того, как была готова хотя бы одна его страница.",
+  "optical.menu.damaged":
+    "Не удалось показать меню этого диска: нужный файл отсутствует или повреждён.",
+  "optical.menu.scrambled":
+    "Не удалось показать меню этого диска: его файлы всё ещё зашифрованы.",
+  "optical.menu.limit":
+    "Не удалось показать меню этого диска: ему нужно больше памяти или времени, чем выделено.",
   "optical.menu.none": "На этом диске нет меню.",
   "optical.menu.unreadable":
     "Не удалось прочитать меню диска. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
@@ -17763,6 +17863,23 @@ const ru: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Воспроизводит тайтл, который не предлагается для импорта",
   "optical.menu.selectsNothing": "Ничего не выбирает на этом диске",
+  "optical.menu.dependsOn.resume":
+    "Продолжает тайтл, который воспроизводился при открытии меню",
+  "optical.menu.dependsOn.before":
+    "Что она воспроизводит, зависит от того, что было выбрано или воспроизведено раньше",
+  "optical.menu.dependsOn.random": "Воспроизводит что-то случайное",
+  "optical.menu.dependsOn.timer": "Что она воспроизводит, зависит от таймера",
+  "optical.menu.dependsOn.selection":
+    "Что она воспроизводит, зависит от того, какая кнопка была выделена на другой странице",
+  "optical.menu.dependsOn.position":
+    "Что она воспроизводит, зависит от того, до какого места был воспроизведён тайтл",
+  "optical.menu.dependsOn.unread":
+    "Неизвестно, что она воспроизводит: часть меню не удалось прочитать",
+  "optical.menu.dependsOn.nowhere": "Никуда не ведёт на этом диске",
+  "optical.menu.dependsOn.limit":
+    "Неизвестно, что она воспроизводит: её команды слишком длинные, чтобы их проследить",
+  "optical.menu.dependsOn.unknown":
+    "Что она воспроизводит, определяется только при воспроизведении диска",
   "optical.preview.showFrames": "Показать кадры глав",
   "optical.preview.show": "Предпросмотр",
   "optical.preview.hide": "Скрыть предпросмотр",
@@ -17805,6 +17922,8 @@ const ru: LocaleDictionary = {
   "optical.progress.starting": "Запускается чтение диска на воркере",
   "optical.progress.workerReadOf":
     "Чтение диска на воркере: {{read}} из {{total}}",
+  "optical.progress.checkingOf":
+    "Проверка прочитанного на воркере: {{checked}} из {{total}}",
   "optical.progress.copyOf": "Копирование в Scryer: {{received}} из {{total}}",
   "optical.progress.copySoFar": "Копирование в Scryer: пока {{received}}",
   "optical.progress.resuming":
@@ -17852,6 +17971,9 @@ const ru: LocaleDictionary = {
     "Чтобы импортировать их, скопируйте весь диск. Например, это эпизоды, которые MakeMKV предлагает только одним длинным заголовком.",
   "optical.copy.noneOffered":
     "Ни один заголовок этого диска нельзя прочитать отдельно. Чтобы импортировать их, выберите весь диск.",
+  "optical.withheld.title": "Заголовки, которые Scryer не может импортировать",
+  "optical.withheld.help":
+    "Эти заголовки достаточно длинные, чтобы быть серией, поэтому среди них может быть серия с этого диска.",
   "optical.reader.ready": "{{reader}} готов",
   "optical.reader.missingExecutable": "{{reader}}: не установлен",
   "optical.reader.missingKeys": "{{reader}}: нет файла ключей",
@@ -17929,6 +18051,8 @@ const ru: LocaleDictionary = {
   "optical.registration.unsupported":
     "Регистрация MakeMKV: только на самом воркере, он не принимает ключ от Scryer",
   "optical.registration.unknown": "Регистрация MakeMKV: источник неизвестен",
+  "optical.registration.keyUnused":
+    "MakeMKV использует регистрацию, которая уже есть на хосте обработчика. Ключ, который есть у обработчика, не используется.",
   "optical.registration.enter": "Ввести ключ",
   "optical.keyFiles.title": "Ваши файлы ключей",
   "optical.keyFiles.help":
@@ -17967,6 +18091,11 @@ const ru: LocaleDictionary = {
     "Этот заголовок воспроизводит то же, что и другой выбранный заголовок. Выберите один из них.",
   "optical.refusal.titleUnsupported":
     "Scryer не может скопировать этот заголовок: программа чтения диска не смогла описать его содержимое. Исключите его.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer не смог проследить, как диск воспроизводит этот заголовок, поэтому его содержимое неизвестно.",
+  "optical.refusal.titleStill": "Этот заголовок — неподвижный кадр.",
+  "optical.refusal.titleRepeatsClip":
+    "Этот заголовок воспроизводит одну и ту же часть диска несколько раз, как зацикленный фон меню.",
   "optical.refusal.titleDeleted":
     "Тайтл в библиотеке был удалён до того, как этот заголовок был размещён.",
   "optical.refusal.importCancelled":
@@ -18069,6 +18198,8 @@ const ru: LocaleDictionary = {
   "optical.cause.driveCheck":
     "Не удалось проверить привод перед началом чтения.",
   "optical.cause.navigation": "Не удалось прочитать навигационные файлы диска.",
+  "optical.cause.menuClips":
+    "Воркер не смог получить файлы, из которых рисуется меню диска.",
   "optical.cause.scratchRoom":
     "Обработчику не хватило свободного места, чтобы скопировать диск.",
   "optical.cause.rereadRoom":
@@ -18113,6 +18244,8 @@ const ru: LocaleDictionary = {
     "Обработчик всё ещё использовал файлы, сохранённые от предыдущей попытки этого чтения.",
   "optical.cause.damaged":
     "В некоторых файлах есть участки, которые программа чтения не смогла прочитать.",
+  "optical.cause.unvouched":
+    "Все файлы скопированы, но программа чтения не может подтвердить, что они верны.",
   "optical.cause.readsDisagree":
     "Два чтения диска дали разные данные для некоторых файлов.",
   "optical.cause.notHeld": "Читаемого диска больше не было в приводе.",
@@ -18191,6 +18324,24 @@ const ru: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Этот заголовок не удался, и Scryer не записал причину. Попробуйте ещё раз.",
   "optical.status.titleHeld": "Один заголовок требует внимания",
+  "optical.refusal.readNotDescrambled":
+    "Часть прочитанного с этого диска всё ещё зашифрована и не воспроизведётся. Очистите диск и прочитайте его снова.",
+  "optical.refusal.readIncompleteTitle":
+    "Прочитанное с этого диска обрывается раньше конца этого заголовка. Очистите диск и прочитайте его снова.",
+  "optical.import.notDescrambledHeld":
+    "Часть этого заголовка всё ещё зашифрована и не воспроизведётся: {{files}}. Очистите диск и прочитайте его снова или используйте это чтение как есть.",
+  "optical.import.incompleteHeld":
+    "Это чтение обрывается раньше конца этого заголовка: {{files}}. Очистите диск и прочитайте его снова или используйте это чтение как есть.",
+  "optical.evidence.vouched": "Проверено: этот заголовок прочитан целиком.",
+  "optical.evidence.damaged": "Проверено: часть этого заголовка повреждена.",
+  "optical.evidence.notDescrambled":
+    "Проверено: часть этого заголовка всё ещё зашифрована.",
+  "optical.evidence.incomplete":
+    "Проверено: конец этого заголовка отсутствует.",
+  "optical.evidence.inconclusive":
+    "Проверено, но нет уверенности, что этот заголовок прочитан целиком.",
+  "optical.evidence.badAt":
+    "Повреждено {{size}}, первое место: {{file}}, сектор {{sector}}.",
   "optical.import.unvouchedHeld":
     "Программа чтения не сообщила о проблемах, но не может подтвердить, что прочитала этот заголовок целиком: {{files}}. Используйте это чтение как есть или прочитайте диск снова.",
   "optical.film.inspectingNoTitle":
@@ -18284,14 +18435,16 @@ const ru: LocaleDictionary = {
     "TheDiscDB знает этот диск, но ни одна его серия не совпадает с сериями этого сериала.",
   "optical.suggestions.sourceTheDiscDb": "из TheDiscDB",
   "optical.suggestions.sourceMenuText": "из меню диска",
+  "optical.suggestions.sourceMenuPageLink": "со страницы меню диска",
   "optical.suggestions.sourceBoth": "из TheDiscDB и меню диска",
-  "optical.suggestions.menuReading": "Чтение текста кнопок меню диска…",
   "optical.suggestions.menuAvailable":
     "Текст кнопок меню диска подсказывает серии для его заголовков. Ничего не связывается, пока вы не примете предложение.",
   "optical.suggestions.menuNoMatch":
     "Текст кнопок меню диска не совпадает однозначно с названиями серий этого сериала.",
+  "optical.suggestions.menuNoTitles":
+    "Меню диска прочитано, но неизвестно, какие заголовки воспроизводят его кнопки, поэтому его текст ничего не предлагает.",
   "optical.suggestions.menuUnavailable":
-    "Ни один подключённый воркер не умеет читать текст кнопок меню диска.",
+    "Воркер, отрисовавший меню диска, не умеет читать текст его кнопок.",
   "optical.suggestions.menuFailed":
     "Не удалось прочитать текст кнопок меню диска.",
   "optical.suggestions.useAll": "Использовать предложения",

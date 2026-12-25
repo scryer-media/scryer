@@ -198,6 +198,7 @@ pub(crate) fn from_general_settings(
         discovery_country: settings.discovery_country.as_str().to_string(),
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
         thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
+        adult_content_allowed: settings.adult_content_allowed,
         keep_history_forever: settings.keep_history_forever,
         history_retention_days: settings.history_retention_days,
         image_cache_max_size_mb: settings.image_cache_max_size_mb,
@@ -542,6 +543,7 @@ pub(crate) fn from_ui_settings(settings: scryer_application::UiSettings) -> UiSe
         discovery_grid_hide_owned: settings.discovery_grid_hide_owned,
         discovery_grid_hide_requested: settings.discovery_grid_hide_requested,
         discovery_hide_watched: settings.discovery_hide_watched,
+        discovery_show_adult: settings.discovery_show_adult.saved_choice(),
         restore_last_catalog_filters: settings.restore_last_catalog_filters,
         density: from_ui_density(settings.density),
         sidebar_mode: from_ui_sidebar_mode(settings.sidebar_mode),
@@ -746,6 +748,10 @@ pub(crate) fn ui_settings_update_from_input(
         discovery_hide_watched: input
             .discovery_hide_watched
             .unwrap_or(current.discovery_hide_watched),
+        discovery_show_adult: input
+            .discovery_show_adult
+            .map(scryer_application::AdultOptIn::from_saved)
+            .unwrap_or(current.discovery_show_adult),
         restore_last_catalog_filters: input
             .restore_last_catalog_filters
             .unwrap_or(current.restore_last_catalog_filters),

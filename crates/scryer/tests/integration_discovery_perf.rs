@@ -520,7 +520,7 @@ fn pool_item(
         id: format!("{run_id}:item:{index}"),
         run_id: run_id.to_string(),
         base_generation_id: Some(run_id.to_string()),
-        source_run_kind: source_run_kind.to_string(),
+        source_run_kind: scryer_application::StoredDiscoveryItemRunKind::parse(source_run_kind),
         section_id,
         sort_index: index as i32,
         target_key,

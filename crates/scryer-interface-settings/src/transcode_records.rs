@@ -1,15 +1,12 @@
 //! The transcode record: what a transcode was made with.
-
 use crate::resolve::*;
-use graphql_turbo::{Enum, ID, SimpleObject};
-
-use scryer_interface_media::types::Long;
-
 use crate::transcode_jobs::TranscodeJobNoticePayload;
 use crate::transcode_profiles::{
     TranscodeAudioPayload, TranscodeExpert, TranscodeLevelValue, TranscodeProfileKindValue,
     TranscodeQualityPresetValue, TranscodeVideoPayload,
 };
+use graphql_turbo::{Enum, ID, SimpleObject};
+use scryer_interface_media::types::Long;
 
 /// The profile a transcode was planned from, as it stood when it was queued.
 #[derive(SimpleObject)]
@@ -114,7 +111,8 @@ pub enum TranscodeRecordHdr {
 pub enum TranscodeRecordFields {
     /// Whole frames: nothing was done.
     Progressive,
-    /// Film flagged for 3:2 pulldown: decoded at film rate, nothing done.
+    /// Film flagged for 3:2 pulldown: its frames are whole. `filmRate` says
+    /// what became of its rate; when that is null, nothing was done.
     SoftTelecine,
     /// Film with the pulldown in its pictures: inverse telecined to film
     /// rate.
@@ -210,6 +208,9 @@ pub struct TranscodeRecordChoicesPayload {
     /// them, and so what the encode did with its fields; null when it did
     /// not sample them.
     pub(crate) fields: Option<TranscodeRecordFields>,
+    /// Whether film flagged for 3:2 pulldown was given film's rate; null
+    /// when the source was not such film or the run did not ask.
+    pub(crate) film_rate: Option<TranscodeRecordFilmRatePayload>,
     /// The depth the encode writes.
     pub(crate) bit_depth: Option<TranscodeRecordBitDepth>,
     /// The source's depth, when the analysis read it.
@@ -348,4 +349,52 @@ pub struct TranscodeRecordPayload {
     pub(crate) input: Option<TranscodeRecordInputPayload>,
     /// Null until a run starts.
     pub(crate) tool: Option<TranscodeRecordToolPayload>,
+}
+
+/// Whether film flagged for 3:2 pulldown was given film's rate.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeRecordFilmRateKind")]
+pub enum TranscodeRecordFilmRateKind {
+    /// Every frame fits film's rate, and the encode has it.
+    Applied,
+    /// The encode kept the source's own times.
+    Kept,
+    /// An outcome this version does not know.
+    Unknown,
+}
+
+/// Why flagged film kept its own times.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "TranscodeRecordFilmRateKept")]
+pub enum TranscodeRecordFilmRateKept {
+    /// The source's first frame has no time to count from.
+    NoFirstFrame,
+    /// A frame has no time.
+    NoTime,
+    /// A frame is not shown for 2 or 3 fields.
+    UnevenStep,
+    /// A frame is too far from where film's rate would put it.
+    OffRate,
+    /// ffmpeg gave no frame times that read.
+    Unread,
+    /// Reading every frame's time took longer than the worker allows.
+    OutOfTime,
+    /// The pass was a comparison, which keeps its copy's times.
+    Comparison,
+    /// A reason this version does not know.
+    Unknown,
+}
+
+/// What became of film flagged for 3:2 pulldown when the run asked its
+/// worker for film's rate.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeRecordFilmRate")]
+pub struct TranscodeRecordFilmRatePayload {
+    /// What became of its rate.
+    pub(crate) kind: TranscodeRecordFilmRateKind,
+    /// Why the source's times were kept; null otherwise.
+    pub(crate) kept_reason: Option<TranscodeRecordFilmRateKept>,
+    /// The frame that decided it, counted from 0; null when no one frame
+    /// did.
+    pub(crate) frame: Option<Long>,
 }

@@ -23,12 +23,13 @@ const FILLER_TITLES: usize = 3;
 /// The cells that every whole title of a DVD's title set among `titles` ends
 /// with, by path: a moment of nothing the disc plays after each of them.
 /// Told by the sectors alone, never by their length, and only when three
-/// titles or more share it.
+/// titles or more share it. A title of one cell shows that cell, so it says
+/// nothing of how the others end.
 pub(crate) fn filler_endings<'a>(titles: &[&'a DiscTitle]) -> HashSet<&'a str> {
     // Each title set's one ending, while its titles agree, and how many do.
     let mut endings: HashMap<&str, (Option<&'a str>, usize)> = HashMap::new();
     for title in titles.iter().filter(|title| title.part_of.is_none()) {
-        let Some(last) = title.segments.last() else {
+        let [_, .., last] = title.segments.as_slice() else {
             continue;
         };
         if last.dvd_cell.is_none() {

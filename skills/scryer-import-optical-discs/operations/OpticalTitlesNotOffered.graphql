@@ -1,8 +1,18 @@
-# The disc titles MakeMKV cannot deliver alone, each with why; null before
-# its scan is READY. Variables: {"importId": "..."}
-query OpticalTitlesNotOffered($importId: ID!) {
-  opticalTitlesNotOffered(importId: $importId) {
-    discTitleId
-    reason
+# The disc titles that are not offered, each with why, one page at a time: for a
+# series those as long as an episode that Scryer leaves out of the disc's titles,
+# and once titleScan is READY ("scanned") those MakeMKV cannot deliver alone.
+# Variables: {"importId": "...", "first": 50, "after": null}; before the read, add
+# "titleId" to list them as for that library title.
+query OpticalTitlesNotOffered($importId: ID!, $first: Int, $after: String, $titleId: ID) {
+  opticalTitlesNotOffered(importId: $importId, first: $first, after: $after, titleId: $titleId) {
+    scanned
+    titles {
+      discTitleId
+      reason
+      navigation
+      durationSeconds
+    }
+    endCursor
+    hasNextPage
   }
 }

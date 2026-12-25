@@ -338,7 +338,7 @@ fn imdb_charts_can_be_followed_but_imdb_lists_cannot() {
         &BTreeMap::from([("list_id".to_string(), "ls000000123".to_string())]),
     );
     assert_matches!(
-        &list, Err(error) if error.validation_reason() == Some(refusal::SOURCE_NOT_OFFERED)
+        &list, Err(error) if error.validation_reason() == Some(ListReason::SourceNotOffered.code())
             && error.to_string() == "validation: that provider has no such list",
         "an IMDb list is refused: {list:?}"
     );

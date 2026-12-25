@@ -34,6 +34,7 @@ import {
 import {
   transcodeErrorMessage,
   transcodeManagedFfmpegFailureMessage,
+  transcodeManagedFfmpegHeldMessage,
 } from "@/lib/utils/transcode-error-message";
 
 /** How often a running install is followed while the tab is visible. */
@@ -255,6 +256,15 @@ export function TranscodeManagedFfmpegPanel() {
                     time: formatUiDateTime(state.lastCheckedAt, dateTimeFormat),
                   })}`
                 : null}
+            </p>
+          ) : null}
+          {state.heldReason && !progress ? (
+            <p
+              id="settings-transcoding-managed-ffmpeg-held"
+              data-code={state.heldReason}
+              className={cn("text-xs", STATUS_TONE_CLASS.warn)}
+            >
+              {transcodeManagedFfmpegHeldMessage(state, t)}
             </p>
           ) : null}
           {state.installedVersion && state.binaryMissing ? (

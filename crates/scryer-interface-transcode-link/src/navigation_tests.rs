@@ -1,10 +1,17 @@
 use super::super::navigation::{drive_ready, refused_frame, refused_request};
 use super::*;
+use scryer_application::optical::OpticalMenuFetch;
+use scryer_application::optical::early_menu::{FetchedMenu, MenuFetchEnd};
 use scryer_application::optical::refusal::{DriveRequestError, PassReason};
 use scryer_transcode_command::PassKind;
 use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
+use scryer_transcode_link::menu_clips::{MenuClipsFault, MenuClipsReason};
+use scryer_transcode_link::menu_pages::{
+    DiscLanguage, MenuPagesFault, MenuPagesPartial, MenuPagesState,
+};
 use std::time::Duration;
 
+const MENU_DISC: [u8; 32] = [9; 32];
 const TARGET: Target = Target::Navigation { run: 0 };
 
 fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
@@ -13,6 +20,7 @@ fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
         false,
         Some(Optical {
             menu_clips: false,
+            menu_pages: false,
             resume_reads: false,
             hold_reads: false,
             title_builds: None,
@@ -26,7 +34,19 @@ fn ready(jobs: &LinkJobs, id: ConnectionId, generation: u64) {
                 state: DriveState::Ready,
             }],
         }),
+        &crate::registry::disc_ffmpeg(),
     );
+}
+
+/// A request for the navigation data, with only the reason of a refusal.
+async fn navigate(
+    jobs: &LinkJobs,
+    job: &str,
+    generation: u64,
+) -> Result<Vec<u8>, DriveRequestError> {
+    jobs.optical_navigation(WORKER, job, "drive", generation)
+        .await
+        .map_err(|failed| failed.error)
 }
 
 // Poll through dispatch without yielding to another task or waiting for a timer.
@@ -34,7 +54,7 @@ fn start<'a>(
     jobs: &'a LinkJobs,
     pushes: &mut mpsc::Receiver<Push>,
 ) -> std::pin::Pin<Box<impl Future<Output = Result<Vec<u8>, DriveRequestError>> + use<'a>>> {
-    let mut reply = Box::pin(jobs.optical_navigation(WORKER, JOB, "drive", 5));
+    let mut reply = Box::pin(navigate(jobs, JOB, 5));
     assert!(
         reply
             .as_mut()
@@ -65,7 +85,7 @@ async fn navigation_delivers_only_verified_frame_after_report() {
     f.jobs.grant(WORKER, "encoder", &f.file_source());
     let reply = start(&f.jobs, &mut f.pushes);
     assert_eq!(
-        bounded(f.jobs.optical_navigation(WORKER, "other", "drive", 5)).await,
+        bounded(navigate(&f.jobs, "other", 5)).await,
         Err(DriveRequestError::DriveBusy)
     );
     assert!(
@@ -110,6 +130,71 @@ async fn navigation_delivers_only_verified_frame_after_report() {
     assert!(!f.job_folder().exists());
 }
 
+/// A navigation pass that failed answers with what its worker said of it. A
+/// drive that keeps back what copy protection covers is told apart from a
+/// disc that does not read.
+#[tokio::test]
+async fn a_failed_navigation_pass_says_why() {
+    use scryer_application::optical::{
+        OpticalIoFaultKind, OpticalNavigationFaultKind, OpticalReadCauseKind,
+    };
+    use scryer_transcode_link::navigation_fault::{
+        IoFault, IoFaultKind, NavigationFault, NavigationFaultKind,
+    };
+    for (io, stored, error) in [
+        (
+            IoFaultKind::CopyProtected,
+            OpticalIoFaultKind::CopyProtected,
+            DriveRequestError::DiscCopyProtected,
+        ),
+        (
+            IoFaultKind::DeviceError,
+            OpticalIoFaultKind::DeviceError,
+            PassReason::DiscUnreadable.into(),
+        ),
+    ] {
+        let f = Fixture::new("navigation-failed", 16);
+        ready(&f.jobs, 1, 5);
+        let mut reply = Box::pin(f.jobs.optical_navigation(WORKER, JOB, "drive", 5));
+        assert!(
+            reply
+                .as_mut()
+                .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+                .is_pending()
+        );
+        let failed = PassReport {
+            navigation_fault: Some(NavigationFault {
+                length: Some(6144),
+                offset: Some(0),
+                io: Some(IoFault {
+                    kind: io,
+                    code: Some(-5),
+                }),
+                ..NavigationFault::new(NavigationFaultKind::FileNotRead)
+                    .naming("VIDEO_TS/VTS_01_0.IFO")
+            }),
+            ..report(PassEnd::PassDiscUnreadable)
+        };
+        bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), failed))
+            .await
+            .unwrap();
+        let why = bounded(reply).await.unwrap_err();
+        assert_eq!(why.error, error);
+        let said = why.report.expect("what the worker said");
+        assert_eq!(said.detail.as_deref(), Some("synthetic detail"));
+        let cause = said.cause.expect("a cause");
+        assert_eq!(cause.kind, OpticalReadCauseKind::NavigationFailed);
+        assert_eq!(cause.file.as_deref(), Some("VIDEO_TS/VTS_01_0.IFO"));
+        let fault = cause.navigation.expect("a fault");
+        assert_eq!(fault.kind, OpticalNavigationFaultKind::FileNotRead);
+        assert_eq!((fault.length, fault.offset), (Some(6144), Some(0)));
+        assert_eq!(
+            fault.io.map(|io| (io.kind, io.code)),
+            Some((stored, Some(-5)))
+        );
+    }
+}
+
 /// The drive's last check-in said it was ready before its job; the worker
 /// frees it only after the job's end is answered, so until a status without
 /// that job the drive counts as in use, here and in what the app is told.
@@ -152,7 +237,7 @@ async fn a_drive_takes_its_next_job_only_after_a_status_without_the_last() {
         assert!(!f.jobs.registry.note_held_jobs(1, status));
         assert_eq!(state(), DriveState::Reading);
         assert_eq!(
-            bounded(f.jobs.optical_navigation(WORKER, "next", "drive", 5)).await,
+            bounded(navigate(&f.jobs, "next", 5)).await,
             Err(DriveRequestError::DriveBusy)
         );
     }
@@ -207,6 +292,7 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
             false,
             Some(Optical {
                 menu_clips: false,
+                menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -218,6 +304,7 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
                     missing: ReaderMissing::None,
                     registration: None,
                     title_read: true,
+                    key_unused: false,
                 }],
                 drives: vec![Drive {
                     id: "drive".into(),
@@ -227,6 +314,7 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
                     state: DriveState::Ready,
                 }],
             }),
+            &crate::registry::disc_ffmpeg(),
         );
         while f.pushes.try_recv().is_ok() {}
         let mut reply = Box::pin(f.jobs.optical_title_scan(WORKER, JOB, "drive", 5, DISC));
@@ -255,113 +343,342 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
     }
 }
 
-/// A worker whose readers fetch a menu's clips is asked for the ones of the
-/// disc it names, and answers with one verified frame or its fault; a worker
-/// that does not say it can is never asked.
+/// A worker with one ready drive that fetches menus, and draws them when
+/// `menu_pages` says so.
+fn ready_for_menus(f: &mut Fixture, menu_pages: bool) {
+    f.jobs.registry.note_held_jobs(1, &Default::default());
+    f.jobs.registry.note_optical(
+        1,
+        false,
+        Some(Optical {
+            menu_clips: true,
+            menu_pages,
+            resume_reads: false,
+            hold_reads: false,
+            title_builds: None,
+            contract: OPTICAL_CONTRACT,
+            readers: vec![],
+            drives: vec![Drive {
+                id: "drive".into(),
+                generation: 5,
+                label: None,
+                formats: vec![],
+                state: DriveState::Ready,
+            }],
+        }),
+        &crate::registry::disc_ffmpeg(),
+    );
+    while f.pushes.try_recv().is_ok() {}
+}
+
+async fn sent(f: &Fixture, target: Target, frame: &[u8]) {
+    let upload = bounded(f.upload(target, frame, 4)).await;
+    bounded(f.jobs.finish(
+        &f.sink,
+        WORKER,
+        &upload,
+        UploadFinish {
+            size: frame.len() as u64,
+            crc: crc64(frame),
+            blake3: None,
+        },
+    ))
+    .await
+    .unwrap();
+}
+
+/// Ask for the menu of the disc in the ready drive, and take what the worker
+/// is told.
+fn ask_menu<'a>(
+    jobs: &'a LinkJobs,
+    pushes: &mut mpsc::Receiver<Push>,
+    language: Option<&'a str>,
+) -> std::pin::Pin<Box<impl Future<Output = Result<FetchedMenu, MenuFetchEnd>> + use<'a>>> {
+    let mut reply = Box::pin(jobs.optical_menu_clips(WORKER, JOB, "drive", 5, MENU_DISC, language));
+    assert!(
+        reply
+            .as_mut()
+            .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+            .is_pending()
+    );
+    assert!(matches!(
+        pushes.try_recv(),
+        Ok(Push::Job { drive: Some(d), .. })
+            if d.generation == 5 && d.fingerprint == Some(MENU_DISC)
+    ));
+    assert!(matches!(
+        pushes.try_recv(),
+        Ok(Push::Pass { spec, menu_language, .. })
+            if spec.kind == PassKind::DiscMenuClips
+                && spec.validate().is_ok()
+                && menu_language == language.and_then(DiscLanguage::new)
+    ));
+    reply
+}
+
+/// A worker that fetches menus is asked for the one of the disc it names, in
+/// the language asked for. It answers with the pages it brought and how their
+/// making went, or with why there is nothing. A worker that does not say it
+/// can is never asked.
 #[tokio::test]
-async fn menu_clips_answer_with_a_verified_frame_or_the_workers_fault() {
-    use scryer_application::optical::OpticalMenuFetch;
-    use scryer_transcode_link::menu_clips::{MenuClipsFault, MenuClipsReason};
-    const DISC: [u8; 32] = [9; 32];
-    let mut f = Fixture::new("menu-clips", 16);
+async fn a_menu_is_answered_with_what_the_worker_brought_of_it() {
+    const PAGES: &[u8] = b"synthetic pages";
+    let mut f = Fixture::new("menu-pages", 16);
     ready(&f.jobs, 1, 5);
     assert_eq!(
-        bounded(f.jobs.optical_menu_clips(WORKER, JOB, "drive", 5, DISC)).await,
-        Err(OpticalMenuFetch::NotSupported)
+        bounded(
+            f.jobs
+                .optical_menu_clips(WORKER, JOB, "drive", 5, MENU_DISC, None)
+        )
+        .await,
+        Err(OpticalMenuFetch::NotSupported.into())
     );
     assert!(f.pushes.try_recv().is_err());
     assert!(f.jobs.leased_jobs(WORKER).is_empty());
 
-    let frame = b"synthetic clips";
-    let fault = |reason| Some((PassEnd::PassReaderFailed, reason));
-    for (end, wanted) in [
-        (None, Ok(frame.to_vec())),
+    let known = |fault| Some(MenuClipsReason::Known(fault));
+    let failed = MenuPagesState::Failed(MenuPagesFault::LimitReached);
+    let partial = MenuPagesState::Partial(MenuPagesPartial::WalkScreens);
+    let brought = |state: Option<&MenuPagesState>, pages: Option<&[u8]>| {
+        Ok(FetchedMenu {
+            state: state.cloned(),
+            pages: pages.map(<[u8]>::to_vec),
+            cause: None,
+        })
+    };
+    let done = PassEnd::PassDone;
+    let not_done = PassEnd::PassReaderFailed;
+    for (pages, end, reason, state, wanted) in [
         (
-            fault(MenuClipsReason::Known(MenuClipsFault::LibraryMissing)),
-            Err(OpticalMenuFetch::LibraryMissing),
+            true,
+            done,
+            None,
+            Some(MenuPagesState::Complete),
+            brought(Some(&MenuPagesState::Complete), Some(PAGES)),
         ),
         (
-            fault(MenuClipsReason::Unknown("LATER".into())),
-            Err(OpticalMenuFetch::Failed),
+            true,
+            done,
+            None,
+            Some(partial.clone()),
+            brought(Some(&partial), Some(PAGES)),
+        ),
+        (
+            false,
+            done,
+            None,
+            Some(failed.clone()),
+            brought(Some(&failed), None),
+        ),
+        // Why nothing was fetched, beside why nothing was drawn.
+        (
+            false,
+            not_done,
+            known(MenuClipsFault::LibraryMissing),
+            Some(failed.clone()),
+            Err(MenuFetchEnd {
+                state: Some(failed.clone()),
+                ..OpticalMenuFetch::LibraryMissing.into()
+            }),
+        ),
+        (
+            false,
+            done,
+            known(MenuClipsFault::NoRegistration),
+            None,
+            Err(OpticalMenuFetch::NoRegistration.into()),
+        ),
+        (
+            false,
+            not_done,
+            Some(MenuClipsReason::Unknown("LATER".into())),
+            None,
+            Err(OpticalMenuFetch::Failed.into()),
+        ),
+        // It says all of the menu came, and none did.
+        (
+            false,
+            done,
+            None,
+            Some(MenuPagesState::Complete),
+            Err(OpticalMenuFetch::Failed.into()),
         ),
     ] {
-        f.jobs.registry.note_held_jobs(1, &Default::default());
-        f.jobs.registry.note_optical(
-            1,
-            false,
-            Some(Optical {
-                menu_clips: true,
-                resume_reads: false,
-                hold_reads: false,
-                title_builds: None,
-                contract: OPTICAL_CONTRACT,
-                readers: vec![],
-                drives: vec![Drive {
-                    id: "drive".into(),
-                    generation: 5,
-                    label: None,
-                    formats: vec![],
-                    state: DriveState::Ready,
-                }],
-            }),
-        );
-        while f.pushes.try_recv().is_ok() {}
-        let mut reply = Box::pin(f.jobs.optical_menu_clips(WORKER, JOB, "drive", 5, DISC));
-        assert!(
-            reply
-                .as_mut()
-                .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
-                .is_pending()
-        );
-        assert!(matches!(
-            f.pushes.try_recv(),
-            Ok(Push::Job { drive: Some(d), .. })
-                if d.generation == 5 && d.fingerprint == Some(DISC)
-        ));
-        assert!(matches!(
-            f.pushes.try_recv(),
-            Ok(Push::Pass { spec, .. })
-                if spec.kind == PassKind::DiscMenuClips && spec.validate().is_ok()
-        ));
-        let told = match end {
-            None => {
-                let target = Target::MenuClips { run: 0 };
-                let upload = bounded(f.upload(target, frame, 4)).await;
-                bounded(f.jobs.finish(
-                    &f.sink,
-                    WORKER,
-                    &upload,
-                    UploadFinish {
-                        size: frame.len() as u64,
-                        crc: crc64(frame),
-                        blake3: None,
-                    },
-                ))
-                .await
-                .unwrap();
-                report(PassEnd::PassDone)
-            }
-            Some((end, reason)) => {
-                let mut told = report(end);
-                told.menu_clips = Some(reason);
-                told
-            }
+        ready_for_menus(&mut f, true);
+        let reply = ask_menu(&f.jobs, &mut f.pushes, Some("de"));
+        if pages {
+            sent(&f, Target::MenuPages { run: 0 }, PAGES).await;
+        }
+        let told = PassReport {
+            menu_clips: reason,
+            menu_pages: state,
+            ..report(end)
         };
         bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
             .await
             .unwrap();
-        let fetched = wanted.is_ok();
         assert_eq!(bounded(reply).await, wanted);
         // The worker frees the drive by itself only after a fetch that was
         // done.
         match f.pushes.try_recv() {
-            Err(_) => assert!(fetched),
-            Ok(Push::Cancel { job }) => assert!(!fetched && job == JOB),
+            Err(_) => assert_eq!(end, PassEnd::PassDone),
+            Ok(Push::Cancel { job }) => assert!(end != PassEnd::PassDone && job == JOB),
             Ok(other) => panic!("{other:?}"),
         }
     }
-    // Nothing of a menu's clips is a piece of a read.
+    // Nothing of a menu is a piece of a read, or a read's menu.
     assert!(f.sink.pieces.lock().unwrap().is_empty());
+    assert!(f.sink.menus.lock().unwrap().is_empty());
+}
+
+/// A menu fetch that failed answers with what its worker said of it: the room
+/// its scratch lacks, or the file and how its system failed there. A drive
+/// that keeps the disc back for its copy protection is told apart.
+#[tokio::test]
+async fn a_failed_menu_fetch_says_why() {
+    use scryer_application::optical::{OpticalIoFaultKind, OpticalReadCauseKind};
+    use scryer_transcode_link::navigation_fault::{
+        IoFault, IoFaultKind, NavigationFault, NavigationFaultKind,
+    };
+    use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind};
+    const FILE: &str = "VIDEO_TS/VIDEO_TS.VOB";
+    let unread = |kind| {
+        Some(NavigationFault {
+            io: Some(IoFault { kind, code: None }),
+            ..NavigationFault::new(NavigationFaultKind::FileNotRead).naming(FILE)
+        })
+    };
+    let mut f = Fixture::new("menu-failed", 16);
+    for (reason, room, fault, outcome, io) in [
+        (
+            MenuClipsFault::NoRoom,
+            Some((900, 30)),
+            None,
+            OpticalMenuFetch::NoRoom,
+            None,
+        ),
+        (
+            MenuClipsFault::DiscUnreadable,
+            None,
+            unread(IoFaultKind::DeviceError),
+            OpticalMenuFetch::DiscUnreadable,
+            Some(OpticalIoFaultKind::DeviceError),
+        ),
+        (
+            MenuClipsFault::DiscUnreadable,
+            None,
+            unread(IoFaultKind::CopyProtected),
+            OpticalMenuFetch::Scrambled,
+            Some(OpticalIoFaultKind::CopyProtected),
+        ),
+        (
+            MenuClipsFault::Scrambled,
+            None,
+            None,
+            OpticalMenuFetch::Scrambled,
+            None,
+        ),
+    ] {
+        ready_for_menus(&mut f, true);
+        let reply = ask_menu(&f.jobs, &mut f.pushes, None);
+        let file = fault.is_some().then_some(FILE);
+        let state = MenuPagesState::Failed(MenuPagesFault::Other);
+        let told = PassReport {
+            menu_clips: Some(MenuClipsReason::Known(reason)),
+            menu_pages: Some(state.clone()),
+            read_cause: Some(ReadCause {
+                expected_bytes: room.map(|(needed, _)| needed),
+                actual_bytes: room.map(|(_, free)| free),
+                ..ReadCause::new(ReadCauseKind::MenuClipsFailed)
+            }),
+            navigation_fault: fault,
+            ..report(reason.end())
+        };
+        bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
+            .await
+            .unwrap();
+        let end = bounded(reply).await.unwrap_err();
+        assert_eq!((end.outcome, end.state), (outcome, Some(state)));
+        let cause = end.cause.expect("a cause");
+        assert_eq!(cause.kind, OpticalReadCauseKind::MenuClipsFailed);
+        assert_eq!(cause.expected_bytes.zip(cause.actual_bytes), room);
+        assert_eq!(cause.file.as_deref(), file);
+        let told_io = cause.navigation.and_then(|fault| fault.io);
+        assert_eq!(told_io.map(|fault| fault.kind), io);
+        assert!(matches!(f.pushes.try_recv(), Ok(Push::Cancel { job }) if job == JOB));
+    }
+}
+
+/// A fetch whose files came and gave no page names the file at fault, with
+/// the failed pages rather than as a look at the disc's navigation.
+#[tokio::test]
+async fn a_fetch_whose_pages_failed_names_the_file() {
+    use scryer_application::optical::{OpticalNavigationFaultKind, OpticalReadCauseKind};
+    use scryer_transcode_link::navigation_fault::{NavigationFault, NavigationFaultKind};
+    const FILE: &str = "BDMV/JAR/00000.jar";
+    let mut f = Fixture::new("menu-malformed", 16);
+    ready_for_menus(&mut f, true);
+    let reply = ask_menu(&f.jobs, &mut f.pushes, None);
+    let state = MenuPagesState::Failed(MenuPagesFault::FileMalformed);
+    let told = PassReport {
+        menu_pages: Some(state.clone()),
+        navigation_fault: Some(
+            NavigationFault::new(NavigationFaultKind::FileMalformed).naming(FILE),
+        ),
+        ..report(PassEnd::PassDone)
+    };
+    bounded(f.jobs.report(&f.sink, WORKER, &f.pass_lease(0), told))
+        .await
+        .unwrap();
+    let end = bounded(reply).await.unwrap_err();
+    assert_eq!(
+        (end.outcome, end.state),
+        (OpticalMenuFetch::Undrawable, Some(state))
+    );
+    let cause = end.cause.expect("a cause");
+    assert_eq!(cause.kind, OpticalReadCauseKind::MenuClipsFailed);
+    assert_eq!(cause.file.as_deref(), Some(FILE));
+    assert_eq!(
+        cause.navigation.map(|fault| fault.kind),
+        Some(OpticalNavigationFaultKind::FileMalformed)
+    );
+}
+
+/// Only a worker that says it draws menus may send a menu's pages.
+#[tokio::test]
+async fn a_worker_that_draws_no_menus_is_not_offered_their_target() {
+    for menu_pages in [false, true] {
+        let mut f = Fixture::new("menu-pages-offer", 16);
+        ready_for_menus(&mut f, menu_pages);
+        // Held while the target is looked for: dropping it ends the job.
+        let _reply = if menu_pages {
+            Some(ask_menu(&f.jobs, &mut f.pushes, None))
+        } else {
+            assert_eq!(
+                bounded(
+                    f.jobs
+                        .optical_menu_clips(WORKER, JOB, "drive", 5, MENU_DISC, None)
+                )
+                .await,
+                Err(OpticalMenuFetch::NotSupported.into())
+            );
+            assert!(f.pushes.try_recv().is_err());
+            assert!(f.jobs.leased_jobs(WORKER).is_empty());
+            None
+        };
+        let may_send = f
+            .jobs
+            .leases()
+            .authorize(
+                WORKER,
+                Route::UploadFinish {
+                    job: JOB.into(),
+                    target: Target::MenuPages { run: 0 },
+                },
+            )
+            .is_ok();
+        assert_eq!(may_send, menu_pages);
+    }
 }
 
 #[tokio::test]
@@ -436,7 +753,7 @@ async fn navigation_follows_current_connection_and_disconnect_only_ends_its_leas
     f.jobs.registry.set_control(0, sender);
     ready(&f.jobs, 0, 5);
     assert_eq!(
-        bounded(f.jobs.optical_navigation(WORKER, JOB, "drive", 4)).await,
+        bounded(navigate(&f.jobs, JOB, 4)).await,
         Err(DriveRequestError::Pass(PassReason::DiscChanged))
     );
     assert!(newer.try_recv().is_err());
@@ -458,11 +775,28 @@ async fn navigation_follows_current_connection_and_disconnect_only_ends_its_leas
     assert_eq!(f.jobs.leased_jobs(WORKER), ["encoder"]);
 }
 
+/// A worker that still lists the drive refused because it takes nothing now.
+#[tokio::test]
+async fn a_worker_that_refuses_as_it_is_paused_keeps_its_drive_to_ask_again() {
+    let mut f = Fixture::new("navigation-paused", 16);
+    ready(&f.jobs, 1, 5);
+    let reply = start(&f.jobs, &mut f.pushes);
+    assert!(
+        f.jobs
+            .refuse_navigation(1, JOB, JobRefusal::ResourceUnavailable)
+    );
+    assert_eq!(bounded(reply).await, Err(DriveRequestError::DriveBusy));
+    assert!(f.jobs.leased_jobs(WORKER).is_empty());
+}
+
 #[tokio::test]
 async fn navigation_refusal_identifies_a_drive_that_disappeared_before_dispatch() {
     let mut f = Fixture::new("navigation-unavailable", 16);
     ready(&f.jobs, 1, 5);
     let reply = start(&f.jobs, &mut f.pushes);
+    f.jobs
+        .registry
+        .note_optical(1, false, None, &crate::registry::disc_ffmpeg());
     assert!(
         f.jobs
             .refuse_navigation(1, JOB, JobRefusal::ResourceUnavailable)
@@ -478,7 +812,7 @@ async fn navigation_reserves_cancel_before_dispatch_and_releases_on_drop() {
     let (sender, mut full) = mpsc::channel(2);
     f.jobs.registry.set_control(1, sender);
     assert_eq!(
-        bounded(f.jobs.optical_navigation(WORKER, JOB, "drive", 5)).await,
+        bounded(navigate(&f.jobs, JOB, 5)).await,
         Err(DriveRequestError::Pass(PassReason::WorkerDisconnected))
     );
     assert!(full.try_recv().is_err());
@@ -599,6 +933,10 @@ fn a_navigation_failure_is_named_by_its_cause() {
     for (reason, error) in [
         (JobRefusal::WorkerHoldsAnother, Error::DriveBusy),
         (JobRefusal::ResourceUnavailable, Error::DriveNotFound),
+        (
+            JobRefusal::FfmpegBuild,
+            Error::Pass(PassReason::WorkerFfmpegUnsupported),
+        ),
         (
             JobRefusal::SourceSizeOutOfRange,
             Error::Pass(PassReason::ReadIncomplete),

@@ -97,7 +97,11 @@ impl CatalogOwnedVisibility {
             || self.target_is_owned(&item.target_key, item.resolved_title_id.as_deref())
     }
 
-    fn target_is_owned(&self, target_key: &str, resolved_title_id: Option<&str>) -> bool {
+    pub(super) fn target_is_owned(
+        &self,
+        target_key: &str,
+        resolved_title_id: Option<&str>,
+    ) -> bool {
         resolved_title_id.is_some_and(|title_id| self.title_ids.contains(title_id))
             || self.target_key_is_owned(target_key)
     }

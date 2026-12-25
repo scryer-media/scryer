@@ -20,7 +20,8 @@ use scryer_domain::{
 use scryer_infrastructure_workflow::workflow::stores::ImportStore;
 use scryer_interface_transcode_link::command::ReaderKind;
 use scryer_transcode_link::checkin::{
-    DiscFormat, Drive, DriveState, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing, Registration,
+    DiscFormat, Drive, DriveState, ForkLevel, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing,
+    Registration,
 };
 use scryer_transcode_link::chunks::{
     AcceptedFile, CHUNK, CHUNK_HASH_HEADER, ChunkMap, FileDamage, KeptUse, chunk_hash, chunk_span,
@@ -112,6 +113,7 @@ fn navigation(files: &[DiscFile]) -> Vec<u8> {
             path: path.to_string(),
             length: data.len() as u64,
             blake3: digest,
+            unread: None,
         });
     }
     let manifest = serde_json::to_vec(&entries).expect("manifest");
@@ -126,6 +128,7 @@ fn disc_worker() -> CheckIn {
     CheckIn {
         optical: Some(Optical {
             menu_clips: false,
+            menu_pages: false,
             contract: OPTICAL_CONTRACT,
             readers: vec![Reader {
                 kind: ReaderKind::FreeMkv,
@@ -134,6 +137,7 @@ fn disc_worker() -> CheckIn {
                 missing: ReaderMissing::None,
                 registration: None,
                 title_read: false,
+                key_unused: false,
             }],
             drives: vec![Drive {
                 id: DRIVE.into(),
@@ -146,6 +150,10 @@ fn disc_worker() -> CheckIn {
             hold_reads: false,
             title_builds: None,
         }),
+        ffmpeg: Ffmpeg {
+            fork: Some(ForkLevel::DISC_AND_MENU_WORK),
+            ..check_in().ffmpeg
+        },
         ..check_in()
     }
 }
@@ -471,6 +479,7 @@ impl Import {
     ) -> OpticalImport {
         let report = PassReport {
             menu_clips: None,
+            menu_pages: None,
             reader: accepted
                 .last()
                 .map(|file| file.reader)
@@ -830,7 +839,18 @@ async fn a_disc_read_its_reader_failed_waits_for_its_next_attempt() {
             retry_at: waiting.attempts.retry_at,
         }
     );
-    assert_eq!(waiting.received_bytes, first.files[0].1.len() as u64);
+    // The first stream file, and the disc's other files, which its
+    // inspection brought.
+    let others: usize = import
+        .files
+        .iter()
+        .filter(|(path, _)| !path.starts_with("BDMV/STREAM/"))
+        .map(|(_, data)| data.len())
+        .sum();
+    assert_eq!(
+        waiting.received_bytes,
+        (first.files[0].1.len() + others) as u64
+    );
 
     import
         .ctx
@@ -1387,6 +1407,7 @@ async fn a_start_without_the_space_for_the_disc_is_refused() {
         path: format!("BDMV/STREAM/{clip:05}.m2ts"),
         length: (1 << 40) - 1,
         blake3: None,
+        unread: None,
     }));
     entries.sort_by(|a, b| a.path.cmp(&b.path));
     let manifest = serde_json::to_vec(&entries).expect("manifest");
@@ -1464,6 +1485,7 @@ async fn a_start_no_reader_is_ready_for_is_refused_with_what_it_lacks() {
                 },
                 registration: None,
                 title_read: false,
+                key_unused: false,
             })
             .to_vec();
         let import = Import::inspected_by(check_in).await;
@@ -1675,6 +1697,7 @@ async fn an_unvouched_read_is_offered_as_accepted_only_with_a_registration() {
                 missing,
                 registration: Some(registration),
                 title_read: false,
+                key_unused: false,
             });
         let import = Import::inspected_by(check_in).await;
         let answers = async |answered: Option<bool>| {

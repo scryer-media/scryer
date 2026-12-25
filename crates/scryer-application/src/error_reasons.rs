@@ -346,18 +346,22 @@ pub mod library {
         "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING";
     /// A linked title folder points at a library root, at a folder that holds
     /// one, or at a folder inside one, so it is not converted.
-    pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str = "LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY";
+    pub const LINKED_FOLDER_TARGET_IN_LIBRARY: &str =
+        crate::LinkedFolderReason::TargetInLibrary.code();
     /// A linked title folder points at a title's recorded folder, at a folder
     /// inside one, or at a folder that holds one, so it is not converted.
     pub const LINKED_FOLDER_TARGET_IN_TITLE_FOLDER: &str =
-        "LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER";
+        crate::LinkedFolderReason::TargetInTitleFolder.code();
     /// The folder a linked title folder points at cannot be read.
-    pub const LINKED_FOLDER_TARGET_UNAVAILABLE: &str = "LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE";
+    pub const LINKED_FOLDER_TARGET_UNAVAILABLE: &str =
+        crate::LinkedFolderReason::TargetUnavailable.code();
     /// The library's filesystem cannot hold the links a linked title folder
     /// is converted into.
-    pub const LINKED_FOLDER_LINKS_NOT_SUPPORTED: &str = "LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED";
+    pub const LINKED_FOLDER_LINKS_NOT_SUPPORTED: &str =
+        crate::LinkedFolderReason::LinksNotSupported.code();
     /// Converting a linked title folder failed and was undone.
-    pub const LINKED_FOLDER_CONVERSION_FAILED: &str = "LIBRARY_LINKED_FOLDER_CONVERSION_FAILED";
+    pub const LINKED_FOLDER_CONVERSION_FAILED: &str =
+        crate::LinkedFolderReason::ConversionFailed.code();
     /// Automatic title discovery depth limit reached.
     pub const AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED: &str =
         "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED";
@@ -859,8 +863,113 @@ pub mod catalog {
     /// Carries [`EPISODE_MONITOR_BATCH_UNKNOWN_IDS_FACT`].
     pub const EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES: &str =
         "CATALOG_EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES";
+    crate::reason_codes! {
+        /// Why SMG has no metadata yet for a series that only the anime
+        /// catalogues know.
+        pub enum AnimeSeriesReason {
+            /// SMG is fetching the series; its metadata comes later.
+            Pending => "CATALOG_ANIME_SERIES_PENDING",
+            /// AniDB lists the id but serves no record for it now. SMG asks
+            /// again by itself.
+            AniDbRecordUnavailable => "CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE",
+            /// AniDB has no anime with this id.
+            AniDbIdUnknown => "CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN",
+            /// MyAnimeList has no anime with this id.
+            MalIdUnknown => "CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN",
+            /// SMG does not add series from the anime catalogues for now.
+            CreateDisabled => "CATALOG_ANIME_SERIES_CREATE_DISABLED",
+        }
+    }
+
+    impl AnimeSeriesReason {
+        /// The reason behind an unresolved title resolution; `None` when the
+        /// answer says nothing about an anime-only series.
+        pub fn from_resolution(
+            reference: &crate::SeriesTitleRef,
+            reason: crate::TitleResolutionReason,
+        ) -> Option<Self> {
+            use crate::TitleResolutionReason as Resolution;
+            match reason {
+                Resolution::AnimePending => Some(Self::Pending),
+                Resolution::AniDbRecordUnavailable => Some(Self::AniDbRecordUnavailable),
+                Resolution::AniDbUnknown => Some(Self::AniDbIdUnknown),
+                Resolution::MalUnknown => Some(Self::MalIdUnknown),
+                Resolution::AnimeCreateDisabled => Some(Self::CreateDisabled),
+                // Shared with series of the other catalogues: only a series SMG
+                // would have started from this ref is one to wait for.
+                Resolution::TemporarilyUnavailable | Resolution::CreateLimit => {
+                    reference.is_anime_creatable().then_some(Self::Pending)
+                }
+                Resolution::Id
+                | Resolution::ExternalId
+                | Resolution::Created
+                | Resolution::NotFound
+                | Resolution::KindMismatch
+                | Resolution::CreateDisabled
+                | Resolution::TmdbNotFound
+                | Resolution::Unknown => None,
+            }
+        }
+
+        /// Whether the series can still arrive without anyone acting.
+        pub const fn is_waiting(self) -> bool {
+            match self {
+                Self::Pending | Self::AniDbRecordUnavailable | Self::CreateDisabled => true,
+                Self::AniDbIdUnknown | Self::MalIdUnknown => false,
+            }
+        }
+
+        /// The refusal that carries this reason.
+        pub fn refusal(self) -> crate::AppError {
+            self.refusal_with(self.sentence().to_string())
+        }
+
+        /// The refusal that carries this reason, with a sentence already
+        /// written for it.
+        pub(crate) fn refusal_with(self, message: String) -> crate::AppError {
+            match self.retry_after() {
+                Some(retry_after) => crate::AppError::TemporaryUnavailable {
+                    message,
+                    reason: Some(self.code()),
+                    retry_after: Some(retry_after),
+                    rate_limit_cooldown: crate::RateLimitCooldownAction::None,
+                },
+                None => crate::AppError::not_found_reason(self.code(), message),
+            }
+        }
+
+        /// How long to leave the series alone before asking SMG again; `None`
+        /// when asking again cannot help.
+        const fn retry_after(self) -> Option<std::time::Duration> {
+            match self {
+                Self::Pending => Some(std::time::Duration::from_mins(5)),
+                Self::AniDbRecordUnavailable | Self::CreateDisabled => {
+                    Some(std::time::Duration::from_hours(24))
+                }
+                Self::AniDbIdUnknown | Self::MalIdUnknown => None,
+            }
+        }
+
+        const fn sentence(self) -> &'static str {
+            match self {
+                Self::Pending => "the metadata service is still fetching this series",
+                Self::AniDbRecordUnavailable => "AniDB has no record to serve for this series now",
+                Self::AniDbIdUnknown => "AniDB has no anime with this id",
+                Self::MalIdUnknown => "MyAnimeList has no anime with this id",
+                Self::CreateDisabled => {
+                    "the metadata service does not add series from the anime catalogues for now"
+                }
+            }
+        }
+    }
+
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        AnimeSeriesReason::Pending.code(),
+        AnimeSeriesReason::AniDbRecordUnavailable.code(),
+        AnimeSeriesReason::AniDbIdUnknown.code(),
+        AnimeSeriesReason::MalIdUnknown.code(),
+        AnimeSeriesReason::CreateDisabled.code(),
         EPISODE_MONITOR_BATCH_TOO_LARGE,
         EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES,
         TAG_INVALID,
@@ -6224,6 +6333,8 @@ pub mod archive_workspace_health {
 }
 
 pub mod disc;
+#[cfg(test)]
+mod released_codes_tests;
 
 pub mod import {
     use super::disc::DiscImportReason;

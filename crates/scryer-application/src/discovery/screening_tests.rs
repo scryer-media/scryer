@@ -209,10 +209,10 @@ fn top_rated_drops_another_version_in_every_copy() {
         related_as(item, "relation", "alternative version");
     })
     .remove(0);
-    found.source_run_kind = "context_snapshot".to_string();
+    found.source_run_kind = DiscoveryItemRunKind::ContextSnapshot.into();
     let mut charted = found.clone();
     charted.id = "charted".to_string();
-    charted.source_run_kind = "public_feed".to_string();
+    charted.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     charted.relation_subtypes.clear();
     let other = films("other", 1, 10, |item| item.rating = Some(7.0)).remove(0);
     // A chart title nobody's library led to keeps its place.
@@ -221,7 +221,7 @@ fn top_rated_drops_another_version_in_every_copy() {
         related_as(item, "relation", "alternative version");
     })
     .remove(0);
-    public_only.source_run_kind = "public_feed".to_string();
+    public_only.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
 
     let ranked = ranked_top_rated_discovery_items(
         [found, charted, other, public_only].iter(),

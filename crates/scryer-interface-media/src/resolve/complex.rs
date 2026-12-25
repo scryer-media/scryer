@@ -375,3 +375,28 @@ pub(crate) async fn stored_permissions_visible(
         .await
         .map_err(to_gql_error)
 }
+
+impl EpisodePayload {
+    /// The episode's files as the caller may see them. The request's loader
+    /// reads them once for every field, and every episode, that asks.
+    pub(crate) async fn live_media_files(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<scryer_application::TitleMediaFile>> {
+        if let Some(loaders) = loaders_from_ctx(ctx) {
+            return Ok(loaders
+                .episode_media_files
+                .load_one((self.title_id.to_string(), self.id.to_string()))
+                .await?
+                .unwrap_or_default());
+        }
+        Box::pin(async move {
+            let app = app_from_ctx(ctx)?;
+            let actor = actor_from_ctx(ctx)?;
+            app.list_episode_media_files(&actor, self.title_id.as_ref(), self.id.as_ref())
+                .await
+                .map_err(to_gql_error)
+        })
+        .await
+    }
+}

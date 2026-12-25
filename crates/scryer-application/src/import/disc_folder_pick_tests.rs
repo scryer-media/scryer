@@ -1,5 +1,7 @@
 use super::*;
-use crate::media::disc_selection::{DiscEvidence, LookedUpTitle, episode_floor_seconds};
+use crate::media::disc_selection::{
+    DiscEvidence, LookedUpTitle, MenuPlayAlls, episode_floor_seconds,
+};
 use crate::post_download_gate::{DiscSelectionSource, disc_selection_source};
 use scryer_media_types::{
     DiscClip, DiscClipProgram, DiscClipStream, DiscEpisodeMapping, DiscIndex, DiscIndexEntry,
@@ -278,7 +280,12 @@ fn series_disc() -> DiscMetadata {
 #[test]
 fn a_series_disc_lists_its_episode_length_titles_with_each_item_after_its_playlist() {
     let disc = series_disc();
-    let listed = list_series_titles(&disc, episode_floor_seconds(&[]), None);
+    let listed = list_series_titles(
+        &disc,
+        episode_floor_seconds(&[]),
+        None,
+        &MenuPlayAlls::default(),
+    );
     assert_eq!(listed.hold_reason, None);
     assert_eq!(listed.automatic_title_id, None);
     assert_eq!(listed.title_count, 7);
@@ -349,7 +356,7 @@ fn the_series_floor_is_half_its_shortest_known_regular_episode() {
 fn a_series_disc_lists_what_its_series_runtime_allows() {
     let disc = series_disc();
     let listed = |floor: f64| -> Vec<String> {
-        list_series_titles(&disc, floor, None)
+        list_series_titles(&disc, floor, None, &MenuPlayAlls::default())
             .titles
             .into_iter()
             .map(|title| title.id)
@@ -371,7 +378,7 @@ fn a_series_disc_lists_what_its_series_runtime_allows() {
 fn a_series_title_asked_for_by_id_is_listed_whatever_its_length() {
     let disc = series_disc();
     let ids = ["00002", "00003", "00009", "00001.2"].map(String::from);
-    let listed = list_series_titles(&disc, f64::MAX, Some(&ids));
+    let listed = list_series_titles(&disc, f64::MAX, Some(&ids), &MenuPlayAlls::default());
     let ids: Vec<&str> = listed
         .titles
         .iter()
@@ -778,7 +785,12 @@ fn per_episode_disc() -> DiscMetadata {
 #[test]
 fn a_play_all_over_per_episode_playlists_is_marked_and_a_duplicate_is_not() {
     let disc = per_episode_disc();
-    let listed = list_series_titles(&disc, episode_floor_seconds(&[]), None);
+    let listed = list_series_titles(
+        &disc,
+        episode_floor_seconds(&[]),
+        None,
+        &MenuPlayAlls::default(),
+    );
     let play_alls: Vec<&str> = listed
         .titles
         .iter()
@@ -790,7 +802,12 @@ fn a_play_all_over_per_episode_playlists_is_marked_and_a_duplicate_is_not() {
     assert_eq!(play_alls, ["00800"]);
     // Asked for by id, the play-all is still marked.
     let ids = ["00800".to_string()];
-    let named = list_series_titles(&disc, episode_floor_seconds(&[]), Some(&ids));
+    let named = list_series_titles(
+        &disc,
+        episode_floor_seconds(&[]),
+        Some(&ids),
+        &MenuPlayAlls::default(),
+    );
     assert!(named.titles[0].play_all);
 }
 
@@ -831,12 +848,23 @@ fn playing(id: &str, parts: &[(&str, f64, f64)]) -> DiscTitle {
 /// The titles of `titles` a series list marks: play-alls, then those that
 /// may be.
 fn marked(titles: Vec<DiscTitle>) -> (Vec<String>, Vec<String>) {
+    marked_with(titles, &[])
+}
+
+/// The same with a menu that plays each of `together` as a play-all.
+fn marked_with(titles: Vec<DiscTitle>, together: &[&[&str]]) -> (Vec<String>, Vec<String>) {
+    let menu = MenuPlayAlls(
+        together
+            .iter()
+            .map(|titles| titles.iter().map(|id| (*id).to_owned()).collect())
+            .collect(),
+    );
     let disc = DiscMetadata {
         disc_type: "bluray".into(),
         titles,
         ..Default::default()
     };
-    let listed = list_series_titles(&disc, 300.0, None);
+    let listed = list_series_titles(&disc, 300.0, None, &menu);
     let ids = |marked: fn(&DiscFolderTitle) -> bool| {
         listed
             .titles
@@ -907,6 +935,38 @@ fn a_long_episode_also_listed_in_two_halves_is_only_a_possible_play_all() {
         ]),
         possible
     );
+}
+
+/// A menu that plays the two together and each alone settles it, for the
+/// title that plays just those and no other.
+#[test]
+fn a_menus_play_all_of_two_titles_is_sure() {
+    let (one, two, three) = (
+        ("00011", 0.0, 1400.0),
+        ("00012", 0.0, 1400.0),
+        ("00013", 0.0, 1400.0),
+    );
+    let titles = || {
+        vec![
+            playing("00801", &[one]),
+            playing("00802", &[two]),
+            playing("00803", &[three]),
+            playing("00804", &[one, two]),
+            playing("00805", &[two, three]),
+        ]
+    };
+    let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+    assert_eq!(
+        marked_with(titles(), &[&["00801", "00802"]]),
+        (ids(&["00804"]), ids(&["00805"]))
+    );
+    // In another order, or with a title the list does not offer.
+    for other in [&["00802", "00801"], &["00801", "00899"]] {
+        assert_eq!(
+            marked_with(titles(), &[other]),
+            (none(), ids(&["00804", "00805"]))
+        );
+    }
 }
 
 /// A title that holds others but plays much more, or plays them over each
@@ -997,7 +1057,7 @@ fn a_dvd_title_lists_the_tracks_its_title_set_names() {
     title.streams[audio[1]].codec = Some("dts".into());
     title.streams[audio[1]].metadata.id = Some("bd89".into());
     let disc = dvd(vec![title]);
-    let listed = list_series_titles(&disc, 600.0, None);
+    let listed = list_series_titles(&disc, 600.0, None, &MenuPlayAlls::default());
     let [title] = listed.titles.as_slice() else {
         panic!("one title");
     };

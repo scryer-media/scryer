@@ -612,6 +612,10 @@ impl AppUseCase {
         if !connections.live().contains_key(&worker_id) {
             return Err(unavailable_refusal(TrialUnavailable::NotConnected));
         }
+        // A machine paused where it stands takes no pass.
+        if self.transcode_worker_paused(&worker_id) {
+            return Err(unavailable_refusal(TrialUnavailable::BusyWithJob));
+        }
         let Some(check_in) = worker.check_in.as_ref() else {
             return Err(unavailable_refusal(TrialUnavailable::NotConnected));
         };
@@ -626,6 +630,9 @@ impl AppUseCase {
             ));
         };
         let mut pass = plan::resolve_on(&planned, encoder, check_in);
+        if let Some(video) = pass.video.as_mut() {
+            video.fields = video.fields.and_then(|fields| fields.for_comparison());
+        }
         pass.with_threads(worker.cpu_threads, check_in);
         let spec = compare_spec(
             pass_spec::pass_spec(&pass),

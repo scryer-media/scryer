@@ -25,6 +25,7 @@ const damaged: OpticalReadCause = {
   message: null,
   error: null,
   exitStatus: null,
+  ioFault: null,
   uploadFault: null,
   uploadStatus: null,
   uploadRefusal: null,

@@ -58,6 +58,8 @@ struct RecordingLink {
     /// The optical report of each worker with a drive, as connected ones
     /// give it.
     optical: StdMutex<Vec<crate::optical::inventory::OpticalWorker>>,
+    /// The connected workers whose ffmpeg does no disc and menu work.
+    outside_ffmpeg: StdMutex<HashSet<String>>,
     /// Every optical read run given to a worker.
     optical_started: StdMutex<Vec<(String, crate::transcoding::jobs::OpticalReadStart)>>,
     /// The navigation frame of the disc in the drive, by its generation.
@@ -104,6 +106,17 @@ impl TranscodeWorkerConnections for RecordingLink {
             .unwrap()
             .push((worker_id.to_string(), start.clone()));
         true
+    }
+
+    fn disc_and_menu_workers(&self) -> Vec<String> {
+        let outside = self.outside_ffmpeg.lock().unwrap();
+        self.live
+            .lock()
+            .unwrap()
+            .keys()
+            .filter(|worker| !outside.contains(*worker))
+            .cloned()
+            .collect()
     }
 
     fn optical_workers(&self) -> Vec<crate::optical::inventory::OpticalWorker> {
@@ -179,15 +192,15 @@ impl TranscodeWorkerConnections for RecordingLink {
         _job_id: &str,
         drive_id: &str,
         generation: u64,
-    ) -> Result<Vec<u8>, crate::optical::refusal::DriveRequestError> {
+    ) -> Result<Vec<u8>, crate::optical::refusal::FailedNavigation> {
         self.navigations.lock().unwrap().push(generation);
         if !self.navigating.lock().unwrap().insert(drive_id.to_owned()) {
-            return Err(crate::optical::refusal::DriveRequestError::DriveBusy);
+            return Err(crate::optical::refusal::DriveRequestError::DriveBusy.into());
         }
         tokio::task::yield_now().await;
         self.navigating.lock().unwrap().remove(drive_id);
         if let Some(error) = self.navigation_errors.lock().unwrap().pop_front() {
-            return Err(error);
+            return Err(error.into());
         }
         self.navigation
             .lock()
@@ -245,6 +258,35 @@ impl RecordingLink {
 
     fn disconnect(&self, worker_id: &str) {
         self.live.lock().unwrap().remove(worker_id);
+    }
+
+    /// The connected worker says it is paused on its machine.
+    fn pause(&self, worker_id: &str) {
+        self.report_status(
+            worker_id,
+            Some(crate::transcoding::workers::WorkerLiveStatus {
+                health_problems: vec![crate::transcoding::workers::check_in::WorkerHealth::Paused],
+                ..Default::default()
+            }),
+        );
+    }
+
+    /// It says nothing of a pause again.
+    fn unpause(&self, worker_id: &str) {
+        self.report_status(worker_id, None);
+    }
+
+    fn report_status(
+        &self,
+        worker_id: &str,
+        status: Option<crate::transcoding::workers::WorkerLiveStatus>,
+    ) {
+        self.live
+            .lock()
+            .unwrap()
+            .get_mut(worker_id)
+            .expect("a connected worker")
+            .status = status;
     }
 
     fn started_on(&self, job_id: &str) -> Vec<(String, u32)> {
@@ -744,6 +786,32 @@ fn listed_capabilities(check_in: &WorkerCheckIn, depths: &[u8]) -> WorkerCapabil
     }
 }
 
+/// What a worker that can treat a source's fields reports.
+fn field_capabilities(check_in: &WorkerCheckIn) -> WorkerCapabilities {
+    let mut capabilities = listed_capabilities(check_in, &[8, 10]);
+    let ffmpeg = &mut capabilities.ffmpeg;
+    ffmpeg.filters = [
+        "idet",
+        "metadata",
+        "bwdif",
+        "fieldmatch",
+        "yadif",
+        "decimate",
+        "settb",
+        "setpts",
+        "trim",
+    ]
+    .iter()
+    .map(|filter| filter.to_string())
+    .collect();
+    ffmpeg.muxers = vec!["null".into()];
+    ffmpeg.encoders = vec![crate::transcoding::workers::capabilities::WorkerCodec {
+        name: "rawvideo".into(),
+        ..Default::default()
+    }];
+    capabilities
+}
+
 fn ffmpeg_with(encoders: &[&str]) -> WorkerFfmpeg {
     WorkerFfmpeg {
         found: true,
@@ -789,7 +857,6 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
         phases: Vec::new(),
         ran: None,
         fields_found: None,
-        menu_text: None,
         outcome,
         // An end no build names reads as one a newer worker sent.
         code: refusal::PassEndCode::parse(code).unwrap_or(refusal::PassEndCode::Pass(
@@ -8193,6 +8260,24 @@ async fn paused_with_pieces(
     f: &mut Fixture,
     scratch: &std::path::Path,
 ) -> (TranscodeJob, String, String, Vec<PathBuf>) {
+    let file = f.media_file("file-a").await;
+    let (job, worker, segments) = running_with_pieces(f, scratch, &file, software_worker()).await;
+    let run_id = f.job(&job.id).await.job_run_id.unwrap();
+    f.app
+        .pause_job_run(&f.admin, &run_id)
+        .await
+        .expect("paused");
+    (job, worker, run_id, segments)
+}
+
+/// The job of [`paused_with_pieces`] of `file` before its pause, on a worker
+/// that checks in so.
+async fn running_with_pieces(
+    f: &mut Fixture,
+    scratch: &std::path::Path,
+    file: &str,
+    check_in: WorkerCheckIn,
+) -> (TranscodeJob, String, Vec<PathBuf>) {
     f.app.services.config.transcode_assembler = Arc::new(ResumingAssembler);
     f.app.services.config.transcode_scratch = Some(scratch.to_path_buf());
     f.app.services.config.transcode_scratch_floor = 0;
@@ -8221,9 +8306,12 @@ async fn paused_with_pieces(
         .await
         .expect("profile created")
         .id;
-    let worker = f.worker("Only", software_worker()).await;
-    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    let capabilities = field_capabilities(&check_in);
+    let worker = f.worker_reporting("Only", check_in, capabilities).await;
+    let job = f.queue(file, &profile).await;
     f.pass().await;
+    let running = f.job(&job.id).await;
+    assert_eq!(running.state, TranscodeJobState::Running, "{running:?}");
     let job_dir = scratch.join(&job.id);
     std::fs::create_dir_all(&job_dir).expect("job dir");
     let mut segments = Vec::new();
@@ -8251,12 +8339,7 @@ async fn paused_with_pieces(
         segments.push(path);
     }
     std::fs::write(job_dir.join("r1-side.part"), b"synthetic side stream").expect("side part");
-    let run_id = f.job(&job.id).await.job_run_id.unwrap();
-    f.app
-        .pause_job_run(&f.admin, &run_id)
-        .await
-        .expect("paused");
-    (job, worker, run_id, segments)
+    (job, worker, segments)
 }
 
 #[tokio::test]
@@ -8390,6 +8473,544 @@ async fn pieces_made_with_other_settings_are_dropped_and_the_run_starts_over() {
         .cloned()
         .expect("started");
     assert_eq!(started.1.pass.resume, None);
+}
+
+/// A run that was asked for film's rate and ended without saying what it did
+/// leaves pieces no other run can know the times of: the next one starts
+/// over, and one told what was found keeps its pieces.
+#[tokio::test]
+async fn pieces_of_a_run_that_did_not_say_if_film_got_its_rate_are_not_joined() {
+    use crate::transcoding::jobs::plan::{FieldTreatment, FoundFields};
+    use crate::transcoding::record::{FieldsOutcome, FilmRateOutcome};
+    for said in [false, true] {
+        let mut f = fixture();
+        let scratch = tempfile::tempdir().expect("scratch");
+        let file = f.media_file("flagged-film").await;
+        {
+            let mut files = f.files.store.lock().await;
+            let source = &mut files[0].analysis_details;
+            source.streams[0].codec = Some("mpeg2video".into());
+            source.streams[0].metadata.nominal_frame_rate_fps = Some(30_000.0 / 1_001.0);
+            source.streams[0].metadata.field_order = Some("progressive".into());
+            source.duration_seconds = Some(1331.5);
+        }
+        let mut check_in = software_worker();
+        check_in.ffmpeg.fork_level =
+            Some(scryer_transcode_command::ForkLevel::DISC_AND_MENU_WORK.0);
+        let (job, worker, _) = running_with_pieces(&mut f, scratch.path(), &file, check_in).await;
+        let asked = |pass: &crate::transcoding::jobs::TranscodePass| {
+            pass.video
+                .as_ref()
+                .and_then(|video| video.fields)
+                .is_some_and(|fields| fields.film_rate_open())
+        };
+        assert!(asked(&f.started()[0].pass), "film's rate is asked");
+        let answer = f
+            .app
+            .transcode_pass_ended(
+                &worker,
+                &job.id,
+                1,
+                TranscodePassEnd {
+                    fields_found: said.then_some(FoundFields {
+                        class: FieldsOutcome::SoftTelecine,
+                        treatment: FieldTreatment::FilmRate { first_frame_us: 0 },
+                        film_rate: Some(FilmRateOutcome::Applied),
+                    }),
+                    ..pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED")
+                },
+            )
+            .await
+            .expect("answered");
+        let TranscodeRunAnswer::Start { run, pass, .. } = answer else {
+            panic!("expected another run, got {answer:?}");
+        };
+        assert_eq!(run, 2);
+
+        let running = f.job(&job.id).await;
+        let resume = running.ledger.resume.as_ref().expect("the run's start");
+        if said {
+            assert_eq!(resume.started_over, None);
+            assert!(pass.resume.is_some());
+            assert!(!asked(&pass));
+        } else {
+            assert_eq!(
+                resume.started_over.as_ref().map(|over| over.reason.code()),
+                Some(refusal::JobReason::ResumeSettingsChanged.code())
+            );
+            assert_eq!(pass.resume, None);
+            assert!(asked(&pass));
+        }
+    }
+}
+
+/// A pause stops a pass whose answer about film's rate is still to come. The
+/// worker's report of the stopped pass arrives while the job is paused, and
+/// what it found is kept as of a pass that failed: the next run goes on from
+/// the pieces. A report of another run changes nothing.
+#[tokio::test]
+async fn what_a_paused_pass_found_late_keeps_its_pieces() {
+    use crate::transcoding::jobs::plan::{FieldTreatment, FoundFields};
+    use crate::transcoding::record::{FieldsOutcome, FilmRateOutcome};
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Late {
+        /// The link says what the stopped pass found, its lease being over.
+        Finding,
+        /// The whole report of the pass still reaches the queue.
+        Report,
+        /// A finding of a run the job never had.
+        OtherRun,
+    }
+    for late in [Late::Finding, Late::Report, Late::OtherRun] {
+        let mut f = fixture();
+        let scratch = tempfile::tempdir().expect("scratch");
+        let file = f.media_file("flagged-film").await;
+        {
+            let mut files = f.files.store.lock().await;
+            let source = &mut files[0].analysis_details;
+            source.streams[0].codec = Some("mpeg2video".into());
+            source.streams[0].metadata.nominal_frame_rate_fps = Some(30_000.0 / 1_001.0);
+            source.streams[0].metadata.field_order = Some("progressive".into());
+            source.duration_seconds = Some(1331.5);
+        }
+        let mut check_in = software_worker();
+        check_in.ffmpeg.fork_level =
+            Some(scryer_transcode_command::ForkLevel::DISC_AND_MENU_WORK.0);
+        let (job, worker, segments) =
+            running_with_pieces(&mut f, scratch.path(), &file, check_in).await;
+        let run_id = f.job(&job.id).await.job_run_id.expect("a run");
+        f.app
+            .pause_job_run(&f.admin, &run_id)
+            .await
+            .expect("paused");
+
+        let found = FoundFields {
+            class: FieldsOutcome::SoftTelecine,
+            treatment: FieldTreatment::FilmRate { first_frame_us: 0 },
+            film_rate: Some(FilmRateOutcome::Applied),
+        };
+        match late {
+            Late::Finding => f
+                .app
+                .transcode_stopped_pass_ended(&worker, &job.id, 1, Some(found))
+                .await
+                .expect("kept"),
+            Late::OtherRun => f
+                .app
+                .transcode_stopped_pass_ended(&worker, &job.id, 7, Some(found))
+                .await
+                .expect("ignored"),
+            Late::Report => {
+                let answer = f
+                    .app
+                    .transcode_pass_ended(
+                        &worker,
+                        &job.id,
+                        1,
+                        TranscodePassEnd {
+                            fields_found: Some(found),
+                            ..pass_end(TranscodePassOutcome::Cancelled, "PASS_CANCELLED")
+                        },
+                    )
+                    .await
+                    .expect("answered");
+                assert!(
+                    matches!(answer, TranscodeRunAnswer::Drop { .. }),
+                    "{answer:?}"
+                );
+            }
+        }
+        let paused = f.job(&job.id).await;
+        assert_eq!(paused.state, TranscodeJobState::Paused, "{late:?}");
+        assert_eq!(paused.run, 1, "{late:?}");
+
+        f.app
+            .resume_job_run(&f.admin, &run_id)
+            .await
+            .expect("resumed");
+        if late == Late::OtherRun {
+            // Run 1's own report never comes: its time passes.
+            f.app
+                .transcode_queue()
+                .set_schedule_now(Utc::now() + chrono::Duration::hours(1));
+        }
+        f.pass().await;
+        let running = f.job(&job.id).await;
+        assert_eq!(running.run, 2, "{late:?}");
+        let resume = running.ledger.resume.as_ref().expect("the run's start");
+        let pass = f.started().pop().expect("started again").pass;
+        let asked = pass
+            .video
+            .as_ref()
+            .and_then(|video| video.fields)
+            .is_some_and(|fields| fields.film_rate_open());
+        if late == Late::OtherRun {
+            assert_eq!(
+                resume.started_over.as_ref().map(|over| over.reason.code()),
+                Some(refusal::JobReason::ResumeSettingsChanged.code())
+            );
+            assert!(asked, "{late:?}");
+        } else {
+            assert_eq!(resume.started_over, None, "{late:?}");
+            assert!(pass.resume.is_some(), "{late:?}");
+            assert!(!asked, "{late:?}");
+            assert!(segments.iter().all(|path| path.exists()), "{late:?}");
+        }
+    }
+}
+
+/// A job resumed before the worker of its stopped run reported waits for that
+/// report, and only for that one: another run's or another worker's changes
+/// nothing. With what it found the next run goes on from the pieces; told
+/// there is nothing, once its time passed or its worker left, it starts over.
+#[tokio::test]
+async fn a_job_resumed_before_its_stopped_run_reported_waits_for_that_report() {
+    use crate::transcoding::jobs::plan::{FieldTreatment, FoundFields};
+    use crate::transcoding::record::{FieldsOutcome, FilmRateOutcome};
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Then {
+        Found,
+        FoundNothing,
+        TimePassed,
+        WorkerLeft,
+    }
+    for then in [
+        Then::Found,
+        Then::FoundNothing,
+        Then::TimePassed,
+        Then::WorkerLeft,
+    ] {
+        let mut f = fixture();
+        let scratch = tempfile::tempdir().expect("scratch");
+        let file = f.media_file("flagged-film").await;
+        {
+            let mut files = f.files.store.lock().await;
+            let source = &mut files[0].analysis_details;
+            source.streams[0].codec = Some("mpeg2video".into());
+            source.streams[0].metadata.nominal_frame_rate_fps = Some(30_000.0 / 1_001.0);
+            source.streams[0].metadata.field_order = Some("progressive".into());
+            source.duration_seconds = Some(1331.5);
+        }
+        let mut check_in = software_worker();
+        check_in.ffmpeg.fork_level =
+            Some(scryer_transcode_command::ForkLevel::DISC_AND_MENU_WORK.0);
+        let (job, worker, segments) =
+            running_with_pieces(&mut f, scratch.path(), &file, check_in.clone()).await;
+        let run_id = f.job(&job.id).await.job_run_id.expect("a run");
+        f.app
+            .pause_job_run(&f.admin, &run_id)
+            .await
+            .expect("paused");
+        f.app
+            .resume_job_run(&f.admin, &run_id)
+            .await
+            .expect("resumed");
+        let waits = async || {
+            f.pass().await;
+            let waiting = f.job(&job.id).await;
+            assert_eq!(waiting.state, TranscodeJobState::Queued, "{then:?}");
+            assert_eq!(waiting.run, 1, "{then:?}");
+        };
+        waits().await;
+
+        let found = FoundFields {
+            class: FieldsOutcome::SoftTelecine,
+            treatment: FieldTreatment::FilmRate { first_frame_us: 0 },
+            film_rate: Some(FilmRateOutcome::Applied),
+        };
+        for (other_worker, other_run) in [(worker.as_str(), 7), ("synthetic-other-worker", 1)] {
+            f.app
+                .transcode_stopped_pass_ended(other_worker, &job.id, other_run, None)
+                .await
+                .expect("ignored");
+            waits().await;
+        }
+        let mut runs_on = worker.clone();
+        match then {
+            Then::Found | Then::FoundNothing => f
+                .app
+                .transcode_stopped_pass_ended(
+                    &worker,
+                    &job.id,
+                    1,
+                    (then == Then::Found).then_some(found),
+                )
+                .await
+                .expect("taken"),
+            Then::TimePassed => f
+                .app
+                .transcode_queue()
+                .set_schedule_now(Utc::now() + chrono::Duration::hours(1)),
+            Then::WorkerLeft => {
+                f.link.disconnect(&worker);
+                let capabilities = field_capabilities(&check_in);
+                runs_on = f
+                    .worker_reporting("Second", check_in.clone(), capabilities)
+                    .await;
+            }
+        }
+        f.pass().await;
+        let running = f.job(&job.id).await;
+        assert_eq!(running.state, TranscodeJobState::Running, "{then:?}");
+        assert_eq!(running.run, 2, "{then:?}");
+        assert_eq!(running.worker_id, Some(runs_on), "{then:?}");
+        let resume = running.ledger.resume.as_ref().expect("the run's start");
+        if then == Then::Found {
+            assert_eq!(resume.started_over, None);
+            assert!(segments.iter().all(|path| path.exists()));
+        } else {
+            assert!(resume.started_over.is_some(), "{then:?}");
+        }
+        // A report after the next run started changes nothing of it.
+        f.app
+            .transcode_stopped_pass_ended(&worker, &job.id, 1, Some(found))
+            .await
+            .expect("ignored");
+        let after = f.job(&job.id).await;
+        assert_eq!((after.state, after.run), (TranscodeJobState::Running, 2));
+    }
+}
+
+/// A worker says it is paused in its next status, which may come after its
+/// refusal: until then it is given nothing, and the job waits for it. The
+/// status that says it takes work again gives the job out.
+#[tokio::test]
+async fn a_refusal_before_the_paused_status_makes_the_job_wait() {
+    use crate::transcoding::jobs::TranscodeWorkerRefusal;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    assert_eq!(f.link.started_on(&job.id), [(worker.clone(), 1)]);
+    f.app
+        .transcode_job_refused_by_worker(&worker, &job.id, TranscodeWorkerRefusal::Unavailable)
+        .await
+        .expect("handled");
+    let waits = async || {
+        f.pass().await;
+        let waiting = f.job(&job.id).await;
+        assert_eq!(waiting.state, TranscodeJobState::Queued);
+        assert!(waiting.reason.is_none(), "{:?}", waiting.reason);
+        assert_eq!(f.link.started_on(&job.id).len(), 1);
+    };
+    assert!(f.app.transcode_worker_paused(&worker));
+    waits().await;
+
+    // The status that says so.
+    f.link.pause(&worker);
+    f.app.transcode_worker_status_taken(&worker, true).await;
+    waits().await;
+
+    f.link.unpause(&worker);
+    f.app.transcode_worker_status_taken(&worker, true).await;
+    assert!(!f.app.transcode_worker_paused(&worker));
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+    assert_eq!(f.link.started_on(&job.id).len(), 2);
+}
+
+/// A worker that keeps refusing a job as unavailable and never says it is
+/// paused fails it after a few times, not without end.
+#[tokio::test]
+async fn a_worker_that_refuses_without_end_and_is_not_paused_fails_the_job() {
+    use crate::transcoding::jobs::TranscodeWorkerRefusal;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    for refusal in 1..=6 {
+        f.pass().await;
+        assert_eq!(f.link.started_on(&job.id).len(), refusal);
+        f.app
+            .transcode_job_refused_by_worker(&worker, &job.id, TranscodeWorkerRefusal::Unavailable)
+            .await
+            .expect("handled");
+        f.app.transcode_worker_status_taken(&worker, true).await;
+    }
+    let ended = f.job(&job.id).await;
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_eq!(
+        ended.reason.as_ref().map(|reason| reason.code()),
+        Some(refusal::JobReason::WorkerRefused.code())
+    );
+}
+
+/// A worker that is paused, or lets its work end before it stops, says the
+/// same: the job it holds goes on there to its next run, and one it does not
+/// hold waits, or goes to a worker that takes work. Neither fails.
+#[tokio::test]
+async fn an_ending_worker_keeps_what_it_holds_and_other_jobs_go_elsewhere() {
+    use crate::transcoding::jobs::TranscodeWorkerRefusal;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Ending", software_worker()).await;
+    let held = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    assert_eq!(f.link.started_on(&held.id), [(worker.clone(), 1)]);
+    f.link.pause(&worker);
+    let other = f.queue(&f.media_file("file-b").await, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&held.id).await.state, TranscodeJobState::Running);
+    assert_eq!(f.job(&other.id).await.state, TranscodeJobState::Queued);
+
+    // The held job's next run goes to the same worker.
+    let answer = f
+        .app
+        .transcode_pass_ended(
+            &worker,
+            &held.id,
+            1,
+            pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED"),
+        )
+        .await
+        .expect("answered");
+    assert!(
+        matches!(answer, TranscodeRunAnswer::Start { run: 2, .. }),
+        "{answer:?}"
+    );
+    let going_on = f.job(&held.id).await;
+    assert_eq!(going_on.state, TranscodeJobState::Running);
+    assert_eq!(going_on.worker_id.as_deref(), Some(worker.as_str()));
+
+    // A second worker takes the job that waited, though it refuses it as one
+    // that begins to end; a third then takes it.
+    let second = f.worker("Second", software_worker()).await;
+    f.pass().await;
+    assert_eq!(f.link.started_on(&other.id), [(second.clone(), 1)]);
+    f.app
+        .transcode_job_refused_by_worker(&second, &other.id, TranscodeWorkerRefusal::Unavailable)
+        .await
+        .expect("handled");
+    f.pass().await;
+    assert_eq!(f.job(&other.id).await.state, TranscodeJobState::Queued);
+    let third = f.worker("Third", software_worker()).await;
+    f.pass().await;
+    let moved = f.job(&other.id).await;
+    assert_eq!(moved.state, TranscodeJobState::Running);
+    assert_eq!(moved.worker_id, Some(third));
+    assert_eq!(f.job(&held.id).await.state, TranscodeJobState::Running);
+}
+
+/// A worker that takes nothing new runs no trial and no comparison, whether
+/// its status says so or only its refusal did.
+#[tokio::test]
+async fn a_paused_worker_runs_no_trial_and_no_comparison() {
+    use crate::transcode_profiles::arguments_test;
+    use crate::transcoding::jobs::TranscodeWorkerRefusal;
+    let f = fixture();
+    let worker = f.worker("Only", software_worker()).await;
+    let profile_id = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let file = f.media_file("file-a").await;
+    let profile = f
+        .app
+        .list_transcode_profiles(&f.admin)
+        .await
+        .expect("profiles")
+        .into_iter()
+        .find(|profile| profile.id == profile_id)
+        .expect("profile");
+    let compare = async || {
+        f.app
+            .start_transcode_comparison(
+                &f.admin,
+                crate::transcoding::compare::ComparisonRequest {
+                    media_file_id: file.clone(),
+                    profile: TranscodeProfileDraft {
+                        name: String::new(),
+                        kind: profile.kind,
+                        level: profile.level,
+                        video: profile.video.clone(),
+                        audio: profile.audio.clone(),
+                        expert: None,
+                    },
+                    start_seconds: 0.0,
+                    machine: arguments_test::TestMachine::RemoteWorker(worker.clone()),
+                },
+            )
+            .await
+            .map(|_| ())
+    };
+    let busy = arguments_test::refusal::ArgumentsTestReason::MachineBusy.code();
+    let refused = async || {
+        assert_eq!(f.trial(&worker).await, Err(TrialUnavailable::BusyWithJob));
+        let error = compare().await.expect_err("no comparison");
+        assert_eq!(error.validation_reason(), Some(busy));
+    };
+    f.link.pause(&worker);
+    refused().await;
+    f.link.unpause(&worker);
+    assert_eq!(f.trial(&worker).await, Ok(trial_passed()));
+
+    f.app
+        .transcode_job_refused_by_worker(
+            &worker,
+            "synthetic-job",
+            TranscodeWorkerRefusal::Unavailable,
+        )
+        .await
+        .expect("handled");
+    refused().await;
+    f.app.transcode_worker_status_taken(&worker, true).await;
+    assert_eq!(f.trial(&worker).await, Ok(trial_passed()));
+}
+
+/// A status rings the dispatcher only when a worker that took nothing takes
+/// work again.
+#[tokio::test]
+async fn a_worker_that_takes_work_again_wakes_the_dispatcher() {
+    let f = fixture();
+    let worker = f.worker("Only", software_worker()).await;
+    let queue = f.app.transcode_queue();
+    while queue.take_ring().await {}
+    f.app.transcode_worker_status_taken(&worker, false).await;
+    assert!(!queue.take_ring().await, "nothing waited for it");
+    f.link.pause(&worker);
+    f.app.transcode_worker_status_taken(&worker, false).await;
+    f.app.transcode_worker_status_taken(&worker, true).await;
+    assert!(!queue.take_ring().await, "it is paused still");
+    f.link.unpause(&worker);
+    f.app.transcode_worker_status_taken(&worker, true).await;
+    assert!(queue.take_ring().await, "it takes work again");
+}
+
+/// A worker paused on its machine is given no job, and one that refuses a
+/// job as it is paused does not fail it: the job waits until the worker is
+/// resumed.
+#[tokio::test]
+async fn a_paused_worker_is_given_no_job_and_its_refusal_fails_none() {
+    use crate::transcoding::jobs::TranscodeWorkerRefusal;
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    f.link.pause(&worker);
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+    assert!(f.started().is_empty());
+
+    f.link.unpause(&worker);
+    f.app.transcode_worker_status_taken(&worker, true).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+    assert_eq!(f.link.started_on(&job.id), [(worker.clone(), 1)]);
+
+    // It was paused just as the job was given.
+    f.link.pause(&worker);
+    f.app
+        .transcode_job_refused_by_worker(&worker, &job.id, TranscodeWorkerRefusal::Unavailable)
+        .await
+        .expect("handled");
+    f.pass().await;
+    let waiting = f.job(&job.id).await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert!(waiting.reason.is_none(), "{:?}", waiting.reason);
+    assert_eq!(f.link.started_on(&job.id).len(), 1);
+
+    f.link.unpause(&worker);
+    f.app.transcode_worker_status_taken(&worker, true).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
 }
 
 // Trials of Expert arguments on a worker.
@@ -8626,6 +9247,7 @@ async fn queue_disc_read_as(
             off: false,
             optical: Some(Optical {
                 menu_clips: false,
+                menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -8757,6 +9379,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
         missing: ReaderMissing::Registration,
         registration: None,
         title_read: false,
+        key_unused: false,
     }];
     let accept = |f: &Fixture, worker: String, run: u32| {
         let app = f.app.clone();
@@ -8795,6 +9418,7 @@ async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
                 pass_end(TranscodePassOutcome::Failed, code),
                 Some(reason),
                 &scryer_domain::OpticalReadReport {
+                    evidence: None,
                     reader: None,
                     tried: vec![scryer_domain::OpticalReaderTried {
                         reader,
@@ -9061,11 +9685,18 @@ async fn an_imports_progress_follows_its_titles_copies() {
     ]);
     let stages = || async {
         d.f.app
-            .optical_import_titles(&d.f.admin, "optical-progress", true)
+            .optical_import_titles(
+                &d.f.admin,
+                "optical-progress",
+                crate::optical::OpticalImportTitleParts {
+                    progress: true,
+                    ..Default::default()
+                },
+            )
             .await
             .expect("read")
             .into_iter()
-            .map(|(_, progress)| progress.expect("asked for"))
+            .map(|title| title.progress.expect("asked for"))
             .collect::<Vec<_>>()
     };
     let mut changed =
@@ -9130,10 +9761,10 @@ async fn an_imports_progress_follows_its_titles_copies() {
     );
     let plain =
         d.f.app
-            .optical_import_titles(&d.f.admin, "optical-progress", false)
+            .optical_import_titles(&d.f.admin, "optical-progress", Default::default())
             .await
             .expect("read");
-    assert!(plain.iter().all(|(_, progress)| progress.is_none()));
+    assert!(plain.iter().all(|title| title.progress.is_none()));
 }
 
 /// Each play item is copied by a run that counts from the item's start; the
@@ -9262,6 +9893,7 @@ async fn a_last_drive_read_error_or_hash_mismatch_leaves_the_read_to_the_operato
                 end,
                 Some(reason),
                 &scryer_domain::OpticalReadReport {
+                    evidence: None,
                     reader: None,
                     tried: vec![scryer_domain::OpticalReaderTried {
                         reader: scryer_domain::OpticalReaderKind::MakeMkv,
@@ -9366,6 +9998,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
             off: false,
             optical: Some(Optical {
                 menu_clips: false,
+                menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,
@@ -9378,6 +10011,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
                         missing: ReaderMissing::None,
                         registration: None,
                         title_read: false,
+                        key_unused: false,
                     },
                     Reader {
                         kind: ReaderKind::MakeMkv,
@@ -9386,6 +10020,7 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
                         missing: ReaderMissing::Registration,
                         registration: None,
                         title_read: false,
+                        key_unused: false,
                     },
                 ],
                 drives: vec![],
@@ -10045,27 +10680,7 @@ async fn a_jobs_later_pass_repeats_the_field_treatment_its_first_pass_found() {
         source.duration_seconds = Some(1331.5);
     }
     let check_in = software_worker();
-    let mut capabilities = listed_capabilities(&check_in, &[8, 10]);
-    let ffmpeg = &mut capabilities.ffmpeg;
-    ffmpeg.filters = [
-        "idet",
-        "metadata",
-        "bwdif",
-        "fieldmatch",
-        "yadif",
-        "decimate",
-        "settb",
-        "setpts",
-        "trim",
-    ]
-    .iter()
-    .map(|filter| filter.to_string())
-    .collect();
-    ffmpeg.muxers = vec!["null".into()];
-    ffmpeg.encoders = vec![crate::transcoding::workers::capabilities::WorkerCodec {
-        name: "rawvideo".into(),
-        ..Default::default()
-    }];
+    let capabilities = field_capabilities(&check_in);
     let worker = f.worker_reporting("Only", check_in, capabilities).await;
     let job = f.queue(&file, &profile).await;
     f.pass().await;
@@ -10089,11 +10704,12 @@ async fn a_jobs_later_pass_repeats_the_field_treatment_its_first_pass_found() {
         fields_of(&first[0]),
         Some((
             PlannedFields {
-                duration_us: 1_331_500_000,
-                found: None,
+                film_rate: true,
+                ..PlannedFields::sampled(1_331_500_000)
             },
             Fields::Measure {
-                duration_us: 1_331_500_000
+                duration_us: 1_331_500_000,
+                film_rate: true,
             }
         ))
     );
@@ -10103,6 +10719,7 @@ async fn a_jobs_later_pass_repeats_the_field_treatment_its_first_pass_found() {
         treatment: FieldTreatment::InverseTelecine {
             first_frame_us: 66_733,
         },
+        film_rate: None,
     };
     let answer = f
         .app
@@ -10128,8 +10745,9 @@ async fn a_jobs_later_pass_repeats_the_field_treatment_its_first_pass_found() {
         mapped: None,
     };
     let carried = PlannedFields {
-        duration_us: 1_331_500_000,
+        film_rate: true,
         found: Some(found),
+        ..PlannedFields::sampled(1_331_500_000)
     };
     assert_eq!(
         fields_of(&next),
@@ -10156,6 +10774,7 @@ async fn a_jobs_later_pass_repeats_the_field_treatment_its_first_pass_found() {
                 fields_found: Some(FoundFields {
                     class: FieldsOutcome::Interlaced,
                     treatment: FieldTreatment::Deinterlace,
+                    film_rate: None,
                 }),
                 ..pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED")
             },
@@ -10621,6 +11240,7 @@ async fn end_read_with_disc_gone(
             pass_end(TranscodePassOutcome::Failed, code),
             Some(reason),
             &scryer_domain::OpticalReadReport {
+                evidence: None,
                 reader: None,
                 tried: vec![scryer_domain::OpticalReaderTried {
                     reader: scryer_domain::OpticalReaderKind::FreeMkv,
@@ -11050,6 +11670,10 @@ async fn an_eject_stopped_before_the_drive_was_free_is_kept_as_failed() {
 async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress() {
     use scryer_domain::{OpticalReadPhase, OpticalReaderPhase, OpticalReaderProgress};
     let said = |read, phase| OpticalReaderProgress::new(read, 8192, Some(phase));
+    // The read has one reader, so it is the one that runs.
+    let shown = |said: OpticalReaderProgress| {
+        Some(said.by(Some(scryer_domain::OpticalReaderKind::MakeMkv)))
+    };
     let mut f = fixture();
     let imports = Arc::new(TrackingImportRepo::default());
     f.app = f
@@ -11077,7 +11701,7 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
     assert_eq!(last.received_bytes, 0);
     assert_eq!(
         last.reader_progress,
-        Some(said(4096, OpticalReaderPhase::Reading))
+        shown(said(4096, OpticalReaderPhase::Reading))
     );
 
     // More progress within the minute is kept, not written.
@@ -11117,7 +11741,7 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
     assert_eq!(changes.len(), before + 2);
     assert_eq!(
         changes.last().expect("a change").reader_progress,
-        Some(finished)
+        shown(finished)
     );
 
     // The read ends: the reader's progress is cleared with its phase.
@@ -11147,6 +11771,7 @@ async fn a_read_with_reader_progress_and_no_received_bytes_reports_that_progress
             pass_end(TranscodePassOutcome::Failed, "PASS_DISC_REMOVED"),
             Some(crate::optical::refusal::PassReason::DiscRemoved),
             &scryer_domain::OpticalReadReport {
+                evidence: None,
                 reader: None,
                 tried: vec![],
                 unreadable: Vec::new(),
@@ -11229,10 +11854,70 @@ async fn a_file_being_sent_counts_as_received_before_it_is_whole() {
             .await
             .expect("recorded")
     );
+    assert_eq!(received().await, (before + 3, 6144), "the first file");
     // Told late, after the file was accepted.
     arriving(1, 0, 4096).await;
     reader(4096, OpticalReaderPhase::Reading).await;
-    assert_eq!(received().await, (before + 3, 6144));
+    assert_eq!(received().await, (before + 4, 6144));
+}
+
+/// A read that may use either reader names the one that runs from the moment
+/// its worker is given it, when only one of them can: the only one the worker
+/// reports ready. When both can, neither is named.
+#[tokio::test]
+async fn a_running_read_names_the_only_reader_that_can_run() {
+    use scryer_domain::{OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress};
+    use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing};
+    let reports = |free_ready| {
+        [
+            (ReaderKind::FreeMkv, free_ready),
+            (ReaderKind::MakeMkv, true),
+        ]
+        .map(|(kind, ready)| Reader {
+            kind,
+            version: None,
+            ready,
+            missing: if ready {
+                ReaderMissing::None
+            } else {
+                ReaderMissing::Executable
+            },
+            registration: None,
+            title_read: false,
+            key_unused: false,
+        })
+        .to_vec()
+    };
+    for (free_ready, named) in [(false, Some(OpticalReaderKind::MakeMkv)), (true, None)] {
+        let mut f = fixture();
+        let imports = Arc::new(TrackingImportRepo::default());
+        f.app = f
+            .app
+            .with_test_overrides(|services| services.with_imports(imports.clone()));
+        let both = vec![OpticalReaderKind::FreeMkv, OpticalReaderKind::MakeMkv];
+        let worker = queue_disc_read_with(&f, both, reports(free_ready)).await;
+        f.pass().await;
+        let started = OpticalReaderProgress::new(0, 8192, Some(OpticalReaderPhase::Preparing));
+        let given = imports
+            .optical_reads
+            .lock()
+            .await
+            .last()
+            .expect("the read's start")
+            .reader_progress
+            .map(|given| (given.phase, given.reader));
+        assert_eq!(
+            given,
+            named.map(|_| (OpticalReaderPhase::Preparing, named)),
+            "as it was given"
+        );
+        f.app
+            .optical_reader_progress(&worker, "read-job", 1, started)
+            .await;
+        let changes = imports.optical_reads.lock().await;
+        let last = changes.last().expect("a change");
+        assert_eq!(last.reader_progress, Some(started.by(named)));
+    }
 }
 
 /// A confirmed import whose read runs as `read-job` with eject after read
@@ -11261,6 +11946,22 @@ async fn running_read_leaving(
     reader: scryer_domain::OpticalReaderKind,
     place: scryer_domain::OpticalDiscPlace,
 ) -> RunningRead {
+    let (disc, _) = crate::optical::titles::tests::disc();
+    let titles = ["00001", "00002"];
+    running_read_of(reader, place, &disc, &titles, "BDMV/STREAM/00001.m2ts", 0).await
+}
+
+/// [`running_read_leaving`] of the file `path` of the disc `files`, its
+/// titles `titles` chosen and `inspected` bytes of it not sent.
+#[cfg(feature = "runtime-media-analysis")]
+async fn running_read_of(
+    reader: scryer_domain::OpticalReaderKind,
+    place: scryer_domain::OpticalDiscPlace,
+    files: &[(&str, Vec<u8>)],
+    titles: &[&str],
+    path: &str,
+    inspected: u64,
+) -> RunningRead {
     use scryer_domain::OpticalReadPhase;
     let mut f = fixture();
     let scratch = tempfile::tempdir().expect("scratch");
@@ -11270,13 +11971,14 @@ async fn running_read_leaving(
         .app
         .with_test_overrides(|services| services.with_imports(imports.clone()));
     set_eject_after_read(&mut f, true).await;
-    seed_read_disc(
+    seed_read_disc_of(
         &f,
         &imports,
         scratch.path(),
         RUNNING_READ,
         reader,
-        &["00001", "00002"],
+        titles,
+        files,
     )
     .await;
     {
@@ -11287,11 +11989,10 @@ async fn running_read_leaving(
         row.reader_kind = None;
         row.disc_place.place = place;
     }
-    let path = "BDMV/STREAM/00001.m2ts";
-    let (files, _) = crate::optical::titles::tests::disc();
-    let (_, clip) = files
-        .into_iter()
+    let clip = files
+        .iter()
         .find(|(name, _)| *name == path)
+        .map(|(_, clip)| clip.clone())
         .expect("the clip");
     let file = crate::transcoding::jobs::OpticalReadFile {
         path: path.into(),
@@ -11306,6 +12007,7 @@ async fn running_read_leaving(
             vec![file],
         );
         read.place = place;
+        read.inspected_bytes = inspected;
         read
     })
     .await;
@@ -11393,6 +12095,214 @@ impl RunningRead {
 
     fn ejected(&self) -> usize {
         self.f.link.ejects.lock().unwrap().len()
+    }
+}
+
+/// What a whole disc's read received ends at the disc's total: the files
+/// that came with the inspection count once the read brought anything.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_whole_read_ends_with_every_byte_of_the_disc_received() {
+    use scryer_domain::{OpticalDiscPlace, OpticalReadReport, OpticalReaderKind};
+    let (disc, _) = crate::optical::titles::tests::disc();
+    let clip = "BDMV/STREAM/00001.m2ts";
+    let total: usize = disc.iter().map(|(_, bytes)| bytes.len()).sum();
+    let sent: usize = disc
+        .iter()
+        .filter(|(path, _)| *path == clip)
+        .map(|(_, bytes)| bytes.len())
+        .sum();
+    assert!(sent < total);
+    let reader = OpticalReaderKind::FreeMkv;
+    let read = running_read_of(
+        reader,
+        OpticalDiscPlace::Scryer,
+        &disc,
+        &["00001"],
+        clip,
+        (total - sent) as u64,
+    )
+    .await;
+    let received = || async {
+        let changes = read.imports.optical_reads.lock().await;
+        changes.last().map(|change| change.received_bytes)
+    };
+    assert_eq!(received().await, Some(0), "nothing came yet");
+    read.accept_file().await;
+    assert_eq!(received().await, Some(total as u64));
+    read.end(
+        TranscodePassOutcome::Done,
+        "PASS_DONE",
+        None,
+        OpticalReadReport {
+            reader: Some(reader),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(received().await, Some(total as u64));
+}
+
+/// However a read ends whose worker looked at every title, each title is
+/// judged by what was found of it: the used one whose check settled nothing
+/// is held as unvouched, and one of the disc not used holds nothing.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_title_is_judged_by_its_evidence_however_the_read_ended() {
+    use crate::media::disc_pieces::tests::{episode_cells, filler, title_of};
+    use crate::optical::dvd_fixture::dvd_files;
+    use crate::optical::refusal::{OpticalReason, PassReason};
+    use scryer_domain::{
+        DiscImportTitleState, OpticalDiscPlace, OpticalFileDoubt, OpticalReadEvidence,
+        OpticalReadPhase, OpticalReadReport, OpticalReaderKind, OpticalTitleEvidence,
+        OpticalTitleVerdict, OpticalUndecided, OpticalUnreadableFile,
+    };
+    let title = |id: &str, episode| {
+        let cells = episode_cells(episode).into_iter().chain([filler()]);
+        title_of(id, cells.collect())
+    };
+    let disc = dvd_files(&[title("1", 0), title("2", 1)]);
+    let path = "VIDEO_TS/VTS_01_1.VOB";
+    let reader = OpticalReaderKind::MakeMkv;
+    let ends = [
+        (TranscodePassOutcome::Done, "PASS_DONE", None),
+        (
+            TranscodePassOutcome::Failed,
+            "PASS_DISC_UNREADABLE",
+            Some(PassReason::DiscUnreadable),
+        ),
+    ];
+    for (outcome, code, reason) in ends {
+        for file_named in [false, true] {
+            // Title 1 is the one whose check settled nothing.
+            for (used, held) in [("1", true), ("2", false)] {
+                let case = format!("{code} file named: {file_named} used: {used}");
+                let read =
+                    running_read_of(reader, OpticalDiscPlace::Scryer, &disc, &[used], path, 0)
+                        .await;
+                read.accept_file().await;
+                let undecided = OpticalTitleEvidence::undecided(1, OpticalUndecided::Unknown);
+                let vouched = OpticalTitleEvidence {
+                    verdict: OpticalTitleVerdict::Vouched,
+                    undecided: None,
+                    ..OpticalTitleEvidence::undecided(2, OpticalUndecided::Unknown)
+                };
+                let report = OpticalReadReport {
+                    reader: Some(reader),
+                    unreadable: file_named
+                        .then(|| OpticalUnreadableFile {
+                            path: path.into(),
+                            bytes: None,
+                            doubt: OpticalFileDoubt::Unvouched,
+                        })
+                        .into_iter()
+                        .collect(),
+                    evidence: Some(OpticalReadEvidence {
+                        titles: vec![undecided, vouched],
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                };
+                read.end(outcome, code, reason, report).await;
+                assert_eq!(
+                    last_read_change(&read.imports).await.0,
+                    OpticalReadPhase::Ready,
+                    "{case}"
+                );
+                let titles: Vec<_> =
+                    disc_title_holds(&read.imports, &format!("import-{RUNNING_READ}"))
+                        .await
+                        .into_iter()
+                        .map(|(id, state, reason, _, _)| (id, state, reason))
+                        .collect();
+                let (state, reason) = if held {
+                    let unvouched = OpticalReason::ReadUnvouched.code().to_string();
+                    (DiscImportTitleState::Held, Some(unvouched))
+                } else {
+                    (DiscImportTitleState::Pending, None)
+                };
+                assert_eq!(titles, [(used.to_string(), state, reason)], "{case}");
+            }
+        }
+    }
+}
+
+/// Before the titles are chosen, a read whose evidence leaves a title out
+/// waits like one that says it does not know of it; one that vouches for
+/// every title of the disc does not wait.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn evidence_that_leaves_a_title_out_waits_before_titles_are_chosen() {
+    use crate::ImportRepository;
+    use crate::media::disc_pieces::tests::{episode_cells, filler, title_of};
+    use crate::optical::dvd_fixture::dvd_files;
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{
+        OpticalDiscPlace, OpticalReadEvidence, OpticalReadPhase, OpticalReadReport,
+        OpticalReaderKind, OpticalSelectionPhase, OpticalTitleEvidence, OpticalTitleVerdict,
+        OpticalUndecided,
+    };
+    let vouched = |number| OpticalTitleEvidence {
+        verdict: OpticalTitleVerdict::Vouched,
+        undecided: None,
+        ..OpticalTitleEvidence::undecided(number, OpticalUndecided::Unknown)
+    };
+    let title = |id: &str, episode| {
+        let cells = episode_cells(episode).into_iter().chain([filler()]);
+        title_of(id, cells.collect())
+    };
+    let disc = dvd_files(&[title("1", 0), title("2", 1)]);
+    let path = "VIDEO_TS/VTS_01_1.VOB";
+    for (named, waits) in [(vec![1], true), (vec![1, 2], false)] {
+        let reader = OpticalReaderKind::MakeMkv;
+        let read = running_read_of(reader, OpticalDiscPlace::Scryer, &disc, &[], path, 0).await;
+        assert_eq!(
+            read.f.app.optical_navigation_title_ids(RUNNING_READ).await,
+            Some(vec!["1".to_string(), "2".to_string()])
+        );
+        for row in read.imports.optical_rows.lock().await.iter_mut() {
+            row.selection_phase = OpticalSelectionPhase::Awaiting;
+        }
+        read.accept_file().await;
+        read.end(
+            TranscodePassOutcome::Failed,
+            "PASS_DISC_UNREADABLE",
+            Some(PassReason::DiscUnreadable),
+            OpticalReadReport {
+                reader: Some(reader),
+                evidence: Some(OpticalReadEvidence {
+                    titles: named.iter().copied().map(vouched).collect(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )
+        .await;
+        let kept = read
+            .imports
+            .optical_read_evidence(RUNNING_READ)
+            .await
+            .expect("read")
+            .expect("the evidence");
+        let verdicts: Vec<_> = kept
+            .titles
+            .iter()
+            .map(|title| (title.title, title.verdict))
+            .collect();
+        let second = if waits {
+            OpticalTitleVerdict::Inconclusive
+        } else {
+            OpticalTitleVerdict::Vouched
+        };
+        assert_eq!(verdicts, [(1, OpticalTitleVerdict::Vouched), (2, second)]);
+        let row = read
+            .imports
+            .optical_import_summary(RUNNING_READ)
+            .await
+            .expect("read")
+            .expect("the import");
+        assert_eq!(row.read_phase, OpticalReadPhase::Ready);
+        assert_eq!(row.unreadable_pending, waits, "{named:?}");
     }
 }
 
@@ -12108,6 +13018,155 @@ async fn a_read_refused_as_busy_starts_again_without_using_a_run() {
     );
 }
 
+/// A read whose worker's ffmpeg does no disc work ends with the reason that
+/// says so, whether the worker refuses the job or Scryer sees it before the
+/// next run, and is not tried again.
+#[tokio::test]
+async fn a_read_ends_when_its_workers_ffmpeg_does_no_disc_work() {
+    use crate::transcoding::jobs::TranscodeWorkerRefusal;
+    for refused_by_worker in [true, false] {
+        let f = fixture();
+        let worker = queue_disc_read(&f).await;
+        if refused_by_worker {
+            f.pass().await;
+            f.app
+                .transcode_job_refused_by_worker(
+                    &worker,
+                    "read-job",
+                    TranscodeWorkerRefusal::FfmpegUnsupported,
+                )
+                .await
+                .expect("handled");
+        } else {
+            f.link.outside_ffmpeg.lock().unwrap().insert(worker.clone());
+        }
+        f.pass().await;
+        assert_eq!(
+            disc_read_runs(&f, &worker).len(),
+            usize::from(refused_by_worker)
+        );
+        let ended = f.job("read-job").await;
+        assert_eq!(ended.state, TranscodeJobState::Failed);
+        assert_eq!(
+            ended.reason.as_ref().map(|reason| reason.code()),
+            Some(crate::optical::refusal::OpticalReason::WorkerFfmpegUnsupported.code())
+        );
+    }
+}
+
+/// No inspection, scan or read is started for a worker whose ffmpeg does no
+/// disc work: each refuses before an import is made or anything of one
+/// changes.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_worker_with_an_outside_ffmpeg_is_given_no_disc_work() {
+    use crate::optical::{OpticalReadChoice, refusal::OpticalReason};
+    let mut read = running_titles_read().await;
+    read.encodes_titles().await;
+    let row = {
+        let mut rows = read.imports.optical_rows.lock().await;
+        let row = &mut rows[0];
+        row.worker_id = read.worker.clone();
+        row.read_phase = scryer_domain::OpticalReadPhase::None;
+        row.read_job_id = None;
+        row.library_id = None;
+        row.created_by = read.f.admin.id.clone();
+        row.clone()
+    };
+    read.f
+        .link
+        .outside_ffmpeg
+        .lock()
+        .unwrap()
+        .insert(read.worker.clone());
+    let (app, admin) = (&read.f.app, &read.f.admin);
+    let scan = app.scan_optical_titles(admin, &row.id).await;
+    let start = app
+        .start_optical_import(
+            admin,
+            &row.id,
+            "title-synthetic",
+            None,
+            OpticalReadChoice::default(),
+        )
+        .await;
+    let drive = format!("{}:drive-1", read.worker);
+    let inspected = app.inspect_optical_disc(admin, &drive).await;
+    for refused in [
+        inspected.expect_err("no inspection"),
+        scan.expect_err("no scan"),
+        start.expect_err("no read"),
+    ] {
+        assert_eq!(
+            refused.reason(),
+            Some(OpticalReason::WorkerFfmpegUnsupported.code()),
+            "{refused:?}"
+        );
+    }
+    let kept = read.imports.optical_rows.lock().await[0].clone();
+    assert_eq!(
+        (kept.title_scan, kept.read_phase, kept.read_job_id),
+        (row.title_scan, row.read_phase, row.read_job_id)
+    );
+    read.f.link.outside_ffmpeg.lock().unwrap().clear();
+    // Paused on its machine, the worker starts no inspection or scan either.
+    read.f.link.pause(&read.worker);
+    let scan = app.scan_optical_titles(admin, &row.id).await;
+    let inspected = app.inspect_optical_disc(admin, &drive).await;
+    for refused in [
+        inspected.expect_err("no inspection"),
+        scan.expect_err("no scan"),
+    ] {
+        assert_eq!(
+            refused.reason(),
+            Some(OpticalReason::WorkerPaused.code()),
+            "{refused:?}"
+        );
+    }
+    let kept = read.imports.optical_rows.lock().await[0].clone();
+    assert_eq!(kept.title_scan, row.title_scan);
+    read.f.link.unpause(&read.worker);
+    // With Scryer's ffmpeg the same request goes on to make the import,
+    // which this store does not do.
+    let made = app.inspect_optical_disc(admin, &drive).await;
+    assert!(matches!(made, Err(AppError::Repository(_))), "{made:?}");
+}
+
+/// A queued disc read is not given to its worker while that is paused on its
+/// machine; it waits there and starts once the worker is resumed.
+#[tokio::test]
+async fn a_queued_disc_read_waits_while_its_worker_is_paused() {
+    let f = fixture();
+    let worker = queue_disc_read(&f).await;
+    f.link.pause(&worker);
+    f.pass().await;
+    assert!(disc_read_runs(&f, &worker).is_empty());
+    assert_eq!(f.job("read-job").await.state, TranscodeJobState::Queued);
+
+    f.link.unpause(&worker);
+    f.app.transcode_worker_status_taken(&worker, true).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+    assert_eq!(f.job("read-job").await.state, TranscodeJobState::Running);
+
+    // It is paused as the read was given, and its refusal comes first.
+    f.app
+        .transcode_job_refused_by_worker(
+            &worker,
+            "read-job",
+            crate::transcoding::jobs::TranscodeWorkerRefusal::Unavailable,
+        )
+        .await
+        .expect("handled");
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker).len(), 1);
+    assert_eq!(f.job("read-job").await.state, TranscodeJobState::Queued);
+    f.app.transcode_worker_status_taken(&worker, true).await;
+    f.pass().await;
+    assert_eq!(disc_read_runs(&f, &worker).len(), 2);
+    assert_eq!(f.job("read-job").await.state, TranscodeJobState::Running);
+}
+
 /// A worker refuses one run twice over, of the job and of its pass, and
 /// either may arrive first, even after the next run started: the run counts
 /// once, and the read then waits for what holds its drive.
@@ -12777,6 +13836,7 @@ async fn chosen_titles_are_offered_only_where_makemkv_reads_them() {
         missing,
         registration,
         title_read,
+        key_unused: false,
     };
     let mut row = read.imports.optical_rows.lock().await[0].clone();
     row.worker_id = read.worker.clone();

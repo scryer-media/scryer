@@ -1702,9 +1702,9 @@ pub struct ManualImportDiscFolderTitlePayload {
     pub part_of: Option<ManualImportDiscTitlePartPayload>,
     /// How many titles the disc reader made of this title's play items; a series' play-all lists its episodes this way. Runs of chapters are not counted.
     pub part_count: i32,
-    /// A series disc's play-all: it plays two or more of the listed titles one after another, is not offered, and is refused with OPTICAL_TITLE_PLAY_ALL. Always false for a film's list.
+    /// A series disc's play-all: it plays three or more of the listed titles one after another, or two that the disc's menu starts together and each on its own. It is not offered, and is refused with OPTICAL_TITLE_PLAY_ALL. Always false for a film's list.
     pub play_all: bool,
-    /// A series disc's title that plays two of the listed titles one after another: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
+    /// A series disc's title that plays two of the listed titles one after another, where the disc's menu does not say it is a play-all: a play-all of two episodes, or one long episode the disc also lists in two halves. It can be chosen, but not together with a title it plays.
     pub possible_play_all: bool,
     /// Who said where the title's runs of chapters start, on the title and on each of its runs; null for a title that is not split by chapters.
     pub piece_origin: Option<OpticalPieceOriginValue>,

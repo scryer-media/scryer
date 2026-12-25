@@ -142,6 +142,9 @@ impl AppUseCase {
     /// The revision of the analysis the worker gives of a title it makes;
     /// `None` when it makes none.
     fn worker_title_builds(&self, worker_id: &str) -> Option<u32> {
+        if self.optical_worker_lacks_ffmpeg(worker_id) {
+            return None;
+        }
         self.services
             .config
             .transcode_worker_connections

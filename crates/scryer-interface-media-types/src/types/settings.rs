@@ -312,6 +312,8 @@ pub struct GeneralSettingsPayload {
     pub srrdb_filename_recovery_enabled: bool,
     /// Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film.
     pub thediscdb_lookup_enabled: bool,
+    /// Whether adult content is allowed on this instance. Allowing it shows nobody an adult title by itself: each user still opts in for themselves.
+    pub adult_content_allowed: bool,
     /// Whether import history is retained indefinitely.
     pub keep_history_forever: bool,
     /// History retention period in days when indefinite retention is false.
@@ -697,6 +699,10 @@ pub struct UiSettingsPayload {
     /// Whether discovery suggestions leave out movies the user watched and rank
     /// series they are well into lower.
     pub discovery_hide_watched: bool,
+    /// Whether the user asked for adult titles in discovery suggestions, title
+    /// searches and lists. It takes effect only while the instance allows adult
+    /// content.
+    pub discovery_show_adult: bool,
     /// Whether a catalog with no default saved filter reopens with the filters
     /// and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -864,6 +870,11 @@ pub struct SetMyUiSettingsInput {
     /// series they are well into lower; omitted or null preserves the saved
     /// value.
     pub discovery_hide_watched: Option<bool>,
+    /// Whether discovery suggestions, title searches and lists include adult
+    /// titles; omitted or null preserves the saved value. Turning it on is
+    /// refused with `SETTINGS_ADULT_CONTENT_NOT_ALLOWED` while the instance does
+    /// not allow adult content.
+    pub discovery_show_adult: Option<bool>,
     /// Whether a catalog with no default saved filter reopens with the filters
     /// and sort last used; omitted or null preserves the saved value.
     pub restore_last_catalog_filters: Option<bool>,
@@ -1863,6 +1874,8 @@ pub struct UpdateGeneralSettingsInput {
     pub srrdb_filename_recovery_enabled: Option<bool>,
     /// Whether automatic imports of Blu-ray disc folders may ask TheDiscDB which title is the film. Omission preserves the saved setting.
     pub thediscdb_lookup_enabled: Option<bool>,
+    /// Whether adult content is allowed on this instance. While it is not, no user is shown adult titles and no user can opt in; choices saved earlier are kept and apply again once it is allowed. Omission preserves the saved setting.
+    pub adult_content_allowed: Option<bool>,
     /// Whether history is retained without expiry.
     pub keep_history_forever: Option<bool>,
     /// History retention period in days when not retained forever.

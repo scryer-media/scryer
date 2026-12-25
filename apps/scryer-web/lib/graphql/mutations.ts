@@ -1160,6 +1160,7 @@ export const updateSetupVisibilitySettingsMutation = `mutation UpdateSetupVisibi
 export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
   updateGeneralSettings(input: $input) {
     disabledFacets
+    adultContentAllowed
     hiddenSubsystems
     apiExplorerEnabled
     experimentalFeaturesEnabled
@@ -1196,6 +1197,7 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
     discoveryGridHideOwned
     discoveryGridHideRequested
     discoveryHideWatched
+    discoveryShowAdult
     density
     sidebarMode
     defaultLandingView
@@ -1252,6 +1254,7 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
     discoveryGridHideOwned
     discoveryGridHideRequested
     discoveryHideWatched
+    discoveryShowAdult
     density
     sidebarMode
     defaultLandingView
@@ -1307,6 +1310,7 @@ const UI_SETTINGS_PAYLOAD_FIELDS = `
     discoveryGridHideOwned
     discoveryGridHideRequested
     discoveryHideWatched
+    discoveryShowAdult
     density
     sidebarMode
     defaultLandingView

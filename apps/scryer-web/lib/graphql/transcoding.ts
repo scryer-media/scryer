@@ -162,6 +162,13 @@ export type TranscodeManagedFfmpeg = {
   /** The installed release's binary is gone; install or update puts it back. */
   binaryMissing: boolean;
   defaultVersion: string;
+  /**
+   * Why the installed release is held back; null when it is not. For ffmpeg
+   * `TRANSCODE_LOCAL_FFMPEG_OUTDATED`: it encodes but does no disc or menu
+   * work. For the worker `TRANSCODE_MANAGED_WORKER_OUTDATED`: it is not
+   * started.
+   */
+  heldReason: string | null;
   updateVersion: string | null;
   autoUpdate: boolean;
   progress: {
@@ -182,13 +189,7 @@ export type TranscodeManagedFfmpeg = {
 export type TranscodeManagedWorker = Omit<
   TranscodeManagedFfmpeg,
   "enabled" | "available"
-> & {
-  /**
-   * Why the installed worker is not started (`TRANSCODE_MANAGED_WORKER_OUTDATED`
-   * while it is older than `defaultVersion`); null when it is started.
-   */
-  heldReason: string | null;
-};
+>;
 
 /** The last install, update or check of Scryer's ffmpeg that failed. */
 export type TranscodeManagedFfmpegFailure = {
@@ -249,6 +250,10 @@ export type TranscodeWorkerProblem = {
 export type TranscodeWorkerFfmpegSource =
   "BUNDLED" | "OPERATOR" | "PATH" | "JELLYFIN" | "UNKNOWN";
 
+/** Whose build a worker's ffmpeg is; only `CURRENT` does disc and menu work. */
+export type TranscodeWorkerFfmpegBuild =
+  "CURRENT" | "OUTDATED" | "OUTSIDE" | "UNKNOWN";
+
 export type TranscodeWorker = {
   id: string;
   name: string;
@@ -268,6 +273,7 @@ export type TranscodeWorker = {
   problems: TranscodeWorkerProblem[];
   ffmpegRelease: string | null;
   ffmpegSource: TranscodeWorkerFfmpegSource;
+  ffmpegBuild: TranscodeWorkerFfmpegBuild;
   checkIn: TranscodeWorkerCheckIn | null;
   /** Jobs it parked that wait for an administrator to release them. */
   parkedJobCount: number;
@@ -455,6 +461,7 @@ export const TRANSCODE_WORKER_FIELDS = `
     problems { code ffmpegRelease minimumFfmpegRelease }
     ffmpegRelease
     ffmpegSource
+    ffmpegBuild
     checkIn {
       runtime osName osVersion architecture cpuModel cpuThreads memoryTotalBytes
       scratchTotalBytes scratchFreeBytes ffmpegFound
@@ -583,6 +590,24 @@ export type TranscodeRecordFields =
   | "INTERLACED"
   | "MIXED"
   | "UNKNOWN";
+/** What became of film flagged for pulldown when film's rate was asked for. */
+export type TranscodeRecordFilmRateKind = "APPLIED" | "KEPT" | "UNKNOWN";
+/** Why flagged film kept its own times. */
+export type TranscodeRecordFilmRateKept =
+  | "NO_FIRST_FRAME"
+  | "NO_TIME"
+  | "UNEVEN_STEP"
+  | "OFF_RATE"
+  | "UNREAD"
+  | "OUT_OF_TIME"
+  | "COMPARISON"
+  | "UNKNOWN";
+export type TranscodeRecordFilmRate = {
+  kind: TranscodeRecordFilmRateKind;
+  keptReason: TranscodeRecordFilmRateKept | null;
+  /** The frame that decided it, counted from 0. */
+  frame: number | null;
+};
 export type TranscodeRecordBitDepth = "SOURCE" | "EIGHT" | "TEN";
 export type TranscodeRecordArgumentsOrigin =
   "RUN_BY_SCRYER" | "AWAITING_REPORT" | "REPORTED_BY_WORKER" | "NOT_REPORTED";
@@ -621,6 +646,7 @@ export type TranscodeRecord = {
     presetSource: TranscodeRecordPresetSource | null;
     hdr: TranscodeRecordHdr | null;
     fields: TranscodeRecordFields | null;
+    filmRate: TranscodeRecordFilmRate | null;
     bitDepth: TranscodeRecordBitDepth | null;
     sourceBitDepth: number | null;
     notices: Array<{
@@ -687,6 +713,7 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
       presetSource
       hdr
       fields
+      filmRate { kind keptReason frame }
       bitDepth
       sourceBitDepth
       notices { code facts { key value values } }
@@ -740,6 +767,7 @@ const MANAGED_FFMPEG_FIELDS = `
     path
     binaryMissing
     defaultVersion
+    heldReason
     updateVersion
     autoUpdate
     progress {

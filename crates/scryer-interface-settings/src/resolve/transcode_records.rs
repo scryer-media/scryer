@@ -5,8 +5,9 @@ use scryer_application::transcoding::jobs::plan::{
     PassPreset, PassRate, PlannedBitDepth, PlannedQuality,
 };
 use scryer_application::transcoding::record::{
-    ArgumentsOrigin, EncoderInput, FfmpegDistribution, FieldsOutcome, HdrOutcome, PresetSource,
-    ProfileSnapshot, RecordChoices, RecordExecutor, ToolIdentity, TranscodeRecord,
+    ArgumentsOrigin, EncoderInput, FfmpegDistribution, FieldsOutcome, FilmRateKept,
+    FilmRateOutcome, HdrOutcome, PresetSource, ProfileSnapshot, RecordChoices, RecordExecutor,
+    ToolIdentity, TranscodeRecord,
 };
 use scryer_application::transcoding::tuning::{TuningChange, TuningSkip};
 use scryer_interface_media::types::Long;
@@ -98,6 +99,40 @@ impl From<FieldsOutcome> for TranscodeRecordFields {
     }
 }
 
+impl From<FilmRateKept> for TranscodeRecordFilmRateKept {
+    fn from(value: FilmRateKept) -> Self {
+        match value {
+            FilmRateKept::NoFirstFrame => Self::NoFirstFrame,
+            FilmRateKept::NoTime => Self::NoTime,
+            FilmRateKept::UnevenStep => Self::UnevenStep,
+            FilmRateKept::OffRate => Self::OffRate,
+            FilmRateKept::Unread => Self::Unread,
+            FilmRateKept::OutOfTime => Self::OutOfTime,
+            FilmRateKept::Comparison => Self::Comparison,
+            FilmRateKept::Unknown => Self::Unknown,
+        }
+    }
+}
+
+impl From<FilmRateOutcome> for TranscodeRecordFilmRatePayload {
+    fn from(value: FilmRateOutcome) -> Self {
+        let (kind, kept_reason, frame) = match value {
+            FilmRateOutcome::Applied => (TranscodeRecordFilmRateKind::Applied, None, None),
+            FilmRateOutcome::Kept { why, frame } => (
+                TranscodeRecordFilmRateKind::Kept,
+                Some(why.into()),
+                frame.and_then(|frame| i64::try_from(frame).ok()).map(Long),
+            ),
+            FilmRateOutcome::Unknown => (TranscodeRecordFilmRateKind::Unknown, None, None),
+        };
+        Self {
+            kind,
+            kept_reason,
+            frame,
+        }
+    }
+}
+
 impl From<PlannedBitDepth> for TranscodeRecordBitDepth {
     fn from(value: PlannedBitDepth) -> Self {
         match value {
@@ -176,6 +211,7 @@ impl From<RecordChoices> for TranscodeRecordChoicesPayload {
             preset_source: value.preset_source.map(Into::into),
             hdr: value.hdr.map(Into::into),
             fields: value.fields.map(Into::into),
+            film_rate: value.film_rate.map(Into::into),
             bit_depth: value.bit_depth.map(Into::into),
             source_bit_depth: value.source_bit_depth.map(i32::from),
             notices: value.notices.into_iter().map(Into::into).collect(),

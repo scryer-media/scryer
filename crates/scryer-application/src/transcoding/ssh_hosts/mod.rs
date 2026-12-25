@@ -25,7 +25,9 @@ pub const MAX_NAME_CHARS: usize = 64;
 pub const MAX_FFMPEG_PATH_CHARS: usize = 1024;
 /// The longest a scratch folder may be, in characters.
 pub const MAX_SCRATCH_DIR_CHARS: usize = 4096;
-/// The ffmpeg a host runs when none is named: whatever its `PATH` finds.
+/// Stored for a host no ffmpeg is named for: its worker runs the ffmpeg
+/// shipped with it, at `ffmpeg/ffmpeg` beside the worker's own program, and
+/// never looks on the host's `PATH`.
 pub const DEFAULT_FFMPEG_PATH: &str = "ffmpeg";
 
 /// An SSH host as stored.
@@ -35,10 +37,13 @@ pub struct TranscodeSshHost {
     pub name: String,
     /// The SSH tunnel proxy configuration the host is reached through.
     pub proxy_config_id: String,
-    /// The ffmpeg to run: a bare program name found on the host's `PATH`, or
-    /// an absolute path.
+    /// [`DEFAULT_FFMPEG_PATH`] for the ffmpeg shipped with the worker, or the
+    /// absolute path of another, which is not supported and does no disc or
+    /// menu work.
     pub ffmpeg_path: String,
-    /// The absolute path of the host's `scryer-transcode-worker`.
+    /// The absolute path of the host's `scryer-transcode-worker`. The operator
+    /// installs it there with the rest of its release archive: the helper and
+    /// the `ffmpeg` folder stay beside it.
     pub worker_path: String,
     /// The folder on the host a pass writes its output to before Scryer
     /// takes it.
@@ -66,7 +71,8 @@ pub struct TranscodeSshHostView {
 pub struct TranscodeSshHostInput {
     pub name: String,
     pub proxy_config_id: String,
-    /// `None` or blank runs [`DEFAULT_FFMPEG_PATH`].
+    /// `None`, blank or [`DEFAULT_FFMPEG_PATH`] runs the ffmpeg shipped with
+    /// the worker.
     pub ffmpeg_path: Option<String>,
     /// The absolute path of the host's `scryer-transcode-worker`.
     pub worker_path: String,
@@ -128,18 +134,18 @@ fn posix_path_with_backslash(path: &str) -> bool {
     path.starts_with('/') && path.contains('\\')
 }
 
-/// The ffmpeg path as stored: blank becomes [`DEFAULT_FFMPEG_PATH`]; a bare
-/// program name or an absolute path is kept as written. It is an argument
-/// of the worker's command, so it may not start with `-`.
+/// The ffmpeg path as stored: blank becomes [`DEFAULT_FFMPEG_PATH`], the
+/// ffmpeg shipped with the worker; an absolute path is kept as written. Any
+/// other program name is refused: nothing is looked up on the host's `PATH`.
 pub fn checked_ffmpeg_path(path: Option<&str>) -> AppResult<String> {
     let path = path.map(str::trim).unwrap_or_default();
-    if path.is_empty() {
+    if path.is_empty() || path == DEFAULT_FFMPEG_PATH {
         return Ok(DEFAULT_FFMPEG_PATH.to_string());
     }
     let invalid = || {
         AppError::validation_refused_with_facts(
             refusal::SshHostReason::FfmpegPathInvalid.code(),
-            "The ffmpeg path must be a program name or an absolute path.",
+            "The ffmpeg path must be an absolute path, or left empty for the ffmpeg that comes with the worker.",
             vec![RefusalFact::new(
                 refusal::MAX_PATH_CHARS_FACT,
                 MAX_FFMPEG_PATH_CHARS.to_string(),
@@ -147,17 +153,13 @@ pub fn checked_ffmpeg_path(path: Option<&str>) -> AppResult<String> {
         )
     };
     if path.chars().count() > MAX_FFMPEG_PATH_CHARS
-        || path.starts_with('-')
         || path.chars().any(char::is_control)
         || posix_path_with_backslash(path)
+        || AbsolutePath::parse(path).is_err()
     {
         return Err(invalid());
     }
-    let bare = !path.contains(['/', '\\']) && !path.contains(':') && path != "." && path != "..";
-    if bare || AbsolutePath::parse(path).is_ok() {
-        return Ok(path.to_string());
-    }
-    Err(invalid())
+    Ok(path.to_string())
 }
 
 /// The worker path as stored: an absolute POSIX or Windows path, written in

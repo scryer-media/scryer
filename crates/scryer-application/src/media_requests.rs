@@ -2466,39 +2466,15 @@ fn movie_title_ref_from_external_ids(external_ids: &[ExternalId]) -> Option<crat
 }
 
 /// The identity a series (or anime) request names, read in the order SMG
-/// title id, TVDB id, TMDB id, IMDb id. TMDB and IMDb ids kinded as something
+/// title id, TVDB id, TMDB id, IMDb id, then the anime catalogues' ids for a
+/// series with no TVDB or TMDB id. TMDB and IMDb ids kinded as something
 /// other than a series (an anime request can carry its movies' ids) are not
 /// the series' own.
 fn series_title_ref_from_external_ids(
     external_ids: &[ExternalId],
 ) -> Option<crate::SeriesTitleRef> {
-    let external_id = |source: &str| {
-        let series_only = matches!(source, "tmdb" | "imdb");
-        external_ids
-            .iter()
-            .find(|external_id| {
-                external_id.source.trim().eq_ignore_ascii_case(source)
-                    && (!series_only
-                        || external_id.kind.as_deref().is_none_or(|kind| {
-                            let kind = kind.trim();
-                            kind.is_empty()
-                                || kind.eq_ignore_ascii_case(crate::MetadataEntity::Series.as_str())
-                        }))
-            })
-            .map(|external_id| external_id.value.trim())
-            .filter(|value| !value.is_empty())
-    };
-    let series_ref = crate::SeriesTitleRef {
-        smg_id: external_id("smg").and_then(|value| value.parse().ok()),
-        tvdb_id: external_id("tvdb").and_then(|value| value.parse().ok()),
-        tmdb_id: external_id("tmdb").and_then(|value| value.parse().ok()),
-        imdb_id: external_id("imdb").map(str::to_string),
-    };
-    (series_ref.smg_id.is_some()
-        || series_ref.tvdb_id.is_some()
-        || series_ref.tmdb_id.is_some()
-        || series_ref.imdb_id.is_some())
-    .then_some(series_ref)
+    let series_ref = crate::SeriesTitleRef::from_external_ids(external_ids);
+    series_ref.has_identity().then_some(series_ref)
 }
 
 /// The metadata one SMG read established for a request subject, in the shape
@@ -2806,6 +2782,7 @@ impl AppUseCase {
                             .ok_or_else(|| {
                                 crate::catalog_workflow::series_missing_from_gateway(
                                     &refs[position],
+                                    result.unresolved_reasons.get(&position).copied(),
                                 )
                             });
                         enrichments.push((

@@ -1082,6 +1082,8 @@ mod account_projection_tests {
             ("anilist", "custom_list", "list", "Weekend anime", "anime"),
             ("tmdb", "account_list", "list_id", "42", "movie"),
             ("mdblist", "my_list", "list_id", "42", "movie"),
+            // A provider without a shape of its own.
+            ("simkl", "list", "list_id", "42", "movie"),
         ] {
             let payload = project(
                 provider,

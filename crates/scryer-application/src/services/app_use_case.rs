@@ -1085,11 +1085,17 @@ impl AppUseCase {
         // Every kind goes through the title surface: a series SMG knows only
         // from TMDB has no TVDB id and is reachable nowhere else.
         let kind = type_hint.trim().to_ascii_lowercase();
-        self.services
+        let adult_titles = self.adult_titles_for(actor).await?;
+        let mut results = self
+            .services
             .library
             .metadata_gateway
-            .search_titles(query, &kind, limit, language, year)
-            .await
+            .search_titles(query, &kind, limit, language, year, adult_titles)
+            .await?;
+        // The gateway was asked to leave them out. Its marks are followed too,
+        // so what the user is shown never rests on that request alone.
+        results.retain(|item| adult_titles.shows(item.is_adult));
+        Ok(results)
     }
 
     pub async fn search_metadata_tvdb(
@@ -1138,11 +1144,17 @@ impl AppUseCase {
     ) -> AppResult<MultiMetadataSearchResult> {
         self.require_any_library_permission_for_service(actor, Self::METADATA_SEARCH_PERMISSIONS)
             .await?;
-        self.services
+        let adult_titles = self.adult_titles_for(actor).await?;
+        let mut results = self
+            .services
             .library
             .metadata_gateway
-            .search_titles_multi(query, limit, language)
-            .await
+            .search_titles_multi(query, limit, language, adult_titles)
+            .await?;
+        for items in [&mut results.movies, &mut results.series, &mut results.anime] {
+            items.retain(|item| adult_titles.shows(item.is_adult));
+        }
+        Ok(results)
     }
 
     pub async fn get_metadata_movie(
@@ -1247,8 +1259,9 @@ impl AppUseCase {
     }
 
     /// Fetch one series by whichever identity the caller holds, in the order
-    /// SMG title id, TVDB id, TMDB id, IMDb id. SMG's title surface answers
-    /// every series, including a TMDB-primary one with no TVDB id; provider ids
+    /// SMG title id, TVDB id, TMDB id, IMDb id, then the anime catalogues' ids.
+    /// SMG's title surface answers every series, including one with no TVDB id
+    /// whose data comes from TMDB or the anime catalogues; provider ids
     /// are resolved to an SMG title id first. There is no legacy fallback.
     pub async fn get_metadata_series_by_ref(
         &self,
@@ -1259,9 +1272,15 @@ impl AppUseCase {
     ) -> AppResult<SeriesMetadata> {
         self.require_any_library_permission_for_service(actor, Self::METADATA_SEARCH_PERMISSIONS)
             .await?;
-        if series_ref.smg_id.is_none()
-            && series_ref.tvdb_id.is_none()
-            && series_ref.tmdb_id.is_none()
+        let ids = [
+            series_ref.smg_id,
+            series_ref.tvdb_id,
+            series_ref.tmdb_id,
+            series_ref.anidb_id,
+            series_ref.mal_id,
+            series_ref.anilist_id,
+        ];
+        if ids.iter().all(Option::is_none)
             && series_ref
                 .imdb_id
                 .as_deref()
@@ -1272,11 +1291,7 @@ impl AppUseCase {
                 "a title identity is required",
             ));
         }
-        if [series_ref.smg_id, series_ref.tvdb_id, series_ref.tmdb_id]
-            .into_iter()
-            .flatten()
-            .any(|id| id <= 0)
-        {
+        if ids.into_iter().flatten().any(|id| id <= 0) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::services::TITLE_IDS_OUT_OF_RANGE,
                 "title ids must be positive",

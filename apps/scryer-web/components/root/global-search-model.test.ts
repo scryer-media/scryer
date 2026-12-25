@@ -819,6 +819,27 @@ test("a series row known only by its TMDB id can still be added or requested", (
   assert.equal(metadataSearchItemFromCatalogTitle(mappedOnly), null);
 });
 
+test("an anime row known only by its AniDB or MyAnimeList id can still be added or requested", () => {
+  const row: TitleRecord = libraryTitle(
+    "t-anidb",
+    "Sample Anime",
+    "ANIME",
+    "anime-main",
+  );
+  for (const source of ["anidb", "mal"]) {
+    row.externalIds = [{ source, kind: "anime", value: "4040" }];
+    const item = metadataSearchItemFromCatalogTitle(row);
+    assert.ok(item, source);
+    assert.equal(item.tvdbId, "");
+    assert.equal(item.smgId, null);
+    assert.equal(item.tmdbId, null);
+    assert.deepEqual(item.externalIds, row.externalIds);
+  }
+
+  row.externalIds = [{ source: "anidb", kind: "movie", value: "4040" }];
+  assert.equal(metadataSearchItemFromCatalogTitle(row), null);
+});
+
 test("a result every requestable library already holds is in the library", () => {
   const requestable = [
     library("movies-main", "MOVIE", true),

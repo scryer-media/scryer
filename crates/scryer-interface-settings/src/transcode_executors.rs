@@ -1,12 +1,11 @@
 use crate::resolve::*;
+use crate::transcode_worker_schedules::TranscodeWorkerSchedulePayload;
+use crate::transcode_workers::TranscodeWorkerPayload;
 use chrono::{DateTime, Utc};
 use graphql_turbo::{
     ComplexObject, Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject,
 };
 use scryer_interface_media::types::Long;
-
-use crate::transcode_worker_schedules::TranscodeWorkerSchedulePayload;
-use crate::transcode_workers::TranscodeWorkerPayload;
 
 /// Which kind of transcode executor.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -64,10 +63,10 @@ pub struct TranscodeStorageMappingPayload {
 #[derive(InputObject)]
 pub struct TranscodeStorageMappingInput {
     /// An absolute path prefix as Scryer sees it.
-    scryer_prefix: String,
+    pub(crate) scryer_prefix: String,
     /// An absolute path prefix on the executor: POSIX, a Windows drive path,
     /// or a UNC share.
-    host_prefix: String,
+    pub(crate) host_prefix: String,
 }
 
 /// An SSH transcode host.
@@ -85,10 +84,13 @@ pub struct TranscodeSshHostPayload {
     pub(crate) proxy_name: Option<String>,
     /// Whether that configuration is turned on.
     pub(crate) proxy_enabled: bool,
-    /// The ffmpeg the host runs: a program name on its PATH, or an absolute
-    /// path.
+    /// The ffmpeg the host's worker runs: `ffmpeg` for the one shipped with
+    /// the worker, or the absolute path of another, which is not supported
+    /// and does no disc or menu work.
     pub(crate) ffmpeg_path: String,
-    /// The absolute path of `scryer-transcode-worker` on the host.
+    /// The absolute path of `scryer-transcode-worker` on the host, in the
+    /// folder its release archive unpacks to: the worker runs the ffmpeg in
+    /// the `ffmpeg` folder beside it.
     pub(crate) worker_path: String,
     /// The folder on the host a pass writes its output to.
     pub(crate) scratch_dir: String,
@@ -172,8 +174,9 @@ pub struct TranscodeSshHostSettingsInput {
     pub(crate) name: String,
     /// An SSH tunnel proxy configuration. An enabled host needs it turned on.
     pub(crate) proxy_config_id: ID,
-    /// A program name on the host's PATH, or an absolute path; `ffmpeg` when
-    /// omitted or blank.
+    /// The absolute path of an ffmpeg to use in place of the one shipped with
+    /// the worker. Omitted, blank or `ffmpeg` uses the shipped one, which
+    /// disc and menu work needs.
     pub(crate) ffmpeg_path: Option<String>,
     /// The absolute path of `scryer-transcode-worker` on the host.
     pub(crate) worker_path: String,
@@ -255,6 +258,11 @@ pub struct TranscodeManagedFfmpegPayload {
     pub(crate) binary_missing: bool,
     /// The release an install takes.
     pub(crate) default_version: String,
+    /// Why the installed ffmpeg does no disc or menu work, as a stable code:
+    /// `TRANSCODE_LOCAL_FFMPEG_OUTDATED` while it is below the level that
+    /// work needs. It still encodes; installing or updating to
+    /// `defaultVersion` clears it. Null otherwise.
+    pub(crate) held_reason: Option<String>,
     /// The newest published release, from the last lookup that succeeded.
     pub(crate) latest_version: Option<String>,
     /// The release an update would install; null when none is newer.

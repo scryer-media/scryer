@@ -5,6 +5,7 @@ import type {
   OpticalImport,
   OpticalTitleNotOffered,
   OpticalTitleReason,
+  OpticalTitleWithheldReason,
   OpticalUploadReason,
 } from "../graphql/optical.ts";
 
@@ -29,6 +30,23 @@ const TITLE_REASONS: Readonly<Record<OpticalTitleReason, true>> = {
 /** Whether a code says a title's own read did not deliver it. */
 export function isOpticalTitleReason(code: string): code is OpticalTitleReason {
   return Object.hasOwn(TITLE_REASONS, code);
+}
+
+/** Why Scryer leaves a title out of the disc's list. */
+const WITHHELD_REASONS: Readonly<Record<OpticalTitleWithheldReason, true>> = {
+  OPTICAL_TITLE_NAVIGATION_UNSUPPORTED: true,
+  OPTICAL_TITLE_UNSUPPORTED: true,
+  OPTICAL_TITLE_STILL: true,
+  OPTICAL_TITLE_REPEATS_CLIP: true,
+};
+
+/** The titles Scryer leaves out of the disc's list itself. */
+export function opticalTitlesWithheld(
+  notOffered: readonly OpticalTitleNotOffered[],
+): OpticalTitleNotOffered[] {
+  return notOffered.filter((title) =>
+    Object.hasOwn(WITHHELD_REASONS, title.reason),
+  );
 }
 
 /** The sentence for each reason a read sends the disc to Scryer. */
@@ -92,7 +110,7 @@ export function opticalTitlesOffered(
   folder: ManualDiscFolder;
   refused: {
     title: ManualDiscFolder["titles"][number];
-    reason: OpticalTitleReason;
+    reason: OpticalTitleNotOffered["reason"];
   }[];
 } {
   const reasons = new Map(

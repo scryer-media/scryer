@@ -128,11 +128,15 @@ impl AppUseCase {
         }
 
         let cached = self.discovery_neighbor_items(&target_key, subject).await?;
-        // The cached answer is every viewer's; what this one dismissed is left
-        // out here, before the limit.
+        // The cached answer is every viewer's; what this one dismissed, and
+        // adult titles it does not show, are left out here, before the limit.
         let exclusions = self.discovery_viewer_exclusions(actor).await?;
         let mut items = cached.items;
-        items.retain(|neighbor| !exclusions.item_is_dismissed(&neighbor.item));
+        let presentation = self.viewer_adult_presentation(actor).await?;
+        items.retain(|neighbor| {
+            presentation.adult_setting_shows(&neighbor.item)
+                && !exclusions.item_is_dismissed(&neighbor.item)
+        });
         items.truncate(requested_limit);
         let records = items
             .iter()

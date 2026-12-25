@@ -37,7 +37,9 @@ pub struct ListMovieTarget {
 #[derive(Clone, Debug, serde::Deserialize, PartialEq, Eq)]
 pub struct ListMovieParent {
     pub title_id: i64,
-    pub tvdb_id: i64,
+    /// Absent for a series TVDB does not list.
+    #[serde(default)]
+    pub tvdb_id: Option<i64>,
     pub name: String,
 }
 
@@ -332,7 +334,7 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
                             poster_url: Some(metadata.poster_url)
                                 .filter(|url| !url.trim().is_empty()),
                             ratings: metadata.ratings.external_ratings,
-                            is_adult: metadata.canonical_tags.iter().any(|tag| tag.is_adult),
+                            is_adult: metadata.is_adult,
                             canonical_names: metadata
                                 .canonical_tags
                                 .iter()
@@ -379,7 +381,7 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
                             poster_url: Some(metadata.poster_url)
                                 .filter(|url| !url.trim().is_empty()),
                             ratings: metadata.ratings.external_ratings,
-                            is_adult: metadata.canonical_tags.iter().any(|tag| tag.is_adult),
+                            is_adult: metadata.is_adult,
                             canonical_names: metadata
                                 .canonical_tags
                                 .iter()
@@ -489,7 +491,7 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
                     [parent] => {
                         let target = scryer_domain::ListSeriesMovieTarget {
                             parent_smg_id: parent.title_id,
-                            parent_tvdb_id: parent.tvdb_id,
+                            parent_tvdb_id: parent.tvdb_id.filter(|id| *id > 0),
                             parent_name: parent.name.clone(),
                             link_id: None,
                         };

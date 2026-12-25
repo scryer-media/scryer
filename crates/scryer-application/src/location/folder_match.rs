@@ -42,8 +42,8 @@ use crate::folder_ownership::{
     title_owns_folder,
 };
 use crate::library_scan_unmatched::{
-    LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER, build_title_bound_unmatched_scan_item,
-    clear_library_scan_unmatched_item, persist_library_scan_unmatched_item,
+    LibraryScanReason, build_title_bound_unmatched_scan_item, clear_library_scan_unmatched_item,
+    persist_library_scan_unmatched_item,
 };
 use crate::stored_paths::{
     path_to_stored_string, stored_path_is_within_folder, stored_path_to_path_buf,
@@ -156,7 +156,7 @@ pub struct DisplacedTitleRepair {
     /// The folder it no longer owns.
     pub previous_folder_path: String,
     /// Reason code recorded on its unmatched-discovery item.
-    pub repair_reason_code: String,
+    pub repair_reason_code: crate::StoredPendingImportReason,
 }
 
 /// Everything the **Change folder** dialog must state before the user confirms
@@ -1023,7 +1023,7 @@ impl AppUseCase {
                 title_id: owner.id,
                 title_name: owner.name,
                 previous_folder_path: owner_folder,
-                repair_reason_code: LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER.to_string(),
+                repair_reason_code: LibraryScanReason::FolderOwnershipChangedByUser.into(),
             }),
         })
     }
@@ -1099,7 +1099,7 @@ impl AppUseCase {
             &display_name,
             &displaced.name,
             displaced.year.map(|year| year as u32),
-            LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER,
+            LibraryScanReason::FolderOwnershipChangedByUser,
             // Folder-shaped, so there is no single file size to record.
             None,
         );
@@ -1107,7 +1107,7 @@ impl AppUseCase {
         tracing::info!(
             title_id = %displaced.id,
             folder_path = %displaced_folder,
-            reason_code = LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER,
+            reason_code = %LibraryScanReason::FolderOwnershipChangedByUser,
             "title displaced by a folder takeover now needs repair"
         );
         Ok(())

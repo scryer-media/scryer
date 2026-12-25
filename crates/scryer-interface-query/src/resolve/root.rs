@@ -6,10 +6,10 @@ use scryer_application::{
     AppError, ExternalImportSetupSecretDraft as AppExternalImportSetupSecretDraft,
     ExternalImportSetupSecretDraftStatus, ExternalImportSetupSecretInstanceKind,
     ExternalImportSetupSecretOverrideDraft, ImageProxyKind, ImageProxyOwnerType, RenamePlan,
-    RenameWriteAction, RulePackRegistryEntry, SortDirection, TitleCatalogSort, TitleCatalogSortKey,
+    RenameWriteAction, SortDirection, TitleCatalogSort, TitleCatalogSortKey,
     is_supported_title_history_event_type, supported_title_history_event_types,
 };
-use scryer_domain::{RulePackInstallation, RuleSet, TitleHistoryEventType};
+use scryer_domain::TitleHistoryEventType;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::mappers::{from_download_queue_item, from_media_request};
 use scryer_interface_media::types::*;
@@ -180,63 +180,6 @@ pub(crate) fn parse_required_datetime(value: &str, field: &str) -> Result<DateTi
                 format!("invalid {field} timestamp: {error}"),
             )
         })
-}
-
-pub(crate) fn from_tracked_rule_pack(
-    installation: RulePackInstallation,
-    available: Option<RulePackRegistryEntry>,
-    auto_update_available: bool,
-    rule_sets: &HashMap<String, RuleSet>,
-) -> TrackedRulePackPayload {
-    TrackedRulePackPayload {
-        pack_id: installation.pack_id,
-        name: installation.name,
-        version: installation.version,
-        digest: installation.digest,
-        customizable: installation.customizable,
-        revision: installation.revision.into(),
-        auto_update: installation.auto_update,
-        available_version: available.map(|candidate| candidate.version),
-        auto_update_available,
-        last_error: installation.last_error,
-        last_updated: installation.last_updated,
-        members: installation
-            .members
-            .into_iter()
-            .map(|member| {
-                let rule_set = rule_sets.get(&member.rule_set_id);
-                TrackedRulePackMemberPayload {
-                    template_id: member.template_id,
-                    rule_set_id: ID::from(member.rule_set_id),
-                    removed: member.removed,
-                    enabled: rule_set.map(|rule_set| rule_set.enabled),
-                    priority: rule_set.map(|rule_set| rule_set.priority),
-                    name: rule_set.map(|rule_set| rule_set.name.clone()),
-                    description: rule_set.map(|rule_set| rule_set.description.clone()),
-                    applied_facets: rule_set.map_or_default(|rule_set| {
-                        rule_set
-                            .applied_facets
-                            .known()
-                            .map(|facet| facet.as_str().to_string())
-                            .collect()
-                    }),
-                    facet_scope: rule_set.map_or_default(|rule_set| {
-                        rule_set
-                            .facet_scope
-                            .known()
-                            .cloned()
-                            .map(MediaFacetValue::from_domain)
-                            .collect()
-                    }),
-                    managed_tag_filter: rule_set
-                        .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
-                    tag_filter_supported: rule_set.is_some_and(|rule_set| {
-                        scryer_application::reads_configured_tags(&rule_set.rego_source)
-                    }),
-                }
-            })
-            .collect(),
-    }
 }
 
 pub(crate) fn parse_supported_title_history_event_types(

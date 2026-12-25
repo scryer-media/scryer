@@ -5,6 +5,8 @@ use crate::optical::test_harness::{Harness, IMPORT_ID, stranger};
 use scryer_domain::OpticalReadPhase;
 
 const STREAM: &str = "BDMV/STREAM/00001.m2ts";
+/// 32 packets of the file.
+const STREAM_LENGTH: u64 = 6144;
 const WORKER: &str = "worker-previews";
 
 fn store_listing(harness: &Harness) -> PathBuf {
@@ -12,7 +14,7 @@ fn store_listing(harness: &Harness) -> PathBuf {
     let listing = Listing {
         files: vec![ListedFile {
             path: STREAM.into(),
-            length: 4096,
+            length: STREAM_LENGTH,
             navigation: false,
         }],
     };
@@ -50,7 +52,6 @@ fn pass_end(outcome: TranscodePassOutcome) -> TranscodePassEnd {
         exit_code: None,
         ran: None,
         fields_found: None,
-        menu_text: None,
     }
 }
 
@@ -124,7 +125,9 @@ async fn a_preview_before_the_read_ends_is_refused() {
         .request_optical_title_preview(
             &harness.admin,
             IMPORT_ID,
-            OpticalPreviewRequest::Background { page: 0 },
+            OpticalPreviewRequest::ScrubStrip {
+                title_id: "00001".into(),
+            },
         )
         .await
         .unwrap_err();
@@ -145,7 +148,9 @@ async fn a_caller_without_import_permission_is_refused() {
             .request_optical_title_preview(
                 &stranger(),
                 IMPORT_ID,
-                OpticalPreviewRequest::Background { page: 0 },
+                OpticalPreviewRequest::ScrubStrip {
+                    title_id: "00001".into(),
+                },
             )
             .await
             .unwrap_err(),
@@ -301,50 +306,52 @@ fn a_kept_clip_past_the_bound_drops_the_oldest_and_its_file_only() {
 mod made {
     use super::*;
     use crate::transcoding::jobs::SourceExtent;
-    use scryer_media_types::{DiscMenu, DiscMenuStatus, DiscMetadata, MenuBackground, MenuPage};
 
-    /// Keep a menu of `pages` pages, each over the stream file.
-    fn keep_menu(harness: &Harness, pages: u8) {
-        let menu = DiscMenu {
-            status: DiscMenuStatus::Available,
-            pages: (0..pages)
-                .map(|id| MenuPage {
-                    id,
-                    width: 32,
-                    height: 16,
-                    background: MenuBackground {
-                        clip: STREAM.into(),
-                        time: f64::from(id),
-                        frame: f64::from(id),
-                    },
-                    ..Default::default()
-                })
-                .collect(),
-        };
-        crate::optical::menu::cache_menu_blocking(
-            &harness.previews(),
-            harness.scratch(),
-            IMPORT_ID,
-            &menu,
-            &DiscMetadata::default(),
-            None,
+    /// Store the navigation of a disc of `count` titles, each of the stream
+    /// file, and make the folder of the import's previews.
+    fn keep_titles(harness: &Harness, count: u32) {
+        let folder = harness.import_folder();
+        let nav = folder.join(NAV_FOLDER);
+        let mut files = vec![ListedFile {
+            path: STREAM.into(),
+            length: STREAM_LENGTH,
+            navigation: false,
+        }];
+        for (path, bytes) in crate::optical::titles::tests::titles_of_one_clip(count) {
+            let file = nav.join(&path);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, &bytes).unwrap();
+            files.push(ListedFile {
+                path,
+                length: bytes.len() as u64,
+                navigation: true,
+            });
+        }
+        std::fs::write(
+            nav.join(LISTING_FILE),
+            serde_json::to_vec(&Listing { files }).unwrap(),
         )
         .unwrap();
+        std::fs::create_dir_all(folder.join(PREVIEWS_FOLDER)).unwrap();
     }
 
-    fn background(page: u32) -> OpticalPreviewRequest {
-        OpticalPreviewRequest::Background { page }
+    /// The scrub strip of the title `number` of [`keep_titles`], from 0. Its
+    /// title is too short for more than one frame, so it is one file.
+    fn strip_of(number: u32) -> OpticalPreviewRequest {
+        OpticalPreviewRequest::ScrubStrip {
+            title_id: format!("{:05}", number + 1),
+        }
     }
 
     #[tokio::test]
-    async fn a_background_is_made_received_and_served_by_number() {
+    async fn a_strip_is_made_received_and_served_by_number() {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         let folder = store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         let asked = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         assert_eq!(asked.state, OpticalPreviewState::Running);
@@ -359,13 +366,13 @@ mod made {
             TranscodeSource::Extents(vec![SourceExtent {
                 path: folder.join("tree").join(STREAM),
                 offset: 0,
-                length: 4096,
+                length: STREAM_LENGTH,
             }])
         );
         // Asked again while it runs, the same preview answers.
         let again = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         assert_eq!(again.number, asked.number);
@@ -479,7 +486,7 @@ mod made {
         // Kept, it is answered without another pass.
         let kept = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         assert_eq!(kept.state, OpticalPreviewState::Ready);
@@ -496,11 +503,11 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 2);
-        for page in 0..2 {
+        keep_titles(&harness, 2);
+        for title in 0..2 {
             harness
                 .app
-                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(title))
                 .await
                 .unwrap();
         }
@@ -536,7 +543,7 @@ mod made {
                 .await
                 .unwrap()
                 .into_iter()
-                .find(|preview| preview.request == background(1))
+                .find(|preview| preview.request == strip_of(1))
                 .unwrap()
         };
         assert_eq!(state().await.state, OpticalPreviewState::Waiting);
@@ -580,18 +587,64 @@ mod made {
         );
     }
 
+    /// A preview waits while the worker is paused on its machine, and while
+    /// it refused one as such a worker with no status since; it starts once a
+    /// status says the worker takes work again.
+    #[tokio::test]
+    async fn a_preview_waits_for_a_paused_worker_and_starts_once_it_is_resumed() {
+        use crate::transcoding::jobs::TranscodeWorkerRefusal;
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        let app = &harness.app;
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        harness.link.paused.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_titles(&harness, 1);
+        let asked = app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
+            .await
+            .unwrap();
+        assert_eq!(asked.state, OpticalPreviewState::Waiting);
+        app.dispatch_optical_previews().await;
+        let started = || harness.link.started.lock().unwrap().len();
+        assert_eq!(started(), 0);
+
+        harness.link.paused.lock().unwrap().clear();
+        app.transcode_worker_status_taken(WORKER, true).await;
+        assert_eq!(started(), 1);
+
+        // Paused as it was given the preview: its refusal comes first.
+        let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+        app.transcode_job_refused_by_worker(WORKER, &job, TranscodeWorkerRefusal::Unavailable)
+            .await
+            .unwrap();
+        let state = async || {
+            app.optical_previews(&harness.admin, IMPORT_ID)
+                .await
+                .unwrap()[0]
+                .state
+        };
+        app.optical_preview_still_held(WORKER, &[]).await;
+        app.dispatch_optical_previews().await;
+        assert_eq!(started(), 1);
+        assert_eq!(state().await, OpticalPreviewState::Waiting);
+
+        app.transcode_worker_status_taken(WORKER, true).await;
+        assert_eq!(started(), 2);
+        assert_eq!(state().await, OpticalPreviewState::Running);
+    }
+
     #[tokio::test]
     async fn one_import_has_at_most_four_previews_open_and_one_runs_per_worker() {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 6);
+        keep_titles(&harness, 6);
         let mut states = Vec::new();
-        for page in 0..MAX_OPEN_PREVIEWS_PER_IMPORT as u32 {
+        for title in 0..MAX_OPEN_PREVIEWS_PER_IMPORT as u32 {
             states.push(
                 harness
                     .app
-                    .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                    .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(title))
                     .await
                     .unwrap()
                     .state,
@@ -606,7 +659,7 @@ mod made {
         assert_eq!(harness.link.started.lock().unwrap().len(), 1);
         let error = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(5))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(5))
             .await
             .unwrap_err();
         assert_eq!(
@@ -638,7 +691,7 @@ mod made {
         // A failed preview no longer counts against the import.
         harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(5))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(5))
             .await
             .unwrap();
     }
@@ -655,10 +708,10 @@ mod made {
             let harness = Harness::new(OpticalReadPhase::Ready);
             harness.link.workers.lock().unwrap().push(WORKER.into());
             store_listing(&harness);
-            keep_menu(&harness, 1);
+            keep_titles(&harness, 1);
             harness
                 .app
-                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
                 .await
                 .unwrap();
             let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
@@ -682,6 +735,37 @@ mod made {
         }
     }
 
+    /// A preview its worker refused because of its ffmpeg says so in the
+    /// area's own reason, not as a guard of the pass.
+    #[tokio::test]
+    async fn a_preview_refused_for_the_ffmpeg_build_says_so() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_titles(&harness, 1);
+        harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
+            .await
+            .unwrap();
+        let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+        let mut end = pass_end(TranscodePassOutcome::Failed);
+        end.guard = Some(scryer_transcode_command::codes::FFMPEG_BUILD.into());
+        harness
+            .app
+            .optical_preview_pass_ended(WORKER, &job, &end)
+            .await;
+        let previews = harness
+            .app
+            .optical_previews(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        assert_eq!(
+            previews[0].reason.as_ref().map(|reason| reason.code()),
+            Some(refusal::OpticalReason::WorkerFfmpegUnsupported.code())
+        );
+    }
+
     /// A preview whose pass failed keeps the end's code and says it in one
     /// warning, without the worker's own words.
     #[tokio::test]
@@ -703,10 +787,10 @@ mod made {
             let harness = Harness::new(OpticalReadPhase::Ready);
             harness.link.workers.lock().unwrap().push(WORKER.into());
             store_listing(&harness);
-            keep_menu(&harness, 1);
+            keep_titles(&harness, 1);
             harness
                 .app
-                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
                 .await
                 .unwrap();
             let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
@@ -761,11 +845,11 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 2);
-        for page in 0..2 {
+        keep_titles(&harness, 2);
+        for title in 0..2 {
             harness
                 .app
-                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(title))
                 .await
                 .unwrap();
         }
@@ -804,14 +888,14 @@ mod made {
     async fn the_previews_go_with_the_import_folder_and_neighbours_stay() {
         let harness = Harness::new(OpticalReadPhase::Ready);
         let folder = store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         keep_finished_blocking(
             &harness.previews(),
             harness.scratch(),
             IMPORT_ID,
             KeptPreview {
                 number: 0,
-                request: background(0),
+                request: strip_of(0),
                 files: vec![4],
                 pictures: KeptPictures::Drawable,
             },
@@ -874,13 +958,13 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 2);
+        keep_titles(&harness, 2);
         let mut asked = Vec::new();
-        for page in 0..2 {
+        for title in 0..2 {
             asked.push(
                 harness
                     .app
-                    .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                    .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(title))
                     .await
                     .unwrap(),
             );
@@ -951,7 +1035,7 @@ mod made {
         // Asked again, a preview starts afresh and its failure is forgotten.
         let again = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         assert_eq!(again.state, OpticalPreviewState::Running);
@@ -963,7 +1047,7 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         assert_eq!(
             harness
                 .app
@@ -974,7 +1058,7 @@ mod made {
         let before = chrono::Utc::now();
         harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         let deadline = harness
@@ -1015,11 +1099,11 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 2);
-        for page in 0..2 {
+        keep_titles(&harness, 2);
+        for title in 0..2 {
             harness
                 .app
-                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(title))
                 .await
                 .unwrap();
         }
@@ -1065,12 +1149,13 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         let folder = store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         let previews = folder.join(PREVIEWS_FOLDER);
         let strip = |number: u32, size: u64| KeptPreview {
             number,
             request: OpticalPreviewRequest::ScrubStrip {
-                title_id: format!("0000{number}"),
+                // Titles of their own, so none is the preview asked for.
+                title_id: format!("0010{number}"),
             },
             files: vec![size],
             pictures: KeptPictures::Drawable,
@@ -1090,7 +1175,7 @@ mod made {
 
         let asked = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         assert_eq!(asked.state, OpticalPreviewState::Running);
@@ -1119,12 +1204,12 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         let folder = store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         let previews = folder.join(PREVIEWS_FOLDER);
         std::fs::write(previews.join("unrelated.avif"), b"kept").unwrap();
         let asked = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         let (_, start) = harness.link.started.lock().unwrap()[0].clone();
@@ -1192,7 +1277,7 @@ mod made {
         // Asked again, it is made afresh under a new number.
         let again = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         assert_eq!(again.state, OpticalPreviewState::Running);
@@ -1205,11 +1290,11 @@ mod made {
     async fn two_open(harness: &Harness) -> String {
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(harness);
-        keep_menu(harness, 2);
-        for page in 0..2 {
+        keep_titles(harness, 2);
+        for title in 0..2 {
             harness
                 .app
-                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(title))
                 .await
                 .unwrap();
         }
@@ -1356,6 +1441,11 @@ mod made {
             std::fs::write(previews.join(name), b"kept").unwrap();
         }
         let menu_pictures = previews.join(crate::optical::menu::MENU_FOLDER);
+        std::fs::create_dir_all(&menu_pictures).unwrap();
+        // A picture of the menu, and one under a preview's own name.
+        for name in ["picture.webp", "40-0.avif"] {
+            std::fs::write(menu_pictures.join(name), b"drawn").unwrap();
+        }
         let index_before = std::fs::read(previews.join(PREVIEW_INDEX_FILE)).unwrap();
 
         // A new process holds nothing in memory.
@@ -1372,7 +1462,9 @@ mod made {
                 "{name}"
             );
         }
-        assert!(menu_pictures.is_dir());
+        for name in ["picture.webp", "40-0.avif"] {
+            assert_eq!(std::fs::read(menu_pictures.join(name)).unwrap(), b"drawn");
+        }
         assert_eq!(
             std::fs::read(previews.join(PREVIEW_INDEX_FILE)).unwrap(),
             index_before
@@ -1419,12 +1511,12 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         let folder = store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         let index = std::fs::read(folder.join(PREVIEWS_FOLDER).join(PREVIEW_INDEX_FILE)).ok();
         close_row(&harness);
         let error = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap_err();
         assert_eq!(
@@ -1445,12 +1537,12 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         // A removal holds the import's folder while the request comes.
         let removing = harness.previews().folders.lock(IMPORT_ID).await;
         let (app, admin) = (harness.app.clone(), harness.admin.clone());
         let request = tokio::spawn(async move {
-            app.request_optical_title_preview(&admin, IMPORT_ID, background(0))
+            app.request_optical_title_preview(&admin, IMPORT_ID, strip_of(0))
                 .await
         });
         close_row(&harness);
@@ -1480,23 +1572,21 @@ mod made {
     }
 
     #[tokio::test]
-    async fn a_menu_drawn_elsewhere_does_not_hold_up_a_removal() {
+    async fn work_in_another_imports_folder_does_not_hold_up_a_removal() {
         let harness = Harness::new(OpticalReadPhase::Ready);
         two_open(&harness).await;
         close_row(&harness);
-        // Another import's draw holds its folder and the drawing lock.
         let previews = harness.previews();
         let _other = previews
             .folders
             .lock("5a6b7c8d-1e2f-4a3b-9c4d-5e6f7a8b9c0d")
             .await;
-        let _drawing = previews.drawing.clone().lock_owned().await;
         tokio::time::timeout(
             std::time::Duration::from_secs(60),
             harness.app.remove_optical_folder(IMPORT_ID),
         )
         .await
-        .expect("the removal does not wait on another import's draw");
+        .expect("the removal does not wait on another import's work");
         assert!(
             !folder::import_folder(harness.scratch(), IMPORT_ID)
                 .unwrap()
@@ -1509,12 +1599,12 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         let folder = store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         let previews = folder.join(PREVIEWS_FOLDER);
         std::fs::write(previews.join("unrelated.avif"), b"kept").unwrap();
         let asked = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         let (_, start) = harness.link.started.lock().unwrap()[0].clone();
@@ -1568,14 +1658,14 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         harness
             .previews()
             .restored
             .store(false, std::sync::atomic::Ordering::SeqCst);
         let error = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap_err();
         assert_eq!(
@@ -1586,7 +1676,7 @@ mod made {
         harness.app.restore_optical_previews().await;
         let asked = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         assert_eq!(asked.state, OpticalPreviewState::Running);
@@ -1597,13 +1687,13 @@ mod made {
         let mut harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         harness.app = harness.app.with_test_overrides(|services| {
             services.with_transcoding_disabled_by_environment(true)
         });
         let error = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap_err();
         assert_eq!(
@@ -1623,7 +1713,7 @@ mod made {
             IMPORT_ID,
             KeptPreview {
                 number: 0,
-                request: background(0),
+                request: strip_of(0),
                 files: vec![4],
                 pictures: KeptPictures::Drawable,
             },
@@ -1665,8 +1755,8 @@ mod made {
     }
 
     /// Keep one preview per entry of `stored`, numbered in order, as a
-    /// version that did not look at stills kept them: `Background` pages of
-    /// one file each, and an index that says nothing of them.
+    /// version that did not look at stills kept them: strips of one file
+    /// each, and an index that says nothing of them.
     fn keep_unchecked(harness: &Harness, stored: &[Vec<u8>]) -> PathBuf {
         let previews = previews_folder(harness.scratch(), IMPORT_ID).unwrap();
         std::fs::create_dir_all(&previews).unwrap();
@@ -1675,7 +1765,7 @@ mod made {
             std::fs::write(previews.join(preview_file_name(number, 0, false)), bytes).unwrap();
             ready.push(KeptPreview {
                 number,
-                request: background(number),
+                request: strip_of(number),
                 files: vec![bytes.len() as u64],
                 pictures: KeptPictures::Unchecked,
             });
@@ -1706,7 +1796,7 @@ mod made {
             .unwrap()
             .join(STREAM);
         std::fs::create_dir_all(stream.parent().unwrap()).unwrap();
-        std::fs::write(stream, vec![0_u8; 4096]).unwrap();
+        std::fs::write(stream, vec![0_u8; STREAM_LENGTH as usize]).unwrap();
     }
 
     async fn listed(harness: &Harness) -> Vec<OpticalPreview> {
@@ -1747,7 +1837,7 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 2);
+        keep_titles(&harness, 2);
         keep_copy(&harness);
         let previews = keep_unchecked(&harness, &[drawable(), undrawable()]);
         // Files that are not the broken preview's own, some nearly so.
@@ -1769,8 +1859,8 @@ mod made {
                 .map(|preview| (preview.number, preview.request.clone(), preview.state))
                 .collect::<Vec<_>>(),
             [
-                (0, background(0), OpticalPreviewState::Ready),
-                (2, background(1), OpticalPreviewState::Running),
+                (0, strip_of(0), OpticalPreviewState::Ready),
+                (2, strip_of(1), OpticalPreviewState::Running),
             ]
         );
         assert_eq!(harness.link.started.lock().unwrap().len(), 1);
@@ -1844,7 +1934,7 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         keep_copy(&harness);
         let previews = keep_unchecked(&harness, &[drawable()]);
         assert_eq!(listed(&harness).await[0].state, OpticalPreviewState::Ready);
@@ -1902,13 +1992,13 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 2);
+        keep_titles(&harness, 2);
         keep_copy(&harness);
         keep_unchecked(&harness, &[drawable(), undrawable()]);
-        let ask = |page| {
+        let ask = |title| {
             harness
                 .app
-                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(title))
         };
         let good = ask(0).await.unwrap();
         assert_eq!((good.number, good.state), (0, OpticalPreviewState::Ready));
@@ -1926,7 +2016,7 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 2);
+        keep_titles(&harness, 2);
         keep_unchecked(&harness, &[drawable(), undrawable()]);
         let refused = refusal::OpticalReason::PreviewCannotBeRemade;
         let code = refused.code();
@@ -1938,7 +2028,7 @@ mod made {
                 shown[1],
                 OpticalPreview {
                     number: 1,
-                    request: background(1),
+                    request: strip_of(1),
                     state: OpticalPreviewState::Failed,
                     reason: Some(refused.into()),
                     files: vec![],
@@ -1947,7 +2037,7 @@ mod made {
         }
         let error = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(1))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(1))
             .await
             .unwrap_err();
         assert_eq!(error.validation_reason(), Some(code));
@@ -1967,7 +2057,7 @@ mod made {
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
         let count = MAX_OPEN_PREVIEWS_PER_IMPORT + 2;
-        keep_menu(&harness, u8::try_from(count).unwrap());
+        keep_titles(&harness, u32::try_from(count).unwrap());
         keep_copy(&harness);
         keep_unchecked(&harness, &vec![undrawable(); count]);
         let shown = listed(&harness).await;
@@ -1983,7 +2073,7 @@ mod made {
         );
         // One ends, and the next read asks for one that waited.
         let ended = harness.previews().lock().remove(0);
-        assert!(ended.request.is(&background(0)));
+        assert_eq!(ended.request, strip_of(0));
         assert_eq!(listed(&harness).await.len(), count);
         assert_eq!(
             harness.previews().lock().len(),
@@ -1995,7 +2085,7 @@ mod made {
     async fn no_worker_reports_an_undrawable_preview_with_why() {
         let harness = Harness::new(OpticalReadPhase::Ready);
         store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         keep_copy(&harness);
         keep_unchecked(&harness, &[undrawable()]);
         let shown = listed(&harness).await;
@@ -2017,10 +2107,10 @@ mod made {
         let harness = Harness::new(OpticalReadPhase::Ready);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 1);
+        keep_titles(&harness, 1);
         harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         let (_, start) = harness.link.started.lock().unwrap()[0].clone();
@@ -2047,19 +2137,19 @@ mod made {
         assert!(kept(&harness).ready.is_empty());
     }
 
-    /// An import whose read runs with its one stream file accepted, its
-    /// menu kept, and a preview of the menu's page asked for.
+    /// An import whose read runs with its one stream file accepted, and a
+    /// preview of its one title asked for.
     async fn asked_during_the_read() -> (Harness, crate::transcoding::jobs::TranscodeJob, u32) {
         use crate::optical::test_harness::{piece, read_job};
         let harness = Harness::new(OpticalReadPhase::Reading);
         harness.link.workers.lock().unwrap().push(WORKER.into());
         store_listing(&harness);
-        keep_menu(&harness, 1);
-        let mut job = read_job(&[(STREAM, 4096)]);
+        keep_titles(&harness, 1);
+        let mut job = read_job(&[(STREAM, STREAM_LENGTH)]);
         harness.start_read(&job).await;
         let early = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap_err();
         assert_eq!(
@@ -2067,11 +2157,11 @@ mod made {
             Some(refusal::OpticalReason::ImportNotReady.code())
         );
         let accepted = harness.scratch().join("read-job/file");
-        job.ledger.pieces.push(piece(0, &accepted, 4096));
+        job.ledger.pieces.push(piece(0, &accepted, STREAM_LENGTH));
         harness.store_read(&job).await;
         let asked = harness
             .app
-            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
             .await
             .unwrap();
         assert_eq!(asked.state, OpticalPreviewState::Running);
@@ -2081,7 +2171,7 @@ mod made {
             TranscodeSource::Extents(vec![SourceExtent {
                 path: accepted,
                 offset: 0,
-                length: 4096,
+                length: STREAM_LENGTH,
             }])
         );
         (harness, job, asked.number)
@@ -2127,7 +2217,7 @@ mod made {
                     .unwrap()
                     .join(STREAM),
                 offset: 0,
-                length: 4096,
+                length: STREAM_LENGTH,
             }])
         );
         let records = harness.imports.previews.lock().unwrap().clone();
@@ -2148,48 +2238,6 @@ mod made {
         assert_eq!(failed.number, number);
         assert_eq!(failed.state, OpticalPreviewState::Failed);
         assert_eq!(harness.link.started.lock().unwrap().len(), 2);
-    }
-
-    /// Menu text is read from pictures Scryer drew: it starts while a
-    /// preview waits for the read's end, and never waits for it itself.
-    #[tokio::test]
-    async fn menu_text_goes_on_while_a_preview_waits_for_the_reads_end() {
-        use crate::optical::menu_text::tests as menu_text;
-        let (harness, mut job, _) = asked_during_the_read().await;
-        let first = harness.link.started.lock().unwrap()[0].1.job_id.clone();
-        harness
-            .link
-            .menu_text_workers
-            .lock()
-            .unwrap()
-            .push(WORKER.into());
-        menu_text::keep_menu(&harness, &["00800"], None);
-        assert_eq!(
-            harness.app.optical_menu_text(IMPORT_ID).await.0,
-            crate::optical::OpticalMenuTextStatus::Reading
-        );
-        assert_eq!(harness.link.started.lock().unwrap().len(), 1);
-
-        job.optical.as_mut().unwrap().placement =
-            Some(crate::transcoding::jobs::OpticalPlacement::Moving);
-        harness.store_read(&job).await;
-        harness
-            .app
-            .optical_preview_ended_early(WORKER, &first, refusal::OpticalReason::ReadIncomplete)
-            .await;
-        let text = harness.link.started.lock().unwrap()[1].1.job_id.clone();
-        assert!(harness.previews().menu_text_is_open(IMPORT_ID));
-
-        harness
-            .app
-            .optical_preview_ended_early(WORKER, &text, refusal::OpticalReason::ReadIncomplete)
-            .await;
-        assert!(!harness.previews().menu_text_is_open(IMPORT_ID));
-        assert_eq!(harness.link.started.lock().unwrap().len(), 2);
-        assert_eq!(
-            only_preview(&harness).await.state,
-            OpticalPreviewState::Waiting
-        );
     }
 
     #[tokio::test]
@@ -2241,7 +2289,6 @@ fn a_dvd_title_is_previewed_from_the_sectors_it_plays() {
     let files = crate::optical::dvd_fixture::dvd_files(&[six_episodes()]);
     folder::store_navigation_blocking(harness.scratch(), IMPORT_ID, &frame(&files)).unwrap();
     let (source, ..) = prepare::prepare_blocking(
-        &harness.previews(),
         harness.scratch(),
         IMPORT_ID,
         &OpticalPreviewRequest::ScrubStrip {
@@ -2271,7 +2318,6 @@ fn a_dvd_title_is_previewed_from_the_sectors_it_plays() {
     );
     // A run of the title's chapters is previewed from its own.
     let (source, ..) = prepare::prepare_blocking(
-        &harness.previews(),
         harness.scratch(),
         IMPORT_ID,
         &OpticalPreviewRequest::ScrubStrip {

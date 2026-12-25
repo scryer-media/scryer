@@ -3975,6 +3975,7 @@ export const setupVisibilitySettingsQuery = `query SetupVisibilitySettings {
 export const generalSettingsQuery = `query GeneralSettings {
   generalSettings {
     disabledFacets
+    adultContentAllowed
     hiddenSubsystems
     apiExplorerEnabled
     experimentalFeaturesEnabled
@@ -4011,6 +4012,7 @@ export const myUiSettingsQuery = `query MyUiSettings {
     discoveryGridHideOwned
     discoveryGridHideRequested
     discoveryHideWatched
+    discoveryShowAdult
     density
     sidebarMode
     defaultLandingView
@@ -4763,6 +4765,7 @@ export const instanceFeaturesQuery = `query InstanceFeatures {
     personalizedDiscoveryEnabled
     transcodingDisabledByEnvironment
     disabledFacets
+    adultContentAllowed
     hiddenSubsystems
     viewableFacets
   }

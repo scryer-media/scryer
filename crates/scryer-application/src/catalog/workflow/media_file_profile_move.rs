@@ -10,7 +10,7 @@
 //! and the profile it leaves keeps whatever else it holds.
 
 use super::*;
-use crate::library_rename::{RENAME_NOT_PLANNED, ReassignedFileRename};
+use crate::library_rename::{ReassignedFileRename, RenameReason};
 use crate::media_file_profile_move_refusal as refusal;
 use crate::{
     MediaFileProfileMove, MediaFileProfileMoveOutcome, MediaFileProfileMoveRequest,
@@ -189,7 +189,7 @@ impl AppUseCase {
                 .await
             {
                 Ok(ReassignedFileRename::Refused { reason_code, .. })
-                    if reason_code == RENAME_NOT_PLANNED =>
+                    if reason_code.is(RenameReason::NotPlanned) =>
                 {
                     ReassignedFileRename::Placed {
                         previous_path: media_file.file_path.clone(),
@@ -198,7 +198,7 @@ impl AppUseCase {
                 }
                 Ok(rename) => rename,
                 Err(error) => ReassignedFileRename::Failed {
-                    reason_code: "rename_plan_failed".into(),
+                    reason_code: RenameReason::PlanFailed.into(),
                     message: error.to_string(),
                 },
             }
@@ -438,7 +438,7 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
             let mut facts = facts;
             facts.push(RefusalFact::new(
                 refusal::RENAME_REASON_FACT,
-                reason_code.clone(),
+                reason_code.code(),
             ));
             AppError::validation_refused_with_facts(
                 refusal::RENAME_REFUSED,
@@ -453,7 +453,10 @@ fn profile_move_rename_refusal(rename: ReassignedFileRename, facts: Vec<RefusalF
             message,
         } => {
             let mut facts = facts;
-            facts.push(RefusalFact::new(refusal::RENAME_REASON_FACT, reason_code));
+            facts.push(RefusalFact::new(
+                refusal::RENAME_REASON_FACT,
+                reason_code.code(),
+            ));
             AppError::validation_refused_with_facts(
                 refusal::RENAME_FAILED,
                 format!("moving the file to its new name failed: {message}; it was left as it was"),

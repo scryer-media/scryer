@@ -1,10 +1,11 @@
-query SearchTitlesBatch($requests: [TvdbSearchBatchRequestInput!]!, $kind: String!, $language: String!, $createMissing: Boolean!) {
-  searchTitlesBatch(requests: $requests, kind: $kind, language: $language, createMissing: $createMissing, clientCapabilities: [TMDB_PRIMARY_SERIES]) {
+query SearchTitlesBatch($requests: [TvdbSearchBatchRequestInput!]!, $kind: String!, $language: String!, $createMissing: Boolean!, $includeAdult: Boolean!) {
+  searchTitlesBatch(requests: $requests, kind: $kind, language: $language, createMissing: $createMissing, clientCapabilities: [TMDB_PRIMARY_SERIES, ANIME_PRIMARY_SERIES], includeAdult: $includeAdult) {
     query
     type
     year
     results {
       title_id
+      is_adult
       primary_source
       tvdb_id
       name

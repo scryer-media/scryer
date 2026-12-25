@@ -2,7 +2,9 @@ use crate::transcode_workers::*;
 use graphql_turbo::ID;
 use scryer_application::transcoding::workers::{
     self as app_workers,
-    check_in::{FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerRuntime},
+    check_in::{
+        FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerFfmpegBuild, WorkerRuntime,
+    },
 };
 use scryer_interface_media::types::Long;
 
@@ -120,6 +122,13 @@ impl From<app_workers::TranscodeWorkerView> for TranscodeWorkerPayload {
             problems: value.problems.into_iter().map(Into::into).collect(),
             ffmpeg_release: worker.ffmpeg_release.map(|release| release.to_string()),
             ffmpeg_source: worker.ffmpeg_source.into(),
+            ffmpeg_build: worker
+                .check_in
+                .as_ref()
+                .map_or(WorkerFfmpegBuild::Unknown, |check_in| {
+                    check_in.ffmpeg.build()
+                })
+                .into(),
             check_in: worker.check_in.map(Into::into),
             cpu_threads: worker.cpu_threads.into(),
             parked_job_count,
@@ -179,6 +188,17 @@ impl From<app_workers::ParkedJob> for TranscodeWorkerParkedJobPayload {
             parked_at: value.parked_at,
             received_at: value.received_at,
             subject: None,
+        }
+    }
+}
+
+impl From<WorkerFfmpegBuild> for TranscodeWorkerFfmpegBuildValue {
+    fn from(value: WorkerFfmpegBuild) -> Self {
+        match value {
+            WorkerFfmpegBuild::Current => Self::Current,
+            WorkerFfmpegBuild::Outdated => Self::Outdated,
+            WorkerFfmpegBuild::Outside => Self::Outside,
+            WorkerFfmpegBuild::Unknown => Self::Unknown,
         }
     }
 }

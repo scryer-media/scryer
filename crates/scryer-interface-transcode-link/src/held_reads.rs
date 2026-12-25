@@ -43,7 +43,9 @@ use bytes::Bytes;
 use chrono::Utc;
 use scryer_application::AppResult;
 use scryer_application::optical::refusal::PassReason;
-use scryer_application::optical::{OpticalDiscPlace, OpticalHeldCopy, OpticalHeldFile};
+use scryer_application::optical::{
+    OpticalDiscPlace, OpticalHeldCopy, OpticalHeldFile, OpticalReadCauseKind,
+};
 use scryer_application::transcoding::jobs::{
     OpticalReadFile, OpticalReadHeld, OpticalReadKept, OpticalReadStart, SettledOpticalRead,
     TranscodePiece, TranscodeRunAnswer,
@@ -55,7 +57,7 @@ use scryer_transcode_link::chunks::{
     hash_header_value,
 };
 use scryer_transcode_link::messages::{PassEnd, PassReport, Push, UploadFinish};
-use scryer_transcode_link::read_cause::ReadCause;
+use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind};
 use scryer_transcode_link::titles::{TitleOutcome, TitleResult};
 use scryer_transcode_link::{ErrorKind, LinkError};
 use tracing::{debug, info, warn};
@@ -91,13 +93,14 @@ enum Given {
 }
 
 /// Whether both are the same run of the same read. When its import expires
-/// is no part of that.
+/// and the menu language are no part of that.
 pub(super) fn same_run(held: &OpticalReadStart, start: &OpticalReadStart) -> bool {
     let import = |start: &OpticalReadStart| start.keep.as_ref().map(|keep| keep.import_id.clone());
     import(held) == import(start)
         && *held
             == OpticalReadStart {
                 keep: held.keep.clone(),
+                menu_language: held.menu_language,
                 ..start.clone()
             }
 }
@@ -111,16 +114,32 @@ pub(super) fn kept_use(kept: KeptUse) -> OpticalReadKept {
     }
 }
 
-/// Say why a disc read did not end well, as its worker's codes name it: once
-/// for the pass and once for each reader it tried.
+/// Say why a disc read, or a direct request of a drive, did not end well, as
+/// its worker's codes name it: once for the pass, once for each reader it
+/// tried and once for what failed in a look at the disc, which may be the one
+/// for its menu after a read that ended well.
+///
+/// A read whose files all arrived, and which its reader only cannot vouch
+/// for, ended well: it is said as that, and what kept an earlier reader from
+/// reading as that reader's.
 pub(super) fn log_read_causes(worker_id: &str, job_id: &str, run: u32, report: &PassReport) {
-    if report.end == PassEnd::PassDone {
-        return;
+    let unvouched = super::only_unvouched(report);
+    if let Some(files) = unvouched {
+        info!(
+            worker_id,
+            job_id,
+            run,
+            cause = OpticalReadCauseKind::Unvouched.code(),
+            files,
+            "a disc was read whole; its reader cannot confirm the files itself"
+        );
     }
     let causes = report
         .read_cause
         .iter()
-        .chain(report.tried.iter().filter_map(|tried| tried.cause.as_ref()));
+        .chain(report.tried.iter().filter_map(|tried| tried.cause.as_ref()))
+        .filter(|_| report.end != PassEnd::PassDone)
+        .filter(|cause| unvouched.is_none() || cause.kind != ReadCauseKind::Unvouched);
     for cause in causes {
         let ReadCause {
             kind, file, upload, ..
@@ -136,7 +155,30 @@ pub(super) fn log_read_causes(worker_id: &str, job_id: &str, run: u32, report: &
             upload_fault = ?upload.map(|upload| upload.kind),
             upload_status = upload.and_then(|upload| upload.status),
             upload_reason = upload.and_then(|upload| upload.reason).map(ErrorKind::code),
-            "a disc read did not end well"
+            read_whole = unvouched.is_some(),
+            "{}",
+            if unvouched.is_some() {
+                "a reader could not read the disc; another read it"
+            } else {
+                "a disc read did not end well"
+            }
+        );
+    }
+    if let Some(fault) = &report.navigation_fault {
+        info!(
+            worker_id,
+            job_id,
+            run,
+            end = report.end.code(),
+            fault = fault.kind.code(),
+            file = fault.file.as_deref(),
+            length = fault.length,
+            offset = fault.offset,
+            io = fault.io.map(|io| io.kind.code()),
+            io_code = fault.io.and_then(|io| io.code),
+            drive_state = ?fault.state,
+            detail = report.detail.as_str(),
+            "a look at a disc failed"
         );
     }
 }
@@ -182,7 +224,7 @@ pub(super) async fn read_ended(
     report: PassReport,
 ) -> AppResult<TranscodeRunAnswer> {
     let (job_id, run) = (start.job_id.as_str(), start.run);
-    let reason = PassReason::of(report.end);
+    let reason = PassReason::of_report(report.end, report.guard.as_deref());
     let mut read = optical_read_report(&report, &start.files);
     read.held = held_copy(worker_id, start, &report);
     let kept = report.kept.map(kept_use);
@@ -327,13 +369,14 @@ impl LinkJobs {
         worker_id: &str,
         start: &OpticalReadStart,
     ) -> Option<ReadForm> {
-        let optical = self
+        let (optical, ffmpeg) = self
             .registry
             .with_optical_control(worker_id, |conn| {
-                conn.worker.optical.clone().filter(|_| !conn.worker.off)
+                let optical = conn.worker.optical.clone().filter(|_| !conn.worker.off)?;
+                Some((optical, conn.ffmpeg.clone()))
             })
             .flatten()
-            .filter(|optical| optical.hold_reads || !stays_with_worker(start))?;
+            .filter(|(optical, _)| optical.hold_reads || !stays_with_worker(start))?;
         let spec = convert::disc_read_spec(start);
         let decided = self
             .lock()
@@ -387,17 +430,17 @@ impl LinkJobs {
             ReadForm::Blocks if stays_with_worker(start) => false,
             ReadForm::Blocks if start.titles.is_empty() => self
                 .leases
-                .allow_disc_read(worker_id, job, run, &spec, &optical),
+                .allow_disc_read(worker_id, job, run, &spec, &optical, &ffmpeg),
             ReadForm::Blocks => self
                 .leases
-                .allow_title_pass(worker_id, job, run, &spec, &optical),
+                .allow_title_pass(worker_id, job, run, &spec, &optical, &ffmpeg),
             // Only a read of the whole disc has a menu's files to send first.
             ReadForm::Chunks(_) if start.titles.is_empty() && !stays_with_worker(start) => self
                 .leases
-                .allow_menu_first_read(worker_id, job, run, &spec, &optical),
+                .allow_menu_first_read(worker_id, job, run, &spec, &optical, &ffmpeg),
             ReadForm::Chunks(_) => self
                 .leases
-                .allow_resumed_read(worker_id, job, run, &spec, &optical),
+                .allow_resumed_read(worker_id, job, run, &spec, &optical, &ffmpeg),
         };
         allowed.then_some(form)
     }
@@ -573,6 +616,7 @@ impl LinkJobs {
                 hold,
             }),
             title: None,
+            menu_language: convert::menu_language(start),
         };
         self.registry.drive_job_given(worker_id, &start.drive_id);
         if self.registry.push(worker_id, job) && self.registry.push(worker_id, &pass) {
@@ -904,7 +948,7 @@ impl LinkJobs {
         info!(job_id = %start.job_id, run = start.run, unreadable = report.unreadable.len(), "every file of a disc read is held; its worker is not asked");
         Some(SettledOpticalRead {
             pieces,
-            reason: PassReason::of(report.end),
+            reason: PassReason::of_report(report.end, report.guard.as_deref()),
             report: optical_read_report(&report, &start.files),
             end: pass_end(report),
         })

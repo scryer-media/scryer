@@ -132,6 +132,7 @@ mod tests {
             off,
             optical: Some(Optical {
                 menu_clips: false,
+                menu_pages: false,
                 resume_reads: false,
                 hold_reads: false,
                 title_builds: None,

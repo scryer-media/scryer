@@ -103,6 +103,19 @@ Two switches, same UI rules. The facets hook and the instance setting's accessor
 - **Discovery items get their facet from the one helper.** Anime hidden: an anime film counts as a Movie (searchable, addable, requestable into a Movie library); anime series are filtered out. Never read an item's content type to choose a facet.
 - **A hidden facet's route redirects** to the first visible facet's overview. Direct links to an owned title still open.
 
+## Adult content
+
+Hard invariant. Every change, every review.
+
+- **Two switches, both off by default.** The administrator allows adult content for the instance in Settings → General. Each user then opts in for themself in Settings → Profile. Adult content is shown to a request only when both are on. A user's saved choice has no effect while the instance switch is off.
+- **Never in a standard feed.** With either switch off, no adult title appears anywhere that offers titles the user did not already have: discovery rails, hero, browse, sections, more-like-this, neighbours, collections, watchlist suggestions, search and add-title results, request search, list previews, unmatched-scan candidates, anything new.
+- **One function decides.** Server code asks the one function that combines the instance switch and the calling user's choice. No site reads the user's setting or the instance setting on its own. No user on the request (background work, an automation key without an opted-in user): leave adult out.
+- **The server decides.** The filter is in the query or on the server before the reply is built. The web only reflects it. Turning the user switch on while the instance switch is off is refused with a reason code.
+- **Adult is the gateway's answer.** A title is adult when the gateway's title-level `is_adult` says so. Never derived from tags in Scryer; the Nudity tag alone is not adult.
+- **Owned titles are facts.** A title in a library the viewer can see stays visible wherever it is listed. A request for a title by its explicit id is allowed. Neither switch gates these. A discovery card for an adult title the viewer does not own is not opened, even by key. A library scan searches with adult titles included so the operator's own folders match.
+- **Background work adds nothing adult** on its own: list sync, recommendations and automatic adds leave adult titles out unless the instance switch is on and the owning user has opted in.
+- **A new surface that lists titles** takes the rule from the one function and ships with a test proving an adult title is left out with either switch off.
+
 ## Translations
 
 25 locales: `en`, `cs`, `da`, `de`, `el`, `es`, `fi`, `fr`, `hu`, `it`, `ja`, `ko`, `nb`, `nl`, `pl`, `pt_BR`, `ro`, `ru`, `sr`, `sv`, `tr`, `uk`, `zh_CN`, `zh_HK`, `zh_TW`. English is the source; the rest stay at full parity. A coverage test enforces it in CI.

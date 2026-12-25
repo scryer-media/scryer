@@ -19,7 +19,7 @@ use crate::plugins::catalog::RequiredSigner;
 pub const OIDC_ISSUER: &str = "https://token.actions.githubusercontent.com";
 
 /// The ffmpeg release an install takes, and the oldest an update offers.
-pub const FFMPEG_DEFAULT_VERSION: &str = "9.1-scryer.6";
+pub const FFMPEG_DEFAULT_VERSION: &str = "9.1-scryer.7";
 /// The worker release an install takes, and the oldest an update offers: the
 /// release whose link crates Scryer is built against.
 pub const WORKER_DEFAULT_VERSION: &str = "0.2.4";
@@ -290,6 +290,16 @@ impl ReleaseVersion {
         self.product
     }
 
+    /// Whether it is an ffmpeg at the level disc and menu work needs. The
+    /// release's own count is the level its version line reports.
+    pub fn does_disc_and_menu_work(&self) -> bool {
+        match self.product {
+            Product::Ffmpeg => scryer_transcode_command::ForkLevel::DISC_AND_MENU_WORK
+                .reached_by(self.fork.map(scryer_transcode_command::ForkLevel)),
+            Product::Worker => false,
+        }
+    }
+
     /// The version as the release spells it.
     pub fn as_str(&self) -> &str {
         &self.text
@@ -429,19 +439,20 @@ mod tests {
     #[test]
     fn the_default_release_derives_its_tag_urls_and_signer() {
         let version = Product::Ffmpeg.default_version();
-        assert_eq!(version.tag(), "n9.1-scryer.6");
+        assert_eq!(version.tag(), "n9.1-scryer.7");
+        assert!(version.does_disc_and_menu_work());
         let source = ReleaseSource::github(Product::Ffmpeg);
         assert_eq!(
             source.manifest_url(&version),
-            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.6/scryer-ffmpeg.json"
+            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.7/scryer-ffmpeg.json"
         );
         assert_eq!(
             source.bundle_url(&version),
-            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.6/scryer-ffmpeg.json.sigstore.json"
+            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.7/scryer-ffmpeg.json.sigstore.json"
         );
         assert_eq!(
             source.archive_url(&version, "linux-x86_64"),
-            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.6/scryer-ffmpeg-9.1-scryer.6-linux-x86_64.tar.zst"
+            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.7/scryer-ffmpeg-9.1-scryer.7-linux-x86_64.tar.zst"
         );
         assert_eq!(
             source.latest_url(),
@@ -456,7 +467,7 @@ mod tests {
                 signer.github_workflow.as_deref().unwrap(),
                 signer.github_ref.as_deref().unwrap()
             ),
-            "https://github.com/scryer-media/scryer-ffmpeg/.github/workflows/scryer-release.yml@refs/tags/n9.1-scryer.6"
+            "https://github.com/scryer-media/scryer-ffmpeg/.github/workflows/scryer-release.yml@refs/tags/n9.1-scryer.7"
         );
     }
 
@@ -558,7 +569,7 @@ mod tests {
         let version = Product::Ffmpeg.default_version();
         assert_eq!(
             source.manifest_url(&version),
-            "http://127.0.0.1:9/download/n9.1-scryer.6/scryer-ffmpeg.json"
+            "http://127.0.0.1:9/download/n9.1-scryer.7/scryer-ffmpeg.json"
         );
         assert_eq!(source.latest_url(), "http://127.0.0.1:9/latest");
     }

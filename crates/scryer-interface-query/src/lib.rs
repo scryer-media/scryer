@@ -3731,6 +3731,7 @@ impl SystemQueries {
             api_explorer_enabled: features.api_explorer_enabled,
             experimental_features_enabled: features.experimental_features_enabled,
             personalized_discovery_enabled: features.personalized_discovery_enabled,
+            adult_content_allowed: features.adult_content_allowed,
             transcoding_disabled_by_environment: features.transcoding_disabled_by_environment,
             disabled_facets: features
                 .disabled_facets
@@ -4995,9 +4996,9 @@ impl AcquisitionQueries {
             } else {
                 false
             };
-            payloads.push(from_tracked_rule_pack(
+            payloads.push(crate::mappers::from_tracked_rule_pack(
                 installation,
-                available,
+                available.map(|candidate| candidate.version),
                 auto_update_available,
                 &rule_sets,
             ));

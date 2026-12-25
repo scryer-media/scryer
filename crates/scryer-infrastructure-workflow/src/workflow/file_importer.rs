@@ -3883,7 +3883,7 @@ fn reconcile_existing_destination(
                 "a file changed while the two were compared",
             ));
         }
-        disk::Check::Unread(said) => return Err(adoption_unread(source, dest, &said)),
+        disk::Check::Unread(said) => return Err(adoption_unread(source, dest, &said.to_string())),
     }
     // A destination of the same content that the cheap look called distinct
     // without file numbers to rely on, a link, or a path on a share, may

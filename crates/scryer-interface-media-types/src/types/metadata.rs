@@ -242,7 +242,7 @@ pub struct MetadataMoviePayload {
 #[derive(SimpleObject, Clone)]
 /// Full metadata gateway series record with seasons and optional episodes.
 pub struct MetadataSeriesPayload {
-    /// TVDB series ID, or an empty string for a TMDB-primary series.
+    /// TVDB series ID, or an empty string for a series TVDB does not have.
     pub tvdb_id: String,
     /// SMG canonical series title ID, or null when unavailable.
     pub smg_id: Option<i64>,
@@ -317,7 +317,7 @@ pub struct MetadataAnimeMoviePayload {
 /// Metadata gateway season record.
 pub struct MetadataSeasonPayload {
     /// TVDB season ID, or an empty string when the season has none (a
-    /// TMDB-primary series).
+    /// series TVDB does not have).
     pub tvdb_id: String,
     /// TMDB season ID, when the metadata provider knows one.
     pub tmdb_id: Option<i64>,

@@ -336,13 +336,13 @@ const menuOf = (targets: MenuResolvedTarget[]): DiscMenu => ({
       passesOn: false,
       width: 720,
       height: 480,
-      hasBackground: false,
-      composites: [],
+      background: "NONE",
+      still: null,
       buttons: targets.map((resolved, index) => ({
         number: index + 1,
         autoAction: false,
         rect: { x: index * 50, y: 0, width: 40, height: 20 },
-        backgroundArea: null,
+        wordsArea: null,
         pictures: [],
         targets: [
           {

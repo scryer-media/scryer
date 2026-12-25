@@ -950,6 +950,34 @@ mod tests {
     }
 
     #[test]
+    fn an_anidb_only_series_searches_by_its_anidb_id() {
+        let mut title = anime_title();
+        title.imdb_id = None;
+        title.external_ids = vec![
+            ExternalId::with_kind("smg", "title", "404"),
+            ExternalId::with_kind("anidb", "anime", "70001"),
+        ];
+        let episode = official_episode(2, None);
+        let item = wanted_episode_item(&episode);
+
+        let result = build_search_queries(
+            &title,
+            &item,
+            Some(&episode),
+            &FacetRegistry::new(),
+            None,
+            AbsoluteScale::for_catalog([&episode]),
+            None,
+        );
+
+        assert_eq!(result.anidb_id.as_deref(), Some("70001"));
+        assert_eq!(result.tvdb_id, None);
+        assert_eq!(result.tmdb_id, None);
+        assert_eq!(result.imdb_id, None);
+        assert_eq!((result.season, result.episode), (Some(1), Some(2)));
+    }
+
+    #[test]
     fn an_episode_no_community_season_covers_adds_nothing() {
         // Official season 2 is outside every bridge range.
         let mut episode = official_episode(1, None);

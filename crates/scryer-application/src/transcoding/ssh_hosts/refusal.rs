@@ -27,8 +27,8 @@ crate::reason_codes! {
         ProxyNotSshTunnel => "TRANSCODE_SSH_HOST_PROXY_NOT_SSH_TUNNEL",
         /// An enabled host was given a proxy configuration that is turned off.
         ProxyDisabled => "TRANSCODE_SSH_HOST_PROXY_DISABLED",
-        /// The ffmpeg path is empty, too long, holds a control character, or is
-        /// neither a bare program name nor an absolute path.
+        /// The ffmpeg path is too long, holds a control character, or is not an
+        /// absolute path.
         FfmpegPathInvalid => "TRANSCODE_SSH_HOST_FFMPEG_PATH_INVALID",
         /// No worker path was given.
         WorkerPathRequired => "TRANSCODE_SSH_HOST_WORKER_PATH_REQUIRED",

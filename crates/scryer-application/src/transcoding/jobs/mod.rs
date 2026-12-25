@@ -53,6 +53,8 @@ pub use plan::{TranscodePass, TranscodePlan};
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
+#[cfg(feature = "runtime-media-analysis")]
+pub(crate) use queue::bounded_detail;
 pub(crate) use queue::executor_ref;
 pub(crate) use queue::scratch_free_bytes;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(unused_imports))]
@@ -524,6 +526,11 @@ pub struct OpticalRead {
     /// read's files came from. Only that disc is ejected after the read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_generation: Option<u64>,
+    /// Bytes of the disc's files that a read of the whole disc does not send,
+    /// as they came with its inspection. 0 for a read of chosen titles, and
+    /// for one stored before they were counted.
+    #[serde(default, skip_serializing_if = "is_no_bytes")]
+    pub inspected_bytes: u64,
     /// Bytes of the disc's files its import holds from earlier runs, as last
     /// counted: the next run goes on from them.
     #[serde(default, skip_serializing_if = "is_no_bytes")]
@@ -628,6 +635,9 @@ pub struct OpticalReadStart {
     /// The import whose scratch folder keeps what the read sends across its
     /// runs; `None` keeps nothing past the run.
     pub keep: Option<OpticalReadKeep>,
+    /// The menu language, a two-letter code, its worker is asked to draw the
+    /// disc's menu in. No part of what the read is.
+    pub menu_language: Option<&'static str>,
 }
 
 /// Whose and until when what a disc read sent is kept.
@@ -660,8 +670,8 @@ pub struct OpticalReadHeld {
 }
 
 impl OpticalReadStart {
-    /// The most bytes the run uploads: every stream file once, or every
-    /// title at its largest.
+    /// The most bytes of the disc the run uploads: every stream file once, or
+    /// every title at its largest. The menu's pages come beside them.
     pub fn total_bytes(&self) -> u64 {
         self.files.iter().map(|file| file.length).sum()
     }
@@ -704,6 +714,7 @@ impl OpticalRead {
                 import_id: import_id.to_owned(),
                 expires_at: scryer_domain::optical_copy_expires_at(now),
             }),
+            menu_language: None,
         })
     }
 
@@ -803,6 +814,7 @@ impl OpticalRead {
             last_failure: None,
             retry_at: None,
             read_generation: None,
+            inspected_bytes: 0,
             held_bytes: 0,
             held_files: 0,
             placement: None,
@@ -901,6 +913,16 @@ impl OpticalRead {
     /// titles may.
     pub fn total_bytes(&self) -> u64 {
         self.files.iter().map(|file| file.length).sum()
+    }
+
+    /// Bytes of the disc Scryer has once it `received` that much of the
+    /// read: 0 before the first, and the whole disc's at the read's end.
+    pub fn with_inspected(&self, received: u64) -> u64 {
+        if received == 0 {
+            0
+        } else {
+            received.saturating_add(self.inspected_bytes)
+        }
     }
 }
 

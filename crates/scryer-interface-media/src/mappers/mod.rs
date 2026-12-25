@@ -29,9 +29,9 @@ use scryer_application::{
 use scryer_domain::{
     CalendarEpisode, Collection, ConfigFieldDef, ConfigFieldType, DomainEvent,
     DownloadClientConfig, DownloadQueueItem, Episode, IndexerConfig, Library, MediaFacet,
-    MediaRequest, PluginInstallation, PluginSupportTier, PostImportTracking, ProxyConfig, RuleSet,
-    SeasonPackSeedMode, SeedGoalMetAction, SeedingProfile, SubtitleProviderConfig, Title,
-    TitleHistoryRecord, User,
+    MediaRequest, PluginInstallation, PluginSupportTier, PostImportTracking, ProxyConfig,
+    RulePackInstallation, RuleSet, SeasonPackSeedMode, SeedGoalMetAction, SeedingProfile,
+    SubtitleProviderConfig, Title, TitleHistoryRecord, User,
 };
 use scryer_rules;
 use serde_json::Value;

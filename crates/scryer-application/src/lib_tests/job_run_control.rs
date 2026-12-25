@@ -528,8 +528,8 @@ async fn a_rename_progress_write_during_a_cancel_keeps_the_run_cancelling() {
     app.update_title_rename_progress(
         &mut run,
         crate::library_rename::TitleRenameProgress {
-            status: JobRunStatus::Running.as_str().to_string(),
-            phase: "renaming".to_string(),
+            status: JobRunStatus::Running,
+            phase: crate::library_rename::TitleRenamePhase::Renaming,
             total: 2,
             processed: 1,
             succeeded: 1,
@@ -542,6 +542,14 @@ async fn a_rename_progress_write_during_a_cancel_keeps_the_run_cancelling() {
     .unwrap();
 
     assert_eq!(run.status, JobRunStatus::Cancelling);
+    let progress: serde_json::Value = serde_json::from_str(
+        run.progress_json
+            .as_deref()
+            .expect("the progress is recorded"),
+    )
+    .unwrap();
+    assert_eq!(progress["status"], "running");
+    assert_eq!(progress["phase"], "renaming");
     assert_cancelling(&app, &job_runs, "control-rename-progress").await;
     handle
         .finish(JobRunOutcome::Cancelled {

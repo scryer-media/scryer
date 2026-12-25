@@ -1,15 +1,17 @@
 use crate::optical_imports::*;
+use crate::optical_read_evidence::OpticalTitleEvidencePayload;
 use graphql_turbo::{ID, Json};
 use scryer_application::optical::{
     OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
     OpticalEpisodeSuggestionSource, OpticalEpisodeSuggestionStatus, OpticalImportOverall,
-    OpticalImportPage, OpticalImportProgress, OpticalImportViewer, OpticalMenuTextStatus,
-    OpticalStartCheck, OpticalStartWarning, OpticalTitlePieces, OpticalTitleProgress,
-    OpticalTitleStage, optical_attention_facts, optical_readers_tried,
+    OpticalImportPage, OpticalImportProgress, OpticalImportTitleView, OpticalImportViewer,
+    OpticalMenuTextStatus, OpticalStartCheck, OpticalStartWarning, OpticalTitleNotOffered,
+    OpticalTitleNotOfferedReason, OpticalTitlePieces, OpticalTitleProgress, OpticalTitleStage,
+    OpticalTitlesNotOfferedPage, optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
-    DiscImportTitle, DiscImportTitleState, MOST_OPTICAL_READ_ATTEMPTS, MediaFacet, OpticalCopyMode,
+    DiscImportTitleState, MOST_OPTICAL_READ_ATTEMPTS, MediaFacet, OpticalCopyMode,
     OpticalDiscPlace, OpticalDiscRelease, OpticalDiscType, OpticalEjectCode, OpticalExistingFiles,
     OpticalImport, OpticalImportState, OpticalReadAttempts, OpticalReadFailure, OpticalReadPhase,
     OpticalReaderKind, OpticalReaderPhase, OpticalSelectionPhase, OpticalTitleReason,
@@ -47,6 +49,7 @@ impl From<OpticalReaderPhase> for OpticalReaderPhaseValue {
         match value {
             OpticalReaderPhase::Preparing => Self::Preparing,
             OpticalReaderPhase::Reading => Self::Reading,
+            OpticalReaderPhase::Checking => Self::Checking,
             OpticalReaderPhase::Finished => Self::Finished,
         }
     }
@@ -245,11 +248,36 @@ impl From<OpticalTitleReason> for OpticalTitleReasonValue {
     }
 }
 
-impl From<(String, OpticalTitleReason)> for OpticalTitleNotOfferedPayload {
-    fn from((disc_title_id, reason): (String, OpticalTitleReason)) -> Self {
+impl From<OpticalTitleNotOfferedReason> for OpticalTitleReasonValue {
+    fn from(value: OpticalTitleNotOfferedReason) -> Self {
+        match value {
+            OpticalTitleNotOfferedReason::NavigationUnsupported => Self::NavigationUnsupported,
+            OpticalTitleNotOfferedReason::Unsupported => Self::Unsupported,
+            OpticalTitleNotOfferedReason::Still => Self::Still,
+            OpticalTitleNotOfferedReason::RepeatsClip => Self::RepeatsClip,
+            OpticalTitleNotOfferedReason::Reader(reason) => reason.into(),
+        }
+    }
+}
+
+impl From<OpticalTitleNotOffered> for OpticalTitleNotOfferedPayload {
+    fn from(title: OpticalTitleNotOffered) -> Self {
         Self {
-            disc_title_id: ID(disc_title_id),
-            reason: reason.into(),
+            disc_title_id: ID(title.disc_title_id),
+            reason: title.reason.into(),
+            navigation: title.navigation.into_iter().map(Into::into).collect(),
+            duration_seconds: title.duration_seconds,
+        }
+    }
+}
+
+impl From<OpticalTitlesNotOfferedPage> for OpticalTitleNotOfferedConnectionPayload {
+    fn from(page: OpticalTitlesNotOfferedPage) -> Self {
+        Self {
+            scanned: page.scanned,
+            titles: page.titles.into_iter().map(Into::into).collect(),
+            end_cursor: page.end_cursor,
+            has_next_page: page.has_next_page,
         }
     }
 }
@@ -373,6 +401,15 @@ pub(crate) fn facts_json(facts: Vec<RefusalFact>) -> Option<Json<serde_json::Val
     })
 }
 
+/// The reader an import names: the running read's as its worker says it,
+/// else the one of its last read.
+pub(crate) fn reader_of(row: &OpticalImport) -> Option<OpticalReaderKind> {
+    match row.read_phase {
+        OpticalReadPhase::Reading => row.reader_progress.and_then(|progress| progress.reader),
+        _ => row.reader_kind,
+    }
+}
+
 impl OpticalImportPayload {
     /// The import as `viewer` sees it; `viewer` is `None` only when the
     /// query does not select `viewerCanCancel`, and `progress` is empty
@@ -386,6 +423,7 @@ impl OpticalImportPayload {
         let viewer_can_cancel = viewer.is_some_and(|viewer| viewer.may_cancel(&row));
         let attention_facts = facts_json(optical_attention_facts(&row));
         let disc_release = row.disc_release().into();
+        let reader_kind = reader_of(&row).map(Into::into);
         let readers_tried = optical_readers_tried(&row)
             .into_iter()
             .map(|tried| OpticalReaderTriedPayload {
@@ -418,7 +456,7 @@ impl OpticalImportPayload {
             read_attempts: OpticalReadAttemptsPayload::of(row.attempts),
             attention_code: row.attention_code,
             attention_facts,
-            reader_kind: row.reader_kind.map(Into::into),
+            reader_kind,
             readers_tried,
             read_detail: row.read_detail,
             read_cause: row.read_cause.map(Into::into),
@@ -523,9 +561,9 @@ impl From<OpticalMenuTextStatus> for OpticalMenuTextStatusValue {
         match value {
             OpticalMenuTextStatus::NotSeries => Self::NotSeries,
             OpticalMenuTextStatus::NoMenu => Self::NoMenu,
+            OpticalMenuTextStatus::NoTitles => Self::NoTitles,
             OpticalMenuTextStatus::NotReady => Self::NotReady,
             OpticalMenuTextStatus::Unavailable => Self::Unavailable,
-            OpticalMenuTextStatus::Reading => Self::Reading,
             OpticalMenuTextStatus::Read => Self::Read,
             OpticalMenuTextStatus::Failed => Self::Failed,
         }
@@ -537,6 +575,7 @@ impl From<OpticalEpisodeSuggestionSource> for OpticalEpisodeSuggestionSourceValu
         match value {
             OpticalEpisodeSuggestionSource::TheDiscDb => Self::TheDiscDb,
             OpticalEpisodeSuggestionSource::MenuText => Self::MenuText,
+            OpticalEpisodeSuggestionSource::MenuPageLink => Self::MenuPageLink,
         }
     }
 }
@@ -574,8 +613,14 @@ impl From<DiscImportTitleState> for OpticalImportTitleStateValue {
     }
 }
 
-impl From<(DiscImportTitle, Option<OpticalTitleProgress>)> for OpticalImportTitlePayload {
-    fn from((title, progress): (DiscImportTitle, Option<OpticalTitleProgress>)) -> Self {
+impl From<OpticalImportTitleView> for OpticalImportTitlePayload {
+    fn from(view: OpticalImportTitleView) -> Self {
+        let OpticalImportTitleView {
+            title,
+            progress,
+            evidence,
+            reread,
+        } = view;
         let reason_facts = facts_json(scryer_application::optical::disc_title_reason_facts(&title));
         Self {
             disc_title_id: ID(title.disc_title_id),
@@ -583,6 +628,7 @@ impl From<(DiscImportTitle, Option<OpticalTitleProgress>)> for OpticalImportTitl
             state: title.state.into(),
             reason_facts,
             unreadable_accepted: title.unreadable_accepted,
+            evidence: evidence.map(|found| OpticalTitleEvidencePayload::new(found, reread)),
             reason_code: title.reason_code,
             updated_at: title.updated_at,
             progress,

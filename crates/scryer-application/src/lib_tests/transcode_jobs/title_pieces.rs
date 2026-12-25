@@ -312,3 +312,239 @@ async fn the_answer_about_existing_files_is_kept_for_each_part() {
         )
     );
 }
+
+/// What a look at the bytes found of the disc's title `number`: its verdict,
+/// and three bad sectors of the second file for one that failed.
+fn found(
+    number: u32,
+    verdict: scryer_domain::OpticalTitleVerdict,
+) -> scryer_domain::OpticalTitleEvidence {
+    use scryer_domain::{
+        OpticalSectorFault, OpticalTitleEvidence, OpticalTitleFault, OpticalTitleVerdict,
+        OpticalUndecided,
+    };
+    let kind = match verdict {
+        OpticalTitleVerdict::Vouched | OpticalTitleVerdict::Inconclusive => None,
+        OpticalTitleVerdict::Damaged => Some(OpticalSectorFault::ZeroFilled),
+        OpticalTitleVerdict::NotDescrambled => Some(OpticalSectorFault::StillScrambled),
+        OpticalTitleVerdict::Incomplete => Some(OpticalSectorFault::Missing),
+    };
+    OpticalTitleEvidence {
+        verdict,
+        undecided: (verdict == OpticalTitleVerdict::Inconclusive)
+            .then_some(OpticalUndecided::TooLittleTested),
+        bad_sectors: if kind.is_some() { 3 } else { 0 },
+        faults: kind
+            .into_iter()
+            .map(|kind| OpticalTitleFault {
+                kind,
+                sectors: 3,
+                first_path: Some("VIDEO_TS/VTS_01_2.VOB".into()),
+                first_sector: 77,
+            })
+            .collect(),
+        ..OpticalTitleEvidence::undecided(number, OpticalUndecided::Unknown)
+    }
+}
+
+/// Have `reader` have read the disc, with what a look at its bytes found.
+async fn read_by(
+    imports: &TrackingImportRepo,
+    reader: scryer_domain::OpticalReaderKind,
+    titles: Option<Vec<scryer_domain::OpticalTitleEvidence>>,
+    differing: &[&str],
+) {
+    for row in imports.optical_rows.lock().await.iter_mut() {
+        row.reader_kind = Some(reader);
+    }
+    imports.read_reports.lock().await.push((
+        format!("read-{ID}"),
+        scryer_domain::OpticalReadReport {
+            reader: Some(reader),
+            unreadable: differing
+                .iter()
+                .map(|path| scryer_domain::OpticalUnreadableFile {
+                    path: (*path).into(),
+                    bytes: None,
+                    doubt: scryer_domain::OpticalFileDoubt::ReadsDisagree,
+                })
+                .collect(),
+            evidence: titles.map(|titles| scryer_domain::OpticalReadEvidence {
+                undecided: None,
+                reread: Some(scryer_domain::OpticalReread::Same),
+                titles,
+            }),
+            ..Default::default()
+        },
+    ));
+}
+
+#[tokio::test]
+async fn a_title_is_judged_by_what_was_found_of_it_whichever_reader_ran() {
+    use refusal::OpticalReason::{
+        DiscUnreadable, ReadIncompleteTitle, ReadNotDescrambled, ReadUnvouched,
+    };
+    use scryer_domain::OpticalReaderKind::{FreeMkv, MakeMkv};
+    use scryer_domain::OpticalTitleVerdict::{
+        Damaged, Incomplete, Inconclusive, NotDescrambled, Vouched,
+    };
+    for (verdict, reason, covered_ahead) in [
+        (Some(Vouched), None, true),
+        (Some(Damaged), Some(DiscUnreadable), false),
+        (Some(NotDescrambled), Some(ReadNotDescrambled), false),
+        (Some(Incomplete), Some(ReadIncompleteTitle), false),
+        (Some(Inconclusive), Some(ReadUnvouched), true),
+        // One the evidence leaves out.
+        (None, Some(ReadUnvouched), true),
+    ] {
+        for reader in [MakeMkv, FreeMkv] {
+            for ahead in [false, true] {
+                let case = format!("{verdict:?} {reader:?} accepted ahead: {ahead}");
+                let (f, imports, _scratch) = seeded().await;
+                // The disc's other title, which is not imported, is the
+                // opposite of the chosen one.
+                let mut titles = vec![found(
+                    2,
+                    if verdict == Some(Vouched) {
+                        Damaged
+                    } else {
+                        Vouched
+                    },
+                )];
+                titles.extend(verdict.map(|verdict| found(1, verdict)));
+                read_by(&imports, reader, Some(titles), &[]).await;
+                if ahead {
+                    accept_unvouched_ahead(&f, &imports).await;
+                }
+                confirm(&f, None).await.expect("confirmed");
+                let held = reason.filter(|_| !(ahead && covered_ahead));
+                assert_eq!(
+                    states(&imports).await,
+                    match held {
+                        Some(reason) => running_but(&SIX, reason.code()),
+                        None => running_but(&[], ""),
+                    },
+                    "{case}"
+                );
+                let row = imports.optical_import_summary(ID).await.unwrap().unwrap();
+                assert_eq!(row.unreadable_pending, held.is_some(), "{case}");
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_read_found_bad_says_how_much_and_where_and_can_be_accepted_for_a_part() {
+    let (f, imports, _scratch) = seeded().await;
+    read_by(
+        &imports,
+        scryer_domain::OpticalReaderKind::MakeMkv,
+        Some(vec![found(1, scryer_domain::OpticalTitleVerdict::Damaged)]),
+        &[],
+    )
+    .await;
+    confirm(&f, None).await.expect("confirmed");
+    let (_, _, _, facts, _) = disc_title_holds(&imports, &import()).await.remove(0);
+    assert_eq!(
+        facts,
+        Some(serde_json::json!({
+            "files": ["VIDEO_TS/VTS_01_2.VOB"],
+            "bytes": "6144",
+            "badSectors": "3",
+            "firstBadFile": "VIDEO_TS/VTS_01_2.VOB",
+            "firstBadSector": "77",
+        }))
+    );
+    f.app
+        .accept_optical_read(&f.admin, ID, Some("1.11-15"))
+        .await
+        .expect("accepted for one part");
+    let others: Vec<&str> = SIX.into_iter().filter(|id| *id != "1.11-15").collect();
+    assert_eq!(
+        states(&imports).await,
+        running_but(&others, refusal::OpticalReason::DiscUnreadable.code())
+    );
+}
+
+#[tokio::test]
+async fn a_vouched_part_two_attempts_differ_on_is_held() {
+    let (f, imports, _scratch) = seeded().await;
+    read_by(
+        &imports,
+        scryer_domain::OpticalReaderKind::MakeMkv,
+        Some(vec![found(1, scryer_domain::OpticalTitleVerdict::Vouched)]),
+        &["VIDEO_TS/VTS_01_2.VOB"],
+    )
+    .await;
+    confirm(&f, None).await.expect("confirmed");
+    assert_eq!(
+        states(&imports).await,
+        running_but(
+            &["1.6-10", "1.11-15", "1.16-20"],
+            refusal::OpticalReason::ReadsDisagree.code()
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_read_nobody_looked_at_is_judged_by_its_reader() {
+    use scryer_domain::OpticalReaderKind::{FreeMkv, MakeMkv};
+    for (reader, held) in [(MakeMkv, true), (FreeMkv, false)] {
+        let (f, imports, _scratch) = seeded().await;
+        read_by(&imports, reader, None, &[]).await;
+        confirm(&f, None).await.expect("confirmed");
+        let expected = if held {
+            running_but(&SIX, refusal::OpticalReason::ReadUnvouched.code())
+        } else {
+            running_but(&[], "")
+        };
+        assert_eq!(states(&imports).await, expected, "{reader:?}");
+    }
+}
+
+#[tokio::test]
+async fn what_was_found_is_told_to_whoever_may_see_the_import_and_nobody_else() {
+    use crate::optical::OpticalImportTitleParts;
+    let (f, imports, _scratch) = seeded().await;
+    read_by(
+        &imports,
+        scryer_domain::OpticalReaderKind::MakeMkv,
+        Some(vec![found(1, scryer_domain::OpticalTitleVerdict::Vouched)]),
+        &[],
+    )
+    .await;
+    confirm(&f, None).await.expect("confirmed");
+    let parts = OpticalImportTitleParts {
+        evidence: true,
+        ..Default::default()
+    };
+    let titles = f
+        .app
+        .optical_import_titles(&f.admin, ID, parts)
+        .await
+        .expect("read");
+    assert_eq!(titles.len(), 6);
+    for title in titles {
+        let evidence = title.evidence.expect("the read has evidence");
+        assert_eq!(
+            (evidence.title, evidence.verdict),
+            (1, scryer_domain::OpticalTitleVerdict::Vouched)
+        );
+        assert_eq!(title.reread, Some(scryer_domain::OpticalReread::Same));
+    }
+    let plain = f
+        .app
+        .optical_import_titles(&f.admin, ID, Default::default())
+        .await
+        .expect("read");
+    assert!(plain.iter().all(|title| title.evidence.is_none()));
+
+    let mut other = test_user_with_app_permissions("other", AppPermissionMask::NONE);
+    other.authorization.loaded = true;
+    assert!(
+        f.app
+            .optical_import_titles(&other, ID, parts)
+            .await
+            .is_err()
+    );
+}

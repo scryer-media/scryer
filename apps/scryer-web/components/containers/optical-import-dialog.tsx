@@ -25,6 +25,7 @@ import {
   OpticalCopyModeChoice,
   OpticalTitleScanStep,
   OpticalTitlesNotOffered,
+  OpticalTitlesWithheld,
 } from "@/components/views/optical/optical-copy-mode";
 import { OpticalImportTitles } from "@/components/views/optical/optical-import-titles";
 import {
@@ -122,7 +123,6 @@ import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
 } from "@/lib/utils/optical-mapping";
-import { menuDrawing } from "@/lib/utils/optical-menu";
 import {
   type SplitTitle,
   type TitleSplit,
@@ -594,7 +594,16 @@ export function OpticalImportDialog({
     [client, load, setGlobalStatus, t],
   );
 
-  const copy = useOpticalCopyChoice(row, load);
+  const titleId = row?.titleId ?? null;
+  // The library title the import is for: its own once linked, else the one
+  // the dialog was opened for or the operator picked.
+  const targetId = opticalImportTargetId({
+    titleId,
+    startForTitleId,
+    suggestedTitleId,
+    picked,
+  });
+  const copy = useOpticalCopyChoice(row, targetId, load);
   const titlesMode = copy.mode === "SELECTED_TITLES";
   // The disc is inspected and nothing is read yet, or MakeMKV lists its
   // titles, and reading only chosen titles can be picked.
@@ -704,15 +713,6 @@ export function OpticalImportDialog({
   const noPreviews = row
     ? previewsUnavailable(row.readPhase, titlesMode, row.discPlace)
     : "NOT_READ_YET";
-  const titleId = row?.titleId ?? null;
-  // The library title the import is for: its own once linked, else the one
-  // the dialog was opened for or the operator picked.
-  const targetId = opticalImportTargetId({
-    titleId,
-    startForTitleId,
-    suggestedTitleId,
-    picked,
-  });
   // The server lists a film's titles or a series' by the library title, so
   // the list is read again when that changes.
   const listedFor = targetId ?? "";
@@ -1058,16 +1058,12 @@ export function OpticalImportDialog({
     suggestionAnswer !== null &&
     suggestionAnswer.importId === suggestionsFor &&
     suggestionAnswer.menuText === "READ";
-  const {
-    menu,
-    drawing: menuBeingDrawn,
-    stopped: menuStopped,
-  } = useOpticalDiscMenu(
+  const { menu, stopped: menuStopped } = useOpticalDiscMenu(
     titlesMode ? null : titlesImportId,
     titlesFromRead,
     // Before a read it may be fetched ahead of it.
     row?.readPhase === "NONE" ? importChanges : arrivals,
-    menuTextRead,
+    importChanges,
   );
   // The disc's menu, and the text of its buttons, may say where a title is
   // split: titles listed before either was read are listed again.
@@ -1273,11 +1269,7 @@ export function OpticalImportDialog({
     [ownSelection, defaultTitleId],
   );
 
-  const previews = useOpticalPreviews(
-    row?.id ?? null,
-    noPreviews === null || menu?.status === "AVAILABLE",
-    menuDrawing(menu),
-  );
+  const previews = useOpticalPreviews(row?.id ?? null, noPreviews === null);
   const menuTitles = useMemo(
     () =>
       folder
@@ -1904,12 +1896,15 @@ export function OpticalImportDialog({
                 titles={refusedTitles}
                 noneOffered={noneOffered}
               />
+              <OpticalTitlesWithheld
+                id="optical-import-withheld"
+                titles={copy.withheld}
+              />
               {shown && mapsEpisodes && row.state === "OPEN" ? (
                 <OpticalSeriesMapping
                   id="optical-import-mapping"
                   showMenu={!titlesMode}
                   menu={menu}
-                  menuDrawing={menuBeingDrawn}
                   menuStopped={menuStopped}
                   previews={previews}
                   previewsUnavailable={noPreviews}
@@ -1985,17 +1980,9 @@ export function OpticalImportDialog({
                       <DiscMenuPanel
                         idPrefix="optical-import-menu-panel"
                         menu={menu}
-                        drawing={menuBeingDrawn}
                         stopped={menuStopped}
                         titles={menuTitles}
                         selected={selectedTitles}
-                        backgroundPath={previews.backgroundPath}
-                        onPageShown={
-                          choosing ? previews.requestBackground : undefined
-                        }
-                        onBackgroundGone={
-                          choosing ? previews.backgroundGone : undefined
-                        }
                         onChooseTitle={(titleId) =>
                           setSelection({ titleId, episodeMappings: [] })
                         }

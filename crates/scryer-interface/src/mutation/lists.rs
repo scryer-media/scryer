@@ -195,7 +195,7 @@ impl ListMutations {
                 &actor,
                 account_id.as_deref().ok_or_else(|| {
                     to_gql_error(refused(
-                        refusal::ACCOUNT_REQUIRED,
+                        ListReason::AccountRequired,
                         "choose a linked account",
                     ))
                 })?,

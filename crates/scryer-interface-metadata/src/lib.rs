@@ -278,6 +278,7 @@ impl MetadataQueries {
             tvdb_id,
             tmdb_id: input.tmdb_id,
             imdb_id: input.imdb_id.filter(|value| !value.trim().is_empty()),
+            ..Default::default()
         };
         let include_episodes = input.include_episodes.unwrap_or(true);
         let language = input.language.unwrap_or_else(|| "eng".to_string());
@@ -395,7 +396,7 @@ impl MetadataQueries {
                 .seasons
                 .into_iter()
                 .map(|s| MetadataSeasonPayload {
-                    // A TMDB-primary series' seasons have no TVDB id; like the
+                    // A series TVDB does not have has no TVDB season ids; like the
                     // series and its episodes, that reads as an empty string.
                     tvdb_id: if s.tvdb_id > 0 {
                         s.tvdb_id.to_string()

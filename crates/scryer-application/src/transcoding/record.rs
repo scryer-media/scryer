@@ -105,7 +105,8 @@ pub enum HdrOutcome {
 pub enum FieldsOutcome {
     /// Whole frames: nothing was done.
     Progressive,
-    /// Film flagged for 3:2 pulldown: decoded at film rate, nothing done.
+    /// Film flagged for 3:2 pulldown: its frames are whole. What became of
+    /// its rate is [`FilmRateOutcome`]; without one, nothing was done.
     SoftTelecine,
     /// Film with the pulldown in its pictures: inverse telecined to film
     /// rate.
@@ -116,6 +117,49 @@ pub enum FieldsOutcome {
     /// deinterlaced at field rate.
     Mixed,
     /// A class this version does not know.
+    #[serde(other)]
+    Unknown,
+}
+
+/// Whether film flagged for 3:2 pulldown was given film's rate, when the
+/// run asked its worker for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+pub enum FilmRateOutcome {
+    /// Every frame fits film's rate, and the encode has it.
+    Applied,
+    /// The encode kept the source's own times.
+    Kept {
+        why: FilmRateKept,
+        /// The frame that decided, counted from 0; `None` when no one frame
+        /// did.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frame: Option<u64>,
+    },
+    /// An outcome this version does not know.
+    #[serde(other)]
+    Unknown,
+}
+
+/// Why flagged film kept its own times.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FilmRateKept {
+    /// The source's first frame has no time to count from.
+    NoFirstFrame,
+    /// A frame has no time.
+    NoTime,
+    /// A frame is not shown for 2 or 3 fields.
+    UnevenStep,
+    /// A frame is too far from where film's rate would put it.
+    OffRate,
+    /// ffmpeg gave no frame times that read.
+    Unread,
+    /// Reading every frame's time took longer than the worker allows.
+    OutOfTime,
+    /// The pass was a comparison, which keeps its copy's times.
+    Comparison,
+    /// A reason this version does not know.
     #[serde(other)]
     Unknown,
 }
@@ -137,6 +181,9 @@ pub struct RecordChoices {
     /// them for the run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fields: Option<FieldsOutcome>,
+    /// Whether flagged film was given film's rate, when the run asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub film_rate: Option<FilmRateOutcome>,
     /// The depth the encode writes.
     pub bit_depth: Option<PlannedBitDepth>,
     /// The source's depth, when the analysis read it.
@@ -355,6 +402,9 @@ pub struct ReportedRun {
     /// them before the encode.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fields: Option<FieldsOutcome>,
+    /// Whether it gave flagged film its rate, when it was asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub film_rate: Option<FilmRateOutcome>,
 }
 
 impl ReportedRun {
@@ -370,12 +420,22 @@ impl ReportedRun {
             cut: cut || dropped,
             ffmpeg,
             fields: None,
+            film_rate: None,
         }
     }
 
-    /// This report with what the worker found the source's pictures to be.
-    pub fn with_fields(self, fields: Option<FieldsOutcome>) -> Self {
-        Self { fields, ..self }
+    /// This report with what the worker found the source's pictures to be,
+    /// and whether it gave flagged film its rate.
+    pub fn with_fields(
+        self,
+        fields: Option<FieldsOutcome>,
+        film_rate: Option<FilmRateOutcome>,
+    ) -> Self {
+        Self {
+            fields,
+            film_rate,
+            ..self
+        }
     }
 }
 
@@ -500,6 +560,11 @@ impl TranscodeRecord {
     /// plan decided.
     pub fn planned(plan: &TranscodePlan) -> Self {
         let video = plan.video.as_ref();
+        // What a pass before this one found; a pass that samples again
+        // reports its own.
+        let found = video
+            .and_then(|video| video.fields)
+            .and_then(|fields| fields.found);
         Self {
             run: 0,
             profile: plan.profile.clone(),
@@ -513,12 +578,8 @@ impl TranscodeRecord {
                 source_bit_depth: video.and_then(|video| video.source_bit_depth),
                 notices: plan.notices.clone(),
                 content: plan.content.clone(),
-                // What a pass before this one found; a pass that samples
-                // again reports its own.
-                fields: video
-                    .and_then(|video| video.fields)
-                    .and_then(|fields| fields.found)
-                    .map(|found| found.class),
+                fields: found.map(|found| found.class),
+                film_rate: found.and_then(|found| found.film_rate),
                 ..RecordChoices::default()
             },
             input: None,
@@ -599,6 +660,7 @@ impl TranscodeRecord {
         input.origin = ArgumentsOrigin::ReportedByWorker;
         if reported.fields.is_some() {
             self.choices.fields = reported.fields;
+            self.choices.film_rate = reported.film_rate;
         }
         let (executor, worker, library) = self
             .tool
@@ -884,24 +946,47 @@ mod tests {
             RecordExecutor::RemoteWorker,
         );
         let reported = ReportedRun::bounded(vec!["-y".to_string()], false, reported_ffmpeg())
-            .with_fields(Some(FieldsOutcome::HardTelecine));
+            .with_fields(
+                Some(FieldsOutcome::SoftTelecine),
+                Some(FilmRateOutcome::Kept {
+                    why: FilmRateKept::UnevenStep,
+                    frame: Some(41),
+                }),
+            );
         assert!(record.with_reported(2, reported));
-        assert_eq!(record.choices.fields, Some(FieldsOutcome::HardTelecine));
+        assert_eq!(record.choices.fields, Some(FieldsOutcome::SoftTelecine));
         let stored = serde_json::to_value(&record).unwrap();
-        assert_eq!(stored["choices"]["fields"], "hard_telecine");
+        assert_eq!(stored["choices"]["fields"], "soft_telecine");
+        assert_eq!(
+            stored["choices"]["film_rate"],
+            serde_json::json!({"kind": "kept", "why": "uneven_step", "frame": 41})
+        );
         let read: TranscodeRecord = serde_json::from_value(stored.clone()).unwrap();
-        assert_eq!(read.choices.fields, Some(FieldsOutcome::HardTelecine));
+        assert_eq!(read.choices.fields, Some(FieldsOutcome::SoftTelecine));
+        assert_eq!(read.choices.film_rate, record.choices.film_rate);
 
         // A record written before records kept it reads without one, and a
         // class a newer version stored reads as unknown.
         let mut older = stored.clone();
         older["choices"].as_object_mut().unwrap().remove("fields");
+        older["choices"]
+            .as_object_mut()
+            .unwrap()
+            .remove("film_rate");
         let read: TranscodeRecord = serde_json::from_value(older).unwrap();
-        assert_eq!(read.choices.fields, None);
+        assert_eq!((read.choices.fields, read.choices.film_rate), (None, None));
         let mut newer = stored;
         newer["choices"]["fields"] = "a_later_class".into();
+        newer["choices"]["film_rate"]["why"] = "a_later_reason".into();
         let read: TranscodeRecord = serde_json::from_value(newer).unwrap();
         assert_eq!(read.choices.fields, Some(FieldsOutcome::Unknown));
+        assert_eq!(
+            read.choices.film_rate,
+            Some(FilmRateOutcome::Kept {
+                why: FilmRateKept::Unknown,
+                frame: Some(41),
+            })
+        );
     }
 
     #[test]

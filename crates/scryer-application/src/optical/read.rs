@@ -242,7 +242,7 @@ impl AppUseCase {
             _ if may_read(&row, title_id) => {}
             _ => return Err(not_ready()),
         }
-        self.ensure_optical_worker_enabled(&row.worker_id).await?;
+        self.ensure_optical_worker_reads(&row.worker_id).await?;
         let title = self
             .services
             .catalog
@@ -387,7 +387,7 @@ impl AppUseCase {
         let quality_profile_id = quality_profile_id.as_str();
         let now = Utc::now();
         let (read, required) = (planned.read, planned.required);
-        let held = read.held_bytes;
+        let held = read.with_inspected(read.held_bytes);
         let job = TranscodeJob {
             id: scryer_domain::Id::new().0,
             subject: TranscodeSubject::OpticalDisc {
@@ -691,6 +691,7 @@ impl AppUseCase {
             ));
         }
         let disc_bytes = listing.stream_bytes();
+        let inspected_bytes = listing.other_bytes();
         let auto_fallback = self
             .read_setting_bool_value(settings::AUTO_FALLBACK, None)
             .await?
@@ -705,14 +706,19 @@ impl AppUseCase {
         let local = local_ffmpeg::is_local(&row.worker_id);
         let required_on_worker = titles_bytes.saturating_add(if local { disc_bytes } else { 0 });
         let required = disc_bytes.saturating_add(required_on_worker);
+        // What is received counts the inspected files too, so what is taken
+        // for the read does as well.
+        let required = required.saturating_add(inspected_bytes);
+        let mut read = OpticalRead::new(
+            row.worker_id.clone(),
+            row.drive_id.clone(),
+            fingerprint,
+            readers,
+            files,
+        );
+        read.inspected_bytes = inspected_bytes;
         Ok(PlannedRead {
-            read: OpticalRead::new(
-                row.worker_id.clone(),
-                row.drive_id.clone(),
-                fingerprint,
-                readers,
-                files,
-            ),
+            read,
             required,
             required_on_worker,
             selection,
@@ -975,6 +981,25 @@ impl AppUseCase {
             .any(|reader| {
                 reader.kind == ReaderKind::MakeMkv && reader.missing == ReaderMissing::Registration
             })
+    }
+
+    /// The one of `readers` that can be what reads a disc on the worker
+    /// `worker_id`: the only one asked for, or the only one of them the
+    /// worker says is ready. `None` when it may be either.
+    pub(crate) fn optical_only_reader(
+        &self,
+        worker_id: &str,
+        readers: &[OpticalReaderKind],
+    ) -> Option<OpticalReaderKind> {
+        if let [only] = readers {
+            return Some(*only);
+        }
+        let reported = self.reported_optical_readers(worker_id);
+        let mut able = readers.iter().filter(|reader| {
+            let kind = super::preflight::checked_in_kind(**reader);
+            reported.iter().any(|said| said.ready && said.kind == kind)
+        });
+        able.next().filter(|_| able.next().is_none()).copied()
     }
 }
 

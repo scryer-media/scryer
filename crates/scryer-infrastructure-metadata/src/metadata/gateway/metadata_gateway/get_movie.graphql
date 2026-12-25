@@ -52,6 +52,7 @@ query GetMovie($tvdbId: Int!, $language: String!) {
         recipient_label
         claim_side
       }
+      is_adult
       canonical_tags {
         affinity_signals {
           affinity_key

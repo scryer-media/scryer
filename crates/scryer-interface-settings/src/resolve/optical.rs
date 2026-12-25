@@ -173,6 +173,7 @@ impl From<OpticalWorkerView> for OpticalWorkerPayload {
             own: value.own,
             enabled: value.enabled,
             reading: value.reading.into(),
+            does_disc_and_menu_work: value.does_disc_and_menu_work,
             // A reader this build does not know is not listed.
             readers: value
                 .readers
@@ -205,6 +206,7 @@ impl OpticalWorkerReaderPayload {
         Some(Self {
             kind,
             registration: reader_registration(&reader).map(Into::into),
+            key_unused: reader.key_unused,
             version: reader.version,
             ready: reader.ready,
             missing: match reader.missing {

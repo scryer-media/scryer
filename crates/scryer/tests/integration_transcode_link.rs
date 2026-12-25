@@ -276,9 +276,6 @@ fn check_in() -> CheckIn {
         trials: false,
         optical: None,
         optical_off: false,
-        previews: false,
-        menu_text: false,
-        menu_frames: false,
         key_files_held: None,
     }
 }
@@ -1201,10 +1198,12 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         phases: Vec::new(),
         title: None,
         menu_clips: None,
+        menu_pages: None,
         reader: None,
         tried: Vec::new(),
         unreadable: Vec::new(),
         end,
+        evidence: None,
         detail: "synthetic pass".to_string(),
         exit_code: Some(0),
         wall_ms: 1,
@@ -1225,6 +1224,7 @@ fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>
         menu_text: None,
         titles: Vec::new(),
         read_cause: None,
+        navigation_fault: None,
         kept: None,
         accepted: Vec::new(),
     }

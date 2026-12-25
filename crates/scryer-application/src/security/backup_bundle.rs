@@ -1795,6 +1795,22 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "optical_unreadable_files",
         classification: BackupTableClassification::Export,
     },
+    BackupTableCatalogEntry {
+        table: "optical_read_evidence",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_title_evidence",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_title_checks",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "optical_title_faults",
+        classification: BackupTableClassification::Export,
+    },
     // The operator's disc key files by name, size and digest. Their bytes are
     // never in the database, so no backup holds a key.
     BackupTableCatalogEntry {

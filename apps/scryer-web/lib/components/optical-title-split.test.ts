@@ -116,14 +116,14 @@ const menu: DiscMenu = {
       passesOn: false,
       width: 720,
       height: 480,
-      hasBackground: true,
-      composites: [],
+      background: "INCLUDED",
+      still: null,
       buttons: [
         {
           number: 1,
           autoAction: false,
           rect: { x: 100, y: 100, width: 200, height: 40 },
-          backgroundArea: null,
+          wordsArea: null,
           pictures: [],
           targets: [
             {
@@ -153,9 +153,6 @@ const renderMapping = (over: object = {}) =>
       previews: [],
       refusal: null,
       request: () => {},
-      backgroundPath: () => null,
-      requestBackground: () => {},
-      backgroundGone: () => {},
       ticket: async () => ({ reason: null }),
     },
     previewsUnavailable: null,

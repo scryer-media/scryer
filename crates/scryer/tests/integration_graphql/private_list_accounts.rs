@@ -163,6 +163,7 @@ async fn fixture_with(provider: ListAccountFixtureProvider) -> MatrixFixture {
             year: None,
             external_ids: vec![],
             smg_title_id: None,
+            is_adult: Some(false),
             title_id: None,
             request_id: None,
             kind: MediaFacet::Movie,

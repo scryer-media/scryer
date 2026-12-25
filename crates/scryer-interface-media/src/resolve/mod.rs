@@ -17,7 +17,8 @@ pub(crate) use crate::mappers::{
     from_wanted_item_selecting,
 };
 pub(crate) use scryer_application::{
-    AcquisitionScopeStatesQuery, ReleaseDecisionExplanation, ReleaseDecisionsQuery,
+    AcquisitionScopeStatesQuery, EpisodeStreamFacts, ReleaseDecisionExplanation,
+    ReleaseDecisionsQuery,
 };
 pub(crate) use scryer_interface_core::loaders::loaders_from_ctx;
 pub(crate) use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};

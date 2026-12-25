@@ -498,13 +498,13 @@ fn discovery_home_public_sections_filter_owned_catalog_titles() {
 #[test]
 fn discovery_home_top_rated_prefers_external_rating_provenance_and_dedupes() {
     let mut scalar_only = test_discovery_item("scalar", "movie", Some("movie"));
-    scalar_only.source_run_kind = "public_feed".to_string();
+    scalar_only.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     scalar_only.target_key = "tmdb:movie:scalar".to_string();
     scalar_only.rating = Some(10.0);
     scalar_only.rank_score = Some(100.0);
 
     let mut weaker_public_duplicate = test_discovery_item("shared-public", "movie", Some("movie"));
-    weaker_public_duplicate.source_run_kind = "public_feed".to_string();
+    weaker_public_duplicate.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     weaker_public_duplicate.target_key = "tmdb:movie:shared".to_string();
     weaker_public_duplicate.rating = Some(6.0);
     weaker_public_duplicate.rank_score = Some(1.0);
@@ -544,7 +544,7 @@ fn discovery_home_top_rated_prefers_external_rating_provenance_and_dedupes() {
 #[test]
 fn discovery_home_top_rated_keeps_short_sections() {
     let mut only_item = test_discovery_item("only", "series", Some("series"));
-    only_item.source_run_kind = "public_feed".to_string();
+    only_item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     only_item.target_key = "tmdb:series:only".to_string();
     only_item.rating = Some(7.0);
 
@@ -587,14 +587,14 @@ fn discovery_home_hero_prefers_visible_personalized_item() {
 #[test]
 fn discovery_home_hero_ignores_public_items_inside_mixed_personalized_sections() {
     let mut public_item = test_discovery_item("public", "movie", Some("movie"));
-    public_item.source_run_kind = "public_feed".to_string();
+    public_item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     public_item.target_key = "tmdb:movie:public".to_string();
     public_item.rating = Some(10.0);
     public_item.rank_score = Some(100.0);
     public_item.background_url = Some("https://images.example/public.jpg".to_string());
 
     let mut personalized_item = test_discovery_item("personalized", "movie", Some("movie"));
-    personalized_item.source_run_kind = "context_snapshot".to_string();
+    personalized_item.source_run_kind = DiscoveryItemRunKind::ContextSnapshot.into();
     personalized_item.target_key = "tmdb:movie:personalized".to_string();
     personalized_item.matched_subject_count = 1;
     personalized_item.rating = Some(1.0);
@@ -673,14 +673,14 @@ fn discovery_home_hero_breaks_public_rank_ties_by_rating() {
     // With equal rank_score the credible-rating tiebreak decides, so a
     // healthy rating still wins when the ranking signal is level.
     let mut lower_rated = test_discovery_item("lower", "movie", Some("movie"));
-    lower_rated.source_run_kind = "public_feed".to_string();
+    lower_rated.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     lower_rated.target_key = "tmdb:movie:lower".to_string();
     lower_rated.rating = Some(6.0);
     lower_rated.rank_score = Some(10.0);
     lower_rated.background_url = Some("https://images.example/lower.jpg".to_string());
 
     let mut higher_rated = test_discovery_item("higher", "movie", Some("movie"));
-    higher_rated.source_run_kind = "public_feed".to_string();
+    higher_rated.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     higher_rated.target_key = "tmdb:movie:higher".to_string();
     higher_rated.rating = Some(8.5);
     higher_rated.rank_score = Some(10.0);
@@ -1304,7 +1304,7 @@ fn snapshot_records_convert_pages_one_at_a_time_with_snapshot_wide_ids() {
     assert!(items.iter().all(|item| {
         item.run_id == "run-7"
             && item.base_generation_id.as_deref() == Some("run-7")
-            && item.source_run_kind == "context_snapshot"
+            && item.source_run_kind.known() == Some(DiscoveryItemRunKind::ContextSnapshot)
             && item.created_at == completed_at
             && item.updated_at == completed_at
     }));
@@ -2722,7 +2722,7 @@ fn a_matched_title_carries_the_closeness_at_its_position() {
         let record = discovery_item_record(
             "run",
             "run",
-            "context_snapshot",
+            DiscoveryItemRunKind::ContextSnapshot,
             None,
             0,
             &DiscoveryTitle {
@@ -2807,7 +2807,7 @@ fn a_gateway_title_without_relevance_fields_still_deserializes() {
     let record = discovery_item_record(
         "run",
         "run",
-        "context_snapshot",
+        DiscoveryItemRunKind::ContextSnapshot,
         None,
         0,
         &DiscoveryTitle {
@@ -2909,7 +2909,7 @@ fn discovery_home_public_hero_prefers_multi_source_rating_over_single_source_fos
     // falls through to the credible-rating tiebreak. The single-source 10.0
     // must lose to the multi-source 9.4.
     let mut fossil = test_discovery_item("fossil", "movie", Some("movie"));
-    fossil.source_run_kind = "public_feed".to_string();
+    fossil.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     fossil.target_key = "tmdb:movie:fossil".to_string();
     fossil.rating = Some(10.0);
     fossil.rating_sources = vec!["trakt".to_string()];
@@ -2917,7 +2917,7 @@ fn discovery_home_public_hero_prefers_multi_source_rating_over_single_source_fos
     fossil.background_url = Some("https://images.example/fossil.jpg".to_string());
 
     let mut credible = test_discovery_item("credible", "movie", Some("movie"));
-    credible.source_run_kind = "public_feed".to_string();
+    credible.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     credible.target_key = "tmdb:movie:credible".to_string();
     credible.rating = Some(9.4);
     credible.rating_sources = vec!["imdb".to_string(), "tmdb".to_string(), "trakt".to_string()];
@@ -2936,7 +2936,7 @@ fn discovery_home_public_hero_prefers_multi_source_rating_over_single_source_fos
 #[test]
 fn discovery_home_top_rated_demotes_single_source_fossil_below_multi_source() {
     let mut fossil = test_discovery_item("fossil", "movie", Some("movie"));
-    fossil.source_run_kind = "public_feed".to_string();
+    fossil.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     fossil.target_key = "tmdb:movie:fossil".to_string();
     fossil.rating = Some(10.0);
     fossil.rating_sources = vec!["trakt".to_string()];
@@ -2950,7 +2950,7 @@ fn discovery_home_top_rated_demotes_single_source_fossil_below_multi_source() {
     }];
 
     let mut credible = test_discovery_item("credible", "movie", Some("movie"));
-    credible.source_run_kind = "public_feed".to_string();
+    credible.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     credible.target_key = "tmdb:movie:credible".to_string();
     credible.rating = Some(9.4);
     credible.rating_sources = vec!["imdb".to_string(), "tmdb".to_string()];
@@ -2992,7 +2992,7 @@ fn discovery_home_top_rated_keeps_vote_backed_single_source_above_multi_source()
     // credible evidence: it must not be demoted below a lower multi-source
     // score just because only one provider carries it.
     let mut mal_only = test_discovery_item("mal-only", "series", Some("anime"));
-    mal_only.source_run_kind = "public_feed".to_string();
+    mal_only.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     mal_only.target_key = "tvdb:series:mal-only".to_string();
     mal_only.rating = Some(9.3);
     mal_only.rating_sources = vec!["mal".to_string()];
@@ -3006,7 +3006,7 @@ fn discovery_home_top_rated_keeps_vote_backed_single_source_above_multi_source()
     }];
 
     let mut multi_source = test_discovery_item("multi", "movie", Some("movie"));
-    multi_source.source_run_kind = "public_feed".to_string();
+    multi_source.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     multi_source.target_key = "tmdb:movie:multi".to_string();
     multi_source.rating = Some(7.8);
     multi_source.rating_sources = vec!["imdb".to_string(), "tmdb".to_string()];
@@ -3048,13 +3048,13 @@ fn discovery_home_top_rated_prefers_vote_backed_score_over_scoreless_source_name
     // a summary rating but no external rating rows. Its bare source-name
     // count must not hoist it above a vote-backed real external score.
     let mut names_only = test_discovery_item("names-only", "movie", Some("movie"));
-    names_only.source_run_kind = "public_feed".to_string();
+    names_only.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     names_only.target_key = "tmdb:movie:names-only".to_string();
     names_only.rating = Some(7.0);
     names_only.rating_sources = vec!["imdb".to_string(), "tmdb".to_string()];
 
     let mut vote_backed = test_discovery_item("vote-backed", "movie", Some("movie"));
-    vote_backed.source_run_kind = "public_feed".to_string();
+    vote_backed.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     vote_backed.target_key = "tmdb:movie:vote-backed".to_string();
     vote_backed.rating = Some(9.2);
     vote_backed.rating_sources = vec!["imdb".to_string()];
@@ -3123,7 +3123,7 @@ pub(super) fn test_discovery_item(
         id: id.to_string(),
         run_id: "run-1".to_string(),
         base_generation_id: Some("run-1".to_string()),
-        source_run_kind: "context_snapshot".to_string(),
+        source_run_kind: DiscoveryItemRunKind::ContextSnapshot.into(),
         section_id: None,
         sort_index: 0,
         target_key: format!("{target_kind}:{id}"),
@@ -3492,6 +3492,7 @@ fn watchlist_member(
         first_seen_at: Utc.timestamp_opt(first_seen_at, 0).unwrap(),
         rank: None,
         declined: false,
+        is_adult: Some(false),
     }
 }
 
@@ -3873,6 +3874,24 @@ fn watchlist_title_on_two_lists_is_offered_unless_every_row_declined_it() {
     let composition = WatchlistFixture::default().compose(&[declined.clone(), declined], items);
     assert!(composition.section.is_none());
     assert_eq!(composition.claimed_item_keys, claimed(&["tmdb:movie:1"]));
+}
+
+#[test]
+fn watchlist_title_on_two_lists_is_adult_when_either_row_says_so() {
+    for (answers, left_out) in [
+        ([Some(false), None], false),
+        ([Some(false), Some(true)], true),
+        ([None, Some(true)], true),
+        ([None, None], true),
+    ] {
+        let members = answers.map(|is_adult| DiscoveryWatchlistMember {
+            is_adult,
+            ..watchlist_member(MediaFacet::Movie, &[("tmdb", "1")], 0)
+        });
+        let titles = group_discovery_watchlist_members(&members);
+        assert_eq!(titles.len(), 1);
+        assert_eq!(titles[0].left_out_as_adult(), left_out, "{answers:?}");
+    }
 }
 
 #[test]
@@ -4750,7 +4769,7 @@ fn hero_is_in_no_public_rail_and_is_replaced_by_the_next_title() {
 fn public_hero_comes_from_the_titles_a_rail_leads_with() {
     let mut section = rendered_test_section("popular", "POPULAR_RIGHT_NOW", "public", &["a", "b"]);
     for (item, score) in section.items.iter_mut().zip([1.0, 9.0]) {
-        item.source_run_kind = "public_feed".to_string();
+        item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
         item.background_url = Some("https://example.invalid/backdrop.jpg".to_string());
         item.rank_score = Some(score);
     }

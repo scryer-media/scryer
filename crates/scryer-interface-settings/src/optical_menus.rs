@@ -1,10 +1,10 @@
 //! An optical import's disc menu and its previews as the API gives them.
 //! Pictures and preview files are never carried inline: each names the
 //! authenticated route that serves it.
-
 use graphql_turbo::{Enum, InputObject, OneofObject, SimpleObject};
-
 use scryer_interface_media::types::Long;
+
+use crate::optical_read_cause::OpticalReadCausePayload;
 
 /// Where an import's menu pictures and preview files are served, from the
 /// server's root.
@@ -58,15 +58,18 @@ pub fn optical_preview_file_path(import_id: &str, number: u32, index: u32) -> St
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalMenuStatus")]
 pub enum OpticalMenuStatusValue {
-    /// The menu was read; its pages are listed.
+    /// A worker drew the menu; its pages are listed.
     Available,
-    /// The disc runs a Java menu, which Scryer does not read.
+    /// The disc's menu is a Java program and no page of it is known: none
+    /// came yet, or its worker found none, as `pagesOutcome` says. Once its
+    /// pages come the status is `AVAILABLE`.
     Java,
     /// The disc has no menu.
     None,
-    /// The menu could not be read or drawn within its bounds.
+    /// The read ended and no page of the menu came; `pagesOutcome` says why
+    /// where a worker told.
     Unreadable,
-    /// The disc's files have not all arrived yet.
+    /// No page of the menu came yet, and the read has not ended.
     NotReady,
 }
 
@@ -78,8 +81,6 @@ pub enum OpticalMenuButtonStateValue {
     Normal,
     /// While it is highlighted.
     Selected,
-    /// While it is pressed.
-    Activated,
 }
 
 /// What the disc's menu calls a target, as it reads it.
@@ -129,7 +130,7 @@ pub struct OpticalMenuRectPayload {
     pub(crate) height: i32,
 }
 
-/// One PNG of the menu and where it is drawn on its page.
+/// One picture of the menu and where it is drawn on its page.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalMenuPicture")]
 pub struct OpticalMenuPicturePayload {
@@ -139,7 +140,7 @@ pub struct OpticalMenuPicturePayload {
     pub(crate) rect: OpticalMenuRectPayload,
     /// Where it is served, from the server's root: a same-origin route that
     /// needs the caller's session in the `Authorization` header. It changes
-    /// when the menu is drawn again from other clips.
+    /// with the picture.
     pub(crate) url: String,
 }
 
@@ -177,6 +178,9 @@ pub struct OpticalMenuTargetPayload {
     pub(crate) title_set: Option<i32>,
     /// Whether the disc computes the target while it plays.
     pub(crate) computed: bool,
+    /// Whether a worker found the target by running the disc's commands,
+    /// which came to it every time.
+    pub(crate) by_running: bool,
     /// What it resolves to.
     pub(crate) resolved: OpticalMenuResolvedTargetPayload,
 }
@@ -192,17 +196,25 @@ pub struct OpticalMenuButtonPayload {
     pub(crate) auto_action: bool,
     /// Its hot zone on the page.
     pub(crate) rect: OpticalMenuRectPayload,
-    /// The part of the page that shows the button once it is cut from the
-    /// page's `BACKGROUND` preview: where its words were read, else its own
-    /// place. Null when a picture of its own shows it. The disc painted such
-    /// a button's words into the page, and its pictures are only a
-    /// highlight.
-    pub(crate) background_area: Option<OpticalMenuRectPayload>,
-    /// Its pictures, one per state it has one in. A picture may be fully
-    /// transparent when the disc draws the button into the video.
+    /// The part of the page's still that shows the button's words where they
+    /// stand beside it: its own place is then a highlight alone. Null when
+    /// its own place shows them.
+    pub(crate) words_area: Option<OpticalMenuRectPayload>,
+    /// Its pictures, one per state it has one in: opaque, each laid over the
+    /// page's still at its `rect`.
     pub(crate) pictures: Vec<OpticalMenuPicturePayload>,
     /// What it leads to, in the order the disc names them.
     pub(crate) targets: Vec<OpticalMenuTargetPayload>,
+    /// The words a Java menu's program wrote on it itself. No picture shows
+    /// them. Null when it wrote none, and in every other menu.
+    pub(crate) written: Option<String>,
+    /// For a button that is not the disc's own but stands for a Java menu
+    /// moving on to another page over an edge of this one: that edge. It has
+    /// no pictures.
+    pub(crate) edge: Option<OpticalMenuEdgeValue>,
+    /// Why what a DVD's button leads to could not be settled: every target
+    /// of it is then `UNRESOLVED`. Null for any other button.
+    pub(crate) depends_on: Option<OpticalMenuDependsOnValue>,
 }
 
 /// One page of a disc menu.
@@ -218,12 +230,18 @@ pub struct OpticalMenuPagePayload {
     pub(crate) width: i32,
     /// The page's height in pixels.
     pub(crate) height: i32,
-    /// Whether the disc names a frame the page is drawn over, which a
-    /// `BACKGROUND` preview makes.
-    pub(crate) has_background: bool,
-    /// Every button drawn at page size over a transparent page, one per
-    /// state.
-    pub(crate) composites: Vec<OpticalMenuPicturePayload>,
+    /// The shape to show the page in, its still and every area on it
+    /// stretched to it: a DVD's pixels are not square. Null when the page's
+    /// size gives its shape, or the shape is not known.
+    pub(crate) aspect: Option<OpticalMenuPageAspectValue>,
+    /// How the disc lets a `WIDE` page be shown on a 4:3 screen. The page's
+    /// areas are those of the wide picture. Null when not known.
+    pub(crate) wide_fit: Option<OpticalMenuWideFitValue>,
+    /// Whether `still` has the video frame the page is drawn over.
+    pub(crate) background: OpticalMenuBackgroundValue,
+    /// The picture of the whole page with no button chosen, at the page's
+    /// size. Null when none could be made.
+    pub(crate) still: Option<OpticalMenuPicturePayload>,
     /// The page's buttons.
     pub(crate) buttons: Vec<OpticalMenuButtonPayload>,
 }
@@ -252,8 +270,7 @@ pub struct OpticalMenuTitleButtonsPayload {
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalMenuOrigin")]
 pub enum OpticalMenuOriginValue {
-    /// The menu's own clips, fetched from the disc ahead of its read. The
-    /// read's files replace it once they arrive.
+    /// The menu's own files, fetched from the disc ahead of its read.
     LibraryFetch,
     /// Files of a read still under way.
     PartialRead,
@@ -272,22 +289,33 @@ pub enum OpticalMenuFetchValue {
     NoRegistration,
     /// The worker does not fetch menus.
     NotSupported,
+    /// The worker does not run the version of Scryer's own ffmpeg that disc
+    /// and menu work needs.
+    WorkerFfmpegUnsupported,
     /// MakeMKV's library is not installed on the worker.
     LibraryMissing,
     /// MakeMKV did not open the disc.
     OpenFailed,
     /// It took too long.
     TimedOut,
+    /// The disc gave no more data for ten minutes while a protected menu was
+    /// read from it.
+    Stalled,
     /// A clip the menu plays was not found on the disc.
     ClipNotFound,
     /// MakeMKV did not decrypt a clip.
     DecryptFailed,
-    /// The menu is encrypted, and MakeMKV could not decrypt it before the read.
+    /// The disc's copy protection kept the worker from reading its menu before
+    /// the read.
     Scrambled,
     /// The disc could not be read.
     DiscUnreadable,
     /// The menu's clips are larger than Scryer takes.
     TooLarge,
+    /// The worker's scratch folder has no room for the menu's files:
+    /// `aheadFetchCause` has the `expectedBytes` needed and the `actualBytes`
+    /// free.
+    NoRoom,
     /// No clip of the disc carries a menu.
     NoMenu,
     /// Another job had the drive.
@@ -296,10 +324,122 @@ pub enum OpticalMenuFetchValue {
     HelperFailed,
     /// It was stopped, because the drive was needed for something else.
     DriveNeeded,
-    /// The clips came, but no menu could be drawn from them.
+    /// The menu was fetched, but no page of it could be drawn, as
+    /// `pagesOutcome` says.
     Undrawable,
     /// It failed for no named reason.
     Failed,
+}
+
+/// How a worker's work on a disc's menu ended.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuPagesState")]
+pub enum OpticalMenuPagesStateValue {
+    /// Every page the menu has came.
+    Complete,
+    /// Something of it is missing, as `stopReason` says; what was made until
+    /// then is the menu's.
+    Partial,
+    /// It gave no pages; `failure` says why.
+    Failed,
+    /// The worker is newer than Scryer and named an end Scryer does not know.
+    Unknown,
+}
+
+/// What kept a disc's menu from coming whole.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuPagesStop")]
+pub enum OpticalMenuPagesStopValue {
+    /// A Java menu whose screens lie too many keys apart.
+    Depth,
+    /// A Java menu with too many screens.
+    Screens,
+    /// A Java menu that took more steps than one is given.
+    Instructions,
+    /// A Java menu that needs more memory or time than one is given.
+    LimitReached,
+    /// A Java menu that left itself while a way through it was tried.
+    Strayed,
+    /// A Java menu whose program ended while a way through it was tried.
+    PathEnded,
+    /// It has more pages than one menu may have.
+    PageLimit,
+    /// Its pictures are larger than one menu's may be.
+    PictureBytesLimit,
+    /// Drawing its pages took too long.
+    DrawingDeadline,
+    /// The video frame of a page could not be taken from the disc.
+    BackgroundMissing,
+    /// A picture of a page could not be made.
+    PicturesMissing,
+}
+
+/// Why a disc's menu gave no pages.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuPagesFault")]
+pub enum OpticalMenuPagesFaultValue {
+    /// The disc has no menu.
+    NoMenu,
+    /// The disc lacks a file the menu needs.
+    FileMissing,
+    /// A file of it could not be read.
+    FileUnreadable,
+    /// A file of it is encrypted.
+    Scrambled,
+    /// A file of it is damaged.
+    FileMalformed,
+    /// The menu itself is damaged.
+    MenuMalformed,
+    /// A Java menu whose program is damaged.
+    CodeMalformed,
+    /// A Java menu whose program does something the worker does not run.
+    CodeUnsupported,
+    /// It needs more memory or time than one menu is given.
+    LimitReached,
+    /// The disc names no Java program as its menu.
+    NoJavaTitle,
+    /// A Java menu whose program ended before it showed anything.
+    ProgramEnded,
+    /// No page with anything to choose was found.
+    NoPage,
+    /// It failed for no named reason.
+    Failed,
+}
+
+/// How a worker's work on a disc's menu went. The pages it made are the
+/// menu's.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalMenuPagesOutcome")]
+pub struct OpticalMenuPagesOutcomePayload {
+    /// How it ended.
+    pub(crate) state: OpticalMenuPagesStateValue,
+    /// For `PARTIAL`, what kept the rest from coming.
+    pub(crate) stop_reason: Option<OpticalMenuPagesStopValue>,
+    /// For `FAILED`, why it gave no pages.
+    pub(crate) failure: Option<OpticalMenuPagesFaultValue>,
+    /// For `FAILED`, the file it failed at, and how. Null when the worker
+    /// told no more.
+    pub(crate) cause: Option<OpticalReadCausePayload>,
+}
+
+/// What the worker of a running menu fetch does that takes long.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuFetchPhase", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalMenuFetchPhaseValue {
+    /// It reads a copy-protected menu from the disc.
+    ReadingProtectedMenu,
+}
+
+/// How far a phase of a running menu fetch has come.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalMenuFetchProgress")]
+pub struct OpticalMenuFetchProgressPayload {
+    /// What the worker does.
+    pub(crate) phase: OpticalMenuFetchPhaseValue,
+    /// The bytes it has so far.
+    pub(crate) read_bytes: Long,
+    /// The bytes it needs.
+    pub(crate) total_bytes: Long,
 }
 
 /// An import's disc menu.
@@ -316,22 +456,29 @@ pub struct OpticalDiscMenuPayload {
     /// instance's metadata language where the disc has it, else the disc's
     /// first. Null when the disc names none.
     pub(crate) language: Option<String>,
-    /// What the menu was drawn from. Null before it is drawn, and for one
-    /// drawn before Scryer kept this.
+    /// What the menu was drawn from. Null without pages.
     pub(crate) origin: Option<OpticalMenuOriginValue>,
-    /// Whether the menu is being fetched from the disc ahead of its read
-    /// now.
+    /// Whether a worker is fetching and drawing the menu ahead of the disc's
+    /// read now, which may take many minutes.
     pub(crate) fetching_ahead: bool,
+    /// While that runs, how far the long part it is in has come. Null while
+    /// it is in none, as once a protected menu is read and is being drawn,
+    /// and when none runs.
+    pub(crate) ahead_fetch_progress: Option<OpticalMenuFetchProgressPayload>,
     /// How the last fetch ahead of the read ended. Null when none ended.
     pub(crate) ahead_fetch: Option<OpticalMenuFetchValue>,
+    /// Why the last fetch ahead of the read ended as `aheadFetch` says, with
+    /// the file it failed at. Null when the worker told no more, and after
+    /// Scryer restarted.
+    pub(crate) ahead_fetch_cause: Option<OpticalReadCausePayload>,
+    /// How a worker's work on the menu went. Null before one told.
+    pub(crate) pages_outcome: Option<OpticalMenuPagesOutcomePayload>,
 }
 
 /// What a preview shows.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalPreviewKind")]
 pub enum OpticalPreviewKindValue {
-    /// The frame a menu page is drawn over, at full size.
-    Background,
     /// Four frames after each chapter mark of a disc title, in sheets.
     ChapterFrames,
     /// A frame every 2 seconds over a disc title's first 4 minutes and last
@@ -378,11 +525,8 @@ pub struct OpticalPreviewPayload {
     pub(crate) number: i32,
     /// What it shows.
     pub(crate) kind: OpticalPreviewKindValue,
-    /// For `BACKGROUND`, the menu page's number.
-    pub(crate) page: Option<i32>,
-    /// For a title's preview, the disc title, as `opticalDiscTitles` names
-    /// it.
-    pub(crate) title_id: Option<String>,
+    /// The disc title, as `opticalDiscTitles` names it.
+    pub(crate) title_id: String,
     /// For `CLIP`, where it starts in the title, in milliseconds.
     pub(crate) start_ms: Option<Long>,
     /// Where it is.
@@ -394,14 +538,6 @@ pub struct OpticalPreviewPayload {
     pub(crate) media_type: String,
     /// Its files once `READY`, by index; empty before.
     pub(crate) files: Vec<OpticalPreviewFilePayload>,
-}
-
-/// The frame a menu page is drawn over.
-#[derive(InputObject)]
-#[graphql(name = "OpticalBackgroundPreviewInput")]
-pub struct OpticalBackgroundPreviewInput {
-    /// The page's number in the menu's pages.
-    pub(crate) page: u32,
 }
 
 /// A preview of one disc title.
@@ -426,8 +562,6 @@ pub struct OpticalClipPreviewInput {
 #[derive(OneofObject)]
 #[graphql(name = "OpticalPreviewRequestInput")]
 pub enum OpticalPreviewRequestInput {
-    /// The frame a menu page is drawn over.
-    Background(OpticalBackgroundPreviewInput),
     /// Four frames after each chapter mark of a disc title.
     ChapterFrames(OpticalTitlePreviewInput),
     /// A frame every 2 seconds over a title's first 4 minutes and last 2.
@@ -445,4 +579,127 @@ pub struct OpticalPreviewTicketPayload {
     pub(crate) ticket: String,
     /// When it lapses; a new one is asked for then.
     pub(crate) expires_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// Whether a page's still has the video frame the page is drawn over.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuBackground")]
+pub enum OpticalMenuBackgroundValue {
+    /// It has: the still is the finished page.
+    Included,
+    /// The page has a frame that could not be taken from the disc: the still
+    /// is its graphics alone, over nothing.
+    Missing,
+    /// The page has no frame of its own, as one the disc shows over a
+    /// playing title: the still is its graphics alone, over nothing.
+    None,
+}
+
+/// An edge of a menu page.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuEdge")]
+pub enum OpticalMenuEdgeValue {
+    /// The left edge of the page.
+    Left,
+    /// The right edge of the page.
+    Right,
+    /// The top edge of the page.
+    Top,
+    /// The bottom edge of the page.
+    Bottom,
+}
+
+/// The shape a DVD menu page is shown in.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuPageAspect")]
+pub enum OpticalMenuPageAspectValue {
+    /// 4:3.
+    Standard,
+    /// 16:9.
+    Wide,
+}
+
+/// How the disc lets a 16:9 menu page be shown on a 4:3 screen.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuWideFit")]
+pub enum OpticalMenuWideFitValue {
+    /// Cut at the sides, or with bars above and below.
+    PanScanOrLetterbox,
+    /// Cut at the sides only.
+    PanScan,
+    /// With bars above and below only.
+    Letterbox,
+    /// Neither way is allowed.
+    Neither,
+}
+
+/// What the outcome of a DVD menu button hangs on, so that it leads to no
+/// title.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalMenuDependsOn")]
+pub enum OpticalMenuDependsOnValue {
+    /// It goes on with the title that was playing when the menu was opened.
+    Resume,
+    /// What was chosen or played before its page came up.
+    Before,
+    /// A random number.
+    Random,
+    /// A running timer.
+    Timer,
+    /// Which button was selected on a page that was left without choosing.
+    Selection,
+    /// How far a title had been played.
+    Position,
+    /// A part of the menu that could not be read.
+    Unread,
+    /// Nothing: it leads nowhere the disc has.
+    Nowhere,
+    /// More commands than the worker follows.
+    Limit,
+    /// Something of a newer worker that this server does not know.
+    Unknown,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scryer_application::optical::{
+        OpticalMenuPagesFault, OpticalMenuPagesPartial, OpticalMenuPagesState,
+    };
+
+    #[test]
+    fn how_a_menu_ended_reaches_a_client_with_its_reason() {
+        let told = |state| {
+            let told = OpticalMenuPagesOutcomePayload::from(state);
+            (told.state, told.stop_reason, told.failure)
+        };
+        assert_eq!(
+            told(OpticalMenuPagesState::Complete),
+            (OpticalMenuPagesStateValue::Complete, None, None)
+        );
+        assert_eq!(
+            told(OpticalMenuPagesState::Partial(
+                OpticalMenuPagesPartial::BackgroundMissing
+            )),
+            (
+                OpticalMenuPagesStateValue::Partial,
+                Some(OpticalMenuPagesStopValue::BackgroundMissing),
+                None
+            )
+        );
+        assert_eq!(
+            told(OpticalMenuPagesState::Failed(
+                OpticalMenuPagesFault::Scrambled
+            )),
+            (
+                OpticalMenuPagesStateValue::Failed,
+                None,
+                Some(OpticalMenuPagesFaultValue::Scrambled)
+            )
+        );
+        assert_eq!(
+            told(OpticalMenuPagesState::Unknown("later".to_string())),
+            (OpticalMenuPagesStateValue::Unknown, None, None)
+        );
+    }
 }

@@ -109,6 +109,9 @@ pub const SRRDB_FILENAME_RECOVERY_ENABLED_KEY: &str = "imports.srrdb_filename_re
 // film. Absent row means disabled, so no install talks to the third-party
 // service until an administrator opts in.
 pub const THEDISCDB_LOOKUP_ENABLED_KEY: &str = "imports.thediscdb_lookup.enabled";
+// Whether adult content is allowed on this instance at all. Absent row means
+// it is not. Allowing it shows nobody an adult title: each user still opts in.
+pub const ADULT_CONTENT_ALLOWED_KEY: &str = "content.adult.allowed";
 pub const HISTORY_KEEP_FOREVER_KEY: &str = "history.keep_forever";
 pub const HISTORY_RETENTION_DAYS_KEY: &str = "history.retention_days";
 pub const IMAGE_CACHE_MAX_SIZE_MB_KEY: &str = "images.cache.max_size_mb";

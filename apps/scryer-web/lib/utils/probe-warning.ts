@@ -20,6 +20,18 @@ const DVD_NAVIGATION_KEYS: Record<MediaDvdNavigationWarning, string> = {
 };
 
 /**
+ * The sentence for a part of a DVD title's navigation that could not be
+ * followed; null for one not known here.
+ */
+export function dvdNavigationWarningKey(
+  warning: MediaDvdNavigationWarning,
+): string | null {
+  return Object.hasOwn(DVD_NAVIGATION_KEYS, warning)
+    ? DVD_NAVIGATION_KEYS[warning]
+    : null;
+}
+
+/**
  * What a probe warning says: its translation when its cause is known here,
  * the server's sentence otherwise.
  */
@@ -28,6 +40,6 @@ export function probeWarningText(
   t: (key: string) => string,
 ): string {
   const key =
-    warning.dvdNavigation && DVD_NAVIGATION_KEYS[warning.dvdNavigation];
+    warning.dvdNavigation && dvdNavigationWarningKey(warning.dvdNavigation);
   return key ? t(key) : warning.message;
 }

@@ -1405,7 +1405,49 @@ pub struct TitleMediaFile {
     pub source: Option<Box<crate::MediaFileSourceFacts>>,
 }
 
+/// What an episode's media files hold beyond one audio track, read from their
+/// analyses.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EpisodeStreamFacts {
+    /// One of the files has more than one audio stream.
+    pub multi_audio: bool,
+    /// One of the files has a subtitle stream.
+    pub subtitle: bool,
+}
+
+impl EpisodeStreamFacts {
+    /// The facts of an episode's files, or `None` when none of them says what
+    /// streams it has: there is no file, or none was analysed yet.
+    #[must_use]
+    pub fn of_files(files: &[TitleMediaFile]) -> Option<Self> {
+        files.iter().filter(|file| file.says_its_streams()).fold(
+            None,
+            |facts: Option<Self>, file| {
+                let so_far = facts.unwrap_or(Self {
+                    multi_audio: false,
+                    subtitle: false,
+                });
+                Some(Self {
+                    multi_audio: so_far.multi_audio
+                        || file.has_multiaudio
+                        || file.audio_streams.len() > 1,
+                    subtitle: so_far.subtitle || !file.subtitle_streams.is_empty(),
+                })
+            },
+        )
+    }
+}
+
 impl TitleMediaFile {
+    /// Whether an analysis of this file, Scryer's own or one an import from
+    /// Arr brought, says which streams it has.
+    fn says_its_streams(&self) -> bool {
+        self.has_published_local_analysis()
+            || self.has_multiaudio
+            || !self.audio_streams.is_empty()
+            || !self.subtitle_streams.is_empty()
+    }
+
     pub(crate) fn has_published_local_analysis(&self) -> bool {
         self.analysis_details.revision > 0 || self.scan_status == "scanned"
     }
@@ -2700,7 +2742,7 @@ pub struct PendingImportItem {
     pub folder_path: Option<String>,
     pub query: String,
     pub year_hint: Option<i32>,
-    pub reason: String,
+    pub reason: crate::StoredPendingImportReason,
     /// Coarse bucket derived from `reason`, for UI grouping and filtering.
     pub reason_class: PendingImportReasonClass,
     pub search_attempts: Vec<PendingImportSearchAttempt>,
@@ -2734,23 +2776,52 @@ impl PendingImportReasonClass {
     /// [`PendingImportReasonClass::Other`] rather than erroring, so the scanner
     /// can add codes without a coordinated API change.
     pub fn from_reason_code(reason_code: &str) -> Self {
-        match reason_code.trim() {
+        crate::PendingImportReason::parse(reason_code.trim()).map_or(Self::Other, Self::from_reason)
+    }
+
+    /// Bucket a reason the scanner knows.
+    pub fn from_reason(reason: crate::PendingImportReason) -> Self {
+        use crate::{LibraryScanReason, PendingImportReason};
+        match reason {
             // A lookup ran and produced nothing to choose from.
-            // `metadata_id_lookup_unresolved` is the same outcome for a folder
-            // that carries an external id: the id-anchored lookup came back
-            // empty and there is no title-text fallback to widen it.
-            "no_metadata_search_results"
-            | "no_metadata_match"
-            | "metadata_id_lookup_unresolved"
-            | "episode_lookup_failed" => Self::Unmatched,
+            // An unresolved id lookup is the same outcome for a folder that
+            // carries an external id: the id-anchored lookup came back empty
+            // and there is no title-text fallback to widen it.
+            PendingImportReason::Scan(
+                LibraryScanReason::NoMetadataSearchResults
+                | LibraryScanReason::NoMetadataMatch
+                | LibraryScanReason::MetadataIdLookupUnresolved
+                | LibraryScanReason::EpisodeLookupFailed,
+            ) => Self::Unmatched,
             // A lookup produced candidates but none could be accepted.
-            "no_acceptable_metadata_match" => Self::Ambiguous,
+            PendingImportReason::Scan(LibraryScanReason::NoAcceptableMetadataMatch) => {
+                Self::Ambiguous
+            }
             // Media analysis failed, so the file's quality is unknown.
-            "skipped_file_metadata_unreadable" => Self::QualityUnknown,
-            // `episode_identity_missing`, `skipped_unusable_title_evidence`, and
-            // `title_already_owns_another_folder` are parse/ownership problems
-            // rather than match outcomes, so they fall through to `Other`.
-            _ => Self::Other,
+            PendingImportReason::Scan(LibraryScanReason::SkippedFileMetadataUnreadable) => {
+                Self::QualityUnknown
+            }
+            // Parse and ownership problems rather than match outcomes.
+            PendingImportReason::Scan(
+                LibraryScanReason::SkippedUnusableTitleEvidence
+                | LibraryScanReason::InvalidTitleBoundary
+                | LibraryScanReason::TitleAlreadyOwnsAnotherFolder
+                | LibraryScanReason::InvalidTitleFolderOwnership
+                | LibraryScanReason::FolderOwnershipChangedByUser
+                | LibraryScanReason::LibraryLayoutChoiceRequired
+                | LibraryScanReason::MetadataSearchFailed
+                | LibraryScanReason::TitleCreateFromSearchFailed
+                | LibraryScanReason::TitleFolderBoundaryUnresolved
+                | LibraryScanReason::EpisodeIdentityMissing
+                | LibraryScanReason::AnimeNumberingAmbiguous
+                | LibraryScanReason::UnresolvedPackScope
+                | LibraryScanReason::SeriesMovieAmbiguous,
+            ) => Self::Other,
+            // A folder still held for the gateway's answer has not failed to
+            // match; any other anime id has no series behind it.
+            PendingImportReason::AnimeId(reason) if reason.is_held() => Self::Other,
+            PendingImportReason::AnimeId(_) => Self::Unmatched,
+            PendingImportReason::LinkedFolder(_) => Self::Other,
         }
     }
 
@@ -2884,6 +2955,25 @@ pub struct LibraryScanUnmatchedSearchAttempt {
     pub query: String,
     pub result_count: usize,
     pub top_results: Vec<String>,
+    /// Which of the results are adult titles. Attempts stored before this was
+    /// recorded read as holding none.
+    #[serde(default, skip_serializing_if = "AdultSearchResults::is_empty")]
+    pub adult_results: AdultSearchResults,
+}
+
+/// The adult titles among one search's results.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdultSearchResults {
+    /// How many of all the results are adult.
+    pub count: usize,
+    /// Positions of the adult ones in the attempt's `top_results`.
+    pub top_results: Vec<usize>,
+}
+
+impl AdultSearchResults {
+    fn is_empty(&self) -> bool {
+        self.count == 0 && self.top_results.is_empty()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2899,7 +2989,7 @@ pub struct LibraryScanUnmatchedItem {
     pub display_name: String,
     pub query: String,
     pub year_hint: Option<i32>,
-    pub reason_code: String,
+    pub reason_code: crate::StoredPendingImportReason,
     pub error_message: Option<String>,
     pub search_attempts: Vec<LibraryScanUnmatchedSearchAttempt>,
     /// Size of the unmatched file when the scanner knew it. `None` for
@@ -3508,13 +3598,17 @@ pub struct IndexerResponseAttributes {
     pub tvdb_id: Option<String>,
     pub tmdb_id: Option<String>,
     pub imdb_id: Option<String>,
+    pub anidb_id: Option<String>,
     pub categories: Vec<String>,
 }
 
 impl IndexerResponseAttributes {
     /// Whether the indexer asserted any external id on this result.
     pub fn has_external_ids(&self) -> bool {
-        self.tvdb_id.is_some() || self.tmdb_id.is_some() || self.imdb_id.is_some()
+        self.tvdb_id.is_some()
+            || self.tmdb_id.is_some()
+            || self.imdb_id.is_some()
+            || self.anidb_id.is_some()
     }
 }
 
@@ -6477,6 +6571,10 @@ pub struct UiSettings {
     /// Discovery suggestions leave out movies the user watched and rank series
     /// they are well into lower.
     pub discovery_hide_watched: bool,
+    /// The user asked for adult titles. Off unless they do. Shown only while
+    /// the instance allows adult content too: ask
+    /// [`crate::AppUseCase::adult_titles_for`], never this.
+    pub discovery_show_adult: crate::AdultOptIn,
     /// Where no saved filter is the default, a catalog reopens with the
     /// filters and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -6516,6 +6614,10 @@ pub struct UiSettingsUpdate {
     /// Discovery suggestions leave out movies the user watched and rank series
     /// they are well into lower.
     pub discovery_hide_watched: bool,
+    /// The user asked for adult titles. Off unless they do. Shown only while
+    /// the instance allows adult content too: ask
+    /// [`crate::AppUseCase::adult_titles_for`], never this.
+    pub discovery_show_adult: crate::AdultOptIn,
     /// Where no saved filter is the default, a catalog reopens with the
     /// filters and sort last used.
     pub restore_last_catalog_filters: bool,
@@ -6546,6 +6648,7 @@ impl UiSettings {
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
             discovery_hide_watched: true,
+            discovery_show_adult: crate::AdultOptIn::default(),
             restore_last_catalog_filters: true,
             density: UiDensity::default(),
             sidebar_mode: UiSidebarMode::default(),
@@ -6685,6 +6788,43 @@ mod tests {
         library_scan_folder_full_path_key, library_scan_folder_leaf_key,
         library_scan_hints_examined_by,
     };
+
+    #[test]
+    fn an_episodes_streams_are_those_of_its_analysed_files() {
+        use crate::{AudioStreamDetail, EpisodeStreamFacts, SubtitleStreamDetail, TitleMediaFile};
+        let audio = AudioStreamDetail {
+            codec: Some("ac3".into()),
+            profile: None,
+            channels: Some(6),
+            language: Some("eng".into()),
+            name: None,
+            bitrate_kbps: None,
+        };
+        let subtitle = SubtitleStreamDetail {
+            codec: Some("dvd_subtitle".into()),
+            language: Some("eng".into()),
+            name: None,
+            forced: false,
+            default: false,
+            commentary: false,
+            hearing_impaired: false,
+        };
+        let file = |audios: usize, subtitles: usize| TitleMediaFile {
+            scan_status: "scanned".into(),
+            audio_streams: vec![audio.clone(); audios],
+            subtitle_streams: vec![subtitle.clone(); subtitles],
+            ..Default::default()
+        };
+        let facts = |files: &[TitleMediaFile]| {
+            EpisodeStreamFacts::of_files(files).map(|facts| (facts.multi_audio, facts.subtitle))
+        };
+        assert_eq!(facts(&[]), None);
+        assert_eq!(facts(&[TitleMediaFile::default()]), None, "not analysed");
+        assert_eq!(facts(&[file(1, 0)]), Some((false, false)));
+        assert_eq!(facts(&[file(3, 7)]), Some((true, true)));
+        // Two files of one track each are no choice of tracks.
+        assert_eq!(facts(&[file(1, 0), file(1, 1)]), Some((false, true)));
+    }
 
     #[test]
     fn a_settings_section_reads_and_writes_one_facet() {
@@ -6995,6 +7135,31 @@ mod pending_import_reason_class_tests {
             (
                 "metadata_id_lookup_unresolved",
                 PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_ANIDB_ID_UNKNOWN",
+                PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_MAL_ID_UNKNOWN",
+                PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE",
+                PendingImportReasonClass::Unmatched,
+            ),
+            (
+                "LIBRARY_SCAN_ANIME_CREATE_DISABLED",
+                PendingImportReasonClass::Unmatched,
+            ),
+            // Held for the gateway's answer, not a failed match.
+            (
+                "LIBRARY_SCAN_ANIME_PENDING",
+                PendingImportReasonClass::Other,
+            ),
+            (
+                "LIBRARY_SCAN_GATEWAY_UNAVAILABLE",
+                PendingImportReasonClass::Other,
             ),
             (
                 "no_acceptable_metadata_match",

@@ -264,6 +264,121 @@ async fn relationship_enrichment_resolves_without_request_loaders() {
     );
 }
 
+/// An episode says that it has several audio tracks and subtitles from the
+/// analyses of its files, with and without request loaders; one without a
+/// file keeps what was recorded for it.
+#[tokio::test]
+async fn an_episodes_audio_and_subtitle_facts_come_from_its_files() {
+    let ctx = TestContext::new().await;
+    let title = create_catalog_title(
+        &ctx,
+        "Synthetic Track Facts Show",
+        MediaFacet::Series,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    let season = ctx
+        .shows
+        .create_collection(Collection {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            collection_type: CollectionType::Season,
+            collection_index: "1".to_string(),
+            label: Some("Season 1".to_string()),
+            ordered_path: None,
+            narrative_order: None,
+            first_episode_number: Some("1".to_string()),
+            last_episode_number: Some("2".to_string()),
+            monitored: true,
+            created_at: chrono::Utc::now(),
+        })
+        .await
+        .expect("create season collection");
+    let with_file = create_series_scan_episode(&ctx, &title, &season, "1", "1", "S01E01").await;
+    let without_file = create_series_scan_episode(&ctx, &title, &season, "1", "2", "S01E02").await;
+    ctx.shows
+        .update_episode(
+            &without_file.id,
+            EpisodeUpdate {
+                has_multi_audio: Some(true),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("record the episode's audio");
+    let file_id = ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: "/enrichment-fixtures/tracks/S01E01.mkv".to_string(),
+            size_bytes: 4_096,
+            ..Default::default()
+        })
+        .await
+        .expect("insert media file");
+    ctx.link_primary_file_to_episode(&title.id, &file_id, &with_file.id)
+        .await
+        .expect("link media file to episode");
+    let audio = scryer_application::AudioStreamDetail {
+        codec: Some("ac3".to_string()),
+        profile: None,
+        channels: Some(6),
+        language: Some("eng".to_string()),
+        name: None,
+        bitrate_kbps: None,
+    };
+    let subtitle = scryer_application::SubtitleStreamDetail {
+        codec: Some("dvd_subtitle".to_string()),
+        language: Some("eng".to_string()),
+        name: None,
+        forced: false,
+        default: false,
+        commentary: false,
+        hearing_impaired: false,
+    };
+    scryer_application::MediaFileRepository::update_media_file_analysis(
+        &ctx.media_files,
+        &file_id,
+        scryer_application::MediaFileAnalysis {
+            audio_streams: vec![audio; 3],
+            subtitle_streams: vec![subtitle; 7],
+            has_multiaudio: true,
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("store the file's analysis");
+
+    let user = authorized_default_user(&ctx).await;
+    let query = format!(
+        "{{ title(id: \"{}\") {{ collections {{ episodes {{ id hasMultiAudio hasSubtitle }} }} }} }}",
+        title.id
+    );
+    for body in [
+        exec_with_request_loaders(&ctx, &query, user.clone()).await,
+        schema_exec(&ctx, &query, Some(user)).await,
+    ] {
+        assert_ok(&body);
+        let episodes = body["data"]["title"]["collections"][0]["episodes"]
+            .as_array()
+            .expect("episodes");
+        let facts = |id: &str| {
+            let episode = episodes
+                .iter()
+                .find(|episode| episode["id"] == id)
+                .unwrap_or_else(|| panic!("episode {id} missing: {body}"));
+            (
+                episode["hasMultiAudio"].as_bool(),
+                episode["hasSubtitle"].as_bool(),
+            )
+        };
+        assert_eq!(facts(&with_file.id), (Some(true), Some(true)));
+        assert_eq!(facts(&without_file.id), (Some(true), Some(false)));
+    }
+}
+
 /// Resolving `sizeBytes` across N titles in a single query must coalesce into
 /// exactly one media-size summary repository call when request loaders are
 /// present, and fall back to one call per title when they are absent.

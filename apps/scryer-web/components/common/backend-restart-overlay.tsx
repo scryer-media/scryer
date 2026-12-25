@@ -18,7 +18,7 @@ export function BackendRestartOverlay() {
         >
           scryer
         </h1>
-        <LoadingMark className="mx-auto mb-6 block size-10" />
+        <LoadingMark preloaded className="mx-auto mb-6 block size-10" />
         <p
           id="backend-restart-status"
           className="text-sm text-muted-foreground"

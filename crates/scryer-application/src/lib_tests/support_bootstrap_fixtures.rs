@@ -1710,6 +1710,7 @@ impl MetadataGateway for FixedBatchSearchMetadataGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
@@ -1895,7 +1896,7 @@ pub(super) fn build_test_unmatched_item(
         display_name: display_name.to_string(),
         query: query.to_string(),
         year_hint,
-        reason_code: "no_metadata_match".to_string(),
+        reason_code: crate::LibraryScanReason::NoMetadataMatch.into(),
         error_message: None,
         search_attempts: vec![],
         size_bytes: None,

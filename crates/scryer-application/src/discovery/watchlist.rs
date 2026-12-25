@@ -21,10 +21,6 @@ const DISCOVERY_WATCHLIST_SECTION_TITLE: &str = "From Your Watchlist";
 /// one statement past a database's bound-parameter limit.
 const DISCOVERY_WATCHLIST_KEY_CHUNK: usize = 400;
 
-/// `source_run_kind` of a card built from a list row rather than a stored
-/// discovery item.
-const DISCOVERY_WATCHLIST_ROW_RUN_KIND: &str = "watchlist";
-
 /// One personal list source that is a member's "want to watch" list.
 struct DiscoveryWatchlistSource {
     provider: &'static str,
@@ -118,12 +114,16 @@ pub(super) struct DiscoveryWatchlistMember {
     /// An operator excluded this title from the viewer's lists, so the rail
     /// must not offer it again.
     pub(super) declined: bool,
+    /// Whether the gateway marks the title adult; `None` while it has not
+    /// answered.
+    pub(super) is_adult: Option<bool>,
 }
 
 impl DiscoveryWatchlistMember {
     fn from_row(row: ListMembership) -> Self {
         Self {
             declined: row.state == ListMembershipState::Excluded,
+            is_adult: row.is_adult,
             kind: row.kind,
             external_ids: row.external_ids,
             display_title: row.display_title,
@@ -297,7 +297,13 @@ impl AppUseCase {
             );
         }
 
-        let admitted_item_keys = if *filters == unfiltered {
+        // The adult rule needs no second query: the items carry the flag, and
+        // the composition applies it.
+        let filter_bar_unset = DiscoveryHomeFilters {
+            leave_out_adult: filters.leave_out_adult,
+            ..unfiltered
+        };
+        let admitted_item_keys = if *filters == filter_bar_unset {
             None
         } else {
             // A sync that tombstones an item between the two queries leaves it
@@ -392,6 +398,7 @@ impl AppUseCase {
         };
         let media_kind = discovery_media_kind_for_facet(title.kind().clone());
         if title.declined
+            || (visibility.presentation.leaves_out_adult() && title.left_out_as_adult())
             || title.display_title().is_none()
             || !visibility
                 .sorted_allowed_media_kinds()
@@ -541,6 +548,17 @@ impl DiscoveryWatchlistTitle<'_> {
             .find(|title| !title.is_empty())
     }
 
+    /// Whether a viewer who is not shown adult titles gets no card built from
+    /// the rows: one of them says the title is adult, or none says it is not.
+    pub(super) fn left_out_as_adult(&self) -> bool {
+        let says = |answer| {
+            self.members
+                .iter()
+                .any(|member| member.is_adult == Some(answer))
+        };
+        says(true) || !says(false)
+    }
+
     fn year(&self) -> Option<i32> {
         self.members.iter().find_map(|member| member.year)
     }
@@ -619,9 +637,9 @@ pub(super) fn group_discovery_watchlist_members(
 /// Pure composition. Each watchlist title resolves to the visible discovery
 /// item one of its ids names, else to a card built from its list rows.
 /// Resolved cards lead and row cards follow, each in watchlist order. Owned
-/// titles leave the watchlist entirely; requested, declined and filtered ones
-/// stay claimed (they are still on the watchlist and still unowned) but are
-/// not offered.
+/// titles leave the watchlist entirely; requested, declined and filtered ones,
+/// and adult ones the viewer does not show, stay claimed (they are still on
+/// the watchlist and still unowned) but are not offered.
 pub(super) fn compose_discovery_watchlist(
     members: &[DiscoveryWatchlistMember],
     items: Vec<DiscoveryItemRecord>,
@@ -699,6 +717,7 @@ pub(super) fn compose_discovery_watchlist(
                     .is_none_or(|admitted| admitted.contains(&key));
                 if declined
                     || !admitted
+                    || (rules.filters.leave_out_adult && item.is_adult)
                     || discovery_item_is_requested(item, &requested_target_keys)
                 {
                     continue;
@@ -709,6 +728,7 @@ pub(super) fn compose_discovery_watchlist(
                 let media_kind = discovery_media_kind_for_facet(title.kind().clone());
                 if !rules.include_unresolved
                     || declined
+                    || (rules.filters.leave_out_adult && title.left_out_as_adult())
                     || !rules
                         .row_card_media_kinds
                         .iter()
@@ -819,7 +839,7 @@ fn discovery_watchlist_row_card(
         year: title.year(),
         external_ids,
         ..bare_discovery_item_record(
-            DISCOVERY_WATCHLIST_ROW_RUN_KIND,
+            DiscoveryItemRunKind::Watchlist,
             target_key,
             crate::facet_definition(kind).metadata_entity,
             media_kind,

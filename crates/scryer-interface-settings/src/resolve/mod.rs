@@ -7,6 +7,7 @@ mod optical;
 mod optical_imports;
 mod optical_menus;
 mod optical_read_cause;
+mod optical_read_evidence;
 mod root;
 mod single_sign_on;
 mod transcode_executors;
@@ -27,7 +28,7 @@ pub(crate) use single_sign_on::*;
 pub(crate) use transcode_executors::*;
 pub(crate) use transcode_profiles::*;
 
-pub(crate) use scryer_application::optical::OpticalTitleProgress;
+pub(crate) use scryer_application::optical::{OpticalImportTitleParts, OpticalTitleProgress};
 pub(crate) use scryer_application::transcoding::jobs::plan::TranscodePass;
 pub(crate) use scryer_application::transcoding::jobs::{TranscodeJobQuery, TranscodeJobState};
 pub(crate) use scryer_application::transcoding::storage_mappings::StorageMappingInput;

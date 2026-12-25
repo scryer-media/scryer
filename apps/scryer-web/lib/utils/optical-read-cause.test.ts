@@ -23,6 +23,7 @@ const cause: OpticalReadCause = {
   message: null,
   error: null,
   exitStatus: null,
+  ioFault: null,
   uploadFault: null,
   uploadStatus: null,
   uploadRefusal: null,
@@ -39,6 +40,26 @@ test("every cause and upload fault but the unknown one has its text", () => {
       else assert.ok(key && Object.hasOwn(en, key), code);
     }
   }
+});
+
+test("a menu's files say the room they need or how reading them failed", () => {
+  const menu = { ...cause, kind: "READ_MENU_CLIPS_FAILED" as const };
+  const facts = (more: Partial<OpticalReadCause>) =>
+    opticalReadCauseText({ ...menu, ...more }, t)?.facts;
+  assert.deepEqual(
+    facts({ expectedBytes: 2048, actualBytes: 1024 })?.map(
+      (fact) => fact.split(" ")[0],
+    ),
+    ["optical.fact.needed", "optical.fact.free"],
+  );
+  assert.deepEqual(
+    facts({ file: "VIDEO_TS/VIDEO_TS.VOB", ioFault: "IO_DEVICE_ERROR" }),
+    [
+      "optical.fact.file VIDEO_TS/VIDEO_TS.VOB",
+      "optical.fact.code IO_DEVICE_ERROR",
+    ],
+  );
+  assert.deepEqual(facts({ ioFault: "UNKNOWN" }), []);
 });
 
 test("a cause says what happened and the facts it has", () => {

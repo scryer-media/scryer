@@ -15,6 +15,7 @@ use super::*;
 use crate::helpers::{
     has_usable_release_title_signal, normalize_release_title_signal, parse_usable_release_title,
 };
+use crate::library_scan_unmatched::LibraryScanReason;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LibraryFilenameParseMode {
@@ -174,7 +175,7 @@ pub(crate) enum LibraryFilenameTarget {
     },
     SeriesMovie(Box<LibraryFilenameSeriesMovieTarget>),
     Unmatched {
-        reason: &'static str,
+        reason: LibraryScanReason,
     },
 }
 
@@ -208,9 +209,9 @@ impl LibraryFilenameParse {
         }
     }
 
-    pub(crate) fn unmatched_reason(&self) -> Option<&'static str> {
+    pub(crate) fn unmatched_reason(&self) -> Option<LibraryScanReason> {
         match &self.target {
-            LibraryFilenameTarget::Unmatched { reason } => Some(reason),
+            LibraryFilenameTarget::Unmatched { reason } => Some(*reason),
             _ => None,
         }
     }
@@ -436,9 +437,9 @@ pub(crate) fn parse_library_filename_with_index(
                 episode_identity: None,
                 target: LibraryFilenameTarget::Unmatched {
                     reason: if numbering.is_ambiguous() {
-                        "anime_numbering_ambiguous"
+                        LibraryScanReason::AnimeNumberingAmbiguous
                     } else {
-                        "unresolved_pack_scope"
+                        LibraryScanReason::UnresolvedPackScope
                     },
                 },
                 strategy: LibraryFilenameParseStrategy::ReleaseParserFallback,
@@ -455,7 +456,7 @@ pub(crate) fn parse_library_filename_with_index(
             parsed_release: fallback,
             episode_identity: None,
             target: LibraryFilenameTarget::Unmatched {
-                reason: "series_movie_ambiguous",
+                reason: LibraryScanReason::SeriesMovieAmbiguous,
             },
             strategy: LibraryFilenameParseStrategy::ReleaseParserFallback,
             release_fallback_used,
@@ -525,7 +526,7 @@ pub(crate) fn parse_library_filename_with_index(
             parsed_release: fallback,
             episode_identity: Some(episode_identity),
             target: LibraryFilenameTarget::Unmatched {
-                reason: "episode_lookup_failed",
+                reason: LibraryScanReason::EpisodeLookupFailed,
             },
             strategy: LibraryFilenameParseStrategy::ReleaseParserFallback,
             release_fallback_used,
@@ -555,7 +556,7 @@ pub(crate) fn parse_library_filename_with_index(
         parsed_release: fallback,
         episode_identity: None,
         target: LibraryFilenameTarget::Unmatched {
-            reason: "episode_identity_missing",
+            reason: LibraryScanReason::EpisodeIdentityMissing,
         },
         strategy: LibraryFilenameParseStrategy::ReleaseParserFallback,
         release_fallback_used,
@@ -1769,9 +1770,9 @@ fn library_id_tag<'a>(captures: &Captures<'a>) -> Option<(ExternalIdProvider, &'
 
 /// An id tag in a folder or file name.
 ///
-/// `mal`, `kitsu` and the like are also words a title can end in ("... du Mal
-/// - 01"), so outside brackets those read as a tag only when they start a word
-/// and sit against their number with no space.
+/// `mal`, `kitsu` and the like are also words a title can end in
+/// ("... du Mal - 01"), so outside brackets those read as a tag only when they
+/// start a word and sit against their number with no space.
 fn library_id_token_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
@@ -2849,7 +2850,7 @@ mod tests {
         assert_matches!(
             parse.target,
             LibraryFilenameTarget::Unmatched {
-                reason: "episode_lookup_failed"
+                reason: LibraryScanReason::EpisodeLookupFailed
             },
             "unexpected target: {:?}",
             parse.target
@@ -4036,7 +4037,10 @@ mod tests {
 
         let parse = scan_lantern_verge(&bridge, "Season 02/Lantern Verge - S02E03.mkv");
 
-        assert_eq!(parse.unmatched_reason(), Some("anime_numbering_ambiguous"));
+        assert_eq!(
+            parse.unmatched_reason(),
+            Some(LibraryScanReason::AnimeNumberingAmbiguous)
+        );
         assert_eq!(confident_ids(&parse), None);
     }
 
@@ -4049,7 +4053,10 @@ mod tests {
 
         let parse = scan_lantern_verge(&bridge, "Season 03/Lantern Verge - S03.mkv");
 
-        assert_eq!(parse.unmatched_reason(), Some("unresolved_pack_scope"));
+        assert_eq!(
+            parse.unmatched_reason(),
+            Some(LibraryScanReason::UnresolvedPackScope)
+        );
         assert_eq!(confident_ids(&parse), None);
     }
 
@@ -4595,11 +4602,7 @@ mod tests {
             unknown[0].write_action,
             crate::library_rename::RenameWriteAction::Skip
         );
-        assert_eq!(unknown[0].reason_code, "RENAME_EPISODE_TYPE_UNKNOWN");
-        assert_eq!(
-            crate::library_rename::RenameSkipReason::from_code(&unknown[0].reason_code),
-            Some(crate::library_rename::RenameSkipReason::EpisodeTypeUnknown)
-        );
+        assert_eq!(unknown[0].reason_code.code(), "RENAME_EPISODE_TYPE_UNKNOWN");
         assert_eq!(unknown[0].proposed_path, None);
     }
 
@@ -4635,7 +4638,7 @@ mod tests {
         assert!(moving.collision);
         assert_eq!(
             moving.reason_code,
-            crate::library::rename::RENAME_COLLISION_WITH_OTHER_EPISODE
+            crate::RenameReason::CollisionWithOtherEpisode.into()
         );
         assert_eq!(
             moving.episode_collision,
@@ -4749,7 +4752,7 @@ mod tests {
             );
             assert_eq!(
                 item.reason_code,
-                crate::library::rename::RENAME_COLLISION_WITH_OTHER_EPISODE
+                crate::RenameReason::CollisionWithOtherEpisode.into()
             );
             assert_eq!(item.moves_after, None);
             assert_eq!(
@@ -4803,7 +4806,7 @@ mod tests {
             );
             assert_eq!(
                 item.reason_code,
-                crate::library::rename::RENAME_COLLISION_WITH_OTHER_EPISODE
+                crate::RenameReason::CollisionWithOtherEpisode.into()
             );
             assert_eq!(item.moves_after, None);
             assert!(item.episode_collision.is_some());
