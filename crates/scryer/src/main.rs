@@ -101,6 +101,7 @@ mod tray_control;
 #[path = "tray_ipc.rs"]
 mod tray_ipc;
 mod ui_assets;
+mod weaver_link_routes;
 #[cfg(any(windows, test))]
 mod windows_installer_recovery;
 #[cfg(windows)]
@@ -183,12 +184,12 @@ use scryer_interface::{
     LogBuffer, build_schema_with_log_buffer_and_restore_and_application_upgrade,
 };
 use scryer_logging::{JsonContextFormatter, LocalTimer, LogContextLayer, enable_context_spans};
+use scryer_media_auth::passkey::WebauthnBuilder;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tower_http::compression::CompressionLayer;
 use url::Url;
-use webauthn_rs::WebauthnBuilder;
 
 use backup_routes::{
     BackupRouteState, download_backup_handler, finalize_pending_restore_if_present,
@@ -1761,6 +1762,7 @@ async fn bootstrap_application(
         .with_indexer_plugin_provider(plugin_provider.clone()),
     );
 
+    let weaver_links = datastore.weaver_links();
     let download_client = Arc::new(
         PrioritizedDownloadClientRouter::new(
             download_client_configs.clone(),
@@ -1775,7 +1777,8 @@ async fn bootstrap_application(
             download_client_category_snapshot_store.clone(),
         )
         .with_seed_goal_resolution(datastore.seeding_profiles())
-        .with_download_client_status(datastore.download_client_status()),
+        .with_download_client_status(datastore.download_client_status())
+        .with_weaver_links(weaver_links.clone()),
     );
     let upstream_scheduler = datastore
         .upstream_scheduler()
@@ -1995,6 +1998,7 @@ async fn bootstrap_application(
         .with_indexer_caps_refresher(indexer_caps_refresher)
         .with_plugin_http_trust_runtime(plugin_http_runtime)
         .with_plugin_provider(plugin_provider)
+        .with_weaver_links(weaver_links)
         .with_builtin_download_client_connection_tester(Arc::new(
             BuiltinDownloadClientConnectionTester,
         ))
@@ -2932,6 +2936,9 @@ async fn bootstrap_application(
                 .with_state(authless_web_client_proof_route_state),
         )
         .merge(oauth_router(oauth_route_state))
+        .merge(weaver_link_routes::weaver_link_router(
+            oidc_route_state.clone(),
+        ))
         .merge(oidc_router(oidc_route_state))
         .merge(arr_compat::router(auth_state.clone()))
         .merge(nab_api::router(nab_route_state))
@@ -3784,7 +3791,7 @@ fn select_webauthn_relying_party(
 fn build_webauthn_runtime(
     public_url: Option<&Url>,
 ) -> (
-    Option<Arc<webauthn_rs::Webauthn>>,
+    Option<Arc<scryer_media_auth::passkey::Webauthn>>,
     scryer_application::public_url::PasskeyRelyingPartySource,
     Option<(String, String)>,
 ) {

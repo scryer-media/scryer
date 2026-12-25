@@ -1513,6 +1513,24 @@ impl DatastoreAssembly {
         Arc::new(DownloadClientStatusStore::new(self.datastore()))
     }
 
+    /// Every Weaver link of this process (migration 0401). Call it once and
+    /// share the answer: a link's tokens may have only one owner.
+    pub fn weaver_links(&self) -> scryer_application::weaver_link::WeaverLinks {
+        let encryption_key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        scryer_application::weaver_link::WeaverLinks::new(
+            Arc::new(
+                scryer_infrastructure_acquisition::downloads::weaver_link_store::WeaverLinkStore::new(
+                    self.datastore(),
+                    encryption_key,
+                ),
+            ),
+            Arc::new(chrono::Utc::now),
+        )
+    }
+
     /// One archive extraction per tracked download (migration 0357).
     pub fn archive_extractions(&self) -> Arc<dyn scryer_application::ArchiveExtractionRepository> {
         Arc::new(ArchiveExtractionStore::new(self.datastore()))

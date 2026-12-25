@@ -5920,6 +5920,12 @@ const en: LocaleDictionary = {
     "{{blocked}} download(s) failed to extract on every attempt; retry their import to try again",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(s) in the .scry-ex folders of library roots were not made by Scryer and are left in place",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver download clients whose connection Weaver ended: {{clients}}. Connect them again in the download client settings.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver download clients whose Weaver no longer knows Scryer: {{clients}}. Connect them again in the download client settings.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver download clients that now point at another Weaver than the one they were connected to: {{clients}}. Connect them again in the download client settings.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titles: {{titles}}, libraries: {{libraries}} with a media type this version of Scryer cannot read. Nothing is done for them, and their files are left in place.",
   "jobs.triggerSource.manual": "Manual",
@@ -14439,6 +14445,20 @@ const en: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "open Weaver security settings",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "finish the Weaver URL above to generate the link.",
+  "settings.weaverLinkTitle": "Connection to Weaver",
+  "settings.weaverLinkConnect": "Connect to Weaver",
+  "settings.weaverLinkConnectAgain": "Connect again",
+  "settings.weaverLinkDisconnect": "Disconnect",
+  "settings.weaverLinkLinkedAt": "Connected {{date}}",
+  "settings.weaverLinkScopeRead": "Read only",
+  "settings.weaverLinkScopeControl": "Manage downloads",
+  "settings.weaverLinkScopeAdmin": "Full access",
+  "settings.weaverLinkSaveFirst": "Save the client before connecting.",
+  "settings.weaverLinkConnected": "Connected to Weaver.",
+  "settings.weaverLinkDisconnected": "Disconnected from Weaver.",
+  "settings.downloadClientWeaverBrowserUrl": "Weaver address in your browser",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Set this when your browser reaches Weaver at a different address than Scryer does. Leave it empty to use the address above.",
   "uiText.discoveringProwlarrIndexers": "Discovering Prowlarr indexers…",
   "uiText.sponsor": "Sponsor",
   "uiText.social": "Social",
@@ -17030,6 +17050,39 @@ const en: LocaleDictionary = {
     "Confirm with your authenticator app or passkey instead.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Finish signing in in the browser where you started.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "This Weaver does not support connecting. Use an API key.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver could not be reached.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Only a Weaver download client can be connected this way.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "The download client's address is not valid.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "The Weaver address for your browser is not valid. Enter a full http or https address.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Open Scryer at its public URL to connect, or correct the public URL in the settings.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "The connection expired or was started in another browser. Connect again.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Too many connections are waiting for an answer. Try again shortly.",
+  "error.reason.WEAVER_LINK_DENIED": "Access was declined at Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver refused the request to connect.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "You may no longer change download clients.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver would not register Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver sent an answer Scryer cannot use.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver ended this connection. Connect again.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver no longer knows Scryer. Connect again.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "The address now points at another Weaver than the one that was connected. Connect again.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver does not let a connected app do this. Update Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer could not finish the connection.",
   "sso.issuerChangeTitle": "Change the issuer?",
   "sso.issuerChangeConfirm":
     "A new issuer is a different set of people. Every single sign-on link and every group membership the provider gave are removed.",

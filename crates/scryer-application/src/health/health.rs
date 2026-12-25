@@ -1,4 +1,5 @@
 use super::*;
+use crate::weaver_link::WeaverLinkReason;
 use std::collections::{HashMap, HashSet};
 use tracing::warn;
 
@@ -237,6 +238,9 @@ pub enum HealthCheckReason {
     /// Stored titles or libraries whose facet this version cannot read, so
     /// nothing is done for them; facts `titles` and `libraries`.
     FacetUnreadable,
+    /// Weaver download clients whose link cannot be used, sent under the
+    /// link's own code; fact `clients`.
+    WeaverLink(WeaverLinkReason),
 }
 
 impl HealthCheckReason {
@@ -245,6 +249,10 @@ impl HealthCheckReason {
         Self::ArchiveExtractionsBlocked,
         Self::ArchiveUnmarkedEntries,
         Self::FacetUnreadable,
+        // The reasons that stop a saved link.
+        Self::WeaverLink(WeaverLinkReason::Ended),
+        Self::WeaverLink(WeaverLinkReason::ClientRejected),
+        Self::WeaverLink(WeaverLinkReason::AddressChanged),
     ];
 
     /// The stable code sent for this reason.
@@ -254,6 +262,7 @@ impl HealthCheckReason {
             Self::ArchiveExtractionsBlocked => "ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED",
             Self::ArchiveUnmarkedEntries => "ARCHIVE_WORKSPACE_UNMARKED_ENTRIES",
             Self::FacetUnreadable => "CATALOG_FACET_UNREADABLE",
+            Self::WeaverLink(reason) => reason.code(),
         }
     }
 
@@ -426,6 +435,43 @@ impl AppUseCase {
         Ok(roots)
     }
 
+    /// One warning per reason that stops a client's Weaver link from being
+    /// used.
+    async fn check_weaver_links(
+        &self,
+        enabled: &[&scryer_domain::DownloadClientConfig],
+    ) -> Vec<HealthCheckResult> {
+        let mut stopped: Vec<(WeaverLinkReason, Vec<&str>)> = Vec::new();
+        for config in enabled {
+            let reason = match self.weaver_link_of(config).await {
+                Ok(view) => view.and_then(|view| view.problem),
+                Err(error) => {
+                    warn!(
+                        download_client_id = %config.id,
+                        error = %error,
+                        "health check: failed to read the client's Weaver link"
+                    );
+                    None
+                }
+            };
+            let Some(reason) = reason else { continue };
+            match stopped.iter_mut().find(|(known, _)| *known == reason) {
+                Some((_, names)) => names.push(&config.name),
+                None => stopped.push((reason, vec![&config.name])),
+            }
+        }
+        stopped
+            .into_iter()
+            .map(|(reason, names)| HealthCheckResult {
+                source: HealthCheckSource::DownloadClient,
+                status: HealthCheckStatus::Warning,
+                message: format!("{}: {}", names.join(", "), reason.sentence()),
+                reason: Some(HealthCheckReason::WeaverLink(reason)),
+                facts: vec![("clients", names.len() as u64)],
+            })
+            .collect()
+    }
+
     async fn check_download_clients(&self) -> Vec<HealthCheckResult> {
         let configs = match self
             .services
@@ -468,6 +514,8 @@ impl AppUseCase {
             }];
         }
 
+        let mut results = self.check_weaver_links(&enabled).await;
+
         let errored: Vec<_> = enabled
             .iter()
             .filter(|c| {
@@ -477,16 +525,16 @@ impl AppUseCase {
             .collect();
         if !errored.is_empty() {
             let names: Vec<&str> = errored.iter().map(|c| c.name.as_str()).collect();
-            return vec![HealthCheckResult {
+            results.push(HealthCheckResult {
                 source: HealthCheckSource::DownloadClient,
                 status: HealthCheckStatus::Warning,
                 message: format!("Download client(s) reporting errors: {}", names.join(", ")),
                 reason: None,
                 facts: Vec::new(),
-            }];
+            });
+            return results;
         }
 
-        let mut results = Vec::new();
         let library_roots = match self.health_library_roots().await {
             Ok(roots) => roots.into_iter().map(|root| root.path).collect::<Vec<_>>(),
             Err(error) => {
@@ -1121,7 +1169,12 @@ mod tests {
         let mut seen = std::collections::HashSet::new();
         for reason in HealthCheckReason::ALL {
             let code = reason.as_str();
-            assert!(code.starts_with("ARCHIVE_WORKSPACE_") || code.starts_with("CATALOG_"));
+            assert!(
+                ["ARCHIVE_WORKSPACE_", "CATALOG_", "WEAVER_LINK_"]
+                    .iter()
+                    .any(|area| code.starts_with(area)),
+                "{code}"
+            );
             assert!(!crate::error_reasons::catalog::ALL.contains(&code));
             assert!(seen.insert(code), "{code}");
             assert_eq!(HealthCheckReason::parse(code), Some(*reason));

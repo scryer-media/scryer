@@ -5709,6 +5709,12 @@ const nl: LocaleDictionary = {
     "{{blocked}} download(s) konden bij elke poging niet worden uitgepakt; probeer hun import opnieuw om het nog eens te proberen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(s) in de .scry-ex-mappen van bibliotheekhoofdmappen zijn niet door Scryer gemaakt en blijven staan",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-downloadclients waarvan Weaver de verbinding heeft beëindigd: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-downloadclients waarvan Weaver Scryer niet meer kent: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-downloadclients die nu naar een andere Weaver wijzen dan waarmee ze verbonden waren: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titels: {{titles}}, bibliotheken: {{libraries}} met een mediatype dat deze versie van Scryer niet kan lezen. Er wordt niets voor gedaan en de bestanden blijven staan.",
   "jobs.triggerSource.manual": "Handmatig",
@@ -14377,6 +14383,20 @@ const nl: LocaleDictionary = {
     "open de beveiligingsinstellingen van Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "vul de Weaver-URL hierboven aan om de link te genereren.",
+  "settings.weaverLinkTitle": "Verbinding met Weaver",
+  "settings.weaverLinkConnect": "Verbinden met Weaver",
+  "settings.weaverLinkConnectAgain": "Opnieuw verbinden",
+  "settings.weaverLinkDisconnect": "Verbinding verbreken",
+  "settings.weaverLinkLinkedAt": "Verbonden op {{date}}",
+  "settings.weaverLinkScopeRead": "Alleen lezen",
+  "settings.weaverLinkScopeControl": "Downloads beheren",
+  "settings.weaverLinkScopeAdmin": "Volledige toegang",
+  "settings.weaverLinkSaveFirst": "Sla de client op voordat je verbindt.",
+  "settings.weaverLinkConnected": "Verbonden met Weaver.",
+  "settings.weaverLinkDisconnected": "Verbinding met Weaver verbroken.",
+  "settings.downloadClientWeaverBrowserUrl": "Weaver-adres in je browser",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Stel dit in als je browser Weaver op een ander adres bereikt dan Scryer. Laat leeg om het adres hierboven te gebruiken.",
   "uiText.discoveringProwlarrIndexers": "Prowlarr-indexers ontdekken…",
   "uiText.sponsor": "Sponsor",
   "uiText.social": "Sociaal",
@@ -17440,6 +17460,39 @@ const nl: LocaleDictionary = {
     "Bevestig liever met je authenticator-app of passkey.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Rond het aanmelden af in de browser waarin je bent begonnen.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Deze Weaver ondersteunt verbinden niet. Gebruik een API-sleutel.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver is niet bereikbaar.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Alleen een Weaver-downloadclient kan zo worden verbonden.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Het adres van de downloadclient is niet geldig.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Het Weaver-adres voor je browser is niet geldig. Voer een volledig http- of https-adres in.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Open Scryer op de openbare URL om te verbinden, of corrigeer de openbare URL in de instellingen.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "De verbinding is verlopen of in een andere browser gestart. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Er wachten te veel verbindingen op antwoord. Probeer het zo opnieuw.",
+  "error.reason.WEAVER_LINK_DENIED": "De toegang is in Weaver geweigerd.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver heeft het verzoek om te verbinden afgewezen.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Je mag downloadclients niet meer wijzigen.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver wilde Scryer niet registreren.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver stuurde een antwoord dat Scryer niet kan gebruiken.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver heeft deze verbinding beëindigd. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver kent Scryer niet meer. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Het adres wijst nu naar een andere Weaver dan de verbonden Weaver. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver staat dit niet toe aan een verbonden app. Werk Weaver bij.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer kon de verbinding niet voltooien.",
   "sso.issuerChangeTitle": "Issuer wijzigen?",
   "sso.issuerChangeConfirm":
     "Een nieuwe issuer is een andere groep mensen. Alle single-sign-on-koppelingen en alle groepslidmaatschappen die de provider gaf, worden verwijderd.",

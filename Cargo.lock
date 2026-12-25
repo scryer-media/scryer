@@ -6002,12 +6002,12 @@ dependencies = [
  "scryer-interface-transcode-link",
  "scryer-logging",
  "scryer-matroska-join",
+ "scryer-media-auth",
  "scryer-outbound-http",
  "scryer-plugins",
  "scryer-rules",
  "scryer-runtime-info",
  "scryer-transcode-worker",
- "scryer-webauthn",
  "serde",
  "serde_json",
  "sqlx",
@@ -6073,8 +6073,8 @@ dependencies = [
  "scryer-domain",
  "scryer-logging",
  "scryer-matroska-join",
+ "scryer-media-auth",
  "scryer-media-types",
- "scryer-oauth",
  "scryer-outbound-http",
  "scryer-plugin-sdk",
  "scryer-release-parser",
@@ -6083,7 +6083,6 @@ dependencies = [
  "scryer-transcode-command",
  "scryer-transcode-link",
  "scryer-transcode-run",
- "scryer-webauthn",
  "semver",
  "serde",
  "serde_json",
@@ -6720,6 +6719,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-media-auth"
+version = "0.1.0"
+source = "git+https://github.com/scryer-media/scryer-media-auth.git?tag=v0.1.0#23a0bcd0d44fbc05ae58c6e4ea2e321b2c168459"
+dependencies = [
+ "async-trait",
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "ciborium",
+ "coset",
+ "getrandom 0.4.4",
+ "jsonwebtoken",
+ "passkey-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "scryer-media-types"
 version = "0.24.1"
 dependencies = [
@@ -6756,23 +6776,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "scryer-oauth"
-version = "0.24.1"
-dependencies = [
- "aws-lc-rs",
- "base64 0.23.1",
- "jsonwebtoken",
- "reqwest",
- "scryer-codec",
- "scryer-outbound-http",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "wiremock",
-]
-
-[[package]]
 name = "scryer-optical-freemkv"
 version = "0.2.5"
 source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb1db4a70286c2d88d6eb10628c8f8d5d1772501#cb1db4a70286c2d88d6eb10628c8f8d5d1772501"
@@ -6785,6 +6788,7 @@ dependencies = [
 name = "scryer-outbound-http"
 version = "0.24.1"
 dependencies = [
+ "async-trait",
  "chrono",
  "governor",
  "metrics",
@@ -6793,10 +6797,12 @@ dependencies = [
  "rustls",
  "rustls-platform-verifier",
  "scryer-codec",
+ "scryer-media-auth",
  "serde",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "wiremock",
 ]
 
 [[package]]
@@ -7002,23 +7008,6 @@ dependencies = [
  "toml",
  "windows-sys 0.61.2",
  "zeroize",
-]
-
-[[package]]
-name = "scryer-webauthn"
-version = "0.24.1"
-dependencies = [
- "aws-lc-rs",
- "base64 0.23.1",
- "ciborium",
- "coset",
- "passkey-types",
- "scryer-codec",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "url",
- "uuid",
 ]
 
 [[package]]

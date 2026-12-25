@@ -1,14 +1,18 @@
 //! What single sign-on keeps between requests, in memory: the provider
 //! client, sign-ins waiting for the provider, one-time codes the browser
-//! trades for a session, and logout tokens already accepted. Nothing here
-//! outlives the process; a restart asks people waiting on the provider to
-//! start again.
+//! trades for a session, and logout tokens already accepted. Connections to a
+//! Weaver waiting for its answer are kept beside them. Nothing here outlives
+//! the process; a restart asks people waiting on the other side to start
+//! again.
 
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 
-use scryer_oauth::oidc::{OidcProvider, PendingSignIn};
+use scryer_media_auth::oidc::{OidcProvider, PendingSignIn};
+use scryer_outbound_http::OAuthTransport;
+
+use crate::integration::weaver_link::PendingWeaverLink;
 
 /// How long a started sign-in waits for the provider, in seconds.
 pub const FLOW_TTL_SECS: i64 = 10 * 60;
@@ -47,7 +51,7 @@ pub(crate) struct PendingFlow {
     pub client: IpAddr,
     pub pending: PendingSignIn,
     /// The value of the browser's flow cookie; the callback must bring it.
-    pub browser_binding: scryer_oauth::Secret,
+    pub browser_binding: scryer_media_auth::Secret,
     /// The provider settings the flow was started under.
     pub provider_version: String,
     pub created_at: i64,
@@ -60,7 +64,7 @@ pub(crate) enum CodeOutcome {
     /// cookie the callback set.
     SignIn {
         user_id: String,
-        browser_binding: scryer_oauth::Secret,
+        browser_binding: scryer_media_auth::Secret,
         /// The person signed in again at the provider just now to confirm
         /// a protected change, so the session starts with it confirmed.
         confirms_protected_change: bool,
@@ -85,16 +89,24 @@ struct Expiring<T> {
 #[derive(Default)]
 struct State {
     flows: HashMap<String, PendingFlow>,
+    weaver_links: HashMap<String, PendingWeaverLink>,
     tickets: HashMap<String, Expiring<OidcFlowPurpose>>,
     codes: HashMap<String, Expiring<CodeOutcome>>,
     seen_logout_tokens: HashMap<(String, String), i64>,
+}
+
+/// The protocol client for one version of the provider's settings, and the
+/// transport its requests take.
+pub(crate) struct OidcClient {
+    pub provider: OidcProvider,
+    pub http: OAuthTransport,
 }
 
 /// The provider client and its settings version, rebuilt when settings
 /// change.
 pub(crate) struct CachedProvider {
     pub version: String,
-    pub provider: Arc<OidcProvider>,
+    pub client: Arc<OidcClient>,
 }
 
 /// Single sign-on state for one process.
@@ -110,6 +122,10 @@ pub(crate) enum KeepRefusal {
     Full,
     /// This client address already has as many sign-ins waiting as it may.
     ClientFull,
+}
+
+fn is_waiting(created_at: i64, now: i64) -> bool {
+    now - created_at < FLOW_TTL_SECS && created_at <= now
 }
 
 impl OidcRuntime {
@@ -153,7 +169,7 @@ impl OidcRuntime {
         let mut state = self.state();
         state
             .flows
-            .retain(|_, flow| now - flow.created_at < FLOW_TTL_SECS && flow.created_at <= now);
+            .retain(|_, flow| is_waiting(flow.created_at, now));
         if state.flows.len() >= MAX_PENDING_FLOWS {
             return Err(KeepRefusal::Full);
         }
@@ -174,7 +190,39 @@ impl OidcRuntime {
     /// dropped and not returned.
     pub(crate) fn take_flow(&self, state_value: &str, now: i64) -> Option<PendingFlow> {
         let flow = self.state().flows.remove(state_value)?;
-        (now - flow.created_at < FLOW_TTL_SECS && flow.created_at <= now).then_some(flow)
+        is_waiting(flow.created_at, now).then_some(flow)
+    }
+
+    /// Keeps a started connection to a Weaver. A person has one waiting per
+    /// download client: starting again replaces it.
+    pub(crate) fn keep_weaver_link(
+        &self,
+        state_value: String,
+        pending: PendingWeaverLink,
+        now: i64,
+    ) -> Result<(), KeepRefusal> {
+        let mut state = self.state();
+        state.weaver_links.retain(|_, waiting| {
+            is_waiting(waiting.created_at, now)
+                && (waiting.user_id != pending.user_id
+                    || waiting.download_client_id != pending.download_client_id)
+        });
+        if state.weaver_links.len() >= MAX_PENDING_FLOWS {
+            return Err(KeepRefusal::Full);
+        }
+        state.weaver_links.insert(state_value, pending);
+        Ok(())
+    }
+
+    /// Takes the connection named by `state_value`, once. An expired one is
+    /// dropped and not returned.
+    pub(crate) fn take_weaver_link(
+        &self,
+        state_value: &str,
+        now: i64,
+    ) -> Option<PendingWeaverLink> {
+        let pending = self.state().weaver_links.remove(state_value)?;
+        is_waiting(pending.created_at, now).then_some(pending)
     }
 
     pub(crate) fn keep_ticket(
@@ -265,7 +313,7 @@ mod tests {
         let runtime = OidcRuntime::default();
         let outcome = CodeOutcome::SignIn {
             user_id: "u".into(),
-            browser_binding: scryer_oauth::Secret::new("b".to_string()),
+            browser_binding: scryer_media_auth::Secret::new("b".to_string()),
             confirms_protected_change: true,
         };
         runtime.keep_code("a".into(), outcome.clone(), 100).unwrap();
@@ -322,13 +370,14 @@ mod tests {
             },
             client,
             pending: PendingSignIn {
-                state: scryer_oauth::Secret::new("s"),
-                nonce: scryer_oauth::Secret::new("n"),
-                code_verifier: scryer_oauth::Secret::new("v"),
+                state: scryer_media_auth::Secret::new("s"),
+                nonce: scryer_media_auth::Secret::new("n"),
+                code_verifier: scryer_media_auth::Secret::new("v"),
+                redirect_uri: "https://scryer.example/auth/oidc/callback".parse().unwrap(),
                 max_age: None,
                 min_auth_time: None,
             },
-            browser_binding: scryer_oauth::Secret::new("b"),
+            browser_binding: scryer_media_auth::Secret::new("b"),
             provider_version: "v".into(),
             created_at: 100,
         };

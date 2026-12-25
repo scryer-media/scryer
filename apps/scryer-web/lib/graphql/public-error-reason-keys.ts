@@ -6,6 +6,7 @@ import { NETWORK_SHARE_REFUSAL_KEYS } from "../utils/network-share-refusal-keys.
 import { OIDC_REFUSAL_KEYS } from "../utils/oidc-refusal-keys.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_KEYS } from "../utils/torbox-error-message.ts";
+import { WEAVER_LINK_REFUSAL_KEYS } from "../utils/weaver-link.ts";
 
 /** Stable public reasons and their localization keys. Unknown future reasons use server copy. */
 export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
@@ -17,6 +18,7 @@ export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
   ...GROUP_REFUSAL_KEYS,
   ...OIDC_REFUSAL_KEYS,
   ...NETWORK_SHARE_REFUSAL_KEYS,
+  ...WEAVER_LINK_REFUSAL_KEYS,
   METADATA_GATEWAY_CLOCK_SKEW: "error.reason.METADATA_GATEWAY_CLOCK_SKEW",
   EXTERNAL_ACCOUNT_LINK_FAILED: "error.reason.EXTERNAL_ACCOUNT_LINK_FAILED",
   CATALOG_TAG_INVALID: "error.reason.CATALOG_TAG_INVALID",

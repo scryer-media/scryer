@@ -928,6 +928,13 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "download_client_status",
         classification: BackupTableClassification::Export,
     },
+    // Weaver replaces a link's refresh token on every use and ends the link
+    // when an old one comes back. A restored token is an old one: using it
+    // would also end the link of the instance the backup came from.
+    BackupTableCatalogEntry {
+        table: "weaver_links",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
     // Each row names scratch on this host's library roots; a restored
     // instance starts with no extraction it did not make itself.
     BackupTableCatalogEntry {
@@ -3129,6 +3136,9 @@ mod tests {
             ),
             ("oauth_refresh_grants", BackupTableClassification::Export),
             ("oauth_refresh_tokens", BackupTableClassification::Export),
+            // A refresh token is spent on use, so a restored one would end
+            // the link at Weaver.
+            ("weaver_links", BackupTableClassification::ResetOnRestore),
         ] {
             let classification = BACKUP_TABLE_CATALOG
                 .iter()

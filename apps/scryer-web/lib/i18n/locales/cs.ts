@@ -2829,6 +2829,12 @@ const cs: LocaleDictionary = {
     "Stažení, která se nepodařilo rozbalit při žádném pokusu: {{blocked}}; zopakujte jejich import a zkuste to znovu",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Položky ve složkách .scry-ex kořenových složek knihoven, které nevytvořil Scryer, a proto zůstávají na místě: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Klienti Weaver, jejichž připojení Weaver ukončil: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Klienti Weaver, jejichž Weaver už Scryer nezná: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Klienti Weaver, kteří nyní vedou na jiný Weaver, než ke kterému byli připojeni: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Tituly: {{titles}}, knihovny: {{libraries}} s typem média, který tato verze Scryeru nedokáže přečíst. Nic se pro ně neprovádí a jejich soubory zůstávají na místě.",
   "jobs.triggerSource.manual": "Ručně",
@@ -14544,6 +14550,21 @@ const cs: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "otevřít nastavení zabezpečení Weaveru",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "dokončete výše URL Weaveru, aby se vygeneroval odkaz.",
+  "settings.weaverLinkTitle": "Připojení k Weaveru",
+  "settings.weaverLinkConnect": "Připojit k Weaveru",
+  "settings.weaverLinkConnectAgain": "Připojit znovu",
+  "settings.weaverLinkDisconnect": "Odpojit",
+  "settings.weaverLinkLinkedAt": "Připojeno {{date}}",
+  "settings.weaverLinkScopeRead": "Jen čtení",
+  "settings.weaverLinkScopeControl": "Správa stahování",
+  "settings.weaverLinkScopeAdmin": "Plný přístup",
+  "settings.weaverLinkSaveFirst": "Před připojením klienta uložte.",
+  "settings.weaverLinkConnected": "Připojeno k Weaveru.",
+  "settings.weaverLinkDisconnected": "Odpojeno od Weaveru.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Adresa Weaveru ve vašem prohlížeči",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Nastavte, pokud váš prohlížeč otevírá Weaver na jiné adrese než Scryer. Chcete-li použít adresu výše, nechte pole prázdné.",
   "uiText.discoveringProwlarrIndexers": "Zjišťování indexerů Prowlarru…",
   "uiText.sponsor": "Podpořit",
   "uiText.social": "Sociální sítě",
@@ -17151,6 +17172,39 @@ const cs: LocaleDictionary = {
     "Potvrďte to raději ověřovací aplikací nebo přístupovým klíčem.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Dokončete přihlášení v prohlížeči, ve kterém jste začali.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Tento Weaver připojení nepodporuje. Použijte klíč API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver není dostupný.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Takto lze připojit pouze klienta pro stahování Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Adresa klienta pro stahování není platná.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Adresa Weaveru pro váš prohlížeč není platná. Zadejte úplnou adresu http nebo https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Pro připojení otevřete Scryer na jeho veřejné URL nebo veřejnou URL v nastavení opravte.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Připojení vypršelo nebo bylo zahájeno v jiném prohlížeči. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Na odpověď čeká příliš mnoho připojení. Zkuste to za chvíli znovu.",
+  "error.reason.WEAVER_LINK_DENIED": "Přístup byl ve Weaveru odmítnut.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver požadavek na připojení odmítl.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Už nemáte oprávnění měnit klienty pro stahování.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver odmítl Scryer zaregistrovat.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver poslal odpověď, kterou Scryer nemůže použít.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver toto připojení ukončil. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver už Scryer nezná. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adresa nyní vede na jiný Weaver než ten, který byl připojen. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver to připojené aplikaci nedovoluje. Aktualizujte Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer nemohl připojení dokončit.",
   "sso.issuerChangeTitle": "Změnit vydavatele?",
   "sso.issuerChangeConfirm":
     "Nový vydavatel znamená jinou skupinu lidí. Všechna propojení jednotného přihlášení a všechna členství ve skupinách udělená poskytovatelem budou odebrána.",

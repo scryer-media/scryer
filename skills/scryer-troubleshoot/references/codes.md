@@ -319,6 +319,16 @@ older than 0.17.6, or one whose version cannot be read; facts
 `requiredVersion` and `reportedVersion`. NZBs work on any Weaver version.
 Operator upgrades Weaver, or another torrent client takes the grab.
 
+Weaver connection (`weaverLink(clientId).problem.reason`, also a health
+check reason): WEAVER_LINK_ENDED (removed at Weaver, or unused too long),
+WEAVER_LINK_CLIENT_REJECTED (Weaver no longer knows Scryer),
+WEAVER_LINK_ADDRESS_CHANGED (the client's address names another Weaver).
+Scryer does not fall back to a saved API key. Operator connects again on the
+client's form, or disconnects there to use the API key.
+WEAVER_LINK_ACCESS_INSUFFICIENT: an older Weaver does not let a connected app
+do this (such as list categories); the connection itself still works.
+Operator updates Weaver.
+
 ## Indexer errors
 
 `classification` groups (values → likely cause):
@@ -384,13 +394,15 @@ A search no indexer answered is refused with `TEMPORARY_UNAVAILABLE`:
 ## Health checks
 
 From `HealthChecks.graphql`: `summaryJson.checks[] = {source, status, message, reason?, facts?}`.
-Only `ArchiveWorkspaces` and `UnreadableFacets` send a `reason` code, with
-their counts in `facts`; branch on `source` and `status` for the others.
+`ArchiveWorkspaces`, `UnreadableFacets` and a Weaver connection's
+`DownloadClient` warning send a `reason` code, with their counts in `facts`;
+branch on `source` and `status` for the others.
 
 | source | status | condition |
 |---|---|---|
 | DownloadClient | error | no download client configured |
 | DownloadClient | warning | all clients disabled; clients reporting errors; output path unresolvable after remote path mapping; output roots overlap library roots; invalid remote path mappings |
+| DownloadClient | warning | `WEAVER_LINK_ENDED`, `WEAVER_LINK_CLIENT_REJECTED`, `WEAVER_LINK_ADDRESS_CHANGED`: Weaver clients whose connection stopped working; fact `clients` |
 | Indexer | warning | no indexer configured, or all disabled |
 | Indexer | error | all indexers failing |
 | RootFolder | error / warning | root folder missing / read-only |

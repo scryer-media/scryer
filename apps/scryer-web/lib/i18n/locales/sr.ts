@@ -6007,6 +6007,12 @@ const sr: LocaleDictionary = {
     "Преузимања чије распакивање није успело ни у једном покушају: {{blocked}}; поново покрените њихов увоз да бисте покушали опет",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Ставке у .scry-ex фасциклама коренских фасцикли библиотеке које није направио Scryer, па остају на месту: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver клијенти за преузимање чију је везу Weaver прекинуо: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver клијенти за преузимање чији Weaver више не препознаје Scryer: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver клијенти за преузимање који сада воде до другог Weaver-а, а не до повезаног: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Наслови: {{titles}}, библиотеке: {{libraries}} са врстом медија коју ова верзија Scryer-а не може да прочита. За њих се ништа не ради, а њихове датотеке остају на месту.",
   "jobs.triggerSource.manual": "Ручно",
@@ -14762,6 +14768,21 @@ const sr: LocaleDictionary = {
     "отворите безбедносна подешавања Weaver-а",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "довршите Weaver URL изнад да бисте генерисали везу.",
+  "settings.weaverLinkTitle": "Веза са Weaver-ом",
+  "settings.weaverLinkConnect": "Повежи са Weaver-ом",
+  "settings.weaverLinkConnectAgain": "Повежи поново",
+  "settings.weaverLinkDisconnect": "Прекини везу",
+  "settings.weaverLinkLinkedAt": "Повезано {{date}}",
+  "settings.weaverLinkScopeRead": "Само читање",
+  "settings.weaverLinkScopeControl": "Управљање преузимањима",
+  "settings.weaverLinkScopeAdmin": "Потпун приступ",
+  "settings.weaverLinkSaveFirst": "Сачувајте клијент пре повезивања.",
+  "settings.weaverLinkConnected": "Повезано са Weaver-ом.",
+  "settings.weaverLinkDisconnected": "Веза са Weaver-ом је прекинута.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Адреса Weaver-а у вашем прегледачу",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Подесите ако ваш прегледач отвара Weaver на другој адреси него Scryer. Оставите празно да бисте користили адресу изнад.",
   "uiText.discoveringProwlarrIndexers": "Откривање Prowlarr индексера…",
   "uiText.sponsor": "Спонзор",
   "uiText.social": "Друштвене мреже",
@@ -17360,6 +17381,39 @@ const sr: LocaleDictionary = {
     "Потврдите радије апликацијом за потврду идентитета или приступним кључем.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Завршите пријаву у прегледачу у којем сте је започели.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Овај Weaver не подржава повезивање. Користите API кључ.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver није доступан.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Само Weaver клијент за преузимање може да се повеже на овај начин.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Адреса клијента за преузимање није исправна.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Адреса Weaver-а за ваш прегледач није исправна. Унесите пуну http или https адресу.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Отворите Scryer на његовој јавној URL адреси да бисте се повезали или исправите јавну URL адресу у подешавањима.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Повезивање је истекло или је започето у другом прегледачу. Повежите поново.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Превише повезивања чека одговор. Покушајте поново ускоро.",
+  "error.reason.WEAVER_LINK_DENIED": "Приступ је одбијен у Weaver-у.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver је одбио захтев за повезивање.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Више не можете да мењате клијенте за преузимање.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver није регистровао Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver је послао одговор који Scryer не може да користи.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver је прекинуо ову везу. Повежите поново.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver више не препознаје Scryer. Повежите поново.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Адреса сада води до другог Weaver-а, а не до повезаног. Повежите поново.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver не дозвољава ово повезаној апликацији. Ажурирајте Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer није могао да доврши повезивање.",
   "sso.issuerChangeTitle": "Променити издаваоца?",
   "sso.issuerChangeConfirm":
     "Нови издавалац значи друге особе. Све везе јединствене пријаве и сва чланства у групама која је дао добављач биће уклоњени.",

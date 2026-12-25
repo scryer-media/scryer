@@ -111,6 +111,9 @@ pub struct AppIntegrationServices {
     /// to route grabs away from a client that is down; written by the refresh
     /// tick as each client's listing succeeds or fails.
     pub(crate) download_client_status: Arc<dyn crate::ports::DownloadClientStatusRepository>,
+    /// The OAuth links of Weaver download clients. The download router and
+    /// the Weaver event bridge use the same instance.
+    pub(crate) weaver_links: crate::weaver_link::WeaverLinks,
     pub(crate) seeding_profiles: Arc<dyn SeedingProfileRepository>,
     pub(crate) subtitle_provider_configs: RuntimeFeature<Arc<dyn SubtitleProviderConfigRepository>>,
     pub(crate) external_identity_verifier: Arc<dyn ExternalIdentityVerifier>,
@@ -471,6 +474,10 @@ impl AppServices {
                 download_client_configs,
                 download_client_status: Arc::new(
                     null_repositories::NullDownloadClientStatusRepository,
+                ),
+                weaver_links: crate::weaver_link::WeaverLinks::new(
+                    Arc::new(null_repositories::NullWeaverLinkRepository),
+                    Arc::new(chrono::Utc::now),
                 ),
                 seeding_profiles: Arc::new(null_repositories::NullSeedingProfileRepository),
                 subtitle_provider_configs: RuntimeFeature::Disabled,

@@ -65,7 +65,7 @@ struct BackChannelLogoutForm {
     logout_token: String,
 }
 
-fn encoded(pairs: &[(&'static str, String)]) -> String {
+pub(crate) fn encoded(pairs: &[(&'static str, String)]) -> String {
     let mut serializer = url::form_urlencoded::Serializer::new(String::new());
     for (name, value) in pairs {
         serializer.append_pair(name, value);
@@ -73,7 +73,7 @@ fn encoded(pairs: &[(&'static str, String)]) -> String {
     serializer.finish()
 }
 
-fn redirect(location: &str, cookie: Option<String>) -> Response {
+pub(crate) fn redirect(location: &str, cookie: Option<String>) -> Response {
     let mut response = StatusCode::SEE_OTHER.into_response();
     let headers = response.headers_mut();
     if let Ok(value) = HeaderValue::from_str(location) {
@@ -129,7 +129,7 @@ fn secure_cookies(app: &AppUseCase) -> bool {
         .is_some_and(|url| url.starts_with("https://"))
 }
 
-fn cookie_value(headers: &HeaderMap, cookie: &str) -> Option<String> {
+pub(crate) fn cookie_value(headers: &HeaderMap, cookie: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -160,6 +160,25 @@ fn authority_of(url: &url::Url) -> Option<String> {
     })
 }
 
+/// Whether the browser made this request at the host and port of `url`.
+/// `None` when `url` has no host.
+pub(crate) fn request_names(url: &url::Url, headers: &HeaderMap) -> Option<bool> {
+    let public = authority_of(url)?;
+    let default_port = url.port_or_known_default();
+    let named = |value: &str| {
+        let value = value.trim().to_ascii_lowercase();
+        value == public || default_port.is_some_and(|port| value == format!("{public}:{port}"))
+    };
+    Some(
+        crate::middleware::request_host_header(headers).is_some_and(named)
+            || headers
+                .get("x-forwarded-host")
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| value.split(',').next())
+                .is_some_and(named),
+    )
+}
+
 /// Where to send a start that arrived at another address than the public
 /// URL, so the flow cookie is set for the address the callback returns to.
 /// `None` when the request already names the public URL's host.
@@ -172,19 +191,7 @@ fn public_start_url(
         return None;
     }
     let callback = url::Url::parse(&callback_url?).ok()?;
-    let public = authority_of(&callback)?;
-    let default_port = callback.port_or_known_default();
-    let named = |value: &str| {
-        let value = value.trim().to_ascii_lowercase();
-        value == public || default_port.is_some_and(|port| value == format!("{public}:{port}"))
-    };
-    let host_matches = crate::middleware::request_host_header(headers).is_some_and(named)
-        || headers
-            .get("x-forwarded-host")
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.split(',').next())
-            .is_some_and(named);
-    if host_matches {
+    if request_names(&callback, headers)? {
         return None;
     }
     let mut start = callback.clone();

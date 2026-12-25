@@ -70,7 +70,7 @@ metrics-util = { version = "0.21", default-features = false }
 directories = "6"
 open = "5"
 governor = { workspace = true }
-webauthn-rs = { workspace = true }
+scryer-media-auth = { workspace = true }
 url = "2"
 rmcp = { workspace = true }
 

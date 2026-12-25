@@ -2013,7 +2013,7 @@ async fn passkey_registration_allows_external_user() {
 
     let (mut app, _) = bootstrap_with_user_repo(users);
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
-    let webauthn = webauthn_rs::WebauthnBuilder::new("scryer.test", &origin)
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
         .expect("valid WebAuthn builder")
         .build()
         .expect("valid WebAuthn runtime");
@@ -2064,7 +2064,7 @@ async fn passkey_management_requires_enabled_form_login() {
 
     let (mut app, _) = bootstrap_with_user_repo(users);
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
-    let webauthn = webauthn_rs::WebauthnBuilder::new("scryer.test", &origin)
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
         .expect("valid WebAuthn builder")
         .build()
         .expect("valid WebAuthn runtime");
@@ -2390,7 +2390,7 @@ async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users
     let (app, _) = bootstrap_with_user_repo(users);
     let app = app.with_test_overrides(|services| services.with_webauthn_store(challenges));
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
-    let webauthn = webauthn_rs::WebauthnBuilder::new("scryer.test", &origin)
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
         .expect("valid WebAuthn builder")
         .build()
         .expect("valid WebAuthn runtime");

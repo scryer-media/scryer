@@ -2345,6 +2345,7 @@ pub(crate) async fn graphql_handler(
                     .map(|authority| authority.as_str().to_string())
             }),
         oidc_code_binding: crate::oidc_routes::code_binding_cookie(&headers),
+        public_origin: crate::weaver_link_routes::public_origin_of(&state.app, &headers),
     };
     let caller = actor.as_ref().zip(loaders.as_ref());
     let batch = match batch {
@@ -2411,11 +2412,14 @@ pub(crate) async fn graphql_handler(
     let response_status = graphql_response_status(&batch_response);
     let body = scryer_codec::json::to_vec(&batch_response).unwrap_or_else(|_| b"{}".to_vec());
 
-    Response::builder()
+    let mut response = Response::builder()
         .status(response_status)
-        .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(body))
-        .unwrap()
+        .header(header::CONTENT_TYPE, "application/json");
+    // Cookies are the one thing a resolver adds to the HTTP answer.
+    for cookie in batch_response.http_headers().get_all(header::SET_COOKIE) {
+        response = response.header(header::SET_COOKIE, cookie);
+    }
+    response.body(Body::from(body)).unwrap()
 }
 
 /// Per-request facts every HTTP GraphQL operation carries, whatever its actor.
@@ -2427,6 +2431,8 @@ struct GraphqlRequestFacts {
     host: Option<String>,
     /// The single sign-on code binding cookie, when the request brought one.
     oidc_code_binding: Option<String>,
+    /// Scryer's public origin, when the request was made there.
+    public_origin: Option<String>,
 }
 
 /// Attach the actor and request data an HTTP GraphQL operation runs with.
@@ -2465,6 +2471,9 @@ fn attach_graphql_request_data(
         .data(RequestHost(facts.host.clone()))
         .data(scryer_interface::context::RequestOidcCodeBinding(
             facts.oidc_code_binding.clone(),
+        ))
+        .data(scryer_interface::context::RequestPublicOrigin(
+            facts.public_origin.clone(),
         ))
         .data(list_account_origin_policy.request_context())
 }
@@ -2620,6 +2629,8 @@ pub(crate) async fn execute_graphql_as_api_key_caller(
         client_ip: caller.client_ip,
         host: caller.host.clone(),
         oidc_code_binding: None,
+        // An agent holds no cookie jar for the browser Weaver returns to.
+        public_origin: None,
     };
     let request = attach_graphql_request_data(
         request,
@@ -4090,6 +4101,7 @@ fn classify_http_rate_limit(_method: &Method, path: &str) -> Option<HttpRateLimi
     if path == "/oauth/token"
         || path == "/oauth/authorize/decision"
         || crate::oidc_routes::is_endpoint(path)
+        || path == scryer_application::weaver_link::LINK_CALLBACK_PATH
     {
         return Some(HttpRateLimitClass::OAuth);
     }

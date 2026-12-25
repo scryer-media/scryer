@@ -5423,6 +5423,12 @@ const zh_CN: LocaleDictionary = {
     "{{blocked}} 个下载每次尝试都解压缩失败；请重试其导入以再试一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "媒体库根目录的 .scry-ex 文件夹中有 {{unmarked}} 个项目不是由 Scryer 创建，已保留原处",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "连接已被 Weaver 结束的 Weaver 下载客户端：{{clients}} 个。请在下载客户端设置中重新连接。",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "其 Weaver 不再识别 Scryer 的 Weaver 下载客户端：{{clients}} 个。请在下载客户端设置中重新连接。",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "现在指向其他 Weaver 的 Weaver 下载客户端：{{clients}} 个。请在下载客户端设置中重新连接。",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "有 {{titles}} 个作品和 {{libraries}} 个媒体库的媒体类型无法被此版本的 Scryer 读取。Scryer 不会对其执行任何操作，其文件保留原处。",
   "jobs.triggerSource.manual": "手动",
@@ -12875,6 +12881,20 @@ const zh_CN: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "开启 Weaver 安全性设置",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "请完成上方的 Weaver URL 以产生链接。",
+  "settings.weaverLinkTitle": "与 Weaver 的连接",
+  "settings.weaverLinkConnect": "连接到 Weaver",
+  "settings.weaverLinkConnectAgain": "重新连接",
+  "settings.weaverLinkDisconnect": "断开连接",
+  "settings.weaverLinkLinkedAt": "已于 {{date}} 连接",
+  "settings.weaverLinkScopeRead": "只读",
+  "settings.weaverLinkScopeControl": "管理下载",
+  "settings.weaverLinkScopeAdmin": "完全访问",
+  "settings.weaverLinkSaveFirst": "连接前请先保存客户端。",
+  "settings.weaverLinkConnected": "已连接到 Weaver。",
+  "settings.weaverLinkDisconnected": "已断开与 Weaver 的连接。",
+  "settings.downloadClientWeaverBrowserUrl": "浏览器中的 Weaver 地址",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "如果您的浏览器访问 Weaver 的地址与 Scryer 不同，请在此设置。留空则使用上面的地址。",
   "uiText.discoveringProwlarrIndexers": "正在探索 Prowlarr 索引器…",
   "uiText.sponsor": "赞助",
   "uiText.social": "社区",
@@ -15612,6 +15632,34 @@ const zh_CN: LocaleDictionary = {
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
     "请改用身份验证器应用或通行密钥进行确认。",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "请在开始登录的浏览器中完成登录。",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "此 Weaver 不支持连接。请使用 API 密钥。",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "无法访问 Weaver。",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "只有 Weaver 下载客户端可以这样连接。",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID": "下载客户端的地址无效。",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "浏览器使用的 Weaver 地址无效。请输入完整的 http 或 https 地址。",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "请通过公开 URL 打开 Scryer 再连接，或在设置中更正公开 URL。",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "连接已过期，或是在其他浏览器中发起的。请重新连接。",
+  "error.reason.WEAVER_LINK_BUSY": "等待响应的连接过多。请稍后再试。",
+  "error.reason.WEAVER_LINK_DENIED": "Weaver 上拒绝了访问。",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED": "Weaver 拒绝了连接请求。",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST": "您已无权更改下载客户端。",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver 未接受 Scryer 的注册。",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver 发送了 Scryer 无法使用的响应。",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver 已结束此连接。请重新连接。",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver 不再识别 Scryer。请重新连接。",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "该地址现在指向的 Weaver 与之前连接的不同。请重新连接。",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver 不允许已连接的应用执行此操作。请更新 Weaver。",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer 无法完成连接。",
   "sso.issuerChangeTitle": "要更改颁发者吗?",
   "sso.issuerChangeConfirm":
     "新的颁发者对应另一批用户。所有单点登录关联以及提供商授予的所有组成员身份都将被移除。",

@@ -536,6 +536,11 @@ impl AppServicesBuilder {
         integrations.download_client_status,
         Arc<dyn crate::ports::DownloadClientStatusRepository>
     );
+    app_services_builder_setter!(
+        with_weaver_links,
+        integrations.weaver_links,
+        crate::weaver_link::WeaverLinks
+    );
     app_services_builder_required_setter!(
         with_acquisition_state,
         workflow.acquisition_state,

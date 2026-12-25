@@ -1010,8 +1010,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"networkShares"));
     // The file servers found on the local network: 296->297.
     assert!(query_field_names.contains(&"localNetworkServers"));
+    // Linking a Weaver download client adds `weaverLink` and
+    // `weaverLinkAvailability`: 297->299.
+    assert!(query_field_names.contains(&"weaverLink"));
+    assert!(query_field_names.contains(&"weaverLinkAvailability"));
     assert_eq!(
-        query_field_count, 297,
+        query_field_count, 299,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1364,8 +1368,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Linking a Weaver download client adds `startWeaverLink` and
+    // `unlinkWeaver`: 437->439.
+    assert!(mutation_field_names.contains(&"startWeaverLink"));
+    assert!(mutation_field_names.contains(&"unlinkWeaver"));
     assert_eq!(
-        mutation_field_count, 437,
+        mutation_field_count, 439,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2375,9 +2383,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // The search for file servers adds `LocalNetworkServer`: 1569->1570.
     assert!(public_type_names.contains(&"LocalNetworkServer"));
+    // Linking a Weaver download client adds four payload objects (the link,
+    // its problem, a started connection and a removed link) and the
+    // availability and scope enums: 1570->1576.
     assert_eq!(
         public_types.len(),
-        1570,
+        1576,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2619,7 +2630,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Network shares add three: 799->802.
     // LocalNetworkServer: 802->803.
-    assert_eq!(kind_count("OBJECT"), 803);
+    // The Weaver link payloads: 803->807.
+    assert_eq!(kind_count("OBJECT"), 807);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2860,7 +2872,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // TorrentTracker: 412->413.
     assert!(public_type_names.contains(&"TorrentTracker"));
-    assert_eq!(kind_count("ENUM"), 413);
+    // The Weaver link availability and scope: 413->415.
+    assert_eq!(kind_count("ENUM"), 415);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

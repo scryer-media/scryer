@@ -6,6 +6,7 @@ import { NETWORK_SHARE_REFUSAL_CODES } from "../utils/network-share-refusal-keys
 import { OIDC_REFUSAL_CODES } from "../utils/oidc-refusal-keys.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_CODES } from "../utils/torbox-error-message.ts";
+import { WEAVER_LINK_REFUSAL_KEYS } from "../utils/weaver-link.ts";
 
 /** Coarse error families from current producer and inventory metadata. */
 const GROUPS: readonly {
@@ -65,6 +66,10 @@ const GROUPS: readonly {
   {
     codes: ["VALIDATION_ERROR"],
     reasons: Object.keys(QUALITY_PROFILE_REFUSAL_KEYS),
+  },
+  {
+    codes: ["VALIDATION_ERROR"],
+    reasons: Object.keys(WEAVER_LINK_REFUSAL_KEYS),
   },
   ...Object.entries(OIDC_REFUSAL_CODES).map(([reason, code]) => ({
     codes: [code],

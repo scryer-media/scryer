@@ -521,7 +521,7 @@ fn oauth_error(
 /// The issuer comes from the shared public URL: `SCRYER_PUBLIC_URL` when set
 /// (an invalid value is an error, as it always was), then the saved setting,
 /// and otherwise the request's own origin.
-fn oauth_issuer_origin(
+pub(crate) fn oauth_issuer_origin(
     public_url: &PublicUrlPolicy,
     headers: &HeaderMap,
 ) -> Result<String, Box<Response>> {

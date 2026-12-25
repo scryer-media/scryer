@@ -1,15 +1,34 @@
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{Duration, Utc};
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
-use webauthn_rs::prelude::{
+use scryer_media_auth::passkey::prelude::{
     DiscoverableAuthentication, DiscoverableKey, Passkey, PasskeyAuthentication,
     PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential,
 };
+use scryer_media_auth::passkey::{WebauthnError, WebauthnResult};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use super::*;
 
 const WEBAUTHN_CHALLENGE_TTL_MINUTES: i64 = 5;
+
+/// Size bound on the browser's `clientDataJSON`, well above any real client data,
+/// which is a small flat object.
+const CLIENT_DATA_JSON_LIMITS: scryer_codec::json::Limits = scryer_codec::json::Limits {
+    max_bytes: 64 * 1024,
+    ..scryer_codec::json::Limits::DEFAULT
+};
+
+/// Refuses client data that is too large, not valid UTF-8 or not JSON before
+/// the ceremony reads it.
+fn check_client_data_bounds(client_data_json: &[u8]) -> WebauthnResult<()> {
+    scryer_codec::json::from_slice_bounded::<serde::de::IgnoredAny>(
+        client_data_json,
+        CLIENT_DATA_JSON_LIMITS,
+    )
+    .map(|_| ())
+    .map_err(|_| WebauthnError::InvalidClientData)
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 enum StoredAuthenticationState {
@@ -43,7 +62,7 @@ impl AppUseCase {
         self.ensure_passkey_management_enabled()
     }
 
-    fn webauthn_runtime(&self) -> AppResult<&webauthn_rs::Webauthn> {
+    fn webauthn_runtime(&self) -> AppResult<&scryer_media_auth::passkey::Webauthn> {
         self.webauthn.available().map(Arc::as_ref).ok_or_else(|| {
             AppError::validation_refused(
                 crate::error_reasons::security::PASSKEY_AUTHENTICATION_NOT_CONFIGURED,
@@ -381,9 +400,9 @@ impl AppUseCase {
             }
         };
 
-        let passkey = self
-            .webauthn_runtime()?
-            .finish_passkey_registration(&registration, &state)
+        let webauthn = self.webauthn_runtime()?;
+        let passkey = check_client_data_bounds(&registration.response.client_data_json)
+            .and_then(|()| webauthn.finish_passkey_registration(&registration, &state))
             .map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::security::FAILED_FINISH_PASSKEY_REGISTRATION,
@@ -727,9 +746,11 @@ impl AppUseCase {
                     .await?;
                 let original_credential_json = record.credential_json.clone();
                 let mut passkey = Self::deserialize_passkey(&record)?;
-                let auth_result = self
-                    .webauthn_runtime()?
-                    .finish_passkey_authentication(&credential, &state, &passkey)
+                let webauthn = self.webauthn_runtime()?;
+                let auth_result = check_client_data_bounds(&credential.response.client_data_json)
+                    .and_then(|()| {
+                        webauthn.finish_passkey_authentication(&credential, &state, &passkey)
+                    })
                     .map_err(|error| {
                         AppError::unauthorized_reason(
                             crate::error_reasons::security::FAILED_FINISH_PASSKEY_AUTHENTICATION,
@@ -787,9 +808,15 @@ impl AppUseCase {
                 let original_credential_json = record.credential_json.clone();
                 let mut passkey = Self::deserialize_passkey(&record)?;
                 let discoverable_key: DiscoverableKey = passkey.clone().into();
-                let auth_result = self
-                    .webauthn_runtime()?
-                    .finish_discoverable_authentication(&credential, state, &[discoverable_key])
+                let webauthn = self.webauthn_runtime()?;
+                let auth_result = check_client_data_bounds(&credential.response.client_data_json)
+                    .and_then(|()| {
+                        webauthn.finish_discoverable_authentication(
+                            &credential,
+                            state,
+                            &[discoverable_key],
+                        )
+                    })
                     .map_err(|error| {
                         AppError::unauthorized_reason(crate::error_reasons::security::FAILED_FINISH_DISCOVERABLE_PASSKEY_AUTHENTICATION, format!(
                             "failed to finish discoverable passkey authentication: {error}"
@@ -968,6 +995,22 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn client_data_past_its_bounds_is_refused() {
+        let long = format!(r#"{{"type":"{}"}}"#, "a".repeat(64 * 1024));
+        check_client_data_bounds(br#"{"type":"webauthn.get","extra":[1]}"#).unwrap();
+        for refused in [
+            long.as_bytes(),
+            b"{\"type\":\"webauthn.get\",\"extra\":\"\xff\"}",
+            b"not json",
+        ] {
+            assert!(matches!(
+                check_client_data_bounds(refused),
+                Err(WebauthnError::InvalidClientData)
+            ));
+        }
+    }
 
     #[test]
     fn webauthn_uuid_lookup_candidates_include_legacy_compact_admin_id() {
