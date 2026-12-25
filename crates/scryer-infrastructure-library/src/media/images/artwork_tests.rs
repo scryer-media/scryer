@@ -63,6 +63,52 @@ fn palette_png() -> Vec<u8> {
     out
 }
 
+/// A progressive colour JPEG of one DC scan: a flat, differing 8x8 block of
+/// each component after another, at 4:4:4.
+fn progressive_blocks(width: u16, height: u16) -> Vec<u8> {
+    let mut out = vec![0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0];
+    out.extend_from_slice(&[8; 64]);
+    out.extend_from_slice(&[0xFF, 0xC2, 0, 17, 8]);
+    out.extend_from_slice(&height.to_be_bytes());
+    out.extend_from_slice(&width.to_be_bytes());
+    out.extend_from_slice(&[3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0]);
+    // Every size category from 0 to 11 has the four bit code of its number.
+    out.extend_from_slice(&[0xFF, 0xC4, 0, 31, 0, 0, 0, 0, 12]);
+    out.extend_from_slice(&[0; 12]);
+    out.extend(0..12u8);
+    out.extend_from_slice(&[0xFF, 0xDA, 0, 12, 3, 1, 0, 2, 0, 3, 0, 0, 0, 0]);
+    let mut bits = Vec::new();
+    let mut before = [0i32; 3];
+    for block_y in 0..i32::from(height.div_ceil(8)) {
+        for block_x in 0..i32::from(width.div_ceil(8)) {
+            for (at, before) in before.iter_mut().enumerate() {
+                let level = (block_x * 23 + block_y * 41 + at as i32 * 67) % 200 - 100;
+                let change = level - *before;
+                *before = level;
+                let size = 32 - change.unsigned_abs().leading_zeros();
+                let value = if change < 0 {
+                    change + (1 << size) - 1
+                } else {
+                    change
+                };
+                bits.extend((0..4).rev().map(|bit| (size >> bit) & 1 == 1));
+                bits.extend((0..size).rev().map(|bit| (value >> bit) & 1 == 1));
+            }
+        }
+    }
+    for byte in bits.chunks(8) {
+        let packed = (0..8).fold(0u8, |packed, bit| {
+            packed << 1 | u8::from(byte.get(bit).copied().unwrap_or(true))
+        });
+        out.push(packed);
+        if packed == 0xFF {
+            out.push(0);
+        }
+    }
+    out.extend_from_slice(&[0xFF, 0xD9]);
+    out
+}
+
 /// `jpeg` with an Exif APP1 segment stating `orientation`.
 pub(super) fn with_orientation(jpeg: &[u8], orientation: u16) -> Vec<u8> {
     let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
@@ -843,6 +889,79 @@ fn jpegs_cut_short_are_refused_as_truncated_by_artwork_and_the_proxy() {
         }
     }
     assert!(load_within(&whole, LIMIT).is_ok());
+}
+
+/// A poster master, an episode master and its small copy are byte for byte
+/// those of the source decoded whole, turned upright and then resized, from
+/// a baseline and a progressive JPEG, in each EXIF orientation, larger than
+/// the masters and within them.
+#[test]
+fn masters_from_jpeg_rows_are_the_whole_picture_masters() {
+    use scryer_application::overlays::{
+        EPISODE_MASTER_MAX_HEIGHT, EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_SMALL_WIDTH, fit_within,
+    };
+    use scryer_image_processing::codec::webp::encode_webp_lossy;
+    let webp = |picture: &Rgba8| {
+        encode_webp_lossy(
+            picture.as_bytes(),
+            picture.width(),
+            picture.height(),
+            encode_policy::EPISODE_MASTER_WEBP_QUALITY,
+            encode_policy::EPISODE_MASTER_WEBP_CHROMA,
+            None,
+        )
+        .unwrap()
+    };
+    let baseline = |width, height| {
+        jpeg(&DynamicImage::ImageRgb8(
+            DynamicImage::ImageRgba8(pattern(width, height, false)).to_rgb8(),
+        ))
+    };
+    let pool = artwork_pool(2);
+    for (coding, large, small) in [
+        ("baseline", baseline(1400, 210), baseline(77, 50)),
+        (
+            "progressive",
+            progressive_blocks(1400, 210),
+            progressive_blocks(77, 50),
+        ),
+    ] {
+        for (stored, orientation) in (1..=8).map(|at| (&large, at)).chain([(&small, 1)]) {
+            let case = format!("{coding} orientation {orientation}");
+            let bytes = with_orientation(stored, orientation);
+            let (_, picture) = load_within(&bytes, LIMIT).unwrap();
+            let within = |bounds| {
+                let (width, height) = fit_within(picture.width(), picture.height(), bounds);
+                resize(picture.view(), width, height).unwrap()
+            };
+            let made = pool
+                .install(|| crate::media::overlays::encode_master(&bytes))
+                .unwrap();
+            let want = pool
+                .install(|| {
+                    encode_avif(
+                        within((1000, 1500)).view(),
+                        encode_policy::OVERLAY_MASTER_AVIF_SPEED,
+                        encode_policy::OVERLAY_MASTER_AVIF_QUALITY,
+                    )
+                })
+                .unwrap();
+            assert!(made == want, "{case} poster master");
+
+            let master = within((EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_MAX_HEIGHT));
+            let size = (master.width(), master.height());
+            let width = EPISODE_MASTER_SMALL_WIDTH.min(size.0);
+            let height = scaled_height(size.0, size.1, width);
+            let small = resize(master.view(), width, height).unwrap();
+            let made = pool
+                .install(|| crate::media::overlays::encode_episode_master(&bytes))
+                .unwrap();
+            assert_eq!((made.master.0, made.master.1), size, "{case}");
+            assert_eq!((made.small.0, made.small.1), (width, height), "{case}");
+            assert!(made.master.2 == webp(&master), "{case} episode master");
+            assert!(made.small.2 == webp(&small), "{case} episode small");
+        }
+    }
 }
 
 #[test]

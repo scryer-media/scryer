@@ -407,11 +407,11 @@ impl Canvas {
 /// AVIF at the master's speed and the poster quality, with no metadata. Runs
 /// on an artwork worker.
 pub fn encode_master(source: &[u8]) -> AppResult<Vec<u8>> {
-    let (_, image) = pixels::load(source)?;
-    let (width, height) = fit_within(image.width(), image.height(), MASTER_BOUNDS);
-    let master = resized(image, width, height)?;
-    pixels::encode_avif(
-        master.view(),
+    let master = pixels::load_fitted(source, |(width, height)| {
+        fit_within(width, height, MASTER_BOUNDS)
+    })?;
+    pixels::encode_avif_owned(
+        master,
         OVERLAY_MASTER_AVIF_SPEED,
         OVERLAY_MASTER_AVIF_QUALITY,
     )

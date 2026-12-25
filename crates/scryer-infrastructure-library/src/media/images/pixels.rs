@@ -17,7 +17,7 @@ use scryer_image_processing::{ImageError, Rgba8, Rgba8View, alpha, jpeg, orient,
 
 use super::MAX_SOURCE_BYTES;
 use super::encode_policy::{PROXY_WEBP_CHROMA, PROXY_WEBP_QUALITY};
-use super::processor::{require_artwork_worker, source_pixel_limit};
+use super::processor::{PROGRESSIVE_ROWS, require_artwork_worker, source_pixel_limit};
 use super::sniff::{ImageFormat, sniff};
 use super::title_image_blob_digest;
 use crate::error_reasons;
@@ -117,6 +117,41 @@ pub(crate) fn load_within(bytes: &[u8], max_pixels: u64) -> AppResult<(ImageForm
         read_exif_orientation(bytes).unwrap_or(1)
     };
     Ok((format, orient::orient(picture, orientation)))
+}
+
+/// Source artwork as [`load`] decodes it, at the size `fitted` gives for its
+/// upright size: resized to it, or as decoded when that is its size already.
+///
+/// A JPEG upright as stored or mirrored is never held whole: its rows go
+/// from the decoder into the resize.
+pub(crate) fn load_fitted(
+    bytes: &[u8],
+    fitted: impl FnOnce((u32, u32)) -> (u32, u32),
+) -> AppResult<Rgba8> {
+    let max_pixels = source_pixel_limit();
+    if sniff(bytes) == Some(ImageFormat::Jpeg) {
+        let orientation = read_exif_orientation(bytes).unwrap_or(1);
+        if !(3..=8).contains(&orientation) {
+            let source = jpeg::jpeg_dimensions(bytes, max_pixels).map_err(artwork_error)?;
+            return jpeg::resize_jpeg_rows(
+                bytes,
+                max_pixels,
+                PROGRESSIVE_ROWS,
+                orientation == 2,
+                &[fitted(source)],
+            )
+            .and_then(|mut resized| resized.pop().ok_or(ImageError::NoPixels))
+            .map_err(artwork_error);
+        }
+    }
+    let (_, picture) = load_within(bytes, max_pixels)?;
+    let source = (picture.width(), picture.height());
+    let (width, height) = fitted(source);
+    if (width, height) == source {
+        Ok(picture)
+    } else {
+        artwork::resize(picture.view(), width, height).map_err(artwork_error)
+    }
 }
 
 /// A WebP through zenwebp, as straight-alpha RGBA.
