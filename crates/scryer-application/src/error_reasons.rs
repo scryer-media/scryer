@@ -653,216 +653,242 @@ pub mod external_import {
 
 pub mod catalog {
     /// The title was not found.
-    pub const TITLE_NOT_FOUND: &str = "TITLE_NOT_FOUND";
+    pub const TITLE_NOT_FOUND: &str = crate::CatalogReason::TitleNotFound.code();
     /// The artwork is not one of the title's stored artworks of that kind.
-    pub const TITLE_ARTWORK_NOT_FOUND: &str = "TITLE_ARTWORK_NOT_FOUND";
+    pub const TITLE_ARTWORK_NOT_FOUND: &str = crate::CatalogReason::TitleArtworkNotFound.code();
     /// The image host no longer serves the artwork, so it cannot be used.
-    pub const TITLE_ARTWORK_UNAVAILABLE: &str = "TITLE_ARTWORK_UNAVAILABLE";
+    pub const TITLE_ARTWORK_UNAVAILABLE: &str =
+        crate::CatalogReason::TitleArtworkUnavailable.code();
     /// The artwork could not be fetched right now; nothing changed.
-    pub const TITLE_ARTWORK_FETCH_FAILED: &str = "TITLE_ARTWORK_FETCH_FAILED";
+    pub const TITLE_ARTWORK_FETCH_FAILED: &str =
+        crate::CatalogReason::TitleArtworkFetchFailed.code();
     /// Search query is required.
-    pub const SEARCH_QUERY_REQUIRED: &str = "CATALOG_SEARCH_QUERY_REQUIRED";
+    pub const SEARCH_QUERY_REQUIRED: &str = crate::CatalogReason::SearchQueryRequired.code();
     /// A raw page read must explicitly select exactly one source.
     pub const RAW_SEARCH_PAGE_REQUIRES_SINGLE_INDEXER: &str =
-        "CATALOG_RAW_SEARCH_PAGE_REQUIRES_SINGLE_INDEXER";
+        crate::CatalogReason::RawSearchPageRequiresSingleIndexer.code();
     /// The adapter does not implement raw page continuation.
-    pub const RAW_SEARCH_PAGING_UNSUPPORTED: &str = "CATALOG_RAW_SEARCH_PAGING_UNSUPPORTED";
+    pub const RAW_SEARCH_PAGING_UNSUPPORTED: &str =
+        crate::CatalogReason::RawSearchPagingUnsupported.code();
     /// Provide exactly one of title id or query.
     pub const PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY: &str =
-        "CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY";
+        crate::CatalogReason::ProvideExactlyOneTitleIdQuery.code();
     /// One of the selected indexers is unknown.
-    pub const INDEXER_UNKNOWN: &str = "CATALOG_INDEXER_UNKNOWN";
+    pub const INDEXER_UNKNOWN: &str = crate::CatalogReason::IndexerUnknown.code();
     /// Too many concurrent interactive searches.
     pub const TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES: &str =
-        "CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES";
+        crate::CatalogReason::TooManyConcurrentInteractiveSearches.code();
     /// Release has no usable download source.
-    pub const RELEASE_NO_USABLE_DOWNLOAD_SOURCE: &str = "CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE";
+    pub const RELEASE_NO_USABLE_DOWNLOAD_SOURCE: &str =
+        crate::CatalogReason::ReleaseNoUsableDownloadSource.code();
     /// The selected download client does not exist.
-    pub const DOWNLOAD_CLIENT_DOES_NOT_EXIST: &str = "CATALOG_DOWNLOAD_CLIENT_DOES_NOT_EXIST";
+    pub const DOWNLOAD_CLIENT_DOES_NOT_EXIST: &str =
+        crate::CatalogReason::DownloadClientDoesNotExist.code();
     /// The selected download client is disabled.
-    pub const DOWNLOAD_CLIENT_DISABLED: &str = "CATALOG_DOWNLOAD_CLIENT_DISABLED";
+    pub const DOWNLOAD_CLIENT_DISABLED: &str = crate::CatalogReason::DownloadClientDisabled.code();
     /// Select at least one release to download.
-    pub const RELEASE_DOWNLOAD_REQUIRED: &str = "CATALOG_RELEASE_DOWNLOAD_REQUIRED";
+    pub const RELEASE_DOWNLOAD_REQUIRED: &str =
+        crate::CatalogReason::ReleaseDownloadRequired.code();
     /// At most 50 releases can be downloaded at once.
-    pub const MOST_RELEASES_DOWNLOADED_ONCE: &str = "CATALOG_MOST_RELEASES_DOWNLOADED_ONCE";
+    pub const MOST_RELEASES_DOWNLOADED_ONCE: &str =
+        crate::CatalogReason::MostReleasesDownloadedOnce.code();
     /// This release has no usable download source.
-    pub const NO_USABLE_DOWNLOAD_SOURCE: &str = "CATALOG_NO_USABLE_DOWNLOAD_SOURCE";
+    pub const NO_USABLE_DOWNLOAD_SOURCE: &str = crate::CatalogReason::NoUsableDownloadSource.code();
     /// This release is a magnet link and has no file to download.
-    pub const MAGNET_LINK_NO_FILE_DOWNLOAD: &str = "CATALOG_MAGNET_LINK_NO_FILE_DOWNLOAD";
+    pub const MAGNET_LINK_NO_FILE_DOWNLOAD: &str =
+        crate::CatalogReason::MagnetLinkNoFileDownload.code();
     /// Selected release files exceed the 64 MiB download bundle limit.
     pub const SELECTED_RELEASE_FILES_EXCEED_64_MIB_DOWNLOAD_BUNDLE_LIMIT: &str =
-        "CATALOG_SELECTED_RELEASE_FILES_EXCEED_64_MIB_DOWNLOAD_BUNDLE_LIMIT";
+        crate::CatalogReason::SelectedReleaseFilesExceed64MibDownloadBundleLimit.code();
     /// Interactive release search was not found.
     pub const INTERACTIVE_RELEASE_SEARCH_NOT_FOUND: &str =
-        "CATALOG_INTERACTIVE_RELEASE_SEARCH_NOT_FOUND";
+        crate::CatalogReason::InteractiveReleaseSearchNotFound.code();
     /// Release is no longer in this search was not found.
     pub const RELEASE_NO_LONGER_SEARCH_NOT_FOUND: &str =
-        "CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND";
+        crate::CatalogReason::ReleaseNoLongerSearchNotFound.code();
     /// Movie searches cannot include season or episode.
     pub const MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE: &str =
-        "CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE";
+        crate::CatalogReason::MovieSearchesCannotIncludeSeasonEpisode.code();
     /// Series movie was not found.
-    pub const SERIES_MOVIE_NOT_FOUND: &str = "CATALOG_SERIES_MOVIE_NOT_FOUND";
+    pub const SERIES_MOVIE_NOT_FOUND: &str = crate::CatalogReason::SeriesMovieNotFound.code();
     /// Series movie does not belong to title.
     pub const SERIES_MOVIE_DOES_NOT_BELONG_TITLE: &str =
-        "CATALOG_SERIES_MOVIE_DOES_NOT_BELONG_TITLE";
+        crate::CatalogReason::SeriesMovieDoesNotBelongTitle.code();
     /// Episode searches require a season.
-    pub const EPISODE_SEARCHES_REQUIRE_SEASON: &str = "CATALOG_EPISODE_SEARCHES_REQUIRE_SEASON";
+    pub const EPISODE_SEARCHES_REQUIRE_SEASON: &str =
+        crate::CatalogReason::EpisodeSearchesRequireSeason.code();
     /// Series movie searches cannot include season or episode.
     pub const SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE: &str =
-        "CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE";
+        crate::CatalogReason::SeriesMovieSearchesCannotIncludeSeasonEpisode.code();
     /// Titles of this type have no series metadata.
-    pub const TITLES_NO_SERIES_METADATA: &str = "CATALOG_TITLES_NO_SERIES_METADATA";
+    pub const TITLES_NO_SERIES_METADATA: &str = crate::CatalogReason::TitlesNoSeriesMetadata.code();
     /// Media file was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "CATALOG_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::CatalogReason::MediaFileNotFound.code();
     /// The media file does not hold the episode it was chosen for.
-    pub const MEDIA_FILE_NOT_LINKED_TO_EPISODE: &str = "CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE";
+    pub const MEDIA_FILE_NOT_LINKED_TO_EPISODE: &str =
+        crate::CatalogReason::MediaFileNotLinkedToEpisode.code();
     /// Additional-file title queueing supports only movie titles.
     pub const ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES: &str =
-        "CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES";
+        crate::CatalogReason::AdditionalFileTitleQueueingSupportsOnlyMovieTitles.code();
     /// Additional-file queueing supports only title and single-episode scopes.
     pub const ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES: &str =
-        "CATALOG_ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES";
+        crate::CatalogReason::AdditionalFileQueueingSupportsOnlyTitleSingleEpisodeScopes.code();
     /// Additional-file queueing does not support collection scopes yet.
     pub const ADDITIONAL_FILE_QUEUEING_DOES_NOT_SUPPORT_COLLECTION_SCOPES_YET: &str =
-        "CATALOG_ADDITIONAL_FILE_QUEUEING_DOES_NOT_SUPPORT_COLLECTION_SCOPES_YET";
+        crate::CatalogReason::AdditionalFileQueueingDoesNotSupportCollectionScopesYet.code();
     /// Additional-file queueing requires a title or episode scope.
     pub const ADDITIONAL_FILE_QUEUEING_REQUIRES_TITLE_EPISODE_SCOPE: &str =
-        "CATALOG_ADDITIONAL_FILE_QUEUEING_REQUIRES_TITLE_EPISODE_SCOPE";
+        crate::CatalogReason::AdditionalFileQueueingRequiresTitleEpisodeScope.code();
     /// Blocklist entry was not found.
-    pub const BLOCKLIST_ENTRY_NOT_FOUND: &str = "CATALOG_BLOCKLIST_ENTRY_NOT_FOUND";
+    pub const BLOCKLIST_ENTRY_NOT_FOUND: &str = crate::CatalogReason::BlocklistEntryNotFound.code();
     /// Additional-file queueing cannot replace existing media.
     pub const ADDITIONAL_FILE_QUEUEING_CANNOT_REPLACE_EXISTING_MEDIA: &str =
-        "CATALOG_ADDITIONAL_FILE_QUEUEING_CANNOT_REPLACE_EXISTING_MEDIA";
+        crate::CatalogReason::AdditionalFileQueueingCannotReplaceExistingMedia.code();
     /// Release size does not match the signed candidate.
     pub const RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE: &str =
-        "CATALOG_RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE";
+        crate::CatalogReason::ReleaseSizeDoesNotMatchSignedCandidate.code();
     /// Release has no protocol.
-    pub const RELEASE_NO_PROTOCOL: &str = "CATALOG_RELEASE_NO_PROTOCOL";
+    pub const RELEASE_NO_PROTOCOL: &str = crate::CatalogReason::ReleaseNoProtocol.code();
     /// Selected download client is not eligible.
-    pub const DOWNLOAD_CLIENT_UNAVAILABLE: &str = "CATALOG_DOWNLOAD_CLIENT_UNAVAILABLE";
+    pub const DOWNLOAD_CLIENT_UNAVAILABLE: &str =
+        crate::CatalogReason::DownloadClientUnavailable.code();
     /// A download is already queued for this title.
-    pub const DOWNLOAD_ALREADY_QUEUED_TITLE: &str = "CATALOG_DOWNLOAD_ALREADY_QUEUED_TITLE";
+    pub const DOWNLOAD_ALREADY_QUEUED_TITLE: &str =
+        crate::CatalogReason::DownloadAlreadyQueuedTitle.code();
     /// Episode was not found.
-    pub const EPISODE_NOT_FOUND: &str = "CATALOG_EPISODE_NOT_FOUND";
+    pub const EPISODE_NOT_FOUND: &str = crate::CatalogReason::EpisodeNotFound.code();
     /// Episode is missing season number.
-    pub const EPISODE_MISSING_SEASON_NUMBER: &str = "CATALOG_EPISODE_MISSING_SEASON_NUMBER";
+    pub const EPISODE_MISSING_SEASON_NUMBER: &str =
+        crate::CatalogReason::EpisodeMissingSeasonNumber.code();
     /// Episode is missing episode number.
-    pub const EPISODE_MISSING_EPISODE_NUMBER: &str = "CATALOG_EPISODE_MISSING_EPISODE_NUMBER";
+    pub const EPISODE_MISSING_EPISODE_NUMBER: &str =
+        crate::CatalogReason::EpisodeMissingEpisodeNumber.code();
     /// Best-release search is not supported for collection scopes.
-    pub const BEST_RELEASE_SEARCH_UNSUPPORTED: &str = "CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED";
+    pub const BEST_RELEASE_SEARCH_UNSUPPORTED: &str =
+        crate::CatalogReason::BestReleaseSearchUnsupported.code();
     /// Series movie link was not found.
-    pub const SERIES_MOVIE_LINK_NOT_FOUND: &str = "CATALOG_SERIES_MOVIE_LINK_NOT_FOUND";
+    pub const SERIES_MOVIE_LINK_NOT_FOUND: &str =
+        crate::CatalogReason::SeriesMovieLinkNotFound.code();
     /// Invalid snapshot JSON.
-    pub const SNAPSHOT_JSON_COLUMN_INVALID: &str = "CATALOG_SNAPSHOT_JSON_COLUMN_INVALID";
+    pub const SNAPSHOT_JSON_COLUMN_INVALID: &str =
+        crate::CatalogReason::SnapshotJsonColumnInvalid.code();
     /// The metadata language is not one Scryer offers.
-    pub const METADATA_LANGUAGE_INVALID: &str = "CATALOG_METADATA_LANGUAGE_INVALID";
+    pub const METADATA_LANGUAGE_INVALID: &str =
+        crate::CatalogReason::MetadataLanguageInvalid.code();
     /// At least one title field must be provided.
-    pub const TITLE_FIELD_REQUIRED: &str = "CATALOG_TITLE_FIELD_REQUIRED";
+    pub const TITLE_FIELD_REQUIRED: &str = crate::CatalogReason::TitleFieldRequired.code();
     /// Changing a title facet is not supported because titles cannot move between libraries.
-    pub const CHANGING_TITLE_FACET_UNSUPPORTED: &str = "CATALOG_CHANGING_TITLE_FACET_UNSUPPORTED";
+    pub const CHANGING_TITLE_FACET_UNSUPPORTED: &str =
+        crate::CatalogReason::ChangingTitleFacetUnsupported.code();
     /// Minimum availability is only valid for movie titles.
     pub const MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES: &str =
-        "CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES";
+        crate::CatalogReason::MinimumAvailabilityOnlyValidMovieTitles.code();
     /// Minimum availability must be announced, in_cinemas, or released.
-    pub const MINIMUM_AVAILABILITY_INVALID: &str = "CATALOG_MINIMUM_AVAILABILITY_INVALID";
+    pub const MINIMUM_AVAILABILITY_INVALID: &str =
+        crate::CatalogReason::MinimumAvailabilityInvalid.code();
     /// Primary movie file can only be set for movie titles, series movie files, or episode files.
     pub const PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES: &str =
-        "CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES";
+        crate::CatalogReason::PrimaryMovieFileOnlySetMovieTitlesSeriesMovieFilesEpisodeFiles.code();
     /// Movie title does not have a canonical folder path.
     pub const MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH: &str =
-        "CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH";
+        crate::CatalogReason::MovieTitleDoesNotCanonicalFolderPath.code();
     /// Selected file is outside the title's canonical movie folder.
     pub const SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER: &str =
-        "CATALOG_SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER";
+        crate::CatalogReason::SelectedFileOutsideTitleSCanonicalMovieFolder.code();
     /// Tvdb id must be numeric.
-    pub const TVDB_ID_INVALID: &str = "CATALOG_TVDB_ID_INVALID";
+    pub const TVDB_ID_INVALID: &str = crate::CatalogReason::TvdbIdInvalid.code();
     /// Smg id must be positive.
-    pub const SMG_ID_OUT_OF_RANGE: &str = "CATALOG_SMG_ID_OUT_OF_RANGE";
+    pub const SMG_ID_OUT_OF_RANGE: &str = crate::CatalogReason::SmgIdOutOfRange.code();
     /// A title identity is required.
-    pub const TITLE_IDENTITY_REQUIRED: &str = "CATALOG_TITLE_IDENTITY_REQUIRED";
+    pub const TITLE_IDENTITY_REQUIRED: &str = crate::CatalogReason::TitleIdentityRequired.code();
     /// Movie metadata response missing title was not found.
     pub const MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND: &str =
-        "CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND";
+        crate::CatalogReason::MovieMetadataResponseMissingTitleNotFound.code();
     /// This external id is already assigned to another title.
-    pub const ID_ALREADY_ASSIGNED_TITLE: &str = "CATALOG_ID_ALREADY_ASSIGNED_TITLE";
+    pub const ID_ALREADY_ASSIGNED_TITLE: &str = crate::CatalogReason::IdAlreadyAssignedTitle.code();
     /// Unsupported title facet.
-    pub const TITLE_FACET_UNSUPPORTED: &str = "CATALOG_TITLE_FACET_UNSUPPORTED";
+    pub const TITLE_FACET_UNSUPPORTED: &str = crate::CatalogReason::TitleFacetUnsupported.code();
     /// A deletion is already running for this media file.
     pub const MEDIA_FILE_DELETION_ALREADY_RUNNING: &str =
-        "CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING";
+        crate::CatalogReason::MediaFileDeletionAlreadyRunning.code();
     /// Delete preview confirmation is required before deleting files on disk.
     pub const DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK: &str =
-        "CATALOG_DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK";
+        crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk.code();
     /// Library was not found.
-    pub const LIBRARY_NOT_FOUND: &str = "CATALOG_LIBRARY_NOT_FOUND";
+    pub const LIBRARY_NOT_FOUND: &str = crate::CatalogReason::LibraryNotFound.code();
     /// RootFolderId must reference a root on the title library.
     pub const ROOTFOLDERID_MUST_REFERENCE_ROOT_TITLE_LIBRARY: &str =
-        "CATALOG_ROOTFOLDERID_MUST_REFERENCE_ROOT_TITLE_LIBRARY";
+        crate::CatalogReason::RootfolderidMustReferenceRootTitleLibrary.code();
     /// Title library must have at least one root folder.
-    pub const ROOT_REQUIRED: &str = "CATALOG_ROOT_REQUIRED";
+    pub const ROOT_REQUIRED: &str = crate::CatalogReason::RootRequired.code();
     /// A pending rename refers to a title tag that no longer exists.
     pub const PENDING_RENAME_REFERS_MISSING_TITLE_TAG: &str =
-        "CATALOG_PENDING_RENAME_REFERS_MISSING_TITLE_TAG";
+        crate::CatalogReason::PendingRenameRefersMissingTitleTag.code();
     /// A title tag changed while its rename was pending.
     pub const TITLE_TAG_CHANGED_WHILE_RENAME_PENDING: &str =
-        "CATALOG_TITLE_TAG_CHANGED_WHILE_RENAME_PENDING";
+        crate::CatalogReason::TitleTagChangedWhileRenamePending.code();
     /// At least one tag to add or remove must be provided.
-    pub const TAG_ADD_REMOVE_REQUIRED: &str = "CATALOG_TAG_ADD_REMOVE_REQUIRED";
+    pub const TAG_ADD_REMOVE_REQUIRED: &str = crate::CatalogReason::TagAddRemoveRequired.code();
     /// At least one title must be provided.
-    pub const TITLE_REQUIRED: &str = "CATALOG_TITLE_REQUIRED";
+    pub const TITLE_REQUIRED: &str = crate::CatalogReason::TitleRequired.code();
     /// At least one series movie must be provided.
-    pub const SERIES_MOVIE_REQUIRED: &str = "CATALOG_SERIES_MOVIE_REQUIRED";
+    pub const SERIES_MOVIE_REQUIRED: &str = crate::CatalogReason::SeriesMovieRequired.code();
     /// This is not a defined tag; an administrator has to add it in Settings before it can be applied.
-    pub const NOT_DEFINED_TAG: &str = "CATALOG_NOT_DEFINED_TAG";
+    pub const NOT_DEFINED_TAG: &str = crate::CatalogReason::NotDefinedTag.code();
     /// A tag is listed both to add and to remove; choose one.
-    pub const LISTED_BOTH_ADD_REMOVE: &str = "CATALOG_LISTED_BOTH_ADD_REMOVE";
+    pub const LISTED_BOTH_ADD_REMOVE: &str = crate::CatalogReason::ListedBothAddRemove.code();
     /// A title can carry at most 50 tags; this change would leave it with more.
-    pub const TITLE_CARRY_MOST_TAGS: &str = "CATALOG_TITLE_CARRY_MOST_TAGS";
+    pub const TITLE_CARRY_MOST_TAGS: &str = crate::CatalogReason::TitleCarryMostTags.code();
     /// Collection was not found.
-    pub const COLLECTION_NOT_FOUND: &str = "CATALOG_COLLECTION_NOT_FOUND";
+    pub const COLLECTION_NOT_FOUND: &str = crate::CatalogReason::CollectionNotFound.code();
     /// A configured quality profile is missing from the catalog.
     pub const CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG: &str =
-        "CATALOG_CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG";
+        crate::CatalogReason::ConfiguredQualityProfileMissingCatalog.code();
     /// No quality profile is configured; choose a global, category, library, or title profile.
-    pub const NO_QUALITY_PROFILE_NOT_CONFIGURED: &str = "CATALOG_NO_QUALITY_PROFILE_NOT_CONFIGURED";
+    pub const NO_QUALITY_PROFILE_NOT_CONFIGURED: &str =
+        crate::CatalogReason::NoQualityProfileNotConfigured.code();
     /// The existing download is no longer safe to replace.
     pub const EXISTING_DOWNLOAD_NO_LONGER_SAFE_REPLACE: &str =
-        "CATALOG_EXISTING_DOWNLOAD_NO_LONGER_SAFE_REPLACE";
+        crate::CatalogReason::ExistingDownloadNoLongerSafeReplace.code();
     /// Snapshot title is missing or ambiguous.
-    pub const SNAPSHOT_TITLE_MISSING_AMBIGUOUS: &str = "CATALOG_SNAPSHOT_TITLE_MISSING_AMBIGUOUS";
+    pub const SNAPSHOT_TITLE_MISSING_AMBIGUOUS: &str =
+        crate::CatalogReason::SnapshotTitleMissingAmbiguous.code();
     /// Snapshot title no longer exists.
-    pub const SNAPSHOT_TITLE_NO_LONGER_EXISTS: &str = "CATALOG_SNAPSHOT_TITLE_NO_LONGER_EXISTS";
+    pub const SNAPSHOT_TITLE_NO_LONGER_EXISTS: &str =
+        crate::CatalogReason::SnapshotTitleNoLongerExists.code();
     /// Collection type is required.
-    pub const COLLECTION_TYPE_REQUIRED: &str = "CATALOG_COLLECTION_TYPE_REQUIRED";
+    pub const COLLECTION_TYPE_REQUIRED: &str = crate::CatalogReason::CollectionTypeRequired.code();
     /// Unknown collection type.
-    pub const COLLECTION_TYPE_UNKNOWN: &str = "CATALOG_COLLECTION_TYPE_UNKNOWN";
+    pub const COLLECTION_TYPE_UNKNOWN: &str = crate::CatalogReason::CollectionTypeUnknown.code();
     /// Collection index is required.
-    pub const COLLECTION_INDEX_REQUIRED: &str = "CATALOG_COLLECTION_INDEX_REQUIRED";
+    pub const COLLECTION_INDEX_REQUIRED: &str =
+        crate::CatalogReason::CollectionIndexRequired.code();
     /// At least one collection field must be provided.
-    pub const COLLECTION_FIELD_REQUIRED: &str = "CATALOG_COLLECTION_FIELD_REQUIRED";
+    pub const COLLECTION_FIELD_REQUIRED: &str =
+        crate::CatalogReason::CollectionFieldRequired.code();
     /// Episode type is required.
-    pub const EPISODE_TYPE_REQUIRED: &str = "CATALOG_EPISODE_TYPE_REQUIRED";
+    pub const EPISODE_TYPE_REQUIRED: &str = crate::CatalogReason::EpisodeTypeRequired.code();
     /// Unknown episode type.
-    pub const EPISODE_TYPE_UNKNOWN: &str = "CATALOG_EPISODE_TYPE_UNKNOWN";
+    pub const EPISODE_TYPE_UNKNOWN: &str = crate::CatalogReason::EpisodeTypeUnknown.code();
     /// At least one episode field must be provided.
-    pub const EPISODE_FIELD_REQUIRED: &str = "CATALOG_EPISODE_FIELD_REQUIRED";
+    pub const EPISODE_FIELD_REQUIRED: &str = crate::CatalogReason::EpisodeFieldRequired.code();
     /// Title name is required.
-    pub const TITLE_NAME_REQUIRED: &str = "CATALOG_TITLE_NAME_REQUIRED";
+    pub const TITLE_NAME_REQUIRED: &str = crate::CatalogReason::TitleNameRequired.code();
     /// SMG has no series for this title.
-    pub const SMG_NO_SERIES_NOT_FOUND: &str = "CATALOG_SMG_NO_SERIES_NOT_FOUND";
+    pub const SMG_NO_SERIES_NOT_FOUND: &str = crate::CatalogReason::SmgNoSeriesNotFound.code();
     /// Movie entity was not found.
-    pub const MOVIE_ENTITY_NOT_FOUND: &str = "CATALOG_MOVIE_ENTITY_NOT_FOUND";
+    pub const MOVIE_ENTITY_NOT_FOUND: &str = crate::CatalogReason::MovieEntityNotFound.code();
     /// The title tag is invalid.
-    pub const TAG_INVALID: &str = "CATALOG_TAG_INVALID";
+    pub const TAG_INVALID: &str = crate::CatalogReason::TagInvalid.code();
     /// One episode monitoring change named more distinct episodes than it
     /// accepts. Carries [`EPISODE_MONITOR_BATCH_MAX_IDS_FACT`] and
     /// [`EPISODE_MONITOR_BATCH_REQUESTED_IDS_FACT`].
-    pub const EPISODE_MONITOR_BATCH_TOO_LARGE: &str = "CATALOG_EPISODE_MONITOR_BATCH_TOO_LARGE";
+    pub const EPISODE_MONITOR_BATCH_TOO_LARGE: &str =
+        crate::CatalogReason::EpisodeMonitorBatchTooLarge.code();
     /// One episode monitoring change named episodes that do not exist.
     /// Carries [`EPISODE_MONITOR_BATCH_UNKNOWN_IDS_FACT`].
     pub const EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES: &str =
-        "CATALOG_EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES";
+        crate::CatalogReason::EpisodeMonitorBatchUnknownEpisodes.code();
     crate::reason_codes! {
         /// Why SMG has no metadata yet for a series that only the anime
         /// catalogues know.

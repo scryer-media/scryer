@@ -188,7 +188,7 @@ pub(crate) async fn load_film_pair(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::SERIES_MOVIE_LINK_NOT_FOUND,
+                crate::CatalogReason::SeriesMovieLinkNotFound,
                 format!("series movie {series_movie_link_id}"),
             )
         })?;
@@ -200,7 +200,7 @@ pub(crate) async fn load_film_pair(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {}", link.series_title_id),
             )
         })?;
@@ -212,7 +212,7 @@ pub(crate) async fn load_film_pair(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {movie_title_id}"),
             )
         })?;
@@ -2329,7 +2329,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::SERIES_MOVIE_LINK_NOT_FOUND,
+                    crate::CatalogReason::SeriesMovieLinkNotFound,
                     format!("series movie {series_movie_link_id}"),
                 )
             })?;

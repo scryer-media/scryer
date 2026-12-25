@@ -519,6 +519,7 @@ pub use catalog::interactive_release_search::{
     RAW_SEARCH_PAGE_SIZE, RawSearchOutputLease, RawSearchPage, RawSearchRow,
     RawSearchSourceProgress, SearchPrincipal,
 };
+pub use catalog::reasons::CatalogReason;
 pub use catalog::release_search::{all_releases_blocklisted, release_candidate_fingerprint};
 pub use catalog::title_artwork::{
     TitleArtworkGoneReporter, TitleArtworkOptionView, TitleArtworkView, is_image_source_gone,

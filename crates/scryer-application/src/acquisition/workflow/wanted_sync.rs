@@ -49,7 +49,7 @@ impl AppUseCase {
                 .get_by_id(&item.title_id)
                 .await?
                 .map(|title| title.library_id)
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", item.title_id)))?,
+                .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", item.title_id)))?,
         };
         self.require_privileged_library_access(actor, &library_id)
             .await?;
@@ -799,7 +799,7 @@ impl AppUseCase {
             .titles
             .get_by_id(&item.title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", item.title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", item.title_id)))?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -834,7 +834,7 @@ impl AppUseCase {
             .titles
             .get_by_id(&item.title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", item.title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", item.title_id)))?;
         self.require_library_permission(
             actor,
             &title.library_id,

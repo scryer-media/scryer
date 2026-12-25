@@ -3369,7 +3369,7 @@ impl AppUseCase {
             .map(|title_id| {
                 by_id.remove(title_id).ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {title_id}"),
                     )
                 })

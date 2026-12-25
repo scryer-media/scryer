@@ -251,8 +251,8 @@ async fn asking_only_whether_a_choice_exists_lists_nothing() {
         .await
         .expect_err("no such title");
     assert_eq!(
-        missing.reason(),
-        Some(crate::error_reasons::catalog::TITLE_NOT_FOUND)
+        missing.reason().and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::TitleNotFound)
     );
 }
 
@@ -267,8 +267,8 @@ async fn a_pick_is_saved_only_once_its_image_arrives() {
         .await
         .expect_err("the host is down");
     assert_eq!(
-        refused.reason(),
-        Some(crate::error_reasons::catalog::TITLE_ARTWORK_FETCH_FAILED)
+        refused.reason().and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::TitleArtworkFetchFailed)
     );
     assert!(
         images.marked.lock().await.is_empty(),
@@ -283,8 +283,8 @@ async fn a_pick_is_saved_only_once_its_image_arrives() {
         .await
         .expect_err("the image is gone");
     assert_eq!(
-        refused.reason(),
-        Some(crate::error_reasons::catalog::TITLE_ARTWORK_UNAVAILABLE)
+        refused.reason().and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::TitleArtworkUnavailable)
     );
     assert_eq!(*images.marked.lock().await, [LISTED.to_string()]);
     assert_eq!(images.chosen_writes.load(Ordering::SeqCst), 0);
@@ -296,8 +296,8 @@ async fn a_pick_is_saved_only_once_its_image_arrives() {
         .await
         .expect_err("not a background");
     assert_eq!(
-        unknown.reason(),
-        Some(crate::error_reasons::catalog::TITLE_ARTWORK_NOT_FOUND)
+        unknown.reason().and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::TitleArtworkNotFound)
     );
     app.set_title_artwork(&admin, TITLE_ID, TitleImageKind::Poster, &id)
         .await

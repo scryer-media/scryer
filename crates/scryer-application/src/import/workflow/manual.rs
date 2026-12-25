@@ -4312,7 +4312,7 @@ async fn execute_manual_import_with_release_evidence_inner(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title not found: {}", title_id),
             )
         })?;

@@ -913,7 +913,7 @@ impl AppUseCase {
             .find(|label| crate::is_reserved_title_tag(label))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::NOT_DEFINED_TAG,
+                crate::CatalogReason::NotDefinedTag,
                 format!("'{label}' is not a defined tag"),
             ));
         }

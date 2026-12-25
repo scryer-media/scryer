@@ -266,7 +266,7 @@ impl AppUseCase {
     ) -> AppResult<TitleArtworkView> {
         let not_found = || {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {title_id}"),
             )
         };
@@ -361,7 +361,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_ARTWORK_NOT_FOUND,
+                    crate::CatalogReason::TitleArtworkNotFound,
                     format!("title artwork {artwork_id}"),
                 )
             })?;
@@ -377,14 +377,14 @@ impl AppUseCase {
                 self.report_title_artwork_gone(title_id, kind, &artwork.url)
                     .await?;
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::catalog::TITLE_ARTWORK_UNAVAILABLE,
+                    crate::CatalogReason::TitleArtworkUnavailable,
                     "the image host no longer has this artwork",
                 ));
             }
             Err(error) => {
                 tracing::warn!(%error, title_id, kind = kind.as_str(), "picked title artwork could not be fetched");
                 return Err(AppError::temporary_unavailable_reason(
-                    crate::error_reasons::catalog::TITLE_ARTWORK_FETCH_FAILED,
+                    crate::CatalogReason::TitleArtworkFetchFailed,
                     "the artwork could not be fetched; try again later",
                     None,
                 ));
@@ -481,7 +481,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })
@@ -498,7 +498,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })

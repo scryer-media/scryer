@@ -540,7 +540,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", id),
                 )
             })?;
@@ -713,7 +713,7 @@ impl AppUseCase {
             }
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", item.title_id),
                 )
             })?;
@@ -1008,7 +1008,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", item.title_id),
                 )
             })?;
@@ -1159,7 +1159,7 @@ impl AppUseCase {
             let item = &items[index];
             let Some(title) = titles.remove(&item.title_id) else {
                 results[index] = Some(Err(AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", item.title_id),
                 )));
                 delete_guards[index] = None;
@@ -1896,7 +1896,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::catalog::MEDIA_FILE_DELETION_ALREADY_RUNNING,
+                    crate::CatalogReason::MediaFileDeletionAlreadyRunning,
                     format!("a media file deletion is already running for {file_id}"),
                 )
             })?;
@@ -1990,7 +1990,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;
@@ -2002,7 +2002,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", media_file.title_id),
                 )
             })?;
@@ -2055,7 +2055,7 @@ impl AppUseCase {
                 self.ensure_paired_film_file_recyclable(other).await?;
             }
         } else if delete_from_disk {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk"));
+            return Err(AppError::validation_refused(crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk, "delete preview confirmation is required before deleting files on disk"));
         }
 
         Ok(library_id)
@@ -2335,7 +2335,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {}", file_id),
                 )
             })?;
@@ -2347,7 +2347,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", media_file.title_id),
                 )
             })?;
@@ -2361,7 +2361,7 @@ impl AppUseCase {
             MediaFileDiskDeletion::RemoveFileOnly
         } else if delete_from_disk {
             let confirmation = delete_confirmation.ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk")
+                AppError::validation_refused(crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk, "delete preview confirmation is required before deleting files on disk")
             })?;
             match disposal {
                 MediaFileJobDisposal::Confirmed | MediaFileJobDisposal::FileOnly => {
@@ -2663,7 +2663,7 @@ impl AppUseCase {
                 preview_fingerprint,
                 typed_confirmation,
             } = delete_confirmation.ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk")
+                AppError::validation_refused(crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk, "delete preview confirmation is required before deleting files on disk")
             })?;
             crate::library::user_delete::ensure_aggregate_delete_confirmation(
                 &preview.preview,
@@ -2680,7 +2680,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -2773,7 +2773,7 @@ impl AppUseCase {
         let mut library_ids = std::collections::BTreeSet::new();
         if delete_from_disk {
             let confirmation = delete_confirmation.ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk")
+                AppError::validation_refused(crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk, "delete preview confirmation is required before deleting files on disk")
             })?;
             let preview = self.preview_delete_media_files(actor, file_ids).await?;
             crate::library::user_delete::ensure_aggregate_delete_confirmation(
@@ -2904,7 +2904,7 @@ impl AppUseCase {
                 .await
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::catalog::MEDIA_FILE_DELETION_ALREADY_RUNNING,
+                        crate::CatalogReason::MediaFileDeletionAlreadyRunning,
                         format!(
                             "a media file deletion is already running for {}",
                             item.file_id
@@ -3654,7 +3654,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;

@@ -1560,8 +1560,10 @@ impl AppUseCase {
         {
             Ok(_) => Ok(()),
             Err(error)
-                if error.validation_reason()
-                    == Some(crate::error_reasons::catalog::MEDIA_FILE_DELETION_ALREADY_RUNNING) =>
+                if error
+                    .validation_reason()
+                    .and_then(crate::CatalogReason::parse)
+                    == Some(crate::CatalogReason::MediaFileDeletionAlreadyRunning) =>
             {
                 Ok(())
             }

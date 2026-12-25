@@ -351,7 +351,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -367,7 +367,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -398,7 +398,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })
@@ -484,7 +484,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -506,7 +506,7 @@ impl AppUseCase {
             .map(|language| {
                 crate::normalize_metadata_language_code(&language).ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::catalog::METADATA_LANGUAGE_INVALID,
+                        crate::CatalogReason::MetadataLanguageInvalid,
                         format!(
                             "metadata language must be one of {}",
                             crate::metadata_language_choices()
@@ -621,7 +621,7 @@ impl AppUseCase {
     ) -> AppResult<TitleRatingSummary> {
         self.get_title(actor, title_id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {title_id}"),
             )
         })?;
@@ -646,7 +646,7 @@ impl AppUseCase {
     ) -> AppResult<Vec<TitleCredit>> {
         self.get_title(actor, title_id).await?.ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {title_id}"),
             )
         })?;
@@ -819,7 +819,7 @@ impl AppUseCase {
     ) -> AppResult<Title> {
         if name.is_none() && facet.is_none() && settings.is_none() && root_folder_id.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::TITLE_FIELD_REQUIRED,
+                crate::CatalogReason::TitleFieldRequired,
                 "at least one title field must be provided",
             ));
         }
@@ -841,7 +841,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {id}"),
                 )
             })?;
@@ -867,7 +867,7 @@ impl AppUseCase {
             && facet != &title.facet
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::CHANGING_TITLE_FACET_UNSUPPORTED,
+                crate::CatalogReason::ChangingTitleFacetUnsupported,
                 "changing a title facet is not supported because titles cannot move between libraries",
             ));
         }
@@ -1009,7 +1009,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1021,7 +1021,7 @@ impl AppUseCase {
         .await?;
         if !crate::facet_definition(&title.facet).has_release_windows {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES,
+                crate::CatalogReason::MinimumAvailabilityOnlyValidMovieTitles,
                 "minimum availability is only valid for movie titles",
             ));
         }
@@ -1030,7 +1030,7 @@ impl AppUseCase {
             .is_some_and(|value| !matches!(value, "announced" | "in_cinemas" | "released"))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::MINIMUM_AVAILABILITY_INVALID,
+                crate::CatalogReason::MinimumAvailabilityInvalid,
                 "minimum availability must be announced, in_cinemas, or released",
             ));
         }
@@ -1071,7 +1071,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1100,7 +1100,7 @@ impl AppUseCase {
         // episodes takes its role for the episode the operator chose.
         if !media_files.iter().any(|file| file.id == file_id) {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                crate::CatalogReason::MediaFileNotFound,
                 format!("media file {file_id}"),
             ));
         }
@@ -1113,7 +1113,7 @@ impl AppUseCase {
             })
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_LINKED_TO_EPISODE,
+                    crate::CatalogReason::MediaFileNotLinkedToEpisode,
                     "This file does not hold that episode.",
                 )
             })?;
@@ -1143,7 +1143,7 @@ impl AppUseCase {
 
             let series_movie_link_id =
                 selected_file.series_movie_link_ids.first().ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES, "primary movie file can only be set for movie titles, series movie files, or episode files"
+                    AppError::validation_refused(crate::CatalogReason::PrimaryMovieFileOnlySetMovieTitlesSeriesMovieFilesEpisodeFiles, "primary movie file can only be set for movie titles, series movie files, or episode files"
                             .to_string())
                 })?;
             let additional_file_ids = media_files
@@ -1173,13 +1173,13 @@ impl AppUseCase {
             )
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::catalog::MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH,
+                    crate::CatalogReason::MovieTitleDoesNotCanonicalFolderPath,
                     "movie title does not have a canonical folder path".to_string(),
                 )
             })?;
         if !movie_scope.file_is_inside_canonical_folder(&selected_file.file_path) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER,
+                crate::CatalogReason::SelectedFileOutsideTitleSCanonicalMovieFolder,
                 "selected file is outside the title's canonical movie folder".to_string(),
             ));
         }
@@ -1217,7 +1217,7 @@ impl AppUseCase {
             .map(|value| {
                 value.parse::<i64>().map_err(|_| {
                     AppError::validation_refused(
-                        crate::error_reasons::catalog::TVDB_ID_INVALID,
+                        crate::CatalogReason::TvdbIdInvalid,
                         "tvdb id must be numeric",
                     )
                 })
@@ -1232,7 +1232,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1253,7 +1253,7 @@ impl AppUseCase {
             crate::MetadataEntity::Movie => {
                 if target_smg_id.is_some_and(|id| id <= 0) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::catalog::SMG_ID_OUT_OF_RANGE,
+                        crate::CatalogReason::SmgIdOutOfRange,
                         "smg id must be positive",
                     ));
                 }
@@ -1265,7 +1265,7 @@ impl AppUseCase {
                 };
                 if requested_ref.smg_id.is_none() && requested_ref.tvdb_id.is_none() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::catalog::TITLE_IDENTITY_REQUIRED,
+                        crate::CatalogReason::TitleIdentityRequired,
                         "a title identity is required",
                     ));
                 }
@@ -1297,7 +1297,7 @@ impl AppUseCase {
                         .get(&0)
                         .cloned()
                         .ok_or_else(|| {
-                            AppError::not_found_reason(crate::error_reasons::catalog::MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND, "movie metadata response missing title")
+                            AppError::not_found_reason(crate::CatalogReason::MovieMetadataResponseMissingTitleNotFound, "movie metadata response missing title")
                         })?;
                     let resolved_ref = MovieTitleRef {
                         smg_id: movie.smg_id.or(requested_ref.smg_id),
@@ -1354,13 +1354,13 @@ impl AppUseCase {
                 ),
                 (None, Some(_)) => {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::catalog::SMG_ID_OUT_OF_RANGE,
+                        crate::CatalogReason::SmgIdOutOfRange,
                         "smg id must be positive",
                     ));
                 }
                 (None, None) => {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::catalog::TITLE_IDENTITY_REQUIRED,
+                        crate::CatalogReason::TitleIdentityRequired,
                         "a title identity is required",
                     ));
                 }
@@ -1382,7 +1382,7 @@ impl AppUseCase {
                 .filter(|title| title.id != existing_title.id);
             if let Some(duplicate) = duplicate {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::catalog::ID_ALREADY_ASSIGNED_TITLE,
+                    crate::CatalogReason::IdAlreadyAssignedTitle,
                     format!(
                         "{} id {} is already assigned to title {}",
                         identity_id.source, identity_id.value, duplicate.name
@@ -1396,7 +1396,7 @@ impl AppUseCase {
             .get(&existing_title.facet)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::catalog::TITLE_FACET_UNSUPPORTED,
+                    crate::CatalogReason::TitleFacetUnsupported,
                     "unsupported title facet",
                 )
             })?;

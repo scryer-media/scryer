@@ -1073,8 +1073,10 @@ async fn set_primary_movie_file_applies_to_the_named_episode_of_a_multi_episode_
         .await
         .expect_err("the file does not hold that episode");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::catalog::MEDIA_FILE_NOT_LINKED_TO_EPISODE),
+        error
+            .validation_reason()
+            .and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::MediaFileNotLinkedToEpisode),
         "{error:?}"
     );
 }
@@ -4581,8 +4583,8 @@ async fn set_episodes_monitored_refuses_unknown_ids_and_changes_nothing() {
         panic!("expected a coded refusal, got {error}");
     };
     assert_eq!(
-        *reason,
-        crate::error_reasons::catalog::EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES
+        crate::CatalogReason::parse(reason),
+        Some(crate::CatalogReason::EpisodeMonitorBatchUnknownEpisodes)
     );
     assert_eq!(
         facts,
@@ -4613,8 +4615,8 @@ async fn set_episodes_monitored_refuses_a_list_over_the_maximum_before_reading()
         panic!("expected a coded refusal, got {error}");
     };
     assert_eq!(
-        *reason,
-        crate::error_reasons::catalog::EPISODE_MONITOR_BATCH_TOO_LARGE
+        crate::CatalogReason::parse(reason),
+        Some(crate::CatalogReason::EpisodeMonitorBatchTooLarge)
     );
     assert_eq!(
         facts,

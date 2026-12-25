@@ -258,10 +258,10 @@ async fn a_changed_choice_or_set_of_paths_refuses_the_whole_delete() {
         .await
         .expect_err("a delete from disk needs its confirmation");
     assert_eq!(
-        error.validation_reason(),
-        Some(
-            crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK
-        )
+        error
+            .validation_reason()
+            .and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk)
     );
 
     assert!(fixture.deletion_runs().await.is_empty());

@@ -16553,7 +16553,7 @@ pub trait IndexerClient: Send + Sync {
     ) -> AppResult<IndexerSearchResponse> {
         if request.page.is_some() || request.nab.is_some() || request.recent_paging {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::RAW_SEARCH_PAGING_UNSUPPORTED,
+                crate::CatalogReason::RawSearchPagingUnsupported,
                 "This indexer adapter does not support raw page reads",
             ));
         }

@@ -1704,7 +1704,10 @@ async fn validate_reports_undefined_tags_the_save_would_refuse() {
         .result
         .diagnostics
         .iter()
-        .filter(|diagnostic| diagnostic.code == crate::error_reasons::catalog::NOT_DEFINED_TAG)
+        .filter(|diagnostic| {
+            crate::CatalogReason::parse(diagnostic.code)
+                == Some(crate::CatalogReason::NotDefinedTag)
+        })
         .collect();
     assert_eq!(
         tag_diagnostics.len(),

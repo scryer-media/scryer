@@ -3594,8 +3594,10 @@ async fn library_default_tags_are_given_to_new_titles_and_follow_the_registry() 
             .await
             .expect_err("an undefined tag is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::catalog::NOT_DEFINED_TAG)
+            error
+                .validation_reason()
+                .and_then(crate::CatalogReason::parse),
+            Some(crate::CatalogReason::NotDefinedTag)
         );
     }
 
