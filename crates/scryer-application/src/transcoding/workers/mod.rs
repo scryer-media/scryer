@@ -30,8 +30,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Duration, Utc};
 use tokio::sync::Mutex;
 use tracing::{info, warn};
@@ -707,7 +706,7 @@ pub(crate) fn new_enrolment_token() -> AppResult<String> {
         .map_err(|_| AppError::Repository("could not generate an enrolment token".to_string()))?;
     Ok(format!(
         "{ENROLMENT_TOKEN_PREFIX}{}",
-        URL_SAFE_NO_PAD.encode(bytes)
+        URL_SAFE_NO_PAD.encode_to_string(bytes)
     ))
 }
 
@@ -1173,10 +1172,10 @@ impl AppUseCase {
             .services
             .config
             .transcode_workers
-            .link_identity_seed(URL_SAFE_NO_PAD.encode(candidate))
+            .link_identity_seed(URL_SAFE_NO_PAD.encode_to_string(candidate))
             .await?;
         URL_SAFE_NO_PAD
-            .decode(stored.as_bytes())
+            .decode_to_vec(stored.as_bytes())
             .ok()
             .and_then(|seed| <[u8; LINK_SEED_BYTES]>::try_from(seed).ok())
             .ok_or_else(|| {
@@ -1212,7 +1211,7 @@ impl AppUseCase {
             .enrol(
                 &enrolment_token_hash(token),
                 key_fingerprint,
-                &URL_SAFE_NO_PAD.encode(public_key),
+                &URL_SAFE_NO_PAD.encode_to_string(public_key),
                 Utc::now(),
             )
             .await?;

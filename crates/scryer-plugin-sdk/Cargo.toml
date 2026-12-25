@@ -11,7 +11,7 @@ readme = "README.md"
 default = []
 
 [dependencies]
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 schemars = "1"
 semver = { workspace = true }
 serde = { workspace = true }

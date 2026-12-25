@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
+use base64_simd::STANDARD;
 // Backup rows are per-table column maps whose columns are known only at run
 // time, so a row is an open JSON object; sqlx reads JSON columns into the same
 // value. Bytes are read and written through the codec.
@@ -745,7 +745,7 @@ fn encode_blob_value(bytes: &[u8]) -> JsonValue {
     );
     object.insert(
         "base64".to_string(),
-        JsonValue::String(STANDARD.encode(bytes)),
+        JsonValue::String(STANDARD.encode_to_string(bytes)),
     );
     JsonValue::Object(object)
 }
@@ -938,10 +938,10 @@ fn blob_bytes(value: JsonValue) -> AppResult<Option<Vec<u8>>> {
                         "backup blob payload is missing base64 bytes",
                     )
                 })?;
-            STANDARD.decode(encoded).map(Some).map_err(|error| {
+            STANDARD.decode_to_vec(encoded).map(Some).map_err(|_| {
                 AppError::validation_refused(
                     crate::error_reasons::DATASTORE_BACKUP_BLOB_BASE64_INVALID,
-                    format!("backup blob payload is invalid base64: {error}"),
+                    "backup blob payload is invalid base64".to_string(),
                 )
             })
         }

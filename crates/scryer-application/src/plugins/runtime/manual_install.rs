@@ -244,12 +244,13 @@ impl AppUseCase {
             return Err(AppError::validation_refused(crate::error_reasons::plugins::MANUAL_PLUGIN_UPLOAD_FILE_NAME_REQUIRED, "manual plugin upload file name is required".to_string()));
         }
         let uploaded_is_zstd = uploaded_plugin_file_is_zstd(file_name)?;
-        let uploaded_bytes = base64::engine::general_purpose::STANDARD
-            .decode(wasm_base64.trim())
-            .map_err(|error| {
-                AppError::validation_refused(crate::error_reasons::plugins::MANUAL_PLUGIN_UPLOAD_PAYLOAD_INVALID, format!(
-                    "manual plugin upload payload is not valid base64: {error}"
-                ))
+        let uploaded_bytes = base64_simd::STANDARD
+            .decode_to_vec(wasm_base64.trim())
+            .map_err(|_| {
+                AppError::validation_refused(
+                    crate::error_reasons::plugins::MANUAL_PLUGIN_UPLOAD_PAYLOAD_INVALID,
+                    "manual plugin upload payload is not valid base64",
+                )
             })?;
         let wasm_bytes = decode_uploaded_plugin_wasm(uploaded_bytes, uploaded_is_zstd).await?;
         let descriptor_loader = self.services.customization.plugin_descriptor_loader.clone();

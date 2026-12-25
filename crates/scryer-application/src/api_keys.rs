@@ -1,7 +1,6 @@
 use aws_lc_rs::hmac;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
 use scryer_domain::{ActorCapability, Id, User};
 use std::collections::HashSet;
@@ -409,8 +408,8 @@ pub(crate) fn parse_key_material(raw_key: &str, prefix: &str) -> Option<(String,
     if lookup_id.is_empty() || secret.is_empty() || secret.contains('.') {
         return None;
     }
-    let lookup_bytes = URL_SAFE_NO_PAD.decode(lookup_id).ok()?;
-    let secret_bytes = URL_SAFE_NO_PAD.decode(secret).ok()?;
+    let lookup_bytes = URL_SAFE_NO_PAD.decode_to_vec(lookup_id).ok()?;
+    let secret_bytes = URL_SAFE_NO_PAD.decode_to_vec(secret).ok()?;
     (lookup_bytes.len() == API_KEY_LOOKUP_BYTES && secret_bytes.len() == API_KEY_SECRET_BYTES)
         .then(|| (lookup_id.to_string(), secret.to_string()))
 }
@@ -419,8 +418,9 @@ pub(crate) fn parse_key_material(raw_key: &str, prefix: &str) -> Option<(String,
 #[allow(clippy::disallowed_methods)]
 pub(crate) fn hash_key_material(salt: &str, domain: &str, lookup_id: &str, secret: &str) -> String {
     let key = hmac::Key::new(hmac::HMAC_SHA256, salt.as_bytes());
-    URL_SAFE_NO_PAD
-        .encode(hmac::sign(&key, format!("{domain}:{lookup_id}:{secret}").as_bytes()).as_ref())
+    URL_SAFE_NO_PAD.encode_to_string(
+        hmac::sign(&key, format!("{domain}:{lookup_id}:{secret}").as_bytes()).as_ref(),
+    )
 }
 
 // HMAC-SHA256 API-key material is a documented signing contract; see helpers.rs.
@@ -432,7 +432,7 @@ pub(crate) fn verify_key_material(
     secret: &str,
     stored: &str,
 ) -> bool {
-    let Ok(tag) = URL_SAFE_NO_PAD.decode(stored) else {
+    let Ok(tag) = URL_SAFE_NO_PAD.decode_to_vec(stored) else {
         return false;
     };
     hmac::verify(
@@ -454,8 +454,8 @@ pub(crate) fn generate_api_key_material() -> AppResult<(String, String)> {
         .fill(&mut secret)
         .map_err(|_| AppError::Repository("failed to generate API key secret".into()))?;
     Ok((
-        URL_SAFE_NO_PAD.encode(lookup),
-        URL_SAFE_NO_PAD.encode(secret),
+        URL_SAFE_NO_PAD.encode_to_string(lookup),
+        URL_SAFE_NO_PAD.encode_to_string(secret),
     ))
 }
 
@@ -486,8 +486,7 @@ fn validate_api_key_label(label: String) -> AppResult<String> {
 mod tests {
     use std::collections::HashSet;
 
-    use base64::Engine as _;
-    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64_simd::URL_SAFE_NO_PAD;
 
     use super::{
         API_KEY_LOOKUP_BYTES, API_KEY_PREFIX, API_KEY_SECRET_BYTES, generate_api_key_material,
@@ -512,11 +511,36 @@ mod tests {
 
     #[test]
     fn parser_requires_exact_lookup_and_secret_lengths() {
-        let lookup = URL_SAFE_NO_PAD.encode([0_u8; API_KEY_LOOKUP_BYTES]);
-        let secret = URL_SAFE_NO_PAD.encode([0_u8; API_KEY_SECRET_BYTES]);
+        let lookup = URL_SAFE_NO_PAD.encode_to_string([0_u8; API_KEY_LOOKUP_BYTES]);
+        let secret = URL_SAFE_NO_PAD.encode_to_string([0_u8; API_KEY_SECRET_BYTES]);
         assert!(parse_api_key(&format!("{API_KEY_PREFIX}_{lookup}.{secret}")).is_some());
         assert!(parse_api_key(&format!("{API_KEY_PREFIX}_{lookup}.short")).is_none());
         assert!(parse_api_key("ska_invalid").is_none());
+    }
+
+    #[test]
+    fn parser_accepts_only_unpadded_url_safe_base64() {
+        let lookup = URL_SAFE_NO_PAD.encode_to_string([0xfb_u8; API_KEY_LOOKUP_BYTES]);
+        let secret = URL_SAFE_NO_PAD.encode_to_string([0xfb_u8; API_KEY_SECRET_BYTES]);
+        assert!(lookup.contains('-') && secret.contains('-'));
+        let parse = |lookup: &str| parse_api_key(&format!("{API_KEY_PREFIX}_{lookup}.{secret}"));
+        assert!(parse(&lookup).is_some());
+
+        // The last character holds two bits of the key and four that must be
+        // zero, so another character there names the same key and is refused.
+        let mut trailing_bits = lookup.clone();
+        assert_eq!(trailing_bits.pop(), Some('w'));
+        trailing_bits.push('x');
+        for refused in [
+            format!("{lookup}=="),
+            lookup.replace('-', "+"),
+            lookup.replacen('-', "!", 1),
+            format!("{lookup} "),
+            trailing_bits,
+            String::new(),
+        ] {
+            assert!(parse(&refused).is_none(), "{refused:?}");
+        }
     }
 
     #[test]

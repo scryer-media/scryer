@@ -89,12 +89,7 @@ impl ServerPolicy for LinkPolicy {
         let public = worker
             .public_key
             .as_deref()
-            .and_then(|key| {
-                use base64::Engine as _;
-                base64::engine::general_purpose::URL_SAFE_NO_PAD
-                    .decode(key)
-                    .ok()
-            })
+            .and_then(|key| base64_simd::URL_SAFE_NO_PAD.decode_to_vec(key).ok())
             // The stored key is the one whose fingerprint was looked up.
             .filter(|public| worker_id(public) == fingerprint);
         let Some(public) = public else {

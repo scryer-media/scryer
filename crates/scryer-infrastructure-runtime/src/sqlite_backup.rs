@@ -4,7 +4,7 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
+use base64_simd::STANDARD;
 use scryer_application::subtitles::missing::rebuild_scope;
 use scryer_application::{
     AppError, AppResult, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64, BLOB_MARKER_TYPE,
@@ -902,7 +902,7 @@ fn encode_blob_value(bytes: &[u8]) -> JsonValue {
     );
     object.insert(
         BLOB_MARKER_BASE64.to_string(),
-        JsonValue::String(STANDARD.encode(bytes)),
+        JsonValue::String(STANDARD.encode_to_string(bytes)),
     );
     JsonValue::Object(object)
 }
@@ -1127,10 +1127,10 @@ fn bind_json_value<'q>(
                         "backup blob payload is missing base64 bytes",
                     )
                 })?;
-            let bytes = STANDARD.decode(encoded).map_err(|error| {
+            let bytes = STANDARD.decode_to_vec(encoded).map_err(|_| {
                 AppError::validation_refused(
                     crate::error_reasons::DATASTORE_BACKUP_BLOB_BASE64_INVALID,
-                    format!("backup blob payload is invalid base64: {error}"),
+                    "backup blob payload is invalid base64".to_string(),
                 )
             })?;
             query.bind(bytes)

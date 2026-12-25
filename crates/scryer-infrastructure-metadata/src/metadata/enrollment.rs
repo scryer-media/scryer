@@ -9,8 +9,7 @@ use aws_lc_rs::{
     rand::SecureRandom,
     signature::{KeyPair as _, ML_DSA_65_SIGNING, PqdsaKeyPair},
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use scryer_application::lists::{
     GATEWAY_LIST_CLIENT_ID_PROVIDERS, gateway_list_client_id_setting_key,
 };
@@ -59,7 +58,7 @@ pub fn generate_pq_auth_nonce() -> Result<String, String> {
     let mut nonce = [0u8; PQ_AUTH_NONCE_BYTES];
     rng.fill(&mut nonce)
         .map_err(|_| "failed to generate SMG PQ auth nonce".to_string())?;
-    Ok(URL_SAFE_NO_PAD.encode(nonce))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(nonce))
 }
 
 /// Returned when SMG reports a version compatibility issue.
@@ -357,8 +356,8 @@ async fn enroll_pq_with_smg(
             .map_err(|e| {
                 EnrollmentError::Other(format!("failed to parse SMG PQ challenge response: {e}"))
             })?;
-    let nonce = base64::engine::general_purpose::STANDARD
-        .decode(challenge.nonce.as_bytes())
+    let nonce = base64_simd::STANDARD
+        .decode_to_vec(challenge.nonce.as_bytes())
         .map_err(|e| EnrollmentError::Other(format!("invalid PQ challenge nonce: {e}")))?;
     let pq_key = generate_pq_keypair().await?;
     let proof_message = pq_registration_proof_message(
@@ -495,8 +494,8 @@ pub async fn rotate_pq_enrollment(
                     "failed to parse SMG PQ rotation challenge response: {e}"
                 ))
             })?;
-    let nonce = base64::engine::general_purpose::STANDARD
-        .decode(challenge.nonce.as_bytes())
+    let nonce = base64_simd::STANDARD
+        .decode_to_vec(challenge.nonce.as_bytes())
         .map_err(|e| EnrollmentError::Other(format!("invalid PQ rotation challenge nonce: {e}")))?;
     let next_key = generate_pq_keypair().await?;
     let proof_message = pq_registration_proof_message(
@@ -689,8 +688,8 @@ fn generate_pq_keypair_sync() -> Result<PqKeypair, EnrollmentError> {
     let public_key_bytes = keypair.public_key().as_ref();
 
     Ok(PqKeypair {
-        seed_b64: base64::engine::general_purpose::STANDARD.encode(seed_bytes),
-        public_key_b64: base64::engine::general_purpose::STANDARD.encode(public_key_bytes),
+        seed_b64: base64_simd::STANDARD.encode_to_string(seed_bytes),
+        public_key_b64: base64_simd::STANDARD.encode_to_string(public_key_bytes),
         key_id: sha256_hex_bytes(public_key_bytes),
     })
 }
@@ -948,7 +947,7 @@ fn pq_registration_proof_message(
 fn sign_bootstrap_mac(registration_secret: &str, message: &[u8]) -> String {
     let secret_hash = sha256_bytes(registration_secret.trim().as_bytes());
     let key = hmac::Key::new(hmac::HMAC_SHA256, &secret_hash);
-    base64::engine::general_purpose::STANDARD.encode(hmac::sign(&key, message).as_ref())
+    base64_simd::STANDARD.encode_to_string(hmac::sign(&key, message).as_ref())
 }
 
 #[expect(
@@ -1012,8 +1011,8 @@ async fn sign_pq_seed(seed_b64: &str, message: &[u8]) -> Result<String, String> 
 }
 
 fn sign_pq_seed_sync(seed_b64: &str, message: &[u8]) -> Result<String, String> {
-    let seed_bytes = base64::engine::general_purpose::STANDARD
-        .decode(seed_b64.as_bytes())
+    let seed_bytes = base64_simd::STANDARD
+        .decode_to_vec(seed_b64.as_bytes())
         .map_err(|e| format!("failed to decode ML-DSA seed: {e}"))?;
     if seed_bytes.len() != 32 {
         return Err(format!(
@@ -1028,7 +1027,7 @@ fn sign_pq_seed_sync(seed_b64: &str, message: &[u8]) -> Result<String, String> {
         .sign(message, &mut signature)
         .map_err(|_| "failed to sign with ML-DSA keypair".to_string())?;
     signature.truncate(signature_len);
-    Ok(base64::engine::general_purpose::STANDARD.encode(signature))
+    Ok(base64_simd::STANDARD.encode_to_string(signature))
 }
 
 fn canonical_pq_request_message_v2(
@@ -1188,7 +1187,6 @@ mod tests {
         is_transient_enrollment_status, pq_registration_proof_message,
         send_enrollment_request_with_retry, sign_bootstrap_mac, sign_pq_request,
     };
-    use base64::Engine as _;
     use scryer_outbound_http::parse_retry_after;
     use std::sync::{
         Arc,
@@ -1324,7 +1322,7 @@ mod tests {
     fn challenge_answer() -> ResponseTemplate {
         ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "challenge_id": "synthetic-challenge",
-            "nonce": base64::engine::general_purpose::STANDARD.encode([7_u8; 16]),
+            "nonce": base64_simd::STANDARD.encode_to_string([7_u8; 16]),
         }))
     }
 
@@ -1750,11 +1748,11 @@ mod tests {
             .await
             .expect("signed v2 pq request");
 
-            let public_key = base64::engine::general_purpose::STANDARD
-                .decode(&keypair.public_key_b64)
+            let public_key = base64_simd::STANDARD
+                .decode_to_vec(&keypair.public_key_b64)
                 .expect("decode public key");
-            let signature = base64::engine::general_purpose::STANDARD
-                .decode(&v2_signature)
+            let signature = base64_simd::STANDARD
+                .decode_to_vec(&v2_signature)
                 .expect("decode signature");
             let message = canonical_pq_request_message_v2(
                 "get",

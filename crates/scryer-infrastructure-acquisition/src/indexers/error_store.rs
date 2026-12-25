@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+use base64_simd::STANDARD as BASE64;
 use chrono::{DateTime, Utc};
 use scryer_application::{
     AppError, AppResult, CapturedIndexerHttpHeader, CapturedIndexerHttpResponse,
@@ -253,10 +253,10 @@ async fn encode_response(response: Option<CapturedIndexerHttpResponse>) -> AppRe
                 .into_iter()
                 .map(|header| StoredResponseHeader {
                     name: Cow::Owned(header.name),
-                    value_base64: Cow::Owned(BASE64.encode(header.value)),
+                    value_base64: Cow::Owned(BASE64.encode_to_string(header.value)),
                 })
                 .collect(),
-            body_base64: Cow::Owned(BASE64.encode(body)),
+            body_base64: Cow::Owned(BASE64.encode_to_string(body)),
         };
         let json = scryer_codec::json::to_vec(&envelope).map_err(|error| {
             AppError::Repository(format!("encode indexer error response: {error}"))
@@ -321,7 +321,7 @@ fn decode_response(payload: &[u8]) -> AppResult<Option<CapturedIndexerHttpRespon
         .into_iter()
         .map(|header| {
             BASE64
-                .decode(header.value_base64.as_bytes())
+                .decode_to_vec(header.value_base64.as_bytes())
                 .map(|value| CapturedIndexerHttpHeader {
                     name: header.name.into_owned(),
                     value,
@@ -332,7 +332,7 @@ fn decode_response(payload: &[u8]) -> AppResult<Option<CapturedIndexerHttpRespon
         })
         .collect::<AppResult<Vec<_>>>()?;
     let body = BASE64
-        .decode(envelope.body_base64.as_bytes())
+        .decode_to_vec(envelope.body_base64.as_bytes())
         .map_err(|error| AppError::Repository(format!("decode indexer response body: {error}")))?;
     Ok(envelope.status.map(|status| CapturedIndexerHttpResponse {
         status,
@@ -348,7 +348,7 @@ struct IndexerErrorCursor {
 }
 
 fn encode_cursor(summary: &IndexerErrorSummary) -> String {
-    BASE64.encode(format!(
+    BASE64.encode_to_string(format!(
         "{}\n{}",
         summary.occurred_at.to_rfc3339(),
         summary.id
@@ -356,7 +356,7 @@ fn encode_cursor(summary: &IndexerErrorSummary) -> String {
 }
 
 fn decode_cursor(cursor: &str) -> AppResult<IndexerErrorCursor> {
-    let decoded = BASE64.decode(cursor).map_err(|_| {
+    let decoded = BASE64.decode_to_vec(cursor).map_err(|_| {
         AppError::validation_refused(
             crate::error_reasons::ACQUISITION_INDEXER_ERROR_CURSOR_INVALID,
             "invalid indexer error cursor".to_string(),

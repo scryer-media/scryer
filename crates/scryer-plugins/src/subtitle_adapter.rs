@@ -204,9 +204,9 @@ fn reply_content(
     payload: &str,
 ) -> AppResult<Vec<u8>> {
     match held_content {
-        None => BASE64.decode(content_base64).map_err(|error| {
+        None => BASE64.decode(content_base64).map_err(|_| {
             AppError::Repository(format!(
-                "subtitle plugin returned invalid base64 {payload} payload: {error}"
+                "subtitle plugin returned invalid base64 {payload} payload"
             ))
         }),
         Some(_) if !content_base64.is_empty() => Err(AppError::Repository(format!(

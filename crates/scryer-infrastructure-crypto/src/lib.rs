@@ -1,6 +1,6 @@
 use aws_lc_rs::aead::{self, AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64_simd::STANDARD;
 
 pub mod artifact_reference;
 pub mod config;
@@ -27,8 +27,8 @@ impl EncryptionKey {
 
     pub fn from_base64(encoded: &str) -> Result<Self, String> {
         let decoded = STANDARD
-            .decode(encoded.trim())
-            .map_err(|e| format!("invalid base64: {e}"))?;
+            .decode_to_vec(encoded.trim())
+            .map_err(|_| "invalid base64".to_string())?;
         if decoded.len() != 32 {
             return Err(format!(
                 "encryption key must be exactly 32 bytes, got {}",
@@ -49,7 +49,7 @@ impl EncryptionKey {
     }
 
     pub fn to_base64(&self) -> String {
-        STANDARD.encode(self.key_bytes)
+        STANDARD.encode_to_string(self.key_bytes)
     }
 
     fn make_key(&self) -> LessSafeKey {
@@ -73,7 +73,10 @@ pub fn encrypt_value(key: &EncryptionKey, plaintext: &str) -> Result<String, Str
     let mut combined = Vec::with_capacity(NONCE_LEN + in_out.len());
     combined.extend_from_slice(&nonce_bytes);
     combined.extend_from_slice(&in_out);
-    Ok(format!("{ENCRYPTED_PREFIX}{}", STANDARD.encode(&combined)))
+    Ok(format!(
+        "{ENCRYPTED_PREFIX}{}",
+        STANDARD.encode_to_string(&combined)
+    ))
 }
 
 pub fn decrypt_value(key: &EncryptionKey, stored: &str) -> Result<String, String> {
@@ -81,8 +84,8 @@ pub fn decrypt_value(key: &EncryptionKey, stored: &str) -> Result<String, String
         return Ok(stored.to_string());
     };
     let combined = STANDARD
-        .decode(encoded.trim())
-        .map_err(|e| format!("invalid base64 in encrypted value: {e}"))?;
+        .decode_to_vec(encoded.trim())
+        .map_err(|_| "invalid base64 in encrypted value".to_string())?;
     if combined.len() < NONCE_LEN + aead::AES_256_GCM.tag_len() {
         return Err("encrypted value too short".to_string());
     }
@@ -100,4 +103,57 @@ pub fn decrypt_value(key: &EncryptionKey, stored: &str) -> Result<String, String
 
 pub fn is_encrypted(value: &str) -> bool {
     value.starts_with(ENCRYPTED_PREFIX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_master_key_is_padded_standard_base64_with_space_around_it_ignored() {
+        let text = EncryptionKey::from_bytes([0xfb; 32]).to_base64();
+        assert!(text.contains('+') && text.ends_with('='));
+        for accepted in [text.clone(), format!(" {text}\r\n")] {
+            let key = EncryptionKey::from_base64(&accepted).expect("valid key");
+            assert_eq!(key.key_bytes, [0xfb; 32]);
+        }
+
+        let unpadded = text.trim_end_matches('=').to_string();
+        let url_safe = text.replace('+', "-");
+        let inner_space = format!("{} {}", &text[..8], &text[8..]);
+        let invalid_byte = text.replacen('+', "!", 1);
+        for refused in [unpadded, url_safe, inner_space, invalid_byte] {
+            assert_eq!(
+                EncryptionKey::from_base64(&refused).unwrap_err(),
+                "invalid base64",
+                "{refused:?}"
+            );
+        }
+        // Empty text is valid base64 for no bytes, which is not a key.
+        assert_eq!(
+            EncryptionKey::from_base64("").unwrap_err(),
+            "encryption key must be exactly 32 bytes, got 0"
+        );
+    }
+
+    #[test]
+    fn an_encrypted_value_opens_only_from_padded_standard_base64() {
+        let key = EncryptionKey::from_bytes([7; 32]);
+        // One byte of text makes 29 stored bytes, so the encoding is padded.
+        let stored = encrypt_value(&key, "x").expect("encrypt");
+        assert!(stored.ends_with('='));
+        assert_eq!(decrypt_value(&key, &stored).as_deref(), Ok("x"));
+        assert_eq!(
+            decrypt_value(&key, &format!("{stored}\n")).as_deref(),
+            Ok("x")
+        );
+        assert_eq!(
+            decrypt_value(&key, stored.trim_end_matches('=')).unwrap_err(),
+            "invalid base64 in encrypted value"
+        );
+        assert_eq!(
+            decrypt_value(&key, ENCRYPTED_PREFIX).unwrap_err(),
+            "encrypted value too short"
+        );
+    }
 }

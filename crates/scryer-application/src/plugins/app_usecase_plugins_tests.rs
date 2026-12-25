@@ -4399,7 +4399,7 @@ async fn install_uploaded_plugin_accepts_raw_wasm_payload() {
         .install_uploaded_plugin(
             &config_admin(),
             "manual-local-plugin.wasm",
-            &base64::engine::general_purpose::STANDARD.encode(&wasm_bytes),
+            &base64_simd::STANDARD.encode_to_string(&wasm_bytes),
             true,
         )
         .await
@@ -4457,7 +4457,7 @@ async fn install_uploaded_plugin_loads_descriptor_on_blocking_pool() {
         .install_uploaded_plugin(
             &config_admin(),
             "manual-local-plugin.wasm",
-            &base64::engine::general_purpose::STANDARD.encode(&wasm_bytes),
+            &base64_simd::STANDARD.encode_to_string(&wasm_bytes),
             true,
         )
         .await
@@ -4497,7 +4497,7 @@ async fn install_uploaded_plugin_accepts_wasm_zstd_and_replaces_existing_install
         .install_uploaded_plugin(
             &config_admin(),
             "manual-local-plugin.wasm.zst",
-            &base64::engine::general_purpose::STANDARD.encode(compressed),
+            &base64_simd::STANDARD.encode_to_string(compressed),
             true,
         )
         .await
@@ -4540,7 +4540,7 @@ async fn install_uploaded_plugin_requires_risk_acknowledgement() {
         .install_uploaded_plugin(
             &config_admin(),
             "manual-local-plugin.wasm",
-            &base64::engine::general_purpose::STANDARD.encode(wasm_bytes),
+            &base64_simd::STANDARD.encode_to_string(wasm_bytes),
             false,
         )
         .await
@@ -4573,7 +4573,7 @@ async fn install_uploaded_plugin_rejects_host_process_capability() {
         .install_uploaded_plugin(
             &config_admin(),
             "host-proc-plugin.wasm",
-            &base64::engine::general_purpose::STANDARD.encode(&wasm_bytes),
+            &base64_simd::STANDARD.encode_to_string(&wasm_bytes),
             true,
         )
         .await

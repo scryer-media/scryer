@@ -1,5 +1,4 @@
 use super::*;
-use base64::Engine as _;
 use serde_json::json;
 use std::assert_matches;
 use std::sync::{
@@ -69,7 +68,7 @@ async fn signed_client(
         client: smg_reqwest_client(),
         auth: InstanceAuth::Pq {
             instance_id: Arc::new("fixture-instance".into()),
-            seed_b64: Arc::new(base64::engine::general_purpose::STANDARD.encode([7u8; 32])),
+            seed_b64: Arc::new(base64_simd::STANDARD.encode_to_string([7u8; 32])),
             key_id: Arc::new("fixture-key".into()),
             enrollment_generation: Some(1),
         },

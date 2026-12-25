@@ -990,8 +990,7 @@ pub(crate) mod tests {
     /// Base64 for a raw 32-byte key, exactly as `wg genkey` prints it — which
     /// is what the operator pastes and therefore what the column holds.
     pub(crate) fn encoded_key(key: &[u8; 32]) -> String {
-        use base64::Engine as _;
-        base64::prelude::BASE64_STANDARD.encode(key)
+        base64_simd::STANDARD.encode_to_string(key)
     }
 
     /// A WireGuard configuration pointing at `endpoint`, carrying the test

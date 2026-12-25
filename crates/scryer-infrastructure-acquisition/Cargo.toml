@@ -16,7 +16,7 @@ scryer-infrastructure-crypto = { path = "../scryer-infrastructure-crypto" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 async-compression = { version = "0.4", default-features = false, features = ["tokio", "zstd", "gzip", "zlib"] }
 async-trait = { workspace = true }
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 chrono = { workspace = true }
 aws-lc-rs = { workspace = true }
 futures-util = "0.3"

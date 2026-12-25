@@ -2081,7 +2081,6 @@ async fn byo_trakt_link_without_a_secret_proves_a_fresh_s256_verifier() {
     assert_eq!(verifiers.len(), 2);
     assert_ne!(verifiers[0], verifiers[1]);
     for ((provider, challenge, app), verifier) in starts.iter().zip(&verifiers) {
-        use base64::Engine as _;
         assert_eq!(provider, "trakt");
         let app = app.as_ref().unwrap();
         assert_eq!(app.client_id, "issuing-client");
@@ -2092,7 +2091,7 @@ async fn byo_trakt_link_without_a_secret_proves_a_fresh_s256_verifier() {
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte))
         );
-        let expected = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(
+        let expected = base64_simd::URL_SAFE_NO_PAD.encode_to_string(
             aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, verifier.as_bytes()).as_ref(),
         );
         assert_eq!(challenge, &expected);

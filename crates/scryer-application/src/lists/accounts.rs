@@ -3,7 +3,7 @@ use super::account_transport::*;
 use super::privacy::ensure_account_owner;
 use super::refusal::{self, refused};
 use crate::{AppError, AppResult, AppUseCase, plugin_codes};
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Duration, Utc};
 use scryer_domain::{
     Id, ListAccountCredential, ListPolicy, User, UserListAccount, UserListAccountStatus,
@@ -663,7 +663,7 @@ fn random_token() -> AppResult<String> {
             "could not start account link",
         )
     })?;
-    Ok(URL_SAFE_NO_PAD.encode(bytes))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(bytes))
 }
 fn origin(value: &str) -> AppResult<String> {
     if value.len() > 2048 {

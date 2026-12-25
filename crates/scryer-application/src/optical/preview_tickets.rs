@@ -9,8 +9,7 @@
 use std::collections::HashMap;
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Utc};
 
 use super::previews::OpticalPreviewFile;
@@ -126,7 +125,7 @@ fn random_ticket() -> AppResult<String> {
     SystemRandom::new()
         .fill(&mut bytes)
         .map_err(|_| AppError::Repository("failed to generate a random value".into()))?;
-    Ok(URL_SAFE_NO_PAD.encode(bytes))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(bytes))
 }
 
 impl AppUseCase {

@@ -4,7 +4,6 @@ use std::time::Duration;
 
 use async_compression::tokio::bufread::ZstdDecoder;
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose};
 use chrono::{DateTime, Utc};
 use futures_util::stream;
 use scryer_application::disk::{Disk, Open};
@@ -623,7 +622,7 @@ impl NzbgetDownloadClient {
                 loop {
                     if self.finished_source {
                         if !self.remainder.is_empty() {
-                            let encoded = general_purpose::STANDARD.encode(&self.remainder);
+                            let encoded = base64_simd::STANDARD.encode_to_string(&self.remainder);
                             self.remainder.clear();
                             return Ok(Some(encoded.into_bytes()));
                         }
@@ -647,7 +646,7 @@ impl NzbgetDownloadClient {
                         continue;
                     }
 
-                    let encoded = general_purpose::STANDARD.encode(&combined[..emit_len]);
+                    let encoded = base64_simd::STANDARD.encode_to_string(&combined[..emit_len]);
                     self.remainder = combined[emit_len..].to_vec();
                     return Ok(Some(encoded.into_bytes()));
                 }

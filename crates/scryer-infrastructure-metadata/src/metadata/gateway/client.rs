@@ -3058,7 +3058,6 @@ mod tests {
         parse_version_compatibility_success, pick_artwork_url, series_metadata_from_item,
         sha256_hex, validate_search_tvdb_batch_echo,
     };
-    use base64::Engine as _;
     use scryer_application::{
         AppError, DiscoveryContextChangeType, DiscoveryContextChangedSubjectInput,
         DiscoveryContextChangesInput, DiscoveryContextMediumMixInput, DiscoveryPublicFeedInput,
@@ -3585,7 +3584,7 @@ mod tests {
                 registration_secret: Some("fixture-secret".to_string()),
             },
         );
-        let seed_b64 = base64::engine::general_purpose::STANDARD.encode([7u8; 32]);
+        let seed_b64 = base64_simd::STANDARD.encode_to_string([7u8; 32]);
         *client.mtls_state.write().await = MtlsState::Enrolled {
             client: scryer_outbound_http::smg_reqwest_client(),
             auth: InstanceAuth::Pq {
@@ -3601,7 +3600,7 @@ mod tests {
     fn test_instance_auth() -> InstanceAuth {
         InstanceAuth::Pq {
             instance_id: Arc::new("fixture-instance".to_string()),
-            seed_b64: Arc::new(base64::engine::general_purpose::STANDARD.encode([7u8; 32])),
+            seed_b64: Arc::new(base64_simd::STANDARD.encode_to_string([7u8; 32])),
             key_id: Arc::new("fixture-key".to_string()),
             enrollment_generation: Some(1),
         }
