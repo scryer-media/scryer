@@ -1,6 +1,6 @@
 //! Optional direct provider registrations, held in encrypted system settings.
 use super::account_transport::ListProviderAppConfig;
-use super::refusal::{self, refused};
+use super::refusal::{ListReason, refused};
 use crate::{AppResult, AppUseCase};
 use scryer_domain::{AppPermission, User};
 const KEY: &str = "lists.provider_apps";
@@ -60,7 +60,7 @@ impl AppUseCase {
             .await?;
         if !PROVIDERS.contains(&provider) {
             return Err(refused(
-                refusal::PROVIDER_APP_UNSUPPORTED,
+                ListReason::ProviderAppUnsupported,
                 "this provider does not support an instance app",
             ));
         }
@@ -80,7 +80,7 @@ impl AppUseCase {
             };
             let redirect = url::Url::parse(&app.redirect_uri).map_err(|_| {
                 refused(
-                    refusal::PROVIDER_APP_REDIRECT_INVALID,
+                    ListReason::ProviderAppRedirectInvalid,
                     "a provider app needs a valid redirect URI",
                 )
             })?;
@@ -99,7 +99,7 @@ impl AppUseCase {
                 || !redirect.path().ends_with("/lists/oauth/callback")
             {
                 return Err(refused(
-                    refusal::PROVIDER_APP_INCOMPLETE,
+                    ListReason::ProviderAppIncomplete,
                     "a provider app needs a client ID, a secret where the provider requires one, and a valid account callback URI",
                 ));
             }

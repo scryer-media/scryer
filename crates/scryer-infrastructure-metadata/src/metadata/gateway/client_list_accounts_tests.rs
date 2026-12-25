@@ -1329,7 +1329,10 @@ fn auth_failure_message_format_and_code_set_are_pinned() {
         let expected = format!("list account authentication failed: {code}");
         let error = auth_failure(code);
         assert_eq!(auth_failure_code(&error), Some(*code));
-        assert_eq!(error.validation_reason(), auth_failure_reason(code));
+        assert_eq!(
+            error.validation_reason(),
+            auth_failure_reason(code).map(|reason| reason.code())
+        );
         match error {
             AppError::ValidationRefused {
                 message, reason, ..

@@ -1200,9 +1200,9 @@ pub enum AppError {
     /// language instead of reading prose.
     ///
     /// One variant serves every feature. A feature adopts it by naming its
-    /// reasons in SCREAMING_SNAKE (lists keep theirs in `lists::refusal`), not
-    /// by adding a variant. A reason names the condition, never the wording,
-    /// and is part of the API once released.
+    /// reasons in SCREAMING_SNAKE (lists keep theirs in
+    /// `lists::refusal::ListReason`), not by adding a variant. A reason names
+    /// the condition, never the wording, and is part of the API once released.
     ///
     /// `facts` are values a client needs to act on the refusal (the id of the
     /// record in the way, say). Each travels as its own extension beside

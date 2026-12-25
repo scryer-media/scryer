@@ -571,7 +571,10 @@ async fn private_account_poll_ends_on_a_definitive_provider_refusal() {
             panic!("{code} must end the link with the provider's reason");
         };
         assert!(message.ends_with(code), "{message}");
-        assert_eq!(Some(reason), auth_failure_reason(code));
+        assert_eq!(
+            Some(reason),
+            auth_failure_reason(code).map(|reason| reason.code())
+        );
         assert!(matches!(
             harness
                 .app
@@ -1528,15 +1531,14 @@ fn every_auth_failure_code_names_its_own_reason() {
     for &code in AUTH_FAILURE_CODES {
         let reason = auth_failure_reason(code).unwrap_or_else(|| panic!("{code} has no reason"));
         assert_eq!(
-            reason,
+            reason.code(),
             format!("LIST_ACCOUNT_AUTH_{}", code.to_ascii_uppercase())
         );
-        assert!(crate::lists::refusal::ALL.contains(&reason), "{reason}");
         assert!(reasons.insert(reason), "{reason} names two codes");
 
         let error = auth_failure(code);
         assert_eq!(auth_failure_code(&error), Some(code));
-        assert_eq!(error.validation_reason(), Some(reason));
+        assert_eq!(error.validation_reason(), Some(reason.code()));
         assert_eq!(
             error.to_string(),
             format!("validation: list account authentication failed: {code}")
@@ -1556,7 +1558,7 @@ fn every_auth_failure_code_names_its_own_reason() {
     assert_eq!(limited.validation_reason(), None);
     assert_eq!(
         temporary_failure_reason(&limited),
-        Some(crate::lists::refusal::ACCOUNT_AUTH_RATE_LIMITED)
+        Some(crate::lists::refusal::ListReason::AccountAuthRateLimited.code())
     );
     assert_eq!(
         temporary_failure_reason(&AppError::temporary_unavailable(
@@ -2509,7 +2511,7 @@ async fn private_account_simkl_issuer_is_required_before_single_use_exchange() {
                     issuer
                 )
                 .await, Err(error) if error.validation_reason()
-                == Some(crate::lists::refusal::ACCOUNT_LINK_ISSUER_INVALID)));
+                == Some(crate::lists::refusal::ListReason::AccountLinkIssuerInvalid.code())));
         assert_eq!(auth.exchanges.load(Ordering::SeqCst), 0);
         // A rejected issuer consumes the receipt; correcting it cannot replay it.
         assert!(matches!(

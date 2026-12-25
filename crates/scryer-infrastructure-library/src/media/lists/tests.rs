@@ -1360,7 +1360,7 @@ async fn a_source_can_be_followed_publicly_only_once() {
         .expect_err("a second public follow of the same source is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(scryer_application::lists::refusal::ALREADY_FOLLOWED)
+        Some(scryer_application::lists::refusal::ListReason::AlreadyFollowed.code())
     );
     assert_eq!(
         refused.to_string(),
