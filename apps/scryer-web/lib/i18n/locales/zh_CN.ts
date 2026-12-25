@@ -6150,7 +6150,7 @@ const zh_CN: LocaleDictionary = {
     "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。观看数据绝不会发送到网关：你和你的用户观看的内容只保留在你的服务器上。关闭后，发现页仅使用公共信息流。",
   "settings.hiddenSubsystemsLabel": "功能",
   "settings.hiddenSubsystemsHelp":
-    "关闭这里没人使用的功能，它会从所有人的菜单和搜索中移除。这只改变显示的内容：已设置的一切会继续运行，不会删除任何内容。转码是例外：关闭后，新的工作节点无法请求连接，Scryer 也不会在本地网络上广播自己。",
+    "关闭这里没人使用的功能，它会从所有人的菜单和搜索中移除。这只改变显示的内容：已设置的一切会继续运行，不会删除任何内容。转码是例外：关闭后，新的工作节点无法请求连接，Scryer 也不会在本地网络上广播自己。开启转码会打开工作节点所连接的端口；关闭转码后，该端口要到 Scryer 重启时才会关闭。",
   "settings.localNetworkAnnounceLabel": "在本地网络上广播 Scryer",
   "settings.localNetworkAnnounceHelp":
     "另一台电脑上的转码应用便可找到此 Scryer 并提供其 URL。仅在转码开启时生效。Docker 中的 Scryer 通常无法以这种方式找到，请改为在应用中输入其 URL。",
@@ -15072,7 +15072,15 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
   "transcoding.workers.linkNotListening":
-    "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer 后即可签发注册字符串。",
+    "Scryer 没有可提供给此工作节点的地址，因此只显示令牌。如果 Scryer 正在监听工作节点，请设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer，即可签发注册字符串。",
+  "transcoding.link.listening":
+    "工作节点通过 TCP 端口 {{port}} 连接到 Scryer。如果 Scryer 在 Docker 中运行，请同时发布该端口。",
+  "transcoding.link.portInUse":
+    "工作节点无法连接：此服务器上的另一个程序正在使用 TCP 端口 {{port}}。请释放该端口，然后关闭并重新开启转码；或将 SCRYER_TRANSCODE_LINK_BIND 设置为其他端口并重启 Scryer。",
+  "transcoding.link.settingInvalid":
+    "工作节点无法连接：SCRYER_TRANSCODE_LINK_BIND 或 SCRYER_TRANSCODE_LINK_ADDRESS 设置不正确。请更正并重启 Scryer。",
+  "transcoding.link.failed":
+    "工作节点无法连接：Scryer 无法为其打开端口。原因请查看 Scryer 的日志。",
   "transcoding.workers.disconnected": "未连接",
   "transcoding.workers.holdsJob": "仍占用一个任务",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",

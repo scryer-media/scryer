@@ -10,6 +10,8 @@ use crate::middleware::{
     AuthState, AuthlessWebClientProofState, WebSocketOriginPolicy, rate_limit_http_api,
 };
 use crate::rate_limit::ScryerRateLimiter;
+use scryer_interface_transcode_link::LinkAddress;
+use scryer_interface_transcode_link::link::enrol::Enrolment;
 
 /// The first of the fixed vectors the application's own tests hold; the
 /// commitment does not depend on Scryer's side.
@@ -25,6 +27,11 @@ struct Rig {
 /// The routes as Scryer mounts them, behind the shared rate limiter, with
 /// the worker link listening. Transcoding is off, as installed.
 async fn rig() -> Rig {
+    rig_telling(LinkAddress::Fixed("scryer.example:7000".to_string())).await
+}
+
+/// [`rig`], with workers told to connect to `address`.
+async fn rig_telling(address: LinkAddress) -> Rig {
     let context = common::TestContext::new().await;
     crate::settings_bootstrap::seed_service_setting_definitions(context.settings_store.clone())
         .await
@@ -32,7 +39,6 @@ async fn rig() -> Rig {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind");
-    let address = listener.local_addr().expect("address").to_string();
     let serving = context
         .transcode_link
         .start_on(
@@ -94,9 +100,22 @@ impl Rig {
     }
 
     async fn post(&self, from: Ipv4Addr, path: &str, body: String) -> (StatusCode, Value) {
-        let mut request = Request::builder()
-            .method("POST")
-            .uri(path)
+        self.post_to(None, from, path, body).await
+    }
+
+    /// Post to Scryer reached at `host`.
+    async fn post_to(
+        &self,
+        host: Option<&str>,
+        from: Ipv4Addr,
+        path: &str,
+        body: String,
+    ) -> (StatusCode, Value) {
+        let mut request = Request::builder().method("POST").uri(path);
+        if let Some(host) = host {
+            request = request.header(header::HOST, host);
+        }
+        let mut request = request
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(body))
             .expect("request");
@@ -111,6 +130,7 @@ impl Rig {
             .expect("response");
         let status = response.status();
         assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
         let bytes = axum::body::to_bytes(response.into_body(), MAX_BODY_BYTES)
             .await
             .expect("a bounded body");
@@ -202,10 +222,8 @@ async fn a_worker_pairs_and_collects_its_enrolment_once() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(approved["state"], "APPROVED");
     // The app compares the two: the string names the key it was told of.
-    let enrolment = scryer_interface_transcode_link::link::enrol::Enrolment::parse(
-        approved["enrolment"].as_str().expect("string"),
-    )
-    .expect("an enrolment string");
+    let enrolment = Enrolment::parse(approved["enrolment"].as_str().expect("string"))
+        .expect("an enrolment string");
     assert_eq!(
         Some(enrolment.fingerprint.as_str()),
         started["core_key"].as_str()
@@ -287,5 +305,73 @@ async fn one_address_cannot_take_every_place() {
             assert_eq!(code(&answer).1, "TRANSCODE_PAIRING_BUSY");
             assert!(answer.1.get("retry_after_s").is_none());
         }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_worker_is_told_to_connect_to_the_host_it_reached_scryer_at() {
+    let rig = rig_telling(LinkAddress::RequestHost).await;
+    let admin = rig.turn_transcoding_on().await;
+    let scryer_application::transcoding::workers::listener::LinkListener::Listening { port } =
+        *scryer_application::transcoding::workers::TranscodeWorkerConnections::listener(
+            rig.context.transcode_link.as_ref(),
+        )
+        .borrow()
+    else {
+        panic!("the link listens");
+    };
+    let start = "/api/transcode/pairing";
+    for (host, told) in [
+        ("Scryer.example:8080", format!("scryer.example:{port}")),
+        ("[2001:db8::4]:8080", format!("[2001:db8::4]:{port}")),
+    ] {
+        let (status, started) = rig
+            .post_to(Some(host), HERE, start, start_body().to_string())
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{host}");
+        let id = started["pairing"].as_str().expect("id");
+        let poll = &started["poll"];
+        let path = |call: &str| format!("/api/transcode/pairing/{id}/{call}");
+        rig.post(
+            HERE,
+            &path("reveal"),
+            json!({"poll": poll, "worker_nonce": WORKER_NONCE}).to_string(),
+        )
+        .await;
+        let worker = rig
+            .context
+            .app
+            .approve_transcode_worker_pairing(&admin, id, Some("Desk"))
+            .await
+            .expect("approved");
+        // The administrator's own address plays no part, nor does the host
+        // of the call that collects.
+        let (_, approved) = rig
+            .post_to(
+                Some("other.example"),
+                HERE,
+                &path("wait"),
+                json!({"poll": poll}).to_string(),
+            )
+            .await;
+        let enrolment = Enrolment::parse(approved["enrolment"].as_str().expect("string"))
+            .expect("an enrolment string");
+        assert_eq!(enrolment.address, told);
+        rig.context
+            .app
+            .remove_transcode_worker(&admin, &worker.worker.id)
+            .await
+            .expect("removed");
+    }
+
+    for host in [None, Some("user@scryer.example"), Some("a/b")] {
+        let refused = rig
+            .post_to(host, HERE, start, start_body().to_string())
+            .await;
+        assert_eq!(
+            code(&refused),
+            (403, "TRANSCODE_PAIRING_HOST_REFUSED"),
+            "{host:?}"
+        );
     }
 }

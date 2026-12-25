@@ -6578,7 +6578,7 @@ const fr: LocaleDictionary = {
     "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Les données de visionnage ne sont PAS envoyées à la passerelle : ce que vous et vos utilisateurs regardez reste sur votre serveur. Désactivez cette option pour limiter la Découverte aux flux publics.",
   "settings.hiddenSubsystemsLabel": "Fonctionnalités",
   "settings.hiddenSubsystemsHelp":
-    "Désactivez une fonctionnalité que personne n'utilise ici pour la retirer des menus et de la recherche pour tout le monde. Cela ne change que l'affichage : ce qui est déjà configuré continue de fonctionner et rien n'est supprimé. Le transcodage fait exception : tant qu'il est désactivé, les nouveaux workers ne peuvent pas demander à se connecter et Scryer ne s'annonce pas sur le réseau local.",
+    "Désactivez une fonctionnalité que personne n'utilise ici pour la retirer des menus et de la recherche pour tout le monde. Cela ne change que l'affichage : ce qui est déjà configuré continue de fonctionner et rien n'est supprimé. Le transcodage fait exception : tant qu'il est désactivé, les nouveaux workers ne peuvent pas demander à se connecter et Scryer ne s'annonce pas sur le réseau local. Activer le transcodage ouvre le port auquel les workers se connectent, et le désactiver ne ferme pas ce port avant le redémarrage de Scryer.",
   "settings.localNetworkAnnounceLabel": "Annoncer Scryer sur le réseau local",
   "settings.localNetworkAnnounceHelp":
     "L'application de transcodage d'un autre ordinateur peut alors trouver ce Scryer et proposer son URL. Cela ne s'applique que lorsque le transcodage est activé. Un Scryer dans Docker est généralement introuvable de cette façon : saisissez son URL dans l'application.",
@@ -17107,7 +17107,15 @@ const fr: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Donnez cette chaîne d’inscription au worker pour le connecter. Elle contient l’adresse de liaison de Scryer, l’empreinte de sa clé et un jeton. Elle n’est affichée que maintenant, ne fonctionne qu’une fois et expire si elle n’est pas utilisée.",
   "transcoding.workers.linkNotListening":
-    "La liaison des workers n’écoute pas, seul le jeton est donc affiché. Définissez SCRYER_TRANSCODE_LINK_BIND et SCRYER_TRANSCODE_LINK_ADDRESS puis redémarrez Scryer pour émettre des chaînes d’inscription.",
+    "Scryer n’a aucune adresse à donner à ce worker, seul le jeton est donc affiché. Si Scryer écoute les workers, définissez SCRYER_TRANSCODE_LINK_BIND et SCRYER_TRANSCODE_LINK_ADDRESS puis redémarrez Scryer pour émettre des chaînes d’inscription.",
+  "transcoding.link.listening":
+    "Les workers se connectent à Scryer sur le port TCP {{port}}. Si Scryer s’exécute dans Docker, publiez aussi ce port.",
+  "transcoding.link.portInUse":
+    "Les workers ne peuvent pas se connecter : un autre programme de ce serveur utilise le port TCP {{port}}. Libérez le port, puis désactivez et réactivez le transcodage, ou définissez un autre port dans SCRYER_TRANSCODE_LINK_BIND et redémarrez Scryer.",
+  "transcoding.link.settingInvalid":
+    "Les workers ne peuvent pas se connecter : SCRYER_TRANSCODE_LINK_BIND ou SCRYER_TRANSCODE_LINK_ADDRESS n’est pas correctement définie. Corrigez-la et redémarrez Scryer.",
+  "transcoding.link.failed":
+    "Les workers ne peuvent pas se connecter : Scryer n’a pas pu ouvrir le port pour eux. Le journal de Scryer en donne la raison.",
   "transcoding.workers.disconnected": "Non connecté",
   "transcoding.workers.holdsJob": "Retient une tâche",
   "transcoding.workers.tokenExpires": "Le jeton expire le {{time}}",

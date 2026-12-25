@@ -6723,7 +6723,7 @@ const fi: LocaleDictionary = {
     "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Katselutietoja EI lähetetä yhdyskäytävään: se, mitä sinä ja käyttäjäsi katsotte, pysyy omalla palvelimellasi. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
   "settings.hiddenSubsystemsLabel": "Ominaisuudet",
   "settings.hiddenSubsystemsHelp":
-    "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta. Transkoodaus on poikkeus: kun se on pois käytöstä, uudet työntekijät eivät voi pyytää yhteyttä eikä Scryer ilmoita itsestään lähiverkossa.",
+    "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta. Transkoodaus on poikkeus: kun se on pois käytöstä, uudet työntekijät eivät voi pyytää yhteyttä eikä Scryer ilmoita itsestään lähiverkossa. Transkoodauksen käyttöönotto avaa portin, johon työntekijät yhdistävät, eikä sen poistaminen käytöstä sulje porttia ennen kuin Scryer käynnistetään uudelleen.",
   "settings.localNetworkAnnounceLabel": "Ilmoita Scryeristä lähiverkossa",
   "settings.localNetworkAnnounceHelp":
     "Toisen koneen transkoodaussovellus voi silloin löytää tämän Scryerin ja tarjota sen URL-osoitetta. Koskee vain aikaa, jolloin transkoodaus on käytössä. Dockerissa toimivaa Scryeriä ei yleensä löydy näin: anna sen URL-osoite sovelluksessa.",
@@ -16716,7 +16716,15 @@ const fi: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Anna tämä rekisteröintimerkkijono työntekijälle sen yhdistämiseksi. Se sisältää Scryerin linkkiosoitteen, sen avaimen sormenjäljen ja tunnuksen. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
   "transcoding.workers.linkNotListening":
-    "Työntekijälinkki ei kuuntele, joten vain tunnus näytetään. Aseta SCRYER_TRANSCODE_LINK_BIND ja SCRYER_TRANSCODE_LINK_ADDRESS ja käynnistä Scryer uudelleen, jotta se voi antaa rekisteröintimerkkijonoja.",
+    "Scryerillä ei ole osoitetta annettavaksi tälle työntekijälle, joten vain tunnus näytetään. Jos Scryer kuuntelee työntekijöitä, aseta SCRYER_TRANSCODE_LINK_BIND ja SCRYER_TRANSCODE_LINK_ADDRESS ja käynnistä Scryer uudelleen, jotta se voi antaa rekisteröintimerkkijonoja.",
+  "transcoding.link.listening":
+    "Työntekijät yhdistävät Scryeriin TCP-portissa {{port}}. Jos Scryer toimii Dockerissa, julkaise myös tämä portti.",
+  "transcoding.link.portInUse":
+    "Työntekijät eivät voi yhdistää: toinen ohjelma tällä palvelimella käyttää TCP-porttia {{port}}. Vapauta portti ja poista transkoodaus käytöstä ja ota se uudelleen käyttöön, tai aseta muuttujaan SCRYER_TRANSCODE_LINK_BIND toinen portti ja käynnistä Scryer uudelleen.",
+  "transcoding.link.settingInvalid":
+    "Työntekijät eivät voi yhdistää: SCRYER_TRANSCODE_LINK_BIND tai SCRYER_TRANSCODE_LINK_ADDRESS on asetettu väärin. Korjaa se ja käynnistä Scryer uudelleen.",
+  "transcoding.link.failed":
+    "Työntekijät eivät voi yhdistää: Scryer ei voinut avata niille porttia. Syy on Scryerin lokissa.",
   "transcoding.workers.disconnected": "Ei yhdistetty",
   "transcoding.workers.holdsJob": "Pitää työtä",
   "transcoding.workers.tokenExpires": "Tunnus vanhenee {{time}}",

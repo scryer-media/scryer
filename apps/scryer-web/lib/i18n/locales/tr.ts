@@ -6619,7 +6619,7 @@ const tr: LocaleDictionary = {
     "Keşif'in sahip olduklarınıza göre yapım önerebilmesi için kitaplığınızın bir özetini üst veri ağ geçidine gönderir. İzleme verileri ağ geçidine GÖNDERİLMEZ: sizin ve kullanıcılarınızın izledikleri sunucunuzda kalır. Keşif'i yalnızca genel akışlarla sınırlı tutmak için kapatın.",
   "settings.hiddenSubsystemsLabel": "Özellikler",
   "settings.hiddenSubsystemsHelp":
-    "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez. Dönüştürme bunun dışındadır: kapalıyken yeni çalışanlar bağlanma isteğinde bulunamaz ve Scryer kendini yerel ağda duyurmaz.",
+    "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez. Dönüştürme bunun dışındadır: kapalıyken yeni çalışanlar bağlanma isteğinde bulunamaz ve Scryer kendini yerel ağda duyurmaz. Dönüştürmeyi açmak, çalışanların bağlandığı bağlantı noktasını açar; kapatmak ise Scryer yeniden başlatılana kadar onu kapatmaz.",
   "settings.localNetworkAnnounceLabel": "Scryer'ı yerel ağda duyur",
   "settings.localNetworkAnnounceHelp":
     "Başka bir bilgisayardaki dönüştürme uygulaması bu Scryer'ı bulup URL'sini önerebilir. Yalnızca dönüştürme açıkken geçerlidir. Docker'daki bir Scryer genellikle bu yolla bulunamaz: URL'sini uygulamaya girin.",
@@ -16498,7 +16498,15 @@ const tr: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Bağlamak için bu kayıt dizesini çalışana verin. Scryer'ın bağlantı adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
   "transcoding.workers.linkNotListening":
-    "Çalışan bağlantısı dinlemiyor, bu yüzden yalnızca belirteç gösteriliyor. Kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_BIND ve SCRYER_TRANSCODE_LINK_ADDRESS değerlerini ayarlayıp Scryer'ı yeniden başlatın.",
+    "Scryer'ın bu çalışana verecek bir adresi yok, bu yüzden yalnızca belirteç gösteriliyor. Scryer çalışanları dinliyorsa kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_BIND ve SCRYER_TRANSCODE_LINK_ADDRESS değerlerini ayarlayıp Scryer'ı yeniden başlatın.",
+  "transcoding.link.listening":
+    "Çalışanlar Scryer'a {{port}} numaralı TCP bağlantı noktasından bağlanır. Scryer Docker'da çalışıyorsa bu bağlantı noktasını da yayımlayın.",
+  "transcoding.link.portInUse":
+    "Çalışanlar bağlanamıyor: bu sunucuda başka bir program {{port}} numaralı TCP bağlantı noktasını kullanıyor. Bağlantı noktasını boşaltıp dönüştürmeyi kapatıp yeniden açın ya da SCRYER_TRANSCODE_LINK_BIND için başka bir bağlantı noktası ayarlayıp Scryer'ı yeniden başlatın.",
+  "transcoding.link.settingInvalid":
+    "Çalışanlar bağlanamıyor: SCRYER_TRANSCODE_LINK_BIND veya SCRYER_TRANSCODE_LINK_ADDRESS doğru ayarlanmamış. Düzeltip Scryer'ı yeniden başlatın.",
+  "transcoding.link.failed":
+    "Çalışanlar bağlanamıyor: Scryer onlar için bağlantı noktasını açamadı. Nedeni Scryer günlüğünde yazıyor.",
   "transcoding.workers.disconnected": "Bağlı değil",
   "transcoding.workers.holdsJob": "Bir işi tutuyor",
   "transcoding.workers.tokenExpires": "Belirtecin sona ermesi: {{time}}",

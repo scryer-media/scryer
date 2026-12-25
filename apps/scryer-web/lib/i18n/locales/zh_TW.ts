@@ -3075,7 +3075,7 @@ const zh_TW: LocaleDictionary = {
     "將你的媒體庫摘要傳送到後設資料閘道器，讓發現頁可以根據你擁有的內容推薦條目。觀看資料絕不會傳送到閘道器：你和你的使用者觀看的內容只保留在你的伺服器上。關閉後，發現頁僅使用公共資訊流。",
   "settings.hiddenSubsystemsLabel": "功能",
   "settings.hiddenSubsystemsHelp":
-    "關閉這裡沒有人使用的功能，它會從所有人的選單和搜尋中移除。這只會改變顯示的內容：已設定的一切會繼續執行，不會刪除任何內容。轉碼是例外：關閉後，新的工作節點無法要求連線，Scryer 也不會在區域網路上公告自己。",
+    "關閉這裡沒有人使用的功能，它會從所有人的選單和搜尋中移除。這只會改變顯示的內容：已設定的一切會繼續執行，不會刪除任何內容。轉碼是例外：關閉後，新的工作節點無法要求連線，Scryer 也不會在區域網路上公告自己。開啟轉碼會打開工作節點所連線的連接埠；關閉轉碼後，該連接埠要到 Scryer 重新啟動時才會關閉。",
   "settings.localNetworkAnnounceLabel": "在區域網路上公告 Scryer",
   "settings.localNetworkAnnounceHelp":
     "另一台電腦上的轉碼應用程式便可找到此 Scryer 並提供其 URL。僅在轉碼開啟時適用。Docker 中的 Scryer 通常無法以這種方式找到，請改為在應用程式中輸入其 URL。",
@@ -15113,7 +15113,15 @@ const zh_TW: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "把此註冊字串交給工作節點以連線。其中包含 Scryer 的連結位址、其金鑰指紋和權杖。它只在此時顯示，只能使用一次，未使用則會過期。",
   "transcoding.workers.linkNotListening":
-    "工作節點連結未在監聽，因此只顯示權杖。設定 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 Scryer 後即可核發註冊字串。",
+    "Scryer 沒有可提供給此工作節點的位址，因此只顯示權杖。如果 Scryer 正在監聽工作節點，請設定 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 並重新啟動 Scryer，即可核發註冊字串。",
+  "transcoding.link.listening":
+    "工作節點透過 TCP 連接埠 {{port}} 連線到 Scryer。如果 Scryer 在 Docker 中執行，請一併發布該連接埠。",
+  "transcoding.link.portInUse":
+    "工作節點無法連線：這台伺服器上的另一個程式正在使用 TCP 連接埠 {{port}}。請釋放該連接埠，然後關閉並重新開啟轉碼；或將 SCRYER_TRANSCODE_LINK_BIND 設為其他連接埠並重新啟動 Scryer。",
+  "transcoding.link.settingInvalid":
+    "工作節點無法連線：SCRYER_TRANSCODE_LINK_BIND 或 SCRYER_TRANSCODE_LINK_ADDRESS 設定不正確。請更正並重新啟動 Scryer。",
+  "transcoding.link.failed":
+    "工作節點無法連線：Scryer 無法為其開啟連接埠。原因請查看 Scryer 的記錄檔。",
   "transcoding.workers.disconnected": "未連線",
   "transcoding.workers.holdsJob": "仍佔用一個工作",
   "transcoding.workers.tokenExpires": "權杖到期時間：{{time}}",

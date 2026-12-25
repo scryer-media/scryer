@@ -412,9 +412,27 @@ export type TranscodeWorkerCapabilities = {
   }>;
 };
 
+/** Why Scryer does not listen for workers. */
+export type TranscodeWorkerLinkFailure =
+  | "PORT_IN_USE"
+  | "NOT_PERMITTED"
+  | "ADDRESS_UNAVAILABLE"
+  | "SETTING_INVALID"
+  | "IDENTITY_UNAVAILABLE"
+  | "NOT_OPENED"
+  | "STOPPED";
+
+/** The listener workers connect to. */
+export type TranscodeWorkerLink = {
+  state: "OFF" | "LISTENING" | "FAILED";
+  port: number | null;
+  failure: TranscodeWorkerLinkFailure | null;
+};
+
 export type TranscodeWorkers = {
   workers: ListedTranscodeWorker[];
   latestVersion: string | null;
+  link: TranscodeWorkerLink;
 };
 
 const PROFILE_FIELDS = `
@@ -913,6 +931,7 @@ export const transcodeWorkersChangedSubscription = `subscription TranscodeWorker
 export const transcodeWorkersQuery = `query TranscodeWorkers {
   transcodeWorkers {
     latestVersion
+    link { state port failure }
     workers {${TRANSCODE_WORKER_FIELDS}${TRANSCODE_WORKER_SCHEDULE_FIELDS}
     }
   }

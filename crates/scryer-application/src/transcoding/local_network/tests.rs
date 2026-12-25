@@ -4,6 +4,29 @@ use super::*;
 use crate::Subsystem;
 use crate::lib_tests::bootstrap;
 use crate::test_wait::within_deadline;
+use crate::transcoding::workers::TranscodeWorkerConnections;
+use crate::transcoding::workers::listener::{LinkFailure, LinkListener};
+
+const LISTENING: LinkListener = LinkListener::Listening { port: 7000 };
+
+struct Link(tokio::sync::watch::Sender<LinkListener>);
+
+#[async_trait]
+impl TranscodeWorkerConnections for Link {
+    async fn end_connections(&self, _worker_id: &str) {}
+
+    fn listener(&self) -> tokio::sync::watch::Receiver<LinkListener> {
+        self.0.subscribe()
+    }
+}
+
+/// A Scryer whose worker link stands at `listener`.
+fn app(listener: LinkListener) -> (AppUseCase, Arc<Link>) {
+    let (mut app, _) = bootstrap();
+    let link = Arc::new(Link(tokio::sync::watch::Sender::new(listener)));
+    app.services.config.transcode_worker_connections = link.clone();
+    (app, link)
+}
 
 #[derive(Debug, PartialEq, Eq)]
 enum Call {
@@ -136,7 +159,7 @@ fn the_instance_name_fits_and_is_never_empty() {
 
 #[tokio::test]
 async fn both_switches_have_to_be_on() {
-    let (app, _) = bootstrap();
+    let (app, _link) = app(LISTENING);
     for (hidden, announce, expected) in [
         // As installed: transcoding is off, announcing is on.
         (None, None, false),
@@ -156,7 +179,7 @@ async fn both_switches_have_to_be_on() {
 
 #[tokio::test]
 async fn a_change_of_either_switch_starts_or_withdraws_the_announcement() {
-    let (app, _) = bootstrap();
+    let (app, _link) = app(LISTENING);
     save(&app, Some(&[]), None).await;
     let mut running = run(app, false);
     let announced = || Call::Announced(Announcement::new(&address()));
@@ -179,7 +202,7 @@ async fn a_change_of_either_switch_starts_or_withdraws_the_announcement() {
 
 #[tokio::test]
 async fn a_host_that_cannot_announce_is_left_alone_until_a_switch_is_turned_again() {
-    let (app, _) = bootstrap();
+    let (app, _link) = app(LISTENING);
     save(&app, Some(&[]), None).await;
     let mut running = run(app, true);
     assert!(matches!(running.next().await, Call::Announced(_)));
@@ -193,4 +216,21 @@ async fn a_host_that_cannot_announce_is_left_alone_until_a_switch_is_turned_agai
     save(&running.app, None, Some(true)).await;
     assert!(matches!(running.next().await, Call::Announced(_)));
     running.stop().await;
+}
+
+#[tokio::test]
+async fn it_is_announced_only_while_a_worker_could_connect() {
+    let (app, link) = app(LinkListener::Off);
+    save(&app, Some(&[]), None).await;
+    assert!(!app.announces_on_local_network().await.expect("read"));
+    let mut running = run(app, false);
+    link.0.send_replace(LISTENING);
+    assert!(matches!(running.next().await, Call::Announced(_)));
+    link.0.send_replace(LinkListener::Failed {
+        failure: LinkFailure::Stopped,
+        port: Some(7000),
+    });
+    assert_eq!(running.next().await, Call::Withdrawn);
+    // Announced once and withdrawn once; the end withdraws again.
+    assert_eq!(running.stop().await, [Call::Withdrawn]);
 }

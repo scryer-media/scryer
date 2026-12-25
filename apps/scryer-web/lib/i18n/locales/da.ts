@@ -6706,7 +6706,7 @@ const da: LocaleDictionary = {
     "Sender et resumé af dit bibliotek til metadatagatewayen, så Opdagelse kan anbefale titler ud fra det, du har. Visningsdata sendes IKKE til gatewayen: Det, du og dine brugere ser, bliver på din server. Slå fra for kun at bruge offentlige feeds i Opdagelse.",
   "settings.hiddenSubsystemsLabel": "Funktioner",
   "settings.hiddenSubsystemsHelp":
-    "Slå en funktion fra, som ingen her bruger, for at fjerne den fra menuerne og søgningen for alle. Det ændrer kun, hvad der vises: alt, der allerede er sat op, kører videre, og intet slettes. Transkodning er undtagelsen: mens den er slået fra, kan nye workers ikke bede om at oprette forbindelse, og Scryer annoncerer sig ikke på det lokale netværk.",
+    "Slå en funktion fra, som ingen her bruger, for at fjerne den fra menuerne og søgningen for alle. Det ændrer kun, hvad der vises: alt, der allerede er sat op, kører videre, og intet slettes. Transkodning er undtagelsen: mens den er slået fra, kan nye workers ikke bede om at oprette forbindelse, og Scryer annoncerer sig ikke på det lokale netværk. Når transkodning slås til, åbnes den port, som workers opretter forbindelse til, og når den slås fra, lukkes porten først, når Scryer genstartes.",
   "settings.localNetworkAnnounceLabel": "Annoncer Scryer på det lokale netværk",
   "settings.localNetworkAnnounceHelp":
     "Transkodningsappen på en anden computer kan så finde denne Scryer og foreslå dens URL. Det gælder kun, mens transkodning er slået til. En Scryer i Docker kan normalt ikke findes på denne måde: angiv dens URL i appen i stedet.",
@@ -16741,7 +16741,15 @@ const da: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Giv denne tilmeldingsstreng til workeren for at tilslutte den. Den indeholder Scryers forbindelsesadresse, fingeraftrykket af dens nøgle og et token. Den vises kun nu, virker én gang og udløber, hvis den ikke bruges.",
   "transcoding.workers.linkNotListening":
-    "Worker-forbindelsen lytter ikke, så kun tokenet vises. Angiv SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS, og genstart Scryer for at udstede tilmeldingsstrenge.",
+    "Scryer har ingen adresse at give denne worker, så kun tokenet vises. Hvis Scryer lytter efter workers, så angiv SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS, og genstart Scryer for at udstede tilmeldingsstrenge.",
+  "transcoding.link.listening":
+    "Workers opretter forbindelse til Scryer på TCP-port {{port}}. Hvis Scryer kører i Docker, skal den port også udgives.",
+  "transcoding.link.portInUse":
+    "Workers kan ikke oprette forbindelse: et andet program på denne server bruger TCP-port {{port}}. Frigør porten, og slå transkodning fra og til igen, eller angiv en anden port i SCRYER_TRANSCODE_LINK_BIND, og genstart Scryer.",
+  "transcoding.link.settingInvalid":
+    "Workers kan ikke oprette forbindelse: SCRYER_TRANSCODE_LINK_BIND eller SCRYER_TRANSCODE_LINK_ADDRESS er ikke angivet korrekt. Ret den, og genstart Scryer.",
+  "transcoding.link.failed":
+    "Workers kan ikke oprette forbindelse: Scryer kunne ikke åbne porten til dem. Årsagen står i Scryers log.",
   "transcoding.workers.disconnected": "Ikke tilsluttet",
   "transcoding.workers.holdsJob": "Holder et job",
   "transcoding.workers.tokenExpires": "Tokenet udløber {{time}}",

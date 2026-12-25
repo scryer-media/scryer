@@ -2350,9 +2350,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // (listed with the counts below): 1563.
     // TorrentTracker: 1563->1564. A worker waiting to pair adds
     // TranscodeWorkerPairing and TranscodeWorkerPlatformValue: 1566.
+    // TranscodeWorkerLink, its state and its failure: 1569.
     assert_eq!(
         public_types.len(),
-        1566,
+        1569,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2592,9 +2593,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing {name}");
     }
-    // TranscodeWorkerPairing: 799->800.
+    // TranscodeWorkerPairing: 799->800. TranscodeWorkerLink: 800->801.
     assert!(public_type_names.contains(&"TranscodeWorkerPairing"));
-    assert_eq!(kind_count("OBJECT"), 800);
+    assert_eq!(kind_count("OBJECT"), 801);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2835,8 +2836,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TorrentTracker: 412->413.
     assert!(public_type_names.contains(&"TorrentTracker"));
     // TranscodeWorkerPlatformValue: 413->414.
+    // TranscodeWorkerLinkState and TranscodeWorkerLinkFailure: 414->416.
     assert!(public_type_names.contains(&"TranscodeWorkerPlatformValue"));
-    assert_eq!(kind_count("ENUM"), 414);
+    assert_eq!(kind_count("ENUM"), 416);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

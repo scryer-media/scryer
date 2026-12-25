@@ -4,6 +4,7 @@ use scryer_application::transcoding::workers::{
     check_in::{
         FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerFfmpegBuild, WorkerRuntime,
     },
+    listener::{LinkFailure, LinkListener},
     pairing::{PairingPlatform, WaitingPairing},
 };
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
@@ -445,6 +446,92 @@ pub struct TranscodeWorkersPayload {
     /// The oldest ffmpeg release a worker may run and be given jobs, as
     /// `major.minor`.
     minimum_ffmpeg_release: String,
+    /// The listener workers connect to.
+    link: TranscodeWorkerLinkPayload,
+}
+
+/// Where the listener that transcode workers connect to stands.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(
+    name = "TranscodeWorkerLinkState",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum TranscodeWorkerLinkStateValue {
+    /// Not started: it starts when transcoding is first turned on.
+    Off,
+    /// Workers can connect.
+    Listening,
+    /// It could not start, or ended; `failure` says why.
+    Failed,
+}
+
+/// Why Scryer does not listen for transcode workers.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(
+    name = "TranscodeWorkerLinkFailure",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum TranscodeWorkerLinkFailureValue {
+    /// Another program has the port.
+    PortInUse,
+    /// The system does not let Scryer open the port.
+    NotPermitted,
+    /// The address to listen on is not one of the host's.
+    AddressUnavailable,
+    /// The environment's link settings cannot be used.
+    SettingInvalid,
+    /// Scryer's link key could not be loaded or created.
+    IdentityUnavailable,
+    /// The port could not be opened for another reason.
+    NotOpened,
+    /// The listener ended while Scryer runs.
+    Stopped,
+}
+
+impl From<LinkFailure> for TranscodeWorkerLinkFailureValue {
+    fn from(value: LinkFailure) -> Self {
+        match value {
+            LinkFailure::PortInUse => Self::PortInUse,
+            LinkFailure::NotPermitted => Self::NotPermitted,
+            LinkFailure::AddressUnavailable => Self::AddressUnavailable,
+            LinkFailure::SettingInvalid => Self::SettingInvalid,
+            LinkFailure::IdentityUnavailable => Self::IdentityUnavailable,
+            LinkFailure::NotOpened => Self::NotOpened,
+            LinkFailure::Stopped => Self::Stopped,
+        }
+    }
+}
+
+/// The listener that transcode workers connect to.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeWorkerLink")]
+pub struct TranscodeWorkerLinkPayload {
+    /// Whether workers can connect.
+    state: TranscodeWorkerLinkStateValue,
+    /// The TCP port it listens on, or could not open. Null while it is off,
+    /// and when no port is known.
+    port: Option<i32>,
+    /// Why it does not listen; null unless it failed.
+    failure: Option<TranscodeWorkerLinkFailureValue>,
+}
+
+impl From<LinkListener> for TranscodeWorkerLinkPayload {
+    fn from(value: LinkListener) -> Self {
+        let (state, port, failure) = match value {
+            LinkListener::Off => (TranscodeWorkerLinkStateValue::Off, None, None),
+            LinkListener::Listening { port } => {
+                (TranscodeWorkerLinkStateValue::Listening, Some(port), None)
+            }
+            LinkListener::Failed { failure, port } => {
+                (TranscodeWorkerLinkStateValue::Failed, port, Some(failure))
+            }
+        };
+        Self {
+            state,
+            port: port.map(i32::from),
+            failure: failure.map(Into::into),
+        }
+    }
 }
 
 impl From<domain::TranscodeWorkers> for TranscodeWorkersPayload {
@@ -467,6 +554,7 @@ impl From<domain::TranscodeWorkers> for TranscodeWorkersPayload {
             latest_version,
             minimum_protocol_version: Long(domain::MIN_LINK_PROTOCOL_VERSION),
             minimum_ffmpeg_release: domain::MIN_FFMPEG_RELEASE.to_string(),
+            link: value.link.into(),
         }
     }
 }
@@ -718,6 +806,8 @@ pub struct TranscodeWorkerMutations;
 #[Object]
 impl TranscodeWorkerMutations {
     /// Register a transcode worker and issue its single-use enrolment token.
+    /// The enrolment string names the host this request was made to, unless
+    /// the environment names the address workers connect to.
     async fn register_transcode_worker(
         &self,
         ctx: &Context<'_>,
@@ -727,7 +817,11 @@ impl TranscodeWorkerMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let registered = app
-            .register_transcode_worker(&actor, &name)
+            .register_transcode_worker(
+                &actor,
+                &name,
+                scryer_interface_core::request_host_from_ctx(ctx).as_deref(),
+            )
             .await
             .map_err(to_gql_error)?;
         Ok(RegisterTranscodeWorkerPayload {

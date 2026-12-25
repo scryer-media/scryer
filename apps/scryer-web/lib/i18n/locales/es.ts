@@ -6573,7 +6573,7 @@ const es: LocaleDictionary = {
     "Envía un resumen de tu biblioteca a la pasarela de metadatos para que Descubrimiento pueda recomendar títulos según lo que tienes. Los datos de visionado NO se envían a la pasarela: lo que ves tú y lo que ven tus usuarios se queda en tu servidor. Desactívalo para limitar Descubrimiento a los feeds públicos.",
   "settings.hiddenSubsystemsLabel": "Funciones",
   "settings.hiddenSubsystemsHelp":
-    "Desactiva una función que nadie usa aquí para quitarla de los menús y de la búsqueda para todos. Solo cambia lo que se muestra: lo que ya esté configurado sigue funcionando y no se elimina nada. La transcodificación es la excepción: mientras está desactivada, los workers nuevos no pueden solicitar conexión y Scryer no se anuncia en la red local.",
+    "Desactiva una función que nadie usa aquí para quitarla de los menús y de la búsqueda para todos. Solo cambia lo que se muestra: lo que ya esté configurado sigue funcionando y no se elimina nada. La transcodificación es la excepción: mientras está desactivada, los workers nuevos no pueden solicitar conexión y Scryer no se anuncia en la red local. Al activar la transcodificación se abre el puerto al que se conectan los workers, y al desactivarla ese puerto no se cierra hasta que se reinicie Scryer.",
   "settings.localNetworkAnnounceLabel": "Anunciar Scryer en la red local",
   "settings.localNetworkAnnounceHelp":
     "La aplicación de transcodificación de otro equipo podrá encontrar este Scryer y ofrecer su URL. Solo se aplica mientras la transcodificación está activada. Un Scryer en Docker normalmente no se puede encontrar así: introduce su URL en la aplicación.",
@@ -17032,7 +17032,15 @@ const es: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Dale esta cadena de registro al worker para conectarlo. Contiene la dirección de enlace de Scryer, la huella de su clave y un token. Solo se muestra ahora, funciona una vez y caduca si no se usa.",
   "transcoding.workers.linkNotListening":
-    "El enlace de workers no está escuchando, así que solo se muestra el token. Define SCRYER_TRANSCODE_LINK_BIND y SCRYER_TRANSCODE_LINK_ADDRESS y reinicia Scryer para emitir cadenas de registro.",
+    "Scryer no tiene ninguna dirección que dar a este worker, así que solo se muestra el token. Si Scryer está escuchando a los workers, define SCRYER_TRANSCODE_LINK_BIND y SCRYER_TRANSCODE_LINK_ADDRESS y reinicia Scryer para emitir cadenas de registro.",
+  "transcoding.link.listening":
+    "Los workers se conectan a Scryer por el puerto TCP {{port}}. Si Scryer se ejecuta en Docker, publica también ese puerto.",
+  "transcoding.link.portInUse":
+    "Los workers no pueden conectarse: otro programa de este servidor usa el puerto TCP {{port}}. Libera el puerto y desactiva y vuelve a activar la transcodificación, o define otro puerto en SCRYER_TRANSCODE_LINK_BIND y reinicia Scryer.",
+  "transcoding.link.settingInvalid":
+    "Los workers no pueden conectarse: SCRYER_TRANSCODE_LINK_BIND o SCRYER_TRANSCODE_LINK_ADDRESS no está bien definida. Corrígela y reinicia Scryer.",
+  "transcoding.link.failed":
+    "Los workers no pueden conectarse: Scryer no pudo abrir el puerto para ellos. El registro de Scryer indica el motivo.",
   "transcoding.workers.disconnected": "No conectado",
   "transcoding.workers.holdsJob": "Retiene un trabajo",
   "transcoding.workers.tokenExpires": "El token caduca el {{time}}",

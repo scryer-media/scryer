@@ -31,6 +31,7 @@ fn request(key: u8) -> (PairingRequest, PairingBytes) {
         worker_key,
         commitment: PairingBytes(*commitment(worker_key, nonce).as_bytes()),
         address: Some("192.0.2.4".parse().expect("ip")),
+        reached_by: None,
     };
     (request, nonce)
 }
@@ -288,7 +289,11 @@ struct Link {
 impl TranscodeWorkerConnections for Link {
     async fn end_connections(&self, _worker_id: &str) {}
 
-    fn enrolment_string(&self, token: &str) -> Option<String> {
+    fn link_address(&self, _reached_by: Option<&LinkHost>) -> Option<String> {
+        self.listening.then(|| "scryer.example:7000".to_string())
+    }
+
+    fn enrolment_string(&self, token: &str, _reached_by: Option<&LinkHost>) -> Option<String> {
         self.listening.then(|| format!("link:{token}"))
     }
 

@@ -27255,6 +27255,8 @@ type MutationRoot {
 	): QualityProfileTranscodingPayload
 	"""
 	Register a transcode worker and issue its single-use enrolment token.
+	The enrolment string names the host this request was made to, unless
+	the environment names the address workers connect to.
 	"""
 	registerTranscodeWorker(
 		"""
@@ -52327,6 +52329,77 @@ type TranscodeWorkerLibraryVersion {
 }
 
 """
+The listener that transcode workers connect to.
+"""
+type TranscodeWorkerLink {
+	"""
+	Whether workers can connect.
+	"""
+	state: TranscodeWorkerLinkState!
+	"""
+	The TCP port it listens on, or could not open. Null while it is off,
+	and when no port is known.
+	"""
+	port: Int
+	"""
+	Why it does not listen; null unless it failed.
+	"""
+	failure: TranscodeWorkerLinkFailure
+}
+
+"""
+Why Scryer does not listen for transcode workers.
+"""
+enum TranscodeWorkerLinkFailure {
+	"""
+	Another program has the port.
+	"""
+	PORT_IN_USE
+	"""
+	The system does not let Scryer open the port.
+	"""
+	NOT_PERMITTED
+	"""
+	The address to listen on is not one of the host's.
+	"""
+	ADDRESS_UNAVAILABLE
+	"""
+	The environment's link settings cannot be used.
+	"""
+	SETTING_INVALID
+	"""
+	Scryer's link key could not be loaded or created.
+	"""
+	IDENTITY_UNAVAILABLE
+	"""
+	The port could not be opened for another reason.
+	"""
+	NOT_OPENED
+	"""
+	The listener ended while Scryer runs.
+	"""
+	STOPPED
+}
+
+"""
+Where the listener that transcode workers connect to stands.
+"""
+enum TranscodeWorkerLinkState {
+	"""
+	Not started: it starts when transcoding is first turned on.
+	"""
+	OFF
+	"""
+	Workers can connect.
+	"""
+	LISTENING
+	"""
+	It could not start, or ended; `failure` says why.
+	"""
+	FAILED
+}
+
+"""
 What kind of stream a codec handles.
 """
 enum TranscodeWorkerMediaKind {
@@ -52850,6 +52923,10 @@ type TranscodeWorkers {
 	`major.minor`.
 	"""
 	minimumFfmpegRelease: String!
+	"""
+	The listener workers connect to.
+	"""
+	link: TranscodeWorkerLink!
 }
 
 """

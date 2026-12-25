@@ -11,12 +11,13 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
+use axum::Router;
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Path, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
+use axum::response::Response;
 use axum::routing::post;
-use axum::{Json, Router};
+use scryer_application::transcoding::workers::listener::LinkHost;
 use scryer_application::transcoding::workers::pairing::{
     PAIRING_PROTOCOL, PairingBytes, PairingOutcome, PairingPlatform, PairingReason, PairingRequest,
 };
@@ -26,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
 use crate::error_reasons::HTTP_TRANSCODE_PAIRING_FAILED;
-use crate::middleware::request_client_ip;
+use crate::middleware::{request_client_ip, request_host_header};
 
 pub(crate) const TRANSCODE_PAIRING_PATH: &str = "/api/transcode/pairing";
 const REVEAL_PATH: &str = "/api/transcode/pairing/{pairing}/reveal";
@@ -119,14 +120,20 @@ struct Refusal<'a> {
 async fn start(
     State(state): State<PairingRouteState>,
     ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
+    uri: Uri,
     headers: HeaderMap,
     body: Body,
 ) -> Response {
     // Shown to the administrator; nothing is decided by it.
     let address = request_client_ip(&headers, Some(remote_addr));
+    // HTTP/2 carries the host in the authority.
+    let reached_by = state.app.reached_link_host(
+        request_host_header(&headers)
+            .or_else(|| uri.authority().map(|authority| authority.as_str())),
+    );
     let started = async {
         let bytes = read_body(body).await?;
-        let request = pairing_request(decode::<StartBody>(&bytes)?, address)?;
+        let request = pairing_request(decode::<StartBody>(&bytes)?, address, reached_by)?;
         state.app.start_transcode_worker_pairing(request).await
     };
     match started.await {
@@ -211,6 +218,7 @@ fn decode<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, AppError> {
 fn pairing_request(
     body: StartBody,
     address: Option<std::net::IpAddr>,
+    reached_by: Option<LinkHost>,
 ) -> Result<PairingRequest, AppError> {
     if body.protocol != PAIRING_PROTOCOL {
         return Err(PairingReason::UnsupportedProtocol.refusal());
@@ -228,12 +236,13 @@ fn pairing_request(
         worker_key: bytes(body.worker_key).ok_or_else(malformed)?,
         commitment: bytes(body.commitment).ok_or_else(malformed)?,
         address,
+        reached_by,
     })
 }
 
 fn status(reason: PairingReason) -> StatusCode {
     match reason {
-        PairingReason::Disabled => StatusCode::FORBIDDEN,
+        PairingReason::Disabled | PairingReason::HostRefused => StatusCode::FORBIDDEN,
         PairingReason::Busy | PairingReason::RateLimited => StatusCode::TOO_MANY_REQUESTS,
         PairingReason::NotFound => StatusCode::NOT_FOUND,
         PairingReason::UnsupportedProtocol
@@ -277,8 +286,21 @@ pub(crate) fn rate_limited(retry_after: Option<Duration>) -> Response {
 }
 
 fn reply(status: StatusCode, body: &impl Serialize) -> Response {
-    let mut response = (status, Json(body)).into_response();
+    let (status, body) = match scryer_codec::json::to_vec(body) {
+        Ok(body) => (status, Body::from(body)),
+        // The callers' types always encode; an empty reply names no code.
+        Err(error) => {
+            tracing::warn!(%error, "a reply to a waiting transcode worker could not be encoded");
+            (StatusCode::INTERNAL_SERVER_ERROR, Body::empty())
+        }
+    };
+    let mut response = Response::new(body);
+    *response.status_mut() = status;
     let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,

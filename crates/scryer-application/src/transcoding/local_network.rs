@@ -1,23 +1,24 @@
 //! Announcing Scryer on the local network.
 //!
-//! A worker's desktop app asks for Scryer's address. While transcoding is on
-//! and the instance setting allows it, Scryer announces its web address over
-//! mDNS so that the app can offer it. It is a convenience only: what the app
-//! finds this way is not trusted, and the worker still has to pair.
+//! A worker's desktop app asks for Scryer's address. While transcoding is on,
+//! the instance setting allows it and Scryer listens for workers, so that one
+//! can pair, Scryer announces its web address over mDNS for the app to offer. It
+//! is a convenience only: what the app finds this way is not trusted, and the
+//! worker still has to pair.
 //!
 //! [`run_local_network_announcement`] owns the announcement. It follows the
-//! two switches as they change, withdraws the announcement on shutdown, and
-//! waits for a change in between. The responder is behind
+//! two switches and the listener as they change, withdraws the announcement on
+//! shutdown, and waits for a change in between. The responder is behind
 //! [`LocalNetworkAnnouncer`].
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tokio::sync::broadcast::error::RecvError;
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
 use crate::settings::keys::{HIDDEN_SUBSYSTEMS_KEY, LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY};
+use crate::transcoding::availability::next_settings_change;
 use crate::{AppResult, AppUseCase};
 
 /// The DNS-SD service type Scryer announces.
@@ -108,23 +109,26 @@ pub trait LocalNetworkAnnouncer: Send + Sync {
 }
 
 impl AppUseCase {
-    /// Whether Scryer announces itself on the local network now: transcoding
-    /// is on, and so is the setting.
+    /// Whether Scryer announces itself on the local network now: a worker
+    /// that finds it could pair, because transcoding is on and the link
+    /// listens, and the setting is on.
     async fn announces_on_local_network(&self) -> AppResult<bool> {
-        Ok(self.transcoding_turned_on().await? && self.local_network_announce_enabled().await?)
+        let listening = self
+            .services
+            .config
+            .transcode_worker_connections
+            .listener()
+            .borrow()
+            .is_listening();
+        Ok(listening
+            && self.transcoding_turned_on().await?
+            && self.local_network_announce_enabled().await?)
     }
 }
 
-/// Whether a settings change can turn the announcement on or off.
-fn concerns_announcement(changed_keys: &[String]) -> bool {
-    changed_keys
-        .iter()
-        .any(|key| key == HIDDEN_SUBSYSTEMS_KEY || key == LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY)
-}
-
-/// Announce Scryer on the local network whenever both switches are on, until
-/// `shutdown`. A host that cannot announce is logged once; it is tried again
-/// only when a switch goes off and on.
+/// Announce Scryer on the local network whenever both switches are on and it
+/// listens for workers, until `shutdown`. A host that cannot announce is
+/// logged once; it is tried again only when one of them goes off and on.
 pub async fn run_local_network_announcement(
     app: AppUseCase,
     announcer: Arc<dyn LocalNetworkAnnouncer>,
@@ -133,6 +137,7 @@ pub async fn run_local_network_announcement(
 ) {
     let announcement = Announcement::new(&address);
     let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
+    let mut listener = app.services.config.transcode_worker_connections.listener();
     // What the switches last said, whether or not announcing then worked.
     let mut wanted = false;
     let mut failure_logged = false;
@@ -160,23 +165,16 @@ pub async fn run_local_network_announcement(
                 info!("no longer announcing Scryer on the local network");
             }
         }
-        loop {
-            let changed = tokio::select! {
-                () = shutdown.cancelled() => {
-                    announcer.withdraw().await;
-                    return;
-                }
-                changed = settings_changed.recv() => changed,
-            };
-            match changed {
-                Ok(keys) if !concerns_announcement(&keys) => {}
-                // Changes that were missed may have been these.
-                Ok(_) | Err(RecvError::Lagged(_)) => break,
-                Err(RecvError::Closed) => {
-                    announcer.withdraw().await;
-                    return;
-                }
-            }
+        let more = tokio::select! {
+            () = shutdown.cancelled() => false,
+            more = next_settings_change(&mut settings_changed, |key| {
+                key == HIDDEN_SUBSYSTEMS_KEY || key == LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY
+            }) => more,
+            Ok(()) = listener.changed() => true,
+        };
+        if !more {
+            announcer.withdraw().await;
+            return;
         }
     }
 }

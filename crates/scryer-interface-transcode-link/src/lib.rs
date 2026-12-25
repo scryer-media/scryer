@@ -34,28 +34,34 @@ mod refusals;
 mod registry;
 mod released;
 
+use std::io::ErrorKind;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
-use scryer_application::AppUseCase;
 use scryer_application::optical::OpticalEjectCode;
 use scryer_application::transcoding::started_workers::{self, StartedWorker, WorkerStream};
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
+use scryer_application::transcoding::workers::listener::{LinkFailure, LinkHost, LinkListener};
 use scryer_application::transcoding::workers::{
     self, LiveTranscodeWorker, TranscodeWorkerConnections,
 };
+use scryer_application::{AppError, AppUseCase};
 use scryer_transcode_link::Identity;
 use scryer_transcode_link::accept::{ServeLimits, serve, serve_one};
 use scryer_transcode_link::enrol::Enrolment;
 use scryer_transcode_link::log::LogIntake;
 use scryer_transcode_link::messages::Push;
 use tokio::net::TcpListener;
+use tokio::sync::watch;
 use tracing::{info, warn};
 
 pub use assemble::MatroskaJoinAssembler;
-pub use config::{LINK_ADDRESS_ENV, LINK_BIND_ENV, LinkConfig, LinkConfigError};
+pub use config::{
+    DEFAULT_LINK_PORT, LINK_ADDRESS_ENV, LINK_BIND_ENV, LinkAddress, LinkConfig, LinkConfigError,
+    LinkStart,
+};
 /// The pass spec a worker runs, as the link sends it.
 pub use scryer_transcode_command as command;
 /// The link crate, and the h2 and bytes it speaks, for a caller that drives
@@ -70,9 +76,56 @@ use registry::Registry;
 
 /// Where workers reach Scryer, known once the link listens.
 struct Endpoint {
-    address: String,
+    address: LinkAddress,
+    port: u16,
     fingerprint: String,
 }
+
+/// Why the link does not listen.
+#[derive(Debug)]
+pub enum LinkStartError {
+    /// The link key could not be loaded or created.
+    Identity(AppError),
+    /// The port could not be opened.
+    Bind {
+        bind: SocketAddr,
+        error: std::io::Error,
+    },
+    /// The bound socket did not say where it listens.
+    Listener(std::io::Error),
+    /// The link listens already, or did.
+    AlreadyStarted,
+}
+
+impl LinkStartError {
+    /// What an administrator is told; `None` when the link listens as it did.
+    fn failure(&self) -> Option<LinkFailure> {
+        match self {
+            Self::Identity(_) => Some(LinkFailure::IdentityUnavailable),
+            Self::Bind { error, .. } => Some(match error.kind() {
+                ErrorKind::AddrInUse => LinkFailure::PortInUse,
+                ErrorKind::PermissionDenied => LinkFailure::NotPermitted,
+                ErrorKind::AddrNotAvailable => LinkFailure::AddressUnavailable,
+                _ => LinkFailure::NotOpened,
+            }),
+            Self::Listener(_) => Some(LinkFailure::NotOpened),
+            Self::AlreadyStarted => None,
+        }
+    }
+}
+
+impl std::fmt::Display for LinkStartError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Identity(error) => write!(f, "could not load the link identity: {error}"),
+            Self::Bind { bind, error } => write!(f, "could not listen on {bind}: {error}"),
+            Self::Listener(error) => write!(f, "could not read the listening address: {error}"),
+            Self::AlreadyStarted => f.write_str("the worker link is already started"),
+        }
+    }
+}
+
+impl std::error::Error for LinkStartError {}
 
 /// What serving one more connection needs, kept once the link starts.
 struct Serving {
@@ -90,6 +143,7 @@ pub struct TranscodeLink {
     logs: Arc<LogIntake>,
     jobs: Arc<LinkJobs>,
     endpoint: OnceLock<Endpoint>,
+    listener: watch::Sender<LinkListener>,
     serving: OnceLock<Serving>,
 }
 
@@ -107,6 +161,7 @@ impl TranscodeLink {
             registry,
             logs: Arc::new(LogIntake::default()),
             endpoint: OnceLock::new(),
+            listener: watch::Sender::new(LinkListener::Off),
             serving: OnceLock::new(),
         }
     }
@@ -120,23 +175,40 @@ impl TranscodeLink {
 
     /// Load or create Scryer's link identity, bind `config.bind` and serve
     /// until the listener fails. Returns once the link listens, with the
-    /// future that serves it; a bind or identity failure is returned and
-    /// the link stays off.
+    /// future that serves it; a bind or identity failure is returned, kept
+    /// for administrators to see, and the link may be started again.
     pub async fn start(
         self: &Arc<Self>,
         app: AppUseCase,
         config: &LinkConfig,
-    ) -> Result<impl Future<Output = ()> + Send + 'static, String> {
-        let listener = TcpListener::bind(config.bind)
+    ) -> Result<impl Future<Output = ()> + Send + 'static, LinkStartError> {
+        let started = async {
+            let listener =
+                TcpListener::bind(config.bind)
+                    .await
+                    .map_err(|error| LinkStartError::Bind {
+                        bind: config.bind,
+                        error,
+                    })?;
+            self.start_on(
+                app,
+                listener,
+                config.address.clone(),
+                ServeLimits::default(),
+            )
             .await
-            .map_err(|error| format!("could not listen on {}: {error}", config.bind))?;
-        self.start_on(
-            app,
-            listener,
-            config.address.clone(),
-            ServeLimits::default(),
-        )
-        .await
+        }
+        .await;
+        if let Some(failure) = started.as_ref().err().and_then(LinkStartError::failure) {
+            self.note_failure(failure, Some(config.bind.port()));
+        }
+        started
+    }
+
+    /// Say why the link does not listen, for administrators to see.
+    pub fn note_failure(&self, failure: LinkFailure, port: Option<u16>) {
+        self.listener
+            .send_replace(LinkListener::Failed { failure, port });
     }
 
     /// [`TranscodeLink::start`] on a listener already bound, with the given
@@ -145,30 +217,35 @@ impl TranscodeLink {
         self: &Arc<Self>,
         app: AppUseCase,
         listener: TcpListener,
-        address: String,
+        address: impl Into<LinkAddress> + 'static,
         limits: ServeLimits,
-    ) -> Result<impl Future<Output = ()> + Send + 'static, String> {
+    ) -> Result<impl Future<Output = ()> + Send + 'static, LinkStartError> {
         let (identity, handler) = self.prepare(app.clone(), limits).await?;
         let fingerprint = identity.fingerprint();
-        let local: Option<SocketAddr> = listener.local_addr().ok();
+        let local = listener.local_addr().map_err(LinkStartError::Listener)?;
         if self
             .endpoint
             .set(Endpoint {
-                address,
+                address: address.into(),
+                port: local.port(),
                 fingerprint: fingerprint.clone(),
             })
             .is_err()
         {
-            return Err("the worker link is already started".to_string());
+            return Err(LinkStartError::AlreadyStarted);
         }
+        self.listener
+            .send_replace(LinkListener::Listening { port: local.port() });
         info!(
-            listening = ?local,
+            listening = %local,
             fingerprint = %fingerprint,
             "the transcode worker link is listening"
         );
         let policy = Arc::new(LinkPolicy::new(app, self.registry.clone()));
+        let link = self.clone();
         Ok(async move {
             serve(listener, identity, policy, limits, handler).await;
+            link.note_failure(LinkFailure::Stopped, Some(local.port()));
             warn!("the transcode worker link stopped accepting connections");
         })
     }
@@ -179,7 +256,7 @@ impl TranscodeLink {
     pub async fn start_for_started_workers(
         self: &Arc<Self>,
         app: AppUseCase,
-    ) -> Result<(), String> {
+    ) -> Result<(), LinkStartError> {
         self.prepare(app, ServeLimits::default()).await.map(|_| ())
     }
 
@@ -190,14 +267,14 @@ impl TranscodeLink {
         &self,
         app: AppUseCase,
         limits: ServeLimits,
-    ) -> Result<(Arc<Identity>, Arc<LinkHandler>), String> {
+    ) -> Result<(Arc<Identity>, Arc<LinkHandler>), LinkStartError> {
         if let Some(serving) = self.serving.get() {
             return Ok((serving.identity.clone(), serving.handler.clone()));
         }
         let seed = app
             .transcode_link_identity_seed()
             .await
-            .map_err(|error| format!("could not load the link identity: {error}"))?;
+            .map_err(LinkStartError::Identity)?;
         self.jobs.set_sink(Arc::new(app.clone()));
         let serving = self.serving.get_or_init(|| Serving {
             identity: Arc::new(Identity::from_seed(seed)),
@@ -213,10 +290,15 @@ impl TranscodeLink {
         Ok((serving.identity.clone(), serving.handler.clone()))
     }
 
-    /// The fingerprint of Scryer's link key, once the link listens.
+    /// Where workers reach Scryer, while the link listens.
+    fn endpoint(&self) -> Option<&Endpoint> {
+        let listening = self.listener.borrow().is_listening();
+        self.endpoint.get().filter(|_| listening)
+    }
+
+    /// The fingerprint of Scryer's link key, while the link listens.
     pub fn fingerprint(&self) -> Option<&str> {
-        self.endpoint
-            .get()
+        self.endpoint()
             .map(|endpoint| endpoint.fingerprint.as_str())
     }
 }
@@ -231,11 +313,20 @@ impl TranscodeWorkerConnections for TranscodeLink {
         workers::metrics::set_connected_workers(self.registry.connected_workers());
     }
 
-    fn enrolment_string(&self, token: &str) -> Option<String> {
-        let endpoint = self.endpoint.get()?;
+    fn listener(&self) -> watch::Receiver<LinkListener> {
+        self.listener.subscribe()
+    }
+
+    fn link_address(&self, reached_by: Option<&LinkHost>) -> Option<String> {
+        let endpoint = self.endpoint()?;
+        endpoint.address.for_request(reached_by, endpoint.port)
+    }
+
+    fn enrolment_string(&self, token: &str, reached_by: Option<&LinkHost>) -> Option<String> {
+        let endpoint = self.endpoint()?;
         Some(
             Enrolment {
-                address: endpoint.address.clone(),
+                address: self.link_address(reached_by)?,
                 fingerprint: endpoint.fingerprint.clone(),
                 token: token.to_string(),
             }

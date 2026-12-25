@@ -6433,7 +6433,7 @@ const nl: LocaleDictionary = {
     "Stuurt een samenvatting van je bibliotheek naar de metadatagateway, zodat Ontdekken titels kan aanbevelen op basis van wat je hebt. Kijkgegevens worden NIET naar de gateway gestuurd: wat jij en je gebruikers kijken, blijft op je eigen server. Schakel uit om Ontdekken te beperken tot openbare feeds.",
   "settings.hiddenSubsystemsLabel": "Functies",
   "settings.hiddenSubsystemsHelp":
-    "Schakel een functie uit die niemand hier gebruikt om die voor iedereen uit de menu's en de zoekfunctie te halen. Dit verandert alleen wat wordt getoond: alles wat al is ingesteld blijft werken en er wordt niets verwijderd. Transcoderen is de uitzondering: zolang het uit staat, kunnen nieuwe workers geen verbinding aanvragen en kondigt Scryer zich niet aan op het lokale netwerk.",
+    "Schakel een functie uit die niemand hier gebruikt om die voor iedereen uit de menu's en de zoekfunctie te halen. Dit verandert alleen wat wordt getoond: alles wat al is ingesteld blijft werken en er wordt niets verwijderd. Transcoderen is de uitzondering: zolang het uit staat, kunnen nieuwe workers geen verbinding aanvragen en kondigt Scryer zich niet aan op het lokale netwerk. Als je transcoderen inschakelt, gaat de poort open waarmee workers verbinden; als je het uitschakelt, sluit die poort pas wanneer Scryer opnieuw start.",
   "settings.localNetworkAnnounceLabel":
     "Scryer aankondigen op het lokale netwerk",
   "settings.localNetworkAnnounceHelp":
@@ -16829,7 +16829,15 @@ const nl: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Geef deze registratiereeks aan de worker om hem te verbinden. Ze bevat het linkadres van Scryer, de vingerafdruk van zijn sleutel en een token. Ze wordt alleen nu getoond, werkt één keer en verloopt als ze niet wordt gebruikt.",
   "transcoding.workers.linkNotListening":
-    "De workerlink luistert niet, dus alleen het token wordt getoond. Stel SCRYER_TRANSCODE_LINK_BIND en SCRYER_TRANSCODE_LINK_ADDRESS in en herstart Scryer om registratiereeksen uit te geven.",
+    "Scryer heeft geen adres om aan deze worker te geven, dus alleen het token wordt getoond. Als Scryer naar workers luistert, stel dan SCRYER_TRANSCODE_LINK_BIND en SCRYER_TRANSCODE_LINK_ADDRESS in en herstart Scryer om registratiereeksen uit te geven.",
+  "transcoding.link.listening":
+    "Workers verbinden met Scryer via TCP-poort {{port}}. Als Scryer in Docker draait, publiceer dan ook die poort.",
+  "transcoding.link.portInUse":
+    "Workers kunnen geen verbinding maken: een ander programma op deze server gebruikt TCP-poort {{port}}. Maak de poort vrij en schakel transcoderen uit en weer in, of stel een andere poort in met SCRYER_TRANSCODE_LINK_BIND en herstart Scryer.",
+  "transcoding.link.settingInvalid":
+    "Workers kunnen geen verbinding maken: SCRYER_TRANSCODE_LINK_BIND of SCRYER_TRANSCODE_LINK_ADDRESS is niet juist ingesteld. Corrigeer dit en herstart Scryer.",
+  "transcoding.link.failed":
+    "Workers kunnen geen verbinding maken: Scryer kon de poort voor hen niet openen. De reden staat in het logboek van Scryer.",
   "transcoding.workers.disconnected": "Niet verbonden",
   "transcoding.workers.holdsJob": "Houdt een taak vast",
   "transcoding.workers.tokenExpires": "Token verloopt {{time}}",

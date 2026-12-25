@@ -3548,7 +3548,7 @@ const cs: LocaleDictionary = {
     "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Data o sledování se do brány NEODESÍLAJÍ: co sledujete vy a vaši uživatelé, zůstává na vašem serveru. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
   "settings.hiddenSubsystemsLabel": "Funkce",
   "settings.hiddenSubsystemsHelp":
-    "Vypněte funkci, kterou tu nikdo nepoužívá, a zmizí všem z nabídek a z vyhledávání. Mění se jen to, co se zobrazuje: vše, co je už nastavené, běží dál a nic se nesmaže. Výjimkou je překódování: když je vypnuté, nové workery nemohou požádat o připojení a Scryer se neoznamuje v místní síti.",
+    "Vypněte funkci, kterou tu nikdo nepoužívá, a zmizí všem z nabídek a z vyhledávání. Mění se jen to, co se zobrazuje: vše, co je už nastavené, běží dál a nic se nesmaže. Výjimkou je překódování: když je vypnuté, nové workery nemohou požádat o připojení a Scryer se neoznamuje v místní síti. Zapnutím překódování se otevře port, ke kterému se workery připojují, a jeho vypnutím se tento port zavře až po restartu Scryeru.",
   "settings.localNetworkAnnounceLabel": "Oznamovat Scryer v místní síti",
   "settings.localNetworkAnnounceHelp":
     "Aplikace pro překódování na jiném počítači pak tento Scryer najde a nabídne jeho URL. Platí jen tehdy, když je překódování zapnuté. Scryer v Dockeru takto obvykle najít nelze: zadejte v aplikaci jeho URL.",
@@ -16558,7 +16558,15 @@ const cs: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Předejte tento registrační řetězec workeru, aby se připojil. Obsahuje adresu spojení Scryeru, otisk jeho klíče a token. Zobrazuje se jen teď, funguje jednou a vyprší, pokud se nepoužije.",
   "transcoding.workers.linkNotListening":
-    "Spojení s workery nenaslouchá, proto se zobrazuje jen token. Nastavte SCRYER_TRANSCODE_LINK_BIND a SCRYER_TRANSCODE_LINK_ADDRESS a restartujte Scryer, aby vydával registrační řetězce.",
+    "Scryer nemá adresu, kterou by tomuto workeru dal, proto se zobrazuje jen token. Pokud Scryer workerům naslouchá, nastavte SCRYER_TRANSCODE_LINK_BIND a SCRYER_TRANSCODE_LINK_ADDRESS a restartujte Scryer, aby vydával registrační řetězce.",
+  "transcoding.link.listening":
+    "Workery se ke Scryeru připojují na TCP portu {{port}}. Pokud Scryer běží v Dockeru, zveřejněte i tento port.",
+  "transcoding.link.portInUse":
+    "Workery se nemohou připojit: TCP port {{port}} na tomto serveru používá jiný program. Uvolněte port a překódování vypněte a znovu zapněte, nebo nastavte SCRYER_TRANSCODE_LINK_BIND na jiný port a restartujte Scryer.",
+  "transcoding.link.settingInvalid":
+    "Workery se nemohou připojit: SCRYER_TRANSCODE_LINK_BIND nebo SCRYER_TRANSCODE_LINK_ADDRESS není nastavena správně. Opravte ji a restartujte Scryer.",
+  "transcoding.link.failed":
+    "Workery se nemohou připojit: Scryer pro ně nedokázal otevřít port. Důvod je v protokolu Scryeru.",
   "transcoding.workers.disconnected": "Nepřipojen",
   "transcoding.workers.holdsJob": "Drží úlohu",
   "transcoding.workers.tokenExpires": "Token vyprší {{time}}",

@@ -6760,7 +6760,7 @@ const hu: LocaleDictionary = {
     "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. A megtekintési adatok NEM kerülnek el az átjáróhoz: amit Ön és a felhasználói néznek, az a saját kiszolgálóján marad. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
   "settings.hiddenSubsystemsLabel": "Funkciók",
   "settings.hiddenSubsystemsHelp":
-    "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik. Kivétel az átkódolás: amíg ki van kapcsolva, új feldolgozók nem kérhetnek csatlakozást, és a Scryer nem hirdeti magát a helyi hálózaton.",
+    "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik. Kivétel az átkódolás: amíg ki van kapcsolva, új feldolgozók nem kérhetnek csatlakozást, és a Scryer nem hirdeti magát a helyi hálózaton. Az átkódolás bekapcsolása megnyitja azt a portot, amelyhez a feldolgozók csatlakoznak, a kikapcsolása pedig csak a Scryer újraindításakor zárja be.",
   "settings.localNetworkAnnounceLabel": "A Scryer hirdetése a helyi hálózaton",
   "settings.localNetworkAnnounceHelp":
     "Így a másik gépen futó átkódoló alkalmazás megtalálhatja ezt a Scryert, és felajánlhatja az URL-jét. Csak akkor érvényes, ha az átkódolás be van kapcsolva. A Dockerben futó Scryer így általában nem található meg: add meg az URL-jét az alkalmazásban.",
@@ -16788,7 +16788,15 @@ const hu: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "A csatlakoztatáshoz adja meg ezt a regisztrációs karakterláncot a feldolgozónak. Tartalmazza a Scryer kapcsolati címét, a kulcsa ujjlenyomatát és egy tokent. Csak most látható, egyszer használható, és lejár, ha nem használják.",
   "transcoding.workers.linkNotListening":
-    "A feldolgozói kapcsolat nem figyel, ezért csak a token látható. Regisztrációs karakterláncok kiadásához állítsa be a SCRYER_TRANSCODE_LINK_BIND és a SCRYER_TRANSCODE_LINK_ADDRESS változót, majd indítsa újra a Scryert.",
+    "A Scryer nem tud címet adni ennek a feldolgozónak, ezért csak a token látható. Ha a Scryer figyel a feldolgozókra, regisztrációs karakterláncok kiadásához állítsa be a SCRYER_TRANSCODE_LINK_BIND és a SCRYER_TRANSCODE_LINK_ADDRESS változót, majd indítsa újra a Scryert.",
+  "transcoding.link.listening":
+    "A feldolgozók a(z) {{port}} TCP-porton csatlakoznak a Scryerhez. Ha a Scryer Dockerben fut, ezt a portot is tegye közzé.",
+  "transcoding.link.portInUse":
+    "A feldolgozók nem tudnak csatlakozni: ezen a kiszolgálón egy másik program használja a(z) {{port}} TCP-portot. Szabadítsa fel a portot, majd kapcsolja ki és újra be az átkódolást, vagy adjon meg másik portot a SCRYER_TRANSCODE_LINK_BIND változóban, és indítsa újra a Scryert.",
+  "transcoding.link.settingInvalid":
+    "A feldolgozók nem tudnak csatlakozni: a SCRYER_TRANSCODE_LINK_BIND vagy a SCRYER_TRANSCODE_LINK_ADDRESS változó értéke nem megfelelő. Javítsa ki, majd indítsa újra a Scryert.",
+  "transcoding.link.failed":
+    "A feldolgozók nem tudnak csatlakozni: a Scryer nem tudta megnyitni számukra a portot. Az ok a Scryer naplójában olvasható.",
   "transcoding.workers.disconnected": "Nincs csatlakozva",
   "transcoding.workers.holdsJob": "Egy feladatot tart",
   "transcoding.workers.tokenExpires": "A token lejár: {{time}}",

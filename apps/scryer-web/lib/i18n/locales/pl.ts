@@ -6803,7 +6803,7 @@ const pl: LocaleDictionary = {
     "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Dane o oglądaniu NIE są wysyłane do bramy: to, co oglądasz ty i twoi użytkownicy, pozostaje na twoim serwerze. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
   "settings.hiddenSubsystemsLabel": "Funkcje",
   "settings.hiddenSubsystemsHelp":
-    "Wyłącz funkcję, której nikt tutaj nie używa, aby usunąć ją z menu i wyszukiwania u wszystkich. Zmienia to tylko to, co jest wyświetlane: wszystko, co już skonfigurowano, działa dalej i nic nie jest usuwane. Wyjątkiem jest transkodowanie: gdy jest wyłączone, nowe procesy robocze nie mogą prosić o połączenie, a Scryer nie ogłasza się w sieci lokalnej.",
+    "Wyłącz funkcję, której nikt tutaj nie używa, aby usunąć ją z menu i wyszukiwania u wszystkich. Zmienia to tylko to, co jest wyświetlane: wszystko, co już skonfigurowano, działa dalej i nic nie jest usuwane. Wyjątkiem jest transkodowanie: gdy jest wyłączone, nowe procesy robocze nie mogą prosić o połączenie, a Scryer nie ogłasza się w sieci lokalnej. Włączenie transkodowania otwiera port, z którym łączą się procesy robocze, a wyłączenie nie zamyka go do czasu ponownego uruchomienia Scryera.",
   "settings.localNetworkAnnounceLabel": "Ogłaszaj Scryera w sieci lokalnej",
   "settings.localNetworkAnnounceHelp":
     "Aplikacja do transkodowania na innym komputerze może wtedy znaleźć tego Scryera i podpowiedzieć jego adres URL. Działa to tylko wtedy, gdy transkodowanie jest włączone. Scryera w Dockerze zwykle nie da się tak znaleźć: wpisz jego adres URL w aplikacji.",
@@ -16899,7 +16899,15 @@ const pl: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Przekaż ten ciąg rejestracji procesowi roboczemu, aby go połączyć. Zawiera adres łącza Scryera, odcisk jego klucza i token. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
   "transcoding.workers.linkNotListening":
-    "Łącze procesów roboczych nie nasłuchuje, więc pokazano tylko token. Ustaw SCRYER_TRANSCODE_LINK_BIND i SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
+    "Scryer nie ma adresu, który mógłby podać temu procesowi roboczemu, więc pokazano tylko token. Jeśli Scryer nasłuchuje procesów roboczych, ustaw SCRYER_TRANSCODE_LINK_BIND i SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
+  "transcoding.link.listening":
+    "Procesy robocze łączą się ze Scryerem przez port TCP {{port}}. Jeśli Scryer działa w Dockerze, opublikuj także ten port.",
+  "transcoding.link.portInUse":
+    "Procesy robocze nie mogą się połączyć: inny program na tym serwerze używa portu TCP {{port}}. Zwolnij port, a następnie wyłącz i ponownie włącz transkodowanie albo ustaw inny port w SCRYER_TRANSCODE_LINK_BIND i uruchom ponownie Scryera.",
+  "transcoding.link.settingInvalid":
+    "Procesy robocze nie mogą się połączyć: zmienna SCRYER_TRANSCODE_LINK_BIND lub SCRYER_TRANSCODE_LINK_ADDRESS nie jest poprawnie ustawiona. Popraw ją i uruchom ponownie Scryera.",
+  "transcoding.link.failed":
+    "Procesy robocze nie mogą się połączyć: Scryer nie mógł otworzyć dla nich portu. Przyczynę podaje dziennik Scryera.",
   "transcoding.workers.disconnected": "Niepołączony",
   "transcoding.workers.holdsJob": "Trzyma zadanie",
   "transcoding.workers.tokenExpires": "Token wygasa {{time}}",

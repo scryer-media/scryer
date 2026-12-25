@@ -6389,7 +6389,7 @@ const ko: LocaleDictionary = {
     "라이브러리 요약을 메타데이터 게이트웨이로 보내 보유한 작품을 기준으로 발견이 타이틀을 추천할 수 있게 합니다. 시청 데이터는 게이트웨이로 절대 전송되지 않습니다. 나와 사용자들이 시청한 내용은 내 서버에만 남습니다. 끄면 발견은 공개 피드만 사용합니다.",
   "settings.hiddenSubsystemsLabel": "기능",
   "settings.hiddenSubsystemsHelp":
-    "여기서 아무도 쓰지 않는 기능을 끄면 모든 사용자의 메뉴와 검색에서 사라집니다. 표시되는 내용만 바뀝니다. 이미 설정된 것은 계속 실행되고 아무것도 삭제되지 않습니다. 트랜스코딩은 예외입니다. 꺼져 있는 동안에는 새 워커가 연결을 요청할 수 없고 Scryer가 로컬 네트워크에 자신을 알리지 않습니다.",
+    "여기서 아무도 쓰지 않는 기능을 끄면 모든 사용자의 메뉴와 검색에서 사라집니다. 표시되는 내용만 바뀝니다. 이미 설정된 것은 계속 실행되고 아무것도 삭제되지 않습니다. 트랜스코딩은 예외입니다. 꺼져 있는 동안에는 새 워커가 연결을 요청할 수 없고 Scryer가 로컬 네트워크에 자신을 알리지 않습니다. 트랜스코딩을 켜면 워커가 연결하는 포트가 열리며, 꺼도 Scryer를 다시 시작할 때까지 그 포트는 닫히지 않습니다.",
   "settings.localNetworkAnnounceLabel": "로컬 네트워크에 Scryer 알리기",
   "settings.localNetworkAnnounceHelp":
     "다른 컴퓨터의 트랜스코딩 앱이 이 Scryer를 찾아 URL을 제안할 수 있습니다. 트랜스코딩이 켜져 있는 동안에만 적용됩니다. Docker의 Scryer는 보통 이 방법으로 찾을 수 없으니 앱에 URL을 직접 입력하세요.",
@@ -16346,7 +16346,15 @@ const ko: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
   "transcoding.workers.linkNotListening":
-    "워커 링크가 수신 대기 중이 아니어서 토큰만 표시됩니다. SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
+    "이 워커에 알려 줄 주소가 없어 토큰만 표시됩니다. Scryer가 워커 연결을 수신 대기 중이라면 SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
+  "transcoding.link.listening":
+    "워커는 TCP 포트 {{port}}로 Scryer에 연결합니다. Scryer를 Docker에서 실행한다면 이 포트도 게시하세요.",
+  "transcoding.link.portInUse":
+    "워커가 연결할 수 없습니다. 이 서버의 다른 프로그램이 TCP 포트 {{port}}를 사용 중입니다. 포트를 비운 뒤 트랜스코딩을 껐다가 다시 켜거나, SCRYER_TRANSCODE_LINK_BIND에 다른 포트를 설정하고 Scryer를 다시 시작하세요.",
+  "transcoding.link.settingInvalid":
+    "워커가 연결할 수 없습니다. SCRYER_TRANSCODE_LINK_BIND 또는 SCRYER_TRANSCODE_LINK_ADDRESS 설정이 올바르지 않습니다. 고친 뒤 Scryer를 다시 시작하세요.",
+  "transcoding.link.failed":
+    "워커가 연결할 수 없습니다. Scryer가 워커용 포트를 열지 못했습니다. 이유는 Scryer 로그에 있습니다.",
   "transcoding.workers.disconnected": "연결 안 됨",
   "transcoding.workers.holdsJob": "작업을 보유 중",
   "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",

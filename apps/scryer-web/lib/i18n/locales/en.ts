@@ -6633,7 +6633,7 @@ const en: LocaleDictionary = {
     "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Watch data is NOT sent to the gateway: what you and your users watch stays on your server. Turn off to keep Discovery to public feeds only.",
   "settings.hiddenSubsystemsLabel": "Features",
   "settings.hiddenSubsystemsHelp":
-    "Turn off a feature nobody here uses to remove it from the menus and search for everyone. This only changes what is shown: anything already set up keeps running, and nothing is deleted. Transcoding is the exception: while it is off, new workers cannot ask to connect and Scryer does not announce itself on the local network.",
+    "Turn off a feature nobody here uses to remove it from the menus and search for everyone. This only changes what is shown: anything already set up keeps running, and nothing is deleted. Transcoding is the exception: while it is off, new workers cannot ask to connect and Scryer does not announce itself on the local network. Turning transcoding on opens the port workers connect to, and turning it off does not close that port until Scryer restarts.",
   "settings.localNetworkAnnounceLabel": "Announce Scryer on the local network",
   "settings.localNetworkAnnounceHelp":
     "The transcode app on another computer can then find this Scryer and offer its URL. This only applies while transcoding is on. A Scryer in Docker usually cannot be found this way: enter its URL in the app instead.",
@@ -16434,7 +16434,15 @@ const en: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Give this enrolment string to the worker to connect it. It carries Scryer's link address, the fingerprint of its key and a token. It is shown only now, works once, and expires if it is not used.",
   "transcoding.workers.linkNotListening":
-    "The worker link is not listening, so only the token is shown. Set SCRYER_TRANSCODE_LINK_BIND and SCRYER_TRANSCODE_LINK_ADDRESS and restart Scryer to issue enrolment strings.",
+    "Scryer has no address to give this worker, so only the token is shown. If Scryer is listening for workers, set SCRYER_TRANSCODE_LINK_BIND and SCRYER_TRANSCODE_LINK_ADDRESS and restart Scryer to issue enrolment strings.",
+  "transcoding.link.listening":
+    "Workers connect to Scryer on TCP port {{port}}. If Scryer runs in Docker, publish that port as well.",
+  "transcoding.link.portInUse":
+    "Workers cannot connect: another program on this server uses TCP port {{port}}. Free the port, then turn transcoding off and on again, or set SCRYER_TRANSCODE_LINK_BIND to another port and restart Scryer.",
+  "transcoding.link.settingInvalid":
+    "Workers cannot connect: SCRYER_TRANSCODE_LINK_BIND or SCRYER_TRANSCODE_LINK_ADDRESS is not set correctly. Correct it and restart Scryer.",
+  "transcoding.link.failed":
+    "Workers cannot connect: Scryer could not open the port for them. Scryer's log says why.",
   "transcoding.workers.disconnected": "Not connected",
   "transcoding.workers.holdsJob": "Holds a job",
   "transcoding.workers.tokenExpires": "Token expires {{time}}",

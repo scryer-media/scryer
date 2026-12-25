@@ -6858,7 +6858,7 @@ const ro: LocaleDictionary = {
     "Trimite un rezumat al bibliotecii dvs. la gateway-ul de metadate, astfel încât Descoperirea să poată recomanda titluri pe baza a ceea ce dețineți. Datele de vizionare NU sunt trimise la gateway: ceea ce vizionați dvs. și utilizatorii rămâne pe serverul dvs. Opriți-o pentru a limita Descoperirea la fluxurile publice.",
   "settings.hiddenSubsystemsLabel": "Funcții",
   "settings.hiddenSubsystemsHelp":
-    "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge. Transcodarea este excepția: cât timp este dezactivată, lucrătorii noi nu pot cere conectarea, iar Scryer nu se anunță în rețeaua locală.",
+    "Dezactivează o funcție pe care nu o folosește nimeni aici pentru a o elimina din meniuri și din căutare pentru toți. Se schimbă doar ce este afișat: tot ce este deja configurat continuă să ruleze și nimic nu se șterge. Transcodarea este excepția: cât timp este dezactivată, lucrătorii noi nu pot cere conectarea, iar Scryer nu se anunță în rețeaua locală. Activarea transcodării deschide portul la care se conectează lucrătorii, iar dezactivarea ei nu închide portul până la repornirea Scryer.",
   "settings.localNetworkAnnounceLabel": "Anunță Scryer în rețeaua locală",
   "settings.localNetworkAnnounceHelp":
     "Aplicația de transcodare de pe alt calculator poate astfel găsi acest Scryer și îi poate propune URL-ul. Se aplică numai cât timp transcodarea este activată. Un Scryer în Docker de obicei nu poate fi găsit astfel: introdu URL-ul lui în aplicație.",
@@ -17082,7 +17082,15 @@ const ro: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Dați acest șir de înrolare lucrătorului pentru a-l conecta. Conține adresa de legătură a Scryer, amprenta cheii sale și un token. Este afișat doar acum, funcționează o singură dată și expiră dacă nu este folosit.",
   "transcoding.workers.linkNotListening":
-    "Legătura pentru lucrători nu ascultă, așa că este afișat doar tokenul. Setați SCRYER_TRANSCODE_LINK_BIND și SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
+    "Scryer nu are o adresă pe care să o dea acestui lucrător, așa că este afișat doar tokenul. Dacă Scryer ascultă conexiunile lucrătorilor, setați SCRYER_TRANSCODE_LINK_BIND și SCRYER_TRANSCODE_LINK_ADDRESS și reporniți Scryer pentru a emite șiruri de înrolare.",
+  "transcoding.link.listening":
+    "Lucrătorii se conectează la Scryer pe portul TCP {{port}}. Dacă Scryer rulează în Docker, publicați și acest port.",
+  "transcoding.link.portInUse":
+    "Lucrătorii nu se pot conecta: alt program de pe acest server folosește portul TCP {{port}}. Eliberați portul, apoi dezactivați și reactivați transcodarea, sau setați alt port în SCRYER_TRANSCODE_LINK_BIND și reporniți Scryer.",
+  "transcoding.link.settingInvalid":
+    "Lucrătorii nu se pot conecta: SCRYER_TRANSCODE_LINK_BIND sau SCRYER_TRANSCODE_LINK_ADDRESS nu este setată corect. Corectați-o și reporniți Scryer.",
+  "transcoding.link.failed":
+    "Lucrătorii nu se pot conecta: Scryer nu a putut deschide portul pentru ei. Jurnalul Scryer arată motivul.",
   "transcoding.workers.disconnected": "Neconectat",
   "transcoding.workers.holdsJob": "Reține o sarcină",
   "transcoding.workers.tokenExpires": "Tokenul expiră {{time}}",

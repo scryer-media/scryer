@@ -2656,6 +2656,7 @@ async fn waiting_pairing(ctx: &TestContext) -> String {
             worker_key: bytes("000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"),
             commitment: bytes("917447d7c1467df720f77c582ca64046aa8eecec8f45c1dfd27c43958a932f6a"),
             address: Some("192.0.2.4".parse().expect("ip")),
+            reached_by: None,
         })
         .await
         .expect("started");

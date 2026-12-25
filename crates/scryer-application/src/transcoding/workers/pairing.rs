@@ -30,6 +30,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use tracing::info;
 
+use super::listener::LinkHost;
 use super::{MAX_NAME_CHARS, TranscodeWorkerView};
 use crate::{AppError, AppResult, AppUseCase, User};
 
@@ -77,6 +78,9 @@ crate::reason_codes! {
         /// The waiting worker's key already belongs to a registered worker,
         /// which has to be removed first. Said to administrators only.
         AlreadyRegistered => "TRANSCODE_PAIRING_ALREADY_REGISTERED",
+        /// The worker reached Scryer at a host Scryer does not accept, so it
+        /// could not be told where to connect.
+        HostRefused => "TRANSCODE_PAIRING_HOST_REFUSED",
     }
 }
 
@@ -102,6 +106,9 @@ impl PairingReason {
             Self::AlreadyRegistered => {
                 "This worker's key already belongs to a registered worker. Remove that worker first."
             }
+            Self::HostRefused => {
+                "Scryer does not accept this address. Use one its administrator allows."
+            }
         }
     }
 
@@ -115,7 +122,8 @@ impl PairingReason {
             | Self::UnsupportedProtocol
             | Self::Malformed
             | Self::CommitmentMismatch
-            | Self::AlreadyRegistered => AppError::validation_refused(self.code(), self.message()),
+            | Self::AlreadyRegistered
+            | Self::HostRefused => AppError::validation_refused(self.code(), self.message()),
         }
     }
 }
@@ -218,6 +226,9 @@ pub struct PairingRequest {
     /// Where the request came from. Shown to the administrator, and decides
     /// nothing.
     pub address: Option<IpAddr>,
+    /// The host the worker reached Scryer at, where it is told to connect
+    /// when the environment names no address.
+    pub reached_by: Option<LinkHost>,
 }
 
 /// A pairing that began: what the worker is told.
@@ -503,6 +514,7 @@ impl Pairings {
             worker_key: pairing.request.worker_key,
             core_key: pairing.core_key,
             name: pairing.request.name.clone(),
+            reached_by: pairing.request.reached_by.clone(),
         })
     }
 
@@ -544,6 +556,7 @@ struct Decision<'a> {
     worker_key: PairingBytes,
     core_key: PairingBytes,
     name: String,
+    reached_by: Option<LinkHost>,
 }
 
 impl Decision<'_> {
@@ -603,6 +616,15 @@ impl AppUseCase {
         request: PairingRequest,
     ) -> AppResult<StartedPairing> {
         let core_key = self.pairing_core_key().await?;
+        if self
+            .services
+            .config
+            .transcode_worker_connections
+            .link_address(request.reached_by.as_ref())
+            .is_none()
+        {
+            return Err(PairingReason::HostRefused.refusal());
+        }
         self.transcode_queue().pairings.start(
             checked_request(request)?,
             core_key,
@@ -711,7 +733,11 @@ impl AppUseCase {
             return Err(PairingReason::AlreadyRegistered.refusal());
         }
         let registered = self
-            .register_worker_awaiting_key(name.unwrap_or(&decision.name), Some(worker_key))
+            .register_worker_awaiting_key(
+                name.unwrap_or(&decision.name),
+                Some(worker_key),
+                decision.reached_by.as_ref(),
+            )
             .await?;
         let enrolment = registered
             .enrolment_string

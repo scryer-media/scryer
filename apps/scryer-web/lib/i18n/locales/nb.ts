@@ -6720,7 +6720,7 @@ const nb: LocaleDictionary = {
     "Sender et sammendrag av biblioteket ditt til metadata-gatewayen, slik at Utforsk kan anbefale titler ut fra det du eier. Visningsdata sendes IKKE til gatewayen: Det du og brukerne dine ser på, blir på serveren din. Slå av for å begrense Utforsk til offentlige feeder.",
   "settings.hiddenSubsystemsLabel": "Funksjoner",
   "settings.hiddenSubsystemsHelp":
-    "Slå av en funksjon ingen her bruker, for å fjerne den fra menyene og søket for alle. Dette endrer bare hva som vises: alt som allerede er satt opp, fortsetter å kjøre, og ingenting slettes. Omkoding er unntaket: mens den er slått av, kan ikke nye arbeidere be om å koble til, og Scryer kunngjør seg ikke på det lokale nettverket.",
+    "Slå av en funksjon ingen her bruker, for å fjerne den fra menyene og søket for alle. Dette endrer bare hva som vises: alt som allerede er satt opp, fortsetter å kjøre, og ingenting slettes. Omkoding er unntaket: mens den er slått av, kan ikke nye arbeidere be om å koble til, og Scryer kunngjør seg ikke på det lokale nettverket. Når omkoding slås på, åpnes porten arbeiderne kobler til, og når den slås av, lukkes ikke porten før Scryer startes på nytt.",
   "settings.localNetworkAnnounceLabel":
     "Kunngjør Scryer på det lokale nettverket",
   "settings.localNetworkAnnounceHelp":
@@ -16776,7 +16776,15 @@ const nb: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Gi denne registreringsstrengen til arbeideren for å koble den til. Den inneholder Scryers koblingsadresse, fingeravtrykket til nøkkelen og et token. Den vises bare nå, virker én gang og utløper hvis den ikke brukes.",
   "transcoding.workers.linkNotListening":
-    "Arbeiderkoblingen lytter ikke, så bare tokenet vises. Angi SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS og start Scryer på nytt for å utstede registreringsstrenger.",
+    "Scryer har ingen adresse å gi denne arbeideren, så bare tokenet vises. Hvis Scryer lytter etter arbeidere, angir du SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS og starter Scryer på nytt for å utstede registreringsstrenger.",
+  "transcoding.link.listening":
+    "Arbeidere kobler til Scryer på TCP-port {{port}}. Hvis Scryer kjører i Docker, må du publisere den porten også.",
+  "transcoding.link.portInUse":
+    "Arbeidere kan ikke koble til: et annet program på denne serveren bruker TCP-port {{port}}. Frigjør porten, og slå omkoding av og på igjen, eller angi en annen port i SCRYER_TRANSCODE_LINK_BIND og start Scryer på nytt.",
+  "transcoding.link.settingInvalid":
+    "Arbeidere kan ikke koble til: SCRYER_TRANSCODE_LINK_BIND eller SCRYER_TRANSCODE_LINK_ADDRESS er ikke riktig angitt. Rett den og start Scryer på nytt.",
+  "transcoding.link.failed":
+    "Arbeidere kan ikke koble til: Scryer kunne ikke åpne porten for dem. Årsaken står i Scryers logg.",
   "transcoding.workers.disconnected": "Ikke tilkoblet",
   "transcoding.workers.holdsJob": "Holder en jobb",
   "transcoding.workers.tokenExpires": "Tokenet utløper {{time}}",

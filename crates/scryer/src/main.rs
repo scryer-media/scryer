@@ -92,6 +92,7 @@ mod splash;
 mod startup_auth;
 mod startup_migrations;
 mod transcode_comparison_routes;
+mod transcode_link_listener;
 mod transcode_pairing_routes;
 mod tray_commands;
 /// The messages the desktop wrapper and the server it started exchange. Both
@@ -233,46 +234,6 @@ const LOG_FORMAT_ENV: &str = "SCRYER_LOG_FORMAT";
 fn compiled_binary_lane() -> scryer_runtime_info::BinaryLane {
     scryer_runtime_info::BinaryLane::parse(env!("SCRYER_COMPILED_BUILD_LANE"))
         .expect("SCRYER_COMPILED_BUILD_LANE must be emitted by build.rs")
-}
-
-/// Make the link ready for the workers Scryer starts itself, and listen for
-/// enrolled workers when the link is configured. A setting or bind failure
-/// is logged and leaves the listener off; Scryer runs without it.
-async fn start_transcode_link(
-    link: &Arc<scryer_interface_transcode_link::TranscodeLink>,
-    app_use_case: &AppUseCase,
-    restore: &Arc<scryer_application::RestoreCoordinator>,
-) {
-    if let Err(error) = link.start_for_started_workers(app_use_case.clone()).await {
-        tracing::warn!(%error, "the transcode worker link is off");
-        return;
-    }
-    let config = match scryer_interface_transcode_link::LinkConfig::from_env() {
-        Ok(Some(config)) => config,
-        Ok(None) => return,
-        Err(error) => {
-            tracing::warn!(
-                variable = error.variable(),
-                %error,
-                "the transcode worker link is not listening: its setting is invalid"
-            );
-            return;
-        }
-    };
-    let serving = match link.start(app_use_case.clone(), &config).await {
-        Ok(serving) => serving,
-        Err(error) => {
-            tracing::warn!(%error, "the transcode worker link is not listening");
-            return;
-        }
-    };
-    let shutdown = restore.shutdown_workers.child_token();
-    restore.spawn_worker(async move {
-        tokio::select! {
-            _ = shutdown.cancelled() => {}
-            _ = serving => {}
-        }
-    });
 }
 
 fn spawn_plugin_catalog_refresh_task(app_use_case: AppUseCase) {
@@ -2169,7 +2130,13 @@ async fn bootstrap_application(
     // way, before any worker is handed the kept ones.
     app_use_case.sweep_optical_key_folder().await;
     if !transcoding_disabled {
-        start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
+        transcode_link_listener::start(
+            transcode_link.clone(),
+            app_use_case.clone(),
+            bind.listening.ip(),
+            &restore_workers,
+        )
+        .await;
     }
     // The installed managed ffmpeg, from the settings alone; a binary that is
     // gone shows as a failed probe.

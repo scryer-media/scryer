@@ -656,7 +656,7 @@ impl Fixture {
     ) -> String {
         let id = self
             .app
-            .register_transcode_worker(&self.admin, name)
+            .register_transcode_worker(&self.admin, name, None)
             .await
             .expect("registered")
             .worker
@@ -7752,7 +7752,7 @@ async fn a_disabled_instance_refuses_what_starts_or_sets_up_transcoding() {
         "name a profile in a quality profile",
     );
     assert_disabled(
-        app.register_transcode_worker(admin, "Another").await,
+        app.register_transcode_worker(admin, "Another", None).await,
         "register a worker",
     );
     assert_disabled(
