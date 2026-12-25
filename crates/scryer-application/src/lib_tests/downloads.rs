@@ -9664,7 +9664,12 @@ async fn shared_native_probe_rejects_source_changes_in_both_production_paths() {
         },
     );
     assert!(
-        matches!(catalog, Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. }) if message.contains("source changed"))
+        matches!(
+            catalog,
+            Ok(crate::MediaAnalysisOutcome::Unreadable(unreadable))
+                if unreadable.cause == crate::MediaSourceUnreadableCause::Changed
+        ),
+        "a source that changed under the catalog's probe is unread, not analysed"
     );
     let crate::post_download_gate::ImportedFileGateDecision::Rejected(rejection) = imported else {
         panic!("a changed source must not become an accepted metadata failure");
