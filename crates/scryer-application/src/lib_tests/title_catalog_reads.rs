@@ -512,8 +512,10 @@ async fn manual_import_verdicts_refuse_an_oversized_request_and_another_members_
     .await
     .expect_err("another member's selection");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_UNAVAILABLE)
+        error
+            .validation_reason()
+            .and_then(crate::IntegrationReason::parse),
+        Some(crate::IntegrationReason::ManualImportSelectionUnavailable)
     );
 }
 

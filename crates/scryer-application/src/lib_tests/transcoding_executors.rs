@@ -356,8 +356,8 @@ async fn a_proxy_an_ssh_host_uses_cannot_be_deleted_or_disabled() {
         .await
         .expect_err("refused");
     assert_eq!(
-        reason(&error),
-        crate::error_reasons::integration::PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS
+        crate::IntegrationReason::of(&error),
+        Some(crate::IntegrationReason::ProxyConfigUsedByTranscodeSshHosts)
     );
     assert_eq!(
         fact(
@@ -389,8 +389,8 @@ async fn a_proxy_an_ssh_host_uses_cannot_be_deleted_or_disabled() {
         .await
         .expect_err("refused");
     assert_eq!(
-        reason(&error),
-        crate::error_reasons::integration::PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS
+        crate::IntegrationReason::of(&error),
+        Some(crate::IntegrationReason::ProxyConfigUsedByEnabledTranscodeSshHosts)
     );
     assert!(
         f.proxies
@@ -428,8 +428,8 @@ async fn a_disabled_ssh_host_lets_its_proxy_be_disabled_but_not_deleted() {
         .await
         .expect_err("refused");
     assert_eq!(
-        reason(&error),
-        crate::error_reasons::integration::PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS
+        crate::IntegrationReason::of(&error),
+        Some(crate::IntegrationReason::ProxyConfigUsedByTranscodeSshHosts)
     );
 }
 

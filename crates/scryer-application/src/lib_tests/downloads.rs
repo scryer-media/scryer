@@ -18249,8 +18249,10 @@ async fn ignoring_a_download_whose_import_settled_is_refused_with_its_reason() {
         .await
         .expect_err("an imported, seeding download is not ignorable");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_IGNORABLE),
+        error
+            .validation_reason()
+            .and_then(crate::IntegrationReason::parse),
+        Some(crate::IntegrationReason::TrackedDownloadNotIgnorable),
         "{error:?}"
     );
     assert!(download_submissions.store.lock().await.is_empty());
@@ -18313,8 +18315,10 @@ async fn retry_now_runs_only_an_import_waiting_out_its_backoff() {
             .await
             .expect_err("an import with no backoff is not waiting to be retried");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY),
+            error
+                .validation_reason()
+                .and_then(crate::IntegrationReason::parse),
+            Some(crate::IntegrationReason::TrackedDownloadNotWaitingForImportRetry),
             "{error:?}"
         );
         assert!(
@@ -24116,14 +24120,14 @@ fn reach_through_solver_input(reach_through: Option<&str>) -> crate::NewProxyCon
     }
 }
 
-fn reach_through_reason(error: &AppError) -> Option<&'static str> {
-    error.validation_reason()
+fn reach_through_reason(error: &AppError) -> Option<crate::IntegrationReason> {
+    error
+        .validation_reason()
+        .and_then(crate::IntegrationReason::parse)
 }
 
 #[tokio::test]
 async fn a_solver_reach_through_must_name_an_enabled_transport_or_tunnel() {
-    use crate::error_reasons::integration as reasons;
-
     let proxy_configs = Arc::new(RetainedProxyRepo::with_entry(retained_proxy_fixture(true)));
     let (base_app, user) = bootstrap();
     let app = base_app
@@ -24135,7 +24139,7 @@ async fn a_solver_reach_through_must_name_an_enabled_transport_or_tunnel() {
         .expect_err("a missing route target must be refused");
     assert_eq!(
         reach_through_reason(&missing),
-        Some(reasons::PROXY_REACH_THROUGH_NOT_FOUND)
+        Some(crate::IntegrationReason::ProxyReachThroughNotFound)
     );
 
     let other_solver = app
@@ -24149,7 +24153,7 @@ async fn a_solver_reach_through_must_name_an_enabled_transport_or_tunnel() {
         .expect_err("a solver cannot be the route");
     assert_eq!(
         reach_through_reason(&through_solver),
-        Some(reasons::PROXY_REACH_THROUGH_IS_SOLVER)
+        Some(crate::IntegrationReason::ProxyReachThroughIsSolver)
     );
 
     let mut transport = reach_through_solver_input(Some("retained-proxy"));
@@ -24161,7 +24165,7 @@ async fn a_solver_reach_through_must_name_an_enabled_transport_or_tunnel() {
         .expect_err("only a solver takes a route");
     assert_eq!(
         reach_through_reason(&on_transport),
-        Some(reasons::PROXY_REACH_THROUGH_REQUIRES_SOLVER)
+        Some(crate::IntegrationReason::ProxyReachThroughRequiresSolver)
     );
 
     let to_itself = app
@@ -24177,7 +24181,7 @@ async fn a_solver_reach_through_must_name_an_enabled_transport_or_tunnel() {
         .expect_err("a solver cannot be reached through itself");
     assert_eq!(
         reach_through_reason(&to_itself),
-        Some(reasons::PROXY_REACH_THROUGH_SELF)
+        Some(crate::IntegrationReason::ProxyReachThroughSelf)
     );
 
     proxy_configs.set_enabled("retained-proxy", false).await;
@@ -24187,7 +24191,7 @@ async fn a_solver_reach_through_must_name_an_enabled_transport_or_tunnel() {
         .expect_err("a disabled route target must be refused");
     assert_eq!(
         reach_through_reason(&disabled),
-        Some(reasons::PROXY_REACH_THROUGH_DISABLED)
+        Some(crate::IntegrationReason::ProxyReachThroughDisabled)
     );
 
     proxy_configs.set_enabled("retained-proxy", true).await;
@@ -24229,7 +24233,7 @@ async fn a_route_in_use_by_a_solver_cannot_be_disabled_or_deleted() {
         .expect_err("disabling a route an enabled solver uses must be refused");
     assert_eq!(
         reach_through_reason(&disable),
-        Some(reasons::PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS)
+        Some(crate::IntegrationReason::ProxyConfigReachedThroughBySolvers)
     );
     let facts = disable.refusal_facts();
     assert_eq!(facts.len(), 1);
@@ -24260,7 +24264,7 @@ async fn a_route_in_use_by_a_solver_cannot_be_disabled_or_deleted() {
         .expect_err("deleting a route a solver names must be refused");
     assert_eq!(
         reach_through_reason(&delete),
-        Some(reasons::PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS)
+        Some(crate::IntegrationReason::ProxyConfigReachedThroughBySolvers)
     );
     {
         let entries = proxy_configs.entries.lock().await;
@@ -24301,7 +24305,7 @@ async fn a_route_in_use_by_a_solver_cannot_be_disabled_or_deleted() {
         .expect_err("a solver cannot be enabled onto a disabled route");
     assert_eq!(
         reach_through_reason(&reenable),
-        Some(reasons::PROXY_REACH_THROUGH_DISABLED)
+        Some(crate::IntegrationReason::ProxyReachThroughDisabled)
     );
 
     // A patch that repeats the stored route is not a route change, so the
@@ -25716,8 +25720,10 @@ async fn an_unclassified_native_probe_failure_is_a_coded_refusal() {
         .expect_err("connection test fails");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::integration::DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED),
+        error
+            .validation_reason()
+            .and_then(crate::IntegrationReason::parse),
+        Some(crate::IntegrationReason::DownloadClientConnectionTestFailed),
         "{error:?}"
     );
     match error {
@@ -33521,8 +33527,10 @@ async fn a_second_manual_import_is_never_queued_with_its_choices_dropped() {
         .await
         .expect_err("another pick is refused, not answered as queued");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED)
+        refused
+            .validation_reason()
+            .and_then(crate::IntegrationReason::parse),
+        Some(crate::IntegrationReason::ManualImportOtherPickQueued)
     );
     assert_eq!(
         stored_record(&fixture, &first.import_id).await.payload_json,
@@ -33907,8 +33915,10 @@ async fn operator_removal_refuses_to_delete_files_a_client_cannot_delete() {
             .await
             .expect_err("deleting files is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::integration::DOWNLOAD_FILES_DELETE_UNSUPPORTED),
+            error
+                .validation_reason()
+                .and_then(crate::IntegrationReason::parse),
+            Some(crate::IntegrationReason::DownloadFilesDeleteUnsupported),
             "{client_type}"
         );
         assert!(fixture.commands.queued.lock().await.is_empty());
@@ -33927,7 +33937,7 @@ async fn operator_removal_refuses_to_delete_files_a_client_cannot_delete() {
         assert!(!options.delete_files_by_default);
         assert_eq!(
             options.delete_files_unavailable_reason,
-            Some(crate::error_reasons::integration::DOWNLOAD_FILES_DELETE_UNSUPPORTED)
+            Some(crate::IntegrationReason::DownloadFilesDeleteUnsupported)
         );
     }
 }
@@ -33961,8 +33971,10 @@ async fn operator_removal_keeps_files_another_grab_left_in_the_library() {
         .await
         .expect_err("the library's files are not deleted");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::integration::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES)
+        error
+            .validation_reason()
+            .and_then(crate::IntegrationReason::parse),
+        Some(crate::IntegrationReason::DownloadFilesMayBeLibraryFiles)
     );
     assert!(fixture.commands.queued.lock().await.is_empty());
 
@@ -34005,8 +34017,10 @@ async fn operator_removal_without_a_binding_keeps_the_files() {
         .await
         .expect_err("files of an unknown download are not deleted");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::integration::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES)
+        error
+            .validation_reason()
+            .and_then(crate::IntegrationReason::parse),
+        Some(crate::IntegrationReason::DownloadFilesMayBeLibraryFiles)
     );
 }
 

@@ -1740,7 +1740,7 @@ async fn a_disc_pick_never_reopens_or_overwrites_its_import() {
 /// import ended, or asks for reconciliation, a new pick replaces it.
 #[tokio::test]
 async fn an_ordinary_pick_never_drops_or_overwrites_the_one_queued() {
-    let refusal = scryer_application::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED;
+    let refusal = scryer_application::IntegrationReason::ManualImportOtherPickQueued;
     let store = store().await;
     let id = queue_manual_pick(&store, "/downloads/Film.mkv", "title-a").await.unwrap();
     for status in [ImportStatus::Pending, ImportStatus::Processing] {
@@ -1751,7 +1751,10 @@ async fn an_ordinary_pick_never_drops_or_overwrites_the_one_queued() {
             ("/downloads/Extras.mkv", "title-a"),
         ] {
             let refused = queue_manual_pick(&store, file, title).await.unwrap_err();
-            assert_eq!(refused.validation_reason(), Some(refusal), "{status:?} {file} {title}");
+            assert_eq!(refused
+                    .validation_reason()
+                    .and_then(scryer_application::IntegrationReason::parse),
+                Some(refusal), "{status:?} {file} {title}");
         }
         let kept = store.get_import_by_id(&id).await.unwrap().unwrap();
         assert_eq!(kept.status, status, "the queued import goes on as it is");
@@ -1789,8 +1792,8 @@ async fn two_ordinary_picks_queued_at_once_are_both_queued_only_when_they_agree(
         other => panic!("exactly one pick must land: {other:?}"),
     };
     assert_eq!(
-        refused.validation_reason(),
-        Some(scryer_application::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED)
+        refused.validation_reason().and_then(scryer_application::IntegrationReason::parse),
+        Some(scryer_application::IntegrationReason::ManualImportOtherPickQueued)
     );
     assert_eq!(payload_of(&store, &landed).await["title_id"], title);
 

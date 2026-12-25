@@ -1611,17 +1611,16 @@ pub(crate) async fn operator_file_deletion_refusal(
     job: &crate::ClientJobLocator,
     download_id: Option<&scryer_domain::download_identity::DownloadId>,
     settle_unsettled: bool,
-) -> AppResult<Option<&'static str>> {
-    use crate::error_reasons::integration as reasons;
+) -> AppResult<Option<crate::IntegrationReason>> {
     if job.client_type == crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE
         || !client_deletes_its_payload(app, job.client_id_or_empty(), &job.client_type).await
     {
-        return Ok(Some(reasons::DOWNLOAD_FILES_DELETE_UNSUPPORTED));
+        return Ok(Some(crate::IntegrationReason::DownloadFilesDeleteUnsupported));
     }
     // Without the download's identity nothing tells whether an import left
     // its files in the library.
     let Some(download_id) = download_id else {
-        return Ok(Some(reasons::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES));
+        return Ok(Some(crate::IntegrationReason::DownloadFilesMayBeLibraryFiles));
     };
     let sources = app
         .services
@@ -1630,10 +1629,10 @@ pub(crate) async fn operator_file_deletion_refusal(
         .download_import_sources(Some(download_id), job)
         .await?;
     if sources.held {
-        return Ok(Some(reasons::DOWNLOAD_FILES_IN_USE));
+        return Ok(Some(crate::IntegrationReason::DownloadFilesInUse));
     }
     if sources.library_holds_payload {
-        return Ok(Some(reasons::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES));
+        return Ok(Some(crate::IntegrationReason::DownloadFilesMayBeLibraryFiles));
     }
     if settle_unsettled
         && !sources.library_file_unsettled.is_empty()
@@ -1641,7 +1640,7 @@ pub(crate) async fn operator_file_deletion_refusal(
             .await
             != Some(false)
     {
-        return Ok(Some(reasons::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES));
+        return Ok(Some(crate::IntegrationReason::DownloadFilesMayBeLibraryFiles));
     }
     Ok(None)
 }

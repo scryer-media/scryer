@@ -647,7 +647,7 @@ pub(crate) enum FinalizeIgnoredOutcome {
 }
 
 fn preserved_terminal_ignore_error(state: &str) -> AppError {
-    AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_ALREADY_RESOLVED, format!(
+    AppError::validation_refused(crate::IntegrationReason::DownloadAlreadyResolved, format!(
         "download already resolved as {state}; nothing to ignore"
     ))
 }
@@ -2828,12 +2828,12 @@ pub(crate) async fn assign_tracked_download_title_command(
     actor_snapshot: crate::DownloadSubmissionActorSnapshot,
 ) -> AppResult<()> {
     let Some((id, download_id)) = resolve_tracked_command_download(tracker, &requested_id) else {
-        return Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+        return Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
             "tracked download {requested_id}"
         )));
     };
     if tracked_work_in_flight.contains(&id) {
-        return Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+        return Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
             "tracked download {requested_id} is busy processing"
         )));
     }
@@ -2928,7 +2928,7 @@ async fn handle_tracked_download_command(
             let target = resolve_history_retry_target(tracker, download_id);
             let id = target.as_ref().map_or(id, |(id, _)| id.clone());
             if tracked_work_in_flight.contains(&id) {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_ALREADY_BEING_PROCESSED, "this download is already being processed")));
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::DownloadAlreadyBeingProcessed, "this download is already being processed")));
                 return;
             }
             let snapshot = target
@@ -2997,7 +2997,7 @@ async fn handle_tracked_download_command(
                 &requested_id,
             );
             if target.is_some() && tracked_work_in_flight.contains(&id) {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
                     "tracked download {requested_id} is busy processing"
                 ))));
                 return;
@@ -3008,7 +3008,7 @@ async fn handle_tracked_download_command(
                     .and_then(|download_id| tracker.get_by_download_id(download_id))
                     .cloned()
                     .ok_or_else(|| {
-                        AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!("tracked download {requested_id}"))
+                        AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!("tracked download {requested_id}"))
                     })?;
                 if !crate::completed_download_handler::verify_manual_import(
                     app,
@@ -3085,7 +3085,7 @@ async fn handle_tracked_download_command(
                 &requested_id,
             );
             if target.is_some() && tracked_work_in_flight.contains(&id) {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
                     "tracked download {requested_id} is busy processing"
                 ))));
                 return;
@@ -3114,7 +3114,7 @@ async fn handle_tracked_download_command(
                 .await;
                 Ok(())
             } else {
-                Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+                Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
                     "tracked download {requested_id}"
                 )))
             };
@@ -3138,7 +3138,7 @@ async fn handle_tracked_download_command(
                 &requested_id,
             );
             if target.is_some() && tracked_work_in_flight.contains(&id) {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
                     "tracked download {requested_id} is busy processing"
                 ))));
                 return;
@@ -3146,7 +3146,7 @@ async fn handle_tracked_download_command(
             let Some(download_id) =
                 target.filter(|download_id| tracker.get_by_download_id(*download_id).is_some())
             else {
-                let _ = reply.send(Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+                let _ = reply.send(Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
                     "tracked download {requested_id}"
                 ))));
                 return;
@@ -3164,7 +3164,7 @@ async fn handle_tracked_download_command(
                 return;
             }
             let Some(td) = tracker.get_mut_by_download_id(download_id) else {
-                let _ = reply.send(Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+                let _ = reply.send(Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
                     "tracked download {requested_id}"
                 ))));
                 return;
@@ -3184,7 +3184,7 @@ async fn handle_tracked_download_command(
                     // not read as an untracked download: the release stays
                     // resumable.
                     let error = match error {
-                        AppError::NotFound(message) | AppError::NotFoundReason { message, .. } => AppError::validation_refused(crate::error_reasons::integration::HELD_SOURCES_COULD_NOT_SETTLED, format!(
+                        AppError::NotFound(message) | AppError::NotFoundReason { message, .. } => AppError::validation_refused(crate::IntegrationReason::HeldSourcesCouldNotSettled, format!(
                             "held sources could not be settled: {message}"
                         )),
                         other => other,
@@ -3302,7 +3302,7 @@ async fn handle_tracked_download_command(
             let result = async {
                 let (runtime_id, download_id) = resolve_tracked_command_download(tracker, &id)
                     .ok_or_else(|| AppError::not_found_reason(
-                        crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND,
+                        crate::IntegrationReason::TrackedDownloadNotFound,
                         format!("tracked download {id}")))?;
                 let tracked = tracker.get_by_download_id(download_id)
                     .expect("resolved tracked download disappeared").clone();
@@ -3311,7 +3311,7 @@ async fn handle_tracked_download_command(
                     tracked.client_item.download_id.as_deref())
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::integration::IMPORT_TRACKING_DOWNLOAD_CHANGED,
+                        crate::IntegrationReason::ImportTrackingDownloadChanged,
                         "The client item now belongs to a different download"));
                 }
                 if tracked_work_in_flight.contains(&runtime_id)
@@ -3321,7 +3321,7 @@ async fn handle_tracked_download_command(
                         &tracked.client_item.download_client_item_id).await?.is_some()
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING,
+                        crate::IntegrationReason::TrackedDownloadBusyProcessing,
                         "Import work is active for this source"));
                 }
                 // Resume restores the block it dismissed. The blocked-row checks
@@ -3339,7 +3339,7 @@ async fn handle_tracked_download_command(
                     else { TrackedDownloadState::ImportDismissed };
                 if tracked.state != expected {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::integration::IMPORT_TRACKING_STATE_NOT_ELIGIBLE,
+                        crate::IntegrationReason::ImportTrackingStateNotEligible,
                         "Only a blocked import can be dismissed, and only a dismissed import can be resumed"));
                 }
                 let source = tracked_download_source_identity(&tracked);
@@ -3364,7 +3364,7 @@ async fn handle_tracked_download_command(
                     }, next.as_str(), &preserved, reason.as_deref(), detail.as_deref()).await?;
                 if previous.as_deref().is_some_and(|state| preserved.contains(&state)) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::integration::IMPORT_TRACKING_ALREADY_RESOLVED,
+                        crate::IntegrationReason::ImportTrackingAlreadyResolved,
                         "The download has already been resolved"));
                 }
                 // The canonical identity marker is the authoritative durable write.
@@ -3397,7 +3397,7 @@ async fn handle_tracked_download_command(
             if let Some((id, _)) = &target
                 && tracked_work_in_flight.contains(id)
             {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
                     "tracked download {requested_id} is busy processing"
                 ))));
                 return;
@@ -3413,7 +3413,7 @@ async fn handle_tracked_download_command(
             let mut activity_item = None;
             let result = async {
                 let Some((download_id, source_identity)) = tracked else {
-                    return Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+                    return Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
                         "tracked download {requested_id}"
                     )));
                 };
@@ -3533,7 +3533,7 @@ async fn handle_tracked_download_command(
                 && tracked_work_in_flight.contains(id)
             {
                 let _ = reply.send(Err(AppError::validation_refused(
-                    crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING,
+                    crate::IntegrationReason::TrackedDownloadBusyProcessing,
                     format!("tracked download {requested_id} is busy processing"),
                 )));
                 return;
@@ -3543,7 +3543,7 @@ async fn handle_tracked_download_command(
                 .cloned()
             else {
                 let _ = reply.send(Err(AppError::not_found_reason(
-                    crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND,
+                    crate::IntegrationReason::TrackedDownloadNotFound,
                     format!("tracked download {requested_id}"),
                 )));
                 return;
@@ -3572,7 +3572,7 @@ async fn handle_tracked_download_command(
                 };
             if !has_grabbed_submission {
                 let _ = reply.send(Err(AppError::validation_refused(
-                    crate::error_reasons::integration::DOWNLOAD_NOT_GRABBED,
+                    crate::IntegrationReason::DownloadNotGrabbed,
                     "This download has no verified Scryer grab history. It was not blocklisted or deleted, and no replacement search was requested.",
                 )));
                 return;
@@ -3616,7 +3616,7 @@ async fn handle_tracked_download_command(
                 Ok(())
             } else {
                 Err(AppError::not_found_reason(
-                    crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND,
+                    crate::IntegrationReason::TrackedDownloadNotFound,
                     format!("tracked download {requested_id}"),
                 ))
             };
@@ -3635,7 +3635,7 @@ async fn handle_tracked_download_command(
             if let Some((id, _)) = &target
                 && tracked_work_in_flight.contains(id)
             {
-                let _ = reply.send(Err(AppError::validation_refused(crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING, format!(
+                let _ = reply.send(Err(AppError::validation_refused(crate::IntegrationReason::TrackedDownloadBusyProcessing, format!(
                     "tracked download {requested_id} is busy processing"
                 ))));
                 return;
@@ -3644,7 +3644,7 @@ async fn handle_tracked_download_command(
                 .and_then(|(_, download_id)| tracker.get_by_download_id(download_id))
                 .cloned()
             else {
-                let _ = reply.send(Err(AppError::not_found_reason(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND, format!(
+                let _ = reply.send(Err(AppError::not_found_reason(crate::IntegrationReason::TrackedDownloadNotFound, format!(
                     "tracked download {requested_id}"
                 ))));
                 return;
@@ -3735,7 +3735,7 @@ async fn retry_waiting_tracked_import_now(
     }
     let Some(live) = tracker.get_mut_by_download_id(td.download_id) else {
         return Err(AppError::not_found_reason(
-            crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_FOUND,
+            crate::IntegrationReason::TrackedDownloadNotFound,
             format!("tracked download {}", td.id),
         ));
     };

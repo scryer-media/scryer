@@ -100,7 +100,7 @@ pub async fn manual_import_verdicts(
         .await?
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_UNAVAILABLE,
+                crate::IntegrationReason::ManualImportSelectionUnavailable,
                 "manual import selection is unavailable; reopen the import dialog".to_string(),
             )
         })?;
@@ -112,7 +112,7 @@ pub async fn manual_import_verdicts(
         .await?
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE,
+                crate::IntegrationReason::ManualImportSelectionTitleUnavailable,
                 "manual import selection title is unavailable".to_string(),
             )
         })?;

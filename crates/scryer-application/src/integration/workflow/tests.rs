@@ -3048,9 +3048,9 @@ mod tests {
                         dismissed: true, reply,
                     }).await;
                 let error = response.await.unwrap().unwrap_err();
-                assert_eq!(error.validation_reason(), Some(if busy {
-                    crate::error_reasons::integration::TRACKED_DOWNLOAD_BUSY_PROCESSING
-                } else { crate::error_reasons::integration::IMPORT_TRACKING_DOWNLOAD_CHANGED }));
+                assert_eq!(error.validation_reason().and_then(crate::IntegrationReason::parse), Some(if busy {
+                    crate::IntegrationReason::TrackedDownloadBusyProcessing
+                } else { crate::IntegrationReason::ImportTrackingDownloadChanged }));
                 assert_eq!(row_debug(&tracker, download_id), before);
             }
         }).await;
@@ -3124,8 +3124,8 @@ mod tests {
                 .expect("reply")
                 .expect_err("unowned download");
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::integration::DOWNLOAD_NOT_GRABBED),
+                error.validation_reason().and_then(crate::IntegrationReason::parse),
+                Some(crate::IntegrationReason::DownloadNotGrabbed),
             );
             assert_eq!(row_debug(&tracker, live), live_before);
             assert_eq!(row_debug(&tracker, settled), settled_before);

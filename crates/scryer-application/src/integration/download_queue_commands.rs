@@ -95,7 +95,7 @@ async fn delete_command_may_remove_data(
                 client_id = ?command.client_id,
                 client_type = %command.client_type,
                 download_client_item_id = %command.download_client_item_id,
-                reason,
+                reason = reason.code(),
                 "removing the download without its files"
             );
             false

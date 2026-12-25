@@ -3369,7 +3369,7 @@ fn manual_pick_request(
 /// queued or runs.
 pub fn manual_import_other_pick_queued() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED,
+        crate::IntegrationReason::ManualImportOtherPickQueued,
         "Another manual import of this download is already queued or running, with other choices. This one was not used: wait for that import to finish, then import again.",
     )
 }

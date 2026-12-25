@@ -309,7 +309,7 @@ pub(crate) fn client_folder_unreachable(
         None => "it is not the full path of a folder",
     };
     AppError::validation_refused_with_facts(
-        integration::DOWNLOAD_CLIENT_FOLDER_UNREACHABLE,
+        scryer_application::IntegrationReason::DownloadClientFolderUnreachable,
         format!("The folder in the download client's {setting} setting cannot be used: {why}."),
         vec![
             RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT, setting),
@@ -600,8 +600,10 @@ mod tests {
 
         use scryer_application::error_reasons::integration;
         assert_eq!(
-            error.validation_reason(),
-            Some(integration::DOWNLOAD_CLIENT_FOLDER_UNREACHABLE)
+            error
+                .validation_reason()
+                .and_then(scryer_application::IntegrationReason::parse),
+            Some(scryer_application::IntegrationReason::DownloadClientFolderUnreachable)
         );
         assert_eq!(
             error.refusal_facts(),

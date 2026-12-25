@@ -169,8 +169,8 @@ async fn a_ticket_is_refused_to_whoever_may_not_see_the_previews_and_for_a_missi
         .await
         .unwrap_err();
     assert_eq!(
-        error.reason(),
-        Some(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED)
+        crate::IntegrationReason::of(&error),
+        Some(crate::IntegrationReason::LibraryAccessDenied)
     );
     let error = harness
         .app

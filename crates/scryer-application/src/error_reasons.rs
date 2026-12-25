@@ -4966,407 +4966,460 @@ pub mod release_search {
 
 pub mod integration {
     /// Indexer provider is unavailable.
-    pub const INDEXER_PROVIDER_UNAVAILABLE: &str = "INTEGRATION_INDEXER_PROVIDER_UNAVAILABLE";
+    pub const INDEXER_PROVIDER_UNAVAILABLE: &str =
+        crate::IntegrationReason::IndexerProviderUnavailable.code();
     /// Plugin returned invalid config fields.
     pub const PLUGIN_RETURNED_INVALID_CONFIG_FIELDS: &str =
-        "INTEGRATION_PLUGIN_RETURNED_INVALID_CONFIG_FIELDS";
+        crate::IntegrationReason::PluginReturnedInvalidConfigFields.code();
     /// Indexer settings changed during validation; reload and test again.
     pub const INDEXER_SETTINGS_CHANGED_DURING_VALIDATION: &str =
-        "INTEGRATION_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION";
+        crate::IntegrationReason::IndexerSettingsChangedDuringValidation.code();
     /// No indexer management client is available for this provider type.
     pub const NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE: &str =
-        "INTEGRATION_NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE";
+        crate::IntegrationReason::NoIndexerManagementClientAvailableProviderType.code();
     /// No indexer provider is available for this provider type.
     pub const NO_INDEXER_PROVIDER_AVAILABLE_PROVIDER_TYPE: &str =
-        "INTEGRATION_NO_INDEXER_PROVIDER_AVAILABLE_PROVIDER_TYPE";
+        crate::IntegrationReason::NoIndexerProviderAvailableProviderType.code();
     /// Indexer connection test did not return a valid Newznab caps document.
     pub const INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT: &str =
-        "INTEGRATION_INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT";
+        crate::IntegrationReason::IndexerConnectionTestDidNotReturnValidNewznabCapsDocument.code();
     /// API key appears to be a masked placeholder — enter the real key.
     pub const API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY: &str =
-        "INTEGRATION_API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY";
+        crate::IntegrationReason::ApiKeyAppearsMaskedPlaceholderEnterRealKey.code();
     /// Proxy configuration was not found.
-    pub const PROXY_CONFIGURATION_NOT_FOUND: &str = "INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND";
+    pub const PROXY_CONFIGURATION_NOT_FOUND: &str =
+        crate::IntegrationReason::ProxyConfigurationNotFound.code();
     /// Proxy is disabled for this indexer.
-    pub const PROXY_DISABLED_INDEXER: &str = "INTEGRATION_PROXY_DISABLED_INDEXER";
+    pub const PROXY_DISABLED_INDEXER: &str = crate::IntegrationReason::ProxyDisabledIndexer.code();
     /// Prowlarr indexers cannot use challenge solvers; Prowlarr owns challenge handling.
     pub const PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS: &str =
-        "INTEGRATION_PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS";
+        crate::IntegrationReason::ProwlarrIndexersCannotUseChallengeSolvers.code();
     /// This provider type does not support managed child sync.
     pub const PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC: &str =
-        "INTEGRATION_PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC";
+        crate::IntegrationReason::ProviderTypeDoesNotSupportManagedChildSync.code();
     /// Indexer connection test failed.
-    pub const INDEXER_CONNECTION_TEST_FAILED: &str = "INTEGRATION_INDEXER_CONNECTION_TEST_FAILED";
+    pub const INDEXER_CONNECTION_TEST_FAILED: &str =
+        crate::IntegrationReason::IndexerConnectionTestFailed.code();
     /// A built-in download client's connection test failed in a way the client did not classify.
     pub const DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED: &str =
-        "INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED";
+        crate::IntegrationReason::DownloadClientConnectionTestFailed.code();
     /// A folder named in a download client's settings, which its plugin needs
     /// to reach, is not an absolute path to a folder Scryer can open. The
     /// refusal names the setting and the folder as facts.
     pub const DOWNLOAD_CLIENT_FOLDER_UNREACHABLE: &str =
-        "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE";
+        crate::IntegrationReason::DownloadClientFolderUnreachable.code();
     /// A folder a download client's plugin may only read lies inside a folder
     /// of the same client it may write, so it would be writable after all.
     /// The refusal names the read-only setting and its folder as facts.
     pub const DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE: &str =
-        "INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE";
+        crate::IntegrationReason::DownloadClientReadOnlyFolderInsideWritable.code();
     /// Base URL must use http or https.
-    pub const BASE_URL_INVALID: &str = "INTEGRATION_BASE_URL_INVALID";
+    pub const BASE_URL_INVALID: &str = crate::IntegrationReason::BaseUrlInvalid.code();
     /// Base URL must include a host.
-    pub const BASE_URL_HOST_REQUIRED: &str = "INTEGRATION_BASE_URL_HOST_REQUIRED";
+    pub const BASE_URL_HOST_REQUIRED: &str = crate::IntegrationReason::BaseUrlHostRequired.code();
     /// Base URL must not include embedded credentials.
-    pub const BASE_URL_CREDENTIALS_FORBIDDEN: &str = "INTEGRATION_BASE_URL_CREDENTIALS_FORBIDDEN";
+    pub const BASE_URL_CREDENTIALS_FORBIDDEN: &str =
+        crate::IntegrationReason::BaseUrlCredentialsForbidden.code();
     /// Download submission was not found.
-    pub const DOWNLOAD_SUBMISSION_NOT_FOUND: &str = "INTEGRATION_DOWNLOAD_SUBMISSION_NOT_FOUND";
+    pub const DOWNLOAD_SUBMISSION_NOT_FOUND: &str =
+        crate::IntegrationReason::DownloadSubmissionNotFound.code();
     /// This download client does not support password retries.
     pub const DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_PASSWORD_RETRIES: &str =
-        "INTEGRATION_DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_PASSWORD_RETRIES";
+        crate::IntegrationReason::DownloadClientDoesNotSupportPasswordRetries.code();
     /// Password retry requires an exact download client.
     pub const PASSWORD_RETRY_REQUIRES_EXACT_DOWNLOAD_CLIENT: &str =
-        "INTEGRATION_PASSWORD_RETRY_REQUIRES_EXACT_DOWNLOAD_CLIENT";
+        crate::IntegrationReason::PasswordRetryRequiresExactDownloadClient.code();
     /// Download is no longer available for manual import.
-    pub const DOWNLOAD_UNAVAILABLE: &str = "INTEGRATION_DOWNLOAD_UNAVAILABLE";
+    pub const DOWNLOAD_UNAVAILABLE: &str = crate::IntegrationReason::DownloadUnavailable.code();
     /// Seeding profile id is required.
-    pub const SEEDING_PROFILE_ID_REQUIRED: &str = "INTEGRATION_SEEDING_PROFILE_ID_REQUIRED";
+    pub const SEEDING_PROFILE_ID_REQUIRED: &str =
+        crate::IntegrationReason::SeedingProfileIdRequired.code();
     /// At least one seeding profile field must be provided.
-    pub const SEEDING_PROFILE_FIELD_REQUIRED: &str = "INTEGRATION_SEEDING_PROFILE_FIELD_REQUIRED";
+    pub const SEEDING_PROFILE_FIELD_REQUIRED: &str =
+        crate::IntegrationReason::SeedingProfileFieldRequired.code();
     /// Seeding profile was not found.
-    pub const SEEDING_PROFILE_NOT_FOUND: &str = "INTEGRATION_SEEDING_PROFILE_NOT_FOUND";
+    pub const SEEDING_PROFILE_NOT_FOUND: &str =
+        crate::IntegrationReason::SeedingProfileNotFound.code();
     /// The seeding profile is still assigned to an indexer or download client.
-    pub const SEEDING_PROFILE_STILL_ASSIGNED: &str = "INTEGRATION_SEEDING_PROFILE_STILL_ASSIGNED";
+    pub const SEEDING_PROFILE_STILL_ASSIGNED: &str =
+        crate::IntegrationReason::SeedingProfileStillAssigned.code();
     /// Indexer id is required.
-    pub const INDEXER_ID_REQUIRED: &str = "INTEGRATION_INDEXER_ID_REQUIRED";
+    pub const INDEXER_ID_REQUIRED: &str = crate::IntegrationReason::IndexerIdRequired.code();
     /// Indexer config was not found.
-    pub const INDEXER_CONFIG_NOT_FOUND: &str = "INTEGRATION_INDEXER_CONFIG_NOT_FOUND";
+    pub const INDEXER_CONFIG_NOT_FOUND: &str =
+        crate::IntegrationReason::IndexerConfigNotFound.code();
     /// Prowlarr management parents cannot be assigned a seeding profile.
     pub const PROWLARR_MANAGEMENT_PARENTS_CANNOT_ASSIGNED_SEEDING_PROFILE: &str =
-        "INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_ASSIGNED_SEEDING_PROFILE";
+        crate::IntegrationReason::ProwlarrManagementParentsCannotAssignedSeedingProfile.code();
     /// The indexer provider does not declare a supported protocol family.
     pub const INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY: &str =
-        "INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY";
+        crate::IntegrationReason::IndexerProviderDoesNotDeclareSupportedProtocolFamily.code();
     /// This indexer does not support torrents, so a seeding profile cannot be assigned to it.
     pub const INDEXER_DOES_NOT_SUPPORT_TORRENTS_SO_SEEDING_PROFILE_CANNOT_ASSIGNED: &str =
-        "INTEGRATION_INDEXER_DOES_NOT_SUPPORT_TORRENTS_SO_SEEDING_PROFILE_CANNOT_ASSIGNED";
+        crate::IntegrationReason::IndexerDoesNotSupportTorrentsSoSeedingProfileCannotAssigned
+            .code();
     /// Minimum seeders floor cannot be negative.
     pub const MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE: &str =
-        "INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE";
+        crate::IntegrationReason::MinimumSeedersFloorCannotNegative.code();
     /// You do not have access to this library.
-    pub const LIBRARY_ACCESS_DENIED: &str = "INTEGRATION_LIBRARY_ACCESS_DENIED";
+    pub const LIBRARY_ACCESS_DENIED: &str = crate::IntegrationReason::LibraryAccessDenied.code();
     /// Client type is required.
-    pub const CLIENT_TYPE_REQUIRED: &str = "INTEGRATION_CLIENT_TYPE_REQUIRED";
+    pub const CLIENT_TYPE_REQUIRED: &str = crate::IntegrationReason::ClientTypeRequired.code();
     /// This download client type is not supported.
     pub const DOWNLOAD_CLIENT_TYPE_UNSUPPORTED: &str =
-        "INTEGRATION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED";
+        crate::IntegrationReason::DownloadClientTypeUnsupported.code();
     /// You do not have permission to perform this action.
-    pub const ACTION_PERMISSION_DENIED: &str = "INTEGRATION_ACTION_PERMISSION_DENIED";
+    pub const ACTION_PERMISSION_DENIED: &str =
+        crate::IntegrationReason::ActionPermissionDenied.code();
     /// Client id is required.
-    pub const CLIENT_ID_REQUIRED: &str = "INTEGRATION_CLIENT_ID_REQUIRED";
+    pub const CLIENT_ID_REQUIRED: &str = crate::IntegrationReason::ClientIdRequired.code();
     /// Proxy config id is required.
-    pub const PROXY_CONFIG_ID_REQUIRED: &str = "INTEGRATION_PROXY_CONFIG_ID_REQUIRED";
+    pub const PROXY_CONFIG_ID_REQUIRED: &str =
+        crate::IntegrationReason::ProxyConfigIdRequired.code();
     /// Proxy is disabled for this download client.
-    pub const PROXY_DISABLED_DOWNLOAD_CLIENT: &str = "INTEGRATION_PROXY_DISABLED_DOWNLOAD_CLIENT";
+    pub const PROXY_DISABLED_DOWNLOAD_CLIENT: &str =
+        crate::IntegrationReason::ProxyDisabledDownloadClient.code();
     /// Download client name is required.
-    pub const DOWNLOAD_CLIENT_NAME_REQUIRED: &str = "INTEGRATION_DOWNLOAD_CLIENT_NAME_REQUIRED";
+    pub const DOWNLOAD_CLIENT_NAME_REQUIRED: &str =
+        crate::IntegrationReason::DownloadClientNameRequired.code();
     /// At least one download client field must be provided.
-    pub const DOWNLOAD_CLIENT_FIELD_REQUIRED: &str = "INTEGRATION_DOWNLOAD_CLIENT_FIELD_REQUIRED";
+    pub const DOWNLOAD_CLIENT_FIELD_REQUIRED: &str =
+        crate::IntegrationReason::DownloadClientFieldRequired.code();
     /// Client name cannot be empty.
-    pub const CLIENT_NAME_REQUIRED: &str = "INTEGRATION_CLIENT_NAME_REQUIRED";
+    pub const CLIENT_NAME_REQUIRED: &str = crate::IntegrationReason::ClientNameRequired.code();
     /// Download client config was not found.
     pub const DOWNLOAD_CLIENT_CONFIG_NOT_FOUND: &str =
-        "INTEGRATION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND";
+        crate::IntegrationReason::DownloadClientConfigNotFound.code();
     /// Manual import selection is unavailable; reopen the import dialog.
     pub const MANUAL_IMPORT_SELECTION_UNAVAILABLE: &str =
-        "INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE";
+        crate::IntegrationReason::ManualImportSelectionUnavailable.code();
     /// Manual import selection title is unavailable.
     pub const MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE: &str =
-        "INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE";
+        crate::IntegrationReason::ManualImportSelectionTitleUnavailable.code();
     /// Manual import title does not match the Scryer submission that grabbed this download.
     pub const MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD: &str =
-        "INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD";
+        crate::IntegrationReason::ManualImportTitleDoesNotMatchScryerSubmissionGrabbedDownload
+            .code();
     /// Manual import files are no longer available.
-    pub const MANUAL_IMPORT_FILES_UNAVAILABLE: &str = "INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE";
+    pub const MANUAL_IMPORT_FILES_UNAVAILABLE: &str =
+        crate::IntegrationReason::ManualImportFilesUnavailable.code();
     /// Manual import selection changed; reopen the import dialog.
-    pub const MANUAL_IMPORT_SELECTION_CHANGED: &str = "INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED";
+    pub const MANUAL_IMPORT_SELECTION_CHANGED: &str =
+        crate::IntegrationReason::ManualImportSelectionChanged.code();
     /// Another manual import of the same download is queued or runs with other choices, so this one was not queued.
-    pub const MANUAL_IMPORT_OTHER_PICK_QUEUED: &str = "INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED";
+    pub const MANUAL_IMPORT_OTHER_PICK_QUEUED: &str =
+        crate::IntegrationReason::ManualImportOtherPickQueued.code();
     /// Manual import candidate is unavailable.
     pub const MANUAL_IMPORT_CANDIDATE_UNAVAILABLE: &str =
-        "INTEGRATION_MANUAL_IMPORT_CANDIDATE_UNAVAILABLE";
+        crate::IntegrationReason::ManualImportCandidateUnavailable.code();
     /// Download client item id is required.
     pub const DOWNLOAD_CLIENT_ITEM_ID_REQUIRED: &str =
-        "INTEGRATION_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED";
+        crate::IntegrationReason::DownloadClientItemIdRequired.code();
     /// This download is not in a state that can be imported by hand right now.
     pub const DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW: &str =
-        "INTEGRATION_DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW";
+        crate::IntegrationReason::DownloadNotStateImportedHandRightNow.code();
     /// Stored proxy protocol does not match its provider.
     pub const STORED_PROXY_PROTOCOL_DOES_NOT_MATCH_PROVIDER: &str =
-        "INTEGRATION_STORED_PROXY_PROTOCOL_DOES_NOT_MATCH_PROVIDER";
+        crate::IntegrationReason::StoredProxyProtocolDoesNotMatchProvider.code();
     /// At least one proxy field must be provided.
-    pub const PROXY_FIELD_REQUIRED: &str = "INTEGRATION_PROXY_FIELD_REQUIRED";
+    pub const PROXY_FIELD_REQUIRED: &str = crate::IntegrationReason::ProxyFieldRequired.code();
     /// Proxy config was not found.
-    pub const PROXY_CONFIG_NOT_FOUND: &str = "INTEGRATION_PROXY_CONFIG_NOT_FOUND";
+    pub const PROXY_CONFIG_NOT_FOUND: &str = crate::IntegrationReason::ProxyConfigNotFound.code();
     /// The proxy is assigned to enabled indexers.
     pub const PROXY_CONFIG_ASSIGNED_ENABLED_INDEXER_S: &str =
-        "INTEGRATION_PROXY_CONFIG_ASSIGNED_ENABLED_INDEXER_S";
+        crate::IntegrationReason::ProxyConfigAssignedEnabledIndexerS.code();
     /// The proxy is assigned to enabled download clients.
     pub const PROXY_CONFIG_ASSIGNED_ENABLED_DOWNLOAD_CLIENT_S: &str =
-        "INTEGRATION_PROXY_CONFIG_ASSIGNED_ENABLED_DOWNLOAD_CLIENT_S";
+        crate::IntegrationReason::ProxyConfigAssignedEnabledDownloadClientS.code();
     /// Proxy config is assigned to one or more indexers.
     pub const PROXY_CONFIG_ASSIGNED_ONE_MORE_INDEXERS: &str =
-        "INTEGRATION_PROXY_CONFIG_ASSIGNED_ONE_MORE_INDEXERS";
+        crate::IntegrationReason::ProxyConfigAssignedOneMoreIndexers.code();
     /// Proxy config is assigned to one or more download clients.
     pub const PROXY_CONFIG_ASSIGNED_ONE_MORE_DOWNLOAD_CLIENTS: &str =
-        "INTEGRATION_PROXY_CONFIG_ASSIGNED_ONE_MORE_DOWNLOAD_CLIENTS";
+        crate::IntegrationReason::ProxyConfigAssignedOneMoreDownloadClients.code();
     /// A solver's reach-through names another challenge solver; only a
     /// transport proxy or tunnel can carry a solver's traffic.
-    pub const PROXY_REACH_THROUGH_IS_SOLVER: &str = "INTEGRATION_PROXY_REACH_THROUGH_IS_SOLVER";
+    pub const PROXY_REACH_THROUGH_IS_SOLVER: &str =
+        crate::IntegrationReason::ProxyReachThroughIsSolver.code();
     /// A solver's reach-through names the solver itself.
-    pub const PROXY_REACH_THROUGH_SELF: &str = "INTEGRATION_PROXY_REACH_THROUGH_SELF";
+    pub const PROXY_REACH_THROUGH_SELF: &str =
+        crate::IntegrationReason::ProxyReachThroughSelf.code();
     /// A solver's reach-through names a proxy config that does not exist.
-    pub const PROXY_REACH_THROUGH_NOT_FOUND: &str = "INTEGRATION_PROXY_REACH_THROUGH_NOT_FOUND";
+    pub const PROXY_REACH_THROUGH_NOT_FOUND: &str =
+        crate::IntegrationReason::ProxyReachThroughNotFound.code();
     /// A solver's reach-through names a disabled proxy config.
-    pub const PROXY_REACH_THROUGH_DISABLED: &str = "INTEGRATION_PROXY_REACH_THROUGH_DISABLED";
+    pub const PROXY_REACH_THROUGH_DISABLED: &str =
+        crate::IntegrationReason::ProxyReachThroughDisabled.code();
     /// A reach-through was set on a proxy config that is not a challenge solver.
     pub const PROXY_REACH_THROUGH_REQUIRES_SOLVER: &str =
-        "INTEGRATION_PROXY_REACH_THROUGH_REQUIRES_SOLVER";
+        crate::IntegrationReason::ProxyReachThroughRequiresSolver.code();
     /// The proxy config is how one or more challenge solvers are reached, so
     /// it cannot be deleted, or disabled while any of them is enabled.
     pub const PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS: &str =
-        "INTEGRATION_PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS";
+        crate::IntegrationReason::ProxyConfigReachedThroughBySolvers.code();
     /// Fact on `PROXY_CONFIG_REACHED_THROUGH_BY_SOLVERS`: how many solvers
     /// stand in the way.
     pub const PROXY_REACHED_THROUGH_SOLVER_COUNT_FACT: &str = "solverCount";
     /// The proxy config is how one or more SSH transcode hosts are reached, so
     /// it cannot be deleted.
     pub const PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS: &str =
-        "INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS";
+        crate::IntegrationReason::ProxyConfigUsedByTranscodeSshHosts.code();
     /// The proxy config is how one or more enabled SSH transcode hosts are
     /// reached, so it cannot be disabled.
     pub const PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS: &str =
-        "INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS";
+        crate::IntegrationReason::ProxyConfigUsedByEnabledTranscodeSshHosts.code();
     /// Fact on the SSH transcode host guards: the name of the first such host.
     pub const TRANSCODE_SSH_HOST_NAME_FACT: &str = "hostName";
     /// Fact on the SSH transcode host guards: how many such hosts there are.
     pub const TRANSCODE_SSH_HOST_COUNT_FACT: &str = "hostCount";
     /// Only SSH tunnel proxies pin a host key.
     pub const ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY: &str =
-        "INTEGRATION_ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY";
+        crate::IntegrationReason::OnlySshTunnelProxiesPinHostKey.code();
     /// WireGuard tunnels have no host key to reset.
     pub const WIREGUARD_TUNNELS_NO_HOST_KEY_RESET: &str =
-        "INTEGRATION_WIREGUARD_TUNNELS_NO_HOST_KEY_RESET";
+        crate::IntegrationReason::WireguardTunnelsNoHostKeyReset.code();
     /// Enable this proxy before testing its outbound route.
     pub const ENABLE_PROXY_BEFORE_TESTING_OUTBOUND_ROUTE: &str =
-        "INTEGRATION_ENABLE_PROXY_BEFORE_TESTING_OUTBOUND_ROUTE";
+        crate::IntegrationReason::EnableProxyBeforeTestingOutboundRoute.code();
     /// Assign an indexer to test HTTP/3 CONNECT through its destination.
     pub const ASSIGN_INDEXER_TEST_HTTP_3_CONNECT_THROUGH_DESTINATION: &str =
-        "INTEGRATION_ASSIGN_INDEXER_TEST_HTTP_3_CONNECT_THROUGH_DESTINATION";
+        crate::IntegrationReason::AssignIndexerTestHttp3ConnectThroughDestination.code();
     /// Test URL must use HTTP or HTTPS and contain no credentials.
-    pub const TEST_URL_INVALID: &str = "INTEGRATION_TEST_URL_INVALID";
+    pub const TEST_URL_INVALID: &str = crate::IntegrationReason::TestUrlInvalid.code();
     /// Proxy name is required.
-    pub const PROXY_NAME_REQUIRED: &str = "INTEGRATION_PROXY_NAME_REQUIRED";
+    pub const PROXY_NAME_REQUIRED: &str = crate::IntegrationReason::ProxyNameRequired.code();
     /// Proxy base URL is required.
-    pub const PROXY_BASE_URL_REQUIRED: &str = "INTEGRATION_PROXY_BASE_URL_REQUIRED";
+    pub const PROXY_BASE_URL_REQUIRED: &str = crate::IntegrationReason::ProxyBaseUrlRequired.code();
     /// Proxy base URL must include a port.
-    pub const PROXY_BASE_URL_INVALID: &str = "INTEGRATION_PROXY_BASE_URL_INVALID";
+    pub const PROXY_BASE_URL_INVALID: &str = crate::IntegrationReason::ProxyBaseUrlInvalid.code();
     /// Proxy base URL must include a host.
-    pub const PROXY_BASE_URL_HOST_REQUIRED: &str = "INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED";
+    pub const PROXY_BASE_URL_HOST_REQUIRED: &str =
+        crate::IntegrationReason::ProxyBaseUrlHostRequired.code();
     /// Proxy base URL must not embed credentials; use the username and password fields.
-    pub const PROXY_URL_CREDENTIALS_FORBIDDEN: &str = "INTEGRATION_PROXY_URL_CREDENTIALS_FORBIDDEN";
+    pub const PROXY_URL_CREDENTIALS_FORBIDDEN: &str =
+        crate::IntegrationReason::ProxyUrlCredentialsForbidden.code();
     /// HTTP/3 CONNECT endpoint must be https://host[:port] without a path, query or fragment.
-    pub const HTTP_3_CONNECT_ENDPOINT_INVALID: &str = "INTEGRATION_HTTP_3_CONNECT_ENDPOINT_INVALID";
+    pub const HTTP_3_CONNECT_ENDPOINT_INVALID: &str =
+        crate::IntegrationReason::Http3ConnectEndpointInvalid.code();
     /// HTTP/3 CONNECT requires an https endpoint.
     pub const HTTP_3_CONNECT_REQUIRES_HTTPS_ENDPOINT: &str =
-        "INTEGRATION_HTTP_3_CONNECT_REQUIRES_HTTPS_ENDPOINT";
+        crate::IntegrationReason::Http3ConnectRequiresHttpsEndpoint.code();
     /// SSH tunnel base URL must use ssh.
-    pub const SSH_TUNNEL_BASE_URL_INVALID: &str = "INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID";
+    pub const SSH_TUNNEL_BASE_URL_INVALID: &str =
+        crate::IntegrationReason::SshTunnelBaseUrlInvalid.code();
     /// WireGuard base URL must use wireguard.
-    pub const WIREGUARD_BASE_URL_INVALID: &str = "INTEGRATION_WIREGUARD_BASE_URL_INVALID";
+    pub const WIREGUARD_BASE_URL_INVALID: &str =
+        crate::IntegrationReason::WireguardBaseUrlInvalid.code();
     /// HTTP proxy base URL must use http or https.
-    pub const HTTP_PROXY_BASE_URL_INVALID: &str = "INTEGRATION_HTTP_PROXY_BASE_URL_INVALID";
+    pub const HTTP_PROXY_BASE_URL_INVALID: &str =
+        crate::IntegrationReason::HttpProxyBaseUrlInvalid.code();
     /// SOCKS4 proxy base URL must use socks4 or socks4a.
-    pub const SOCKS4_PROXY_BASE_URL_INVALID: &str = "INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID";
+    pub const SOCKS4_PROXY_BASE_URL_INVALID: &str =
+        crate::IntegrationReason::Socks4ProxyBaseUrlInvalid.code();
     /// SOCKS5 proxy base URL must use socks5 or socks5h.
-    pub const SOCKS5_PROXY_BASE_URL_INVALID: &str = "INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID";
+    pub const SOCKS5_PROXY_BASE_URL_INVALID: &str =
+        crate::IntegrationReason::Socks5ProxyBaseUrlInvalid.code();
     /// Proxies of this type do not use a challenge-solver protocol.
     pub const PROXIES_DO_NOT_USE_CHALLENGE_SOLVER_PROTOCOL: &str =
-        "INTEGRATION_PROXIES_DO_NOT_USE_CHALLENGE_SOLVER_PROTOCOL";
+        crate::IntegrationReason::ProxiesDoNotUseChallengeSolverProtocol.code();
     /// Challenge-solver proxies do not accept a username or password.
     pub const CHALLENGE_SOLVER_PROXIES_DO_NOT_ACCEPT_USERNAME_PASSWORD: &str =
-        "INTEGRATION_CHALLENGE_SOLVER_PROXIES_DO_NOT_ACCEPT_USERNAME_PASSWORD";
+        crate::IntegrationReason::ChallengeSolverProxiesDoNotAcceptUsernamePassword.code();
     /// SOCKS4 proxies do not carry credentials; use SOCKS5 for an authenticated proxy.
     pub const SOCKS4_PROXIES_DO_NOT_CARRY_CREDENTIALS: &str =
-        "INTEGRATION_SOCKS4_PROXIES_DO_NOT_CARRY_CREDENTIALS";
+        crate::IntegrationReason::Socks4ProxiesDoNotCarryCredentials.code();
     /// Proxy password requires a username.
     pub const PROXY_PASSWORD_REQUIRES_USERNAME: &str =
-        "INTEGRATION_PROXY_PASSWORD_REQUIRES_USERNAME";
+        crate::IntegrationReason::ProxyPasswordRequiresUsername.code();
     /// Private key must be a PEM block beginning with -----BEGIN and ending with -----.
-    pub const PRIVATE_KEY_INVALID: &str = "INTEGRATION_PRIVATE_KEY_INVALID";
+    pub const PRIVATE_KEY_INVALID: &str = crate::IntegrationReason::PrivateKeyInvalid.code();
     /// Only WireGuard tunnels take a peer public key, preshared key, tunnel addresses, DNS servers, MTU or keepalive.
     pub const WIREGUARD_FIELDS_WRONG_TUNNEL_KIND: &str =
-        "INTEGRATION_WIREGUARD_FIELDS_WRONG_TUNNEL_KIND";
+        crate::IntegrationReason::WireguardFieldsWrongTunnelKind.code();
     /// Only SSH tunnels take a private key passphrase.
     pub const ONLY_SSH_TUNNELS_TAKE_PRIVATE_KEY_PASSPHRASE: &str =
-        "INTEGRATION_ONLY_SSH_TUNNELS_TAKE_PRIVATE_KEY_PASSPHRASE";
+        crate::IntegrationReason::OnlySshTunnelsTakePrivateKeyPassphrase.code();
     /// Only tunnels take a private key.
-    pub const ONLY_TUNNELS_TAKE_PRIVATE_KEY: &str = "INTEGRATION_ONLY_TUNNELS_TAKE_PRIVATE_KEY";
+    pub const ONLY_TUNNELS_TAKE_PRIVATE_KEY: &str =
+        crate::IntegrationReason::OnlyTunnelsTakePrivateKey.code();
     /// SSH tunnels require a username.
-    pub const SSH_TUNNELS_REQUIRE_USERNAME: &str = "INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME";
+    pub const SSH_TUNNELS_REQUIRE_USERNAME: &str =
+        crate::IntegrationReason::SshTunnelsRequireUsername.code();
     /// SSH tunnels do not accept passwords; use an Ed25519 or ML-DSA private key.
     pub const SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS: &str =
-        "INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS";
+        crate::IntegrationReason::SshTunnelsDoNotAcceptPasswords.code();
     /// SSH tunnels require a private key, Ed25519 or ML-DSA. The name predates
     /// ML-DSA and stays, as the code is released.
     pub const SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY: &str =
-        "INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY";
+        crate::IntegrationReason::SshTunnelsRequireEd25519PrivateKey.code();
     /// WireGuard tunnels authenticate with keys, not a username or password.
     pub const WIREGUARD_TUNNELS_AUTHENTICATE_KEYS_NOT_USERNAME_PASSWORD: &str =
-        "INTEGRATION_WIREGUARD_TUNNELS_AUTHENTICATE_KEYS_NOT_USERNAME_PASSWORD";
+        crate::IntegrationReason::WireguardTunnelsAuthenticateKeysNotUsernamePassword.code();
     /// WireGuard tunnels require a private key; WireGuard keys are 32 bytes of base64, exactly as `wg genkey` prints them (44 characters ending in `=`).
     pub const WIREGUARD_TUNNELS_REQUIRE_PRIVATE_KEY: &str =
-        "INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PRIVATE_KEY";
+        crate::IntegrationReason::WireguardTunnelsRequirePrivateKey.code();
     /// WireGuard tunnels require the peer's public key from the `[Peer]` section.
     pub const WIREGUARD_TUNNELS_REQUIRE_PEER_S_PUBLIC_KEY_PEER_SECTION: &str =
-        "INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PEER_S_PUBLIC_KEY_PEER_SECTION";
+        crate::IntegrationReason::WireguardTunnelsRequirePeerSPublicKeyPeerSection.code();
     /// WireGuard tunnels require at least one interface address; copy the `Address` line from the WireGuard configuration (for example `10.6.0.2/32`).
-    pub const WIREGUARD_ADDRESS_REQUIRED: &str = "INTEGRATION_WIREGUARD_ADDRESS_REQUIRED";
+    pub const WIREGUARD_ADDRESS_REQUIRED: &str =
+        crate::IntegrationReason::WireguardAddressRequired.code();
     /// A DNS entry is not a DNS server address; the `DNS` line takes IP addresses.
-    pub const NOT_DNS_SERVER_ADDRESS: &str = "INTEGRATION_NOT_DNS_SERVER_ADDRESS";
+    pub const NOT_DNS_SERVER_ADDRESS: &str = crate::IntegrationReason::NotDnsServerAddress.code();
     /// The tunnel MTU is outside the allowed range.
-    pub const TUNNEL_MTU_OUT_OF_RANGE: &str = "INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE";
+    pub const TUNNEL_MTU_OUT_OF_RANGE: &str = crate::IntegrationReason::TunnelMtuOutOfRange.code();
     /// Socks5h:// and socks4a:// resolve names at the proxy; use socks5:// or socks4:// to resolve them locally.
     pub const SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY: &str =
-        "INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY";
+        crate::IntegrationReason::Socks5hSocks4aResolveNamesProxy.code();
     /// Remote DNS applies only to SOCKS proxies.
     pub const REMOTE_DNS_APPLIES_ONLY_SOCKS_PROXIES: &str =
-        "INTEGRATION_REMOTE_DNS_APPLIES_ONLY_SOCKS_PROXIES";
+        crate::IntegrationReason::RemoteDnsAppliesOnlySocksProxies.code();
     /// Proxy timeout must be between 1 and 120 seconds.
-    pub const PROXY_TIMEOUT_OUT_OF_RANGE: &str = "INTEGRATION_PROXY_TIMEOUT_OUT_OF_RANGE";
+    pub const PROXY_TIMEOUT_OUT_OF_RANGE: &str =
+        crate::IntegrationReason::ProxyTimeoutOutOfRange.code();
     /// The download is already resolved; nothing to ignore.
-    pub const DOWNLOAD_ALREADY_RESOLVED: &str = "INTEGRATION_DOWNLOAD_ALREADY_RESOLVED";
+    pub const DOWNLOAD_ALREADY_RESOLVED: &str =
+        crate::IntegrationReason::DownloadAlreadyResolved.code();
     /// Manual failure cleanup requires verified grab history for this download.
-    pub const DOWNLOAD_NOT_GRABBED: &str = "INTEGRATION_DOWNLOAD_NOT_GRABBED";
+    pub const DOWNLOAD_NOT_GRABBED: &str = crate::IntegrationReason::DownloadNotGrabbed.code();
     /// Only blocked imports can be dismissed, and only dismissed imports can be resumed.
     pub const IMPORT_TRACKING_STATE_NOT_ELIGIBLE: &str =
-        "INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE";
+        crate::IntegrationReason::ImportTrackingStateNotEligible.code();
     /// The client item named in a dismiss or resume request now belongs to another download.
     pub const IMPORT_TRACKING_DOWNLOAD_CHANGED: &str =
-        "INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED";
+        crate::IntegrationReason::ImportTrackingDownloadChanged.code();
     /// The download was already imported, failed or ignored, so its warning cannot change.
     pub const IMPORT_TRACKING_ALREADY_RESOLVED: &str =
-        "INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED";
+        crate::IntegrationReason::ImportTrackingAlreadyResolved.code();
     /// Tracked download was not found.
-    pub const TRACKED_DOWNLOAD_NOT_FOUND: &str = "INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND";
+    pub const TRACKED_DOWNLOAD_NOT_FOUND: &str =
+        crate::IntegrationReason::TrackedDownloadNotFound.code();
     /// This tracked download is busy processing.
     pub const TRACKED_DOWNLOAD_BUSY_PROCESSING: &str =
-        "INTEGRATION_TRACKED_DOWNLOAD_BUSY_PROCESSING";
+        crate::IntegrationReason::TrackedDownloadBusyProcessing.code();
     /// The tracked download is not in a state that can be ignored: only a
     /// download whose import is blocked or failed can be.
-    pub const TRACKED_DOWNLOAD_NOT_IGNORABLE: &str = "INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE";
+    pub const TRACKED_DOWNLOAD_NOT_IGNORABLE: &str =
+        crate::IntegrationReason::TrackedDownloadNotIgnorable.code();
     /// The tracked download's automatic import is not waiting out a retry
     /// backoff, so there is no waiting attempt to run now.
     pub const TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY: &str =
-        "INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY";
+        crate::IntegrationReason::TrackedDownloadNotWaitingForImportRetry.code();
     /// Max queries per minute must be at least 1, or empty for no budget.
     pub const MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE: &str =
-        "INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE";
+        crate::IntegrationReason::MaxQueriesPerMinuteOutOfRange.code();
     /// Max queries per minute is set on each managed indexer, not on the indexer that syncs them.
     pub const MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM: &str =
-        "INTEGRATION_MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM";
+        crate::IntegrationReason::MaxQueriesPerMinuteSetEachManagedIndexerNotIndexerSyncsThem
+            .code();
     /// Indexer config_json must be a JSON object.
-    pub const INDEXER_CONFIG_JSON_INVALID: &str = "INTEGRATION_INDEXER_CONFIG_JSON_INVALID";
+    pub const INDEXER_CONFIG_JSON_INVALID: &str =
+        crate::IntegrationReason::IndexerConfigJsonInvalid.code();
     /// Indexer provider declares multiple connection_url config fields.
     pub const INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS: &str =
-        "INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS";
+        crate::IntegrationReason::IndexerProviderDeclaresMultipleConnectionUrlConfigFields.code();
     /// Indexer connection URL is required.
-    pub const INDEXER_CONNECTION_URL_REQUIRED: &str = "INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED";
+    pub const INDEXER_CONNECTION_URL_REQUIRED: &str =
+        crate::IntegrationReason::IndexerConnectionUrlRequired.code();
     /// A required field is empty.
-    pub const FIELD_REQUIRED: &str = "INTEGRATION_FIELD_REQUIRED";
+    pub const FIELD_REQUIRED: &str = crate::IntegrationReason::FieldRequired.code();
     /// This indexer provider type is not supported.
     pub const INDEXER_PROVIDER_TYPE_UNSUPPORTED: &str =
-        "INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED";
+        crate::IntegrationReason::IndexerProviderTypeUnsupported.code();
     /// Indexer name cannot be empty.
-    pub const INDEXER_NAME_REQUIRED: &str = "INTEGRATION_INDEXER_NAME_REQUIRED";
+    pub const INDEXER_NAME_REQUIRED: &str = crate::IntegrationReason::IndexerNameRequired.code();
     /// Provider type cannot be empty.
-    pub const PROVIDER_TYPE_REQUIRED: &str = "INTEGRATION_PROVIDER_TYPE_REQUIRED";
+    pub const PROVIDER_TYPE_REQUIRED: &str = crate::IntegrationReason::ProviderTypeRequired.code();
     /// Indexer config id is required.
-    pub const INDEXER_CONFIG_ID_REQUIRED: &str = "INTEGRATION_INDEXER_CONFIG_ID_REQUIRED";
+    pub const INDEXER_CONFIG_ID_REQUIRED: &str =
+        crate::IntegrationReason::IndexerConfigIdRequired.code();
     /// At least one indexer field must be provided.
-    pub const INDEXER_FIELD_REQUIRED: &str = "INTEGRATION_INDEXER_FIELD_REQUIRED";
+    pub const INDEXER_FIELD_REQUIRED: &str = crate::IntegrationReason::IndexerFieldRequired.code();
     /// Managed child indexers are controlled by their parent sync and cannot be edited directly.
     pub const MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC_CANNOT_EDITED_DIRECTLY: &str =
-        "INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC_CANNOT_EDITED_DIRECTLY";
+        crate::IntegrationReason::ManagedChildIndexersControlledTheirParentSyncCannotEditedDirectly
+            .code();
     /// Managed indexers cannot use a proxy; the managing application owns challenge solving.
     pub const MANAGED_INDEXERS_CANNOT_USE_PROXY: &str =
-        "INTEGRATION_MANAGED_INDEXERS_CANNOT_USE_PROXY";
+        crate::IntegrationReason::ManagedIndexersCannotUseProxy.code();
     /// A mapped download client no longer exists.
     pub const MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS: &str =
-        "INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS";
+        crate::IntegrationReason::MappedDownloadClientNoLongerExists.code();
     /// Managed child indexers are controlled by their parent sync.
     pub const MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC: &str =
-        "INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC";
+        crate::IntegrationReason::ManagedChildIndexersControlledTheirParentSync.code();
     /// Managed child indexers cannot be synced directly.
     pub const MANAGED_CHILD_INDEXERS_CANNOT_SYNCED_DIRECTLY: &str =
-        "INTEGRATION_MANAGED_CHILD_INDEXERS_CANNOT_SYNCED_DIRECTLY";
+        crate::IntegrationReason::ManagedChildIndexersCannotSyncedDirectly.code();
     /// Managed child indexer requires a parent.
     pub const MANAGED_CHILD_INDEXER_REQUIRES_PARENT: &str =
-        "INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_PARENT";
+        crate::IntegrationReason::ManagedChildIndexerRequiresParent.code();
     /// Managed child indexer requires a child key.
     pub const MANAGED_CHILD_INDEXER_REQUIRES_CHILD_KEY: &str =
-        "INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_CHILD_KEY";
+        crate::IntegrationReason::ManagedChildIndexerRequiresChildKey.code();
     /// Prowlarr management parents cannot be mapped to a download client.
     pub const PROWLARR_MANAGEMENT_PARENTS_CANNOT_MAPPED_DOWNLOAD_CLIENT: &str =
-        "INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_MAPPED_DOWNLOAD_CLIENT";
+        crate::IntegrationReason::ProwlarrManagementParentsCannotMappedDownloadClient.code();
     /// The download client does not support every protocol family the indexer requires.
     pub const DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_ALL_PROTOCOL_FAMILIES_REQUIRED_INDEXER: &str =
-        "INTEGRATION_DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_ALL_PROTOCOL_FAMILIES_REQUIRED_INDEXER";
+        crate::IntegrationReason::DownloadClientDoesNotSupportAllProtocolFamiliesRequiredIndexer
+            .code();
     /// A managed child routing scope is not supported.
     pub const MANAGED_CHILD_ROUTING_SCOPE_UNSUPPORTED: &str =
-        "INTEGRATION_MANAGED_CHILD_ROUTING_SCOPE_UNSUPPORTED";
+        crate::IntegrationReason::ManagedChildRoutingScopeUnsupported.code();
     /// Managed child routing lists the same scope more than once.
     pub const MANAGED_CHILD_ROUTING_CONTAINS_DUPLICATE_SCOPE: &str =
-        "INTEGRATION_MANAGED_CHILD_ROUTING_CONTAINS_DUPLICATE_SCOPE";
+        crate::IntegrationReason::ManagedChildRoutingContainsDuplicateScope.code();
     /// Managed child plan entries require child_key.
     pub const MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY: &str =
-        "INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY";
+        crate::IntegrationReason::ManagedChildPlanEntriesRequireChildKey.code();
     /// The managed child plan lists the same child key more than once.
     pub const MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY: &str =
-        "INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY";
+        crate::IntegrationReason::ManagedChildPlanContainsDuplicateChildKey.code();
     /// A managed child requires a name.
-    pub const MANAGED_CHILD_REQUIRES_NAME: &str = "INTEGRATION_MANAGED_CHILD_REQUIRES_NAME";
+    pub const MANAGED_CHILD_REQUIRES_NAME: &str =
+        crate::IntegrationReason::ManagedChildRequiresName.code();
     /// A managed child requires a provider type.
     pub const MANAGED_CHILD_REQUIRES_PROVIDER_TYPE: &str =
-        "INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE";
+        crate::IntegrationReason::ManagedChildRequiresProviderType.code();
     /// This download is already being processed.
     pub const DOWNLOAD_ALREADY_BEING_PROCESSED: &str =
-        "INTEGRATION_DOWNLOAD_ALREADY_BEING_PROCESSED";
+        crate::IntegrationReason::DownloadAlreadyBeingProcessed.code();
     /// Held sources could not be settled.
-    pub const HELD_SOURCES_COULD_NOT_SETTLED: &str = "INTEGRATION_HELD_SOURCES_COULD_NOT_SETTLED";
+    pub const HELD_SOURCES_COULD_NOT_SETTLED: &str =
+        crate::IntegrationReason::HeldSourcesCouldNotSettled.code();
     /// The indexer configuration is invalid.
-    pub const INDEXER_CONFIG_INVALID: &str = "INTEGRATION_INDEXER_CONFIG_INVALID";
+    pub const INDEXER_CONFIG_INVALID: &str = crate::IntegrationReason::IndexerConfigInvalid.code();
     /// The indexer could not be reached.
-    pub const INDEXER_CONNECTION_UNREACHABLE: &str = "INTEGRATION_INDEXER_CONNECTION_UNREACHABLE";
+    pub const INDEXER_CONNECTION_UNREACHABLE: &str =
+        crate::IntegrationReason::IndexerConnectionUnreachable.code();
     /// The indexer rejected the request.
-    pub const INDEXER_REQUEST_REJECTED: &str = "INTEGRATION_INDEXER_REQUEST_REJECTED";
+    pub const INDEXER_REQUEST_REJECTED: &str =
+        crate::IntegrationReason::IndexerRequestRejected.code();
     /// The download client configuration is invalid.
-    pub const DOWNLOAD_CLIENT_CONFIG_INVALID: &str = "INTEGRATION_DOWNLOAD_CLIENT_CONFIG_INVALID";
+    pub const DOWNLOAD_CLIENT_CONFIG_INVALID: &str =
+        crate::IntegrationReason::DownloadClientConfigInvalid.code();
     /// The proxy credentials are invalid.
-    pub const PROXY_CREDENTIALS_INVALID: &str = "INTEGRATION_PROXY_CREDENTIALS_INVALID";
+    pub const PROXY_CREDENTIALS_INVALID: &str =
+        crate::IntegrationReason::ProxyCredentialsInvalid.code();
     /// The SSH private key could not be read.
-    pub const SSH_PRIVATE_KEY_INVALID: &str = "INTEGRATION_SSH_PRIVATE_KEY_INVALID";
+    pub const SSH_PRIVATE_KEY_INVALID: &str = crate::IntegrationReason::SshPrivateKeyInvalid.code();
     /// The WireGuard keys are invalid.
-    pub const WIREGUARD_KEYS_INVALID: &str = "INTEGRATION_WIREGUARD_KEYS_INVALID";
+    pub const WIREGUARD_KEYS_INVALID: &str = crate::IntegrationReason::WireguardKeysInvalid.code();
     /// The WireGuard interface address is invalid.
-    pub const WIREGUARD_ADDRESS_INVALID: &str = "INTEGRATION_WIREGUARD_ADDRESS_INVALID";
+    pub const WIREGUARD_ADDRESS_INVALID: &str =
+        crate::IntegrationReason::WireguardAddressInvalid.code();
     /// The seeding profile is invalid.
-    pub const SEEDING_PROFILE_INVALID: &str = "INTEGRATION_SEEDING_PROFILE_INVALID";
+    pub const SEEDING_PROFILE_INVALID: &str =
+        crate::IntegrationReason::SeedingProfileInvalid.code();
     /// The download client cannot be asked to delete a download's files.
     pub const DOWNLOAD_FILES_DELETE_UNSUPPORTED: &str =
-        "INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED";
+        crate::IntegrationReason::DownloadFilesDeleteUnsupported.code();
     /// The download's files are, or may be, the library's own files.
     pub const DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES: &str =
-        "INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES";
+        crate::IntegrationReason::DownloadFilesMayBeLibraryFiles.code();
     /// An import is still using the download's files.
-    pub const DOWNLOAD_FILES_IN_USE: &str = "INTEGRATION_DOWNLOAD_FILES_IN_USE";
+    pub const DOWNLOAD_FILES_IN_USE: &str = crate::IntegrationReason::DownloadFilesInUse.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SEEDING_PROFILE_INVALID,

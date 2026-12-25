@@ -48,7 +48,10 @@ impl AppUseCase {
                     .save_caps_if_unchanged(&config, &snapshot)
                     .await?
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::integration::INDEXER_SETTINGS_CHANGED_DURING_VALIDATION, "Indexer settings changed during validation; reload and test again"));
+                    return Err(AppError::validation_refused(
+                        crate::IntegrationReason::IndexerSettingsChangedDuringValidation,
+                        "Indexer settings changed during validation; reload and test again",
+                    ));
                 }
                 let mut refreshed = config.clone();
                 refreshed.caps_snapshot_json = Some(snapshot);
@@ -119,7 +122,7 @@ impl AppUseCase {
             let client = provider
                 .management_client_for_provider_with_accounting(&temp_config, accounting.as_ref())
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::integration::NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE, format!(
+                    AppError::validation_refused(crate::IntegrationReason::NoIndexerManagementClientAvailableProviderType, format!(
                         "no indexer management client available for provider type '{provider_type}'"
                     ))
                 })?;
@@ -141,7 +144,7 @@ impl AppUseCase {
             )
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::NO_INDEXER_PROVIDER_AVAILABLE_PROVIDER_TYPE,
+                    crate::IntegrationReason::NoIndexerProviderAvailableProviderType,
                     format!("no indexer provider available for provider type '{provider_type}'"),
                 )
             })?;
@@ -210,7 +213,10 @@ impl AppUseCase {
             .await
             .map_err(map_error)?;
         if caps_refresh_available && temp_config.is_direct_nab() && caps_snapshot.is_none() {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT, "indexer connection test did not return a valid Newznab caps document".to_string()));
+            return Err(AppError::validation_refused(
+                crate::IntegrationReason::IndexerConnectionTestDidNotReturnValidNewznabCapsDocument,
+                "indexer connection test did not return a valid Newznab caps document".to_string(),
+            ));
         }
 
         Ok(ConnectionValidation {
@@ -361,7 +367,7 @@ impl AppUseCase {
         let parsed_config: serde_json::Value =
             scryer_codec::json::from_str(&normalized_config_json).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_CONFIG_INVALID,
+                    crate::IntegrationReason::IndexerConfigInvalid,
                     error.to_string(),
                 )
             })?;
@@ -376,7 +382,10 @@ impl AppUseCase {
                 && trimmed.chars().all(|c| c == '*')
                 && !trimmed.is_empty()
             {
-                return Err(AppError::validation_refused(crate::error_reasons::integration::API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY, "API key appears to be a masked placeholder — enter the real key"));
+                return Err(AppError::validation_refused(
+                    crate::IntegrationReason::ApiKeyAppearsMaskedPlaceholderEnterRealKey,
+                    "API key appears to be a masked placeholder — enter the real key",
+                ));
             }
         }
         let secrets = ConnectionTestSecrets::from_config(&fields, &parsed_config);
@@ -397,13 +406,13 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::integration::PROXY_CONFIGURATION_NOT_FOUND,
+                        crate::IntegrationReason::ProxyConfigurationNotFound,
                         "Proxy configuration was not found.".to_string(),
                     )
                 })?;
             if !proxy_config.is_enabled {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::integration::PROXY_DISABLED_INDEXER,
+                    crate::IntegrationReason::ProxyDisabledIndexer,
                     "Proxy is disabled for this indexer.".to_string(),
                 ));
             }
@@ -416,7 +425,7 @@ impl AppUseCase {
                         .as_ref()
                         .is_some_and(IndexerConfig::is_prowlarr_nab_proxy))
             {
-                return Err(AppError::validation_refused(crate::error_reasons::integration::PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS, "Prowlarr indexers cannot use challenge solvers; Prowlarr owns challenge handling."
+                return Err(AppError::validation_refused(crate::IntegrationReason::ProwlarrIndexersCannotUseChallengeSolvers, "Prowlarr indexers cannot use challenge solvers; Prowlarr owns challenge handling."
                         .to_string()));
             }
             Some(proxy_config)
@@ -523,15 +532,16 @@ impl AppUseCase {
             .ok_or_else(|| AppError::Repository("indexer provider not available".into()))?;
         let management_capabilities = provider.management_capabilities_for_provider(provider_type);
         if !management_capabilities.supports_managed_children_sync {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC, format!(
-                "provider type '{provider_type}' does not support managed child sync"
-            )));
+            return Err(AppError::validation_refused(
+                crate::IntegrationReason::ProviderTypeDoesNotSupportManagedChildSync,
+                format!("provider type '{provider_type}' does not support managed child sync"),
+            ));
         }
 
         let parsed_config: serde_json::Value =
             scryer_codec::json::from_str(&normalized_config_json).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_CONFIG_INVALID,
+                    crate::IntegrationReason::IndexerConfigInvalid,
                     error.to_string(),
                 )
             })?;
@@ -546,7 +556,10 @@ impl AppUseCase {
                 && trimmed.chars().all(|c| c == '*')
                 && !trimmed.is_empty()
             {
-                return Err(AppError::validation_refused(crate::error_reasons::integration::API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY, "API key appears to be a masked placeholder — enter the real key"));
+                return Err(AppError::validation_refused(
+                    crate::IntegrationReason::ApiKeyAppearsMaskedPlaceholderEnterRealKey,
+                    "API key appears to be a masked placeholder — enter the real key",
+                ));
             }
         }
 
@@ -587,9 +600,12 @@ impl AppUseCase {
         let client = provider
             .management_client_for_provider(&temp_config)
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::integration::NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE, format!(
-                    "no indexer management client available for provider type '{provider_type}'"
-                ))
+                AppError::validation_refused(
+                    crate::IntegrationReason::NoIndexerManagementClientAvailableProviderType,
+                    format!(
+                        "no indexer management client available for provider type '{provider_type}'"
+                    ),
+                )
             })?;
         let validation = if management_capabilities.supports_validate_config {
             client.validate_connection().await?
@@ -732,11 +748,11 @@ fn map_indexer_connection_test_error(error: AppError, secrets: &ConnectionTestSe
             let message = secrets.redact(&message);
             match known_newznab_error_message(&message) {
                 Some(user_message) => AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_REQUEST_REJECTED,
+                    crate::IntegrationReason::IndexerRequestRejected,
                     user_message,
                 ),
                 None => AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_CONNECTION_TEST_FAILED,
+                    crate::IntegrationReason::IndexerConnectionTestFailed,
                     format!("indexer connection test failed: {message}"),
                 ),
             }
@@ -873,25 +889,25 @@ fn mentions_api_key(message: &str) -> bool {
 fn validate_test_flight_url(raw: &str) -> AppResult<url::Url> {
     let url = url::Url::parse(raw).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::integration::BASE_URL_INVALID,
+            crate::IntegrationReason::BaseUrlInvalid,
             format!("invalid base URL: {error}"),
         )
     })?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err(AppError::validation_refused(
-            crate::error_reasons::integration::BASE_URL_INVALID,
+            crate::IntegrationReason::BaseUrlInvalid,
             "base URL must use http or https",
         ));
     }
     if url.host_str().is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::integration::BASE_URL_HOST_REQUIRED,
+            crate::IntegrationReason::BaseUrlHostRequired,
             "base URL must include a host",
         ));
     }
     if !url.username().is_empty() || url.password().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::integration::BASE_URL_CREDENTIALS_FORBIDDEN,
+            crate::IntegrationReason::BaseUrlCredentialsForbidden,
             "base URL must not include embedded credentials",
         ));
     }
@@ -1046,7 +1062,7 @@ async fn observed_preflight_test_flight_url(
             tally.note_result(crate::IndexerRequestResult::NoResponse);
             tally.take_dispatch_error().unwrap_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::INDEXER_CONNECTION_UNREACHABLE,
+                    crate::IntegrationReason::IndexerConnectionUnreachable,
                     format_preflight_transport_error(url, &origin, &error.to_string()),
                 )
             })

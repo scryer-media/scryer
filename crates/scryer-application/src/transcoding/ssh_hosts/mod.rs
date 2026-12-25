@@ -312,7 +312,7 @@ impl AppUseCase {
         };
         let (reason, message) = if enabled_only {
             (
-                crate::error_reasons::integration::PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS,
+                crate::IntegrationReason::ProxyConfigUsedByEnabledTranscodeSshHosts,
                 format!(
                     "proxy config is how {} enabled SSH transcode host(s) are reached, {first:?} among them",
                     names.len()
@@ -320,7 +320,7 @@ impl AppUseCase {
             )
         } else {
             (
-                crate::error_reasons::integration::PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS,
+                crate::IntegrationReason::ProxyConfigUsedByTranscodeSshHosts,
                 format!(
                     "proxy config is how {} SSH transcode host(s) are reached, {first:?} among them",
                     names.len()
