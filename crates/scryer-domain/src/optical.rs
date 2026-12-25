@@ -209,27 +209,28 @@ impl OpticalEjectCode {
     }
 }
 
-// How fetching a disc's menu clips ahead of its read ended. Everything but
+// How fetching a disc's menu ahead of its read ended. Everything but
 // `Fetched` says why the menu waits for the read.
 optical_codes!(OpticalMenuFetch {
     Fetched => "fetched",
     NoRegistration => "no_registration",
     NotSupported => "not_supported",
+    WorkerFfmpegUnsupported => "worker_ffmpeg_unsupported",
     LibraryMissing => "library_missing",
     OpenFailed => "open_failed",
     TimedOut => "timed_out",
+    Stalled => "stalled",
     ClipNotFound => "clip_not_found",
     DecryptFailed => "decrypt_failed",
     Scrambled => "scrambled",
     DiscUnreadable => "disc_unreadable",
     TooLarge => "too_large",
+    NoRoom => "no_room",
     NoMenu => "no_menu",
     DriveBusy => "drive_busy",
     HelperFailed => "helper_failed",
     DriveNeeded => "drive_needed",
     Undrawable => "undrawable",
-    JavaTooLarge => "java_too_large",
-    JavaUnreadable => "java_unreadable",
     Failed => "failed",
 });
 

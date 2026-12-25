@@ -10,6 +10,10 @@ pub enum OpticalReadCauseKind {
     DriveCheckFailed,
     /// The disc's navigation files could not be read.
     NavigationFailed,
+    /// The files the disc's menu is drawn from could not be fetched; when the
+    /// worker's scratch folder has no room for them, `expected_bytes` needed
+    /// and `actual_bytes` free.
+    MenuClipsFailed,
     /// The worker's scratch folder is short of room: `expected_bytes` needed, `actual_bytes` free.
     ScratchRoom,
     /// The worker's scratch folder is short of room to read the disc again
@@ -95,9 +99,10 @@ pub enum OpticalReadCauseKind {
 
 impl OpticalReadCauseKind {
     /// Every one, `Unknown` last.
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 42] = [
         Self::DriveCheckFailed,
         Self::NavigationFailed,
+        Self::MenuClipsFailed,
         Self::ScratchRoom,
         Self::RereadRoom,
         Self::ScratchFolder,
@@ -144,6 +149,7 @@ impl OpticalReadCauseKind {
         match self {
             Self::DriveCheckFailed => "READ_DRIVE_CHECK_FAILED",
             Self::NavigationFailed => "READ_NAVIGATION_FAILED",
+            Self::MenuClipsFailed => "READ_MENU_CLIPS_FAILED",
             Self::ScratchRoom => "READ_SCRATCH_ROOM",
             Self::RereadRoom => "READ_REREAD_ROOM",
             Self::ScratchFolder => "READ_SCRATCH_FOLDER",
@@ -408,6 +414,144 @@ pub struct OpticalUploadFault {
     pub refusal: Option<OpticalUploadRefusal>,
 }
 
+/// An enum stored as one stable code a variant, with `Unknown` for a code
+/// this version does not know. `code` and `parse` are the one conversion each
+/// way.
+macro_rules! fault_codes {
+    ($(#[$about:meta])* $name:ident { $($variant:ident => $code:literal),+ $(,)? }) => {
+        $(#[$about])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum $name {
+            $($variant,)+
+            /// One this version does not know.
+            Unknown,
+        }
+
+        impl $name {
+            /// Every one, `Unknown` last.
+            pub const ALL: &'static [Self] = &[$(Self::$variant,)+ Self::Unknown];
+
+            /// The stable code.
+            pub const fn code(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $code,)+
+                    Self::Unknown => "UNKNOWN",
+                }
+            }
+
+            /// The one a code names; [`Self::Unknown`] for a code this
+            /// version does not know.
+            pub fn parse(code: &str) -> Self {
+                match code {
+                    $($code => Self::$variant,)+
+                    _ => Self::Unknown,
+                }
+            }
+        }
+
+        impl Serialize for $name {
+            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.serialize_str(self.code())
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                String::deserialize(deserializer).map(|code| Self::parse(&code))
+            }
+        }
+    };
+}
+
+fault_codes!(
+    /// Which step of a look at a disc's navigation failed.
+    OpticalNavigationFaultKind {
+        DriveGone => "NAV_DRIVE_GONE",
+        DriveHeld => "NAV_DRIVE_HELD",
+        NoDisc => "NAV_NO_DISC",
+        OtherDisc => "NAV_OTHER_DISC",
+        DriveNotReady => "NAV_DRIVE_NOT_READY",
+        VolumeNotMounted => "NAV_VOLUME_NOT_MOUNTED",
+        MediaNotRead => "NAV_MEDIA_NOT_READ",
+        DeviceNotOpened => "NAV_DEVICE_NOT_OPENED",
+        NotABlockDevice => "NAV_NOT_A_BLOCK_DEVICE",
+        FileSystemNotRead => "NAV_FILE_SYSTEM_NOT_READ",
+        FolderNotListed => "NAV_FOLDER_NOT_LISTED",
+        ListingCutShort => "NAV_LISTING_CUT_SHORT",
+        NameNotUnicode => "NAV_NAME_NOT_UNICODE",
+        NameRefused => "NAV_NAME_REFUSED",
+        LinkRefused => "NAV_LINK_REFUSED",
+        EntryNotRead => "NAV_ENTRY_NOT_READ",
+        NotARegularFile => "NAV_NOT_A_REGULAR_FILE",
+        LengthNotRead => "NAV_LENGTH_NOT_READ",
+        TooManyFolders => "NAV_TOO_MANY_FOLDERS",
+        TooManyFiles => "NAV_TOO_MANY_FILES",
+        NoFiles => "NAV_NO_FILES",
+        NameRepeated => "NAV_NAME_REPEATED",
+        FileTooLong => "NAV_FILE_TOO_LONG",
+        NavigationTooLarge => "NAV_NAVIGATION_TOO_LARGE",
+        FileNotNavigation => "NAV_FILE_NOT_NAVIGATION",
+        FileNotOpened => "NAV_FILE_NOT_OPENED",
+        FileNotRead => "NAV_FILE_NOT_READ",
+        FileCutShort => "NAV_FILE_CUT_SHORT",
+        FileLongerThanListed => "NAV_FILE_LONGER_THAN_LISTED",
+        FileMalformed => "NAV_FILE_MALFORMED",
+        ListingNotEncoded => "NAV_LISTING_NOT_ENCODED",
+        FingerprintDiffers => "NAV_FINGERPRINT_DIFFERS",
+        StreamsDiffer => "NAV_STREAMS_DIFFER",
+        FrameNotDecoded => "NAV_FRAME_NOT_DECODED",
+        MenuFileTooLarge => "NAV_MENU_FILE_TOO_LARGE",
+    }
+);
+
+fault_codes!(
+    /// How an operation of the worker's system failed.
+    OpticalIoFaultKind {
+        NotFound => "IO_NOT_FOUND",
+        PermissionDenied => "IO_PERMISSION_DENIED",
+        Busy => "IO_BUSY",
+        DeviceError => "IO_DEVICE_ERROR",
+        CopyProtected => "IO_COPY_PROTECTED",
+        DeviceNotReady => "IO_DEVICE_NOT_READY",
+        DeviceGone => "IO_DEVICE_GONE",
+        NoMedia => "IO_NO_MEDIA",
+        MediaChanged => "IO_MEDIA_CHANGED",
+        InvalidData => "IO_INVALID_DATA",
+        InvalidInput => "IO_INVALID_INPUT",
+        EndOfFile => "IO_END_OF_FILE",
+        TooLarge => "IO_TOO_LARGE",
+        Unsupported => "IO_UNSUPPORTED",
+        TimedOut => "IO_TIMED_OUT",
+        Interrupted => "IO_INTERRUPTED",
+        OutOfMemory => "IO_OUT_OF_MEMORY",
+        Other => "IO_OTHER",
+    }
+);
+
+/// An operation of the worker's system that failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalIoFault {
+    pub kind: OpticalIoFaultKind,
+    /// The system's own number for it, where it gave one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<i32>,
+}
+
+/// What failed in a look at a disc's navigation, beside the cause that names
+/// the file: [`OpticalReadCause::file`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalNavigationFault {
+    pub kind: OpticalNavigationFaultKind,
+    /// The file's length as listed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub length: Option<u64>,
+    /// Where in the file the piece starts that was being read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub io: Option<OpticalIoFault>,
+}
+
 /// A cause and its facts; [`OpticalReadCauseKind`] says which go with which
 /// kind. A fact is absent when it does not apply or is not known.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -441,6 +585,9 @@ pub struct OpticalReadCause {
     /// other kind: how an upload had failed before and was not made good.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upload: Option<OpticalUploadFault>,
+    /// What failed in a look at the disc's navigation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub navigation: Option<OpticalNavigationFault>,
 }
 
 impl OpticalReadCause {
@@ -457,6 +604,7 @@ impl OpticalReadCause {
             error: None,
             exit_status: None,
             upload: None,
+            navigation: None,
         }
     }
 }
