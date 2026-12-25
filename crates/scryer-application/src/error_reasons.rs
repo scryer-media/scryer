@@ -6333,6 +6333,8 @@ pub mod archive_workspace_health {
 }
 
 pub mod disc;
+#[cfg(test)]
+mod released_codes_tests;
 
 pub mod import {
     use super::disc::DiscImportReason;

@@ -1451,14 +1451,22 @@ pub enum AppError {
 }
 
 impl AppError {
-    pub fn not_found_reason(reason: &'static str, message: impl Into<String>) -> Self {
+    pub fn not_found_reason(
+        reason: impl crate::reason_codes::IntoReasonCode,
+        message: impl Into<String>,
+    ) -> Self {
+        let reason = reason.into_reason_code();
         Self::NotFoundReason {
             message: message.into(),
             reason,
         }
     }
 
-    pub fn unauthorized_reason(reason: &'static str, message: impl Into<String>) -> Self {
+    pub fn unauthorized_reason(
+        reason: impl crate::reason_codes::IntoReasonCode,
+        message: impl Into<String>,
+    ) -> Self {
+        let reason = reason.into_reason_code();
         Self::UnauthorizedReason {
             message: message.into(),
             reason,
@@ -1480,10 +1488,11 @@ impl AppError {
     }
 
     pub fn validation_refused_with_count(
-        reason: &'static str,
+        reason: impl crate::reason_codes::IntoReasonCode,
         message: impl Into<String>,
         current_count: i64,
     ) -> Self {
+        let reason = reason.into_reason_code();
         Self::ValidationRefusedWithCount {
             message: message.into(),
             reason,
@@ -1497,7 +1506,11 @@ impl AppError {
 
     /// A validation failure that names its condition. See
     /// [`AppError::ValidationRefused`].
-    pub fn validation_refused(reason: &'static str, message: impl Into<String>) -> Self {
+    pub fn validation_refused(
+        reason: impl crate::reason_codes::IntoReasonCode,
+        message: impl Into<String>,
+    ) -> Self {
+        let reason = reason.into_reason_code();
         Self::ValidationRefused {
             message: message.into(),
             reason,
@@ -1509,10 +1522,11 @@ impl AppError {
     /// A named validation failure that also hands the client the values it
     /// needs to act on it. See [`AppError::ValidationRefused`].
     pub fn validation_refused_with_facts(
-        reason: &'static str,
+        reason: impl crate::reason_codes::IntoReasonCode,
         message: impl Into<String>,
         facts: Vec<RefusalFact>,
     ) -> Self {
+        let reason = reason.into_reason_code();
         Self::ValidationRefused {
             message: message.into(),
             reason,
@@ -1523,10 +1537,11 @@ impl AppError {
 
     /// A source validation refusal retains diagnostics at the save boundary.
     pub fn validation_refused_with_diagnostics(
-        reason: &'static str,
+        reason: impl crate::reason_codes::IntoReasonCode,
         message: impl Into<String>,
         diagnostics: Vec<RuleValidationDiagnostic>,
     ) -> Self {
+        let reason = reason.into_reason_code();
         Self::ValidationRefused {
             message: message.into(),
             reason,
@@ -1678,10 +1693,11 @@ impl AppError {
 
     /// Retryable failure with a stable condition beside its retry policy.
     pub fn temporary_unavailable_reason(
-        reason: &'static str,
+        reason: impl crate::reason_codes::IntoReasonCode,
         message: impl Into<String>,
         retry_after: Option<std::time::Duration>,
     ) -> Self {
+        let reason = reason.into_reason_code();
         Self::TemporaryUnavailable {
             message: message.into(),
             reason: Some(reason),

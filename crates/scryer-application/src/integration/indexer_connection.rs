@@ -1549,7 +1549,7 @@ mod tests {
                 None => Ok(None),
                 Some(Ok(challenge)) => Ok(Some(challenge.clone())),
                 Some(Err(reason)) => Err(AppError::validation_refused(
-                    reason,
+                    *reason,
                     "synthetic challenge refusal",
                 )),
             }
