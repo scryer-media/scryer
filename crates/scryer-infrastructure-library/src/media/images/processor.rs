@@ -145,7 +145,7 @@ impl HttpTitleImageProcessor {
         Self::with_workers(host_tier().artwork_workers())
     }
 
-    fn with_workers(workers: usize) -> Self {
+    pub(super) fn with_workers(workers: usize) -> Self {
         Self {
             outbound_http: OutboundHttpClient::new(
                 no_redirect_reqwest_client(),
@@ -323,7 +323,7 @@ impl HttpTitleImageProcessor {
             .map_err(|error| AppError::Repository(format!("{what} was dropped: {error}")))?
     }
 
-    fn process_bytes(
+    pub(super) fn process_bytes(
         &self,
         kind: TitleImageKind,
         source_url: &str,

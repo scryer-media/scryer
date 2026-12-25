@@ -18,6 +18,8 @@ pub use engine::{HttpOverlaySourceFetch, OverlayEngine, OverlaySourceFetch};
 #[cfg(feature = "image-processing")]
 pub use episode_masters::EpisodeMasterEngine;
 #[cfg(all(test, feature = "image-processing"))]
+pub(crate) use episode_masters::encode_master as encode_episode_master;
+#[cfg(all(test, feature = "image-processing"))]
 pub(crate) use render::encode_master;
 #[cfg(feature = "image-processing")]
 pub use render::{

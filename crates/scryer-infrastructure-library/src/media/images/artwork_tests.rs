@@ -64,7 +64,7 @@ fn palette_png() -> Vec<u8> {
 }
 
 /// `jpeg` with an Exif APP1 segment stating `orientation`.
-fn with_orientation(jpeg: &[u8], orientation: u16) -> Vec<u8> {
+pub(super) fn with_orientation(jpeg: &[u8], orientation: u16) -> Vec<u8> {
     let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
     tiff.extend_from_slice(&orientation.to_le_bytes());
     tiff.extend_from_slice(&[0, 0, 0, 0, 0, 0]);
@@ -891,7 +891,7 @@ fn an_owned_source_gives_the_borrowed_bytes_with_the_full_size_repeated() {
 
 /// A photo-like JPEG: smooth gradients under fine deterministic grain, so
 /// it carries the detail a real one does.
-fn photo_jpeg(width: u32, height: u32) -> Vec<u8> {
+pub(super) fn photo_jpeg(width: u32, height: u32) -> Vec<u8> {
     let photo = image::RgbImage::from_fn(width, height, |x, y| {
         let grain = ((x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(40_503)) >> 13) % 24;
         image::Rgb([
@@ -909,7 +909,7 @@ fn photo_jpeg(width: u32, height: u32) -> Vec<u8> {
 
 /// `jpeg` rewritten as a progressive JPEG by the local `jpegtran`, in
 /// memory, without changing its coefficients.
-fn progressive_jpeg(jpeg: &[u8]) -> Option<Vec<u8>> {
+pub(super) fn progressive_jpeg(jpeg: &[u8]) -> Option<Vec<u8>> {
     use std::io::Write;
     let mut child = std::process::Command::new("jpegtran")
         .args(["-progressive", "-copy", "none"])
