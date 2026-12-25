@@ -103,6 +103,9 @@ fn image_error(error: DecodeError) -> ImageError {
         DecodeError::OutOfMemory | DecodeError::BufferLength { .. } => {
             ImageError::Decoder(error.to_string())
         }
-        error => decode_failed(error),
+        error => match std::error::Error::source(&error) {
+            Some(cause) => decode_failed(format_args!("{error}: {cause}")),
+            None => decode_failed(error),
+        },
     }
 }

@@ -33,9 +33,13 @@ pub enum AvifEncodeError {
     /// A side is zero or exceeds [`MAX_DIMENSION`], or the area exceeds
     /// [`MAX_PIXELS`].
     Dimensions { width: u32, height: u32 },
-    /// The pixels are not `width * height * 4` bytes of RGBA, or the rows
-    /// `width * height * 3` of RGB.
+    /// The pixels are not `width * height * 4` bytes of RGBA.
     BufferLength { expected: usize, actual: usize },
+    /// The bytes given to [`AvifRows`] are not whole rows of RGB.
+    RowLength { expected: usize, actual: usize },
+    /// [`AvifRows`] was given more rows than its picture has, or was
+    /// finished before it had them all.
+    RowCount { expected: u32, actual: u64 },
     /// The speed is outside 1 to 10.
     Speed(u8),
     /// The quality is outside 1 to 100.
@@ -55,6 +59,12 @@ impl std::fmt::Display for AvifEncodeError {
             Self::BufferLength { expected, actual } => {
                 write!(f, "RGBA buffer holds {actual} bytes, expected {expected}")
             }
+            Self::RowLength { expected, actual } => {
+                write!(f, "{actual} bytes are not whole rows of {expected} bytes")
+            }
+            Self::RowCount { expected, actual } => {
+                write!(f, "{actual} rows for a picture of {expected} rows")
+            }
             Self::Speed(speed) => write!(f, "AVIF speed {speed} is outside 1 to 10"),
             Self::Quality(quality) => write!(f, "AVIF quality {quality} is outside 1 to 100"),
             Self::TooLarge => f.write_str("encoded AVIF exceeds 4 GiB"),
@@ -72,6 +82,8 @@ impl From<EncodeError> for AvifEncodeError {
             EncodeError::BufferLength { expected, actual } => {
                 Self::BufferLength { expected, actual }
             }
+            EncodeError::RowLength { expected, actual } => Self::RowLength { expected, actual },
+            EncodeError::RowCount { expected, actual } => Self::RowCount { expected, actual },
             EncodeError::Speed(speed) => Self::Speed(speed),
             EncodeError::Quality(quality) => Self::Quality(quality),
             EncodeError::TooLarge => Self::TooLarge,

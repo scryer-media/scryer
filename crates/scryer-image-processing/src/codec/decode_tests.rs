@@ -254,6 +254,24 @@ fn avif_past_the_pixel_limit_is_refused_before_decoding() {
     }
 }
 
+/// The message of a refused AVIF has the cause that the decoder gives beside
+/// the kind of its refusal, when it gives one.
+#[test]
+fn a_refused_avif_says_what_is_wrong_with_it() {
+    let mut no_primary = encode(&gradient(40, 60, |_, _| 255));
+    let at = no_primary.windows(4).position(|kind| kind == b"pitm");
+    no_primary[at.expect("box")..][..4].copy_from_slice(b"skip");
+    for (refused, message) in [
+        (&no_primary[..], "malformed AVIF: no 'pitm' box"),
+        (b"not an image", "not an AVIF file"),
+    ] {
+        assert_eq!(
+            read_avif(refused, u64::MAX).err(),
+            Some(ImageError::DecodeFailed(message.to_string()))
+        );
+    }
+}
+
 /// A matrix that no sum over one pixel's samples undoes is refused as an
 /// undecodable file: BT.2020 constant luminance and ICtCp.
 #[test]

@@ -1179,13 +1179,32 @@ fn a_file_made_from_rows_is_the_whole_pictures_file() {
     }
 }
 
-/// A picture whose rows did not all come is refused.
+/// A picture whose rows did not all come is refused with how many did, and
+/// so are a row too many and a row of another length.
 #[test]
-fn a_file_missing_rows_is_refused() {
-    let mut rows = AvifRows::new(8, 4, 10, 60, || 1);
-    assert!(AvifRows::new(8, 4, 10, 60, || 1).finish().is_err());
-    rows.push_row(&[90; 8 * 3]).unwrap();
-    assert!(rows.finish().is_err());
+fn rows_that_do_not_make_the_picture_are_refused() {
+    let rows = || AvifRows::new(8, 4, 10, 60, || 1);
+    let count = |actual| AvifEncodeError::RowCount {
+        expected: 4,
+        actual,
+    };
+    let row = [90; 8 * 3];
+    assert_eq!(rows().finish(), Err(count(0)));
+    let mut short = rows();
+    short.push_row(&row).unwrap();
+    assert_eq!(short.finish(), Err(count(1)));
+    let mut full = rows();
+    for _ in 0..4 {
+        full.push_row(&row).unwrap();
+    }
+    assert_eq!(full.push_row(&row), Err(ImageError::Avif(count(5))));
+    assert_eq!(
+        rows().push_row(&row[1..]),
+        Err(ImageError::Avif(AvifEncodeError::RowLength {
+            expected: 24,
+            actual: 23
+        }))
+    );
 }
 
 /// A still whose decode may take more than the memory allowed is refused as
