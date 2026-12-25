@@ -4597,49 +4597,54 @@ pub mod settings {
 
 pub mod request_rules {
     /// Rule validation failed.
-    pub const RULE_VALIDATION_FAILED: &str = "REQUEST_RULE_RULE_VALIDATION_FAILED";
+    pub const RULE_VALIDATION_FAILED: &str = crate::RequestRuleReason::RuleValidationFailed.code();
     /// Sample requester was not found.
-    pub const SAMPLE_REQUESTER_NOT_FOUND: &str = "REQUEST_RULE_SAMPLE_REQUESTER_NOT_FOUND";
+    pub const SAMPLE_REQUESTER_NOT_FOUND: &str =
+        crate::RequestRuleReason::SampleRequesterNotFound.code();
     /// Sample library was not found.
-    pub const SAMPLE_LIBRARY_NOT_FOUND: &str = "REQUEST_RULE_SAMPLE_LIBRARY_NOT_FOUND";
+    pub const SAMPLE_LIBRARY_NOT_FOUND: &str =
+        crate::RequestRuleReason::SampleLibraryNotFound.code();
     /// Rule failed to compile.
-    pub const COMPILE_FAILED: &str = "REQUEST_RULE_COMPILE_FAILED";
+    pub const COMPILE_FAILED: &str = crate::RequestRuleReason::CompileFailed.code();
     /// Rule evaluation failed.
-    pub const RULE_EVALUATION_FAILED: &str = "REQUEST_RULE_RULE_EVALUATION_FAILED";
+    pub const RULE_EVALUATION_FAILED: &str = crate::RequestRuleReason::RuleEvaluationFailed.code();
     /// This rule reads facts about specific people, so saving it needs permission to manage permissions. Ask an administrator to save it, or rewrite the rule without those facts.
     pub const PERSON_TARGETING_PERMISSION_REQUIRED: &str =
-        "REQUEST_RULE_PERSON_TARGETING_PERMISSION_REQUIRED";
+        crate::RequestRuleReason::PersonTargetingPermissionRequired.code();
     /// Request rule set was not found.
-    pub const SET_NOT_FOUND: &str = "REQUEST_RULE_SET_NOT_FOUND";
+    pub const SET_NOT_FOUND: &str = crate::RequestRuleReason::SetNotFound.code();
     /// A required field is empty.
-    pub const FIELD_REQUIRED: &str = "REQUEST_RULE_FIELD_REQUIRED";
+    pub const FIELD_REQUIRED: &str = crate::RequestRuleReason::FieldRequired.code();
     /// A request may carry at most 16 tags.
-    pub const TAG_LIMIT_EXCEEDED: &str = "REQUEST_RULE_TAG_LIMIT_EXCEEDED";
+    pub const TAG_LIMIT_EXCEEDED: &str = crate::RequestRuleReason::TagLimitExceeded.code();
     /// Tag must not be empty.
-    pub const TAG_REQUIRED: &str = "REQUEST_RULE_TAG_REQUIRED";
+    pub const TAG_REQUIRED: &str = crate::RequestRuleReason::TagRequired.code();
     /// A tag may be at most 64 characters long.
-    pub const TAG_TOO_LONG: &str = "REQUEST_RULE_TAG_TOO_LONG";
+    pub const TAG_TOO_LONG: &str = crate::RequestRuleReason::TagTooLong.code();
     /// A tag may not start with the reserved prefix 'scryer:'.
-    pub const TAG_USES_RESERVED_PREFIX: &str = "REQUEST_RULE_TAG_USES_RESERVED_PREFIX";
+    pub const TAG_USES_RESERVED_PREFIX: &str =
+        crate::RequestRuleReason::TagUsesReservedPrefix.code();
     /// A tag contains an unsupported character; use letters, digits, '.', '_', '-', or spaces.
     pub const TAG_CONTAINS_UNSUPPORTED_CHARACTER: &str =
-        "REQUEST_RULE_TAG_CONTAINS_UNSUPPORTED_CHARACTER";
+        crate::RequestRuleReason::TagContainsUnsupportedCharacter.code();
     /// A lease must be from 1 to 3650 days (ten years), or forever.
-    pub const LEASE_OUT_OF_RANGE: &str = "REQUEST_RULE_LEASE_OUT_OF_RANGE";
+    pub const LEASE_OUT_OF_RANGE: &str = crate::RequestRuleReason::LeaseOutOfRange.code();
     /// Library was not found.
-    pub const LIBRARY_NOT_FOUND: &str = "REQUEST_RULE_LIBRARY_NOT_FOUND";
+    pub const LIBRARY_NOT_FOUND: &str = crate::RequestRuleReason::LibraryNotFound.code();
     /// Library facet does not match requested media facet.
-    pub const LIBRARY_FACET_MISMATCH: &str = "REQUEST_RULE_LIBRARY_FACET_MISMATCH";
+    pub const LIBRARY_FACET_MISMATCH: &str = crate::RequestRuleReason::LibraryFacetMismatch.code();
     /// Media requests must include SMG external identifiers.
-    pub const MEDIA_REQUESTS_INVALID: &str = "REQUEST_RULE_MEDIA_REQUESTS_INVALID";
+    pub const MEDIA_REQUESTS_INVALID: &str = crate::RequestRuleReason::MediaRequestsInvalid.code();
     /// Media request id is required.
-    pub const MEDIA_REQUEST_ID_REQUIRED: &str = "REQUEST_RULE_MEDIA_REQUEST_ID_REQUIRED";
+    pub const MEDIA_REQUEST_ID_REQUIRED: &str =
+        crate::RequestRuleReason::MediaRequestIdRequired.code();
     /// Media request was not found.
-    pub const MEDIA_REQUEST_NOT_FOUND: &str = "REQUEST_RULE_MEDIA_REQUEST_NOT_FOUND";
+    pub const MEDIA_REQUEST_NOT_FOUND: &str = crate::RequestRuleReason::MediaRequestNotFound.code();
     /// You may not read this request's decision.
-    pub const DECISION_READ_FORBIDDEN: &str = "REQUEST_RULE_DECISION_READ_FORBIDDEN";
+    pub const DECISION_READ_FORBIDDEN: &str =
+        crate::RequestRuleReason::DecisionReadForbidden.code();
     /// Failed to build the request rules engine.
-    pub const ENGINE_BUILD_FAILED: &str = "REQUEST_RULE_ENGINE_BUILD_FAILED";
+    pub const ENGINE_BUILD_FAILED: &str = crate::RequestRuleReason::EngineBuildFailed.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         RULE_VALIDATION_FAILED,
