@@ -167,9 +167,9 @@ impl AppUseCase {
             .proxy_configs
             .get_by_id(id)
             .await?
-            .ok_or_else(|| AppError::validation_refused(crate::error_reasons::plugins::PROXY_CONFIGURATION_NOT_FOUND, "Proxy configuration was not found."))?;
+            .ok_or_else(|| AppError::validation_refused(crate::PluginReason::ProxyConfigurationNotFound, "Proxy configuration was not found."))?;
         if !config.is_enabled {
-            return Err(AppError::validation_refused(crate::error_reasons::plugins::PROXY_DISABLED_DOWNLOAD_CLIENT, "Proxy is disabled for this download client."));
+            return Err(AppError::validation_refused(crate::PluginReason::ProxyDisabledDownloadClient, "Proxy is disabled for this download client."));
         }
         Ok(Some(config))
     }
@@ -191,7 +191,7 @@ impl AppUseCase {
             .download_client_plugin_provider
             .available()
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::plugins::TEST_CONNECTION_UNSUPPORTED, format!(
+                AppError::validation_refused(crate::PluginReason::TestConnectionUnsupported, format!(
                     "test connection is not supported for client type '{}'",
                     client_type.trim()
                 ))
@@ -204,10 +204,10 @@ impl AppUseCase {
         } else {
             scryer_codec::json::to_string(
                 &scryer_codec::json::from_str::<serde_json::Value>(config_json).map_err(|error| {
-                    AppError::validation_refused(crate::error_reasons::plugins::CLIENT_CONFIG_JSON_INVALID, format!("invalid client config_json: {error}"))
+                    AppError::validation_refused(crate::PluginReason::ClientConfigJsonInvalid, format!("invalid client config_json: {error}"))
                 })?,
             )
-            .map_err(|error| AppError::validation_refused(crate::error_reasons::plugins::CLIENT_CONFIG_JSON_INVALID, format!("invalid client config_json: {error}")))?
+            .map_err(|error| AppError::validation_refused(crate::PluginReason::ClientConfigJsonInvalid, format!("invalid client config_json: {error}")))?
         };
 
         let now = chrono::Utc::now();
@@ -228,7 +228,7 @@ impl AppUseCase {
         let client = provider
             .client_for_config_with_proxy(&config, proxy_config)
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::plugins::TEST_CONNECTION_UNSUPPORTED, format!(
+                AppError::validation_refused(crate::PluginReason::TestConnectionUnsupported, format!(
                     "test connection is not supported for client type '{client_type}'"
                 ))
             })?;

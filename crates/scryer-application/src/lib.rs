@@ -396,6 +396,7 @@ pub use plugins::catalog::verify_split_digest as plugin_wasm_verify_split_digest
 pub use plugins::managed_rules;
 pub use plugins::plugins::RuntimePluginLoadReport;
 pub use plugins::plugins::decode_persisted_plugin_wasm_payload;
+pub use plugins::reasons::PluginReason;
 pub use plugins::settings::PluginSettingsView;
 pub use plugins::update_refusal::PluginUpdateRefusalReason;
 pub use quality::evaluations::{

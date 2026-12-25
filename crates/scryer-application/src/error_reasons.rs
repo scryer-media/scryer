@@ -3064,349 +3064,386 @@ pub mod location {
 
 pub mod plugins {
     /// This plugin is already installed.
-    pub const ALREADY_INSTALLED: &str = "PLUGIN_ALREADY_INSTALLED";
+    pub const ALREADY_INSTALLED: &str = crate::PluginReason::AlreadyInstalled.code();
     /// Plugin  not installed was not found.
-    pub const RESOURCE_NOT_FOUND: &str = "PLUGIN_RESOURCE_NOT_FOUND";
+    pub const RESOURCE_NOT_FOUND: &str = crate::PluginReason::ResourceNotFound.code();
     /// Unknown plugin setting.
-    pub const SETTING_UNKNOWN: &str = "PLUGIN_SETTING_UNKNOWN";
+    pub const SETTING_UNKNOWN: &str = crate::PluginReason::SettingUnknown.code();
     /// Installed plugin settings descriptor is unavailable.
     pub const INSTALLED_PLUGIN_SETTINGS_DESCRIPTOR_UNAVAILABLE: &str =
-        "PLUGIN_INSTALLED_PLUGIN_SETTINGS_DESCRIPTOR_UNAVAILABLE";
+        crate::PluginReason::InstalledPluginSettingsDescriptorUnavailable.code();
     /// Required plugin setting is missing.
-    pub const REQUIRED_PLUGIN_SETTING_REQUIRED: &str = "PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED";
+    pub const REQUIRED_PLUGIN_SETTING_REQUIRED: &str =
+        crate::PluginReason::RequiredPluginSettingRequired.code();
     /// Invalid plugin setting value.
-    pub const SETTING_VALUE_INVALID: &str = "PLUGIN_SETTING_VALUE_INVALID";
+    pub const SETTING_VALUE_INVALID: &str = crate::PluginReason::SettingValueInvalid.code();
     /// Component replacement changed plugin identity.
     pub const COMPONENT_REPLACEMENT_CHANGED_PLUGIN_IDENTITY: &str =
-        "PLUGIN_COMPONENT_REPLACEMENT_CHANGED_PLUGIN_IDENTITY";
+        crate::PluginReason::ComponentReplacementChangedPluginIdentity.code();
     /// Component descriptor differs from its persisted metadata.
     pub const COMPONENT_DESCRIPTOR_DIFFERS_PERSISTED_METADATA: &str =
-        "PLUGIN_COMPONENT_DESCRIPTOR_DIFFERS_PERSISTED_METADATA";
+        crate::PluginReason::ComponentDescriptorDiffersPersistedMetadata.code();
     /// This plugin is blocked on this version of Scryer, so it cannot be tested.
     pub const BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED: &str =
-        "PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED";
+        crate::PluginReason::BlockedVersionScryerSoCannotTested.code();
     /// A manual plugin repository must publish exactly one plugin entry.
     pub const MANUAL_PLUGIN_REPO_MUST_PUBLISH_EXACTLY_ONE_PLUGIN_ENTRY: &str =
-        "PLUGIN_MANUAL_PLUGIN_REPO_MUST_PUBLISH_EXACTLY_ONE_PLUGIN_ENTRY";
+        crate::PluginReason::ManualPluginRepoMustPublishExactlyOnePluginEntry.code();
     /// The manual plugin repository published a plugin from a different source repository.
     pub const MANUAL_PLUGIN_REPO_PUBLISHED_PLUGIN_SOURCE_REPO: &str =
-        "PLUGIN_MANUAL_PLUGIN_REPO_PUBLISHED_PLUGIN_SOURCE_REPO";
+        crate::PluginReason::ManualPluginRepoPublishedPluginSourceRepo.code();
     /// Manual plugin upload must be a .wasm or .wasm.zst file.
-    pub const MANUAL_PLUGIN_UPLOAD_INVALID: &str = "PLUGIN_MANUAL_PLUGIN_UPLOAD_INVALID";
+    pub const MANUAL_PLUGIN_UPLOAD_INVALID: &str =
+        crate::PluginReason::ManualPluginUploadInvalid.code();
     /// The manual plugin repository has no SDK-compatible release.
     pub const MANUAL_PLUGIN_REPO_NO_SDK_COMPATIBLE_RELEASE: &str =
-        "PLUGIN_MANUAL_PLUGIN_REPO_NO_SDK_COMPATIBLE_RELEASE";
+        crate::PluginReason::ManualPluginRepoNoSdkCompatibleRelease.code();
     /// Manual plugin catalog is not UTF-8.
-    pub const MANUAL_PLUGIN_CATALOG_NOT_UTF_8: &str = "PLUGIN_MANUAL_PLUGIN_CATALOG_NOT_UTF_8";
+    pub const MANUAL_PLUGIN_CATALOG_NOT_UTF_8: &str =
+        crate::PluginReason::ManualPluginCatalogNotUtf8.code();
     /// Manual plugin upload requires explicit risk acknowledgement.
     pub const MANUAL_PLUGIN_UPLOAD_REQUIRES_EXPLICIT_RISK_ACKNOWLEDGEMENT: &str =
-        "PLUGIN_MANUAL_PLUGIN_UPLOAD_REQUIRES_EXPLICIT_RISK_ACKNOWLEDGEMENT";
+        crate::PluginReason::ManualPluginUploadRequiresExplicitRiskAcknowledgement.code();
     /// Manual plugin upload file name is required.
     pub const MANUAL_PLUGIN_UPLOAD_FILE_NAME_REQUIRED: &str =
-        "PLUGIN_MANUAL_PLUGIN_UPLOAD_FILE_NAME_REQUIRED";
+        crate::PluginReason::ManualPluginUploadFileNameRequired.code();
     /// Manual plugin upload payload is not valid base64.
     pub const MANUAL_PLUGIN_UPLOAD_PAYLOAD_INVALID: &str =
-        "PLUGIN_MANUAL_PLUGIN_UPLOAD_PAYLOAD_INVALID";
+        crate::PluginReason::ManualPluginUploadPayloadInvalid.code();
     /// This provider type is reserved for first-party code.
     pub const PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE: &str =
-        "PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE";
+        crate::PluginReason::ProviderTypeReservedFirstPartyCode.code();
     /// This is a bundled plugin; uninstall any downloaded override before uploading a local build.
-    pub const BUNDLED_PLUGIN: &str = "PLUGIN_BUNDLED_PLUGIN";
+    pub const BUNDLED_PLUGIN: &str = crate::PluginReason::BundledPlugin.code();
     /// Rule pack catalog changed during download.
     pub const RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD: &str =
-        "PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD";
+        crate::PluginReason::RulePackCatalogChangedDuringDownload.code();
     /// This plugin type is not supported for built-in preparation.
     pub const TYPE_BUILT_PREPARATION_UNSUPPORTED: &str =
-        "PLUGIN_TYPE_BUILT_PREPARATION_UNSUPPORTED";
+        crate::PluginReason::TypeBuiltPreparationUnsupported.code();
     /// This plugin type is not supported for built-in restore.
-    pub const TYPE_BUILT_RESTORE_UNSUPPORTED: &str = "PLUGIN_TYPE_BUILT_RESTORE_UNSUPPORTED";
+    pub const TYPE_BUILT_RESTORE_UNSUPPORTED: &str =
+        crate::PluginReason::TypeBuiltRestoreUnsupported.code();
     /// The plugin artifact does not include a blake3 digest.
-    pub const DOES_NOT_INCLUDE_BLAKE3_DIGEST: &str = "PLUGIN_DOES_NOT_INCLUDE_BLAKE3_DIGEST";
+    pub const DOES_NOT_INCLUDE_BLAKE3_DIGEST: &str =
+        crate::PluginReason::DoesNotIncludeBlake3Digest.code();
     /// The plugin is missing its stored WASM digest algorithm.
     pub const MISSING_PERSISTED_WASM_DIGEST_ALGORITHM: &str =
-        "PLUGIN_MISSING_PERSISTED_WASM_DIGEST_ALGORITHM";
+        crate::PluginReason::MissingPersistedWasmDigestAlgorithm.code();
     /// The plugin is missing its stored WASM digest value.
     pub const MISSING_PERSISTED_WASM_DIGEST_VALUE: &str =
-        "PLUGIN_MISSING_PERSISTED_WASM_DIGEST_VALUE";
+        crate::PluginReason::MissingPersistedWasmDigestValue.code();
     /// The plugin is missing its stored descriptor.
-    pub const MISSING_PERSISTED_DESCRIPTOR_JSON: &str = "PLUGIN_MISSING_PERSISTED_DESCRIPTOR_JSON";
+    pub const MISSING_PERSISTED_DESCRIPTOR_JSON: &str =
+        crate::PluginReason::MissingPersistedDescriptorJson.code();
     /// The plugin's stored descriptor is invalid.
-    pub const INVALID_PERSISTED_DESCRIPTOR_JSON: &str = "PLUGIN_INVALID_PERSISTED_DESCRIPTOR_JSON";
+    pub const INVALID_PERSISTED_DESCRIPTOR_JSON: &str =
+        crate::PluginReason::InvalidPersistedDescriptorJson.code();
     /// The plugin requests the host-process capability, which is reserved for official plugins.
     pub const REQUESTS_HOST_PROCESS_CAPABILITY_WHICH_RESERVED_OFFICIAL_PLUGINS: &str =
-        "PLUGIN_REQUESTS_HOST_PROCESS_CAPABILITY_WHICH_RESERVED_OFFICIAL_PLUGINS";
+        crate::PluginReason::RequestsHostProcessCapabilityWhichReservedOfficialPlugins.code();
     /// The downloaded plugin's descriptor id does not match the registry id.
-    pub const DESCRIPTOR_ID_MISMATCH: &str = "PLUGIN_DESCRIPTOR_ID_MISMATCH";
+    pub const DESCRIPTOR_ID_MISMATCH: &str = crate::PluginReason::DescriptorIdMismatch.code();
     /// The downloaded plugin's plugin type does not match what the registry expects.
     pub const DOWNLOADED_PLUGIN_PLUGIN_TYPE_BUT_REGISTRY_EXPECTS: &str =
-        "PLUGIN_DOWNLOADED_PLUGIN_PLUGIN_TYPE_BUT_REGISTRY_EXPECTS";
+        crate::PluginReason::DownloadedPluginPluginTypeButRegistryExpects.code();
     /// The downloaded plugin's provider type does not match what the registry expects.
     pub const DOWNLOADED_PLUGIN_PROVIDER_TYPE_BUT_REGISTRY_EXPECTS: &str =
-        "PLUGIN_DOWNLOADED_PLUGIN_PROVIDER_TYPE_BUT_REGISTRY_EXPECTS";
+        crate::PluginReason::DownloadedPluginProviderTypeButRegistryExpects.code();
     /// The downloaded plugin's version does not match the selected release.
     pub const DOWNLOADED_PLUGIN_VERSION_BUT_SELECTED_RELEASE: &str =
-        "PLUGIN_DOWNLOADED_PLUGIN_VERSION_BUT_SELECTED_RELEASE";
+        crate::PluginReason::DownloadedPluginVersionButSelectedRelease.code();
     /// The downloaded plugin's SDK version does not match the selected release.
     pub const DOWNLOADED_PLUGIN_SDK_VERSION_BUT_SELECTED_RELEASE: &str =
-        "PLUGIN_DOWNLOADED_PLUGIN_SDK_VERSION_BUT_SELECTED_RELEASE";
+        crate::PluginReason::DownloadedPluginSdkVersionButSelectedRelease.code();
     /// The plugin no longer has a release compatible with this Scryer version.
     pub const NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION: &str =
-        "PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION";
+        crate::PluginReason::NoLongerHostCompatibleReleaseScryerVersion.code();
     /// The plugin is missing its stored WASM payload.
-    pub const MISSING_PERSISTED_WASM_PAYLOAD: &str = "PLUGIN_MISSING_PERSISTED_WASM_PAYLOAD";
+    pub const MISSING_PERSISTED_WASM_PAYLOAD: &str =
+        crate::PluginReason::MissingPersistedWasmPayload.code();
     /// This plugin type is not supported for runtime removal.
-    pub const TYPE_RUNTIME_REMOVAL_UNSUPPORTED: &str = "PLUGIN_TYPE_RUNTIME_REMOVAL_UNSUPPORTED";
+    pub const TYPE_RUNTIME_REMOVAL_UNSUPPORTED: &str =
+        crate::PluginReason::TypeRuntimeRemovalUnsupported.code();
     /// Plugin  is not available from the plugin catalog was not found.
     pub const NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND: &str =
-        "PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND";
+        crate::PluginReason::NotAvailablePluginCatalogNotFound.code();
     /// The plugin's WASM artifact is larger than the 128 MiB limit.
-    pub const WASM_ARTIFACT_TOO_LARGE: &str = "PLUGIN_WASM_ARTIFACT_TOO_LARGE";
+    pub const WASM_ARTIFACT_TOO_LARGE: &str = crate::PluginReason::WasmArtifactTooLarge.code();
     /// The plugin's selected artifact has an unsupported encoding.
     pub const SELECTED_ARTIFACT_UNSUPPORTED_ENCODING: &str =
-        "PLUGIN_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING";
+        crate::PluginReason::SelectedArtifactUnsupportedEncoding.code();
     /// The plugin's selected artifact is too large to validate.
     pub const SELECTED_ARTIFACT_TOO_LARGE_VALIDATE_BYTES: &str =
-        "PLUGIN_SELECTED_ARTIFACT_TOO_LARGE_VALIDATE_BYTES";
+        crate::PluginReason::SelectedArtifactTooLargeValidateBytes.code();
     /// The plugin's selected artifact is not the size the catalog lists.
-    pub const SELECTED_ARTIFACT_BYTES_MISMATCH: &str = "PLUGIN_SELECTED_ARTIFACT_BYTES_MISMATCH";
+    pub const SELECTED_ARTIFACT_BYTES_MISMATCH: &str =
+        crate::PluginReason::SelectedArtifactBytesMismatch.code();
     /// The catalog version is invalid.
-    pub const CATALOG_VERSION_INVALID: &str = "PLUGIN_CATALOG_VERSION_INVALID";
+    pub const CATALOG_VERSION_INVALID: &str = crate::PluginReason::CatalogVersionInvalid.code();
     /// The installed version is invalid.
-    pub const INSTALLED_VERSION_INVALID: &str = "PLUGIN_INSTALLED_VERSION_INVALID";
+    pub const INSTALLED_VERSION_INVALID: &str = crate::PluginReason::InstalledVersionInvalid.code();
     /// The plugin is already at the selected release's version.
-    pub const ALREADY_VERSION_SELECTED_RELEASE: &str = "PLUGIN_ALREADY_VERSION_SELECTED_RELEASE";
+    pub const ALREADY_VERSION_SELECTED_RELEASE: &str =
+        crate::PluginReason::AlreadyVersionSelectedRelease.code();
     /// Official nzbgeek plugin is not available for builtin migration.
     pub const OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND: &str =
-        "PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND";
+        crate::PluginReason::OfficialNzbgeekPluginNotAvailableBuiltinMigrationNotFound.code();
     /// The manual plugin is missing its source repository.
-    pub const MANUAL_PLUGIN_MISSING_SOURCE_REPO: &str = "PLUGIN_MANUAL_PLUGIN_MISSING_SOURCE_REPO";
+    pub const MANUAL_PLUGIN_MISSING_SOURCE_REPO: &str =
+        crate::PluginReason::ManualPluginMissingSourceRepo.code();
     /// This plugin type is not supported for runtime install or update.
-    pub const TYPE_RUNTIME_UPSERT_UNSUPPORTED: &str = "PLUGIN_TYPE_RUNTIME_UPSERT_UNSUPPORTED";
+    pub const TYPE_RUNTIME_UPSERT_UNSUPPORTED: &str =
+        crate::PluginReason::TypeRuntimeUpsertUnsupported.code();
     /// Plugin is no longer installed was not found.
-    pub const NO_LONGER_INSTALLED_NOT_FOUND: &str = "PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND";
+    pub const NO_LONGER_INSTALLED_NOT_FOUND: &str =
+        crate::PluginReason::NoLongerInstalledNotFound.code();
     /// Plugin changed while its runtime was being prepared.
     pub const CHANGED_WHILE_RUNTIME_BEING_PREPARED: &str =
-        "PLUGIN_CHANGED_WHILE_RUNTIME_BEING_PREPARED";
+        crate::PluginReason::ChangedWhileRuntimeBeingPrepared.code();
     /// Cannot uninstall built-in plugins; disable them instead.
-    pub const CANNOT_UNINSTALL_BUILT_PLUGINS: &str = "PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS";
+    pub const CANNOT_UNINSTALL_BUILT_PLUGINS: &str =
+        crate::PluginReason::CannotUninstallBuiltPlugins.code();
     /// Cannot revert this built-in plugin because no bundled definition is available.
     pub const CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE: &str =
-        "PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE";
+        crate::PluginReason::CannotRevertBuiltPluginNoBundledDefinitionUnavailable.code();
     /// Proxy configuration was not found.
-    pub const PROXY_CONFIGURATION_NOT_FOUND: &str = "PLUGIN_PROXY_CONFIGURATION_NOT_FOUND";
+    pub const PROXY_CONFIGURATION_NOT_FOUND: &str =
+        crate::PluginReason::ProxyConfigurationNotFound.code();
     /// Proxy is disabled for this download client.
-    pub const PROXY_DISABLED_DOWNLOAD_CLIENT: &str = "PLUGIN_PROXY_DISABLED_DOWNLOAD_CLIENT";
+    pub const PROXY_DISABLED_DOWNLOAD_CLIENT: &str =
+        crate::PluginReason::ProxyDisabledDownloadClient.code();
     /// Test connection is not supported for this client type.
-    pub const TEST_CONNECTION_UNSUPPORTED: &str = "PLUGIN_TEST_CONNECTION_UNSUPPORTED";
+    pub const TEST_CONNECTION_UNSUPPORTED: &str =
+        crate::PluginReason::TestConnectionUnsupported.code();
     /// Invalid client config_json.
-    pub const CLIENT_CONFIG_JSON_INVALID: &str = "PLUGIN_CLIENT_CONFIG_JSON_INVALID";
+    pub const CLIENT_CONFIG_JSON_INVALID: &str =
+        crate::PluginReason::ClientConfigJsonInvalid.code();
     /// Invalid GitHub repository URL.
-    pub const GITHUB_REPOSITORY_URL_INVALID: &str = "PLUGIN_GITHUB_REPOSITORY_URL_INVALID";
+    pub const GITHUB_REPOSITORY_URL_INVALID: &str =
+        crate::PluginReason::GithubRepositoryUrlInvalid.code();
     /// Manual plugin repositories must be hosted on github.com.
     pub const MANUAL_PLUGIN_REPOSITORIES_INVALID: &str =
-        "PLUGIN_MANUAL_PLUGIN_REPOSITORIES_INVALID";
+        crate::PluginReason::ManualPluginRepositoriesInvalid.code();
     /// GitHub owner is missing.
-    pub const GITHUB_OWNER_REQUIRED: &str = "PLUGIN_GITHUB_OWNER_REQUIRED";
+    pub const GITHUB_OWNER_REQUIRED: &str = crate::PluginReason::GithubOwnerRequired.code();
     /// GitHub repo name is missing.
-    pub const GITHUB_REPO_NAME_REQUIRED: &str = "PLUGIN_GITHUB_REPO_NAME_REQUIRED";
+    pub const GITHUB_REPO_NAME_REQUIRED: &str = crate::PluginReason::GithubRepoNameRequired.code();
     /// GitHub repository must include owner and repo.
-    pub const GITHUB_REPOSITORY_INVALID: &str = "PLUGIN_GITHUB_REPOSITORY_INVALID";
+    pub const GITHUB_REPOSITORY_INVALID: &str = crate::PluginReason::GithubRepositoryInvalid.code();
     /// Invalid plugin catalog v3 JSON.
-    pub const CATALOG_V3_JSON_INVALID: &str = "PLUGIN_CATALOG_V3_JSON_INVALID";
+    pub const CATALOG_V3_JSON_INVALID: &str = crate::PluginReason::CatalogV3JsonInvalid.code();
     /// Invalid plugin catalog redirect JSON.
-    pub const CATALOG_REDIRECT_JSON_INVALID: &str = "PLUGIN_CATALOG_REDIRECT_JSON_INVALID";
+    pub const CATALOG_REDIRECT_JSON_INVALID: &str =
+        crate::PluginReason::CatalogRedirectJsonInvalid.code();
     /// Plugin signature verification is not compiled into this target.
     pub const SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET: &str =
-        "PLUGIN_SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET";
+        crate::PluginReason::SignatureVerificationNotCompiledIntoTarget.code();
     /// The decompressed size limit exceeds this platform's maximum buffer size.
     pub const DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE: &str =
-        "PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE";
+        crate::PluginReason::DecompressedSizeLimitExceedsPlatformSMaximumBufferSize.code();
     /// The decompressed payload exceeds its maximum size.
     pub const DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES: &str =
-        "PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES";
+        crate::PluginReason::DecompressedPayloadExceedsMaximumSizeBytes.code();
     /// The payload is too large to validate its decompressed size.
     pub const PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE: &str =
-        "PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE";
+        crate::PluginReason::PayloadTooLargeValidateDecompressedSize.code();
     /// The payload exceeds its maximum size.
     pub const PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES: &str =
-        "PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES";
+        crate::PluginReason::PayloadExceedsMaximumSizeBytes.code();
     /// Plugin zstd decompression is not compiled into this target.
     pub const ZSTD_DECOMPRESSION_NOT_COMPILED_INTO_TARGET: &str =
-        "PLUGIN_ZSTD_DECOMPRESSION_NOT_COMPILED_INTO_TARGET";
+        crate::PluginReason::ZstdDecompressionNotCompiledIntoTarget.code();
     /// Plugin brotli decompression is not compiled into this target.
     pub const BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET: &str =
-        "PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET";
+        crate::PluginReason::BrotliDecompressionNotCompiledIntoTarget.code();
     /// Plugin zstd compression is not compiled into this target.
     pub const ZSTD_COMPRESSION_NOT_COMPILED_INTO_TARGET: &str =
-        "PLUGIN_ZSTD_COMPRESSION_NOT_COMPILED_INTO_TARGET";
+        crate::PluginReason::ZstdCompressionNotCompiledIntoTarget.code();
     /// The digest string is invalid.
-    pub const DIGEST_STRING_INVALID: &str = "PLUGIN_DIGEST_STRING_INVALID";
+    pub const DIGEST_STRING_INVALID: &str = crate::PluginReason::DigestStringInvalid.code();
     /// Digest algorithm is missing.
-    pub const DIGEST_ALGORITHM_REQUIRED: &str = "PLUGIN_DIGEST_ALGORITHM_REQUIRED";
+    pub const DIGEST_ALGORITHM_REQUIRED: &str = crate::PluginReason::DigestAlgorithmRequired.code();
     /// The plugin artifact's blake3 digest does not match.
-    pub const DIGEST_MISMATCH: &str = "PLUGIN_DIGEST_MISMATCH";
+    pub const DIGEST_MISMATCH: &str = crate::PluginReason::DigestMismatch.code();
     /// The digest uses an unsupported algorithm.
-    pub const USES_UNSUPPORTED_DIGEST_ALGORITHM: &str = "PLUGIN_USES_UNSUPPORTED_DIGEST_ALGORITHM";
+    pub const USES_UNSUPPORTED_DIGEST_ALGORITHM: &str =
+        crate::PluginReason::UsesUnsupportedDigestAlgorithm.code();
     /// The plugin artifact is missing a usable blake3 digest.
-    pub const MISSING_USABLE_BLAKE3_DIGEST: &str = "PLUGIN_MISSING_USABLE_BLAKE3_DIGEST";
+    pub const MISSING_USABLE_BLAKE3_DIGEST: &str =
+        crate::PluginReason::MissingUsableBlake3Digest.code();
     /// The plugin artifact must include at least one digest.
-    pub const ARTIFACT_DIGEST_REQUIRED: &str = "PLUGIN_ARTIFACT_DIGEST_REQUIRED";
+    pub const ARTIFACT_DIGEST_REQUIRED: &str = crate::PluginReason::ArtifactDigestRequired.code();
     /// The plugin catalog redirect uses an unsupported schema.
     pub const CATALOG_REDIRECT_SCHEMA_UNSUPPORTED: &str =
-        "PLUGIN_CATALOG_REDIRECT_SCHEMA_UNSUPPORTED";
+        crate::PluginReason::CatalogRedirectSchemaUnsupported.code();
     /// Plugin catalog redirect catalog_version must be greater than zero.
     pub const CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE: &str =
-        "PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE";
+        crate::PluginReason::CatalogRedirectCatalogVersionOutOfRange.code();
     /// Plugin catalog redirect must include at least one artifact.
-    pub const CATALOG_REDIRECT_OUT_OF_RANGE: &str = "PLUGIN_CATALOG_REDIRECT_OUT_OF_RANGE";
+    pub const CATALOG_REDIRECT_OUT_OF_RANGE: &str =
+        crate::PluginReason::CatalogRedirectOutOfRange.code();
     /// The plugin catalog uses an unsupported schema.
-    pub const CATALOG_SCHEMA_UNSUPPORTED: &str = "PLUGIN_CATALOG_SCHEMA_UNSUPPORTED";
+    pub const CATALOG_SCHEMA_UNSUPPORTED: &str =
+        crate::PluginReason::CatalogSchemaUnsupported.code();
     /// Plugin catalog version must be greater than zero.
-    pub const CATALOG_VERSION_OUT_OF_RANGE: &str = "PLUGIN_CATALOG_VERSION_OUT_OF_RANGE";
+    pub const CATALOG_VERSION_OUT_OF_RANGE: &str =
+        crate::PluginReason::CatalogVersionOutOfRange.code();
     /// The plugin catalog lists the same plugin id more than once.
-    pub const ID_PLUGIN_CATALOG_DUPLICATED: &str = "PLUGIN_ID_PLUGIN_CATALOG_DUPLICATED";
+    pub const ID_PLUGIN_CATALOG_DUPLICATED: &str =
+        crate::PluginReason::IdPluginCatalogDuplicated.code();
     /// The plugin's signer repository does not match its source repository.
     pub const SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO: &str =
-        "PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO";
+        crate::PluginReason::SignerRepoDoesNotMatchSourceRepo.code();
     /// A community source's support tier must be verified_community.
     pub const COMMUNITY_SOURCE_SUPPORT_TIER_INVALID: &str =
-        "PLUGIN_COMMUNITY_SOURCE_SUPPORT_TIER_INVALID";
+        crate::PluginReason::CommunitySourceSupportTierInvalid.code();
     /// The plugin catalog lists the same community source id more than once.
     pub const COMMUNITY_SOURCE_ID_PLUGIN_CATALOG_DUPLICATED: &str =
-        "PLUGIN_COMMUNITY_SOURCE_ID_PLUGIN_CATALOG_DUPLICATED";
+        crate::PluginReason::CommunitySourceIdPluginCatalogDuplicated.code();
     /// The plugin catalog lists the same rule pack id more than once.
     pub const RULE_PACK_ID_PLUGIN_CATALOG_DUPLICATED: &str =
-        "PLUGIN_RULE_PACK_ID_PLUGIN_CATALOG_DUPLICATED";
+        crate::PluginReason::RulePackIdPluginCatalogDuplicated.code();
     /// A rule pack lists the same release version more than once.
     pub const RULE_PACK_RELEASE_VERSION_DUPLICATED: &str =
-        "PLUGIN_RULE_PACK_RELEASE_VERSION_DUPLICATED";
+        crate::PluginReason::RulePackReleaseVersionDuplicated.code();
     /// A rule pack has an invalid min_scryer_version.
     pub const RULE_PACK_INVALID_MIN_SCRYER_VERSION: &str =
-        "PLUGIN_RULE_PACK_INVALID_MIN_SCRYER_VERSION";
+        crate::PluginReason::RulePackInvalidMinScryerVersion.code();
     /// A rule pack release must include rule_pack_digests.
-    pub const RULE_PACK_RELEASE_INVALID: &str = "PLUGIN_RULE_PACK_RELEASE_INVALID";
+    pub const RULE_PACK_RELEASE_INVALID: &str = crate::PluginReason::RulePackReleaseInvalid.code();
     /// A plugin has an invalid sdk_constraint.
-    pub const SDK_CONSTRAINT_PLUGIN_INVALID: &str = "PLUGIN_SDK_CONSTRAINT_PLUGIN_INVALID";
+    pub const SDK_CONSTRAINT_PLUGIN_INVALID: &str =
+        crate::PluginReason::SdkConstraintPluginInvalid.code();
     /// A plugin release has an invalid min_scryer_version.
     pub const RELEASE_INVALID_MIN_SCRYER_VERSION: &str =
-        "PLUGIN_RELEASE_INVALID_MIN_SCRYER_VERSION";
+        crate::PluginReason::ReleaseInvalidMinScryerVersion.code();
     /// A plugin release has an invalid max_scryer_version.
     pub const RELEASE_INVALID_MAX_SCRYER_VERSION: &str =
-        "PLUGIN_RELEASE_INVALID_MAX_SCRYER_VERSION";
+        crate::PluginReason::ReleaseInvalidMaxScryerVersion.code();
     /// A plugin release has a min_scryer_version greater than its max_scryer_version.
     pub const RELEASE_MIN_SCRYER_VERSION_GREATER_MAX_SCRYER_VERSION: &str =
-        "PLUGIN_RELEASE_MIN_SCRYER_VERSION_GREATER_MAX_SCRYER_VERSION";
+        crate::PluginReason::ReleaseMinScryerVersionGreaterMaxScryerVersion.code();
     /// A plugin lists the same release version more than once.
-    pub const RELEASE_VERSION_PLUGIN_DUPLICATED: &str = "PLUGIN_RELEASE_VERSION_PLUGIN_DUPLICATED";
+    pub const RELEASE_VERSION_PLUGIN_DUPLICATED: &str =
+        crate::PluginReason::ReleaseVersionPluginDuplicated.code();
     /// A release must include at least one artifact.
-    pub const RELEASE_OUT_OF_RANGE: &str = "PLUGIN_RELEASE_OUT_OF_RANGE";
+    pub const RELEASE_OUT_OF_RANGE: &str = crate::PluginReason::ReleaseOutOfRange.code();
     /// A plugin release has duplicate artifact variant and encoding rows.
     pub const RELEASE_DUPLICATE_ARTIFACT_VARIANT_ENCODING_ROWS: &str =
-        "PLUGIN_RELEASE_DUPLICATE_ARTIFACT_VARIANT_ENCODING_ROWS";
+        crate::PluginReason::ReleaseDuplicateArtifactVariantEncodingRows.code();
     /// A plugin release artifact must include wasm_digests.
-    pub const RELEASE_ARTIFACT_INVALID: &str = "PLUGIN_RELEASE_ARTIFACT_INVALID";
+    pub const RELEASE_ARTIFACT_INVALID: &str = crate::PluginReason::ReleaseArtifactInvalid.code();
     /// A plugin release artifact's size must be greater than zero.
     pub const RELEASE_ARTIFACT_BYTES_OUT_OF_RANGE: &str =
-        "PLUGIN_RELEASE_ARTIFACT_BYTES_OUT_OF_RANGE";
+        crate::PluginReason::ReleaseArtifactBytesOutOfRange.code();
     /// The URL is invalid; it must use http or https.
-    pub const URL_INVALID: &str = "PLUGIN_URL_INVALID";
+    pub const URL_INVALID: &str = crate::PluginReason::UrlInvalid.code();
     /// A required field is empty.
-    pub const FIELD_REQUIRED: &str = "PLUGIN_FIELD_REQUIRED";
+    pub const FIELD_REQUIRED: &str = crate::PluginReason::FieldRequired.code();
     /// The plugin release version is invalid.
-    pub const RELEASE_VERSION_INVALID: &str = "PLUGIN_RELEASE_VERSION_INVALID";
+    pub const RELEASE_VERSION_INVALID: &str = crate::PluginReason::ReleaseVersionInvalid.code();
     /// A digest must use a supported <algorithm>:<hex> format.
     pub const MUST_USE_SUPPORTED_ALGORITHM_HEX_DIGEST: &str =
-        "PLUGIN_MUST_USE_SUPPORTED_ALGORITHM_HEX_DIGEST";
+        crate::PluginReason::MustUseSupportedAlgorithmHexDigest.code();
     /// Digest value is missing.
-    pub const DIGEST_VALUE_REQUIRED: &str = "PLUGIN_DIGEST_VALUE_REQUIRED";
+    pub const DIGEST_VALUE_REQUIRED: &str = crate::PluginReason::DigestValueRequired.code();
     /// The digest value must be hexadecimal.
-    pub const DIGEST_VALUE_INVALID: &str = "PLUGIN_DIGEST_VALUE_INVALID";
+    pub const DIGEST_VALUE_INVALID: &str = crate::PluginReason::DigestValueInvalid.code();
     /// The rule pack's selected artifact has an unsupported encoding.
     pub const RULE_PACK_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING: &str =
-        "PLUGIN_RULE_PACK_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING";
+        crate::PluginReason::RulePackSelectedArtifactUnsupportedEncoding.code();
     /// A community catalog source's approved tier must be verified_community.
     pub const COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID: &str =
-        "PLUGIN_COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID";
+        crate::PluginReason::CommunityCatalogSourceApprovedTierInvalid.code();
     /// A community catalog source must publish exactly one plugin.
     pub const COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN: &str =
-        "PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN";
+        crate::PluginReason::CommunityCatalogSourceMustPublishExactlyOnePlugin.code();
     /// A community catalog source must not publish rule packs.
     pub const COMMUNITY_RULE_PACK_PUBLISH_FORBIDDEN: &str =
-        "PLUGIN_COMMUNITY_RULE_PACK_PUBLISH_FORBIDDEN";
+        crate::PluginReason::CommunityRulePackPublishForbidden.code();
     /// A community catalog source must not publish nested community sources.
     pub const COMMUNITY_SOURCE_NESTING_FORBIDDEN: &str =
-        "PLUGIN_COMMUNITY_SOURCE_NESTING_FORBIDDEN";
+        crate::PluginReason::CommunitySourceNestingForbidden.code();
     /// The community catalog source published a plugin other than the one it was approved for.
     pub const COMMUNITY_CATALOG_SOURCE_PUBLISHED_PLUGIN: &str =
-        "PLUGIN_COMMUNITY_CATALOG_SOURCE_PUBLISHED_PLUGIN";
+        crate::PluginReason::CommunityCatalogSourcePublishedPlugin.code();
     /// The community catalog source's support tier does not match its approved tier.
     pub const COMMUNITY_CATALOG_SOURCE_SUPPORT_TIER_DOES_NOT_MATCH_APPROVED_TIER: &str =
-        "PLUGIN_COMMUNITY_CATALOG_SOURCE_SUPPORT_TIER_DOES_NOT_MATCH_APPROVED_TIER";
+        crate::PluginReason::CommunityCatalogSourceSupportTierDoesNotMatchApprovedTier.code();
     /// The community catalog source's signer repository does not match its approved repository.
     pub const COMMUNITY_CATALOG_SOURCE_SIGNER_REPO_DOES_NOT_MATCH_APPROVED_REPO: &str =
-        "PLUGIN_COMMUNITY_CATALOG_SOURCE_SIGNER_REPO_DOES_NOT_MATCH_APPROVED_REPO";
+        crate::PluginReason::CommunityCatalogSourceSignerRepoDoesNotMatchApprovedRepo.code();
     /// The community catalog source's source repository does not match its approved repository.
     pub const COMMUNITY_CATALOG_SOURCE_SOURCE_REPO_DOES_NOT_MATCH_APPROVED_REPO: &str =
-        "PLUGIN_COMMUNITY_CATALOG_SOURCE_SOURCE_REPO_DOES_NOT_MATCH_APPROVED_REPO";
+        crate::PluginReason::CommunityCatalogSourceSourceRepoDoesNotMatchApprovedRepo.code();
     /// The manual plugin catalog source is missing its GitHub repository.
     pub const MANUAL_PLUGIN_CATALOG_SOURCE_MISSING_GITHUB_REPO: &str =
-        "PLUGIN_MANUAL_PLUGIN_CATALOG_SOURCE_MISSING_GITHUB_REPO";
+        crate::PluginReason::ManualPluginCatalogSourceMissingGithubRepo.code();
     /// Plugin catalog redirect did not contain any artifacts.
-    pub const CATALOG_ARTIFACTS_MISSING: &str = "PLUGIN_CATALOG_ARTIFACTS_MISSING";
+    pub const CATALOG_ARTIFACTS_MISSING: &str = crate::PluginReason::CatalogArtifactsMissing.code();
     /// Plugin catalog redirect did not yield a usable catalog.
     pub const CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG: &str =
-        "PLUGIN_CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG";
+        crate::PluginReason::CatalogRedirectDidNotYieldUsableCatalog.code();
     /// Invalid installed pack version.
-    pub const INSTALLED_PACK_VERSION_INVALID: &str = "PLUGIN_INSTALLED_PACK_VERSION_INVALID";
+    pub const INSTALLED_PACK_VERSION_INVALID: &str =
+        crate::PluginReason::InstalledPackVersionInvalid.code();
     /// Rule pack was not found.
-    pub const RULE_PACK_NOT_FOUND: &str = "PLUGIN_RULE_PACK_NOT_FOUND";
+    pub const RULE_PACK_NOT_FOUND: &str = crate::PluginReason::RulePackNotFound.code();
     /// The rule pack has no compatible artifact.
-    pub const RULE_PACK_NO_COMPATIBLE_ARTIFACT: &str = "PLUGIN_RULE_PACK_NO_COMPATIBLE_ARTIFACT";
+    pub const RULE_PACK_NO_COMPATIBLE_ARTIFACT: &str =
+        crate::PluginReason::RulePackNoCompatibleArtifact.code();
     /// The rule pack uses an unsupported schema version.
     pub const RULE_PACK_USES_UNSUPPORTED_SCHEMA_VERSION: &str =
-        "PLUGIN_RULE_PACK_USES_UNSUPPORTED_SCHEMA_VERSION";
+        crate::PluginReason::RulePackUsesUnsupportedSchemaVersion.code();
     /// The rule pack does not match the catalog id and version.
     pub const RULE_PACK_DOES_NOT_MATCH_CATALOG_ID_VERSION: &str =
-        "PLUGIN_RULE_PACK_DOES_NOT_MATCH_CATALOG_ID_VERSION";
+        crate::PluginReason::RulePackDoesNotMatchCatalogIdVersion.code();
     /// The rule pack has an empty required field.
-    pub const RULE_PACK_EMPTY: &str = "PLUGIN_RULE_PACK_EMPTY";
+    pub const RULE_PACK_EMPTY: &str = crate::PluginReason::RulePackEmpty.code();
     /// The rule pack contains no rules.
-    pub const RULE_PACK_CONTAINS_NO_RULES: &str = "PLUGIN_RULE_PACK_CONTAINS_NO_RULES";
+    pub const RULE_PACK_CONTAINS_NO_RULES: &str =
+        crate::PluginReason::RulePackContainsNoRules.code();
     /// The rule pack contains a rule with required fields missing.
     pub const RULE_PACK_CONTAINS_RULE_REQUIRED_FIELDS_MISSING: &str =
-        "PLUGIN_RULE_PACK_CONTAINS_RULE_REQUIRED_FIELDS_MISSING";
+        crate::PluginReason::RulePackContainsRuleRequiredFieldsMissing.code();
     /// The rule pack contains a duplicate rule id.
     pub const RULE_PACK_CONTAINS_DUPLICATE_RULE_ID: &str =
-        "PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID";
+        crate::PluginReason::RulePackContainsDuplicateRuleId.code();
     /// Redirects are not allowed for this plugin artifact.
-    pub const ARTIFACT_REDIRECTS_NOT_ALLOWED: &str = "PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED";
+    pub const ARTIFACT_REDIRECTS_NOT_ALLOWED: &str =
+        crate::PluginReason::ArtifactRedirectsNotAllowed.code();
     /// The plugin artifact download was redirected too many times.
-    pub const ARTIFACT_REDIRECT_LIMIT_EXCEEDED: &str = "PLUGIN_ARTIFACT_REDIRECT_LIMIT_EXCEEDED";
+    pub const ARTIFACT_REDIRECT_LIMIT_EXCEEDED: &str =
+        crate::PluginReason::ArtifactRedirectLimitExceeded.code();
     /// A plugin artifact redirect did not include a Location header.
     pub const ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER: &str =
-        "PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER";
+        crate::PluginReason::ArtifactRedirectDidNotIncludeLocationHeader.code();
     /// A plugin artifact redirect included an invalid Location header.
     pub const ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_HEADER: &str =
-        "PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_HEADER";
+        crate::PluginReason::ArtifactRedirectIncludedInvalidLocationHeader.code();
     /// A plugin artifact redirect included an invalid Location URL.
     pub const ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL: &str =
-        "PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL";
+        crate::PluginReason::ArtifactRedirectIncludedInvalidLocationUrl.code();
     /// The plugin artifact could not be trusted.
-    pub const ARTIFACT_UNTRUSTED: &str = "PLUGIN_ARTIFACT_UNTRUSTED";
+    pub const ARTIFACT_UNTRUSTED: &str = crate::PluginReason::ArtifactUntrusted.code();
     /// The plugin upgrade is blocked by installed components.
-    pub const COMPONENT_UPGRADE_BLOCKED: &str = "PLUGIN_COMPONENT_UPGRADE_BLOCKED";
+    pub const COMPONENT_UPGRADE_BLOCKED: &str = crate::PluginReason::ComponentUpgradeBlocked.code();
     /// The artifact URL resolves to a destination that policy forbids.
-    pub const ARTIFACT_DESTINATION_FORBIDDEN: &str = "PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN";
+    pub const ARTIFACT_DESTINATION_FORBIDDEN: &str =
+        crate::PluginReason::ArtifactDestinationForbidden.code();
     /// The artifact host could not be resolved.
-    pub const ARTIFACT_HOST_UNAVAILABLE: &str = "PLUGIN_ARTIFACT_HOST_UNAVAILABLE";
+    pub const ARTIFACT_HOST_UNAVAILABLE: &str = crate::PluginReason::ArtifactHostUnavailable.code();
     /// The plugin descriptor is incompatible with this SDK.
-    pub const DESCRIPTOR_SDK_INCOMPATIBLE: &str = "PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE";
+    pub const DESCRIPTOR_SDK_INCOMPATIBLE: &str =
+        crate::PluginReason::DescriptorSdkIncompatible.code();
     /// The plugin descriptor requests invalid host permissions.
     pub const DESCRIPTOR_HOST_PERMISSIONS_INVALID: &str =
-        "PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID";
+        crate::PluginReason::DescriptorHostPermissionsInvalid.code();
     /// A subtitle generator declares a resource that is not acceptable: a
     /// bad id, a URL that is not https, a bad hash or size, or a repeated id.
-    pub const DESCRIPTOR_RESOURCES_INVALID: &str = "PLUGIN_DESCRIPTOR_RESOURCES_INVALID";
+    pub const DESCRIPTOR_RESOURCES_INVALID: &str =
+        crate::PluginReason::DescriptorResourcesInvalid.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         DESCRIPTOR_SDK_INCOMPATIBLE,

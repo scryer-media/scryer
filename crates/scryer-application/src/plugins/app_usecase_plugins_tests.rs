@@ -4007,8 +4007,8 @@ async fn an_upgrade_is_accepted_exactly_when_the_catalog_offers_it() {
         .await
         .unwrap_err();
     assert_eq!(
-        err.reason(),
-        Some(crate::error_reasons::plugins::PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE)
+        crate::PluginReason::of(&err),
+        Some(crate::PluginReason::ProviderTypeReservedFirstPartyCode)
     );
 }
 

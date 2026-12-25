@@ -1109,8 +1109,8 @@ mod plugin_http_client_tests {
             .await
             .expect_err("a body past the bound is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::plugins::PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES)
+            error.validation_reason().and_then(crate::PluginReason::parse),
+            Some(crate::PluginReason::PayloadExceedsMaximumSizeBytes)
         );
     }
 

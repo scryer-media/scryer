@@ -1519,8 +1519,10 @@ async fn a_published_release_passes_the_real_signature_check() {
             .await
             .expect_err(case);
         assert_eq!(
-            refused.validation_reason(),
-            Some(crate::error_reasons::plugins::ARTIFACT_UNTRUSTED),
+            refused
+                .validation_reason()
+                .and_then(crate::PluginReason::parse),
+            Some(crate::PluginReason::ArtifactUntrusted),
             "{case}: {refused}"
         );
         assert_eq!(

@@ -950,10 +950,10 @@ impl AppUseCase {
         let installed = match self.install_plugin(actor, provider).await {
             Ok(installed) => installed,
             Err(error)
-                if error.validation_reason()
-                    == Some(
-                        crate::error_reasons::plugins::NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND,
-                    ) =>
+                if error
+                    .validation_reason()
+                    .and_then(crate::PluginReason::parse)
+                    == Some(crate::PluginReason::NotAvailablePluginCatalogNotFound) =>
             {
                 self.refresh_plugin_catalog_internal().await?;
                 self.install_plugin(actor, provider).await?
