@@ -2560,317 +2560,350 @@ pub mod standby {
 
 pub mod location {
     /// The plan changed. Preview it again.
-    pub const STALE_PLAN: &str = "LOCATION_STALE_PLAN";
+    pub const STALE_PLAN: &str = crate::LocationReason::StalePlan.code();
     /// The merge has no valid identity mapping.
-    pub const MERGE_UNAVAILABLE: &str = "LOCATION_MERGE_UNAVAILABLE";
+    pub const MERGE_UNAVAILABLE: &str = crate::LocationReason::MergeUnavailable.code();
     /// The destination did not pass verification.
-    pub const VERIFICATION_MISMATCH: &str = "LOCATION_VERIFICATION_MISMATCH";
+    pub const VERIFICATION_MISMATCH: &str = crate::LocationReason::VerificationMismatch.code();
     /// Library was not found.
-    pub const LIBRARY_NOT_FOUND: &str = "LOCATION_LIBRARY_NOT_FOUND";
+    pub const LIBRARY_NOT_FOUND: &str = crate::LocationReason::LibraryNotFound.code();
     /// Root  in library was not found.
-    pub const ROOT_NOT_FOUND: &str = "LOCATION_ROOT_NOT_FOUND";
+    pub const ROOT_NOT_FOUND: &str = crate::LocationReason::RootNotFound.code();
     /// Choose a new path for this root.
-    pub const ROOT_NEW_PATH_REQUIRED: &str = "LOCATION_ROOT_NEW_PATH_REQUIRED";
+    pub const ROOT_NEW_PATH_REQUIRED: &str = crate::LocationReason::RootNewPathRequired.code();
     /// Library root was not found.
-    pub const LIBRARY_ROOT_NOT_FOUND: &str = "LOCATION_LIBRARY_ROOT_NOT_FOUND";
+    pub const LIBRARY_ROOT_NOT_FOUND: &str = crate::LocationReason::LibraryRootNotFound.code();
     /// Location operation was not found.
-    pub const OPERATION_NOT_FOUND: &str = "LOCATION_OPERATION_NOT_FOUND";
+    pub const OPERATION_NOT_FOUND: &str = crate::LocationReason::OperationNotFound.code();
     /// Verification of the transferred file failed.
-    pub const VERIFICATION_FAILED: &str = "LOCATION_VERIFICATION_FAILED";
+    pub const VERIFICATION_FAILED: &str = crate::LocationReason::VerificationFailed.code();
     /// The transferred file needs to be verified again before its catalog entry can be updated.
     pub const TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED: &str =
-        "LOCATION_TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED";
+        crate::LocationReason::TransferredFileNeedsVerifiedAgainBeforeCatalogEntryUpdated.code();
     /// The transferred file has not finished verification. Its catalog entry was left unchanged.
     pub const TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION: &str =
-        "LOCATION_TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION";
+        crate::LocationReason::TransferredFileNotFinishedVerification.code();
     /// The destination staging path is occupied by a file this move did not write. Both files were preserved; move or remove that file and try again.
-    pub const DESTINATION_OCCUPIED: &str = "LOCATION_DESTINATION_OCCUPIED";
+    pub const DESTINATION_OCCUPIED: &str = crate::LocationReason::DestinationOccupied.code();
     /// Path was not found.
-    pub const PATH_NOT_FOUND: &str = "LOCATION_PATH_NOT_FOUND";
+    pub const PATH_NOT_FOUND: &str = crate::LocationReason::PathNotFound.code();
     /// This selection has nothing to move.
-    pub const SELECTION_NOTHING_MOVE: &str = "LOCATION_SELECTION_NOTHING_MOVE";
+    pub const SELECTION_NOTHING_MOVE: &str = crate::LocationReason::SelectionNothingMove.code();
     /// This location operation is still running; cancel it or wait for it to stop first.
-    pub const OPERATION_STILL_RUNNING: &str = "LOCATION_OPERATION_STILL_RUNNING";
+    pub const OPERATION_STILL_RUNNING: &str = crate::LocationReason::OperationStillRunning.code();
     /// Location operation source libraries are unavailable.
     pub const OPERATION_SOURCE_LIBRARIES_UNAVAILABLE: &str =
-        "LOCATION_OPERATION_SOURCE_LIBRARIES_UNAVAILABLE";
+        crate::LocationReason::OperationSourceLibrariesUnavailable.code();
     /// Select at least one title to move.
-    pub const TITLE_SELECTION_REQUIRED: &str = "LOCATION_TITLE_SELECTION_REQUIRED";
+    pub const TITLE_SELECTION_REQUIRED: &str = crate::LocationReason::TitleSelectionRequired.code();
     /// Choose a destination library or root.
-    pub const DESTINATION_REQUIRED: &str = "LOCATION_DESTINATION_REQUIRED";
+    pub const DESTINATION_REQUIRED: &str = crate::LocationReason::DestinationRequired.code();
     /// A root move spans one library; choose a destination library for a selection that spans several.
-    pub const ROOT_MOVE_SPANS_ONE_LIBRARY: &str = "LOCATION_ROOT_MOVE_SPANS_ONE_LIBRARY";
+    pub const ROOT_MOVE_SPANS_ONE_LIBRARY: &str =
+        crate::LocationReason::RootMoveSpansOneLibrary.code();
     /// The catalog cannot map a file outside the title's recorded folder. Correct its folder mapping first.
     pub const CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER: &str =
-        "LOCATION_CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER";
+        crate::LocationReason::CatalogCannotMapFileOutsideRecordedFolder.code();
     /// The catalog path for this title is ambiguous. Correct its folder mapping before moving it.
-    pub const CATALOG_PATH_AMBIGUOUS: &str = "LOCATION_CATALOG_PATH_AMBIGUOUS";
+    pub const CATALOG_PATH_AMBIGUOUS: &str = crate::LocationReason::CatalogPathAmbiguous.code();
     /// More than one catalog record would point at the same path. Resolve that catalog conflict before confirming the manual move.
     pub const MORE_ONE_CATALOG_RECORD_WOULD_POINT: &str =
-        "LOCATION_MORE_ONE_CATALOG_RECORD_WOULD_POINT";
+        crate::LocationReason::MoreOneCatalogRecordWouldPoint.code();
     /// Destination title was not found.
-    pub const DESTINATION_TITLE_NOT_FOUND: &str = "LOCATION_DESTINATION_TITLE_NOT_FOUND";
+    pub const DESTINATION_TITLE_NOT_FOUND: &str =
+        crate::LocationReason::DestinationTitleNotFound.code();
     /// Folder path is required.
-    pub const FOLDER_PATH_REQUIRED: &str = "LOCATION_FOLDER_PATH_REQUIRED";
+    pub const FOLDER_PATH_REQUIRED: &str = crate::LocationReason::FolderPathRequired.code();
     /// The folder must not contain . or .. components.
-    pub const PATH_COMPONENT_INVALID: &str = "LOCATION_PATH_COMPONENT_INVALID";
+    pub const PATH_COMPONENT_INVALID: &str = crate::LocationReason::PathComponentInvalid.code();
     /// The folder is not inside a root of this library.
-    pub const FOLDER_NOT_INSIDE_ROOT_LIBRARY: &str = "LOCATION_FOLDER_NOT_INSIDE_ROOT_LIBRARY";
+    pub const FOLDER_NOT_INSIDE_ROOT_LIBRARY: &str =
+        crate::LocationReason::FolderNotInsideRootLibrary.code();
     /// The folder is a library root, not a title folder.
-    pub const FOLDER_NOT_TITLE_BOUNDARY: &str = "LOCATION_FOLDER_NOT_TITLE_BOUNDARY";
+    pub const FOLDER_NOT_TITLE_BOUNDARY: &str =
+        crate::LocationReason::FolderNotTitleBoundary.code();
     /// Selected folder resolves outside its library root.
-    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = "LOCATION_PATH_OUTSIDE_LIBRARY_ROOT";
+    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str =
+        crate::LocationReason::PathOutsideLibraryRoot.code();
     /// Selected folder overlaps another title's folder; no ownership was changed.
     pub const SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER: &str =
-        "LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER";
+        crate::LocationReason::SelectedFolderOverlapsAnotherTitleSFolder.code();
     /// The folder is not owned by another title, so this resolution does not apply.
-    pub const FOLDER_NOT_OWNED_ANOTHER_TITLE: &str = "LOCATION_FOLDER_NOT_OWNED_ANOTHER_TITLE";
+    pub const FOLDER_NOT_OWNED_ANOTHER_TITLE: &str =
+        crate::LocationReason::FolderNotOwnedAnotherTitle.code();
     /// The folder is already owned by another title; choose swap or take over.
-    pub const FOLDER_ALREADY_OWNED_TITLE: &str = "LOCATION_FOLDER_ALREADY_OWNED_TITLE";
+    pub const FOLDER_ALREADY_OWNED_TITLE: &str =
+        crate::LocationReason::FolderAlreadyOwnedTitle.code();
     /// This title owns no folder to swap; take over the folder instead.
-    pub const TITLE_OWNS_NO_FOLDER_SWAP: &str = "LOCATION_TITLE_OWNS_NO_FOLDER_SWAP";
+    pub const TITLE_OWNS_NO_FOLDER_SWAP: &str = crate::LocationReason::TitleOwnsNoFolderSwap.code();
     /// The title's recorded folder is a library root, not a folder to swap; take over the folder instead.
     pub const RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP: &str =
-        "LOCATION_RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP";
+        crate::LocationReason::RecordedFolderLibraryRootNotFolderSwap.code();
     /// Merging these titles is blocked.
-    pub const MERGE_TITLE_INTO_BLOCKED: &str = "LOCATION_MERGE_TITLE_INTO_BLOCKED";
+    pub const MERGE_TITLE_INTO_BLOCKED: &str = crate::LocationReason::MergeTitleIntoBlocked.code();
     /// Source and destination are the same path.
-    pub const SOURCE_DESTINATION_SAME_PATH: &str = "LOCATION_SOURCE_DESTINATION_SAME_PATH";
+    pub const SOURCE_DESTINATION_SAME_PATH: &str =
+        crate::LocationReason::SourceDestinationSamePath.code();
     /// Source changed during file placement.
     pub const SOURCE_CHANGED_DURING_FILE_PLACEMENT: &str =
-        "LOCATION_SOURCE_CHANGED_DURING_FILE_PLACEMENT";
+        crate::LocationReason::SourceChangedDuringFilePlacement.code();
     /// A hard link made at the destination could not be proven to be the source and could not be removed. It is left at the path named by [`LEFT_BEHIND_PATH_FACT`]; the source was kept.
-    pub const UNPROVEN_LINK_NOT_REMOVED: &str = "LOCATION_UNPROVEN_LINK_NOT_REMOVED";
+    pub const UNPROVEN_LINK_NOT_REMOVED: &str =
+        crate::LocationReason::UnprovenLinkNotRemoved.code();
     /// A cleanup set the move's source aside to tell it from its copy, and it could not be put back at its own name. It is kept at the path named by [`LEFT_BEHIND_PATH_FACT`]; nothing was removed.
-    pub const SET_ASIDE_SOURCE_NOT_PUT_BACK: &str = "LOCATION_SET_ASIDE_SOURCE_NOT_PUT_BACK";
+    pub const SET_ASIDE_SOURCE_NOT_PUT_BACK: &str =
+        crate::LocationReason::SetAsideSourceNotPutBack.code();
     /// The destination has no room for the file. The source was kept.
-    pub const DESTINATION_NO_SPACE: &str = "LOCATION_DESTINATION_NO_SPACE";
+    pub const DESTINATION_NO_SPACE: &str = crate::LocationReason::DestinationNoSpace.code();
     /// Scryer is not allowed to write the file there. The source was kept.
-    pub const DESTINATION_PERMISSION_DENIED: &str = "LOCATION_DESTINATION_PERMISSION_DENIED";
+    pub const DESTINATION_PERMISSION_DENIED: &str =
+        crate::LocationReason::DestinationPermissionDenied.code();
     /// The confirmed plan has no instructions for this title.
     pub const CONFIRMED_PLAN_NO_INSTRUCTIONS_TITLE: &str =
-        "LOCATION_CONFIRMED_PLAN_NO_INSTRUCTIONS_TITLE";
+        crate::LocationReason::ConfirmedPlanNoInstructionsTitle.code();
     /// A file changed before source cleanup. The source was preserved; retry to compare it again.
     pub const FILE_CHANGED_BEFORE_SOURCE_CLEANUP: &str =
-        "LOCATION_FILE_CHANGED_BEFORE_SOURCE_CLEANUP";
+        crate::LocationReason::FileChangedBeforeSourceCleanup.code();
     /// The destination copy no longer holds the content this move proved identical to the source. The source was preserved; retry to compare the files again.
     pub const DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE: &str =
-        "LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE";
+        crate::LocationReason::DestinationCopyNoLongerHoldsContentMoveProvedIdenticalSource.code();
     /// Source or destination changed before cleanup.
     pub const SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP: &str =
-        "LOCATION_SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP";
+        crate::LocationReason::SourceDestinationChangedBeforeCleanup.code();
     /// Source changed before cleanup; preserved it.
-    pub const SOURCE_CHANGED_BEFORE_CLEANUP: &str = "LOCATION_SOURCE_CHANGED_BEFORE_CLEANUP";
+    pub const SOURCE_CHANGED_BEFORE_CLEANUP: &str =
+        crate::LocationReason::SourceChangedBeforeCleanup.code();
     /// The related media file could not be transferred. Its companion files were preserved.
     pub const RELATED_MEDIA_FILE_COULD_NOT_TRANSFERRED: &str =
-        "LOCATION_RELATED_MEDIA_FILE_COULD_NOT_TRANSFERRED";
+        crate::LocationReason::RelatedMediaFileCouldNotTransferred.code();
     /// The related media transfer was interrupted. The source was preserved.
     pub const RELATED_MEDIA_TRANSFER_INTERRUPTED: &str =
-        "LOCATION_RELATED_MEDIA_TRANSFER_INTERRUPTED";
+        crate::LocationReason::RelatedMediaTransferInterrupted.code();
     /// The destination changed during comparison. The source was preserved; try again when the files are no longer changing.
     pub const DESTINATION_CHANGED_DURING_COMPARISON: &str =
-        "LOCATION_DESTINATION_CHANGED_DURING_COMPARISON";
+        crate::LocationReason::DestinationChangedDuringComparison.code();
     /// The source changed during transfer. It was preserved; try again when the file is no longer changing.
-    pub const SOURCE_CHANGED_DURING_TRANSFER: &str = "LOCATION_SOURCE_CHANGED_DURING_TRANSFER";
+    pub const SOURCE_CHANGED_DURING_TRANSFER: &str =
+        crate::LocationReason::SourceChangedDuringTransfer.code();
     /// Could not compare the files. Check that they are readable and try again; the source was preserved.
-    pub const COULD_NOT_COMPARE: &str = "LOCATION_COULD_NOT_COMPARE";
+    pub const COULD_NOT_COMPARE: &str = crate::LocationReason::CouldNotCompare.code();
     /// An existing path is not a regular file. Resolve the conflicting path and try again; the source was preserved.
-    pub const EXISTING_PATH_NOT_REGULAR_FILE: &str = "LOCATION_EXISTING_PATH_NOT_REGULAR_FILE";
+    pub const EXISTING_PATH_NOT_REGULAR_FILE: &str =
+        crate::LocationReason::ExistingPathNotRegularFile.code();
     /// A file changed while it was being compared. The source was preserved; try again when the files are no longer changing.
     pub const FILE_CHANGED_WHILE_BEING_COMPARED: &str =
-        "LOCATION_FILE_CHANGED_WHILE_BEING_COMPARED";
+        crate::LocationReason::FileChangedWhileBeingCompared.code();
     /// Full-hash backfill is already running.
     pub const FULL_HASH_BACKFILL_ALREADY_RUNNING: &str =
-        "LOCATION_FULL_HASH_BACKFILL_ALREADY_RUNNING";
+        crate::LocationReason::FullHashBackfillAlreadyRunning.code();
     /// Full-hash backfill cancelled.
-    pub const FULL_HASH_BACKFILL_CANCELLED: &str = "LOCATION_FULL_HASH_BACKFILL_CANCELLED";
+    pub const FULL_HASH_BACKFILL_CANCELLED: &str =
+        crate::LocationReason::FullHashBackfillCancelled.code();
     /// File changed while hashing.
-    pub const FILE_CHANGED_WHILE_HASHING: &str = "LOCATION_FILE_CHANGED_WHILE_HASHING";
+    pub const FILE_CHANGED_WHILE_HASHING: &str =
+        crate::LocationReason::FileChangedWhileHashing.code();
     /// The file on disk is not the size the catalog recorded, so the full-hash
     /// backfill refused it without reading it.
-    pub const BACKFILL_SIZE_MISMATCH: &str = "LOCATION_BACKFILL_SIZE_MISMATCH";
+    pub const BACKFILL_SIZE_MISMATCH: &str = crate::LocationReason::BackfillSizeMismatch.code();
     /// A location operation currently owns these items.
-    pub const OWNERSHIP_BUSY: &str = "LOCATION_OWNERSHIP_BUSY";
+    pub const OWNERSHIP_BUSY: &str = crate::LocationReason::OwnershipBusy.code();
     /// Library roots changed; recovery needs a new plan.
-    pub const RECOVERY_ROOTS_CHANGED: &str = "LOCATION_RECOVERY_ROOTS_CHANGED";
+    pub const RECOVERY_ROOTS_CHANGED: &str = crate::LocationReason::RecoveryRootsChanged.code();
     /// Title was not found.
-    pub const RECOVERY_TITLE_NOT_FOUND: &str = "LOCATION_RECOVERY_TITLE_NOT_FOUND";
+    pub const RECOVERY_TITLE_NOT_FOUND: &str = crate::LocationReason::RecoveryTitleNotFound.code();
     /// Title ownership changed; originals are preserved.
-    pub const RECOVERY_OWNERSHIP_CHANGED: &str = "LOCATION_RECOVERY_OWNERSHIP_CHANGED";
+    pub const RECOVERY_OWNERSHIP_CHANGED: &str =
+        crate::LocationReason::RecoveryOwnershipChanged.code();
     /// Tracked media changed; originals are preserved.
-    pub const RECOVERY_TRACKED_MEDIA_CHANGED: &str = "LOCATION_RECOVERY_TRACKED_MEDIA_CHANGED";
+    pub const RECOVERY_TRACKED_MEDIA_CHANGED: &str =
+        crate::LocationReason::RecoveryTrackedMediaChanged.code();
     /// No proven destination.
-    pub const RECOVERY_DESTINATION_UNPROVEN: &str = "LOCATION_RECOVERY_DESTINATION_UNPROVEN";
+    pub const RECOVERY_DESTINATION_UNPROVEN: &str =
+        crate::LocationReason::RecoveryDestinationUnproven.code();
     /// No proven destination root.
     pub const RECOVERY_DESTINATION_ROOT_UNPROVEN: &str =
-        "LOCATION_RECOVERY_DESTINATION_ROOT_UNPROVEN";
+        crate::LocationReason::RecoveryDestinationRootUnproven.code();
     /// Recovery destination is not a valid title folder.
     pub const RECOVERY_DESTINATION_BOUNDARY_INVALID: &str =
-        "LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID";
+        crate::LocationReason::RecoveryDestinationBoundaryInvalid.code();
     /// Another title owns an overlapping destination folder.
     pub const RECOVERY_DESTINATION_OWNERSHIP_CONFLICT: &str =
-        "LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT";
+        crate::LocationReason::RecoveryDestinationOwnershipConflict.code();
     /// Another title tracks a source or destination file.
-    pub const RECOVERY_FILE_OWNERSHIP_CONFLICT: &str = "LOCATION_RECOVERY_FILE_OWNERSHIP_CONFLICT";
+    pub const RECOVERY_FILE_OWNERSHIP_CONFLICT: &str =
+        crate::LocationReason::RecoveryFileOwnershipConflict.code();
     /// A destination is already associated with another media record.
     pub const RECOVERY_DESTINATION_RECORD_CONFLICT: &str =
-        "LOCATION_RECOVERY_DESTINATION_RECORD_CONFLICT";
+        crate::LocationReason::RecoveryDestinationRecordConflict.code();
     /// Recovery file destinations collide or escape the title folder.
     pub const RECOVERY_DESTINATION_PATH_INVALID: &str =
-        "LOCATION_RECOVERY_DESTINATION_PATH_INVALID";
+        crate::LocationReason::RecoveryDestinationPathInvalid.code();
     /// Recovery requires an absolute native filesystem path.
     pub const RECOVERY_NATIVE_ABSOLUTE_PATH_REQUIRED: &str =
-        "LOCATION_RECOVERY_NATIVE_ABSOLUTE_PATH_REQUIRED";
+        crate::LocationReason::RecoveryNativeAbsolutePathRequired.code();
     /// Recovery does not follow dot-segment paths.
     pub const RECOVERY_DOT_SEGMENT_PATH_FORBIDDEN: &str =
-        "LOCATION_RECOVERY_DOT_SEGMENT_PATH_FORBIDDEN";
+        crate::LocationReason::RecoveryDotSegmentPathForbidden.code();
     /// Recovery does not follow reparse points.
-    pub const RECOVERY_REPARSE_POINT_FORBIDDEN: &str = "LOCATION_RECOVERY_REPARSE_POINT_FORBIDDEN";
+    pub const RECOVERY_REPARSE_POINT_FORBIDDEN: &str =
+        crate::LocationReason::RecoveryReparsePointForbidden.code();
     /// Recovery does not follow symbolic links.
-    pub const RECOVERY_SYMLINK_FORBIDDEN: &str = "LOCATION_RECOVERY_SYMLINK_FORBIDDEN";
+    pub const RECOVERY_SYMLINK_FORBIDDEN: &str =
+        crate::LocationReason::RecoverySymlinkForbidden.code();
     /// Recovery path is unavailable.
-    pub const RECOVERY_PATH_UNAVAILABLE: &str = "LOCATION_RECOVERY_PATH_UNAVAILABLE";
+    pub const RECOVERY_PATH_UNAVAILABLE: &str =
+        crate::LocationReason::RecoveryPathUnavailable.code();
     /// Recovery requires a regular file.
-    pub const RECOVERY_REGULAR_FILE_REQUIRED: &str = "LOCATION_RECOVERY_REGULAR_FILE_REQUIRED";
+    pub const RECOVERY_REGULAR_FILE_REQUIRED: &str =
+        crate::LocationReason::RecoveryRegularFileRequired.code();
     /// Filesystem identity is unavailable.
     pub const RECOVERY_FILE_IDENTITY_UNAVAILABLE: &str =
-        "LOCATION_RECOVERY_FILE_IDENTITY_UNAVAILABLE";
+        crate::LocationReason::RecoveryFileIdentityUnavailable.code();
     /// Filesystem identity is unsupported.
     pub const RECOVERY_FILE_IDENTITY_UNSUPPORTED: &str =
-        "LOCATION_RECOVERY_FILE_IDENTITY_UNSUPPORTED";
+        crate::LocationReason::RecoveryFileIdentityUnsupported.code();
     /// Identity sidecar is unsupported or too large.
     pub const RECOVERY_IDENTITY_SIDECAR_INVALID: &str =
-        "LOCATION_RECOVERY_IDENTITY_SIDECAR_INVALID";
+        crate::LocationReason::RecoveryIdentitySidecarInvalid.code();
     /// Folder identity evidence conflicts.
     pub const RECOVERY_IDENTITY_EVIDENCE_CONFLICT: &str =
-        "LOCATION_RECOVERY_IDENTITY_EVIDENCE_CONFLICT";
+        crate::LocationReason::RecoveryIdentityEvidenceConflict.code();
     /// Tracked folder identity contradicts the title.
     pub const RECOVERY_FOLDER_TITLE_IDENTITY_MISMATCH: &str =
-        "LOCATION_RECOVERY_FOLDER_TITLE_IDENTITY_MISMATCH";
+        crate::LocationReason::RecoveryFolderTitleIdentityMismatch.code();
     /// Content discovery limit reached.
     pub const RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED: &str =
-        "LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED";
+        crate::LocationReason::RecoveryContentDiscoveryLimitReached.code();
     /// Destination changed during content discovery.
-    pub const RECOVERY_DESTINATION_CHANGED: &str = "LOCATION_RECOVERY_DESTINATION_CHANGED";
+    pub const RECOVERY_DESTINATION_CHANGED: &str =
+        crate::LocationReason::RecoveryDestinationChanged.code();
     /// Multiple destination files match the missing source hash.
     pub const RECOVERY_DESTINATION_HASH_AMBIGUOUS: &str =
-        "LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS";
+        crate::LocationReason::RecoveryDestinationHashAmbiguous.code();
     /// No destination matches the missing source's full-content hash was not found.
     pub const RECOVERY_DESTINATION_HASH_NOT_FOUND: &str =
-        "LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND";
+        crate::LocationReason::RecoveryDestinationHashNotFound.code();
     /// Title ownership is not a root corruption case.
     pub const RECOVERY_ROOT_CORRUPTION_REQUIRED: &str =
-        "LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED";
+        crate::LocationReason::RecoveryRootCorruptionRequired.code();
     /// Title library has no configured roots.
-    pub const RECOVERY_ROOTS_REQUIRED: &str = "LOCATION_RECOVERY_ROOTS_REQUIRED";
+    pub const RECOVERY_ROOTS_REQUIRED: &str = crate::LocationReason::RecoveryRootsRequired.code();
     /// Folder discovery limit reached; no automatic repair.
     pub const RECOVERY_FOLDER_DISCOVERY_LIMIT_REACHED: &str =
-        "LOCATION_RECOVERY_FOLDER_DISCOVERY_LIMIT_REACHED";
+        crate::LocationReason::RecoveryFolderDiscoveryLimitReached.code();
     /// Multiple folders identify this title.
     pub const RECOVERY_FOLDER_IDENTITY_AMBIGUOUS: &str =
-        "LOCATION_RECOVERY_FOLDER_IDENTITY_AMBIGUOUS";
+        crate::LocationReason::RecoveryFolderIdentityAmbiguous.code();
     /// No media or exact-ID folder establishes ownership.
     pub const RECOVERY_FOLDER_OWNERSHIP_UNPROVEN: &str =
-        "LOCATION_RECOVERY_FOLDER_OWNERSHIP_UNPROVEN";
+        crate::LocationReason::RecoveryFolderOwnershipUnproven.code();
     /// Selected root was not found.
-    pub const RECOVERY_SELECTED_ROOT_NOT_FOUND: &str = "LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND";
+    pub const RECOVERY_SELECTED_ROOT_NOT_FOUND: &str =
+        crate::LocationReason::RecoverySelectedRootNotFound.code();
     /// Selected root is not below the corrupt ancestor.
     pub const RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR: &str =
-        "LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR";
+        crate::LocationReason::RecoverySelectedRootOutsideAncestor.code();
     /// Media has no parent folder.
-    pub const RECOVERY_MEDIA_PARENT_REQUIRED: &str = "LOCATION_RECOVERY_MEDIA_PARENT_REQUIRED";
+    pub const RECOVERY_MEDIA_PARENT_REQUIRED: &str =
+        crate::LocationReason::RecoveryMediaParentRequired.code();
     /// Media is not loose at the corrupt ancestor.
     pub const RECOVERY_MEDIA_NOT_LOOSE_AT_ANCESTOR: &str =
-        "LOCATION_RECOVERY_MEDIA_NOT_LOOSE_AT_ANCESTOR";
+        crate::LocationReason::RecoveryMediaNotLooseAtAncestor.code();
     /// Recovery destination overlaps configured recycle storage.
-    pub const RECOVERY_RECYCLE_STORAGE_OVERLAP: &str = "LOCATION_RECOVERY_RECYCLE_STORAGE_OVERLAP";
+    pub const RECOVERY_RECYCLE_STORAGE_OVERLAP: &str =
+        crate::LocationReason::RecoveryRecycleStorageOverlap.code();
     /// Destination is outside the title library.
     pub const RECOVERY_DESTINATION_OUTSIDE_LIBRARY: &str =
-        "LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY";
+        crate::LocationReason::RecoveryDestinationOutsideLibrary.code();
     /// Source parent is unavailable.
     pub const RECOVERY_SOURCE_PARENT_UNAVAILABLE: &str =
-        "LOCATION_RECOVERY_SOURCE_PARENT_UNAVAILABLE";
+        crate::LocationReason::RecoverySourceParentUnavailable.code();
     /// Tracked source is neither in the proven folder nor loose at the corrupt ancestor.
     pub const RECOVERY_SOURCE_LOCATION_UNPROVEN: &str =
-        "LOCATION_RECOVERY_SOURCE_LOCATION_UNPROVEN";
+        crate::LocationReason::RecoverySourceLocationUnproven.code();
     /// Source filename is unavailable.
     pub const RECOVERY_SOURCE_FILENAME_REQUIRED: &str =
-        "LOCATION_RECOVERY_SOURCE_FILENAME_REQUIRED";
+        crate::LocationReason::RecoverySourceFilenameRequired.code();
     /// Source changed while verifying.
-    pub const RECOVERY_SOURCE_CHANGED: &str = "LOCATION_RECOVERY_SOURCE_CHANGED";
+    pub const RECOVERY_SOURCE_CHANGED: &str = crate::LocationReason::RecoverySourceChanged.code();
     /// Missing source has no attested full hash.
     pub const RECOVERY_SOURCE_FULL_HASH_REQUIRED: &str =
-        "LOCATION_RECOVERY_SOURCE_FULL_HASH_REQUIRED";
+        crate::LocationReason::RecoverySourceFullHashRequired.code();
     /// Missing full hash.
-    pub const RECOVERY_FULL_HASH_REQUIRED: &str = "LOCATION_RECOVERY_FULL_HASH_REQUIRED";
+    pub const RECOVERY_FULL_HASH_REQUIRED: &str =
+        crate::LocationReason::RecoveryFullHashRequired.code();
     /// A missing source in a library with the full-hash job off has no file
     /// of its name and catalog length in the destination.
     pub const RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND: &str =
-        "LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND";
+        crate::LocationReason::RecoveryDestinationNameSizeNotFound.code();
     /// A missing source in a library with the full-hash job off has more than
     /// one file of its name and catalog length in the destination.
     pub const RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS: &str =
-        "LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS";
+        crate::LocationReason::RecoveryDestinationNameSizeAmbiguous.code();
     /// Recovery destination missing was not found.
-    pub const RECOVERY_DESTINATION_NOT_FOUND: &str = "LOCATION_RECOVERY_DESTINATION_NOT_FOUND";
+    pub const RECOVERY_DESTINATION_NOT_FOUND: &str =
+        crate::LocationReason::RecoveryDestinationNotFound.code();
     /// Generated destination is not a directory.
     pub const RECOVERY_GENERATED_DESTINATION_NOT_DIRECTORY: &str =
-        "LOCATION_RECOVERY_GENERATED_DESTINATION_NOT_DIRECTORY";
+        crate::LocationReason::RecoveryGeneratedDestinationNotDirectory.code();
     /// Generated destination already exists without ownership evidence.
     pub const RECOVERY_GENERATED_DESTINATION_UNCLAIMED: &str =
-        "LOCATION_RECOVERY_GENERATED_DESTINATION_UNCLAIMED";
+        crate::LocationReason::RecoveryGeneratedDestinationUnclaimed.code();
     /// Generated destination is not this recovery's recorded folder.
     pub const RECOVERY_GENERATED_DESTINATION_IDENTITY_MISMATCH: &str =
-        "LOCATION_RECOVERY_GENERATED_DESTINATION_IDENTITY_MISMATCH";
+        crate::LocationReason::RecoveryGeneratedDestinationIdentityMismatch.code();
     /// Generated destination inventory limit exceeded.
     pub const RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED: &str =
-        "LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED";
+        crate::LocationReason::RecoveryDestinationInventoryLimitReached.code();
     /// Generated destination contains unrelated content; ownership remains unresolved.
     pub const RECOVERY_DESTINATION_UNRELATED_CONTENT: &str =
-        "LOCATION_RECOVERY_DESTINATION_UNRELATED_CONTENT";
+        crate::LocationReason::RecoveryDestinationUnrelatedContent.code();
     /// Recovery is already running.
-    pub const RECOVERY_ALREADY_RUNNING: &str = "LOCATION_RECOVERY_ALREADY_RUNNING";
+    pub const RECOVERY_ALREADY_RUNNING: &str = crate::LocationReason::RecoveryAlreadyRunning.code();
     /// Recovery plan was not found.
-    pub const RECOVERY_PLAN_NOT_FOUND: &str = "LOCATION_RECOVERY_PLAN_NOT_FOUND";
+    pub const RECOVERY_PLAN_NOT_FOUND: &str = crate::LocationReason::RecoveryPlanNotFound.code();
     /// Unsupported recovery plan.
-    pub const RECOVERY_PLAN_UNSUPPORTED: &str = "LOCATION_RECOVERY_PLAN_UNSUPPORTED";
+    pub const RECOVERY_PLAN_UNSUPPORTED: &str =
+        crate::LocationReason::RecoveryPlanUnsupported.code();
     /// Recovery root missing was not found.
-    pub const RECOVERY_ROOT_NOT_FOUND: &str = "LOCATION_RECOVERY_ROOT_NOT_FOUND";
+    pub const RECOVERY_ROOT_NOT_FOUND: &str = crate::LocationReason::RecoveryRootNotFound.code();
     /// Exact folder identity changed; ownership remains unresolved.
-    pub const RECOVERY_FOLDER_IDENTITY_CHANGED: &str = "LOCATION_RECOVERY_FOLDER_IDENTITY_CHANGED";
+    pub const RECOVERY_FOLDER_IDENTITY_CHANGED: &str =
+        crate::LocationReason::RecoveryFolderIdentityChanged.code();
     /// Recovery already committed; a missing receipt cannot authorize another copy.
-    pub const RECOVERY_COMMIT_RECEIPT_REQUIRED: &str = "LOCATION_RECOVERY_COMMIT_RECEIPT_REQUIRED";
+    pub const RECOVERY_COMMIT_RECEIPT_REQUIRED: &str =
+        crate::LocationReason::RecoveryCommitReceiptRequired.code();
     /// Recovery file is not in the persisted plan.
-    pub const RECOVERY_FILE_NOT_IN_PLAN: &str = "LOCATION_RECOVERY_FILE_NOT_IN_PLAN";
+    pub const RECOVERY_FILE_NOT_IN_PLAN: &str = crate::LocationReason::RecoveryFileNotInPlan.code();
     /// Both source and destination are missing was not found.
     pub const RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND: &str =
-        "LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND";
+        crate::LocationReason::RecoverySourceAndDestinationNotFound.code();
     /// Destination has no parent.
     pub const RECOVERY_DESTINATION_PARENT_REQUIRED: &str =
-        "LOCATION_RECOVERY_DESTINATION_PARENT_REQUIRED";
+        crate::LocationReason::RecoveryDestinationParentRequired.code();
     /// Destination could not be claimed; original and staged files preserved.
     pub const RECOVERY_DESTINATION_CLAIM_FAILED: &str =
-        "LOCATION_RECOVERY_DESTINATION_CLAIM_FAILED";
+        crate::LocationReason::RecoveryDestinationClaimFailed.code();
     /// Recovery destination parent is not a directory.
     pub const RECOVERY_DESTINATION_PARENT_NOT_DIRECTORY: &str =
-        "LOCATION_RECOVERY_DESTINATION_PARENT_NOT_DIRECTORY";
+        crate::LocationReason::RecoveryDestinationParentNotDirectory.code();
     /// Recovery destination has no existing ancestor was not found.
     pub const RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND: &str =
-        "LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND";
+        crate::LocationReason::RecoveryDestinationAncestorNotFound.code();
     /// Recovery requires an independent destination copy, not a hardlink.
     pub const RECOVERY_INDEPENDENT_COPY_REQUIRED: &str =
-        "LOCATION_RECOVERY_INDEPENDENT_COPY_REQUIRED";
+        crate::LocationReason::RecoveryIndependentCopyRequired.code();
     /// Missing source has no full-content proof.
     pub const RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED: &str =
-        "LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED";
+        crate::LocationReason::RecoverySourceContentProofRequired.code();
     /// Destination content does not match; both files preserved.
     pub const RECOVERY_DESTINATION_CONTENT_MISMATCH: &str =
-        "LOCATION_RECOVERY_DESTINATION_CONTENT_MISMATCH";
+        crate::LocationReason::RecoveryDestinationContentMismatch.code();
     /// Title changed during recovery; original mappings preserved.
-    pub const RECOVERY_TITLE_CHANGED: &str = "LOCATION_RECOVERY_TITLE_CHANGED";
+    pub const RECOVERY_TITLE_CHANGED: &str = crate::LocationReason::RecoveryTitleChanged.code();
     /// The merge would move files kept for a quality profile the destination title's library does not add.
     pub const MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION: &str =
-        "LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION";
+        crate::LocationReason::MergeQualityProfileNotOnDestination.code();
     /// What the destination of a title move holds that keeps the move from
     /// being planned.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]

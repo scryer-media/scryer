@@ -332,16 +332,14 @@ pub trait FileVerificationRecorder: Send + Sync {
 
 pub(super) fn copy_refusal(refused: Refused, sentence: String) -> AppError {
     match refused {
-        Refused::StagingOccupied => AppError::validation_refused(
-            crate::error_reasons::location::DESTINATION_OCCUPIED,
-            sentence,
-        ),
+        Refused::StagingOccupied => {
+            AppError::validation_refused(crate::LocationReason::DestinationOccupied, sentence)
+        }
         // A full destination or one Scryer may not write to stays so on a
         // retry: each is a refusal with its own reason.
-        Refused::NoSpace => AppError::validation_refused(
-            crate::error_reasons::location::DESTINATION_NO_SPACE,
-            sentence,
-        ),
+        Refused::NoSpace => {
+            AppError::validation_refused(crate::LocationReason::DestinationNoSpace, sentence)
+        }
         // A source Scryer may not read, and one that is not there, do not
         // come back on a retry either, nor does a link where the copy was to
         // write into a name it holds.
@@ -352,7 +350,7 @@ pub(super) fn copy_refusal(refused: Refused, sentence: String) -> AppError {
             reason: refused.reason(),
         },
         Refused::Denied(_) => AppError::validation_refused(
-            crate::error_reasons::location::DESTINATION_PERMISSION_DENIED,
+            crate::LocationReason::DestinationPermissionDenied,
             sentence,
         ),
         // Storage that timed out or could not be reached carries its own
@@ -1401,13 +1399,15 @@ mod tests {
     /// out or unreachable one still is.
     #[test]
     fn lasting_copy_refusals_carry_their_reason_and_are_not_retried() {
-        use crate::error_reasons::location;
         let refused = |refused| copy_refusal(refused, "synthetic".to_owned());
         for (lasting, reason) in [
-            (Refused::NoSpace, location::DESTINATION_NO_SPACE),
+            (
+                Refused::NoSpace,
+                crate::LocationReason::DestinationNoSpace.code(),
+            ),
             (
                 Refused::Denied(crate::disk::Side::Destination),
-                location::DESTINATION_PERMISSION_DENIED,
+                crate::LocationReason::DestinationPermissionDenied.code(),
             ),
             (
                 Refused::Denied(crate::disk::Side::Source),
@@ -1504,8 +1504,8 @@ mod tests {
             } else {
                 let denied = refused_copy(source.clone(), locked.join("destination.bin")).await;
                 assert_eq!(
-                    denied.reason(),
-                    Some(crate::error_reasons::location::DESTINATION_PERMISSION_DENIED),
+                    denied.reason().and_then(crate::LocationReason::parse),
+                    Some(crate::LocationReason::DestinationPermissionDenied),
                     "{denied:?}"
                 );
             }

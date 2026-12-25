@@ -370,7 +370,7 @@ pub(crate) async fn place_film_link(
     }) = refusal.unproven
     {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::location::UNPROVEN_LINK_NOT_REMOVED,
+            crate::LocationReason::UnprovenLinkNotRemoved,
             format!(
                 "the link made at {} could not be proven and could not be removed",
                 destination.display()
