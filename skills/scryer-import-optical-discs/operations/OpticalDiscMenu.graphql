@@ -1,21 +1,35 @@
-# Which disc titles the disc's menu buttons play, and play-all buttons. For a
-# Java menu there are no pages: `javaMenu` lists the items that play a title.
+# Which disc titles the disc's menu buttons play, and play-all buttons.
+# `pagesOutcome` says how the worker's drawing of the menu went.
 # Variables: {"importId": "..."}
 query OpticalDiscMenu($importId: ID!) {
   opticalDiscMenu(importId: $importId) {
     status
     origin
     fetchingAhead
+    aheadFetchProgress {
+      phase
+      readBytes
+      totalBytes
+    }
     aheadFetch
-    javaMenu {
+    aheadFetchCause {
+      kind
+      file
+      expectedBytes
+      actualBytes
+      exitStatus
+      ioFault
+    }
+    pagesOutcome {
       state
       stopReason
       failure
-      items {
-        playlist
-        titleId
-        keys
-        texts
+      cause {
+        kind
+        file
+        expectedBytes
+        actualBytes
+        ioFault
       }
     }
     language
@@ -30,6 +44,9 @@ query OpticalDiscMenu($importId: ID!) {
       number
       buttons {
         number
+        written
+        edge
+        dependsOn
         targets {
           kind
           resolved {

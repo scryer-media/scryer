@@ -3,7 +3,6 @@ query OpticalPreviews($importId: ID!) {
   opticalPreviews(importId: $importId) {
     number
     kind
-    page
     titleId
     startMs
     state

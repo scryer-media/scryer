@@ -6,6 +6,7 @@ query OpticalWorkers {
     own
     enabled
     reading
+    doesDiscAndMenuWork
     readers {
       kind
       version
