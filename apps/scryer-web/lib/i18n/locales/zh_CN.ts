@@ -7543,6 +7543,26 @@ const zh_CN: LocaleDictionary = {
     "转码队列已满：最多容纳 {{max}} 个未结束的任务。",
   "transcoding.job.reason.sourceNotAnalyzed":
     "该文件尚未分析，因此其流信息未知。请先分析。",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "该文件的分析来自旧版本，重新分析失败：文件已损坏、提前结束或没有视频。",
+  "transcoding.job.reason.waitingForSource":
+    "正在等待读取源文件。文件可读取后，任务即会开始。",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer 无法准备此任务。任务仍在队列中。",
+  "transcoding.job.sourceFolderAway":
+    "无法列出其媒体库文件夹的内容。其共享可能未挂载。",
+  "transcoding.job.reason.sourceGiveUp":
+    "如果到 {{time}} 仍无法读取文件，任务将结束。",
+  "transcoding.job.reason.queueFromTitle":
+    "请从该文件的作品页面重新将其加入队列。",
+  "transcoding.job.sourceCause.readersBusy":
+    "其他文件仍在读取，因此未尝试读取此文件。",
+  "transcoding.job.sourceCause.missing": "文件不在其路径上。",
+  "transcoding.job.sourceCause.unreachable": "磁盘或共享没有响应。",
+  "transcoding.job.sourceCause.timedOut": "读取文件耗时过长。",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer 没有读取该文件的权限。",
+  "transcoding.job.sourceCause.io": "读取文件时磁盘或共享发生故障。",
   "transcoding.job.reason.sourceFormatUnsupported":
     "转码无法读取此文件的容器。",
   "transcoding.job.reason.nothingToChange":

@@ -1462,6 +1462,8 @@ pub enum MediaAnalysisOutcome {
     /// The container was read in full and holds no video stream.
     NoVideo,
     Invalid(String),
+    /// The file could not be read just now, which says nothing about it.
+    Unreadable(crate::MediaSourceUnreadable),
 }
 
 impl MediaAnalysisOutcome {

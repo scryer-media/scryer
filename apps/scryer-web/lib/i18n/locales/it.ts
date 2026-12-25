@@ -8120,6 +8120,30 @@ const it: LocaleDictionary = {
     "La coda di transcodifica è piena: contiene al massimo {{max}} lavori non terminati.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Il file non è ancora stato analizzato, quindi le sue tracce non sono note. Analizzalo prima.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "L'analisi di questo file proviene da una versione precedente e la nuova analisi non è riuscita: il file è danneggiato, termina in anticipo o non contiene video.",
+  "transcoding.job.reason.waitingForSource":
+    "In attesa di leggere il file di origine. Il lavoro parte appena il file può essere letto.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer non è riuscito a preparare questo lavoro. Resta in coda.",
+  "transcoding.job.sourceFolderAway":
+    "Il contenuto della sua cartella della libreria non può essere elencato. La sua condivisione potrebbe non essere montata.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Se il file non può ancora essere letto entro le {{time}}, il lavoro termina.",
+  "transcoding.job.reason.queueFromTitle":
+    "Rimetti il file in coda dal suo titolo.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Altri file sono ancora in lettura, quindi questo non è stato provato.",
+  "transcoding.job.sourceCause.missing":
+    "Il file non si trova nel suo percorso.",
+  "transcoding.job.sourceCause.unreachable":
+    "Il disco o la condivisione non risponde.",
+  "transcoding.job.sourceCause.timedOut":
+    "La lettura del file ha richiesto troppo tempo.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer non ha il permesso di leggere il file.",
+  "transcoding.job.sourceCause.io":
+    "Il disco o la condivisione ha avuto un errore durante la lettura del file.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Una transcodifica non può leggere il contenitore di questo file.",
   "transcoding.job.reason.nothingToChange":

@@ -7774,6 +7774,28 @@ const uk: LocaleDictionary = {
     "Черга транскодування заповнена: у ній не більше {{max}} незавершених завдань.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Файл ще не проаналізовано, тож його доріжки невідомі. Спочатку проаналізуйте його.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Аналіз цього файлу зроблено старішим випуском, а повторний аналіз не вдався: файл пошкоджено, він обривається завчасно або не містить відео.",
+  "transcoding.job.reason.waitingForSource":
+    "Очікування читання вихідного файлу. Завдання почнеться, щойно файл можна буде прочитати.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer не вдалося підготувати це завдання. Воно залишається в черзі.",
+  "transcoding.job.sourceFolderAway":
+    "Не вдається отримати вміст його папки бібліотеки. Можливо, його спільний ресурс не підключено.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Якщо файл не вдасться прочитати до {{time}}, завдання завершиться.",
+  "transcoding.job.reason.queueFromTitle":
+    "Додайте файл до черги знову зі сторінки його тайтлу.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Інші файли ще читаються, тому цей файл прочитати не намагалися.",
+  "transcoding.job.sourceCause.missing": "Файлу немає за його шляхом.",
+  "transcoding.job.sourceCause.unreachable":
+    "Диск або спільний ресурс не відповідає.",
+  "transcoding.job.sourceCause.timedOut": "Читання файлу тривало надто довго.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer не має дозволу на читання файлу.",
+  "transcoding.job.sourceCause.io":
+    "Збій диска або спільного ресурсу під час читання файлу.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Транскодування не може прочитати контейнер цього файлу.",
   "transcoding.job.reason.nothingToChange":

@@ -8116,6 +8116,30 @@ const de: LocaleDictionary = {
     "Die Transkodierungswarteschlange ist voll: Sie fasst höchstens {{max}} nicht beendete Aufträge.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Die Datei wurde noch nicht analysiert, daher sind ihre Spuren nicht bekannt. Analysieren Sie sie zuerst.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Die Analyse dieser Datei stammt aus einer älteren Version, und eine neue Analyse ist fehlgeschlagen: Die Datei ist beschädigt, endet vorzeitig oder enthält kein Video.",
+  "transcoding.job.reason.waitingForSource":
+    "Wartet darauf, die Quelldatei zu lesen. Der Auftrag startet, sobald die Datei lesbar ist.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer konnte diesen Auftrag nicht vorbereiten. Er bleibt in der Warteschlange.",
+  "transcoding.job.sourceFolderAway":
+    "Der Inhalt ihres Bibliotheksordners lässt sich nicht auflisten. Möglicherweise ist ihre Freigabe nicht eingebunden.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Ist die Datei bis {{time}} immer noch nicht lesbar, endet der Auftrag.",
+  "transcoding.job.reason.queueFromTitle":
+    "Reihen Sie die Datei über ihren Titel erneut ein.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Andere Dateien werden noch gelesen, daher wurde diese nicht versucht.",
+  "transcoding.job.sourceCause.missing":
+    "Die Datei liegt nicht unter ihrem Pfad.",
+  "transcoding.job.sourceCause.unreachable":
+    "Der Datenträger oder die Freigabe antwortet nicht.",
+  "transcoding.job.sourceCause.timedOut":
+    "Das Lesen der Datei hat zu lange gedauert.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer darf die Datei nicht lesen.",
+  "transcoding.job.sourceCause.io":
+    "Der Datenträger oder die Freigabe ist beim Lesen der Datei ausgefallen.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Eine Transkodierung kann den Container dieser Datei nicht lesen.",
   "transcoding.job.reason.nothingToChange":

@@ -2315,6 +2315,29 @@ const ru: LocaleDictionary = {
     "Очередь перекодирования заполнена: в ней не больше {{max}} незавершённых заданий.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Файл ещё не проанализирован, поэтому его дорожки неизвестны. Сначала проанализируйте его.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Анализ этого файла сделан более старым выпуском, а повторный анализ не удался: файл повреждён, обрывается раньше времени или не содержит видео.",
+  "transcoding.job.reason.waitingForSource":
+    "Ожидание чтения исходного файла. Задание начнётся, как только файл можно будет прочитать.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer не удалось подготовить это задание. Оно остаётся в очереди.",
+  "transcoding.job.sourceFolderAway":
+    "Не удаётся получить содержимое его папки библиотеки. Возможно, его общий ресурс не подключён.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Если файл не удастся прочитать до {{time}}, задание завершится.",
+  "transcoding.job.reason.queueFromTitle":
+    "Поставьте файл в очередь снова со страницы его тайтла.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Другие файлы ещё читаются, поэтому этот файл прочитать не пытались.",
+  "transcoding.job.sourceCause.missing": "Файла нет по его пути.",
+  "transcoding.job.sourceCause.unreachable":
+    "Диск или общий ресурс не отвечает.",
+  "transcoding.job.sourceCause.timedOut":
+    "Чтение файла заняло слишком много времени.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "У Scryer нет разрешения на чтение файла.",
+  "transcoding.job.sourceCause.io":
+    "Сбой диска или общего ресурса при чтении файла.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Перекодирование не может прочитать контейнер этого файла.",
   "transcoding.job.reason.nothingToChange":

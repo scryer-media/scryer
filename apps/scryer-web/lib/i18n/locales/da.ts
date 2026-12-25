@@ -7756,6 +7756,28 @@ const da: LocaleDictionary = {
     "Transkodningskøen er fuld: den rummer højst {{max}} job, der ikke er færdige.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Filen er ikke analyseret endnu, så dens spor kendes ikke. Analysér den først.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Filens analyse er fra en ældre udgave, og en ny analyse mislykkedes: Filen er beskadiget, slutter for tidligt eller har ingen video.",
+  "transcoding.job.reason.waitingForSource":
+    "Venter på at læse kildefilen. Jobbet starter, når filen kan læses.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer kunne ikke forberede dette job. Det bliver i køen.",
+  "transcoding.job.sourceFolderAway":
+    "Indholdet af dens biblioteksmappe kan ikke vises. Dens netværksshare er måske ikke monteret.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Hvis filen stadig ikke kan læses senest {{time}}, slutter jobbet.",
+  "transcoding.job.reason.queueFromTitle":
+    "Sæt filen i kø igen fra dens titel.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Andre filer læses stadig, så denne blev ikke forsøgt.",
+  "transcoding.job.sourceCause.missing": "Filen findes ikke på sin sti.",
+  "transcoding.job.sourceCause.unreachable":
+    "Disken eller netværkssharet svarer ikke.",
+  "transcoding.job.sourceCause.timedOut": "Det tog for lang tid at læse filen.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer har ikke tilladelse til at læse filen.",
+  "transcoding.job.sourceCause.io":
+    "Disken eller netværkssharet svigtede, mens filen blev læst.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "En transkodning kan ikke læse denne fils container.",
   "transcoding.job.reason.nothingToChange":

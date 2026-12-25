@@ -7771,6 +7771,28 @@ const sr: LocaleDictionary = {
     "Ред за транскодирање је пун: прима највише {{max}} незавршених задатака.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Датотека још није анализирана, па њени токови нису познати. Прво је анализирајте.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Анализа ове датотеке је из старијег издања, а поновна анализа није успела: датотека је оштећена, завршава се прерано или нема видео.",
+  "transcoding.job.reason.waitingForSource":
+    "Чека се читање изворне датотеке. Посао почиње чим датотека може да се прочита.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer није могао да припреми овај посао. Посао остаје у реду.",
+  "transcoding.job.sourceFolderAway":
+    "Садржај њене фасцикле библиотеке не може да се излиста. Њен дељени ресурс можда није монтиран.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Ако датотека и даље не може да се прочита до {{time}}, посао се завршава.",
+  "transcoding.job.reason.queueFromTitle":
+    "Поново додајте датотеку у ред из њеног наслова.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Друге датотеке се још читају, па читање ове није покушано.",
+  "transcoding.job.sourceCause.missing": "Датотека није на својој путањи.",
+  "transcoding.job.sourceCause.unreachable":
+    "Диск или дељени ресурс не одговара.",
+  "transcoding.job.sourceCause.timedOut": "Читање датотеке је предуго трајало.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer нема дозволу да чита датотеку.",
+  "transcoding.job.sourceCause.io":
+    "Диск или дељени ресурс је отказао током читања датотеке.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Транскодирање не може да прочита контејнер ове датотеке.",
   "transcoding.job.reason.nothingToChange":

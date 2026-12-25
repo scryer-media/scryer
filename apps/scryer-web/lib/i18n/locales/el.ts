@@ -7936,6 +7936,30 @@ const el: LocaleDictionary = {
     "Η ουρά διακωδικοποίησης είναι γεμάτη: χωράει έως {{max}} εργασίες που δεν έχουν τελειώσει.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Το αρχείο δεν έχει αναλυθεί ακόμη, οπότε οι ροές του δεν είναι γνωστές. Αναλύστε το πρώτα.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Η ανάλυση αυτού του αρχείου είναι από παλαιότερη έκδοση και η νέα ανάλυση απέτυχε: το αρχείο είναι κατεστραμμένο, τελειώνει πρόωρα ή δεν έχει βίντεο.",
+  "transcoding.job.reason.waitingForSource":
+    "Αναμονή για ανάγνωση του αρχείου πηγής. Η εργασία θα ξεκινήσει μόλις το αρχείο μπορεί να διαβαστεί.",
+  "transcoding.job.reason.waitingToPlan":
+    "Το Scryer δεν μπόρεσε να προετοιμάσει αυτήν την εργασία. Παραμένει στην ουρά.",
+  "transcoding.job.sourceFolderAway":
+    "Τα περιεχόμενα του φακέλου βιβλιοθήκης του δεν μπορούν να εμφανιστούν. Ο κοινόχρηστος φάκελός του ίσως δεν είναι προσαρτημένος.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Αν το αρχείο δεν μπορεί να διαβαστεί έως τις {{time}}, η εργασία τερματίζεται.",
+  "transcoding.job.reason.queueFromTitle":
+    "Προσθέστε ξανά το αρχείο στην ουρά από τον τίτλο του.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Διαβάζονται ακόμη άλλα αρχεία, οπότε δεν έγινε προσπάθεια για αυτό.",
+  "transcoding.job.sourceCause.missing":
+    "Το αρχείο δεν βρίσκεται στη διαδρομή του.",
+  "transcoding.job.sourceCause.unreachable":
+    "Ο δίσκος ή ο κοινόχρηστος φάκελος δεν αποκρίνεται.",
+  "transcoding.job.sourceCause.timedOut":
+    "Η ανάγνωση του αρχείου διήρκεσε πάρα πολύ.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Το Scryer δεν έχει δικαίωμα ανάγνωσης του αρχείου.",
+  "transcoding.job.sourceCause.io":
+    "Ο δίσκος ή ο κοινόχρηστος φάκελος απέτυχε κατά την ανάγνωση του αρχείου.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Η διακωδικοποίηση δεν μπορεί να διαβάσει το κοντέινερ αυτού του αρχείου.",
   "transcoding.job.reason.nothingToChange":

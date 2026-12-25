@@ -7798,6 +7798,29 @@ const hu: LocaleDictionary = {
     "Az átkódolási sor megtelt: legfeljebb {{max}} be nem fejezett feladatot tartalmazhat.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "A fájl még nincs elemezve, így a sávjai nem ismertek. Előbb elemezze.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "A fájl elemzése egy régebbi kiadásból származik, és az újbóli elemzés nem sikerült: a fájl sérült, idő előtt véget ér, vagy nincs benne videó.",
+  "transcoding.job.reason.waitingForSource":
+    "Várakozás a forrásfájl beolvasására. A feladat elindul, amint a fájl olvasható.",
+  "transcoding.job.reason.waitingToPlan":
+    "A Scryer nem tudta előkészíteni ezt a feladatot. A várólistán marad.",
+  "transcoding.job.sourceFolderAway":
+    "A könyvtármappájának tartalma nem listázható. Lehet, hogy a megosztása nincs csatolva.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Ha a fájl {{time}} időpontig sem olvasható, a feladat véget ér.",
+  "transcoding.job.reason.queueFromTitle":
+    "Tegye a fájlt újra a sorba a címéből.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Más fájlok beolvasása még tart, ezért ezzel nem történt próbálkozás.",
+  "transcoding.job.sourceCause.missing": "A fájl nincs az útvonalán.",
+  "transcoding.job.sourceCause.unreachable":
+    "A lemez vagy a megosztás nem válaszol.",
+  "transcoding.job.sourceCause.timedOut":
+    "A fájl beolvasása túl sokáig tartott.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "A Scryernek nincs jogosultsága a fájl olvasásához.",
+  "transcoding.job.sourceCause.io":
+    "A lemez vagy a megosztás hibázott a fájl olvasása közben.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Az átkódolás nem tudja olvasni ennek a fájlnak a konténerét.",
   "transcoding.job.reason.nothingToChange":

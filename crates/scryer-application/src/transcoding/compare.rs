@@ -556,13 +556,11 @@ impl AppUseCase {
         if plan::changes_nothing(&profile) {
             return Err(no_video_encode());
         }
-        let produced_from = file
-            .source
-            .as_deref()
-            .and_then(|source| source.analysis.as_ref())
-            .map(|analysis| &analysis.details);
-        let planned =
-            plan::compose_from(&profile, &plan::stored_source(&file), produced_from, &[])?;
+        let (file, planned) = self
+            .plan_from_current_analysis(file, &profile, |file| {
+                plan::compose_file(&profile, file, &[])
+            })
+            .await?;
         let Some(planned_video) = planned.video.as_ref() else {
             return Err(no_video_encode());
         };
@@ -923,7 +921,9 @@ impl AppUseCase {
                 return None;
             }
         };
-        match storage_mappings::mapped_source(&mappings, &path.to_string_lossy(), None).await {
+        let path = path.to_string_lossy();
+        let proof = storage_mappings::mapped_source(&mappings, &path, None);
+        match storage_mappings::within_proof_limit(proof).await {
             Ok(mapped) => Some(mapped),
             Err(why) => {
                 debug!(

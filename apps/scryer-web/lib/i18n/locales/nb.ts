@@ -7765,6 +7765,28 @@ const nb: LocaleDictionary = {
     "Omkodingskøen er full: den rommer høyst {{max}} jobber som ikke er ferdige.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Filen er ikke analysert ennå, så sporene er ukjente. Analyser den først.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Analysen av denne filen er fra en eldre utgave, og en ny analyse mislyktes: Filen er skadet, slutter for tidlig eller har ingen video.",
+  "transcoding.job.reason.waitingForSource":
+    "Venter på å lese kildefilen. Jobben starter når filen kan leses.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer kunne ikke klargjøre denne jobben. Den blir i køen.",
+  "transcoding.job.sourceFolderAway":
+    "Innholdet i bibliotekmappen kan ikke listes. Nettverksressursen er kanskje ikke montert.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Hvis filen fortsatt ikke kan leses innen {{time}}, avsluttes jobben.",
+  "transcoding.job.reason.queueFromTitle":
+    "Legg filen i kø på nytt fra tittelen.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Andre filer leses fortsatt, så denne ble ikke forsøkt.",
+  "transcoding.job.sourceCause.missing": "Filen finnes ikke på banen sin.",
+  "transcoding.job.sourceCause.unreachable":
+    "Disken eller nettverksressursen svarer ikke.",
+  "transcoding.job.sourceCause.timedOut": "Det tok for lang tid å lese filen.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer har ikke tillatelse til å lese filen.",
+  "transcoding.job.sourceCause.io":
+    "Disken eller nettverksressursen sviktet mens filen ble lest.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "En omkoding kan ikke lese containeren til denne filen.",
   "transcoding.job.reason.nothingToChange":

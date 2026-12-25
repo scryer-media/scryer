@@ -7632,6 +7632,28 @@ const en: LocaleDictionary = {
     "The transcode queue is full: it holds at most {{max}} jobs that have not finished.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "The file has not been analyzed yet, so its streams are not known. Analyze it first.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "This file's analysis is from an older release, and analyzing it again failed: the file is damaged, ends early or has no video.",
+  "transcoding.job.reason.waitingForSource":
+    "Waiting to read the source file. The job starts once the file can be read.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer could not prepare this job. It stays queued.",
+  "transcoding.job.sourceFolderAway":
+    "Its library folder cannot be listed. Its share may not be mounted.",
+  "transcoding.job.reason.sourceGiveUp":
+    "If the file still cannot be read by {{time}}, the job ends.",
+  "transcoding.job.reason.queueFromTitle":
+    "Queue the file again from its title.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Other files are still being read, so this one was not tried.",
+  "transcoding.job.sourceCause.missing": "The file is not at its path.",
+  "transcoding.job.sourceCause.unreachable":
+    "The disk or share does not answer.",
+  "transcoding.job.sourceCause.timedOut": "Reading the file took too long.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer has no permission to read the file.",
+  "transcoding.job.sourceCause.io":
+    "The disk or share failed while the file was being read.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "A transcode cannot read this file's container.",
   "transcoding.job.reason.nothingToChange":

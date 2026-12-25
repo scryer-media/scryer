@@ -8143,6 +8143,29 @@ const es: LocaleDictionary = {
     "La cola de transcodificación está llena: admite como máximo {{max}} tareas sin terminar.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "El archivo aún no se ha analizado, así que sus pistas no se conocen. Analízalo primero.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "El análisis de este archivo es de una versión anterior y volver a analizarlo falló: el archivo está dañado, termina antes de tiempo o no tiene vídeo.",
+  "transcoding.job.reason.waitingForSource":
+    "A la espera de leer el archivo de origen. El trabajo empieza en cuanto se pueda leer el archivo.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer no pudo preparar este trabajo. Sigue en la cola.",
+  "transcoding.job.sourceFolderAway":
+    "No se puede ver el contenido de su carpeta de biblioteca. Puede que su recurso compartido no esté montado.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Si el archivo sigue sin poder leerse a las {{time}}, el trabajo termina.",
+  "transcoding.job.reason.queueFromTitle":
+    "Vuelve a poner el archivo en cola desde su título.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Todavía se están leyendo otros archivos, así que este no se intentó leer.",
+  "transcoding.job.sourceCause.missing": "El archivo no está en su ruta.",
+  "transcoding.job.sourceCause.unreachable":
+    "El disco o el recurso compartido no responde.",
+  "transcoding.job.sourceCause.timedOut":
+    "La lectura del archivo tardó demasiado.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer no tiene permiso para leer el archivo.",
+  "transcoding.job.sourceCause.io":
+    "El disco o el recurso compartido falló mientras se leía el archivo.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Una transcodificación no puede leer el contenedor de este archivo.",
   "transcoding.job.reason.nothingToChange":

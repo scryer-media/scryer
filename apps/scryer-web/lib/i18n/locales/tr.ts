@@ -7633,6 +7633,28 @@ const tr: LocaleDictionary = {
     "Dönüştürme kuyruğu dolu: en fazla {{max}} bitmemiş iş alır.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Dosya henüz analiz edilmedi, bu yüzden akışları bilinmiyor. Önce analiz edin.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Bu dosyanın analizi eski bir sürümden ve yeniden analiz başarısız oldu: dosya bozuk, erken bitiyor veya video içermiyor.",
+  "transcoding.job.reason.waitingForSource":
+    "Kaynak dosyanın okunması bekleniyor. İş, dosya okunabildiğinde başlar.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer bu işi hazırlayamadı. İş kuyrukta kalıyor.",
+  "transcoding.job.sourceFolderAway":
+    "Kitaplık klasörünün içeriği listelenemiyor. Paylaşımı bağlanmamış olabilir.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Dosya {{time}} itibarıyla hâlâ okunamıyorsa iş sona erer.",
+  "transcoding.job.reason.queueFromTitle":
+    "Dosyayı kendi başlığından yeniden kuyruğa ekleyin.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Başka dosyalar hâlâ okunuyor, bu yüzden bu dosya denenmedi.",
+  "transcoding.job.sourceCause.missing": "Dosya kendi yolunda değil.",
+  "transcoding.job.sourceCause.unreachable":
+    "Disk veya paylaşım yanıt vermiyor.",
+  "transcoding.job.sourceCause.timedOut": "Dosyanın okunması çok uzun sürdü.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer'ın dosyayı okuma izni yok.",
+  "transcoding.job.sourceCause.io":
+    "Dosya okunurken disk veya paylaşım hata verdi.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Dönüştürme bu dosyanın kapsayıcısını okuyamaz.",
   "transcoding.job.reason.nothingToChange":
