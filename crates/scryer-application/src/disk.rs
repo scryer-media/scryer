@@ -8,6 +8,7 @@
 
 pub(crate) mod capacity;
 mod hash_store;
+pub mod network_shares;
 pub mod placement;
 
 #[cfg(test)]
@@ -20,13 +21,13 @@ pub use scryer_disk::drive_roots;
 #[cfg(test)]
 pub(crate) use scryer_disk::open_cache_bypassed;
 pub use scryer_disk::{
-    Access, ApprovedFolder, AsideRemoval, CannotLink, Disk, DiskError, Done, Doubt, Drift,
-    EntryAlias, EntryKind, Fallback, FileInFolderRemoval, Fit, FolderFilesRemoval, FolderStanding,
-    FolderVisit, FreeNameMove, Holding, IfPresent, Leftover, Link, LinkAfter, LinkOutcome,
-    LinkProof, Listed, Mark, Method, Open, OwnerOnly, Pair, Parents, PathReading, PlaceRefusal,
-    Placed, Placement, PutBackAside, ReadAt, ReadBefore, Refused, Removal, Remove, Replace,
-    Sameness, ScratchDir, Side, Since, Staged, Staging, StoredVersion, SyncOutcome, Unproven,
-    Verify, Visited, VolumeClass, Witness, aside_path_for, reason,
+    Access, ApprovedFolder, AsideRemoval, CannotLink, Disk, DiskError, DiskFile, DiskFileAsync,
+    Done, Doubt, Drift, EntryAlias, EntryKind, Fallback, FileInFolderRemoval, Fit,
+    FolderFilesRemoval, FolderStanding, FolderVisit, FreeNameMove, Holding, IfPresent, Leftover,
+    Link, LinkAfter, LinkOutcome, LinkProof, Listed, Mark, Method, Open, OwnerOnly, Pair, Parents,
+    PathReading, PlaceRefusal, Placed, Placement, PutBackAside, ReadAt, ReadBefore, Refused,
+    Removal, Remove, Replace, Sameness, ScratchDir, Side, Since, Staged, Staging, StoredVersion,
+    SyncOutcome, Unproven, Verify, Visited, VolumeClass, Witness, aside_path_for, reason,
 };
 pub use scryer_disk::{
     BuiltFolderRemoval, LinkFolderPlan, LinkRead, LinkRemoval, LinkResolution, LinkSwap,

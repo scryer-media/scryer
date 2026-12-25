@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use scryer_domain::{ExternalSubtitleSourceKind, LibraryPermission, SubtitleDownload, Title, User};
 
-use crate::disk::{Access, Disk, Mark, Open, Remove, Replace};
+use crate::disk::{Access, Disk, Open, Remove, Replace};
 use crate::error_reasons::subtitles as reasons;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::subtitles::download::build_subtitle_path;
@@ -854,7 +854,7 @@ pub(crate) async fn remove_unrecorded_upload(path: PathBuf, written_hash: blake3
         let Ok(file) = disk.open_blocking(&path, Open::read().without_following_links()) else {
             return false;
         };
-        let Ok(opened) = file.metadata().map(|metadata| Mark::of(&metadata)) else {
+        let Ok(opened) = file.mark() else {
             return false;
         };
         let mut content = Vec::new();
@@ -943,9 +943,10 @@ async fn read_subtitle_with_access(path: &Path) -> AppResult<(Vec<u8>, Access)> 
                 ),
                 _ => AppError::Repository(format!("cannot read subtitle file: {error}")),
             })?;
-        let access = file.metadata().map_or(Access::Default, |metadata| {
-            Access::like(&metadata.permissions())
-        });
+        let access = match file.permissions() {
+            Ok(Some(permissions)) => Access::like(&permissions),
+            Ok(None) | Err(_) => Access::Default,
+        };
         let mut content = Vec::new();
         file.take(MAX_MANUAL_SUBTITLE_BYTES as u64 + 1)
             .read_to_end(&mut content)

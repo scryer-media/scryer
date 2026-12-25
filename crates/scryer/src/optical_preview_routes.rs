@@ -246,8 +246,8 @@ async fn serve_preview_file(id: &str, file: OpticalPreviewFile, headers: &Header
     // The length served is the open file's own, so the body always ends where
     // its Content-Length says. A file that no longer has the size the
     // application recorded is not the preview it made.
-    let size = match opened.metadata().await {
-        Ok(metadata) if metadata.len() == file.size => file.size,
+    let size = match opened.len().await {
+        Ok(len) if len == file.size => file.size,
         Ok(_) => return preview_changed(),
         Err(_) => return failed(),
     };

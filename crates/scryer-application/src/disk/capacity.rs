@@ -124,7 +124,7 @@ impl CapacityDisk for SystemDisk {
     // free-space call; it bounds, shares and caches it.
     #[allow(clippy::disallowed_methods)]
     fn probe(&self, path: &Path) -> io::Result<CapacityProbeReading> {
-        scryer_disk::capacity::probe(path)
+        super::Disk::process().capacity_probe(path)
     }
 }
 

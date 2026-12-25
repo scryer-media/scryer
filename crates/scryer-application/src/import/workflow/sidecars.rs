@@ -889,7 +889,7 @@ fn copy_subtitle_with_writer(
     source: &Path,
     destination: &Path,
     origin: &SubtitleOrigin,
-    writer: impl FnOnce(&mut std::fs::File, &[u8]) -> std::io::Result<()>,
+    writer: impl FnOnce(&mut crate::disk::DiskFile, &[u8]) -> std::io::Result<()>,
     control: &IoControl,
 ) -> AppResult<()> {
     control.check()?;

@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
-use crate::disk::{Disk, Open, ScratchDir};
+use crate::disk::{Disk, DiskFile, Open, ScratchDir};
 use crate::error_reasons::subtitles as reasons;
 use crate::{AppError, AppResult};
 
@@ -150,7 +150,7 @@ fn empty() -> AppError {
     )
 }
 
-fn open_read(path: &Path) -> AppResult<std::fs::File> {
+fn open_read(path: &Path) -> AppResult<DiskFile> {
     Disk::process()
         .open_blocking(path, Open::read())
         .map_err(unreadable)
@@ -158,7 +158,7 @@ fn open_read(path: &Path) -> AppResult<std::fs::File> {
 
 /// A new file in the scratch directory, written through a hasher.
 struct StagedWriter {
-    out: BufWriter<std::fs::File>,
+    out: BufWriter<DiskFile>,
     hasher: blake3::Hasher,
     written: u64,
 }
@@ -224,7 +224,7 @@ fn stage_embedded(
     let file = open_read(video)?;
     // Asked of the open file, so it costs no second look at the path.
     if let Some(expected) = expected_bytes {
-        let actual = file.metadata().map_err(unreadable)?.len();
+        let actual = file.len().map_err(unreadable)?;
         if actual != expected {
             return Err(changed_since_scan());
         }

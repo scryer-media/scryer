@@ -2417,7 +2417,9 @@ async fn bootstrap_application(
         tracing::warn!(error = %e, "failed to reconcile default library roots on startup");
     }
     // The disk owner learns the roots it caches and bounds; root writes
-    // install them again.
+    // install them again. Shares are mounted first, so a root on one is
+    // served from it from the first read.
+    app_use_case.mount_network_shares().await;
     app_use_case.install_disk_volumes().await;
     app_use_case.install_disk_hash_store();
 

@@ -939,6 +939,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "network_shares",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "indexers",
         classification: BackupTableClassification::Export,
     },
@@ -2859,11 +2863,11 @@ fn copy_directory_contents(source: &Path, target: &Path) -> AppResult<()> {
         } else if kind == EntryKind::File {
             let copy = (|| -> std::io::Result<()> {
                 let source = disk.open_blocking(&entry.path, Open::read())?;
-                let permissions = source.metadata()?.permissions();
+                let permissions = source.permissions()?;
                 let mut source = crate::RestoreReader::new(source);
                 let mut target = disk.open_blocking(&destination, Open::create())?;
                 std::io::copy(&mut source, &mut target)?;
-                target.set_permissions(permissions)
+                permissions.map_or(Ok(()), |permissions| target.set_permissions(permissions))
             })();
             copy.map_err(|error| {
                 AppError::Repository(format!(

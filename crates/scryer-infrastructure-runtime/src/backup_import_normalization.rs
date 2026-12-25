@@ -583,7 +583,9 @@ const RESTORE_ROW_BATCH: usize = 256;
 pub(crate) type RestoreRow = AppResult<(usize, JsonMap<String, JsonValue>)>;
 
 type RestoreLines = std::iter::Enumerate<
-    std::io::Lines<BufReader<scryer_application::RestoreReader<std::fs::File>>>,
+    std::io::Lines<
+        BufReader<scryer_application::RestoreReader<scryer_application::disk::DiskFile>>,
+    >,
 >;
 
 /// Reads a backup table part in bounded batches on the blocking pool, so the
@@ -622,7 +624,12 @@ impl RestoreRowReader {
                 )
             })?
             .into_std()
-            .await;
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "backup table payload could not be read for {table}: {error}"
+                ))
+            })?;
         let lines = BufReader::new(scryer_application::RestoreReader::new(file))
             .lines()
             .enumerate();

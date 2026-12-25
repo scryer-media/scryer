@@ -209,7 +209,7 @@ impl Disk {
 
     /// What is at `path`, read as a link and never followed. One probe.
     pub fn read_link_at_blocking(&self, path: &Path) -> LinkRead {
-        match self.call("read_link", || self.inner.backend.read_link(path)) {
+        match self.call("read_link", || self.backend(path).read_link(path)) {
             Ok(raw) => LinkRead::Link(raw),
             Err(error) if is_not_a_link(&error) => LinkRead::NotALink,
             Err(error) => {
@@ -450,7 +450,7 @@ impl Disk {
     pub fn follow_with_volume_blocking(&self, path: &Path) -> (PathReading, Option<VolumeToken>) {
         #[cfg(any(test, feature = "test-support"))]
         super::test_support::count_followed(self, path);
-        let result = self.call("stat", || self.inner.backend.stat(path));
+        let result = self.call("stat", || self.backend(path).stat(path));
         let volume = result
             .as_ref()
             .ok()

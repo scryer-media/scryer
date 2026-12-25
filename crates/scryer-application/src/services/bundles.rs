@@ -11,6 +11,7 @@ pub struct AppCatalogServices {
     pub(crate) titles: Arc<dyn TitleRepository>,
     pub(crate) shows: Arc<dyn ShowRepository>,
     pub(crate) libraries: Arc<dyn LibraryRepository>,
+    pub(crate) network_shares: Arc<dyn crate::disk::network_shares::NetworkShareRepository>,
     pub(crate) media_requests: Arc<dyn MediaRequestRepository>,
     /// Title leases and keep claims (spec 0003 FR-041…FR-044). Catalog-side
     /// because a claim is a hold on a title, not on the request that produced
@@ -407,6 +408,7 @@ impl AppServices {
                 titles,
                 shows,
                 libraries: Arc::new(NullLibraryRepository),
+                network_shares: Arc::new(crate::disk::network_shares::NullNetworkShareRepository),
                 media_requests: Arc::new(NullMediaRequestRepository),
                 lifecycle_claims: Arc::new(null_repositories::NullLifecycleClaimRepository),
                 arr_compat: Arc::new(crate::arr_compat::NullArrCompatRepository),

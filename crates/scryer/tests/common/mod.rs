@@ -1436,6 +1436,12 @@ impl TestContext {
         // Scryer's own worker is tested whatever the runner's size.
         .with_host_tier(Some(scryer_application::host_tier::HostTier::Standard))
         .with_proxy_config_store(proxy_config_store)
+        .with_network_shares(Arc::new(
+            scryer_infrastructure_configuration::settings::network_share_store::NetworkShareStore::new(
+                datastore.clone(),
+                db.encryption_key_state(),
+            ),
+        ))
         .with_transcode_assembler(Arc::new(KeepJoinedCopy {
             copies: app_data_dir.path().join(JOINED_COPIES_DIR),
         }))

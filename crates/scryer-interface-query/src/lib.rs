@@ -999,6 +999,7 @@ pub struct QueryRoot(
     scryer_interface_settings::TranscodeWorkerQueries,
     scryer_interface_settings::TranscodeJobQueries,
     scryer_interface_settings::TranscodeExecutorQueries,
+    scryer_interface_settings::NetworkShareQueries,
     scryer_interface_settings::OpticalQueries,
     scryer_interface_settings::SingleSignOnQueries,
     SystemQueries,

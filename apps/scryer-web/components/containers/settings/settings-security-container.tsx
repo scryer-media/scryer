@@ -2,6 +2,7 @@ import * as React from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useClient } from "urql";
 import { toast } from "@/components/ui/sonner";
+import { NetworkSharesPanel } from "@/components/containers/settings/network-shares-panel";
 import { NetworkSettingsGroup } from "@/components/containers/settings/network-settings-group";
 import { OAuthClientRegistrationsPanel } from "@/components/containers/settings/oauth-client-registrations-panel";
 import { SingleSignOnSettingsPanel } from "@/components/containers/settings/single-sign-on-settings-panel";
@@ -1098,7 +1099,12 @@ export function SettingsSecurityContainer() {
       onAllowedHostsDraftChange={setAllowedHostsDraft}
       onAllowedHostsSubmit={handleAllowedHostsSubmit}
       canManageLocalTrust={canManageOAuthApplications}
-      networkPanel={<NetworkSettingsGroup />}
+      networkPanel={
+        <>
+          <NetworkSettingsGroup />
+          <NetworkSharesPanel />
+        </>
+      }
       oauthApplicationsPanel={
         canManageOAuthApplications ? <OAuthClientRegistrationsPanel /> : null
       }

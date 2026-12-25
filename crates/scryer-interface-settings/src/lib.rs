@@ -1,5 +1,6 @@
 mod indexer_clients;
 mod mutation;
+mod network_shares;
 mod optical;
 mod optical_imports;
 mod optical_menus;
@@ -33,6 +34,7 @@ use scryer_interface_media::types::*;
 
 pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
 pub use mutation::SettingsMutations;
+pub use network_shares::{NetworkShareMutations, NetworkShareQueries};
 pub use optical::{OpticalMutations, OpticalQueries};
 pub use optical_menus::{
     OPTICAL_IMPORTS_PATH, optical_menu_picture_path, optical_preview_file_path,

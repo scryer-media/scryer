@@ -17531,6 +17531,38 @@ type ListUrlPatternPayload {
 }
 
 """
+An SMB server that answered a search of the local network. Any machine
+on the network can claim any name: show it, and send an account only to
+one the operator chose.
+"""
+type LocalNetworkServer {
+	"""
+	The name the server gave; null when it gave none.
+	"""
+	name: String
+	"""
+	The address to reach it at, as a network share's `host`.
+	"""
+	address: String!
+	"""
+	Every address it answered from. At most 8.
+	"""
+	addresses: [String!]!
+	"""
+	The port it serves shares on.
+	"""
+	port: Int!
+	"""
+	The workgroup it says it is in; null when it names none.
+	"""
+	workgroup: String
+	"""
+	The domain it says it is joined to; null when it names none.
+	"""
+	domain: String
+}
+
+"""
 One destination title an ambiguous identity points at, with what it shares.
 
 The ids alone cannot be chosen between; the name is what the user reads and
@@ -27559,6 +27591,67 @@ type MutationRoot {
 		id: ID!
 	): Boolean!
 	"""
+	Connect to a described share once and read its size. Stores nothing.
+	"""
+	checkNetworkShare(
+		"""
+		The server, share and account to try.
+		"""
+		input: NetworkShareInput!
+	): NetworkShareCheck!
+	"""
+	Connect to a stored share once and read its size.
+	"""
+	checkStoredNetworkShare(
+		"""
+		The network share's id.
+		"""
+		id: ID!
+	): NetworkShareCheck!
+	"""
+	The names of the shares a server offers the account, by name. At
+	most 512.
+	"""
+	listNetworkServerShares(
+		"""
+		The server and account; the share name is ignored.
+		"""
+		input: NetworkShareInput!
+	): [String!]!
+	"""
+	Check a share, store it, and serve it as a folder.
+	"""
+	addNetworkShare(
+		"""
+		The server, share and account.
+		"""
+		input: NetworkShareInput!
+	): NetworkShare!
+	"""
+	Change the account a stored share is opened with. The new account is
+	checked before it is stored.
+	"""
+	updateNetworkShareAccount(
+		"""
+		The network share's id.
+		"""
+		id: ID!,
+		"""
+		The account to open the share with.
+		"""
+		input: NetworkShareAccountInput!
+	): NetworkShare!
+	"""
+	Stop serving a network share and forget its account. Refused while a
+	library root or the recycle bin is on it. No file is touched.
+	"""
+	removeNetworkShare(
+		"""
+		The network share's id.
+		"""
+		id: ID!
+	): RemoveNetworkSharePayload!
+	"""
 	Save the optical import settings. Needs the system settings
 	permission. Paths are refused with `OPTICAL_SETTING_INVALID` when
 	they are too long or hold control characters.
@@ -28478,6 +28571,123 @@ type NavigationBadgeCountsPayload {
 	Count of installed plugins blocked on this version of Scryer and visible to the caller.
 	"""
 	pluginBlockedCount: Int!
+}
+
+"""
+A network share Scryer serves as a folder. A library root, a download
+folder or the recycle bin may be put anywhere under `root`.
+"""
+type NetworkShare {
+	"""
+	The share's id.
+	"""
+	id: ID!
+	"""
+	The server's host name or address.
+	"""
+	host: String!
+	"""
+	The server's port.
+	"""
+	port: Int!
+	"""
+	The share's name on the server.
+	"""
+	share: String!
+	"""
+	The account name the share is opened with; empty for a guest.
+	"""
+	username: String!
+	"""
+	The account's domain or workgroup; empty when it has none.
+	"""
+	domain: String!
+	"""
+	Whether the connection must be encrypted.
+	"""
+	requireEncryption: Boolean!
+	"""
+	The folder the share's files appear under.
+	"""
+	root: String!
+	"""
+	When the share was added.
+	"""
+	createdAt: DateTime!
+	"""
+	When its account was last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+The account a stored share is opened with.
+"""
+input NetworkShareAccountInput {
+	"""
+	The account name; empty for a guest.
+	"""
+	username: String! = ""
+	"""
+	A new password; the stored one is kept when omitted.
+	"""
+	password: String
+	"""
+	The account's domain or workgroup.
+	"""
+	domain: String! = ""
+	"""
+	Refuse a server that cannot encrypt the connection.
+	"""
+	requireEncryption: Boolean! = false
+}
+
+"""
+What one connection to a share found.
+"""
+type NetworkShareCheck {
+	"""
+	The share's size in bytes.
+	"""
+	totalBytes: Long!
+	"""
+	The space left on the share in bytes.
+	"""
+	availableBytes: Long!
+}
+
+"""
+A network share, described.
+"""
+input NetworkShareInput {
+	"""
+	The server's host name or address.
+	"""
+	host: String!
+	"""
+	The server's port, 1 to 65535; 445 when omitted.
+	"""
+	port: Int
+	"""
+	The share's name on the server. Ignored when listing a server's shares.
+	"""
+	share: String! = ""
+	"""
+	The account name; empty for a guest.
+	"""
+	username: String! = ""
+	"""
+	The account's password.
+	"""
+	password: String! = ""
+	"""
+	The account's domain or workgroup.
+	"""
+	domain: String! = ""
+	"""
+	Refuse a server that cannot encrypt the connection.
+	"""
+	requireEncryption: Boolean! = false
 }
 
 """
@@ -37656,6 +37866,18 @@ type QueryRoot {
 		executorId: ID!
 	): [TranscodeStorageMapping!]!
 	"""
+	Every network share, oldest first. At most 64.
+	"""
+	networkShares: [NetworkShare!]!
+	"""
+	The file servers that answer on the instance's local network, named
+	ones first. One search takes about three seconds, connects to none
+	of them, and finds nothing where the instance cannot reach the
+	network's multicast (a container on a bridge network, for one). At
+	most 256.
+	"""
+	localNetworkServers: [LocalNetworkServer!]!
+	"""
 	The optical import settings. Needs the system settings permission.
 	"""
 	opticalSettings: OpticalSettings!
@@ -40134,6 +40356,16 @@ input ReleaseTitleClaimInput {
 	without a reason leaves nothing to explain the deletion it permits.
 	"""
 	reason: String
+}
+
+"""
+The id of a removed network share.
+"""
+type RemoveNetworkSharePayload {
+	"""
+	The removed share's id.
+	"""
+	id: ID!
 }
 
 """
