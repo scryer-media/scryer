@@ -305,19 +305,16 @@ fn route_from_input(input: ListRouteInput) -> Result<ListRoute, AppError> {
 
 /// The one-value list naming an option, spelled as the schema spells the enum.
 fn option_name<T: EnumType>(option: T) -> Vec<String> {
-    T::items()
-        .iter()
-        .filter(|item| item.value == option)
-        .map(|item| item.name.to_string())
-        .collect()
+    vec![option.name().to_owned()]
 }
 
 /// The option a value names; `None` for a value the schema enum does not have.
 fn option_named<T: EnumType>(name: &str) -> Option<T> {
-    T::items()
+    T::NAMES
         .iter()
-        .find(|item| item.name == name)
-        .map(|item| item.value)
+        .zip(T::VALUES)
+        .find(|(option, _)| **option == name)
+        .map(|(_, value)| *value)
 }
 
 fn from_filter(filter: ListFilter) -> ListFilterPayload {
