@@ -5897,3 +5897,37 @@ kind = "sql"
 file = "postgres/migrations/0444_list_membership_adult.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 445
+description = "optical read evidence"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0445_optical_read_evidence.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0445_optical_read_evidence.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 446
+description = "optical reader running"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0446_optical_reader_running.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0446_optical_reader_running.sql"
+engine = "postgres"
+scope = "all"

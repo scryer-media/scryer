@@ -11533,6 +11533,17 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// What the worker's look at the bytes of the last read of `optical_id`
+    /// found; `None` when it did not look at them.
+    async fn optical_read_evidence(
+        &self,
+        _optical_id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalReadEvidence>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// Close an open optical import whose titles were all placed.
     async fn complete_optical_import(
         &self,

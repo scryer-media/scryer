@@ -14471,6 +14471,10 @@ const zh_TW: LocaleDictionary = {
     "已停止：無法使用其暫存資料夾。",
   "transcoding.localWorker.exit.scratchLocked":
     "已停止：另一個工作節點程序正在使用其暫存資料夾。",
+  "transcoding.localWorker.exit.notEnrolled": "已停止：它未在 Scryer 註冊。",
+  "transcoding.localWorker.exit.refused": "已停止：Scryer 拒絕了它。",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "已停止：回應的 Scryer 不是它所註冊的那一個。",
   "transcoding.localWorker.exit.failed":
     "發生錯誤後已停止。詳細資訊請見 Scryer 日誌。",
   "transcoding.localWorker.exit.killed":
@@ -14491,6 +14495,8 @@ const zh_TW: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "檢查更新",
   "transcoding.managedFfmpeg.install": "安裝 ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "升級至 {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryer 的 ffmpeg {{installed}} 過舊，無法讀取光碟、顯示光碟選單或產生預覽。它仍會執行其他轉碼。如需處理光碟，請升級至 {{required}}。",
   "transcoding.managedFfmpeg.installStarted": "正在背景安裝 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.updateStarted": "正在背景更新 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.phase.verifying": "正在驗證版本 {{version}}…",
@@ -14793,6 +14799,25 @@ const zh_TW: LocaleDictionary = {
   "transcoding.record.fields.INTERLACED": "交錯，依圖場速率去交錯",
   "transcoding.record.fields.MIXED": "混合或不確定，依圖場速率去交錯",
   "transcoding.record.fields.UNKNOWN": "此版本未知",
+  "transcoding.record.filmRate.APPLIED": "帶下拉標記的電影，已設為電影影格率",
+  "transcoding.record.filmRate.UNKNOWN": "帶下拉標記的電影，此版本未知其結果",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "帶下拉標記的電影，保留來源時間：第一個影格沒有時間戳記",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "帶下拉標記的電影，保留來源時間：有一個影格沒有時間戳記",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "帶下拉標記的電影，保留來源時間：有一個影格的顯示時間不是 2 或 3 個圖場",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "帶下拉標記的電影，保留來源時間：有一個影格不符合電影影格率",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "帶下拉標記的電影，保留來源時間：無法讀取影格的時間戳記",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "帶下拉標記的電影，保留來源時間：讀取所有影格耗時過長",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "帶下拉標記的電影，保留來源時間：比較會保留來源時間",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "帶下拉標記的電影，保留來源時間：此版本未知其原因",
+  "transcoding.record.filmRate.atFrame": "{{reason}}（影格 {{frame}}）",
   "transcoding.record.bitDepth.SOURCE": "與來源相同",
   "transcoding.record.sourceBitDepth": "來源位元深度",
   "transcoding.record.bits": "{{count}} 位元",
@@ -15048,6 +15073,8 @@ const zh_TW: LocaleDictionary = {
     "工作節點無法保護 ffmpeg 讀取來源檔案的方式，因此不接受任務。",
   "transcoding.health.probing":
     "工作節點正在啟動，仍在測試暫存資料夾和 ffmpeg。測試結束後會分派工作。",
+  "transcoding.health.paused":
+    "工作節點已在其所在電腦上暫停。在該處繼續執行之前，不會分派新工作。",
   "transcoding.health.ffmpegTooOld":
     "工作節點的 ffmpeg {{release}} 早於 Scryer 使用的最低版本 {{minimum}}，因此不會分派工作。",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -15111,6 +15138,10 @@ const zh_TW: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "在系統路徑中找到",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin 建置版",
   "transcoding.workers.ffmpegSource.UNKNOWN": "來源不明",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryer 建置版",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryer 建置版，過舊，無法處理光碟和選單",
+  "transcoding.workers.ffmpegBuild.OUTSIDE": "外部建置版，不處理光碟和選單",
   "transcoding.workers.encoders": "編碼器",
   "transcoding.workers.hardwareEncoders": "硬體編碼器",
   "transcoding.workers.standing.behind": "有可用更新：{{version}}",
@@ -15264,7 +15295,7 @@ const zh_TW: LocaleDictionary = {
     "SSH 主機透過 SSH 通道代理連線。請選擇一個。",
   "transcoding.refusal.sshHostProxyDisabled": "請先啟用代理，再啟用此主機。",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "請輸入程式名稱（例如 ffmpeg），或不超過 {{max}} 個字元的完整路徑。",
+    "請輸入不超過 {{max}} 個字元的完整路徑，或留空以使用工作節點隨附的 ffmpeg。",
   "transcoding.refusal.sshHostScratchDirRequired":
     "請輸入主機上用於編碼輸出的資料夾。",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -15295,6 +15326,10 @@ const zh_TW: LocaleDictionary = {
     "工作節點無法使用暫存資料夾。",
   "transcoding.refusal.sshWorkerScratchLocked":
     "另一個工作節點正在使用暫存資料夾。",
+  "transcoding.refusal.sshWorkerNotEnrolled": "此工作節點未在 Scryer 註冊。",
+  "transcoding.refusal.sshWorkerRefused": "Scryer 拒絕了此工作節點。",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "回應的 Scryer 不是此工作節點所註冊的那一個。",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "工作節點啟動前，主機上的某些內容輸出了文字，通常是 shell 啟動檔。請讓它在沒有終端機時不輸出任何內容。",
   "transcoding.refusal.sshWorkerFailed": "工作節點因失敗而結束。",
@@ -15374,10 +15409,10 @@ const zh_TW: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "僅列出 SSH 通道代理。",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg 路徑",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "主機 PATH 中的程式名稱，或完整路徑。留空則使用 ffmpeg。",
+    "留空則使用工作節點隨附的 ffmpeg。任何其他 ffmpeg 都需要完整路徑，不受支援，也不處理光碟或選單。",
   "transcoding.sshHosts.workerPath": "工作節點路徑",
   "transcoding.sshHosts.workerPathHelp":
-    "主機上 scryer-transcode-worker 執行檔的完整路徑，例如 /usr/local/bin/scryer-transcode-worker。",
+    "主機上 scryer-transcode-worker 執行檔的完整路徑，例如 /opt/scryer-transcode/scryer-transcode-worker。請將發行壓縮檔的其餘內容（包括 ffmpeg 資料夾）與它放在一起。",
   "transcoding.sshHosts.scratchDir": "暫存資料夾",
   "transcoding.sshHosts.scratchDirHelp": "主機上供編碼寫入輸出的資料夾。",
   "transcoding.sshHosts.workerNotStarted": "尚未啟動",
@@ -15791,6 +15826,8 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "光碟機中是另一張光碟。請放回此匯入正在讀取的光碟。",
   "optical.refusal.discUnreadable": "無法讀取此光碟。",
+  "optical.refusal.discCopyProtected":
+    "由於此光碟受複製保護，光碟機拒絕讀取其資訊檔案。",
   "optical.refusal.discFormatUnsupported": "不支援此光碟格式。",
   "optical.refusal.navigationTooLarge": "光碟的導覽檔案太大，無法讀取。",
   "optical.refusal.readerUnavailable": "工作節點上沒有可用的光碟讀取器。",
@@ -15821,7 +15858,7 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "選取的標題過多。",
   "optical.refusal.copyExpired": "此光碟的副本已過期。",
   "optical.refusal.previewUnavailable":
-    "目前沒有可產生預覽的工作節點。請稍後再試。",
+    "已連線的工作節點都無法產生預覽。請連線一個使用 Scryer ffmpeg 的工作節點。",
   "optical.refusal.previewLimit": "正在執行的預覽過多。請稍後再試。",
   "optical.refusal.settingInvalid": "路徑過長或包含控制字元。",
   "optical.discFormat.BLU_RAY": "Blu-ray",
@@ -15834,6 +15871,10 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.cursorInvalid": "清單已變更，請重新載入。",
   "optical.refusal.ejectFailed": "無法開啟光碟機托盤。",
   "optical.refusal.workerDisabled": "此工作節點已關閉光碟讀取。",
+  "optical.refusal.workerFfmpegUnsupported":
+    "此工作節點未使用夠新的 Scryer ffmpeg 建置版，因此無法讀取光碟、顯示選單或產生預覽。請更新該工作節點及其 ffmpeg，並且不要為它設定其他 ffmpeg。",
+  "optical.refusal.workerPaused":
+    "此光碟機的工作節點已在其所在電腦上暫停。請在該處繼續執行它，然後再試一次。",
   "optical.refusal.keyFileNameInvalid": "請為金鑰檔案使用一般檔案名稱。",
   "optical.refusal.makemkvKeyInvalid":
     "這不是 MakeMKV 註冊金鑰。請檢查是否已完整複製。",
@@ -15851,7 +15892,6 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.previewTimedOut": "預覽未能及時產生。",
   "optical.refusal.previewTicketInvalid": "此片段已無法開啟。請重新開啟。",
   "optical.refusal.previewTicketExpired": "此片段的存取權已過期。請重新開啟。",
-  "optical.refusal.menuTimedOut": "未能及時繪製選單。",
   "optical.drive.import": "匯入",
   "optical.drive.viewImport": "檢視匯入",
   "optical.drive.viewTitleImport": "檢視此標題的匯入",
@@ -15867,17 +15907,31 @@ const zh_TW: LocaleDictionary = {
   "optical.discImport.titleHeading": "匯入光碟",
   "optical.discImport.chooseTitle": "選擇要將此光碟匯入的媒體庫標題。",
   "optical.discImport.titlePlaceholder": "搜尋媒體庫",
-  "optical.menu.pending": "選單檔案從光碟複製完成後，將立即顯示光碟選單。",
-  "optical.menu.fetchingAhead": "正在從光碟取得選單…",
+  "optical.menu.pending": "光碟複製完成後，將顯示光碟選單。",
+  "optical.menu.fetchingAhead":
+    "正在取得並繪製光碟選單… 這可能需要較長時間；期間可以選擇標題。",
+  "optical.menu.fetchingProtected":
+    "正在從光碟讀取受保護的選單：{{read}} / {{total}}",
   "optical.menu.aheadNoRegistration":
-    "選單會在複製期間顯示。如果工作節點上的 MakeMKV 已註冊，選單可在複製之前顯示。",
+    "選單會在複製之後顯示。如果工作節點上的 MakeMKV 已註冊，選單可在複製之前顯示。",
   "optical.menu.aheadLibraryMissing":
-    "選單會在複製期間顯示：工作節點上未安裝 MakeMKV 的函式庫。",
-  "optical.menu.drawing": "正在繪製光碟選單…",
-  "optical.menu.restNotDrawn": "選單的其餘部分未能及時繪製。",
+    "選單會在複製之後顯示：工作節點上未安裝 MakeMKV 的函式庫。",
+  "optical.menu.aheadNoRoom":
+    "選單會在複製之後顯示：工作節點沒有足夠的可用空間來存放選單的檔案。",
+  "optical.menu.aheadCopyProtected":
+    "選單會在複製之後顯示：由於光碟的複製保護，工作節點無法提前讀取選單。",
+  "optical.menu.aheadStalled":
+    "選單會在複製之後顯示：工作節點讀取選單時，光碟不再提供資料。",
   "optical.menu.language": "選單語言：{{language}}",
   "optical.menu.java":
-    "此光碟的選單是 Java 選單，無法讀取。播放順序、章節畫面和片段仍可使用。",
+    "此光碟的選單是 Java 選單，無法得知其選單項目播放什麼。播放順序、章節畫面和片段仍可使用。",
+  "optical.menu.partial":
+    "無法完整顯示此光碟的選單，因此可能缺少一些頁面、項目或圖片。",
+  "optical.menu.nothing": "此光碟的選單沒有任何可供選擇的頁面。",
+  "optical.menu.cutShort": "此光碟的選單在任何頁面完成之前就已中止繪製。",
+  "optical.menu.damaged": "無法顯示此光碟的選單：所需的檔案遺失或已損毀。",
+  "optical.menu.scrambled": "無法顯示此光碟的選單：其檔案仍處於加密狀態。",
+  "optical.menu.limit": "無法顯示此光碟的選單：它需要的記憶體或時間超出限額。",
   "optical.menu.none": "此光碟沒有選單。",
   "optical.menu.unreadable":
     "無法讀取光碟選單。播放順序、章節畫面和片段仍可使用。",
@@ -15893,6 +15947,17 @@ const zh_TW: LocaleDictionary = {
   "optical.menu.playAllAs": "以 {{title}} 播放全部，不選取任何內容",
   "optical.menu.titleNotOffered": "播放一個未提供匯入的標題",
   "optical.menu.selectsNothing": "在此光碟上不選取任何內容",
+  "optical.menu.dependsOn.resume": "繼續播放開啟選單時正在播放的標題",
+  "optical.menu.dependsOn.before": "播放的內容取決於之前選擇或播放過什麼",
+  "optical.menu.dependsOn.random": "隨機播放內容",
+  "optical.menu.dependsOn.timer": "播放的內容取決於計時器",
+  "optical.menu.dependsOn.selection":
+    "播放的內容取決於在另一頁面上選取了哪個按鈕",
+  "optical.menu.dependsOn.position": "播放的內容取決於標題播放到了哪裡",
+  "optical.menu.dependsOn.unread": "不知道會播放什麼：選單的一部分無法讀取",
+  "optical.menu.dependsOn.nowhere": "在此光碟上不通往任何內容",
+  "optical.menu.dependsOn.limit": "不知道會播放什麼：它的指令過長，無法追蹤",
+  "optical.menu.dependsOn.unknown": "播放的內容只有在光碟播放時才能確定",
   "optical.preview.showFrames": "顯示章節畫面",
   "optical.preview.show": "預覽",
   "optical.preview.hide": "隱藏預覽",
@@ -15932,6 +15997,8 @@ const zh_TW: LocaleDictionary = {
   "optical.progress.starting": "正在工作節點上開始讀取光碟",
   "optical.progress.workerReadOf":
     "正在工作節點上讀取光碟：{{read}} / {{total}}",
+  "optical.progress.checkingOf":
+    "正在工作節點上檢查已讀取的內容：{{checked}} / {{total}}",
   "optical.progress.copyOf": "正在複製到 Scryer：{{received}} / {{total}}",
   "optical.progress.copySoFar": "正在複製到 Scryer：已複製 {{received}}",
   "optical.progress.resuming":
@@ -15977,6 +16044,9 @@ const zh_TW: LocaleDictionary = {
     "要匯入這些標題，請複製整張光碟，例如 MakeMKV 僅以一個長標題提供的劇集。",
   "optical.copy.noneOffered":
     "此光碟沒有可單獨讀取的標題。請選擇整張光碟以匯入它們。",
+  "optical.withheld.title": "Scryer 無法匯入的標題",
+  "optical.withheld.help":
+    "這些標題的長度足以是一集，因此此光碟的某一集可能就在其中。",
   "optical.reader.ready": "{{reader}} 就緒",
   "optical.reader.missingExecutable": "{{reader}}：未安裝",
   "optical.reader.missingKeys": "{{reader}}：缺少金鑰檔案",
@@ -16046,6 +16116,8 @@ const zh_TW: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV 註冊：只能在工作節點上設定，它不接受來自 Scryer 的金鑰",
   "optical.registration.unknown": "MakeMKV 註冊：來源不明",
+  "optical.registration.keyUnused":
+    "MakeMKV 使用工作節點主機上已有的註冊。工作節點持有的金鑰未被使用。",
   "optical.registration.enter": "輸入金鑰",
   "optical.keyFiles.title": "你的金鑰檔案",
   "optical.keyFiles.help":
@@ -16082,6 +16154,11 @@ const zh_TW: LocaleDictionary = {
     "此標題播放的內容與另一個選取的標題相同。請只選擇其中一個。",
   "optical.refusal.titleUnsupported":
     "Scryer 無法複製此標題：光碟讀取器無法辨識其內容。請不要選取它。",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer 無法追蹤光碟如何播放此標題，因此無法得知其內容。",
+  "optical.refusal.titleStill": "此標題是靜止畫面。",
+  "optical.refusal.titleRepeatsClip":
+    "此標題會多次播放光碟的同一部分，就像選單背後的循環畫面。",
   "optical.refusal.titleDeleted": "在放置此標題之前，媒體櫃中的標題已被刪除。",
   "optical.refusal.importCancelled": "在放置此標題之前，匯入已被取消。",
   "optical.refusal.titleNotRetryable":
@@ -16175,6 +16252,7 @@ const zh_TW: LocaleDictionary = {
   "optical.read.workerSaid": "工作節點的說明",
   "optical.cause.driveCheck": "開始讀取前無法檢查光碟機。",
   "optical.cause.navigation": "無法讀取光碟的導覽檔案。",
+  "optical.cause.menuClips": "工作節點無法取得用來繪製光碟選單的檔案。",
   "optical.cause.scratchRoom": "工作節點沒有足夠的可用空間來複製光碟。",
   "optical.cause.rereadRoom":
     "工作節點沒有足夠的可用空間在保留的檔案之外再次複製光碟。",
@@ -16201,6 +16279,8 @@ const zh_TW: LocaleDictionary = {
   "optical.cause.fileKept": "工作節點無法移除其已傳送檔案的副本。",
   "optical.cause.keptInUse": "工作節點仍在使用此次讀取先前嘗試所保留的檔案。",
   "optical.cause.damaged": "部分檔案包含讀取程式無法讀取的內容。",
+  "optical.cause.unvouched":
+    "所有檔案都已複製，但讀取程式無法確認它們是否正確。",
   "optical.cause.readsDisagree": "兩次讀取光碟時，部分檔案的資料不同。",
   "optical.cause.notHeld": "正在讀取的光碟已不在光碟機中。",
   "optical.cause.titleNotSent": "部分所選標題未複製。",
@@ -16268,6 +16348,21 @@ const zh_TW: LocaleDictionary = {
     "沒有已連線的工作節點能使用此品質設定檔編碼。請連接能夠編碼的工作節點，或選擇其他設定檔。",
   "optical.refusal.titleFailed": "此標題失敗，且 Scryer 未記錄原因。請重試。",
   "optical.status.titleHeld": "有一個標題需要處理",
+  "optical.refusal.readNotDescrambled":
+    "從此光碟讀取的部分內容仍為加密狀態，無法播放。請清潔光碟後重新讀取。",
+  "optical.refusal.readIncompleteTitle":
+    "從此光碟讀取的內容在此標題結束之前就中斷了。請清潔光碟後重新讀取。",
+  "optical.import.notDescrambledHeld":
+    "此標題的一部分仍為加密狀態，無法播放：{{files}}。請清潔光碟後重新讀取，或直接使用這次讀取的結果。",
+  "optical.import.incompleteHeld":
+    "這次讀取在此標題結束之前就中斷了：{{files}}。請清潔光碟後重新讀取，或直接使用這次讀取的結果。",
+  "optical.evidence.vouched": "已檢查：此標題已完整讀取。",
+  "optical.evidence.damaged": "已檢查：此標題的一部分已損毀。",
+  "optical.evidence.notDescrambled": "已檢查：此標題的一部分仍為加密狀態。",
+  "optical.evidence.incomplete": "已檢查：此標題缺少結尾部分。",
+  "optical.evidence.inconclusive": "已檢查，但無法確定此標題是否已完整讀取。",
+  "optical.evidence.badAt":
+    "{{size}} 已損毀，第一處位於 {{file}} 的磁區 {{sector}}。",
   "optical.import.unvouchedHeld":
     "讀取器未回報問題，但無法確認已完整讀取此標題：{{files}}。依原樣使用這次讀取，或重新讀取光碟。",
   "optical.film.inspectingNoTitle":
@@ -16352,14 +16447,16 @@ const zh_TW: LocaleDictionary = {
     "TheDiscDB 收錄了此光碟，但其中沒有任何一集與此影集的集數相符。",
   "optical.suggestions.sourceTheDiscDb": "來自 TheDiscDB",
   "optical.suggestions.sourceMenuText": "來自光碟選單",
+  "optical.suggestions.sourceMenuPageLink": "來自光碟選單的頁面",
   "optical.suggestions.sourceBoth": "來自 TheDiscDB 與光碟選單",
-  "optical.suggestions.menuReading": "正在讀取光碟選單按鈕上的文字…",
   "optical.suggestions.menuAvailable":
     "光碟選單按鈕上的文字為其標題建議了集數。在您接受建議之前，不會連結任何內容。",
   "optical.suggestions.menuNoMatch":
     "光碟選單按鈕上的文字與此影集的集數標題沒有明確相符。",
+  "optical.suggestions.menuNoTitles":
+    "已讀取光碟選單，但不知道其按鈕會播放哪些標題，因此其文字沒有提出任何建議。",
   "optical.suggestions.menuUnavailable":
-    "沒有已連線的工作節點能讀取光碟選單按鈕上的文字。",
+    "繪製光碟選單的工作節點無法讀取按鈕上的文字。",
   "optical.suggestions.menuFailed": "無法讀取光碟選單按鈕上的文字。",
   "optical.suggestions.useAll": "使用建議",
   "optical.suggestions.used": "建議的集數已連結到原本沒有集數的標題。",

@@ -80,6 +80,17 @@ fn has_registered_makemkv(readers: &[Reader]) -> bool {
         })
 }
 
+/// `reader` as a worker's check-in names it.
+pub(super) fn checked_in_kind(
+    reader: OpticalReaderKind,
+) -> scryer_transcode_link::checkin::ReaderKind {
+    use scryer_transcode_link::checkin::ReaderKind;
+    match reader {
+        OpticalReaderKind::FreeMkv => ReaderKind::FreeMkv,
+        OpticalReaderKind::MakeMkv => ReaderKind::MakeMkv,
+    }
+}
+
 impl AppUseCase {
     /// What [`Self::start_optical_import`] would do with the same
     /// arguments, starting nothing: every check it makes, without the last
@@ -205,7 +216,7 @@ impl AppUseCase {
 
     /// The readers the worker `worker_id` last reported, none while it is
     /// away.
-    fn reported_optical_readers(&self, worker_id: &str) -> Vec<Reader> {
+    pub(super) fn reported_optical_readers(&self, worker_id: &str) -> Vec<Reader> {
         self.services
             .config
             .transcode_worker_connections
@@ -225,15 +236,11 @@ impl AppUseCase {
         row: &OpticalImport,
         readers: &[OpticalReaderKind],
     ) -> AppResult<()> {
-        use scryer_transcode_link::checkin::ReaderKind;
         let reported = self.reported_optical_readers(&row.worker_id);
         let mut lacking = None;
         let mut absent = false;
         for reader in readers {
-            let kind = match reader {
-                OpticalReaderKind::FreeMkv => ReaderKind::FreeMkv,
-                OpticalReaderKind::MakeMkv => ReaderKind::MakeMkv,
-            };
+            let kind = checked_in_kind(*reader);
             let missing = reported
                 .iter()
                 .find(|reported| reported.kind == kind)
@@ -397,6 +404,7 @@ mod tests {
             missing,
             registration,
             title_read: false,
+            key_unused: false,
         };
         let free = reader(ReaderKind::FreeMkv, ReaderMissing::None, None);
         assert!(!has_registered_makemkv(&[]));

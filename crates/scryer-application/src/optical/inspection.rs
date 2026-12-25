@@ -3,7 +3,9 @@
 //! once, and the outcome is recorded on that row and announced.
 
 use chrono::Utc;
-use scryer_domain::{OpticalDiscType, OpticalImport, OpticalImportState, OpticalReadPhase};
+use scryer_domain::{
+    OpticalDiscType, OpticalImport, OpticalImportState, OpticalReadPhase, OpticalReadReport,
+};
 use scryer_transcode_link::checkin::{DriveState, OPTICAL_CONTRACT};
 use tracing::warn;
 use uuid::Uuid;
@@ -11,12 +13,37 @@ use uuid::Uuid;
 use super::inventory::{OpticalDrive, OpticalWorker};
 use super::records::lock;
 use super::{NAVIGATION_DEADLINE, folder, navigation_job_id, probe_navigation_blocking, refusal};
+use crate::transcoding::jobs::bounded_detail;
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 
 struct DiscFacts {
     fingerprint: String,
     disc_type: OpticalDiscType,
     total_bytes: u64,
+}
+
+/// Why an inspection failed, with what the worker said of its pass.
+struct FailedInspection {
+    reason: refusal::OpticalReason,
+    report: Option<Box<OpticalReadReport>>,
+}
+
+impl From<refusal::OpticalReason> for FailedInspection {
+    fn from(reason: refusal::OpticalReason) -> Self {
+        Self {
+            reason,
+            report: None,
+        }
+    }
+}
+
+impl From<refusal::FailedNavigation> for FailedInspection {
+    fn from(failed: refusal::FailedNavigation) -> Self {
+        Self {
+            reason: failed.error.reason(),
+            report: failed.report,
+        }
+    }
 }
 
 impl AppUseCase {
@@ -30,6 +57,8 @@ impl AppUseCase {
         let Some(mut drive) = listed(self.optical_drives(actor).await?) else {
             return Err(self.unlisted_drive_refusal(drive_id).await?);
         };
+        self.ensure_optical_worker_takes_work(&drive.worker_id)
+            .await?;
         // A menu fetched ahead of a read gives way to a new inspection.
         if self
             .take_drive_from_menu_fetch(&drive.worker_id, &drive.drive.id, drive.drive.generation)
@@ -104,9 +133,9 @@ impl AppUseCase {
         {
             Ok(result) => result,
             Err(_) if self.optical_worker_connected(&drive.worker_id) => {
-                Err(refusal::OpticalReason::NavigationTimedOut)
+                Err(refusal::OpticalReason::NavigationTimedOut.into())
             }
-            Err(_) => Err(refusal::OpticalReason::WorkerDisconnected),
+            Err(_) => Err(refusal::OpticalReason::WorkerDisconnected.into()),
         };
         let failed = finish(&mut row, result).is_err();
         if failed {
@@ -146,7 +175,7 @@ impl AppUseCase {
         &self,
         id: &str,
         drive: &OpticalDrive,
-    ) -> Result<DiscFacts, refusal::OpticalReason> {
+    ) -> Result<DiscFacts, FailedInspection> {
         let scratch = self
             .transcode_scratch()
             .ok_or(refusal::OpticalReason::ReadIncomplete)?
@@ -160,11 +189,10 @@ impl AppUseCase {
                 &drive.drive.id,
                 drive.drive.generation,
             )
-            .await
-            .map_err(refusal::DriveRequestError::reason)?;
+            .await?;
         same_disc(drive, connections.optical_workers())?;
         let id = id.to_owned();
-        tokio::task::spawn_blocking(move || {
+        tokio::task::spawn_blocking(move || -> Result<DiscFacts, refusal::OpticalReason> {
             let probe = probe_navigation_blocking(&frame, Default::default()).map_err(|end| {
                 refusal::pass_reason(end).unwrap_or(refusal::OpticalReason::DiscUnreadable)
             })?;
@@ -193,6 +221,7 @@ impl AppUseCase {
         })
         .await
         .map_err(|_| refusal::OpticalReason::ReadIncomplete)?
+        .map_err(FailedInspection::from)
     }
 }
 
@@ -224,7 +253,7 @@ fn same_disc(
 
 fn finish(
     row: &mut OpticalImport,
-    result: Result<DiscFacts, refusal::OpticalReason>,
+    result: Result<DiscFacts, FailedInspection>,
 ) -> Result<(), refusal::OpticalReason> {
     row.updated_at = Utc::now();
     match result {
@@ -235,10 +264,14 @@ fn finish(
             row.read_phase = OpticalReadPhase::None;
             Ok(())
         }
-        Err(reason) => {
+        Err(FailedInspection { reason, report }) => {
             row.state = OpticalImportState::Failed;
             row.read_phase = OpticalReadPhase::NavigationFailed;
             row.attention_code = Some(reason.code().to_owned());
+            if let Some(report) = report {
+                row.read_detail = report.detail.as_deref().and_then(bounded_detail);
+                row.read_cause = report.cause;
+            }
             Err(reason)
         }
     }
@@ -287,6 +320,7 @@ mod tests {
                         hold_reads: false,
                         title_builds: None,
                         menu_clips: false,
+                        menu_pages: false,
                         contract: OPTICAL_CONTRACT,
                         readers: vec![],
                         drives: vec![Drive {
@@ -336,7 +370,7 @@ mod tests {
         assert_eq!(row.disc_fingerprint, Some("ab".repeat(32)));
         assert_eq!(row.import_id, None);
         assert_eq!(
-            finish(&mut failed, Err(refusal::OpticalReason::DiscChanged)),
+            finish(&mut failed, Err(refusal::OpticalReason::DiscChanged.into())),
             Err(refusal::OpticalReason::DiscChanged)
         );
         assert_eq!(failed.state, OpticalImportState::Failed);

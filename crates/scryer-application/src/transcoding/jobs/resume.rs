@@ -17,7 +17,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::reason_codes::StoredReason;
 
-use super::plan::{PassOpus, PassResume, PlannedSourceFormat, PlannedTrack, TranscodePass};
+use super::plan::{
+    FieldTreatment, PassOpus, PassResume, PlannedSourceFormat, PlannedTrack, TranscodePass,
+};
 
 /// How far before the earliest place a run needs it seeks the source: the
 /// demuxer lands on a key frame at or before the seek, and the copied
@@ -302,13 +304,31 @@ pub fn resume_point(
         _ => 0,
     };
     let held_video = video.filter(|_| encodes);
+    let trim_us = held_video
+        .and_then(|held| u64::try_from(held.last_ts).ok())
+        .map(|last| last * 1_000 + TRIM_AFTER_LAST_US);
+    // Film's rate moves a frame, so its source is read from before the trim
+    // by as much, counted from the picture's first frame. The margin covers
+    // that unless the picture starts well after the source does.
+    let film_rate = pass
+        .video
+        .as_ref()
+        .and_then(|video| video.fields)
+        .and_then(|fields| fields.known());
+    let seek_ms = match (film_rate, trim_us) {
+        (Some(FieldTreatment::FilmRate { first_frame_us }), Some(trim)) => {
+            let latest = trim
+                .saturating_sub(first_frame_us)
+                .saturating_sub(scryer_transcode_command::FILM_RATE_REACH_US);
+            seek_ms.min(i64::try_from(latest / 1_000).unwrap_or(i64::MAX))
+        }
+        _ => seek_ms,
+    };
     ResumePoint {
         resume: Some(PassResume {
             seek_cs: u32::try_from(seek_ms / 10).unwrap_or(u32::MAX),
             first_segment: held_video.map_or(0, |held| held.segments),
-            trim_us: held_video
-                .and_then(|held| u64::try_from(held.last_ts).ok())
-                .map(|last| last * 1_000 + TRIM_AFTER_LAST_US),
+            trim_us,
         }),
         starts,
         opus,

@@ -257,10 +257,12 @@ pub struct ManagedInstallStatus {
     /// When the newest release was last looked up successfully.
     pub last_checked_at: Option<DateTime<Utc>>,
     pub last_failure: Option<InstallFailure>,
-    /// Why the installed release is not started:
+    /// Why the installed release is held back:
     /// [`refusal::worker::ManagedWorkerReason::Outdated`] for a worker older than the release
-    /// this build is made against. `None` for ffmpeg.
-    pub held_reason: Option<refusal::worker::ManagedWorkerReason>,
+    /// this build is made against, which is not started, and
+    /// [`refusal::LocalFfmpegReason::Outdated`] for an ffmpeg below the level
+    /// disc and menu work needs, which only encodes.
+    pub held_reason: Option<refusal::InstallReason>,
     /// Whether "Transcode on this machine" is on. Installing never turns
     /// this on.
     pub enabled: bool,
@@ -429,11 +431,30 @@ fn refused(reason: refusal::InstallReason, message: impl Into<String>) -> AppErr
     AppError::validation_refused(reason.code(), message)
 }
 
-/// Whether `installed` is a worker older than the release this build of
-/// Scryer is made against: one Scryer does not start. Compared from the
-/// installed record alone; nothing is run.
-fn worker_outdated(installed: &ReleaseVersion) -> bool {
-    installed.product() == Product::Worker && *installed < Product::Worker.default_version()
+/// Why `installed` is older than this build of Scryer needs, `None` when it
+/// is not: a worker older than the release Scryer is made against, or an
+/// ffmpeg older than the default that is below the level disc and menu work
+/// needs. The default release replaces either. Compared from the installed
+/// record alone; nothing is run.
+fn outdated(installed: &ReleaseVersion) -> Option<refusal::InstallReason> {
+    let product = installed.product();
+    if *installed >= product.default_version() {
+        return None;
+    }
+    match product {
+        Product::Worker => Some(refusal::worker::ManagedWorkerReason::Outdated.into()),
+        Product::Ffmpeg => (!installed.does_disc_and_menu_work())
+            .then(|| refusal::LocalFfmpegReason::Outdated.into()),
+    }
+}
+
+/// Whether an outdated release is kept from running at all: a worker is,
+/// while an ffmpeg goes on encoding until it is updated.
+fn is_stopped(installed: &ReleaseVersion) -> bool {
+    match installed.product() {
+        Product::Worker => outdated(installed).is_some(),
+        Product::Ffmpeg => false,
+    }
 }
 
 /// The release an update moves to from `installed`: the newest of the newest
@@ -533,7 +554,7 @@ impl AppUseCase {
     async fn load_managed(&self, product: Product) -> AppResult<()> {
         let installed = self.installed_managed(product).await?;
         let path = installed
-            .filter(|(version, _)| !worker_outdated(version))
+            .filter(|(version, _)| !is_stopped(version))
             .map(|(version, _)| binary_path(&self.managed_dir(product), &version));
         self.managed_binary(product).set_active(path);
         Ok(())
@@ -581,8 +602,7 @@ impl AppUseCase {
         });
         let held_reason = installed
             .as_ref()
-            .is_some_and(|(version, _)| worker_outdated(version))
-            .then_some(refusal::worker::ManagedWorkerReason::Outdated);
+            .and_then(|(version, _)| outdated(version));
         Ok(ManagedInstallStatus {
             target: product.this_target(),
             held_reason,
@@ -636,8 +656,8 @@ impl AppUseCase {
         })
     }
 
-    /// Install the default release when no managed ffmpeg is installed, or
-    /// put the installed release back when its binary is gone. The install
+    /// Install the default release when no managed ffmpeg is installed or the
+    /// installed one is below the level disc and menu work needs, or put the installed release back when its binary is gone. The install
     /// runs in the background; its progress and any failure are in the
     /// status.
     pub async fn install_transcode_managed_ffmpeg(
@@ -669,8 +689,8 @@ impl AppUseCase {
         let flight = self.take_install_flight(product)?;
         let version = match self.installed_managed(product).await? {
             None => product.default_version(),
-            // A worker older than this build's release is replaced by it.
-            Some((installed, _)) if worker_outdated(&installed) => product.default_version(),
+            // A release older than this build needs is replaced by the default.
+            Some((installed, _)) if outdated(&installed).is_some() => product.default_version(),
             Some((installed, _)) if self.managed_binary_missing(&installed).await => {
                 installed.max(product.default_version())
             }
@@ -979,7 +999,7 @@ impl AppUseCase {
     pub async fn managed_worker_auto_update_pass(&self) {
         let held = matches!(
             self.installed_managed(Product::Worker).await,
-            Ok(Some((installed, _))) if worker_outdated(&installed)
+            Ok(Some((installed, _))) if outdated(&installed).is_some()
         );
         if held {
             self.ensure_managed_worker().await;

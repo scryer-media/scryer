@@ -4,7 +4,9 @@ import type {
   OpticalImportTitle,
   OpticalImportTitleState,
   OpticalTitleStage,
+  OpticalTitleVerdict,
 } from "../graphql/optical.ts";
+import { formatByteCount } from "./byte-size.ts";
 import {
   OPTICAL_REFUSAL_KEYS,
   type OpticalRefusalReason,
@@ -65,24 +67,30 @@ export function opticalTitleRetryable(state: OpticalImportTitleState): boolean {
 }
 
 /** Why a held title's read can still be accepted. */
-export type OpticalReadDoubt = "DAMAGED" | "DISAGREEING" | "UNVOUCHED";
+export type OpticalReadDoubt =
+  "DAMAGED" | "DISAGREEING" | "UNVOUCHED" | "NOT_DESCRAMBLED" | "INCOMPLETE";
 
 /** What to say of a title held for files of its read, which it names. */
 export const OPTICAL_READ_DOUBT_KEYS: Record<OpticalReadDoubt, string> = {
   DAMAGED: "optical.import.unreadableHeld",
   DISAGREEING: "optical.import.readsDisagreeHeld",
   UNVOUCHED: "optical.import.unvouchedHeld",
+  NOT_DESCRAMBLED: "optical.import.notDescrambledHeld",
+  INCOMPLETE: "optical.import.incompleteHeld",
 };
 
 /**
  * The reasons a title is held with for files of its read: damage the reader
- * reported, files two attempts got different bytes of, or files it reported
- * nothing wrong with and cannot vouch for.
+ * reported or the worker found, files two attempts got different bytes of,
+ * files nothing is known wrong with and nobody vouches for, files still
+ * scrambled, or files that end too early.
  */
 const READ_DOUBTS: Partial<Record<OpticalRefusalReason, OpticalReadDoubt>> = {
   OPTICAL_DISC_UNREADABLE: "DAMAGED",
   OPTICAL_READS_DISAGREE: "DISAGREEING",
   OPTICAL_READ_UNVOUCHED: "UNVOUCHED",
+  OPTICAL_READ_NOT_DESCRAMBLED: "NOT_DESCRAMBLED",
+  OPTICAL_READ_INCOMPLETE_TITLE: "INCOMPLETE",
 };
 
 /** What a held title's read is doubted for; null when it is not. */
@@ -114,6 +122,35 @@ export function opticalTitleUnreadableFiles(
     (file): file is string => typeof file === "string",
   );
   return named.length > 0 ? named : null;
+}
+
+/** What the look at a title's bytes found, in a line of its own. */
+export const OPTICAL_VERDICT_KEYS: Record<OpticalTitleVerdict, string> = {
+  VOUCHED: "optical.evidence.vouched",
+  DAMAGED: "optical.evidence.damaged",
+  NOT_DESCRAMBLED: "optical.evidence.notDescrambled",
+  INCOMPLETE: "optical.evidence.incomplete",
+  INCONCLUSIVE: "optical.evidence.inconclusive",
+};
+
+/** Bytes in a sector of a DVD. */
+const SECTOR_BYTES = 2048;
+
+/**
+ * How much of a title is bad and where the first of it is; null when nothing
+ * was found bad, or not where.
+ */
+export function opticalTitleBadAt(
+  title: Pick<OpticalImportTitle, "evidence">,
+): { size: string; file: string; sector: string } | null {
+  const { badSectors = 0, firstFault = null } = title.evidence ?? {};
+  const bad = Number(badSectors);
+  if (!Number.isFinite(bad) || bad <= 0 || !firstFault?.firstFile) return null;
+  return {
+    size: formatByteCount(bad * SECTOR_BYTES),
+    file: firstFault.firstFile,
+    sector: String(firstFault.firstSector),
+  };
 }
 
 /**

@@ -20,7 +20,6 @@ runtime-media-analysis = [
     "dep:encoding_rs",
     "dep:mediaprobe",
     "mediaprobe/probe",
-    "dep:scryer-transcode-menu",
     "dep:whatlang",
 ]
 runtime-plugin-trust = [
@@ -49,7 +48,6 @@ bytes = "1"
 # capability probe.
 scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5ec69782de2760d62d0b6a6e4f5265f7bee18511" }
 scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5ec69782de2760d62d0b6a6e4f5265f7bee18511" }
-scryer-transcode-menu = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5ec69782de2760d62d0b6a6e4f5265f7bee18511", optional = true }
 scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "5ec69782de2760d62d0b6a6e4f5265f7bee18511" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }

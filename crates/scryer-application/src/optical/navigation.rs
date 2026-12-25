@@ -72,13 +72,14 @@ impl DiscFolder for NavigationFolder<'_> {
         let entries = &self.0.entries;
         let first = entries.partition_point(|entry| entry.path.as_str() < prefix.as_str());
         let mut children = BTreeMap::new();
-        for entry in &entries[first..] {
+        for (index, entry) in entries.iter().enumerate().skip(first) {
             let Some(rest) = entry.path.strip_prefix(&prefix) else {
                 break;
             };
             let (name, len) = match rest.split_once('/') {
                 Some((name, _)) => (name, None),
-                None => (rest, Some(entry.length)),
+                // A file its twin was read for is as long as the twin.
+                None => (rest, self.0.length(index)),
             };
             if children.insert(name, len).is_some_and(|old| old != len) {
                 return Err(io::ErrorKind::InvalidData.into());

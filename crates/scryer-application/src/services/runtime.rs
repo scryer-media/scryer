@@ -2730,7 +2730,7 @@ pub struct AppRuntimeImportState {
     /// read once and read again after each change; held while one is stored.
     pub(crate) optical_makemkv_key:
         Arc<tokio::sync::Mutex<crate::optical::makemkv_key::KeptMakeMkvKey>>,
-    /// Optical previews waiting or running, and the menu drawing lock.
+    /// Optical previews waiting or running, and the kept menus' indexes.
     pub(crate) optical_previews: Arc<crate::optical::previews::OpticalPreviews>,
 }
 

@@ -58,6 +58,14 @@ impl Listing {
     pub fn stream_bytes(&self) -> u64 {
         self.streams().map(|file| file.length).sum()
     }
+
+    /// The sum of the other files' lengths, which no read uploads.
+    pub fn other_bytes(&self) -> u64 {
+        self.files
+            .iter()
+            .filter(|file| !is_stream(file))
+            .fold(0, |sum, file| sum.saturating_add(file.length))
+    }
 }
 
 fn is_stream(file: &ListedFile) -> bool {
@@ -229,7 +237,8 @@ pub fn store_navigation_blocking(
             .enumerate()
             .map(|(index, entry)| ListedFile {
                 path: entry.path.clone(),
-                length: entry.length,
+                // A file its twin was read for is kept with the twin's bytes.
+                length: navigation.length(index).unwrap_or(entry.length),
                 navigation: navigation.contents(index).is_some(),
             })
             .collect(),

@@ -16116,6 +16116,12 @@ const nl: LocaleDictionary = {
     "Hij is gestopt: zijn werkmap kon niet worden gebruikt.",
   "transcoding.localWorker.exit.scratchLocked":
     "Hij is gestopt: een ander workerproces gebruikt zijn werkmap.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Hij is gestopt: hij is niet geregistreerd bij Scryer.",
+  "transcoding.localWorker.exit.refused":
+    "Hij is gestopt: Scryer heeft hem geweigerd.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Hij is gestopt: de Scryer die antwoordde is niet die waarbij hij is geregistreerd.",
   "transcoding.localWorker.exit.failed":
     "Hij is gestopt na een fout. Het logboek van Scryer bevat de details.",
   "transcoding.localWorker.exit.killed":
@@ -16138,6 +16144,8 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Controleren op updates",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} installeren",
   "transcoding.managedFfmpeg.update": "Upgraden naar {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryers ffmpeg {{installed}} is te oud om schijven te lezen, hun menu's te tonen of voorbeelden te maken. Andere transcodes voert hij nog wel uit. Upgrade naar {{required}} voor schijven.",
   "transcoding.managedFfmpeg.installStarted":
     "Scryers ffmpeg wordt op de achtergrond geïnstalleerd.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16475,6 +16483,27 @@ const nl: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Gemengd of onduidelijk, gedeïnterlinieerd op veldsnelheid",
   "transcoding.record.fields.UNKNOWN": "Onbekend voor deze versie",
+  "transcoding.record.filmRate.APPLIED":
+    "Film met pulldown-vlaggen, ingesteld op filmsnelheid",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film met pulldown-vlaggen, resultaat onbekend voor deze versie",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film met pulldown-vlaggen, timing van de bron behouden: het eerste frame heeft geen tijdstempel",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film met pulldown-vlaggen, timing van de bron behouden: een frame heeft geen tijdstempel",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film met pulldown-vlaggen, timing van de bron behouden: een frame wordt niet 2 of 3 velden lang getoond",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film met pulldown-vlaggen, timing van de bron behouden: een frame past niet bij de filmsnelheid",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film met pulldown-vlaggen, timing van de bron behouden: de tijdstempels van de frames konden niet worden gelezen",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film met pulldown-vlaggen, timing van de bron behouden: het lezen van alle frames duurde te lang",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film met pulldown-vlaggen, timing van de bron behouden: vergelijkingen behouden de timing van de bron",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film met pulldown-vlaggen, timing van de bron behouden: de reden is onbekend voor deze versie",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (frame {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Zelfde als bron",
   "transcoding.record.sourceBitDepth": "Bitdiepte van de bron",
   "transcoding.record.bits": "{{count}} bits",
@@ -16758,6 +16787,8 @@ const nl: LocaleDictionary = {
     "De worker kon niet beveiligen hoe ffmpeg bronbestanden leest en neemt daarom geen taken aan.",
   "transcoding.health.probing":
     "De worker start op en test zijn werkmap en ffmpeg nog. Hij krijgt taken zodra de tests klaar zijn.",
+  "transcoding.health.paused":
+    "De worker is gepauzeerd op zijn eigen machine. Hij krijgt geen nieuwe taken totdat hij daar wordt hervat.",
   "transcoding.health.ffmpegTooOld":
     "De ffmpeg {{release}} van de worker is ouder dan {{minimum}}, de oudste versie die Scryer gebruikt, dus krijgt hij geen taken.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16823,6 +16854,11 @@ const nl: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Gevonden in het systeempad",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-build",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Herkomst onbekend",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Build van Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Build van Scryer, te oud voor schijven en menu's",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Externe build, geen schijven of menu's",
   "transcoding.workers.encoders": "Encoders",
   "transcoding.workers.hardwareEncoders": "Hardware-encoders",
   "transcoding.workers.standing.behind": "Update beschikbaar: {{version}}",
@@ -16987,7 +17023,7 @@ const nl: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Schakel de proxy in voordat je deze host inschakelt.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Voer een programmanaam in, zoals ffmpeg, of een volledig pad van hoogstens {{max}} tekens.",
+    "Voer een volledig pad van hoogstens {{max}} tekens in, of laat het leeg voor de ffmpeg die bij de worker hoort.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Voer een map op de host in voor de uitvoer van de codering.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17020,6 +17056,11 @@ const nl: LocaleDictionary = {
     "De worker kon de werkmap niet gebruiken.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Een andere worker gebruikt de werkmap.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "De worker is niet geregistreerd bij Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer heeft de worker geweigerd.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "De Scryer die antwoordde is niet die waarbij de worker is geregistreerd.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Iets op de host gaf tekst weer voordat de worker startte, meestal een opstartbestand van de shell. Zorg dat het niets weergeeft als er geen terminal is.",
   "transcoding.refusal.sshWorkerFailed": "De worker is met een fout gestopt.",
@@ -17108,10 +17149,10 @@ const nl: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Alleen SSH-tunnelproxy's worden getoond.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-pad",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Een programmanaam in het PATH van de host, of een volledig pad. Laat leeg voor ffmpeg.",
+    "Laat leeg voor de ffmpeg die bij de worker hoort. Elke andere ffmpeg heeft een volledig pad nodig, wordt niet ondersteund en verwerkt geen schijven of menu's.",
   "transcoding.sshHosts.workerPath": "Workerpad",
   "transcoding.sshHosts.workerPathHelp":
-    "Het volledige pad naar het programma scryer-transcode-worker op de host, bijvoorbeeld /usr/local/bin/scryer-transcode-worker.",
+    "Het volledige pad naar het programma scryer-transcode-worker op de host, bijvoorbeeld /opt/scryer-transcode/scryer-transcode-worker. Houd de rest van het releasearchief ernaast, ook de map ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Werkmap",
   "transcoding.sshHosts.scratchDirHelp":
     "Een map op de host waarin coderingen hun uitvoer schrijven.",
@@ -17589,6 +17630,8 @@ const nl: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Er zit een andere schijf in het station. Plaats de schijf terug die deze import aan het lezen was.",
   "optical.refusal.discUnreadable": "De schijf kan niet worden gelezen.",
+  "optical.refusal.discCopyProtected":
+    "De drive weigerde de informatiebestanden van deze schijf te lezen vanwege de kopieerbeveiliging.",
   "optical.refusal.discFormatUnsupported":
     "Dit schijfformaat wordt niet ondersteund.",
   "optical.refusal.navigationTooLarge":
@@ -17626,7 +17669,7 @@ const nl: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Er zijn te veel titels geselecteerd.",
   "optical.refusal.copyExpired": "De kopie van deze schijf is verlopen.",
   "optical.refusal.previewUnavailable":
-    "Er is nu geen worker die voorbeelden kan maken. Probeer het zo meteen opnieuw.",
+    "Geen verbonden worker kan voorbeelden maken. Verbind er een die Scryers ffmpeg gebruikt.",
   "optical.refusal.previewLimit":
     "Er lopen te veel voorbeelden. Probeer het zo meteen opnieuw.",
   "optical.refusal.settingInvalid": "Een pad is te lang of bevat stuurtekens.",
@@ -17644,6 +17687,10 @@ const nl: LocaleDictionary = {
     "De lade van het station kon niet worden geopend.",
   "optical.refusal.workerDisabled":
     "Het lezen van schijven staat uit voor deze worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Deze worker kan geen schijven lezen, menu's tonen of voorbeelden maken, omdat hij geen recent genoeg build van Scryers ffmpeg gebruikt. Werk de worker en zijn ffmpeg bij en stel er geen andere ffmpeg voor in.",
+  "optical.refusal.workerPaused":
+    "De worker van dit station is gepauzeerd op zijn eigen machine. Hervat hem daar en probeer het opnieuw.",
   "optical.refusal.keyFileNameInvalid":
     "Geef het sleutelbestand een gewone bestandsnaam.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17667,7 +17714,6 @@ const nl: LocaleDictionary = {
     "Deze clip kan niet meer worden geopend. Open hem opnieuw.",
   "optical.refusal.previewTicketExpired":
     "De toegang tot deze clip is verlopen. Open hem opnieuw.",
-  "optical.refusal.menuTimedOut": "Het menu kon niet op tijd worden getekend.",
   "optical.drive.import": "Importeren",
   "optical.drive.viewImport": "Import bekijken",
   "optical.drive.viewTitleImport": "Import van deze titel bekijken",
@@ -17686,18 +17732,36 @@ const nl: LocaleDictionary = {
     "Kies de bibliotheektitel waarin deze schijf wordt geïmporteerd.",
   "optical.discImport.titlePlaceholder": "Zoeken in je bibliotheek",
   "optical.menu.pending":
-    "Het menu van de schijf wordt getoond zodra de bestanden ervan van de schijf zijn gekopieerd.",
-  "optical.menu.fetchingAhead": "Het menu wordt van de schijf opgehaald…",
+    "Het menu van de schijf wordt getoond zodra de schijf is gekopieerd.",
+  "optical.menu.fetchingAhead":
+    "Het menu van de schijf wordt opgehaald en getekend… Dit kan vele minuten duren; intussen kunnen titels worden gekozen.",
+  "optical.menu.fetchingProtected":
+    "Het beveiligde menu wordt van de schijf gelezen: {{read}} van {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Het menu wordt tijdens het kopiëren getoond. Het kan al vóór het kopiëren komen als MakeMKV op de worker is geregistreerd.",
+    "Het menu wordt na het kopiëren getoond. Het kan al vóór het kopiëren komen als MakeMKV op de worker is geregistreerd.",
   "optical.menu.aheadLibraryMissing":
-    "Het menu wordt tijdens het kopiëren getoond: de bibliotheek van MakeMKV is niet op de worker geïnstalleerd.",
-  "optical.menu.drawing": "Het schijfmenu wordt getekend…",
-  "optical.menu.restNotDrawn":
-    "De rest van het menu kon niet op tijd worden getekend.",
+    "Het menu wordt na het kopiëren getoond: de bibliotheek van MakeMKV is niet op de worker geïnstalleerd.",
+  "optical.menu.aheadNoRoom":
+    "Het menu wordt na het kopiëren getoond: de worker heeft niet genoeg vrije ruimte voor de bestanden van het menu.",
+  "optical.menu.aheadCopyProtected":
+    "Het menu wordt na het kopiëren getoond: door de kopieerbeveiliging van de schijf kon de worker het niet eerder lezen.",
+  "optical.menu.aheadStalled":
+    "Het menu wordt na het kopiëren getoond: de schijf leverde geen gegevens meer terwijl de worker het menu las.",
   "optical.menu.language": "Menutaal: {{language}}",
   "optical.menu.java":
-    "Het menu van deze schijf is een Java-menu en kan niet worden gelezen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
+    "Het menu van deze schijf is een Java-menu en het is niet bekend wat de items afspelen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
+  "optical.menu.partial":
+    "Het menu van deze schijf kon niet volledig worden getoond, dus er kunnen pagina's, items of afbeeldingen ontbreken.",
+  "optical.menu.nothing":
+    "Het menu van deze schijf heeft geen pagina waarop iets te kiezen valt.",
+  "optical.menu.cutShort":
+    "Het tekenen van het menu van deze schijf is afgebroken voordat er een pagina klaar was.",
+  "optical.menu.damaged":
+    "Het menu van deze schijf kon niet worden getoond: een benodigd bestand ontbreekt of is beschadigd.",
+  "optical.menu.scrambled":
+    "Het menu van deze schijf kon niet worden getoond: de bestanden zijn nog versleuteld.",
+  "optical.menu.limit":
+    "Het menu van deze schijf kon niet worden getoond: het heeft meer geheugen of tijd nodig dan het krijgt.",
   "optical.menu.none": "Deze schijf heeft geen menu.",
   "optical.menu.unreadable":
     "Het menu van de schijf kon niet worden gelezen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
@@ -17716,6 +17780,23 @@ const nl: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Speelt een titel af die niet voor import wordt aangeboden",
   "optical.menu.selectsNothing": "Selecteert niets op deze schijf",
+  "optical.menu.dependsOn.resume":
+    "Gaat verder met de titel die werd afgespeeld toen het menu werd geopend",
+  "optical.menu.dependsOn.before":
+    "Wat hij afspeelt, hangt af van wat eerder is gekozen of afgespeeld",
+  "optical.menu.dependsOn.random": "Speelt iets willekeurigs af",
+  "optical.menu.dependsOn.timer": "Wat hij afspeelt, hangt af van een timer",
+  "optical.menu.dependsOn.selection":
+    "Wat hij afspeelt, hangt af van welke knop op een andere pagina was geselecteerd",
+  "optical.menu.dependsOn.position":
+    "Wat hij afspeelt, hangt af van hoe ver een titel is afgespeeld",
+  "optical.menu.dependsOn.unread":
+    "Wat hij afspeelt, is niet bekend: een deel van het menu kon niet worden gelezen",
+  "optical.menu.dependsOn.nowhere": "Leidt nergens heen op deze schijf",
+  "optical.menu.dependsOn.limit":
+    "Wat hij afspeelt, is niet bekend: zijn opdrachten zijn te lang om te volgen",
+  "optical.menu.dependsOn.unknown":
+    "Wat hij afspeelt, staat pas vast terwijl de schijf wordt afgespeeld",
   "optical.preview.showFrames": "Hoofdstukbeelden tonen",
   "optical.preview.show": "Voorbeeld",
   "optical.preview.hide": "Voorbeeld verbergen",
@@ -17758,6 +17839,8 @@ const nl: LocaleDictionary = {
   "optical.progress.starting": "Lezen van de schijf op de worker wordt gestart",
   "optical.progress.workerReadOf":
     "Schijf wordt gelezen op de worker: {{read}} van {{total}}",
+  "optical.progress.checkingOf":
+    "Gelezen gegevens worden gecontroleerd op de worker: {{checked}} van {{total}}",
   "optical.progress.copyOf": "Kopiëren naar Scryer: {{received}} van {{total}}",
   "optical.progress.copySoFar": "Kopiëren naar Scryer: tot nu toe {{received}}",
   "optical.progress.resuming":
@@ -17806,6 +17889,9 @@ const nl: LocaleDictionary = {
     "Kopieer de hele schijf om deze te importeren, bijvoorbeeld afleveringen die MakeMKV alleen als één lange titel aanbiedt.",
   "optical.copy.noneOffered":
     "Geen van de titels op deze schijf kan afzonderlijk worden gelezen. Kies de hele schijf om ze te importeren.",
+  "optical.withheld.title": "Titels die Scryer niet kan importeren",
+  "optical.withheld.help":
+    "Deze titels zijn lang genoeg om een aflevering te zijn, dus er kan een aflevering van deze schijf bij zitten.",
   "optical.reader.ready": "{{reader}} gereed",
   "optical.reader.missingExecutable": "{{reader}}: niet geïnstalleerd",
   "optical.reader.missingKeys": "{{reader}}: sleutelbestand ontbreekt",
@@ -17883,6 +17969,8 @@ const nl: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV-registratie: alleen op de worker zelf, die geen sleutel van Scryer aanneemt",
   "optical.registration.unknown": "MakeMKV-registratie: bron onbekend",
+  "optical.registration.keyUnused":
+    "MakeMKV gebruikt de registratie die al op de host van de worker staat. De sleutel die de worker heeft, wordt niet gebruikt.",
   "optical.registration.enter": "Sleutel invoeren",
   "optical.keyFiles.title": "Je sleutelbestanden",
   "optical.keyFiles.help":
@@ -17921,6 +18009,11 @@ const nl: LocaleDictionary = {
     "Deze titel speelt hetzelfde af als een andere gekozen titel. Kies er één van.",
   "optical.refusal.titleUnsupported":
     "Scryer kan deze titel niet kopiëren: de schijflezer kon de inhoud niet beschrijven. Laat hem weg.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer kon niet volgen hoe de schijf deze titel afspeelt, dus de inhoud is niet bekend.",
+  "optical.refusal.titleStill": "Deze titel is een stilstaand beeld.",
+  "optical.refusal.titleRepeatsClip":
+    "Deze titel speelt hetzelfde deel van de schijf meer dan eens af, zoals een lus achter een menu.",
   "optical.refusal.titleDeleted":
     "De bibliotheektitel is verwijderd voordat deze titel werd geplaatst.",
   "optical.refusal.importCancelled":
@@ -18024,6 +18117,8 @@ const nl: LocaleDictionary = {
     "Het station kon niet worden gecontroleerd voordat het lezen begon.",
   "optical.cause.navigation":
     "De navigatiebestanden van de schijf konden niet worden gelezen.",
+  "optical.cause.menuClips":
+    "De worker kon de bestanden waaruit het menu van de schijf wordt getekend niet ophalen.",
   "optical.cause.scratchRoom":
     "De worker had niet genoeg vrije ruimte om de schijf te kopiëren.",
   "optical.cause.rereadRoom":
@@ -18068,6 +18163,8 @@ const nl: LocaleDictionary = {
     "De worker gebruikte nog de bestanden die hij van een eerdere poging van deze leesbeurt had bewaard.",
   "optical.cause.damaged":
     "Sommige bestanden bevatten delen die de lezer niet kon lezen.",
+  "optical.cause.unvouched":
+    "Alle bestanden zijn gekopieerd, maar de lezer kan niet bevestigen dat ze kloppen.",
   "optical.cause.readsDisagree":
     "Twee leesbeurten van de schijf gaven verschillende gegevens voor sommige bestanden.",
   "optical.cause.notHeld":
@@ -18148,6 +18245,25 @@ const nl: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Deze titel is mislukt en Scryer heeft geen oorzaak vastgelegd. Probeer het opnieuw.",
   "optical.status.titleHeld": "Een titel vraagt aandacht",
+  "optical.refusal.readNotDescrambled":
+    "Een deel van wat van deze schijf is gelezen, is nog versleuteld en speelt niet af. Maak de schijf schoon en lees hem opnieuw.",
+  "optical.refusal.readIncompleteTitle":
+    "Wat van deze schijf is gelezen, eindigt vóór deze titel. Maak de schijf schoon en lees hem opnieuw.",
+  "optical.import.notDescrambledHeld":
+    "Een deel van deze titel is nog versleuteld en speelt niet af: {{files}}. Maak de schijf schoon en lees hem opnieuw, of gebruik deze leesbeurt zoals die is.",
+  "optical.import.incompleteHeld":
+    "Deze leesbeurt eindigt vóór deze titel: {{files}}. Maak de schijf schoon en lees hem opnieuw, of gebruik deze leesbeurt zoals die is.",
+  "optical.evidence.vouched": "Gecontroleerd: deze titel is volledig gelezen.",
+  "optical.evidence.damaged":
+    "Gecontroleerd: een deel van deze titel is beschadigd.",
+  "optical.evidence.notDescrambled":
+    "Gecontroleerd: een deel van deze titel is nog versleuteld.",
+  "optical.evidence.incomplete":
+    "Gecontroleerd: het einde van deze titel ontbreekt.",
+  "optical.evidence.inconclusive":
+    "Gecontroleerd, maar het is niet zeker dat deze titel volledig is gelezen.",
+  "optical.evidence.badAt":
+    "{{size}} is slecht, het eerst in {{file}} bij sector {{sector}}.",
   "optical.import.unvouchedHeld":
     "De lezer heeft geen probleem gemeld, maar kan niet bevestigen dat deze titel volledig is gelezen: {{files}}. Gebruik deze leesbeurt zoals hij is, of lees de schijf opnieuw.",
   "optical.film.inspectingNoTitle":
@@ -18246,15 +18362,16 @@ const nl: LocaleDictionary = {
     "TheDiscDB kent deze schijf, maar geen van de afleveringen komt overeen met die van deze serie.",
   "optical.suggestions.sourceTheDiscDb": "uit TheDiscDB",
   "optical.suggestions.sourceMenuText": "uit het schijfmenu",
+  "optical.suggestions.sourceMenuPageLink": "van een pagina van het schijfmenu",
   "optical.suggestions.sourceBoth": "uit TheDiscDB en het schijfmenu",
-  "optical.suggestions.menuReading":
-    "De tekst op de knoppen van het schijfmenu wordt gelezen…",
   "optical.suggestions.menuAvailable":
     "De tekst op de knoppen van het schijfmenu stelt afleveringen voor bij de titels. Er wordt niets gekoppeld tot je een voorstel accepteert.",
   "optical.suggestions.menuNoMatch":
     "De tekst op de knoppen van het schijfmenu komt niet duidelijk overeen met de afleveringstitels van deze serie.",
+  "optical.suggestions.menuNoTitles":
+    "Het schijfmenu is gelezen, maar het is niet bekend welke titels de knoppen afspelen, dus de tekst stelt niets voor.",
   "optical.suggestions.menuUnavailable":
-    "Geen verbonden worker kan de tekst op de knoppen van het schijfmenu lezen.",
+    "De worker die het schijfmenu heeft getekend, kan de tekst op de knoppen niet lezen.",
   "optical.suggestions.menuFailed":
     "De tekst op de knoppen van het schijfmenu kon niet worden gelezen.",
   "optical.suggestions.useAll": "Voorstellen gebruiken",

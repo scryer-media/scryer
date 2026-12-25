@@ -8,6 +8,24 @@ query OpticalImportTitles($importId: ID!) {
     reasonCode
     reasonFacts
     unreadableAccepted
+    evidence {
+      verdict
+      undecided
+      checks {
+        check
+        outcome
+      }
+      expectedSectors
+      walkedSectors
+      badSectors
+      firstFault {
+        kind
+        sectors
+        firstFile
+        firstSector
+      }
+      reread
+    }
     updatedAt
     progress {
       stage

@@ -16,6 +16,7 @@ import {
   transcodeFieldLabel,
   transcodeJobReasonMessage,
   transcodeManagedFfmpegFailureMessage,
+  transcodeManagedFfmpegHeldMessage,
   transcodeManagedWorkerHeldMessage,
   transcodeParkedReasonMessage,
   transcodePlanNoticeMessage,
@@ -535,6 +536,16 @@ test("a managed ffmpeg failure follows its stored code", () => {
   assert.equal(
     transcodeManagedFfmpegFailureMessage(
       { ...check, checkReason: "TRANSCODE_LOCAL_FFMPEG_FFMPEG_TOO_OLD" },
+      t,
+    ),
+    en["transcoding.refusal.managedFfmpegNewBinaryTooOldKept"]
+      .replace("{{version}}", "9.1-scryer.4")
+      .replace("{{kept}}", "9.1-scryer.3"),
+  );
+  // Below the level disc and menu work needs reads the same.
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, checkReason: "TRANSCODE_LOCAL_FFMPEG_OUTDATED" },
       t,
     ),
     en["transcoding.refusal.managedFfmpegNewBinaryTooOldKept"]
@@ -1089,6 +1100,27 @@ test("a managed worker failure follows its stored code", () => {
       t,
     ),
     en["transcoding.refusal.managedWorkerReleaseUnreachable"],
+  );
+});
+
+test("a managed ffmpeg too old for discs names the release to update to", () => {
+  const held = {
+    heldReason: "TRANSCODE_LOCAL_FFMPEG_OUTDATED",
+    installedVersion: "9.1-scryer.6",
+    defaultVersion: "9.1-scryer.7",
+    updateVersion: "9.1-scryer.8" as string | null,
+  };
+  const expected = (required: string) =>
+    en["transcoding.managedFfmpeg.outdated"]
+      .replace("{{installed}}", "9.1-scryer.6")
+      .replaceAll("{{required}}", required);
+  assert.equal(
+    transcodeManagedFfmpegHeldMessage(held, t),
+    expected("9.1-scryer.8"),
+  );
+  assert.equal(
+    transcodeManagedFfmpegHeldMessage({ ...held, updateVersion: null }, t),
+    expected("9.1-scryer.7"),
   );
 });
 

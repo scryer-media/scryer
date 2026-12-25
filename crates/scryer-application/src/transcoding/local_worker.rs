@@ -191,6 +191,13 @@ pub enum LocalWorkerExit {
     ScratchUnusable,
     /// Another worker process holds its scratch folder.
     ScratchLocked,
+    /// It has no enrolment with Scryer and was given none.
+    NotEnrolled,
+    /// Scryer refused it with a decision that starting it again does not
+    /// change.
+    Refused,
+    /// The Scryer that answered is not the one it is enrolled with.
+    CoreNotTrusted,
     /// It failed after starting, or ended with a code it does not give.
     Failed,
     /// It was ended by a signal (a panic aborts it).
@@ -207,13 +214,17 @@ pub enum LocalWorkerExit {
 impl LocalWorkerExit {
     pub fn of(status: ExitStatus) -> Self {
         match status.code() {
-            Some(0) => Self::Ended,
-            Some(code) => match u8::try_from(code).unwrap_or(exit::FAILURE) {
-                exit::USAGE => Self::Usage,
-                exit::STATE_UNUSABLE => Self::StateUnusable,
-                exit::SCRATCH_UNUSABLE => Self::ScratchUnusable,
-                exit::SCRATCH_LOCKED => Self::ScratchLocked,
-                _ => Self::Failed,
+            // A code this build does not know is a failure.
+            Some(code) => match exit::ExitReason::from_code(code) {
+                Some(exit::ExitReason::Ended) => Self::Ended,
+                Some(exit::ExitReason::Usage) => Self::Usage,
+                Some(exit::ExitReason::StateUnusable) => Self::StateUnusable,
+                Some(exit::ExitReason::ScratchUnusable) => Self::ScratchUnusable,
+                Some(exit::ExitReason::ScratchLocked) => Self::ScratchLocked,
+                Some(exit::ExitReason::NotEnrolled) => Self::NotEnrolled,
+                Some(exit::ExitReason::Refused) => Self::Refused,
+                Some(exit::ExitReason::CoreNotTrusted) => Self::CoreNotTrusted,
+                Some(exit::ExitReason::Failure) | None => Self::Failed,
             },
             None => Self::Killed,
         }
@@ -234,12 +245,15 @@ impl LocalWorkerExit {
 
     /// Every end with a code of its own. [`Self::Revoked`] is not one: its
     /// code is every started worker's, listed with theirs.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 12] = [
         Self::Ended,
         Self::Usage,
         Self::StateUnusable,
         Self::ScratchUnusable,
         Self::ScratchLocked,
+        Self::NotEnrolled,
+        Self::Refused,
+        Self::CoreNotTrusted,
         Self::Failed,
         Self::Killed,
         Self::LinkTimeout,
@@ -264,6 +278,9 @@ impl LocalWorkerExit {
             Self::StateUnusable => "TRANSCODE_LOCAL_WORKER_EXIT_STATE_UNUSABLE",
             Self::ScratchUnusable => "TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_UNUSABLE",
             Self::ScratchLocked => "TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_LOCKED",
+            Self::NotEnrolled => "TRANSCODE_LOCAL_WORKER_EXIT_NOT_ENROLLED",
+            Self::Refused => "TRANSCODE_LOCAL_WORKER_EXIT_REFUSED",
+            Self::CoreNotTrusted => "TRANSCODE_LOCAL_WORKER_EXIT_CORE_NOT_TRUSTED",
             Self::Failed => "TRANSCODE_LOCAL_WORKER_EXIT_FAILED",
             Self::Killed => "TRANSCODE_LOCAL_WORKER_EXIT_KILLED",
             Self::LinkTimeout => "TRANSCODE_LOCAL_WORKER_EXIT_LINK_TIMEOUT",
@@ -937,6 +954,14 @@ mod tests {
             exit_of(i32::from(exit::SCRATCH_LOCKED)),
             LocalWorkerExit::ScratchLocked
         );
+        for (code, expected) in [
+            (exit::NOT_ENROLLED, LocalWorkerExit::NotEnrolled),
+            (exit::REFUSED, LocalWorkerExit::Refused),
+            (exit::CORE_NOT_TRUSTED, LocalWorkerExit::CoreNotTrusted),
+        ] {
+            assert_eq!(exit_of(i32::from(code)), expected);
+            assert_eq!(LocalWorkerExit::parse(expected.code()), Some(expected));
+        }
         // A panic aborts the worker; an unknown code is a failure.
         assert_eq!(exit_of(101), LocalWorkerExit::Failed);
         assert_eq!(exit_of(134), LocalWorkerExit::Failed);

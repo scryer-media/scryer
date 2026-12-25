@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
+use scryer_transcode_command::ForkLevel;
 use scryer_transcode_link::listings::{self, MAX_LISTING, Query};
 use tokio::io::{AsyncRead, AsyncReadExt};
 
@@ -34,8 +35,8 @@ impl LocalProbe {
 }
 
 /// Check the ffmpeg at `path`: run `-version` within `limit`, and refuse it
-/// when it did not run, printed no version line, or is older than the
-/// oldest release passes run with.
+/// when it did not run, printed no version line, is older than the oldest
+/// release passes run with, or is below the level disc and menu work needs.
 pub async fn probe_local_ffmpeg(path: &Path, limit: Duration) -> LocalProbe {
     let refused = |refused, version| LocalProbe {
         path: path.to_path_buf(),
@@ -55,6 +56,9 @@ pub async fn probe_local_ffmpeg(path: &Path, limit: Duration) -> LocalProbe {
         .is_none_or(|release| !release.meets_floor())
     {
         return refused(refusal::LocalFfmpegReason::FfmpegTooOld, Some(line));
+    }
+    if !ForkLevel::DISC_AND_MENU_WORK.reached_by(version.fork()) {
+        return refused(refusal::LocalFfmpegReason::Outdated, Some(line));
     }
     LocalProbe {
         path: path.to_path_buf(),

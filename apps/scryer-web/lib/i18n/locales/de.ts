@@ -16263,6 +16263,12 @@ const de: LocaleDictionary = {
     "Er wurde beendet: Sein Arbeitsordner konnte nicht verwendet werden.",
   "transcoding.localWorker.exit.scratchLocked":
     "Er wurde beendet: Ein anderer Worker-Prozess verwendet seinen Arbeitsordner.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Er wurde beendet: Er ist nicht bei Scryer registriert.",
+  "transcoding.localWorker.exit.refused":
+    "Er wurde beendet: Scryer hat ihn abgelehnt.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Er wurde beendet: Geantwortet hat ein anderes Scryer als das, bei dem er registriert wurde.",
   "transcoding.localWorker.exit.failed":
     "Er wurde nach einem Fehler beendet. Details stehen im Scryer-Protokoll.",
   "transcoding.localWorker.exit.killed":
@@ -16285,6 +16291,8 @@ const de: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Nach Updates suchen",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} installieren",
   "transcoding.managedFfmpeg.update": "Auf {{version}} upgraden",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryers ffmpeg {{installed}} ist zu alt, um Discs zu lesen, ihre Menüs anzuzeigen oder Vorschauen zu erstellen. Andere Transkodierungen führt es weiterhin aus. Für Discs auf {{required}} upgraden.",
   "transcoding.managedFfmpeg.installStarted":
     "Scryers ffmpeg wird im Hintergrund installiert.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16622,6 +16630,27 @@ const de: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Gemischt oder unklar, Zeilensprung mit Halbbildrate entfernt",
   "transcoding.record.fields.UNKNOWN": "Dieser Version unbekannt",
+  "transcoding.record.filmRate.APPLIED":
+    "Film mit Pulldown-Flags, auf die Filmbildrate gesetzt",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film mit Pulldown-Flags, Ergebnis dieser Version unbekannt",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: das erste Bild hat keinen Zeitstempel",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: ein Bild hat keinen Zeitstempel",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: ein Bild wird nicht für 2 oder 3 Halbbilder gezeigt",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: ein Bild passt nicht zur Filmbildrate",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: die Zeitstempel der Bilder waren nicht lesbar",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: das Lesen aller Bilder dauerte zu lange",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: Vergleiche behalten die Zeiten der Quelle bei",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: der Grund ist dieser Version unbekannt",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (Bild {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Wie Quelle",
   "transcoding.record.sourceBitDepth": "Bittiefe der Quelle",
   "transcoding.record.bits": "{{count}} Bit",
@@ -16907,6 +16936,8 @@ const de: LocaleDictionary = {
     "Der Worker konnte nicht absichern, wie ffmpeg Quelldateien liest, und nimmt daher keine Aufträge an.",
   "transcoding.health.probing":
     "Der Worker startet und testet noch seinen Arbeitsordner und ffmpeg. Er erhält Aufträge, sobald die Tests beendet sind.",
+  "transcoding.health.paused":
+    "Der Worker ist auf seinem Rechner pausiert. Er erhält keine neuen Aufträge, bis er dort fortgesetzt wird.",
   "transcoding.health.ffmpegTooOld":
     "Das ffmpeg {{release}} des Workers ist älter als {{minimum}}, die älteste Version, die Scryer verwendet; er erhält daher keine Aufträge.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16972,6 +17003,11 @@ const de: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Im Systempfad gefunden",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-Build",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Herkunft unbekannt",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryers Build",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryers Build, zu alt für Discs und Menüs",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Fremder Build, keine Discs oder Menüs",
   "transcoding.workers.encoders": "Encoder",
   "transcoding.workers.hardwareEncoders": "Hardware-Encoder",
   "transcoding.workers.standing.behind": "Update verfügbar: {{version}}",
@@ -17138,7 +17174,7 @@ const de: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Schalten Sie den Proxy ein, bevor Sie diesen Host einschalten.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Geben Sie einen Programmnamen wie ffmpeg oder einen vollständigen Pfad mit höchstens {{max}} Zeichen ein.",
+    "Geben Sie einen vollständigen Pfad mit höchstens {{max}} Zeichen ein oder lassen Sie das Feld für das mit dem Worker gelieferte ffmpeg leer.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Geben Sie einen Ordner auf dem Host für die Ausgabe der Kodierung ein.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17171,6 +17207,11 @@ const de: LocaleDictionary = {
     "Der Worker konnte den Arbeitsordner nicht nutzen.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Ein anderer Worker nutzt den Arbeitsordner.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Der Worker ist nicht bei Scryer registriert.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer hat den Worker abgelehnt.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Geantwortet hat ein anderes Scryer als das, bei dem der Worker registriert wurde.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Etwas auf dem Host hat Text ausgegeben, bevor der Worker gestartet ist, meist eine Startdatei der Shell. Sorge dafür, dass sie ohne Terminal nichts ausgibt.",
   "transcoding.refusal.sshWorkerFailed":
@@ -17263,10 +17304,10 @@ const de: LocaleDictionary = {
     "Es werden nur SSH-Tunnel-Proxys aufgeführt.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-Pfad",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Ein Programmname im PATH des Hosts oder ein vollständiger Pfad. Für ffmpeg leer lassen.",
+    "Für das mit dem Worker gelieferte ffmpeg leer lassen. Jedes andere ffmpeg braucht einen vollständigen Pfad, wird nicht unterstützt und verarbeitet weder Discs noch Menüs.",
   "transcoding.sshHosts.workerPath": "Worker-Pfad",
   "transcoding.sshHosts.workerPathHelp":
-    "Der vollständige Pfad zum Programm scryer-transcode-worker auf dem Host, etwa /usr/local/bin/scryer-transcode-worker.",
+    "Der vollständige Pfad zum Programm scryer-transcode-worker auf dem Host, etwa /opt/scryer-transcode/scryer-transcode-worker. Der Rest des Release-Archivs muss daneben liegen, auch der Ordner ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Arbeitsordner",
   "transcoding.sshHosts.scratchDirHelp":
     "Ein Ordner auf dem Host, in den Kodierungen ihre Ausgabe schreiben.",
@@ -17747,6 +17788,8 @@ const de: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Im Laufwerk liegt eine andere Disc. Lege die Disc wieder ein, die dieser Import gelesen hat.",
   "optical.refusal.discUnreadable": "Die Disc kann nicht gelesen werden.",
+  "optical.refusal.discCopyProtected":
+    "Das Laufwerk hat das Lesen der Informationsdateien dieser Disc wegen ihres Kopierschutzes verweigert.",
   "optical.refusal.discFormatUnsupported":
     "Dieses Disc-Format wird nicht unterstützt.",
   "optical.refusal.navigationTooLarge":
@@ -17784,7 +17827,7 @@ const de: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Es sind zu viele Titel ausgewählt.",
   "optical.refusal.copyExpired": "Die Kopie dieser Disc ist abgelaufen.",
   "optical.refusal.previewUnavailable":
-    "Derzeit kann kein Worker Vorschauen erstellen. Versuchen Sie es gleich noch einmal.",
+    "Kein verbundener Worker kann Vorschauen erstellen. Verbinden Sie einen, der Scryers ffmpeg verwendet.",
   "optical.refusal.previewLimit":
     "Es laufen zu viele Vorschauen. Versuchen Sie es gleich noch einmal.",
   "optical.refusal.settingInvalid":
@@ -17804,6 +17847,10 @@ const de: LocaleDictionary = {
     "Die Schublade des Laufwerks konnte nicht geöffnet werden.",
   "optical.refusal.workerDisabled":
     "Das Lesen von Discs ist für diesen Worker ausgeschaltet.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Dieser Worker kann keine Discs lesen, keine Menüs anzeigen und keine Vorschauen erstellen, weil er keinen ausreichend neuen Build von Scryers ffmpeg verwendet. Aktualisieren Sie den Worker und sein ffmpeg und legen Sie kein anderes ffmpeg für ihn fest.",
+  "optical.refusal.workerPaused":
+    "Der Worker dieses Laufwerks ist auf seinem Rechner pausiert. Setzen Sie ihn dort fort und versuchen Sie es erneut.",
   "optical.refusal.keyFileNameInvalid":
     "Geben Sie der Schlüsseldatei einen einfachen Dateinamen.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17827,8 +17874,6 @@ const de: LocaleDictionary = {
     "Dieser Clip kann nicht mehr geöffnet werden. Öffnen Sie ihn erneut.",
   "optical.refusal.previewTicketExpired":
     "Der Zugriff auf diesen Clip ist abgelaufen. Öffnen Sie ihn erneut.",
-  "optical.refusal.menuTimedOut":
-    "Das Menü konnte nicht rechtzeitig gezeichnet werden.",
   "optical.drive.import": "Importieren",
   "optical.drive.viewImport": "Import anzeigen",
   "optical.drive.viewTitleImport": "Import dieses Titels anzeigen",
@@ -17848,18 +17893,36 @@ const de: LocaleDictionary = {
     "Wählen Sie den Bibliothekstitel, in den diese Disc importiert wird.",
   "optical.discImport.titlePlaceholder": "Bibliothek durchsuchen",
   "optical.menu.pending":
-    "Das Menü der Disc wird angezeigt, sobald seine Dateien von der Disc kopiert wurden.",
-  "optical.menu.fetchingAhead": "Das Menü wird von der Disc geholt…",
+    "Das Menü der Disc wird angezeigt, sobald die Disc kopiert wurde.",
+  "optical.menu.fetchingAhead":
+    "Das Menü der Disc wird geholt und gezeichnet… Das kann viele Minuten dauern; Titel können währenddessen ausgewählt werden.",
+  "optical.menu.fetchingProtected":
+    "Das geschützte Menü wird von der Disc gelesen: {{read}} von {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Das Menü wird während des Kopierens angezeigt. Es kann schon vorher kommen, wenn MakeMKV auf dem Worker registriert ist.",
+    "Das Menü wird nach dem Kopieren angezeigt. Es kann schon vorher kommen, wenn MakeMKV auf dem Worker registriert ist.",
   "optical.menu.aheadLibraryMissing":
-    "Das Menü wird während des Kopierens angezeigt: Die MakeMKV-Bibliothek ist auf dem Worker nicht installiert.",
-  "optical.menu.drawing": "Das Disc-Menü wird gezeichnet…",
-  "optical.menu.restNotDrawn":
-    "Der Rest des Menüs konnte nicht rechtzeitig gezeichnet werden.",
+    "Das Menü wird nach dem Kopieren angezeigt: Die MakeMKV-Bibliothek ist auf dem Worker nicht installiert.",
+  "optical.menu.aheadNoRoom":
+    "Das Menü wird nach dem Kopieren angezeigt: Der Worker hat nicht genug freien Speicherplatz für die Dateien des Menüs.",
+  "optical.menu.aheadCopyProtected":
+    "Das Menü wird nach dem Kopieren angezeigt: Der Kopierschutz der Disc hat verhindert, dass der Worker es vorher liest.",
+  "optical.menu.aheadStalled":
+    "Das Menü wird nach dem Kopieren angezeigt: Die Disc lieferte keine Daten mehr, während der Worker das Menü las.",
   "optical.menu.language": "Menüsprache: {{language}}",
   "optical.menu.java":
-    "Das Menü dieser Disc ist ein Java-Menü und kann nicht gelesen werden. Wiedergabereihenfolge, Kapitelbilder und Clips sind weiterhin verfügbar.",
+    "Das Menü dieser Disc ist ein Java-Menü, und was seine Einträge abspielen, ist nicht bekannt. Wiedergabereihenfolge, Kapitelbilder und Clips sind weiterhin verfügbar.",
+  "optical.menu.partial":
+    "Das Menü dieser Disc konnte nicht vollständig angezeigt werden, daher können Seiten, Einträge oder Bilder fehlen.",
+  "optical.menu.nothing":
+    "Das Menü dieser Disc hat keine Seite, auf der etwas ausgewählt werden kann.",
+  "optical.menu.cutShort":
+    "Das Zeichnen des Menüs dieser Disc wurde abgebrochen, bevor eine seiner Seiten fertig war.",
+  "optical.menu.damaged":
+    "Das Menü dieser Disc konnte nicht angezeigt werden: Eine benötigte Datei fehlt oder ist beschädigt.",
+  "optical.menu.scrambled":
+    "Das Menü dieser Disc konnte nicht angezeigt werden: Seine Dateien sind noch verschlüsselt.",
+  "optical.menu.limit":
+    "Das Menü dieser Disc konnte nicht angezeigt werden: Es braucht mehr Speicher oder Zeit, als ihm gegeben wird.",
   "optical.menu.none": "Diese Disc hat kein Menü.",
   "optical.menu.unreadable":
     "Das Menü der Disc konnte nicht gelesen werden. Wiedergabereihenfolge, Kapitelbilder und Clips sind weiterhin verfügbar.",
@@ -17877,6 +17940,23 @@ const de: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Spielt einen Titel ab, der nicht zum Import angeboten wird",
   "optical.menu.selectsNothing": "Wählt auf dieser Disc nichts",
+  "optical.menu.dependsOn.resume":
+    "Setzt den Titel fort, der beim Öffnen des Menüs lief",
+  "optical.menu.dependsOn.before":
+    "Was sie abspielt, hängt davon ab, was zuvor gewählt oder abgespielt wurde",
+  "optical.menu.dependsOn.random": "Spielt etwas Zufälliges ab",
+  "optical.menu.dependsOn.timer": "Was sie abspielt, hängt von einem Timer ab",
+  "optical.menu.dependsOn.selection":
+    "Was sie abspielt, hängt davon ab, welche Schaltfläche auf einer anderen Seite ausgewählt war",
+  "optical.menu.dependsOn.position":
+    "Was sie abspielt, hängt davon ab, wie weit ein Titel abgespielt wurde",
+  "optical.menu.dependsOn.unread":
+    "Was sie abspielt, ist nicht bekannt: Ein Teil des Menüs konnte nicht gelesen werden",
+  "optical.menu.dependsOn.nowhere": "Führt auf dieser Disc nirgendwohin",
+  "optical.menu.dependsOn.limit":
+    "Was sie abspielt, ist nicht bekannt: Ihre Befehle sind zu lang, um ihnen zu folgen",
+  "optical.menu.dependsOn.unknown":
+    "Was sie abspielt, entscheidet sich erst beim Abspielen der Disc",
   "optical.preview.showFrames": "Kapitelbilder anzeigen",
   "optical.preview.show": "Vorschau",
   "optical.preview.hide": "Vorschau ausblenden",
@@ -17919,6 +17999,8 @@ const de: LocaleDictionary = {
   "optical.progress.starting": "Lesen der Disc auf dem Worker wird gestartet",
   "optical.progress.workerReadOf":
     "Disc wird auf dem Worker gelesen: {{read}} von {{total}}",
+  "optical.progress.checkingOf":
+    "Gelesenes wird auf dem Worker geprüft: {{checked}} von {{total}}",
   "optical.progress.copyOf": "Kopieren nach Scryer: {{received}} von {{total}}",
   "optical.progress.copySoFar": "Kopieren nach Scryer: bisher {{received}}",
   "optical.progress.resuming":
@@ -17966,6 +18048,9 @@ const de: LocaleDictionary = {
     "Kopieren Sie die ganze Disc, um diese zu importieren, etwa Episoden, die MakeMKV nur als einen langen Titel anbietet.",
   "optical.copy.noneOffered":
     "Keiner der Titel dieser Disc kann einzeln gelesen werden. Wählen Sie die ganze Disc, um sie zu importieren.",
+  "optical.withheld.title": "Titel, die Scryer nicht importieren kann",
+  "optical.withheld.help":
+    "Diese Titel sind lang genug für eine Episode, daher kann eine Episode dieser Disc darunter sein.",
   "optical.reader.ready": "{{reader}} bereit",
   "optical.reader.missingExecutable": "{{reader}}: nicht installiert",
   "optical.reader.missingKeys": "{{reader}}: Schlüsseldatei fehlt",
@@ -18046,6 +18131,8 @@ const de: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV-Registrierung: nur auf dem Worker selbst, der keinen Schlüssel von Scryer annimmt",
   "optical.registration.unknown": "MakeMKV-Registrierung: Quelle unbekannt",
+  "optical.registration.keyUnused":
+    "MakeMKV verwendet die Registrierung, die auf dem Host des Workers bereits vorhanden ist. Der Schlüssel des Workers wird nicht verwendet.",
   "optical.registration.enter": "Schlüssel eingeben",
   "optical.keyFiles.title": "Eigene Schlüsseldateien",
   "optical.keyFiles.help":
@@ -18085,6 +18172,11 @@ const de: LocaleDictionary = {
     "Dieser Titel spielt dasselbe wie ein anderer gewählter Titel. Wählen Sie einen von beiden.",
   "optical.refusal.titleUnsupported":
     "Scryer kann diesen Titel nicht kopieren: Der Disc-Leser konnte seinen Inhalt nicht beschreiben. Lassen Sie ihn weg.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer konnte nicht nachvollziehen, wie die Disc diesen Titel abspielt, daher ist sein Inhalt nicht bekannt.",
+  "optical.refusal.titleStill": "Dieser Titel ist ein Standbild.",
+  "optical.refusal.titleRepeatsClip":
+    "Dieser Titel spielt denselben Teil der Disc mehrmals ab, wie eine Schleife hinter einem Menü.",
   "optical.refusal.titleDeleted":
     "Der Bibliothekstitel wurde gelöscht, bevor dieser Titel abgelegt wurde.",
   "optical.refusal.importCancelled":
@@ -18188,6 +18280,8 @@ const de: LocaleDictionary = {
     "Das Laufwerk konnte vor dem Lesen nicht geprüft werden.",
   "optical.cause.navigation":
     "Die Navigationsdateien der Disc konnten nicht gelesen werden.",
+  "optical.cause.menuClips":
+    "Der Worker konnte die Dateien nicht abrufen, aus denen das Menü der Disc gezeichnet wird.",
   "optical.cause.scratchRoom":
     "Der Worker hatte nicht genug freien Speicherplatz, um die Disc zu kopieren.",
   "optical.cause.rereadRoom":
@@ -18235,6 +18329,8 @@ const de: LocaleDictionary = {
     "Der Worker verwendete noch die Dateien, die er von einem früheren Versuch dieses Lesevorgangs behalten hatte.",
   "optical.cause.damaged":
     "Einige Dateien enthalten Teile, die das Leseprogramm nicht lesen konnte.",
+  "optical.cause.unvouched":
+    "Alle Dateien wurden kopiert, aber das Leseprogramm kann nicht bestätigen, dass sie stimmen.",
   "optical.cause.readsDisagree":
     "Zwei Lesevorgänge der Disc haben für einige Dateien unterschiedliche Daten geliefert.",
   "optical.cause.notHeld": "Die gelesene Disc war nicht mehr im Laufwerk.",
@@ -18317,6 +18413,24 @@ const de: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Dieser Titel ist fehlgeschlagen, und Scryer hat keine Ursache aufgezeichnet. Versuche es erneut.",
   "optical.status.titleHeld": "Ein Titel braucht Aufmerksamkeit",
+  "optical.refusal.readNotDescrambled":
+    "Ein Teil dessen, was von dieser Disc gelesen wurde, ist noch verschlüsselt und lässt sich nicht abspielen. Reinige die Disc und lies sie noch einmal.",
+  "optical.refusal.readIncompleteTitle":
+    "Was von dieser Disc gelesen wurde, endet vor diesem Titel. Reinige die Disc und lies sie noch einmal.",
+  "optical.import.notDescrambledHeld":
+    "Ein Teil dieses Titels ist noch verschlüsselt und lässt sich nicht abspielen: {{files}}. Reinige die Disc und lies sie noch einmal, oder verwende diesen Lesevorgang so, wie er ist.",
+  "optical.import.incompleteHeld":
+    "Dieser Lesevorgang endet vor diesem Titel: {{files}}. Reinige die Disc und lies sie noch einmal, oder verwende diesen Lesevorgang so, wie er ist.",
+  "optical.evidence.vouched":
+    "Geprüft: Dieser Titel wurde vollständig gelesen.",
+  "optical.evidence.damaged": "Geprüft: Ein Teil dieses Titels ist beschädigt.",
+  "optical.evidence.notDescrambled":
+    "Geprüft: Ein Teil dieses Titels ist noch verschlüsselt.",
+  "optical.evidence.incomplete": "Geprüft: Das Ende dieses Titels fehlt.",
+  "optical.evidence.inconclusive":
+    "Geprüft, aber es ist nicht sicher, dass dieser Titel vollständig gelesen wurde.",
+  "optical.evidence.badAt":
+    "{{size}} fehlerhaft, zuerst in {{file}} bei Sektor {{sector}}.",
   "optical.import.unvouchedHeld":
     "Der Leser hat kein Problem gemeldet, kann aber nicht bestätigen, dass er diesen Titel vollständig gelesen hat: {{files}}. Verwende diesen Lesevorgang wie er ist, oder lies die Disc erneut.",
   "optical.film.inspectingNoTitle":
@@ -18414,15 +18528,16 @@ const de: LocaleDictionary = {
     "TheDiscDB kennt diese Disc, aber keine ihrer Episoden passt zu den Episoden dieser Serie.",
   "optical.suggestions.sourceTheDiscDb": "aus TheDiscDB",
   "optical.suggestions.sourceMenuText": "aus dem Disc-Menü",
+  "optical.suggestions.sourceMenuPageLink": "von einer Seite des Disc-Menüs",
   "optical.suggestions.sourceBoth": "aus TheDiscDB und dem Disc-Menü",
-  "optical.suggestions.menuReading":
-    "Der Text der Schaltflächen im Disc-Menü wird gelesen…",
   "optical.suggestions.menuAvailable":
     "Der Text der Schaltflächen im Disc-Menü schlägt Episoden für die Titel vor. Verknüpft wird erst, wenn Sie einen Vorschlag übernehmen.",
   "optical.suggestions.menuNoMatch":
     "Der Text der Schaltflächen im Disc-Menü passt nicht eindeutig zu den Episodentiteln dieser Serie.",
+  "optical.suggestions.menuNoTitles":
+    "Das Disc-Menü wurde gelesen, aber welche Titel seine Schaltflächen abspielen, ist nicht bekannt. Daher schlägt sein Text nichts vor.",
   "optical.suggestions.menuUnavailable":
-    "Kein verbundener Worker kann den Text der Schaltflächen im Disc-Menü lesen.",
+    "Der Worker, der das Disc-Menü gezeichnet hat, kann den Text der Schaltflächen nicht lesen.",
   "optical.suggestions.menuFailed":
     "Der Text der Schaltflächen im Disc-Menü konnte nicht gelesen werden.",
   "optical.suggestions.useAll": "Vorschläge übernehmen",

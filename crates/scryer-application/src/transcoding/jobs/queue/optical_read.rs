@@ -64,6 +64,11 @@ const RECEIVED_EVERY: StdDuration = StdDuration::from_secs(60);
 /// announced at once.
 const ANNOUNCED_PIECE: u64 = 64 << 20;
 
+/// Between those writes the import is also written each time this part of the
+/// read's bytes came, or was read by the worker's reader, and at least
+/// [`ANNOUNCED_PIECE`]: so at most this many writes more for each count.
+const PROGRESS_STEPS: u64 = 20;
+
 /// How long the dispatcher waits, once it stops, for the disc reads' own
 /// tasks to end.
 const TASKS_STOP: StdDuration = StdDuration::from_secs(10);
@@ -121,12 +126,29 @@ pub(super) struct OpticalReadNoted {
     written: Option<Instant>,
     /// The furthest the worker's reader said it has read.
     pub(super) reader: Option<OpticalReaderProgress>,
-    /// The reader's phase as the import was last written with it.
-    phase_written: Option<OpticalReaderPhase>,
+    /// The reader's progress as the import was last written with it.
+    reader_written: Option<OpticalReaderProgress>,
+    /// What had come of the read when the import was last written.
+    came_written: Came,
     /// The bytes Scryer holds of each file on its way, by its place among
     /// the read's files. One is dropped once it is accepted, so there are
     /// never more than the read has files.
     arriving: HashMap<u32, u64>,
+}
+
+/// What Scryer has of a running read.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Came {
+    bytes: u64,
+    files: u32,
+    /// The bytes of all the read's files.
+    of: u64,
+}
+
+/// Whether a count of bytes `of` that many went on enough since `written` to
+/// be written again.
+fn stepped(written: u64, now: u64, of: u64) -> bool {
+    now.saturating_sub(written) >= (of / PROGRESS_STEPS).max(ANNOUNCED_PIECE)
 }
 
 impl OpticalReadNoted {
@@ -138,6 +160,7 @@ impl OpticalReadNoted {
         let further = self.reader.is_none_or(|before| {
             said.phase != before.phase
                 || said.total_bytes != before.total_bytes
+                || (said.reader.is_some() && said.reader != before.reader)
                 || said.read_bytes > before.read_bytes
         });
         if further {
@@ -147,17 +170,30 @@ impl OpticalReadNoted {
     }
 
     /// Whether the import is to be written now: at most once every
-    /// [`RECEIVED_EVERY`], and at once when the reader goes from one phase
-    /// to another, as the stage the import shows changes then.
-    fn due(&mut self, now: Instant) -> bool {
-        let phase = self.reader.map(|reader| reader.phase);
-        let due = phase != self.phase_written
+    /// [`RECEIVED_EVERY`], and besides when the reader goes from one phase
+    /// to another or is named, as what the import shows changes then, when
+    /// the first bytes and the first whole file came, and at each of the
+    /// [`PROGRESS_STEPS`].
+    fn due(&mut self, now: Instant, came: Came) -> bool {
+        let shown = |reader: OpticalReaderProgress| (reader.phase, reader.reader);
+        let (reader, written) = (self.reader, self.reader_written);
+        let read = |reader: Option<OpticalReaderProgress>| reader.map_or(0, |r| r.read_bytes);
+        let due = reader.map(shown) != written.map(shown)
+            || (came.bytes > 0 && self.came_written.bytes == 0)
+            || (came.files > 0 && self.came_written.files == 0)
+            || stepped(self.came_written.bytes, came.bytes, came.of)
+            || stepped(
+                read(written),
+                read(reader),
+                reader.map_or(0, |r| r.total_bytes),
+            )
             || self
                 .written
                 .is_none_or(|written| now.duration_since(written) >= RECEIVED_EVERY);
         if due {
             self.written = Some(now);
-            self.phase_written = phase;
+            self.reader_written = reader;
+            self.came_written = came;
         }
         due
     }
@@ -170,6 +206,15 @@ impl OpticalReadNoted {
         let further = bytes > *held;
         *held = bytes.max(*held);
         further
+    }
+
+    /// What Scryer has of `job`'s run.
+    fn came(&self, job: &TranscodeJob) -> Came {
+        Came {
+            bytes: self.received(job),
+            files: run_finished(job),
+            of: job.optical.as_ref().map_or(0, OpticalRead::total_bytes),
+        }
     }
 
     /// Bytes of the read Scryer has, as [`run_received`] counts them, with
@@ -273,8 +318,8 @@ fn run_is_kept(job: &TranscodeJob, scratch: Option<&Path>) -> bool {
     })
 }
 
-/// The run's progress: the reader's on the worker until it has finished,
-/// then the bytes Scryer received. One stage at a time, never their sum.
+/// The run's progress: the reader's on the worker, and the check's of what it
+/// read, until both are over, then the bytes Scryer received. One stage at a time, never their sum.
 fn run_progress(
     reader: Option<OpticalReaderProgress>,
     received: u64,
@@ -520,6 +565,25 @@ impl AppUseCase {
                 .await;
             return Ok(());
         };
+        // The worker came back with an ffmpeg that reads no disc: it would
+        // refuse every run.
+        if self.optical_worker_lacks_ffmpeg(&read.worker_id) {
+            return self
+                .end_optical_read(
+                    state,
+                    job_id,
+                    optical_refusal::OpticalReason::WorkerFfmpegUnsupported,
+                )
+                .await;
+        }
+        // Paused on its machine it takes no new job: the read waits, and is
+        // decided again when the worker is resumed.
+        if self.transcode_worker_paused(&read.worker_id) {
+            self.transcode_queue().drive_not_occupied(job_id);
+            self.note_transcode_waiting(state, job_id, refusal::JobReason::WaitingForWorker)
+                .await;
+            return Ok(());
+        }
         // The worker frees the drive some time after its last job ended
         // here, and refuses a job until then. Any other state is for the
         // run to find: its end names what is wrong with the disc or drive.
@@ -697,13 +761,18 @@ impl AppUseCase {
             }
             return whole_read_start(&job);
         }
+        let shown = state
+            .jobs
+            .get(job_id)
+            .and_then(|job| job.optical.as_ref())
+            .map_or(held.bytes, |read| read.with_inspected(held.bytes));
         drop(state);
         let import = import.filter(|_| held.bytes > 0)?;
         match self
             .services
             .workflow
             .imports
-            .note_optical_read_held(import, job_id, held.bytes, Utc::now())
+            .note_optical_read_held(import, job_id, shown, Utc::now())
             .await
         {
             Ok(true) => self.announce_optical_import(import).await,
@@ -729,6 +798,13 @@ impl AppUseCase {
             .await
         else {
             return;
+        };
+        let named = match start.keep.as_ref() {
+            Some(keep) => {
+                self.optical_report_of_every_title(&keep.import_id, &settled.report)
+                    .await
+            }
+            None => None,
         };
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
@@ -760,7 +836,7 @@ impl AppUseCase {
         info!(job_id = %start.job_id, run = start.run, "an optical read whose files are all held ends without its worker");
         let said = OpticalPassEnd {
             reason: settled.reason,
-            report: &settled.report,
+            report: named.as_ref().unwrap_or(&settled.report),
             kept: None,
         };
         if let Err(error) = self
@@ -769,6 +845,41 @@ impl AppUseCase {
         {
             warn!(job_id = %start.job_id, error = %error, "could not end an optical read whose files are all held");
         }
+    }
+
+    /// `report` with every title of the import's disc in its evidence, so
+    /// that one the worker said nothing of waits like any other nothing
+    /// vouches for, also before the titles are chosen. `None` when there is
+    /// nothing to add to: no evidence, or none of any title. The titles are
+    /// those of the stored navigation files, at most 99 of a DVD, read off
+    /// the queue's lock.
+    pub(super) async fn optical_report_of_every_title(
+        &self,
+        import_id: &str,
+        report: &OpticalReadReport,
+    ) -> Option<OpticalReadReport> {
+        report
+            .evidence
+            .as_ref()
+            .filter(|evidence| !evidence.titles.is_empty())?;
+        let ids = self.optical_navigation_title_ids(import_id).await?;
+        let mut report = report.clone();
+        if let Some(evidence) = report.evidence.as_mut() {
+            evidence.name_every(ids.iter().map(String::as_str));
+        }
+        Some(report)
+    }
+
+    /// The import a queued or running disc read is of.
+    pub(super) async fn optical_import_of_job(&self, job_id: &str) -> AppResult<Option<String>> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        Ok(state
+            .jobs
+            .get(job_id)
+            .and_then(|job| job.subject.optical_import_id())
+            .map(str::to_owned))
     }
 
     /// Count what is held of the reads that were waiting when Scryer
@@ -820,7 +931,7 @@ impl AppUseCase {
         job.executor = TranscodeExecutorKind::of(&view.worker.id);
         job.started_at.get_or_insert_with(Utc::now);
         let job_id = job.id.clone();
-        let Some(start) = self.next_optical_run(&mut job, generation) else {
+        let Some(mut start) = self.next_optical_run(&mut job, generation) else {
             self.store_transcode_job(state, job).await?;
             return self
                 .end_optical_read(
@@ -870,9 +981,10 @@ impl AppUseCase {
             })
             .await;
         }
-        self.note_optical_read(&job, OpticalReadPhase::Reading, received)
+        self.note_optical_read_given(&job, &view.worker.id, received, total)
             .await;
         info!(job_id = %job_id, worker_id = %view.worker.id, run = start.run, held_bytes = received, "gave an optical read to its drive's worker");
+        start.menu_language = self.optical_menu_language().await;
         if !self
             .services
             .config
@@ -924,7 +1036,7 @@ impl AppUseCase {
             .optical
             .as_ref()
             .and_then(|read| self.optical_drive_generation(worker_id, &read.drive_id));
-        let Some(start) =
+        let Some(mut start) =
             generation.and_then(|generation| self.next_optical_run(&mut job, generation))
         else {
             self.requeue_optical_read(state, job_id, false).await?;
@@ -933,15 +1045,16 @@ impl AppUseCase {
         self.store_transcode_job(state, job.clone()).await?;
         state.marks.remove(job_id);
         state.optical_noted.remove(job_id);
-        self.note_optical_read(&job, OpticalReadPhase::Reading, run_received(&job))
+        self.note_optical_read_given(&job, worker_id, run_received(&job), start.total_bytes())
             .await;
         self.count_optical_held(&job);
+        start.menu_language = self.optical_menu_language().await;
         Ok(TranscodeRunAnswer::StartRead(start))
     }
 
     /// A stream file of the read's current run was accepted: its progress
-    /// shows it, and the import's bytes received are written at most once
-    /// a minute. Between those writes a change of [`ANNOUNCED_PIECE`] bytes
+    /// shows it, and the import's bytes received are written at the bounded
+    /// rate of [`OpticalReadNoted::due`]. Between those writes a change of [`ANNOUNCED_PIECE`] bytes
     /// or more is still announced, as it may be all a title waited for.
     pub(super) async fn optical_piece_recorded(
         &self,
@@ -954,8 +1067,9 @@ impl AppUseCase {
         for place in pieces_of_run(job).filter_map(place_of) {
             noted.arriving.remove(&place);
         }
-        let received = noted.received(job);
-        let due = noted.due(Instant::now());
+        let came = noted.came(job);
+        let received = came.bytes;
+        let due = noted.due(Instant::now(), came);
         self.optical_progress_changed(state, &job.id, received, total, due)
             .await;
         let Some(import_id) = job.subject.optical_import_id() else {
@@ -964,7 +1078,6 @@ impl AppUseCase {
         if !due && changed >= ANNOUNCED_PIECE {
             self.announce_optical_import(import_id).await;
         }
-        self.draw_optical_menu_as_it_arrives(job, import_id);
     }
 
     /// The worker's reader said how far it has read the disc of a running
@@ -1004,12 +1117,17 @@ impl AppUseCase {
             return;
         }
         let total = job.optical.as_ref().map_or(0, OpticalRead::total_bytes);
+        let progress = progress.by(progress.reader.or_else(|| {
+            let read = job.optical.as_ref()?;
+            self.optical_only_reader(worker_id, &read.readers)
+        }));
         let noted = state.optical_noted.entry(job_id.to_string()).or_default();
         if !noted.note_reader(progress) {
             return;
         }
-        let received = noted.received(job);
-        let due = noted.due(Instant::now());
+        let came = noted.came(job);
+        let received = came.bytes;
+        let due = noted.due(Instant::now(), came);
         self.optical_progress_changed(state, job_id, received, total, due)
             .await;
     }
@@ -1055,8 +1173,9 @@ impl AppUseCase {
         if !noted.note_arriving(index, bytes.min(file.length)) {
             return;
         }
-        let received = noted.received(job);
-        let due = noted.due(Instant::now());
+        let came = noted.came(job);
+        let received = came.bytes;
+        let due = noted.due(Instant::now(), came);
         self.optical_progress_changed(state, job_id, received, total, due)
             .await;
     }
@@ -1230,7 +1349,12 @@ impl AppUseCase {
             let only_unvouched = if reads_titles(&job) {
                 !titles_missing
             } else {
-                !report.unreadable.is_empty()
+                // With no file named, the look at the titles' bytes says it.
+                let none_bad = report.evidence.as_ref().is_some_and(|evidence| {
+                    !evidence.titles.is_empty()
+                        && !evidence.titles.iter().any(|title| title.verdict.failed())
+                });
+                (!report.unreadable.is_empty() || none_bad)
                     && report
                         .unreadable
                         .iter()
@@ -1242,7 +1366,10 @@ impl AppUseCase {
             // A read of chosen titles names no stream file: what it could
             // not vouch for is each title it delivered.
             if reads_titles(&job) {
-                report.to_mut().unreadable.clear();
+                let report = report.to_mut();
+                report.unreadable.clear();
+                // Nothing yet looks at the bytes of a title's own file.
+                report.evidence = None;
             }
             if delivered && reason == Some(PassReason::DiscUnreadable) && only_unvouched {
                 said_whole(report.to_mut());
@@ -1513,7 +1640,7 @@ impl AppUseCase {
         .await;
         let frame = match navigation {
             Ok(Ok(frame)) => frame,
-            Ok(Err(reason)) if reason.is_busy() => return ReturnedDisc::Busy,
+            Ok(Err(failed)) if failed.error.is_busy() => return ReturnedDisc::Busy,
             // A disc that left meanwhile is checked when it is back.
             Ok(Err(_)) | Err(_) => {
                 let still = self.optical_drive_now(&read.worker_id, &read.drive_id);
@@ -1977,19 +2104,12 @@ impl AppUseCase {
             });
         }
         // This runs under the queue's lock; the titles' copies queue
-        // through it, so they are queued from their own task. The menu is
-        // drawn on another, off every request.
+        // through it, so they are queued from their own task.
         if phase == OpticalReadPhase::Ready
             && let Some(id) = job.subject.optical_import_id()
         {
             let (app, id) = (self.clone(), id.to_string());
-            let (menu_app, menu_id) = (app.clone(), id.clone());
             let read = job.optical.clone();
-            if !reads_titles(job) && !stays_on_worker(job) {
-                self.transcode_queue().spawn_optical(async move {
-                    menu_app.draw_optical_menu_after_read(&menu_id).await;
-                });
-            }
             self.transcode_queue()
                 .spawn_optical_until(|stop| async move {
                     // The titles are checked against what the read could not
@@ -2015,6 +2135,39 @@ impl AppUseCase {
             None,
             received,
             None,
+            false,
+        )
+        .await;
+    }
+
+    /// Write to its import that a read's run was given to `worker_id`, which
+    /// has `received` of the `total` bytes. Its reader is shown as opening the
+    /// disc from here on when only one can run. When either may, the worker
+    /// says which it started, as it goes on with the reader of a copy it
+    /// kept; a run that lacks nothing runs no reader.
+    async fn note_optical_read_given(
+        &self,
+        job: &TranscodeJob,
+        worker_id: &str,
+        received: u64,
+        total: u64,
+    ) {
+        let reader = job
+            .optical
+            .as_ref()
+            .filter(|_| received < total)
+            .and_then(|read| self.optical_only_reader(worker_id, &read.readers))
+            .map(|kind| {
+                OpticalReaderProgress::new(0, total, Some(OpticalReaderPhase::Preparing))
+                    .by(Some(kind))
+            });
+        self.change_optical_import_read(
+            job,
+            OpticalImportState::Open,
+            OpticalReadPhase::Reading,
+            None,
+            received,
+            reader,
             false,
         )
         .await;
@@ -2095,7 +2248,10 @@ impl AppUseCase {
             read_phase: phase,
             attention_code: reason.map(|reason| reason.code().to_string()),
             attempt: job.run,
-            received_bytes: received,
+            received_bytes: job
+                .optical
+                .as_ref()
+                .map_or(received, |read| read.with_inspected(received)),
             reader_progress: reader,
             attempts,
             release_reservation,
@@ -2152,13 +2308,18 @@ pub(super) struct OpticalPassEnd<'a> {
 
 /// `report` with the files its read could not read whole. An unreadable
 /// disc whose report names none leaves it unknown which, so every file of
-/// the read is one.
+/// the read is one, unless the worker looked at the titles' bytes: then each
+/// title is judged by what was found of it, however the pass ended.
 fn unreadable_files_named<'a>(
     job: &TranscodeJob,
     reason: Option<PassReason>,
     report: &'a OpticalReadReport,
 ) -> Cow<'a, OpticalReadReport> {
-    if reason != Some(PassReason::DiscUnreadable) || !report.unreadable.is_empty() {
+    let looked = report
+        .evidence
+        .as_ref()
+        .is_some_and(|evidence| !evidence.titles.is_empty());
+    if reason != Some(PassReason::DiscUnreadable) || !report.unreadable.is_empty() || looked {
         return Cow::Borrowed(report);
     }
     let files = job.optical.as_ref().map_or(&[][..], |read| &read.files);
@@ -2362,6 +2523,7 @@ mod placement_tests;
 #[cfg(test)]
 mod progress_tests {
     use super::*;
+    use scryer_domain::OpticalReaderPhase;
 
     fn reader(read_bytes: u64, total_bytes: u64) -> Option<OpticalReaderProgress> {
         Some(OpticalReaderProgress::new(read_bytes, total_bytes, None))
@@ -2379,13 +2541,44 @@ mod progress_tests {
         let mut noted = OpticalReadNoted::default();
         let start = Instant::now();
         assert!(noted.note_reader(said(10)));
-        assert!(noted.due(start));
+        assert!(noted.due(start, Came::default()));
         assert!(noted.note_reader(said(60)));
-        assert!(!noted.due(start));
+        assert!(!noted.due(start, Came::default()));
         assert!(noted.note_reader(said(100)));
-        assert!(noted.due(start), "the stage shown changes now");
-        assert!(!noted.due(start));
-        assert!(noted.due(start + RECEIVED_EVERY));
+        assert!(
+            noted.due(start, Came::default()),
+            "the stage shown changes now"
+        );
+        assert!(!noted.due(start, Came::default()));
+        assert!(noted.due(start + RECEIVED_EVERY, Came::default()));
+    }
+
+    /// Progress shows while it is made: the first bytes and the first file
+    /// are written at once, and then each step, of what comes and of what the
+    /// reader reads alike.
+    #[test]
+    fn progress_is_written_at_once_when_it_starts_and_at_each_step() {
+        let of = 40 * ANNOUNCED_PIECE;
+        let step = of / PROGRESS_STEPS;
+        let came = |bytes, files| Came { bytes, files, of };
+        let mut noted = OpticalReadNoted::default();
+        let start = Instant::now();
+        assert!(noted.due(start, came(0, 0)));
+        assert!(!noted.due(start, came(0, 0)));
+        assert!(noted.due(start, came(1, 0)), "the first bytes");
+        assert!(noted.due(start, came(2, 1)), "the first file");
+        assert!(!noted.due(start, came(step + 1, 2)));
+        assert!(noted.due(start, came(step + 2, 2)));
+        assert!(!noted.due(start, came(step + 3, 2)));
+        let said = |read| OpticalReaderProgress::new(read, of, Some(OpticalReaderPhase::Reading));
+        noted.note_reader(said(1));
+        assert!(noted.due(start, came(step + 3, 2)), "it reads");
+        noted.note_reader(said(step));
+        assert!(!noted.due(start, came(step + 3, 2)));
+        noted.note_reader(said(step + 1));
+        assert!(noted.due(start, came(step + 3, 2)));
+        assert!(noted.note_reader(said(step + 1).by(Some(OpticalReaderKind::MakeMkv))));
+        assert!(noted.due(start, came(step + 3, 2)), "it is named");
     }
 
     /// A reader that ends short of its total has finished: the import is
@@ -2397,22 +2590,48 @@ mod progress_tests {
         let mut noted = OpticalReadNoted::default();
         let start = Instant::now();
         assert!(noted.note_reader(said(97, Reading)));
-        assert!(noted.due(start));
+        assert!(noted.due(start, Came::default()));
         assert!(noted.note_reader(said(97, Finished)));
-        assert!(noted.due(start));
+        assert!(noted.due(start, Came::default()));
         assert_eq!(run_progress(noted.reader, 20, 90), read_progress(20, 90));
         assert!(!noted.note_reader(said(97, Finished)), "told again");
         assert!(noted.note_reader(said(0, Reading)));
-        assert!(noted.due(start));
+        assert!(noted.due(start, Came::default()));
         assert_eq!(run_progress(noted.reader, 20, 90), read_progress(0, 100));
         assert_eq!(noted.reader.map(|reader| reader.phase), Some(Preparing));
-        assert!(!noted.due(start));
+        assert!(!noted.due(start, Came::default()));
         assert!(noted.note_reader(said(4, Reading)));
-        assert!(noted.due(start), "the disc is open and is read now");
-        assert!(!noted.due(start));
+        assert!(
+            noted.due(start, Came::default()),
+            "the disc is open and is read now"
+        );
+        assert!(!noted.due(start, Came::default()));
         // Every byte read, and the reader not yet ended.
         assert!(noted.note_reader(said(100, Reading)));
-        assert!(!noted.due(start));
+        assert!(!noted.due(start, Came::default()));
+    }
+
+    /// What a reader read is checked on its worker after the reader ended:
+    /// the check is a stage of its own, written at once, and what Scryer
+    /// receives shows once it is over.
+    #[test]
+    fn a_check_of_what_was_read_shows_between_the_reading_and_the_copy() {
+        use OpticalReaderPhase::{Checking, Finished, Reading};
+        let mut noted = OpticalReadNoted::default();
+        let start = Instant::now();
+        assert!(noted.note_reader(said(100, Reading)));
+        assert!(noted.note_reader(said(100, Finished)));
+        assert!(noted.due(start, Came::default()));
+        assert!(noted.note_reader(said(0, Checking)), "from nothing");
+        assert!(noted.due(start, Came::default()));
+        assert_eq!(noted.reader.map(|reader| reader.phase), Some(Checking));
+        assert_eq!(run_progress(noted.reader, 0, 90), read_progress(0, 100));
+        assert!(noted.note_reader(said(100, Checking)));
+        assert_eq!(noted.reader.map(|reader| reader.finished()), Some(false));
+        assert_eq!(run_progress(noted.reader, 0, 90), read_progress(100, 100));
+        assert!(noted.note_reader(said(100, Finished)));
+        assert!(noted.due(start, Came::default()));
+        assert_eq!(run_progress(noted.reader, 20, 90), read_progress(20, 90));
     }
 
     #[test]

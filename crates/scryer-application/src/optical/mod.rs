@@ -23,6 +23,7 @@ pub mod menu;
 mod menu_fixture;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 mod menu_match;
+pub mod menu_pages;
 mod menu_painted;
 pub mod menu_targets;
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
@@ -37,6 +38,8 @@ pub mod previews;
 mod progress;
 mod read;
 mod read_cause;
+#[cfg(feature = "runtime-media-analysis")]
+mod read_evidence;
 mod records;
 pub mod refusal;
 pub mod settings;
@@ -49,19 +52,26 @@ pub mod titles;
 
 use std::time::Duration;
 
+use scryer_transcode_link::menu_clips::MENU_BOUND;
+
 pub use access::{
     OpticalDiscTitlePage, OpticalImportPage, OpticalImportViewer, OpticalImportsFilter,
     OpticalWorkerReading, OpticalWorkerView, disc_title_reason_facts, optical_attention_facts,
     optical_readers_tried,
 };
-pub use chosen_titles::{OpticalCopyChoices, unmapped_reason};
+pub use chosen_titles::{
+    OpticalCopyChoices, OpticalTitleNotOffered, OpticalTitleNotOfferedReason,
+    OpticalTitlesNotOfferedPage, unmapped_reason,
+};
 pub use keys::{OpticalKeyFileView, UnrecordedKeyFile, valid_key_file_name};
 pub use menu::{
-    OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuButtonRef,
-    OpticalMenuButtonState, OpticalMenuOrigin, OpticalMenuPage, OpticalMenuPicture,
+    OpticalDiscMenu, OpticalMenuAspect, OpticalMenuBackground, OpticalMenuButton,
+    OpticalMenuButtonRef, OpticalMenuButtonState, OpticalMenuDependsOn, OpticalMenuEdge,
+    OpticalMenuOrigin, OpticalMenuPage, OpticalMenuPicture, OpticalMenuPictureFile,
     OpticalMenuRect, OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind,
-    OpticalMenuTextRead, OpticalMenuTitleButtons,
+    OpticalMenuTextRead, OpticalMenuTitleButtons, OpticalMenuWideFit,
 };
+pub use menu_pages::{OpticalMenuPagesFault, OpticalMenuPagesPartial, OpticalMenuPagesState};
 pub use menu_painted::{OpticalMenuWordsPlace, OpticalPaintedWords};
 pub use menu_targets::ResolvedMenuTarget;
 pub use menu_text::OpticalMenuTextStatus;
@@ -75,19 +85,23 @@ pub use previews::{
     OpticalPreviewState, is_preview_job,
 };
 pub use progress::{
-    OpticalImportOverall, OpticalImportProgress, OpticalTitleProgress, OpticalTitleStage,
+    OpticalImportOverall, OpticalImportProgress, OpticalImportTitleParts, OpticalImportTitleView,
+    OpticalTitleProgress, OpticalTitleStage,
 };
 pub use read::{OpticalAnswersInput, OpticalReadChoice};
-pub use read_cause::read_cause;
+pub use read_cause::{read_cause, with_navigation_fault};
 pub use records::OpticalImportChangeFilter;
 pub use refusal::OpticalReason;
 pub use scryer_domain::{
-    OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCopyMode, OpticalDiscPlace,
-    OpticalEjectCode, OpticalExistingFiles, OpticalFileDoubt, OpticalHeldCopy, OpticalHeldFile,
-    OpticalMenuFetch, OpticalPlace, OpticalReadCause, OpticalReadCauseKind, OpticalReadReport,
+    OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCheckOutcome, OpticalCheckRan,
+    OpticalCopyMode, OpticalDescrambleCounts, OpticalDiscPlace, OpticalEjectCode,
+    OpticalExistingFiles, OpticalFileDoubt, OpticalHeldCopy, OpticalHeldFile, OpticalIoFaultKind,
+    OpticalMenuFetch, OpticalNavigationFaultKind, OpticalPlace, OpticalReadCause,
+    OpticalReadCauseKind, OpticalReadCheck, OpticalReadEvidence, OpticalReadReport,
     OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried,
-    OpticalTitleRead, OpticalTitleReason, OpticalTitleScan, OpticalUnreadableFile,
-    OpticalUploadReason,
+    OpticalReread, OpticalSectorFault, OpticalTitleEvidence, OpticalTitleFault, OpticalTitleRead,
+    OpticalTitleReason, OpticalTitleScan, OpticalTitleVerdict, OpticalUndecided,
+    OpticalUnreadableFile, OpticalUploadReason,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionSource,
@@ -105,6 +119,17 @@ pub const NAVIGATION_JOB_PREFIX: &str = "optical-nav-";
 /// How long a navigation pass may run, from the grant to its last upload.
 /// The only bound on it: the link waits for the worker without one.
 pub const NAVIGATION_DEADLINE: Duration = Duration::from_secs(600);
+
+/// What a menu fetch has beside its worker's own bound: the check of the
+/// drive before it and the upload of the pages after it.
+const MENU_FETCH_MARGIN: Duration = Duration::from_secs(600);
+
+/// How long a menu fetch may run, from the grant to its last upload: longer
+/// than its worker takes at most ([`MENU_BOUND`]), so the worker's own bounds
+/// end it first and say why. 8,887 s + 600 s = 9,487 s, or 2 h 38 min. The
+/// only bound on it here; whatever else needs the drive ends it sooner.
+pub const MENU_FETCH_DEADLINE: Duration =
+    Duration::from_secs(MENU_BOUND.as_secs() + MENU_FETCH_MARGIN.as_secs());
 
 /// An optical import whose state changed, with what decides who may see
 /// it: the library it imports into, or before that its owner.

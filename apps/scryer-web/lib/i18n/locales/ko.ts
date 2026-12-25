@@ -15646,6 +15646,12 @@ const ko: LocaleDictionary = {
     "중지되었습니다: 작업 폴더를 사용할 수 없습니다.",
   "transcoding.localWorker.exit.scratchLocked":
     "중지되었습니다: 다른 워커 프로세스가 작업 폴더를 사용 중입니다.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "중지되었습니다: Scryer에 등록되어 있지 않습니다.",
+  "transcoding.localWorker.exit.refused":
+    "중지되었습니다: Scryer가 거부했습니다.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "중지되었습니다: 응답한 Scryer가 등록된 Scryer가 아닙니다.",
   "transcoding.localWorker.exit.failed":
     "오류 후 중지되었습니다. 자세한 내용은 Scryer 로그에 있습니다.",
   "transcoding.localWorker.exit.killed":
@@ -15668,6 +15674,8 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "업데이트 확인",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} 설치",
   "transcoding.managedFfmpeg.update": "{{version}}(으)로 업그레이드",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryer의 ffmpeg {{installed}}은(는) 너무 오래되어 디스크를 읽거나 메뉴를 표시하거나 미리 보기를 만들 수 없습니다. 다른 트랜스코딩은 계속 실행합니다. 디스크 작업을 하려면 {{required}}(으)로 업그레이드하세요.",
   "transcoding.managedFfmpeg.installStarted":
     "백그라운드에서 Scryer ffmpeg를 설치하는 중입니다.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16001,6 +16009,27 @@ const ko: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "혼합 또는 불확실, 필드 속도로 디인터레이스",
   "transcoding.record.fields.UNKNOWN": "이 버전에서 알 수 없음",
+  "transcoding.record.filmRate.APPLIED":
+    "풀다운 플래그가 있는 필름, 필름 프레임 속도로 설정",
+  "transcoding.record.filmRate.UNKNOWN":
+    "풀다운 플래그가 있는 필름, 결과를 이 버전에서 알 수 없음",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 첫 프레임에 타임스탬프가 없음",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 타임스탬프가 없는 프레임이 있음",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 2개 또는 3개 필드 동안 표시되지 않는 프레임이 있음",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 필름 프레임 속도에 맞지 않는 프레임이 있음",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 프레임 타임스탬프를 읽을 수 없음",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 모든 프레임을 읽는 데 너무 오래 걸림",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 비교는 원본 타이밍을 유지함",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 이유를 이 버전에서 알 수 없음",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (프레임 {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "원본과 동일",
   "transcoding.record.sourceBitDepth": "원본 비트 심도",
   "transcoding.record.bits": "{{count}}비트",
@@ -16277,6 +16306,8 @@ const ko: LocaleDictionary = {
     "워커가 ffmpeg의 소스 파일 읽기를 보호할 수 없어 작업을 받지 않습니다.",
   "transcoding.health.probing":
     "워커가 시작 중이며 작업 폴더와 ffmpeg를 아직 테스트하고 있습니다. 테스트가 끝나면 작업을 받습니다.",
+  "transcoding.health.paused":
+    "워커가 해당 컴퓨터에서 일시 중지되었습니다. 그곳에서 다시 시작할 때까지 새 작업을 받지 않습니다.",
   "transcoding.health.ffmpegTooOld":
     "워커의 ffmpeg {{release}}은(는) Scryer가 사용하는 가장 오래된 버전인 {{minimum}}보다 오래되어 작업을 받지 않습니다.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16340,6 +16371,11 @@ const ko: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "시스템 경로에서 찾음",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin 빌드",
   "transcoding.workers.ffmpegSource.UNKNOWN": "출처 알 수 없음",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryer 빌드",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryer 빌드, 디스크와 메뉴 작업에는 너무 오래됨",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "외부 빌드, 디스크와 메뉴 작업 불가",
   "transcoding.workers.encoders": "인코더",
   "transcoding.workers.hardwareEncoders": "하드웨어 인코더",
   "transcoding.workers.standing.behind": "업데이트 가능: {{version}}",
@@ -16503,7 +16539,7 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "이 호스트를 켜기 전에 프록시를 켜세요.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "ffmpeg 같은 프로그램 이름이나 최대 {{max}}자의 전체 경로를 입력하세요.",
+    "최대 {{max}}자의 전체 경로를 입력하거나, 워커에 포함된 ffmpeg를 쓰려면 비워 두세요.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "인코딩 출력을 저장할 호스트의 폴더를 입력하세요.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16536,6 +16572,11 @@ const ko: LocaleDictionary = {
     "워커가 작업 폴더를 사용할 수 없었습니다.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "다른 워커가 작업 폴더를 사용하고 있습니다.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "워커가 Scryer에 등록되어 있지 않습니다.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer가 워커를 거부했습니다.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "응답한 Scryer가 워커가 등록된 Scryer가 아닙니다.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "워커가 시작되기 전에 호스트의 무언가가 텍스트를 출력했습니다. 보통 셸 시작 파일입니다. 터미널이 없을 때는 아무것도 출력하지 않도록 하세요.",
   "transcoding.refusal.sshWorkerFailed": "워커가 실패로 종료되었습니다.",
@@ -16624,10 +16665,10 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "SSH 터널 프록시만 표시됩니다.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg 경로",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "호스트 PATH에 있는 프로그램 이름 또는 전체 경로입니다. ffmpeg를 쓰려면 비워 두세요.",
+    "워커에 포함된 ffmpeg를 쓰려면 비워 두세요. 다른 ffmpeg는 전체 경로가 필요하고, 지원되지 않으며, 디스크나 메뉴 작업을 하지 못합니다.",
   "transcoding.sshHosts.workerPath": "워커 경로",
   "transcoding.sshHosts.workerPathHelp":
-    "호스트에 있는 scryer-transcode-worker 실행 파일의 전체 경로입니다. 예: /usr/local/bin/scryer-transcode-worker",
+    "호스트에 있는 scryer-transcode-worker 실행 파일의 전체 경로입니다. 예: /opt/scryer-transcode/scryer-transcode-worker. 릴리스 압축 파일의 나머지도 ffmpeg 폴더를 포함해 그 옆에 두세요.",
   "transcoding.sshHosts.scratchDir": "작업 폴더",
   "transcoding.sshHosts.scratchDirHelp":
     "인코딩이 출력을 쓰는 호스트의 폴더입니다.",
@@ -17083,6 +17124,8 @@ const ko: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "드라이브에 다른 디스크가 있습니다. 이 가져오기가 읽던 디스크를 다시 넣으세요.",
   "optical.refusal.discUnreadable": "디스크를 읽을 수 없습니다.",
+  "optical.refusal.discCopyProtected":
+    "복사 방지 때문에 드라이브가 이 디스크의 정보 파일 읽기를 거부했습니다.",
   "optical.refusal.discFormatUnsupported": "지원하지 않는 디스크 형식입니다.",
   "optical.refusal.navigationTooLarge":
     "디스크의 탐색 파일이 너무 커서 읽을 수 없습니다.",
@@ -17118,7 +17161,7 @@ const ko: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "선택한 타이틀이 너무 많습니다.",
   "optical.refusal.copyExpired": "이 디스크의 사본이 만료되었습니다.",
   "optical.refusal.previewUnavailable":
-    "지금은 미리 보기를 만들 수 있는 워커가 없습니다. 잠시 후 다시 시도하세요.",
+    "연결된 워커 중 미리 보기를 만들 수 있는 워커가 없습니다. Scryer의 ffmpeg를 사용하는 워커를 연결하세요.",
   "optical.refusal.previewLimit":
     "실행 중인 미리 보기가 너무 많습니다. 잠시 후 다시 시도하세요.",
   "optical.refusal.settingInvalid":
@@ -17137,6 +17180,10 @@ const ko: LocaleDictionary = {
   "optical.refusal.ejectFailed": "드라이브 트레이를 열 수 없습니다.",
   "optical.refusal.workerDisabled":
     "이 워커에서는 디스크 읽기가 꺼져 있습니다.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "이 워커는 Scryer의 충분히 최신인 ffmpeg 빌드를 사용하지 않아 디스크를 읽거나 메뉴를 표시하거나 미리 보기를 만들 수 없습니다. 워커와 ffmpeg를 업데이트하고 다른 ffmpeg를 지정하지 마세요.",
+  "optical.refusal.workerPaused":
+    "이 드라이브의 워커가 해당 컴퓨터에서 일시 중지되었습니다. 그곳에서 다시 시작한 후 다시 시도하세요.",
   "optical.refusal.keyFileNameInvalid":
     "키 파일에 일반 파일 이름을 지정하세요.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17160,7 +17207,6 @@ const ko: LocaleDictionary = {
     "이 클립을 더 이상 열 수 없습니다. 다시 여세요.",
   "optical.refusal.previewTicketExpired":
     "이 클립에 대한 접근이 만료되었습니다. 다시 여세요.",
-  "optical.refusal.menuTimedOut": "메뉴를 제시간에 그리지 못했습니다.",
   "optical.drive.import": "가져오기",
   "optical.drive.viewImport": "가져오기 보기",
   "optical.drive.viewTitleImport": "이 타이틀의 가져오기 보기",
@@ -17178,19 +17224,36 @@ const ko: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "이 디스크를 가져올 라이브러리 타이틀을 선택하세요.",
   "optical.discImport.titlePlaceholder": "라이브러리 검색",
-  "optical.menu.pending":
-    "메뉴 파일이 디스크에서 복사되는 대로 디스크 메뉴가 표시됩니다.",
-  "optical.menu.fetchingAhead": "디스크에서 메뉴를 가져오는 중…",
+  "optical.menu.pending": "디스크 메뉴는 디스크 복사가 끝나면 표시됩니다.",
+  "optical.menu.fetchingAhead":
+    "디스크 메뉴를 가져와 그리는 중… 오래 걸릴 수 있으며, 그동안 타이틀을 선택할 수 있습니다.",
+  "optical.menu.fetchingProtected":
+    "디스크에서 보호된 메뉴를 읽는 중: {{total}} 중 {{read}}",
   "optical.menu.aheadNoRegistration":
-    "메뉴는 복사 중에 표시됩니다. 워커의 MakeMKV가 등록되어 있으면 복사 전에 표시될 수 있습니다.",
+    "메뉴는 복사 후에 표시됩니다. 워커의 MakeMKV가 등록되어 있으면 복사 전에 표시될 수 있습니다.",
   "optical.menu.aheadLibraryMissing":
-    "메뉴는 복사 중에 표시됩니다. 워커에 MakeMKV 라이브러리가 설치되어 있지 않습니다.",
-  "optical.menu.drawing": "디스크 메뉴를 그리는 중…",
-  "optical.menu.restNotDrawn":
-    "메뉴의 나머지 부분은 제시간에 그리지 못했습니다.",
+    "메뉴는 복사 후에 표시됩니다. 워커에 MakeMKV 라이브러리가 설치되어 있지 않습니다.",
+  "optical.menu.aheadNoRoom":
+    "메뉴는 복사 후에 표시됩니다. 워커에 메뉴 파일을 저장할 여유 공간이 부족합니다.",
+  "optical.menu.aheadCopyProtected":
+    "메뉴는 복사 후에 표시됩니다. 디스크의 복사 방지 때문에 워커가 메뉴를 미리 읽지 못했습니다.",
+  "optical.menu.aheadStalled":
+    "메뉴는 복사 후에 표시됩니다. 워커가 메뉴를 읽는 동안 디스크에서 더 이상 데이터가 오지 않았습니다.",
   "optical.menu.language": "메뉴 언어: {{language}}",
   "optical.menu.java":
-    "이 디스크의 메뉴는 Java 메뉴라서 읽을 수 없습니다. 재생 순서, 챕터 프레임, 클립은 계속 사용할 수 있습니다.",
+    "이 디스크의 메뉴는 Java 메뉴이며 각 항목이 무엇을 재생하는지 알 수 없습니다. 재생 순서, 챕터 프레임, 클립은 계속 사용할 수 있습니다.",
+  "optical.menu.partial":
+    "이 디스크의 메뉴를 전부 표시하지 못했으므로 빠진 페이지나 항목, 그림이 있을 수 있습니다.",
+  "optical.menu.nothing":
+    "이 디스크의 메뉴에는 선택할 것이 있는 페이지가 없습니다.",
+  "optical.menu.cutShort":
+    "이 디스크의 메뉴를 그리는 작업이 페이지가 하나도 완성되기 전에 중단되었습니다.",
+  "optical.menu.damaged":
+    "이 디스크의 메뉴를 표시하지 못했습니다. 필요한 파일이 없거나 손상되었습니다.",
+  "optical.menu.scrambled":
+    "이 디스크의 메뉴를 표시하지 못했습니다. 파일이 아직 암호화되어 있습니다.",
+  "optical.menu.limit":
+    "이 디스크의 메뉴를 표시하지 못했습니다. 주어진 것보다 많은 메모리나 시간이 필요합니다.",
   "optical.menu.none": "이 디스크에는 메뉴가 없습니다.",
   "optical.menu.unreadable":
     "디스크 메뉴를 읽지 못했습니다. 재생 순서, 챕터 프레임, 클립은 계속 사용할 수 있습니다.",
@@ -17208,6 +17271,24 @@ const ko: LocaleDictionary = {
     "{{title}}(으)로 모두 재생하며 아무것도 선택하지 않습니다",
   "optical.menu.titleNotOffered": "가져오기 대상이 아닌 타이틀을 재생합니다",
   "optical.menu.selectsNothing": "이 디스크에서 아무것도 선택하지 않습니다",
+  "optical.menu.dependsOn.resume":
+    "메뉴를 열 때 재생 중이던 타이틀을 이어서 재생합니다",
+  "optical.menu.dependsOn.before":
+    "재생할 내용은 이전에 선택하거나 재생한 것에 따라 달라집니다",
+  "optical.menu.dependsOn.random": "무작위로 재생합니다",
+  "optical.menu.dependsOn.timer": "재생할 내용은 타이머에 따라 달라집니다",
+  "optical.menu.dependsOn.selection":
+    "재생할 내용은 다른 페이지에서 선택된 버튼에 따라 달라집니다",
+  "optical.menu.dependsOn.position":
+    "재생할 내용은 타이틀을 어디까지 재생했는지에 따라 달라집니다",
+  "optical.menu.dependsOn.unread":
+    "무엇을 재생하는지 알 수 없습니다. 메뉴의 일부를 읽지 못했습니다",
+  "optical.menu.dependsOn.nowhere":
+    "이 디스크에서 아무 데로도 이어지지 않습니다",
+  "optical.menu.dependsOn.limit":
+    "무엇을 재생하는지 알 수 없습니다. 명령이 너무 길어 따라갈 수 없습니다",
+  "optical.menu.dependsOn.unknown":
+    "재생할 내용은 디스크를 재생하는 동안에만 정해집니다",
   "optical.preview.showFrames": "챕터 프레임 보기",
   "optical.preview.show": "미리 보기",
   "optical.preview.hide": "미리 보기 숨기기",
@@ -17250,6 +17331,8 @@ const ko: LocaleDictionary = {
   "optical.progress.starting": "워커에서 디스크 읽기를 시작하는 중",
   "optical.progress.workerReadOf":
     "워커에서 디스크 읽는 중: {{total}} 중 {{read}}",
+  "optical.progress.checkingOf":
+    "워커에서 읽은 내용 확인 중: {{total}} 중 {{checked}}",
   "optical.progress.copyOf": "Scryer로 복사 중: {{total}} 중 {{received}}",
   "optical.progress.copySoFar": "Scryer로 복사 중: 지금까지 {{received}}",
   "optical.progress.resuming":
@@ -17295,6 +17378,9 @@ const ko: LocaleDictionary = {
     "이 타이틀을 가져오려면 디스크 전체를 복사하세요. MakeMKV가 하나의 긴 타이틀로만 제공하는 에피소드 등이 해당됩니다.",
   "optical.copy.noneOffered":
     "이 디스크에는 단독으로 읽을 수 있는 타이틀이 없습니다. 가져오려면 디스크 전체를 선택하세요.",
+  "optical.withheld.title": "Scryer가 가져올 수 없는 타이틀",
+  "optical.withheld.help":
+    "이 타이틀들은 에피소드일 만큼 길어서 이 디스크의 에피소드가 포함되어 있을 수 있습니다.",
   "optical.reader.ready": "{{reader}} 준비됨",
   "optical.reader.missingExecutable": "{{reader}}: 설치되지 않음",
   "optical.reader.missingKeys": "{{reader}}: 키 파일 없음",
@@ -17371,6 +17457,8 @@ const ko: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV 등록: 워커에서만 설정 가능하며 Scryer의 키를 받지 않음",
   "optical.registration.unknown": "MakeMKV 등록: 출처 알 수 없음",
+  "optical.registration.keyUnused":
+    "MakeMKV가 워커 호스트에 이미 있는 등록을 사용합니다. 워커가 가진 키는 사용되지 않습니다.",
   "optical.registration.enter": "키 입력",
   "optical.keyFiles.title": "내 키 파일",
   "optical.keyFiles.help":
@@ -17409,6 +17497,11 @@ const ko: LocaleDictionary = {
     "이 타이틀은 선택한 다른 타이틀과 같은 내용을 재생합니다. 둘 중 하나를 선택하세요.",
   "optical.refusal.titleUnsupported":
     "Scryer는 이 타이틀을 복사할 수 없습니다. 디스크 리더가 내용을 파악하지 못했습니다. 이 타이틀을 제외하세요.",
+  "optical.refusal.titleNavigationUnsupported":
+    "디스크가 이 타이틀을 재생하는 방식을 Scryer가 따라갈 수 없어 내용을 알 수 없습니다.",
+  "optical.refusal.titleStill": "이 타이틀은 정지 화면입니다.",
+  "optical.refusal.titleRepeatsClip":
+    "이 타이틀은 메뉴 뒤의 반복 영상처럼 디스크의 같은 부분을 두 번 이상 재생합니다.",
   "optical.refusal.titleDeleted":
     "이 타이틀이 배치되기 전에 라이브러리 타이틀이 삭제되었습니다.",
   "optical.refusal.importCancelled":
@@ -17511,6 +17604,8 @@ const ko: LocaleDictionary = {
   "optical.cause.driveCheck":
     "읽기를 시작하기 전에 드라이브를 확인하지 못했습니다.",
   "optical.cause.navigation": "디스크의 탐색 파일을 읽지 못했습니다.",
+  "optical.cause.menuClips":
+    "워커가 디스크 메뉴를 그리는 데 쓰는 파일을 가져오지 못했습니다.",
   "optical.cause.scratchRoom":
     "워커에 디스크를 복사할 여유 공간이 부족했습니다.",
   "optical.cause.rereadRoom":
@@ -17547,6 +17642,8 @@ const ko: LocaleDictionary = {
   "optical.cause.keptInUse":
     "워커가 이 읽기의 이전 시도에서 보관한 파일을 아직 사용하고 있었습니다.",
   "optical.cause.damaged": "일부 파일에 리더가 읽지 못한 부분이 있습니다.",
+  "optical.cause.unvouched":
+    "모든 파일을 복사했지만 리더가 올바른지 확인할 수 없습니다.",
   "optical.cause.readsDisagree":
     "디스크를 두 번 읽은 결과 일부 파일의 데이터가 서로 달랐습니다.",
   "optical.cause.notHeld": "읽고 있던 디스크가 더 이상 드라이브에 없었습니다.",
@@ -17623,6 +17720,23 @@ const ko: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "이 타이틀이 실패했지만 Scryer에 원인이 기록되지 않았습니다. 다시 시도하세요.",
   "optical.status.titleHeld": "확인이 필요한 타이틀이 있음",
+  "optical.refusal.readNotDescrambled":
+    "이 디스크에서 읽은 내용의 일부가 아직 암호화되어 있어 재생되지 않습니다. 디스크를 닦고 다시 읽으세요.",
+  "optical.refusal.readIncompleteTitle":
+    "이 디스크에서 읽은 내용이 이 타이틀이 끝나기 전에 끊깁니다. 디스크를 닦고 다시 읽으세요.",
+  "optical.import.notDescrambledHeld":
+    "이 타이틀의 일부가 아직 암호화되어 있어 재생되지 않습니다: {{files}}. 디스크를 닦고 다시 읽거나 이 읽기를 그대로 사용하세요.",
+  "optical.import.incompleteHeld":
+    "이 읽기는 이 타이틀이 끝나기 전에 끊깁니다: {{files}}. 디스크를 닦고 다시 읽거나 이 읽기를 그대로 사용하세요.",
+  "optical.evidence.vouched": "확인됨: 이 타이틀을 모두 읽었습니다.",
+  "optical.evidence.damaged": "확인됨: 이 타이틀의 일부가 손상되었습니다.",
+  "optical.evidence.notDescrambled":
+    "확인됨: 이 타이틀의 일부가 아직 암호화되어 있습니다.",
+  "optical.evidence.incomplete": "확인됨: 이 타이틀의 끝부분이 없습니다.",
+  "optical.evidence.inconclusive":
+    "확인했지만 이 타이틀을 모두 읽었는지는 확실하지 않습니다.",
+  "optical.evidence.badAt":
+    "{{size}}가 불량이며, 첫 위치는 {{file}}의 섹터 {{sector}}입니다.",
   "optical.import.unvouchedHeld":
     "리더가 문제를 보고하지 않았지만 이 타이틀을 전부 읽었는지 확인할 수 없습니다: {{files}}. 이 읽기를 그대로 사용하거나 디스크를 다시 읽으세요.",
   "optical.film.inspectingNoTitle":
@@ -17716,14 +17830,16 @@ const ko: LocaleDictionary = {
     "TheDiscDB가 이 디스크를 알고 있지만 어떤 에피소드도 이 시리즈의 에피소드와 일치하지 않습니다.",
   "optical.suggestions.sourceTheDiscDb": "TheDiscDB 기준",
   "optical.suggestions.sourceMenuText": "디스크 메뉴 기준",
+  "optical.suggestions.sourceMenuPageLink": "디스크 메뉴의 페이지 기준",
   "optical.suggestions.sourceBoth": "TheDiscDB 및 디스크 메뉴 기준",
-  "optical.suggestions.menuReading": "디스크 메뉴 버튼의 글자를 읽는 중…",
   "optical.suggestions.menuAvailable":
     "디스크 메뉴 버튼의 글자를 바탕으로 타이틀에 에피소드를 제안합니다. 제안을 수락하기 전에는 아무것도 연결되지 않습니다.",
   "optical.suggestions.menuNoMatch":
     "디스크 메뉴 버튼의 글자가 이 시리즈의 에피소드 제목과 명확하게 일치하지 않습니다.",
+  "optical.suggestions.menuNoTitles":
+    "디스크 메뉴를 읽었지만 버튼이 어떤 타이틀을 재생하는지 알 수 없어 메뉴의 글자로는 아무것도 제안하지 않습니다.",
   "optical.suggestions.menuUnavailable":
-    "디스크 메뉴 버튼의 글자를 읽을 수 있는 연결된 워커가 없습니다.",
+    "디스크 메뉴를 그린 워커는 버튼의 글자를 읽을 수 없습니다.",
   "optical.suggestions.menuFailed":
     "디스크 메뉴 버튼의 글자를 읽지 못했습니다.",
   "optical.suggestions.useAll": "제안 사용",

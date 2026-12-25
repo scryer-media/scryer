@@ -129,6 +129,8 @@ mod optical_import;
 mod optical_key_files;
 #[path = "optical_previews.rs"]
 mod optical_previews;
+#[path = "optical_read_evidence.rs"]
+mod optical_read_evidence;
 
 #[async_trait]
 impl ImportRepository for ImportStore {
@@ -487,6 +489,13 @@ impl ImportRepository for ImportStore {
         optical_id: &str,
     ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
         optical_import::unreadable_files(&self.datastore, optical_id).await
+    }
+
+    async fn optical_read_evidence(
+        &self,
+        optical_id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalReadEvidence>> {
+        optical_read_evidence::read(&self.datastore, optical_id).await
     }
 
     async fn complete_optical_import(

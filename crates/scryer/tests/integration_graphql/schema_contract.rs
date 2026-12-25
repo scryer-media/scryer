@@ -2324,11 +2324,26 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A title's trailers and where it can be watched add TitleTrailerPayload,
     // TitleTrailerSiteValue, TitleTrailerKindValue, TitleWatchProviderPayload
     // and TitleWatchAccessValue, and a discovery title's collection adds
-    // DiscoveryCollectionMembersInput: 1537.
-    // TorrentTracker: 1537->1538.
+    // DiscoveryCollectionMembersInput: 1537. How a worker's
+    // work on a disc's menu went adds one object and three enums, the edge a
+    // Java menu's button is at adds OpticalMenuEdge and what a page's still
+    // shows OpticalMenuBackground: 1543. A menu page's frame is no preview of
+    // its own, so OpticalBackgroundPreviewInput is gone: 1542. Whose build a
+    // worker's ffmpeg is adds TranscodeWorkerFfmpegBuildValue: 1543.
+    // How a worker's system failed at a disc adds OpticalIoFaultKind: 1544.
+    // How far a menu fetch has come adds OpticalMenuFetchProgress and
+    // OpticalMenuFetchPhase: 1546. The disc titles not offered come in pages
+    // with OpticalTitleNotOfferedConnection: 1547. The shape a DVD's menu
+    // page is shown in adds OpticalMenuPageAspect and OpticalMenuWideFit, and
+    // why a button is not settled OpticalMenuDependsOn: 1550. Whether
+    // flagged film got film's rate adds TranscodeRecordFilmRate,
+    // TranscodeRecordFilmRateKind and TranscodeRecordFilmRateKept: 1553. What
+    // the checks found of a disc read's titles adds four objects and six enums
+    // (listed with the counts below): 1563.
+    // TorrentTracker: 1563->1564.
     assert_eq!(
         public_types.len(),
-        1538,
+        1564,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2550,7 +2565,25 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TitleTrailerPayload and TitleWatchProviderPayload: 789->791.
     assert!(public_type_names.contains(&"TitleTrailerPayload"));
     assert!(public_type_names.contains(&"TitleWatchProviderPayload"));
-    assert_eq!(kind_count("OBJECT"), 791);
+    // OpticalMenuPagesOutcome: 791->792.
+    assert!(public_type_names.contains(&"OpticalMenuPagesOutcome"));
+    // OpticalMenuFetchProgress: 792->793.
+    assert!(public_type_names.contains(&"OpticalMenuFetchProgress"));
+    // OpticalTitleNotOfferedConnection: 793->794.
+    assert!(public_type_names.contains(&"OpticalTitleNotOfferedConnection"));
+    // TranscodeRecordFilmRate: 794->795.
+    assert!(public_type_names.contains(&"TranscodeRecordFilmRate"));
+    // OpticalTitleEvidence, OpticalReadCheckRan, OpticalTitleFault and
+    // OpticalDescrambleCounts: 795->799.
+    for name in [
+        "OpticalTitleEvidence",
+        "OpticalReadCheckRan",
+        "OpticalTitleFault",
+        "OpticalDescrambleCounts",
+    ] {
+        assert!(public_type_names.contains(&name), "missing {name}");
+    }
+    assert_eq!(kind_count("OBJECT"), 799);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2612,7 +2645,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalTitlePiecesInput"));
     // DiscoveryCollectionMembersInput: 340->341.
     assert!(public_type_names.contains(&"DiscoveryCollectionMembersInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 341);
+    // OpticalBackgroundPreviewInput is gone: 341->340.
+    assert!(!public_type_names.contains(&"OpticalBackgroundPreviewInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 340);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2757,9 +2792,38 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"RuleDisabledReasonValue"));
     // TitleTrailerSiteValue, TitleTrailerKindValue and TitleWatchAccessValue:
     // 390->393.
-    // TorrentTracker: 393->394.
+    // OpticalMenuPagesState, OpticalMenuPagesStop, OpticalMenuPagesFault,
+    // OpticalMenuEdge and OpticalMenuBackground: 393->398.
+    assert!(public_type_names.contains(&"OpticalMenuPagesFault"));
+    assert!(public_type_names.contains(&"OpticalMenuBackground"));
+    // TranscodeWorkerFfmpegBuildValue: 398->399.
+    assert!(public_type_names.contains(&"TranscodeWorkerFfmpegBuildValue"));
+    // How a worker's system failed at a disc, OpticalIoFaultKind: 399->400.
+    assert!(public_type_names.contains(&"OpticalIoFaultKind"));
+    // What a menu fetch is at, OpticalMenuFetchPhase: 400->401.
+    assert!(public_type_names.contains(&"OpticalMenuFetchPhase"));
+    // OpticalMenuPageAspect, OpticalMenuWideFit and OpticalMenuDependsOn:
+    // 401->404.
+    assert!(public_type_names.contains(&"OpticalMenuPageAspect"));
+    assert!(public_type_names.contains(&"OpticalMenuDependsOn"));
+    // TranscodeRecordFilmRateKind and TranscodeRecordFilmRateKept: 404->406.
+    assert!(public_type_names.contains(&"TranscodeRecordFilmRateKind"));
+    assert!(public_type_names.contains(&"TranscodeRecordFilmRateKept"));
+    // OpticalReadCheck, OpticalReadCheckOutcome, OpticalReadUndecided,
+    // OpticalReread, OpticalSectorFault and OpticalTitleVerdict: 406->412.
+    for name in [
+        "OpticalReadCheck",
+        "OpticalReadCheckOutcome",
+        "OpticalReadUndecided",
+        "OpticalReread",
+        "OpticalSectorFault",
+        "OpticalTitleVerdict",
+    ] {
+        assert!(public_type_names.contains(&name), "missing {name}");
+    }
+    // TorrentTracker: 412->413.
     assert!(public_type_names.contains(&"TorrentTracker"));
-    assert_eq!(kind_count("ENUM"), 394);
+    assert_eq!(kind_count("ENUM"), 413);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

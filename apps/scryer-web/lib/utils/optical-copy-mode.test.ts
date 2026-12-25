@@ -9,6 +9,7 @@ import {
   opticalDiscPlaceKey,
   opticalTitlesModeOffered,
   opticalTitlesOffered,
+  opticalTitlesWithheld,
 } from "./optical-copy-mode.ts";
 import en from "../i18n/locales/en.ts";
 import { OPTICAL_REFUSAL_KEYS } from "./optical-error-message.ts";
@@ -93,9 +94,19 @@ test("a title MakeMKV cannot deliver alone is listed with why, not offered", () 
     automaticTitleId: "00001.1",
   } as unknown as ManualDiscFolder;
   const { folder: offered, refused } = opticalTitlesOffered(folder, [
-    { discTitleId: "00001.1", reason: "OPTICAL_TITLE_CLIP_NOT_OFFERED" },
+    {
+      discTitleId: "00001.1",
+      reason: "OPTICAL_TITLE_CLIP_NOT_OFFERED",
+      navigation: [],
+      durationSeconds: null,
+    },
     // Not listed on this page: it takes nothing off the count.
-    { discTitleId: "00009", reason: "OPTICAL_TITLE_NOT_LISTED" },
+    {
+      discTitleId: "00009",
+      reason: "OPTICAL_TITLE_NOT_LISTED",
+      navigation: [],
+      durationSeconds: null,
+    },
   ]);
   assert.deepEqual(
     offered.titles.map((each) => each.id),
@@ -107,6 +118,33 @@ test("a title MakeMKV cannot deliver alone is listed with why, not offered", () 
     refused.map((each) => [each.title.id, each.reason]),
     [["00001.1", "OPTICAL_TITLE_CLIP_NOT_OFFERED"]],
   );
+});
+
+test("the titles Scryer leaves out are told apart, each reason translated", () => {
+  const withheld = (
+    [
+      "OPTICAL_TITLE_NAVIGATION_UNSUPPORTED",
+      "OPTICAL_TITLE_UNSUPPORTED",
+      "OPTICAL_TITLE_STILL",
+      "OPTICAL_TITLE_REPEATS_CLIP",
+    ] as const
+  ).map((reason, index) => ({
+    discTitleId: String(index + 1),
+    reason,
+    navigation: [],
+    durationSeconds: 3376,
+  }));
+  const reader = {
+    discTitleId: "9",
+    reason: "OPTICAL_TITLE_PART_OF_CLIP",
+    navigation: [],
+    durationSeconds: null,
+  } as const;
+  assert.deepEqual(opticalTitlesWithheld([...withheld, reader]), withheld);
+  for (const { reason } of withheld) {
+    assert.ok(Object.hasOwn(OPTICAL_REFUSAL_KEYS, reason), reason);
+    assert.equal(isOpticalTitleReason(reason), false);
+  }
 });
 
 test("every reason a title's own read names is known and translated", () => {

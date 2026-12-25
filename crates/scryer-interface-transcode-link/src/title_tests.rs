@@ -39,6 +39,12 @@ fn may_send(fixture: &Fixture, target: Target) -> bool {
 #[tokio::test]
 async fn a_title_is_given_to_be_made_and_then_encoded() {
     let mut fixture = Fixture::new("title", 10);
+    // A worker checks in before it opens its control stream; the pass that
+    // makes the file is only for one whose ffmpeg does disc work.
+    fixture
+        .jobs
+        .registry
+        .note_optical(1, false, None, &crate::registry::disc_ffmpeg());
     let source = TranscodeSource::Kept(title(2));
     assert!(fixture.jobs.start(
         WORKER,

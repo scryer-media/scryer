@@ -7,18 +7,23 @@
  * plays). The server resolves every target to disc title ids.
  */
 
+import type { OpticalReadCause } from "../graphql/optical.ts";
+import { formatByteCount } from "./byte-size.ts";
 import type { OpticalRefusalReason } from "./optical-error-message.ts";
 
 /** What Scryer knows of an import's menu. */
 export type DiscMenuStatus =
   "AVAILABLE" | "JAVA" | "NONE" | "UNREADABLE" | "NOT_READY";
 
-export type MenuButtonState = "NORMAL" | "SELECTED" | "ACTIVATED";
+export type MenuButtonState = "NORMAL" | "SELECTED";
+
+/** Whether a page's still has the video frame the page is drawn over. */
+export type MenuBackground = "INCLUDED" | "MISSING" | "NONE";
 
 /** A rectangle in the page's pixels. */
 export type MenuRect = { x: number; y: number; width: number; height: number };
 
-/** One PNG of the menu, drawn at `rect` on its page. */
+/** One picture of the menu, drawn at `rect` on its page. */
 export type MenuPicture = {
   state: MenuButtonState;
   rect: MenuRect;
@@ -42,17 +47,39 @@ export type MenuTarget = {
   resolved: MenuResolvedTarget;
 };
 
+/** What the outcome of a DVD's button hangs on, so that it selects nothing. */
+export type MenuDependsOn =
+  | "RESUME"
+  | "BEFORE"
+  | "RANDOM"
+  | "TIMER"
+  | "SELECTION"
+  | "POSITION"
+  | "UNREAD"
+  | "NOWHERE"
+  | "LIMIT"
+  | "UNKNOWN";
+
 export type MenuButton = {
   number: number;
   autoAction: boolean;
   rect: MenuRect;
   /**
-   * The part of the page's background that shows the button, when its own
-   * pictures show no words; null when they do.
+   * The part of the page's still that shows the button's words, when they
+   * stand beside it; null when its own place shows them.
    */
-  backgroundArea: MenuRect | null;
+  wordsArea: MenuRect | null;
   pictures: readonly MenuPicture[];
   targets: readonly MenuTarget[];
+  /** The words a Java menu's program wrote on it, which no picture shows. */
+  written?: string | null;
+  /**
+   * The edge of the page a Java menu moves on to another page over: the
+   * button stands for that and is none of the disc's own.
+   */
+  edge?: "LEFT" | "RIGHT" | "TOP" | "BOTTOM" | null;
+  /** Why what a DVD's button leads to is not settled. */
+  dependsOn?: MenuDependsOn | null;
 };
 
 export type MenuPage = {
@@ -60,8 +87,11 @@ export type MenuPage = {
   passesOn: boolean;
   width: number;
   height: number;
-  hasBackground: boolean;
-  composites: readonly MenuPicture[];
+  /** The shape a DVD's page is shown in; null when its size gives it. */
+  aspect?: "STANDARD" | "WIDE" | null;
+  background: MenuBackground;
+  /** The whole page with nothing chosen; null when none could be made. */
+  still: MenuPicture | null;
   buttons: readonly MenuButton[];
 };
 
@@ -72,11 +102,7 @@ export type DiscMenuStop = {
   message: string;
 };
 
-/** The menu's draw stopped at its deadline; pages drawn before are kept. */
-export const MENU_TIMED_OUT =
-  "OPTICAL_MENU_TIMED_OUT" satisfies OpticalRefusalReason;
-
-/** What the menu shown was drawn from. */
+/** What the menu shown was drawn from, on its worker. */
 export type DiscMenuOrigin = "LIBRARY_FETCH" | "PARTIAL_READ" | "FULL_READ";
 
 /** How fetching the menu ahead of the disc's read ended. */
@@ -85,19 +111,54 @@ export type DiscMenuFetch =
   | "NO_REGISTRATION"
   | "NOT_SUPPORTED"
   | "LIBRARY_MISSING"
+  | "WORKER_FFMPEG_UNSUPPORTED"
   | "OPEN_FAILED"
   | "TIMED_OUT"
+  | "STALLED"
   | "CLIP_NOT_FOUND"
   | "DECRYPT_FAILED"
   | "SCRAMBLED"
   | "DISC_UNREADABLE"
   | "TOO_LARGE"
+  | "NO_ROOM"
   | "NO_MENU"
   | "DRIVE_BUSY"
   | "HELPER_FAILED"
   | "DRIVE_NEEDED"
   | "UNDRAWABLE"
   | "FAILED";
+
+/** Why a disc's menu gave no pages. */
+export type MenuPagesFault =
+  | "NO_MENU"
+  | "FILE_MISSING"
+  | "FILE_UNREADABLE"
+  | "SCRAMBLED"
+  | "FILE_MALFORMED"
+  | "MENU_MALFORMED"
+  | "CODE_MALFORMED"
+  | "CODE_UNSUPPORTED"
+  | "LIMIT_REACHED"
+  | "NO_JAVA_TITLE"
+  | "PROGRAM_ENDED"
+  | "NO_PAGE"
+  | "FAILED";
+
+/** How a worker's work on a disc's menu went; its pages are the menu's. */
+export type MenuPagesOutcome = {
+  state: "COMPLETE" | "PARTIAL" | "FAILED" | "UNKNOWN";
+  failure: MenuPagesFault | null;
+  /** For a failure, the file at fault, where the worker told. */
+  cause?: OpticalReadCause | null;
+};
+
+/** How far the long part of a running fetch of the menu has come. */
+export type MenuFetchProgress = {
+  phase: "READING_PROTECTED_MENU";
+  /** Long scalars, as the API sends them. */
+  readBytes: number | string;
+  totalBytes: number | string;
+};
 
 export type DiscMenu = {
   status: DiscMenuStatus;
@@ -106,54 +167,199 @@ export type DiscMenu = {
   language?: string | null;
   /** Null before it is drawn. */
   origin?: DiscMenuOrigin | null;
-  /** It is being fetched from the disc ahead of the read now. */
+  /** A worker is fetching and drawing it ahead of the read now. */
   fetchingAhead?: boolean;
+  /** How far that has come; null while its worker tells nothing of it. */
+  aheadFetchProgress?: MenuFetchProgress | null;
   /** Null when no such fetch ended. */
   aheadFetch?: DiscMenuFetch | null;
+  /** Why it ended so, where its worker told. */
+  aheadFetchCause?: OpticalReadCause | null;
+  /** How a worker's work on the menu went; null before one told. */
+  pagesOutcome?: MenuPagesOutcome | null;
 };
 
-/** What a form without a menu yet says of when it comes. */
+/**
+ * How much of a protected menu its worker has read from the disc, of how
+ * much; null unless it is reading it now.
+ */
+export function protectedMenuRead(
+  menu: Pick<DiscMenu, "fetchingAhead" | "aheadFetchProgress"> | null,
+): { read: string; total: string } | null {
+  const progress = menu?.fetchingAhead ? menu.aheadFetchProgress : null;
+  if (progress?.phase !== "READING_PROTECTED_MENU") return null;
+  const [read, total] = [
+    Number(progress.readBytes),
+    Number(progress.totalBytes),
+  ];
+  return read < total
+    ? { read: formatByteCount(read), total: formatByteCount(total) }
+    : null;
+}
+
+/**
+ * What a form without a menu yet says of when it comes, with the values of
+ * `protectedMenuRead`; null before the menu was first read.
+ */
 export function menuWaitKey(
-  menu: Pick<DiscMenu, "fetchingAhead" | "aheadFetch"> | null,
+  menu: Pick<
+    DiscMenu,
+    "fetchingAhead" | "aheadFetchProgress" | "aheadFetch"
+  > | null,
 ): string {
-  if (menu?.fetchingAhead) return "optical.menu.fetchingAhead";
-  switch (menu?.aheadFetch) {
+  if (menu === null) return "label.loading";
+  if (protectedMenuRead(menu)) return "optical.menu.fetchingProtected";
+  if (menu.fetchingAhead) return "optical.menu.fetchingAhead";
+  switch (menu.aheadFetch) {
     case "NO_REGISTRATION":
       return "optical.menu.aheadNoRegistration";
     case "LIBRARY_MISSING":
       return "optical.menu.aheadLibraryMissing";
+    case "NO_ROOM":
+      return "optical.menu.aheadNoRoom";
+    case "SCRAMBLED":
+      return "optical.menu.aheadCopyProtected";
+    case "STALLED":
+      return "optical.menu.aheadStalled";
+    case "WORKER_FFMPEG_UNSUPPORTED":
+      return "optical.refusal.workerFfmpegUnsupported";
     default:
       return "optical.menu.pending";
   }
 }
 
 /**
+ * What a form says of a disc's menu none of whose pages can be shown, once
+ * nothing more is on its way.
+ */
+export function menuMissingKey(
+  menu: Pick<DiscMenu, "status" | "pagesOutcome">,
+): string {
+  if (menu.status === "NONE") return "optical.menu.none";
+  // It has pages, and none offers a choice.
+  if (menu.status === "AVAILABLE") return "optical.menu.nothing";
+  const unknown =
+    menu.status === "JAVA" ? "optical.menu.java" : "optical.menu.unreadable";
+  const outcome = menu.pagesOutcome;
+  if (!outcome) return unknown;
+  switch (outcome.state) {
+    case "COMPLETE":
+      return "optical.menu.nothing";
+    case "PARTIAL":
+      return "optical.menu.cutShort";
+    case "FAILED":
+      return menuFaultKey(outcome.failure);
+    case "UNKNOWN":
+      return unknown;
+    default:
+      // A state this build does not know.
+      return unknown;
+  }
+}
+
+function menuFaultKey(fault: MenuPagesFault | null): string {
+  switch (fault) {
+    case "NO_MENU":
+      return "optical.menu.none";
+    case "FILE_MISSING":
+    case "FILE_UNREADABLE":
+    case "FILE_MALFORMED":
+    case "MENU_MALFORMED":
+    case "CODE_MALFORMED":
+    case "NO_JAVA_TITLE":
+      return "optical.menu.damaged";
+    case "SCRAMBLED":
+      return "optical.menu.scrambled";
+    case "LIMIT_REACHED":
+      return "optical.menu.limit";
+    case "NO_PAGE":
+      return "optical.menu.nothing";
+    case "CODE_UNSUPPORTED":
+    case "PROGRAM_ENDED":
+    case "FAILED":
+    case null:
+      return "optical.menu.unreadable";
+    default:
+      // A reason this build does not know.
+      return "optical.menu.unreadable";
+  }
+}
+
+/**
  * Whether the menu can still change before the read ends: it is not here,
- * or it was fetched ahead and the read's own files draw it again.
+ * a worker is making it now, or it was fetched ahead and the read may bring
+ * it again.
  */
 export function menuMayChange(
-  menu: Pick<DiscMenu, "status" | "origin"> | null,
+  menu: Pick<DiscMenu, "status" | "origin" | "fetchingAhead"> | null,
 ): boolean {
   return (
     menu === null ||
     menu.status === "NOT_READY" ||
+    menu.fetchingAhead === true ||
     menu.origin === "LIBRARY_FETCH"
   );
 }
 
-/**
- * Tells one drawing of a menu from another: the address of its first
- * picture, which changes when it is drawn from other clips. Null without a
- * picture.
- */
-export function menuDrawing(menu: DiscMenu | null): string | null {
-  for (const page of menu?.pages ?? []) {
-    const picture =
-      page.composites[0] ??
-      page.buttons.find((button) => button.pictures.length > 0)?.pictures[0];
-    if (picture) return picture.url;
+/** What is said of a button that selects nothing: why, where that is known. */
+export function menuNothingKey(button: Pick<MenuButton, "dependsOn">): string {
+  switch (button.dependsOn) {
+    case undefined:
+    case null:
+      return "optical.menu.selectsNothing";
+    case "RESUME":
+      return "optical.menu.dependsOn.resume";
+    case "BEFORE":
+      return "optical.menu.dependsOn.before";
+    case "RANDOM":
+      return "optical.menu.dependsOn.random";
+    case "TIMER":
+      return "optical.menu.dependsOn.timer";
+    case "SELECTION":
+      return "optical.menu.dependsOn.selection";
+    case "POSITION":
+      return "optical.menu.dependsOn.position";
+    case "UNREAD":
+      return "optical.menu.dependsOn.unread";
+    case "NOWHERE":
+      return "optical.menu.dependsOn.nowhere";
+    case "LIMIT":
+      return "optical.menu.dependsOn.limit";
+    case "UNKNOWN":
+      return "optical.menu.dependsOn.unknown";
+    default:
+      // A reason this build does not know.
+      return "optical.menu.dependsOn.unknown";
   }
-  return null;
+}
+
+/**
+ * How wide the page is shown for its height: the shape the disc gives it, or
+ * else its size's own. A DVD's pixels are not square.
+ */
+export function menuPageRatio(
+  page: Pick<MenuPage, "width" | "height" | "aspect">,
+): number {
+  switch (page.aspect) {
+    case "WIDE":
+      return 16 / 9;
+    case "STANDARD":
+      return 4 / 3;
+    default:
+      return page.height > 0 ? page.width / page.height : 1;
+  }
+}
+
+/** How wide `rect` of the page is shown for its height. */
+export function menuRectRatio(
+  rect: Pick<MenuRect, "width" | "height">,
+  page: Pick<MenuPage, "width" | "height" | "aspect">,
+): number {
+  if (page.width <= 0 || page.height <= 0 || rect.height <= 0) return 1;
+  return (
+    (rect.width / page.width / (rect.height / page.height)) *
+    menuPageRatio(page)
+  );
 }
 
 /** What choosing a button does in the import form. */

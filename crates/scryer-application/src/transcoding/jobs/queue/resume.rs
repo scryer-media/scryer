@@ -71,6 +71,11 @@ fn resume_basis_of(
     // Each Opus track's grid is the source's, and where it restarts is the
     // run's own.
     plain.opus.clear();
+    // What a run's own samples found is what it encoded with: its pieces
+    // stay good for the runs that repeat it.
+    if let Some(fields) = plain.video.as_mut().and_then(|video| video.fields.as_mut()) {
+        fields.found = None;
+    }
     let mut hasher = blake3::Hasher::new();
     // serde_json on purpose: hashed and stored as the basis of what a job
     // holds; the bytes are pinned by a golden test.
@@ -255,6 +260,14 @@ pub(crate) struct ResumeWanted {
     pub ffmpeg: Option<WorkerFfmpeg>,
 }
 
+/// Whether `pass` is still to say if its source goes to film's rate.
+fn film_rate_open(pass: &TranscodePass) -> bool {
+    pass.video
+        .as_ref()
+        .and_then(|video| video.fields)
+        .is_some_and(|fields| fields.film_rate_open())
+}
+
 /// BLAKE3 of everything a start is decided from: the job and its run, what
 /// its ledger holds, and the basis. In memory only: it matches a plan read
 /// for the job to the job as it stands.
@@ -282,6 +295,8 @@ fn resume_key(
         hasher.update(b"\0");
     }
     hasher.update(resume_basis(job, pass, ffmpeg)?.as_bytes());
+    // The basis leaves out what samples found, and the start turns on it.
+    hasher.update(&[u8::from(film_rate_open(pass))]);
     Ok(hasher.finalize().to_hex().to_string())
 }
 
@@ -661,8 +676,11 @@ async fn decide(
         return start;
     };
     let part = side_part(root, &job.id, prev);
+    // Whether a run that said nothing gave the source film's rate is not
+    // known, and this one may answer otherwise: nothing it left is joined.
+    let open = film_rate_open(pass);
     let same = prior.as_ref().is_some_and(|prior| {
-        basis.as_deref() == Some(prior.basis.as_str()) && prior.starts.len() == tracks
+        !open && basis.as_deref() == Some(prior.basis.as_str()) && prior.starts.len() == tracks
     });
     if !same {
         let held = !job.ledger.pieces.is_empty();
@@ -1078,6 +1096,32 @@ mod tests {
     /// The basis is stored with what a job holds and compared on its next
     /// run; its encoding is pinned, with and without the executor's ffmpeg
     /// and with each of the ffmpeg's optional parts both ways.
+    /// What a run's own samples found does not part it from the runs that
+    /// repeat it; whether a run was asked for film's rate does.
+    #[test]
+    fn a_found_field_treatment_does_not_change_the_basis() {
+        use super::super::super::plan::{FieldTreatment, FoundFields, PlannedFields};
+        use crate::transcoding::record::{FieldsOutcome, FilmRateOutcome};
+        let basis = |film_rate, found| {
+            let mut pass = crate::transcoding::jobs::pass_spec::tests::pass(
+                super::super::super::plan::PlannedEncoder::SvtAv1,
+            );
+            pass.video.as_mut().expect("encoded").fields = Some(PlannedFields {
+                film_rate,
+                found,
+                ..PlannedFields::sampled(1_331_500_000)
+            });
+            resume_basis_of("/media/Source Film (2001).mkv", 1, None, &pass, None).unwrap()
+        };
+        let found = Some(FoundFields {
+            class: FieldsOutcome::SoftTelecine,
+            treatment: FieldTreatment::FilmRate { first_frame_us: 7 },
+            film_rate: Some(FilmRateOutcome::Applied),
+        });
+        assert_eq!(basis(true, None), basis(true, found));
+        assert_ne!(basis(true, None), basis(false, None));
+    }
+
     #[test]
     fn resume_basis_is_pinned() {
         use crate::transcoding::workers::ffmpeg::FfmpegRelease;

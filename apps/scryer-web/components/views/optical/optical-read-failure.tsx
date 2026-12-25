@@ -173,19 +173,22 @@ export function OpticalReadOutcomeDetails({
 }
 
 /** What ended a read or a reader and its facts; nothing when it is unknown. */
-function OpticalReadCauseLine({
+export function OpticalReadCauseLine({
   id,
   cause,
+  factsOnly = false,
 }: {
   id: string;
   cause: OpticalReadCause | null;
+  /** What went wrong is said beside it: only the facts are shown. */
+  factsOnly?: boolean;
 }) {
   const t = useTranslate();
   const text = opticalReadCauseText(cause, t);
-  if (!text) return null;
+  if (!text || (factsOnly && text.facts.length === 0)) return null;
   return (
     <div id={id} className="w-full text-xs text-muted-foreground">
-      <p>{text.sentences.join(" ")}</p>
+      {factsOnly ? null : <p>{text.sentences.join(" ")}</p>}
       {text.facts.length > 0 ? (
         <ul className="flex flex-wrap gap-x-3 break-all">
           {text.facts.map((fact) => (

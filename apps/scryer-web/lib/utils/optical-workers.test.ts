@@ -7,6 +7,7 @@ import type {
 } from "../graphql/optical.ts";
 import en from "../i18n/locales/en.ts";
 import {
+  OPTICAL_KEY_UNUSED_KEY,
   OPTICAL_REGISTRATION_KEYS,
   opticalWorkerRows,
 } from "./optical-workers.ts";
@@ -19,10 +20,14 @@ function worker(
     own = false,
     enabled = true,
     registration = "UNREGISTERED",
+    doesDiscAndMenuWork = true,
+    keyUnused = false,
   }: {
     own?: boolean;
     enabled?: boolean;
     registration?: OpticalReaderRegistration;
+    doesDiscAndMenuWork?: boolean | null;
+    keyUnused?: boolean;
   } = {},
 ): OpticalWorker {
   return {
@@ -31,12 +36,30 @@ function worker(
     own,
     enabled,
     reading,
+    doesDiscAndMenuWork,
     readers: [
-      { kind: "FREE_MKV", missing: "NONE", registration: null },
-      { kind: "MAKE_MKV", missing: "REGISTRATION", registration },
+      {
+        kind: "FREE_MKV",
+        missing: "NONE",
+        registration: null,
+        keyUnused: false,
+      },
+      { kind: "MAKE_MKV", missing: "REGISTRATION", registration, keyUnused },
     ],
   };
 }
+
+test("a worker whose ffmpeg does no disc work is marked, one not known is not", () => {
+  const rows = opticalWorkerRows([
+    worker("w-a", "a", "ON"),
+    worker("w-b", "b", "ON", { doesDiscAndMenuWork: false }),
+    worker("w-c", "c", "DISCONNECTED", { doesDiscAndMenuWork: null }),
+  ]);
+  assert.deepEqual(
+    rows.map((row) => row.ffmpegUnsupported),
+    [false, true, false],
+  );
+});
 
 test("the disc reading list puts Scryer's own worker first, then names in order", () => {
   const rows = opticalWorkerRows([
@@ -81,6 +104,18 @@ test("only a worker that can take the key from Scryer is pointed at it", () => {
       registration,
     );
   }
+});
+
+test("a key the worker holds and does not use is said so", () => {
+  const rows = opticalWorkerRows([
+    worker("w-a", "a", "ON", { registration: "WORKER", keyUnused: true }),
+    worker("w-b", "b", "ON", { registration: "WORKER" }),
+  ]);
+  assert.deepEqual(
+    rows.map((row) => row.keyUnused),
+    [true, false],
+  );
+  assert.ok((en as Record<string, string>)[OPTICAL_KEY_UNUSED_KEY]);
 });
 
 test("a worker without MakeMKV names no registration", () => {

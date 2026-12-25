@@ -20,6 +20,7 @@ const BLOCK: usize = 1000;
 pub(super) fn optical_inventory() -> Optical {
     Optical {
         menu_clips: false,
+        menu_pages: false,
         resume_reads: false,
         hold_reads: false,
         title_builds: None,
@@ -72,6 +73,7 @@ pub(super) fn read_start(job: &str, run: u32, files: &[Vec<u8>]) -> OpticalReadS
         titles: Vec::new(),
         place: OpticalDiscPlace::Scryer,
         keep: None,
+        menu_language: None,
     }
 }
 
@@ -127,7 +129,12 @@ impl Drives {
             .unwrap();
         let (sender, pushes) = mpsc::channel(CONTROL_QUEUE);
         registry.set_control(id, sender);
-        registry.note_optical(id, false, Some(optical_inventory()));
+        registry.note_optical(
+            id,
+            false,
+            Some(optical_inventory()),
+            &crate::registry::disc_ffmpeg(),
+        );
         pushes
     }
 
@@ -268,6 +275,7 @@ impl Drives {
                 mapped: None,
                 resume: None,
                 title: None,
+                menu_language: None,
             } => {
                 assert_eq!((job.as_str(), run), (start.job_id.as_str(), start.run));
                 assert_eq!(spec.kind, PassKind::DiscRead);
@@ -289,6 +297,117 @@ impl Drives {
 
 pub(super) fn digest(bytes: &[u8]) -> [u8; 32] {
     *blake3::hash(bytes).as_bytes()
+}
+
+/// A worker that draws menus is granted the room for one beside the read's
+/// files, and the menu it sends reaches the import apart from them. One that
+/// does not may send none, and its read runs as ever.
+#[tokio::test]
+async fn a_disc_read_brings_its_menu_where_the_worker_draws_menus() {
+    use scryer_application::optical::early_menu::FetchedMenu;
+    use scryer_transcode_link::menu_pages::{DiscLanguage, MenuPagesFault, MenuPagesState};
+    const PAGES: &[u8] = b"synthetic pages";
+    let failed = MenuPagesState::Failed(MenuPagesFault::NoMenu);
+    for (menu_pages, state, frame) in [
+        (true, Some(MenuPagesState::Complete), Some(PAGES)),
+        (true, Some(failed), None),
+        (true, None, None),
+        (false, None, None),
+    ] {
+        let mut drives = Drives::new("disc-read-menu", 1);
+        let worker = worker(0);
+        drives.registry.note_optical(
+            1,
+            false,
+            Some(Optical {
+                menu_pages,
+                ..optical_inventory()
+            }),
+            &crate::registry::disc_ffmpeg(),
+        );
+        let files = stream_files(1, &[BLOCK]);
+        let start = OpticalReadStart {
+            menu_language: Some("de"),
+            ..read_start("read-menu", 1, &files)
+        };
+        assert!(drives.jobs.start_optical_read(&worker, &start));
+        let asked = std::iter::from_fn(|| drives.pushes[0].try_recv().ok())
+            .find_map(|push| match push {
+                Push::Pass { menu_language, .. } => Some(menu_language),
+                _ => None,
+            })
+            .expect("the read's pass");
+        assert_eq!(asked, DiscLanguage::new("de"));
+
+        bounded(drives.upload_file(&worker, &start, 0, &files[0], digest(&files[0])))
+            .await
+            .unwrap();
+        let target = Target::MenuPages { run: 1 };
+        let offered = drives
+            .jobs
+            .leases()
+            .authorize(
+                &worker,
+                Route::UploadFinish {
+                    job: start.job_id.clone(),
+                    target,
+                },
+            )
+            .is_ok();
+        assert_eq!(offered, menu_pages);
+        if let Some(frame) = frame {
+            let upload = drives.upload_lease(&worker, &start.job_id, target);
+            bounded(drives.jobs.upload_block(
+                &drives.sink,
+                &worker,
+                &upload,
+                0,
+                Bytes::copy_from_slice(frame),
+                Some(crc64(frame)),
+            ))
+            .await
+            .map_err(|refusal| refusal.error)
+            .unwrap();
+            bounded(drives.jobs.finish(
+                &drives.sink,
+                &worker,
+                &upload,
+                UploadFinish {
+                    size: frame.len() as u64,
+                    crc: crc64(frame),
+                    blake3: None,
+                },
+            ))
+            .await
+            .unwrap();
+        }
+        let told = PassReport {
+            menu_pages: state.clone(),
+            ..report(PassEnd::PassDone)
+        };
+        bounded(drives.jobs.report(
+            &drives.sink,
+            &worker,
+            &drives.pass_lease(&worker, &start.job_id, 1),
+            told,
+        ))
+        .await
+        .unwrap();
+        let wanted: Vec<_> = state
+            .map(|state| {
+                let menu = FetchedMenu {
+                    state: Some(state),
+                    pages: frame.map(<[u8]>::to_vec),
+                    cause: None,
+                };
+                (start.job_id.clone(), Some("de"), menu)
+            })
+            .into_iter()
+            .collect();
+        assert_eq!(*drives.sink.menus.lock().unwrap(), wanted);
+        assert_eq!(drives.sink.pieces.lock().unwrap().len(), 1);
+        assert_eq!(drives.sink.reads.lock().unwrap().len(), 1);
+    }
 }
 
 #[tokio::test]
@@ -488,6 +607,94 @@ fn a_read_report_names_its_unreadable_files_by_path_and_says_the_hashes_went_unc
     });
     let read = super::super::optical_read_report(&report, &files);
     assert!(read.unreadable.is_empty());
+}
+
+/// A clean read that its reader only cannot vouch for is told apart from a
+/// damaged one by the kind its worker gives, although a worker ends both the
+/// same way.
+#[test]
+fn a_read_that_is_only_unvouched_is_not_told_as_damaged() {
+    use scryer_application::optical::OpticalReadCauseKind;
+    use scryer_application::transcoding::jobs::OpticalReadFile;
+    use scryer_transcode_command::ReaderKind;
+    use scryer_transcode_link::messages::{ReaderAttempt, Unreadable};
+    use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind};
+    let files = [OpticalReadFile {
+        path: "VIDEO_TS/VTS_01_1.VOB".into(),
+        length: 4096,
+    }];
+    let ended = |cause: ReadCause| {
+        let mut ended = report(PassEnd::PassDiscUnreadable);
+        ended.reader = Some(ReaderKind::MakeMkv);
+        ended.read_cause = Some(cause.clone());
+        ended.tried = vec![ReaderAttempt {
+            cause: Some(cause),
+            ..ReaderAttempt::new(ReaderKind::MakeMkv, PassEnd::PassDiscUnreadable)
+        }];
+        ended.unreadable = vec![Unreadable {
+            index: 0,
+            bytes: None,
+        }];
+        ended
+    };
+    let told = |report: &PassReport| {
+        let read = super::super::optical_read_report(report, &files);
+        (
+            read.cause.map(|cause| cause.kind),
+            read.tried[0].cause.as_ref().map(|cause| cause.kind),
+        )
+    };
+    let unvouched = Some(OpticalReadCauseKind::Unvouched);
+    let clean = ended(ReadCause::new(ReadCauseKind::Unvouched));
+    assert_eq!(told(&clean), (unvouched, unvouched));
+    assert_eq!(super::super::only_unvouched(&clean), Some(1));
+
+    // Damage stays damage, whether or not it names a file.
+    let damaged = Some(OpticalReadCauseKind::Damaged);
+    for file in [None, Some(0)] {
+        let report = ended(ReadCause {
+            file,
+            ..ReadCause::new(ReadCauseKind::Damaged)
+        });
+        assert_eq!(told(&report), (damaged, damaged));
+        assert_eq!(super::super::only_unvouched(&report), None);
+    }
+}
+
+/// What fails in the look for a disc's menu after a good read is not said of
+/// the read.
+#[test]
+fn a_failed_look_for_the_menu_is_no_cause_of_the_read() {
+    use scryer_transcode_link::menu_pages::{MenuPagesFault, MenuPagesState};
+    use scryer_transcode_link::navigation_fault::{NavigationFault, NavigationFaultKind};
+    use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind};
+    let mut report = PassReport {
+        menu_pages: Some(MenuPagesState::Failed(MenuPagesFault::FileUnreadable)),
+        navigation_fault: Some(
+            NavigationFault::new(NavigationFaultKind::MenuFileTooLarge).naming("BDMV/menu.jar"),
+        ),
+        ..report(PassEnd::PassDone)
+    };
+    assert_eq!(super::super::optical_read_report(&report, &[]).cause, None);
+    let why = |report: &PassReport| {
+        let menu = super::super::navigation::brought_menu(report, None)?;
+        menu.cause.map(|cause| (cause.kind, cause.file))
+    };
+    // It is said of the menu, with the file it names.
+    let of_menu = scryer_application::optical::OpticalReadCauseKind::MenuClipsFailed;
+    assert_eq!(why(&report), Some((of_menu, Some("BDMV/menu.jar".into()))));
+    // What the read itself failed at is not.
+    let failed_read = PassReport {
+        read_cause: Some(ReadCause::new(ReadCauseKind::Damaged)),
+        ..report.clone()
+    };
+    assert_eq!(why(&failed_read), None);
+    report.menu_pages = None;
+    assert!(
+        super::super::optical_read_report(&report, &[])
+            .cause
+            .is_some()
+    );
 }
 
 #[tokio::test]
@@ -708,8 +915,11 @@ async fn a_read_of_chosen_titles_keeps_each_mkv_and_reports_each_title() {
         missing: ReaderMissing::None,
         registration: None,
         title_read: true,
+        key_unused: false,
     });
-    drives.registry.note_optical(1, false, Some(inventory));
+    drives
+        .registry
+        .note_optical(1, false, Some(inventory), &crate::registry::disc_ffmpeg());
     assert!(drives.jobs.start_optical_read(&worker, &start));
     assert!(matches!(
         drives.pushes[0].try_recv(),
@@ -1120,13 +1330,16 @@ fn lease_titles(drives: &Drives, worker: &str, job: &str, caps: &[usize]) {
         missing: ReaderMissing::None,
         registration: None,
         title_read: true,
+        key_unused: false,
     }];
-    assert!(
-        drives
-            .jobs
-            .leases()
-            .allow_title_pass(worker, job, 1, &spec, &optical)
-    );
+    assert!(drives.jobs.leases().allow_title_pass(
+        worker,
+        job,
+        1,
+        &spec,
+        &optical,
+        &crate::registry::disc_ffmpeg()
+    ));
 }
 
 #[tokio::test]

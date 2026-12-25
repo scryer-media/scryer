@@ -58,9 +58,19 @@ struct Sink {
     withdrawn: Mutex<Vec<(String, u32, u32)>>,
     /// Files told of while they were sent: job, run, file and bytes here.
     arriving: Mutex<Vec<(String, u32, u32, u64)>>,
+    /// Menus that came with disc reads: job, language asked and what came.
+    menus: Mutex<Vec<BroughtMenu>>,
+    /// What passes that were stopped found of their source: job and run.
+    stopped_ended: Mutex<Vec<(String, String, u32, Option<FoundFields>)>>,
     /// Recording a piece panics.
     broken: AtomicBool,
 }
+
+type BroughtMenu = (
+    String,
+    Option<&'static str>,
+    scryer_application::optical::early_menu::FetchedMenu,
+);
 
 struct RoomGate {
     asked: Semaphore,
@@ -69,6 +79,18 @@ struct RoomGate {
 
 #[async_trait]
 impl JobSink for Sink {
+    fn optical_menu_brought(
+        &self,
+        job_id: &str,
+        language: Option<&'static str>,
+        menu: scryer_application::optical::early_menu::FetchedMenu,
+    ) {
+        self.menus
+            .lock()
+            .unwrap()
+            .push((job_id.to_string(), language, menu));
+    }
+
     async fn record_piece(
         &self,
         _worker_id: &str,
@@ -126,6 +148,22 @@ impl JobSink for Sink {
             .unwrap()
             .take()
             .unwrap_or(TranscodeRunAnswer::Nothing))
+    }
+
+    async fn stopped_pass_ended(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        found: Option<FoundFields>,
+    ) -> AppResult<()> {
+        self.stopped_ended.lock().unwrap().push((
+            worker_id.to_string(),
+            job_id.to_string(),
+            run,
+            found,
+        ));
+        Ok(())
     }
 
     async fn source_changed(&self, _worker_id: &str, job_id: &str, found: Option<u64>) {
@@ -306,10 +344,12 @@ fn report(end: PassEnd) -> PassReport {
         title: None,
         phases: Vec::new(),
         menu_clips: None,
+        menu_pages: None,
         reader: None,
         tried: Vec::new(),
         unreadable: Vec::new(),
         end,
+        evidence: None,
         detail: "synthetic detail".to_string(),
         exit_code: Some(0),
         wall_ms: 1,
@@ -330,6 +370,7 @@ fn report(end: PassEnd) -> PassReport {
         menu_text: None,
         titles: Vec::new(),
         read_cause: None,
+        navigation_fault: None,
         kept: None,
         accepted: Vec::new(),
     }
@@ -949,6 +990,7 @@ async fn a_report_goes_to_the_queue_and_its_answer_is_pushed() {
             resume: None,
             title: None,
             mapped,
+            menu_language: None,
         } => {
             assert_eq!((job.as_str(), run, keep_from), (JOB, 2, Some(0)));
             assert!(spec.video.is_none());
@@ -1495,6 +1537,7 @@ fn what_a_workers_field_samples_found_is_carried_with_its_run() {
             class,
             first_frame_us: Some(0),
             spans: Vec::new(),
+            film_rate: None,
         });
         pass_end(done).ran.expect("the run is carried").fields
     };
@@ -1525,6 +1568,7 @@ fn what_a_passs_samples_found_is_carried_as_its_treatment() {
             class,
             first_frame_us,
             spans: Vec::new(),
+            film_rate: None,
         });
         pass_end(ended).fields_found
     };
@@ -1570,11 +1614,155 @@ fn what_a_passs_samples_found_is_carried_as_its_treatment() {
         ] {
             assert_eq!(
                 found(end, class, first_frame_us),
-                carried.map(|(class, treatment)| FoundFields { class, treatment }),
+                carried.map(|(class, treatment)| FoundFields {
+                    class,
+                    treatment,
+                    film_rate: None,
+                }),
                 "{end:?} {class:?}"
             );
         }
     }
+}
+
+/// Whether a worker gave flagged film its rate is carried with its run and
+/// with the treatment later passes repeat; an outcome this build does not
+/// know is recorded, but no later pass builds on it.
+#[test]
+fn whether_film_got_its_rate_is_carried_with_the_run_and_its_treatment() {
+    use scryer_application::transcoding::jobs::plan::{FieldTreatment, FoundFields};
+    use scryer_application::transcoding::record::{FieldsOutcome, FilmRateKept, FilmRateOutcome};
+    use scryer_transcode_command::field_scan::{
+        FieldClass, FieldScan, FilmRateOutcome as Said, KeptTimes,
+    };
+    use scryer_transcode_link::checkin::FfmpegSource;
+    use scryer_transcode_link::messages::{FfmpegIdentity, Ran};
+    let kept = |why, frame| FilmRateOutcome::Kept { why, frame };
+    for (said, outcome, treatment) in [
+        (
+            Said::Applied,
+            FilmRateOutcome::Applied,
+            Some(FieldTreatment::FilmRate {
+                first_frame_us: 66_733,
+            }),
+        ),
+        (
+            Said::Kept {
+                why: KeptTimes::OffRate,
+                frame: Some(1_003),
+            },
+            kept(FilmRateKept::OffRate, Some(1_003)),
+            Some(FieldTreatment::None),
+        ),
+        (
+            Said::kept(KeptTimes::OutOfTime),
+            kept(FilmRateKept::OutOfTime, None),
+            Some(FieldTreatment::None),
+        ),
+        (Said::Unknown, FilmRateOutcome::Unknown, None),
+    ] {
+        let mut ended = report(PassEnd::PassDone);
+        ended.ran = Some(Ran {
+            argv: vec!["-i".to_string()],
+            cut: false,
+            ffmpeg: FfmpegIdentity {
+                version: None,
+                release: None,
+                fork: None,
+                source: FfmpegSource::Bundled,
+            },
+        });
+        ended.fields = Some(FieldScan {
+            class: FieldClass::SoftTelecine,
+            first_frame_us: Some(66_733),
+            spans: Vec::new(),
+            film_rate: Some(said),
+        });
+        let end = pass_end(ended);
+        assert_eq!(
+            end.fields_found,
+            treatment.map(|treatment| FoundFields {
+                class: FieldsOutcome::SoftTelecine,
+                treatment,
+                film_rate: Some(outcome),
+            }),
+            "{said:?}"
+        );
+        let ran = end.ran.expect("the run is carried");
+        assert_eq!(ran.fields, Some(FieldsOutcome::SoftTelecine));
+        assert_eq!(ran.film_rate, Some(outcome));
+    }
+}
+
+/// The worker's report of a pass it was told to stop comes after the job's
+/// lease ended: it is refused, but what the pass found of the source is
+/// kept, once, and only from the worker that was told and of the run it was
+/// told to stop. A report that found nothing is told too: the job may wait
+/// for it.
+#[tokio::test]
+async fn what_a_stopped_pass_found_is_kept_though_its_lease_is_over() {
+    use scryer_application::transcoding::record::{FieldsOutcome, FilmRateOutcome};
+    use scryer_transcode_command::field_scan::{FieldClass, FieldScan};
+    let fixture = Fixture::new("stopped", 10);
+    fixture.grant();
+    assert!(fixture.jobs.allow(WORKER, JOB, 1, false));
+    assert!(
+        !fixture.jobs.was_stopped(WORKER, JOB, 1),
+        "nothing stopped it"
+    );
+    fixture.jobs.stop(WORKER, JOB);
+    let refused = fixture.jobs.leases().authorize(
+        WORKER,
+        Route::Report {
+            job: JOB.to_string(),
+            run: 1,
+        },
+    );
+    assert!(refused.is_err(), "the lease is over");
+
+    let mut cancelled = report(PassEnd::PassCancelled);
+    cancelled.fields = Some(FieldScan {
+        class: FieldClass::SoftTelecine,
+        first_frame_us: Some(66_733),
+        spans: Vec::new(),
+        film_rate: Some(LinkFilmRate::Applied),
+    });
+    assert!(!fixture.jobs.was_stopped("worker-b", JOB, 1));
+    assert!(!fixture.jobs.was_stopped(WORKER, JOB, 2));
+    for (worker, run) in [("worker-b", 1), (WORKER, 2), (WORKER, 1), (WORKER, 1)] {
+        fixture
+            .jobs
+            .stopped_report(&fixture.sink, worker, JOB, run, &cancelled)
+            .await;
+    }
+    assert!(!fixture.jobs.was_stopped(WORKER, JOB, 1), "it has reported");
+    let found = FoundFields {
+        class: FieldsOutcome::SoftTelecine,
+        treatment: FieldTreatment::FilmRate {
+            first_frame_us: 66_733,
+        },
+        film_rate: Some(FilmRateOutcome::Applied),
+    };
+    let ended = |run, found| (WORKER.to_string(), JOB.to_string(), run, found);
+    assert_eq!(
+        *fixture.sink.stopped_ended.lock().unwrap(),
+        [ended(1, Some(found))]
+    );
+
+    // Its next run is stopped before anything was found.
+    fixture.grant();
+    assert!(fixture.jobs.allow(WORKER, JOB, 2, false));
+    fixture.jobs.stop(WORKER, JOB);
+    assert!(!fixture.jobs.was_stopped(WORKER, JOB, 1), "the last run");
+    let nothing = report(PassEnd::PassCancelled);
+    fixture
+        .jobs
+        .stopped_report(&fixture.sink, WORKER, JOB, 2, &nothing)
+        .await;
+    assert_eq!(
+        fixture.sink.stopped_ended.lock().unwrap().last(),
+        Some(&ended(2, None))
+    );
 }
 
 /// A next run that reads another source, as each play item of a disc job

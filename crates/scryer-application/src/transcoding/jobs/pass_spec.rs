@@ -33,16 +33,23 @@ const MPEGTS_PROBE_US: u64 = 600_000_000;
 const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
 
 /// The field treatment a pass names: the one a pass before it found, else
-/// a sampling of the pictures; `None` for pictures left as they are.
+/// a sampling of the pictures; `None` for pictures left as they are, and
+/// for whole frames this run's worker is not asked about.
 pub(crate) fn field_treatment(fields: PlannedFields) -> Option<command::Fields> {
-    match fields.found.map(|found| found.treatment) {
-        None | Some(FieldTreatment::Unknown) => Some(command::Fields::Measure {
-            duration_us: fields.duration_us,
-        }),
+    match fields.known() {
+        None | Some(FieldTreatment::Unknown) => {
+            fields.treats().then_some(command::Fields::Measure {
+                duration_us: fields.duration_us,
+                film_rate: fields.film_rate,
+            })
+        }
         Some(FieldTreatment::None) => None,
         Some(FieldTreatment::Deinterlace) => Some(command::Fields::Deinterlace),
         Some(FieldTreatment::InverseTelecine { first_frame_us }) => {
             Some(command::Fields::InverseTelecine { first_frame_us })
+        }
+        Some(FieldTreatment::FilmRate { first_frame_us }) => {
+            Some(command::Fields::FilmRate { first_frame_us })
         }
     }
 }

@@ -16074,6 +16074,11 @@ const nb: LocaleDictionary = {
     "Den stoppet: arbeidsmappen kunne ikke brukes.",
   "transcoding.localWorker.exit.scratchLocked":
     "Den stoppet: en annen arbeiderprosess bruker arbeidsmappen.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Den stoppet: den er ikke registrert hos Scryer.",
+  "transcoding.localWorker.exit.refused": "Den stoppet: Scryer avviste den.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Den stoppet: Scryer-instansen som svarte, er ikke den den ble registrert hos.",
   "transcoding.localWorker.exit.failed":
     "Den stoppet etter en feil. Scryers logg har detaljene.",
   "transcoding.localWorker.exit.killed":
@@ -16096,6 +16101,8 @@ const nb: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Se etter oppdateringer",
   "transcoding.managedFfmpeg.install": "Installer ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Oppgrader til {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryers ffmpeg {{installed}} er for gammel til å lese plater, vise menyene deres eller lage forhåndsvisninger. Den kjører fortsatt andre transkodinger. Oppgrader til {{required}} for å arbeide med plater.",
   "transcoding.managedFfmpeg.installStarted":
     "Installerer Scryers ffmpeg i bakgrunnen.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16427,6 +16434,27 @@ const nb: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Blandet eller uklart, avflettet med felthastighet",
   "transcoding.record.fields.UNKNOWN": "Ukjent for denne versjonen",
+  "transcoding.record.filmRate.APPLIED":
+    "Film med pulldown-flagg, satt til filmhastighet",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film med pulldown-flagg, resultatet er ukjent for denne versjonen",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film med pulldown-flagg, kildens timing er beholdt: det første bildet har ikke tidsstempel",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film med pulldown-flagg, kildens timing er beholdt: et bilde har ikke tidsstempel",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film med pulldown-flagg, kildens timing er beholdt: et bilde vises ikke i 2 eller 3 felt",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film med pulldown-flagg, kildens timing er beholdt: et bilde passer ikke til filmhastigheten",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film med pulldown-flagg, kildens timing er beholdt: tidsstemplene til bildene kunne ikke leses",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film med pulldown-flagg, kildens timing er beholdt: det tok for lang tid å lese alle bildene",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film med pulldown-flagg, kildens timing er beholdt: sammenligninger beholder kildens timing",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film med pulldown-flagg, kildens timing er beholdt: årsaken er ukjent for denne versjonen",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (bilde {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Samme som kilden",
   "transcoding.record.sourceBitDepth": "Kildens bitdybde",
   "transcoding.record.bits": "{{count}} bit",
@@ -16706,6 +16734,8 @@ const nb: LocaleDictionary = {
     "Arbeideren kunne ikke sikre hvordan ffmpeg leser kildefiler, så den tar ingen jobber.",
   "transcoding.health.probing":
     "Arbeideren starter og tester fortsatt den midlertidige mappen og ffmpeg. Den får jobber når testene er ferdige.",
+  "transcoding.health.paused":
+    "Arbeideren er satt på pause på maskinen sin. Den får ingen nye jobber før den gjenopptas der.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} hos arbeideren er eldre enn {{minimum}}, den eldste utgivelsen Scryer bruker, så den får ingen jobber.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16771,6 +16801,11 @@ const nb: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Funnet i systemstien",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-bygg",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Ukjent kilde",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryers bygg",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryers bygg, for gammelt for plater og menyer",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Eksternt bygg, ingen plater eller menyer",
   "transcoding.workers.encoders": "Kodere",
   "transcoding.workers.hardwareEncoders": "Maskinvarekodere",
   "transcoding.workers.standing.behind":
@@ -16936,7 +16971,7 @@ const nb: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Slå på proxyen før du slår på denne verten.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Skriv inn et programnavn, f.eks. ffmpeg, eller en fullstendig sti på høyst {{max}} tegn.",
+    "Skriv inn en fullstendig sti på høyst {{max}} tegn, eller la feltet stå tomt for ffmpeg som følger med arbeideren.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Skriv inn en mappe på verten for kodingsresultater.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16969,6 +17004,11 @@ const nb: LocaleDictionary = {
     "Arbeideren kunne ikke bruke den midlertidige mappen.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "En annen arbeider bruker den midlertidige mappen.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Arbeideren er ikke registrert hos Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer avviste arbeideren.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Scryer-instansen som svarte, er ikke den arbeideren ble registrert hos.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Noe på verten skrev ut tekst før arbeideren startet, vanligvis en oppstartsfil for skallet. Sørg for at den ikke skriver ut noe når det ikke finnes en terminal.",
   "transcoding.refusal.sshWorkerFailed": "Arbeideren avsluttet med en feil.",
@@ -17057,10 +17097,10 @@ const nb: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Bare SSH-tunnelproxyer vises.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-sti",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Et programnavn i PATH på verten, eller en fullstendig sti. La stå tomt for ffmpeg.",
+    "La stå tomt for ffmpeg som følger med arbeideren. Enhver annen ffmpeg krever en fullstendig sti, støttes ikke og håndterer verken plater eller menyer.",
   "transcoding.sshHosts.workerPath": "Arbeidersti",
   "transcoding.sshHosts.workerPathHelp":
-    "Den fullstendige stien til programmet scryer-transcode-worker på verten, for eksempel /usr/local/bin/scryer-transcode-worker.",
+    "Den fullstendige stien til programmet scryer-transcode-worker på verten, for eksempel /opt/scryer-transcode/scryer-transcode-worker. Behold resten av utgivelsens arkiv ved siden av, også mappen ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Midlertidig mappe",
   "transcoding.sshHosts.scratchDirHelp":
     "En mappe på verten der kodinger skriver resultatet sitt.",
@@ -17527,6 +17567,8 @@ const nb: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "Det er en annen plate i stasjonen. Sett tilbake platen denne importen leste.",
   "optical.refusal.discUnreadable": "Platen kan ikke leses.",
+  "optical.refusal.discCopyProtected":
+    "Stasjonen nektet å lese informasjonsfilene på denne platen på grunn av kopibeskyttelsen.",
   "optical.refusal.discFormatUnsupported": "Dette plateformatet støttes ikke.",
   "optical.refusal.navigationTooLarge":
     "Navigasjonsfilene på platen er for store til å leses.",
@@ -17562,7 +17604,7 @@ const nb: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "For mange titler er valgt.",
   "optical.refusal.copyExpired": "Kopien av denne platen er utløpt.",
   "optical.refusal.previewUnavailable":
-    "Ingen arbeider kan lage forhåndsvisninger akkurat nå. Prøv igjen om litt.",
+    "Ingen tilkoblet arbeider kan lage forhåndsvisninger. Koble til en som kjører Scryers ffmpeg.",
   "optical.refusal.previewLimit":
     "For mange forhåndsvisninger kjører. Prøv igjen om litt.",
   "optical.refusal.settingInvalid":
@@ -17580,6 +17622,10 @@ const nb: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Skuffen i stasjonen kunne ikke åpnes.",
   "optical.refusal.workerDisabled":
     "Platelesing er slått av for denne workeren.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Denne workeren kan ikke lese plater, vise menyer eller lage forhåndsvisninger, fordi den ikke kjører en ny nok utgave av Scryers ffmpeg. Oppdater workeren og dens ffmpeg, og angi ingen annen ffmpeg for den.",
+  "optical.refusal.workerPaused":
+    "Workeren til denne stasjonen er satt på pause på maskinen sin. Gjenoppta den der, og prøv igjen.",
   "optical.refusal.keyFileNameInvalid": "Gi nøkkelfilen et vanlig filnavn.",
   "optical.refusal.makemkvKeyInvalid":
     "Dette er ikke en MakeMKV-registreringsnøkkel. Kontroller at hele nøkkelen er kopiert.",
@@ -17599,7 +17645,6 @@ const nb: LocaleDictionary = {
     "Dette klippet kan ikke lenger åpnes. Åpne det på nytt.",
   "optical.refusal.previewTicketExpired":
     "Tilgangen til dette klippet er utløpt. Åpne det på nytt.",
-  "optical.refusal.menuTimedOut": "Menyen kunne ikke tegnes i tide.",
   "optical.drive.import": "Importer",
   "optical.drive.viewImport": "Vis import",
   "optical.drive.viewTitleImport": "Vis importen for denne tittelen",
@@ -17617,18 +17662,36 @@ const nb: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Velg tittelen i biblioteket som platen skal importeres til.",
   "optical.discImport.titlePlaceholder": "Søk i biblioteket",
-  "optical.menu.pending":
-    "Platens meny vises så snart filene dens er kopiert fra platen.",
-  "optical.menu.fetchingAhead": "Henter menyen fra platen…",
+  "optical.menu.pending": "Platens meny vises når platen er kopiert.",
+  "optical.menu.fetchingAhead":
+    "Henter og tegner platens meny… Dette kan ta mange minutter; titler kan velges i mellomtiden.",
+  "optical.menu.fetchingProtected":
+    "Leser den beskyttede menyen fra platen: {{read}} av {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Menyen vises under kopieringen. Den kan komme før kopieringen når MakeMKV på workeren er registrert.",
+    "Menyen vises etter kopieringen. Den kan komme før kopieringen når MakeMKV på workeren er registrert.",
   "optical.menu.aheadLibraryMissing":
-    "Menyen vises under kopieringen: MakeMKV-biblioteket er ikke installert på workeren.",
-  "optical.menu.drawing": "Diskmenyen tegnes…",
-  "optical.menu.restNotDrawn": "Resten av menyen kunne ikke tegnes i tide.",
+    "Menyen vises etter kopieringen: MakeMKV-biblioteket er ikke installert på workeren.",
+  "optical.menu.aheadNoRoom":
+    "Menyen vises etter kopieringen: workeren har ikke nok ledig plass til menyens filer.",
+  "optical.menu.aheadCopyProtected":
+    "Menyen vises etter kopieringen: platens kopibeskyttelse hindret workeren i å lese den tidligere.",
+  "optical.menu.aheadStalled":
+    "Menyen vises etter kopieringen: platen sluttet å gi data mens workeren leste menyen.",
   "optical.menu.language": "Menyspråk: {{language}}",
   "optical.menu.java":
-    "Menyen på denne platen er en Java-meny og kan ikke leses. Avspillingsrekkefølge, kapittelbilder og klipp er fortsatt tilgjengelige.",
+    "Menyen på denne platen er en Java-meny, og det er ikke kjent hva punktene spiller av. Avspillingsrekkefølge, kapittelbilder og klipp er fortsatt tilgjengelige.",
+  "optical.menu.partial":
+    "Menyen på denne platen kunne ikke vises i sin helhet, så sider, punkter eller bilder kan mangle.",
+  "optical.menu.nothing":
+    "Menyen på denne platen har ingen side med noe å velge.",
+  "optical.menu.cutShort":
+    "Tegningen av menyen på denne platen ble avbrutt før noen av sidene var ferdige.",
+  "optical.menu.damaged":
+    "Menyen på denne platen kunne ikke vises: en fil den trenger, mangler eller er skadet.",
+  "optical.menu.scrambled":
+    "Menyen på denne platen kunne ikke vises: filene er fortsatt krypterte.",
+  "optical.menu.limit":
+    "Menyen på denne platen kunne ikke vises: den trenger mer minne eller tid enn den får.",
   "optical.menu.none": "Denne platen har ingen meny.",
   "optical.menu.unreadable":
     "Platens meny kunne ikke leses. Avspillingsrekkefølge, kapittelbilder og klipp er fortsatt tilgjengelige.",
@@ -17647,6 +17710,23 @@ const nb: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Spiller av en tittel som ikke tilbys for import",
   "optical.menu.selectsNothing": "Velger ingenting på denne disken",
+  "optical.menu.dependsOn.resume":
+    "Fortsetter tittelen som ble spilt av da menyen ble åpnet",
+  "optical.menu.dependsOn.before":
+    "Hva den spiller av, avhenger av hva som ble valgt eller spilt av før",
+  "optical.menu.dependsOn.random": "Spiller av noe tilfeldig",
+  "optical.menu.dependsOn.timer": "Hva den spiller av, avhenger av en tidtaker",
+  "optical.menu.dependsOn.selection":
+    "Hva den spiller av, avhenger av hvilken knapp som var valgt på en annen side",
+  "optical.menu.dependsOn.position":
+    "Hva den spiller av, avhenger av hvor langt en tittel ble spilt av",
+  "optical.menu.dependsOn.unread":
+    "Det er ukjent hva den spiller av: en del av menyen kunne ikke leses",
+  "optical.menu.dependsOn.nowhere": "Fører ingen steder på denne disken",
+  "optical.menu.dependsOn.limit":
+    "Det er ukjent hva den spiller av: kommandoene er for lange å følge",
+  "optical.menu.dependsOn.unknown":
+    "Hva den spiller av, avgjøres først mens disken spilles av",
   "optical.preview.showFrames": "Vis kapittelbilder",
   "optical.preview.show": "Forhåndsvisning",
   "optical.preview.hide": "Skjul forhåndsvisning",
@@ -17689,6 +17769,8 @@ const nb: LocaleDictionary = {
   "optical.progress.starting": "Starter lesing av disken på arbeideren",
   "optical.progress.workerReadOf":
     "Leser disken på arbeideren: {{read}} av {{total}}",
+  "optical.progress.checkingOf":
+    "Kontrollerer det som ble lest på arbeideren: {{checked}} av {{total}}",
   "optical.progress.copyOf": "Kopierer til Scryer: {{received}} av {{total}}",
   "optical.progress.copySoFar": "Kopierer til Scryer: {{received}} så langt",
   "optical.progress.resuming":
@@ -17735,6 +17817,9 @@ const nb: LocaleDictionary = {
     "Kopier hele platen for å importere disse, for eksempel episoder MakeMKV bare tilbyr som én lang tittel.",
   "optical.copy.noneOffered":
     "Ingen av titlene på denne platen kan leses for seg selv. Velg hele platen for å importere dem.",
+  "optical.withheld.title": "Titler Scryer ikke kan importere",
+  "optical.withheld.help":
+    "Disse titlene er lange nok til å være en episode, så en av platens episoder kan være blant dem.",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installert",
   "optical.reader.missingKeys": "{{reader}}: nøkkelfil mangler",
@@ -17812,6 +17897,8 @@ const nb: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV-registrering: bare på selve workeren, som ikke tar imot nøkkel fra Scryer",
   "optical.registration.unknown": "MakeMKV-registrering: ukjent kilde",
+  "optical.registration.keyUnused":
+    "MakeMKV bruker registreringen som allerede finnes på arbeiderens vert. Nøkkelen arbeideren har, brukes ikke.",
   "optical.registration.enter": "Skriv inn en nøkkel",
   "optical.keyFiles.title": "Dine nøkkelfiler",
   "optical.keyFiles.help":
@@ -17850,6 +17937,11 @@ const nb: LocaleDictionary = {
     "Denne tittelen spiller det samme som en annen valgt tittel. Velg én av dem.",
   "optical.refusal.titleUnsupported":
     "Scryer kan ikke kopiere denne tittelen: diskleseren kunne ikke beskrive innholdet. Utelat den.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer kunne ikke følge hvordan platen spiller av denne tittelen, så innholdet er ikke kjent.",
+  "optical.refusal.titleStill": "Denne tittelen er et stillbilde.",
+  "optical.refusal.titleRepeatsClip":
+    "Denne tittelen spiller av samme del av platen flere ganger, slik en sløyfe bak en meny gjør.",
   "optical.refusal.titleDeleted":
     "Tittelen i biblioteket ble slettet før denne tittelen ble plassert.",
   "optical.refusal.importCancelled":
@@ -17952,6 +18044,8 @@ const nb: LocaleDictionary = {
   "optical.cause.driveCheck":
     "Stasjonen kunne ikke kontrolleres før lesingen startet.",
   "optical.cause.navigation": "Platens navigasjonsfiler kunne ikke leses.",
+  "optical.cause.menuClips":
+    "Workeren kunne ikke hente filene platens meny tegnes fra.",
   "optical.cause.scratchRoom":
     "Arbeideren hadde ikke nok ledig plass til å kopiere platen.",
   "optical.cause.rereadRoom":
@@ -17991,6 +18085,8 @@ const nb: LocaleDictionary = {
     "Arbeideren brukte fortsatt filene den hadde beholdt fra et tidligere forsøk på denne lesingen.",
   "optical.cause.damaged":
     "Noen filer inneholder deler leseren ikke kunne lese.",
+  "optical.cause.unvouched":
+    "Alle filene ble kopiert, men leseren kan ikke bekrefte at de er riktige.",
   "optical.cause.readsDisagree":
     "To lesinger av platen ga forskjellige data for noen filer.",
   "optical.cause.notHeld": "Platen som ble lest, var ikke lenger i stasjonen.",
@@ -18069,6 +18165,25 @@ const nb: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Denne tittelen mislyktes, og Scryer registrerte ingen årsak. Prøv igjen.",
   "optical.status.titleHeld": "En tittel trenger oppmerksomhet",
+  "optical.refusal.readNotDescrambled":
+    "En del av det som ble lest fra denne platen, er fortsatt kryptert og kan ikke spilles av. Rengjør platen og les den på nytt.",
+  "optical.refusal.readIncompleteTitle":
+    "Det som ble lest fra denne platen, slutter før denne tittelen. Rengjør platen og les den på nytt.",
+  "optical.import.notDescrambledHeld":
+    "En del av denne tittelen er fortsatt kryptert og kan ikke spilles av: {{files}}. Rengjør platen og les den på nytt, eller bruk denne lesingen som den er.",
+  "optical.import.incompleteHeld":
+    "Denne lesingen slutter før denne tittelen: {{files}}. Rengjør platen og les den på nytt, eller bruk denne lesingen som den er.",
+  "optical.evidence.vouched": "Kontrollert: Hele denne tittelen ble lest.",
+  "optical.evidence.damaged":
+    "Kontrollert: En del av denne tittelen er skadet.",
+  "optical.evidence.notDescrambled":
+    "Kontrollert: En del av denne tittelen er fortsatt kryptert.",
+  "optical.evidence.incomplete":
+    "Kontrollert: Slutten av denne tittelen mangler.",
+  "optical.evidence.inconclusive":
+    "Kontrollert, men det er ikke sikkert at hele denne tittelen ble lest.",
+  "optical.evidence.badAt":
+    "{{size}} er skadet, først i {{file}} ved sektor {{sector}}.",
   "optical.import.unvouchedHeld":
     "Leseren meldte ikke om problemer, men kan ikke bekrefte at den leste hele denne tittelen: {{files}}. Bruk denne lesingen som den er, eller les platen på nytt.",
   "optical.film.inspectingNoTitle":
@@ -18163,15 +18278,16 @@ const nb: LocaleDictionary = {
     "TheDiscDB kjenner platen, men ingen av episodene passer med episodene i denne serien.",
   "optical.suggestions.sourceTheDiscDb": "fra TheDiscDB",
   "optical.suggestions.sourceMenuText": "fra platens meny",
+  "optical.suggestions.sourceMenuPageLink": "fra en side i platens meny",
   "optical.suggestions.sourceBoth": "fra TheDiscDB og platens meny",
-  "optical.suggestions.menuReading":
-    "Leser teksten på knappene i platens meny…",
   "optical.suggestions.menuAvailable":
     "Teksten på knappene i platens meny foreslår episoder for titlene. Ingenting kobles før du godtar et forslag.",
   "optical.suggestions.menuNoMatch":
     "Teksten på knappene i platens meny passer ikke tydelig med episodetitlene i denne serien.",
+  "optical.suggestions.menuNoTitles":
+    "Platens meny er lest, men det er ikke kjent hvilke titler knappene spiller av, så teksten foreslår ingenting.",
   "optical.suggestions.menuUnavailable":
-    "Ingen tilkoblet worker kan lese teksten på knappene i platens meny.",
+    "Workeren som tegnet platens meny, kan ikke lese teksten på knappene.",
   "optical.suggestions.menuFailed":
     "Teksten på knappene i platens meny kunne ikke leses.",
   "optical.suggestions.useAll": "Bruk forslag",

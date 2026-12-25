@@ -16188,6 +16188,11 @@ const pl: LocaleDictionary = {
     "Zatrzymał się: nie można użyć jego folderu roboczego.",
   "transcoding.localWorker.exit.scratchLocked":
     "Zatrzymał się: inny proces roboczy używa jego folderu roboczego.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Zatrzymał się: nie jest zarejestrowany w Scryerze.",
+  "transcoding.localWorker.exit.refused": "Zatrzymał się: Scryer go odrzucił.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Zatrzymał się: odpowiedział inny Scryer niż ten, w którym go zarejestrowano.",
   "transcoding.localWorker.exit.failed":
     "Zatrzymał się po błędzie. Szczegóły są w dzienniku Scryera.",
   "transcoding.localWorker.exit.killed":
@@ -16210,6 +16215,8 @@ const pl: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Sprawdź aktualizacje",
   "transcoding.managedFfmpeg.install": "Zainstaluj ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Uaktualnij do {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryerowy ffmpeg {{installed}} jest zbyt stary, aby odczytywać płyty, pokazywać ich menu lub tworzyć podglądy. Nadal wykonuje inne transkodowania. Do pracy z płytami uaktualnij do {{required}}.",
   "transcoding.managedFfmpeg.installStarted":
     "Instalowanie ffmpeg Scryera w tle.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16547,6 +16554,27 @@ const pl: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Mieszane lub niejasne, przeplot usunięty z częstotliwością półobrazów",
   "transcoding.record.fields.UNKNOWN": "Nieznane tej wersji",
+  "transcoding.record.filmRate.APPLIED":
+    "Film z flagami pulldown, ustawiony na liczbę klatek filmu",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film z flagami pulldown, wynik nieznany tej wersji",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film z flagami pulldown, zachowano czasy źródła: pierwsza klatka nie ma znacznika czasu",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film z flagami pulldown, zachowano czasy źródła: jedna z klatek nie ma znacznika czasu",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film z flagami pulldown, zachowano czasy źródła: jedna z klatek nie jest wyświetlana przez 2 lub 3 półobrazy",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film z flagami pulldown, zachowano czasy źródła: jedna z klatek nie pasuje do liczby klatek filmu",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film z flagami pulldown, zachowano czasy źródła: nie udało się odczytać znaczników czasu klatek",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film z flagami pulldown, zachowano czasy źródła: odczyt wszystkich klatek trwał zbyt długo",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film z flagami pulldown, zachowano czasy źródła: porównania zachowują czasy źródła",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film z flagami pulldown, zachowano czasy źródła: powód nieznany tej wersji",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (klatka {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Jak w źródle",
   "transcoding.record.sourceBitDepth": "Głębia bitowa źródła",
   "transcoding.record.bits": "{{count}} bitów",
@@ -16830,6 +16858,8 @@ const pl: LocaleDictionary = {
     "Proces roboczy nie mógł zabezpieczyć sposobu, w jaki ffmpeg odczytuje pliki źródłowe, więc nie przyjmuje zadań.",
   "transcoding.health.probing":
     "Proces roboczy uruchamia się i nadal testuje swój folder roboczy oraz ffmpeg. Dostanie zadania po zakończeniu testów.",
+  "transcoding.health.paused":
+    "Proces roboczy jest wstrzymany na swoim komputerze. Nie dostanie nowych zadań, dopóki nie zostanie tam wznowiony.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} procesu roboczego jest starszy niż {{minimum}}, najstarsze wydanie używane przez Scryera, więc proces roboczy nie dostaje zadań.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16895,6 +16925,11 @@ const pl: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Znaleziony w ścieżce systemowej",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Kompilacja Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Nieznane źródło",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Kompilacja Scryera",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Kompilacja Scryera, zbyt stara do płyt i menu",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Obca kompilacja, bez obsługi płyt i menu",
   "transcoding.workers.encoders": "Kodery",
   "transcoding.workers.hardwareEncoders": "Kodery sprzętowe",
   "transcoding.workers.standing.behind": "Dostępna aktualizacja: {{version}}",
@@ -17059,7 +17094,7 @@ const pl: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Włącz proxy, zanim włączysz ten host.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Podaj nazwę programu, np. ffmpeg, lub pełną ścieżkę o długości najwyżej {{max}} znaków.",
+    "Podaj pełną ścieżkę o długości najwyżej {{max}} znaków lub pozostaw puste, aby użyć ffmpeg dostarczonego z procesem roboczym.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Podaj folder na hoście na wynik kodowania.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -17092,6 +17127,11 @@ const pl: LocaleDictionary = {
     "Proces roboczy nie mógł użyć folderu roboczego.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Inny proces roboczy używa folderu roboczego.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Proces roboczy nie jest zarejestrowany w Scryerze.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer odrzucił proces roboczy.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Odpowiedział inny Scryer niż ten, w którym zarejestrowano proces roboczy.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Coś na hoście wypisało tekst, zanim proces roboczy się uruchomił, zwykle plik startowy powłoki. Spraw, aby bez terminala niczego nie wypisywał.",
   "transcoding.refusal.sshWorkerFailed": "Proces roboczy zakończył się błędem.",
@@ -17180,10 +17220,10 @@ const pl: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Wyświetlane są tylko proxy tunelu SSH.",
   "transcoding.sshHosts.ffmpegPath": "Ścieżka ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Nazwa programu w PATH hosta lub pełna ścieżka. Pozostaw puste, aby użyć ffmpeg.",
+    "Pozostaw puste, aby użyć ffmpeg dostarczonego z procesem roboczym. Każdy inny ffmpeg wymaga pełnej ścieżki, nie jest wspierany i nie obsługuje płyt ani menu.",
   "transcoding.sshHosts.workerPath": "Ścieżka procesu roboczego",
   "transcoding.sshHosts.workerPathHelp":
-    "Pełna ścieżka do pliku wykonywalnego scryer-transcode-worker na hoście, na przykład /usr/local/bin/scryer-transcode-worker.",
+    "Pełna ścieżka do pliku wykonywalnego scryer-transcode-worker na hoście, na przykład /opt/scryer-transcode/scryer-transcode-worker. Resztę archiwum wydania trzymaj obok niego, łącznie z folderem ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Folder roboczy",
   "transcoding.sshHosts.scratchDirHelp":
     "Folder na hoście, w którym kodowania zapisują wynik.",
@@ -17650,6 +17690,8 @@ const pl: LocaleDictionary = {
   "optical.refusal.anotherDisc":
     "W napędzie jest inna płyta. Włóż z powrotem płytę, którą odczytywał ten import.",
   "optical.refusal.discUnreadable": "Nie można odczytać płyty.",
+  "optical.refusal.discCopyProtected":
+    "Napęd odmówił odczytania plików informacyjnych tej płyty z powodu jej zabezpieczenia przed kopiowaniem.",
   "optical.refusal.discFormatUnsupported":
     "Ten format płyty nie jest obsługiwany.",
   "optical.refusal.navigationTooLarge":
@@ -17686,7 +17728,7 @@ const pl: LocaleDictionary = {
   "optical.refusal.selectionTooLarge": "Wybrano zbyt wiele tytułów.",
   "optical.refusal.copyExpired": "Kopia tej płyty wygasła.",
   "optical.refusal.previewUnavailable":
-    "Żaden proces roboczy nie może teraz tworzyć podglądów. Spróbuj ponownie za chwilę.",
+    "Żaden połączony proces roboczy nie może tworzyć podglądów. Podłącz taki, który używa ffmpeg Scryera.",
   "optical.refusal.previewLimit":
     "Trwa zbyt wiele podglądów. Spróbuj ponownie za chwilę.",
   "optical.refusal.settingInvalid":
@@ -17704,6 +17746,10 @@ const pl: LocaleDictionary = {
   "optical.refusal.ejectFailed": "Nie udało się otworzyć tacki napędu.",
   "optical.refusal.workerDisabled":
     "Odczyt płyt jest wyłączony dla tego workera.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Ten worker nie może odczytywać płyt, pokazywać menu ani tworzyć podglądów, ponieważ nie używa wystarczająco nowej kompilacji ffmpeg Scryera. Zaktualizuj workera i jego ffmpeg i nie ustawiaj mu innego ffmpeg.",
+  "optical.refusal.workerPaused":
+    "Worker tego napędu jest wstrzymany na swoim komputerze. Wznów go tam i spróbuj ponownie.",
   "optical.refusal.keyFileNameInvalid":
     "Nadaj plikowi kluczy zwykłą nazwę pliku.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17725,7 +17771,6 @@ const pl: LocaleDictionary = {
     "Tego klipu nie można już otworzyć. Otwórz go ponownie.",
   "optical.refusal.previewTicketExpired":
     "Dostęp do tego klipu wygasł. Otwórz go ponownie.",
-  "optical.refusal.menuTimedOut": "Nie udało się narysować menu na czas.",
   "optical.drive.import": "Importuj",
   "optical.drive.viewImport": "Pokaż import",
   "optical.drive.viewTitleImport": "Pokaż import tego tytułu",
@@ -17743,18 +17788,36 @@ const pl: LocaleDictionary = {
   "optical.discImport.chooseTitle":
     "Wybierz tytuł z biblioteki, do którego zostanie zaimportowana ta płyta.",
   "optical.discImport.titlePlaceholder": "Szukaj w bibliotece",
-  "optical.menu.pending":
-    "Menu płyty zostanie pokazane, gdy tylko jego pliki zostaną skopiowane z płyty.",
-  "optical.menu.fetchingAhead": "Pobieranie menu z płyty…",
+  "optical.menu.pending": "Menu płyty zostanie pokazane po skopiowaniu płyty.",
+  "optical.menu.fetchingAhead":
+    "Pobieranie i rysowanie menu płyty… Może to potrwać wiele minut; w tym czasie można wybierać tytuły.",
+  "optical.menu.fetchingProtected":
+    "Odczyt chronionego menu z płyty: {{read}} z {{total}}",
   "optical.menu.aheadNoRegistration":
-    "Menu zostanie pokazane podczas kopiowania. Może pojawić się przed kopiowaniem, gdy MakeMKV na workerze jest zarejestrowany.",
+    "Menu zostanie pokazane po kopiowaniu. Może pojawić się przed kopiowaniem, gdy MakeMKV na workerze jest zarejestrowany.",
   "optical.menu.aheadLibraryMissing":
-    "Menu zostanie pokazane podczas kopiowania: biblioteka MakeMKV nie jest zainstalowana na workerze.",
-  "optical.menu.drawing": "Rysowanie menu płyty…",
-  "optical.menu.restNotDrawn": "Reszty menu nie udało się narysować na czas.",
+    "Menu zostanie pokazane po kopiowaniu: biblioteka MakeMKV nie jest zainstalowana na workerze.",
+  "optical.menu.aheadNoRoom":
+    "Menu zostanie pokazane po kopiowaniu: worker nie ma dość wolnego miejsca na pliki menu.",
+  "optical.menu.aheadCopyProtected":
+    "Menu zostanie pokazane po kopiowaniu: zabezpieczenie płyty przed kopiowaniem nie pozwoliło workerowi odczytać go wcześniej.",
+  "optical.menu.aheadStalled":
+    "Menu zostanie pokazane po kopiowaniu: płyta przestała dostarczać dane, gdy worker odczytywał menu.",
   "optical.menu.language": "Język menu: {{language}}",
   "optical.menu.java":
-    "Menu tej płyty to menu Java i nie można go odczytać. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
+    "Menu tej płyty to menu Java i nie wiadomo, co odtwarzają jego pozycje. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
+  "optical.menu.partial":
+    "Nie udało się pokazać całego menu tej płyty, więc może brakować stron, pozycji lub obrazów.",
+  "optical.menu.nothing":
+    "Menu tej płyty nie ma strony, na której można coś wybrać.",
+  "optical.menu.cutShort":
+    "Rysowanie menu tej płyty przerwano, zanim powstała którakolwiek z jego stron.",
+  "optical.menu.damaged":
+    "Nie udało się pokazać menu tej płyty: brakuje potrzebnego pliku lub jest on uszkodzony.",
+  "optical.menu.scrambled":
+    "Nie udało się pokazać menu tej płyty: jego pliki są nadal zaszyfrowane.",
+  "optical.menu.limit":
+    "Nie udało się pokazać menu tej płyty: potrzebuje więcej pamięci lub czasu, niż ma do dyspozycji.",
   "optical.menu.none": "Ta płyta nie ma menu.",
   "optical.menu.unreadable":
     "Nie udało się odczytać menu płyty. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
@@ -17774,6 +17837,23 @@ const pl: LocaleDictionary = {
   "optical.menu.titleNotOffered":
     "Odtwarza tytuł, który nie jest oferowany do importu",
   "optical.menu.selectsNothing": "Niczego nie zaznacza na tej płycie",
+  "optical.menu.dependsOn.resume":
+    "Kontynuuje tytuł odtwarzany w chwili otwarcia menu",
+  "optical.menu.dependsOn.before":
+    "To, co odtwarza, zależy od tego, co wcześniej wybrano lub odtworzono",
+  "optical.menu.dependsOn.random": "Odtwarza coś losowego",
+  "optical.menu.dependsOn.timer": "To, co odtwarza, zależy od licznika czasu",
+  "optical.menu.dependsOn.selection":
+    "To, co odtwarza, zależy od tego, który przycisk był zaznaczony na innej stronie",
+  "optical.menu.dependsOn.position":
+    "To, co odtwarza, zależy od tego, do którego miejsca odtworzono tytuł",
+  "optical.menu.dependsOn.unread":
+    "Nie wiadomo, co odtwarza: części menu nie udało się odczytać",
+  "optical.menu.dependsOn.nowhere": "Nie prowadzi do niczego na tej płycie",
+  "optical.menu.dependsOn.limit":
+    "Nie wiadomo, co odtwarza: jego polecenia są zbyt długie, by je prześledzić",
+  "optical.menu.dependsOn.unknown":
+    "To, co odtwarza, rozstrzyga się dopiero podczas odtwarzania płyty",
   "optical.preview.showFrames": "Pokaż klatki rozdziałów",
   "optical.preview.show": "Podgląd",
   "optical.preview.hide": "Ukryj podgląd",
@@ -17815,6 +17895,8 @@ const pl: LocaleDictionary = {
   "optical.progress.starting": "Rozpoczynanie odczytu płyty na workerze",
   "optical.progress.workerReadOf":
     "Odczyt płyty na workerze: {{read}} z {{total}}",
+  "optical.progress.checkingOf":
+    "Sprawdzanie odczytanych danych na workerze: {{checked}} z {{total}}",
   "optical.progress.copyOf": "Kopiowanie do Scryera: {{received}} z {{total}}",
   "optical.progress.copySoFar": "Kopiowanie do Scryera: dotąd {{received}}",
   "optical.progress.resuming":
@@ -17861,6 +17943,9 @@ const pl: LocaleDictionary = {
     "Aby je zaimportować, skopiuj całą płytę. Dotyczy to na przykład odcinków, które MakeMKV oferuje tylko jako jeden długi tytuł.",
   "optical.copy.noneOffered":
     "Żadnego tytułu z tej płyty nie można odczytać osobno. Wybierz całą płytę, aby je zaimportować.",
+  "optical.withheld.title": "Tytuły, których Scryer nie może zaimportować",
+  "optical.withheld.help":
+    "Te tytuły są wystarczająco długie, by być odcinkiem, więc może być wśród nich odcinek z tej płyty.",
   "optical.reader.ready": "{{reader}} gotowy",
   "optical.reader.missingExecutable": "{{reader}}: nie zainstalowano",
   "optical.reader.missingKeys": "{{reader}}: brak pliku kluczy",
@@ -17938,6 +18023,8 @@ const pl: LocaleDictionary = {
   "optical.registration.unsupported":
     "Rejestracja MakeMKV: tylko na samym workerze, który nie przyjmuje klucza ze Scryera",
   "optical.registration.unknown": "Rejestracja MakeMKV: źródło nieznane",
+  "optical.registration.keyUnused":
+    "MakeMKV używa rejestracji, która już jest na hoście procesu roboczego. Klucz, który ma proces roboczy, nie jest używany.",
   "optical.registration.enter": "Wprowadź klucz",
   "optical.keyFiles.title": "Twoje pliki kluczy",
   "optical.keyFiles.help":
@@ -17976,6 +18063,11 @@ const pl: LocaleDictionary = {
     "Ten tytuł odtwarza to samo co inny wybrany tytuł. Wybierz jeden z nich.",
   "optical.refusal.titleUnsupported":
     "Scryer nie może skopiować tego tytułu: czytnik płyty nie zdołał opisać jego zawartości. Pomiń go.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer nie zdołał prześledzić, jak płyta odtwarza ten tytuł, więc jego zawartość nie jest znana.",
+  "optical.refusal.titleStill": "Ten tytuł to nieruchomy obraz.",
+  "optical.refusal.titleRepeatsClip":
+    "Ten tytuł odtwarza tę samą część płyty więcej niż raz, jak pętla w tle menu.",
   "optical.refusal.titleDeleted":
     "Tytuł w bibliotece został usunięty, zanim ten tytuł został umieszczony.",
   "optical.refusal.importCancelled":
@@ -18078,6 +18170,8 @@ const pl: LocaleDictionary = {
     "Nie udało się sprawdzić napędu przed rozpoczęciem odczytu.",
   "optical.cause.navigation":
     "Nie udało się odczytać plików nawigacyjnych płyty.",
+  "optical.cause.menuClips":
+    "Worker nie mógł pobrać plików, z których rysowane jest menu płyty.",
   "optical.cause.scratchRoom":
     "Proces roboczy nie miał dość wolnego miejsca, aby skopiować płytę.",
   "optical.cause.rereadRoom":
@@ -18124,6 +18218,8 @@ const pl: LocaleDictionary = {
     "Proces roboczy nadal używał plików zachowanych z wcześniejszej próby tego odczytu.",
   "optical.cause.damaged":
     "Niektóre pliki zawierają fragmenty, których program nie mógł odczytać.",
+  "optical.cause.unvouched":
+    "Skopiowano wszystkie pliki, ale czytnik nie może potwierdzić, że są poprawne.",
   "optical.cause.readsDisagree":
     "Dwa odczyty płyty dały różne dane dla niektórych plików.",
   "optical.cause.notHeld": "Odczytywanej płyty nie było już w napędzie.",
@@ -18204,6 +18300,23 @@ const pl: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Ten tytuł nie powiódł się, a Scryer nie zapisał przyczyny. Spróbuj ponownie.",
   "optical.status.titleHeld": "Jeden tytuł wymaga uwagi",
+  "optical.refusal.readNotDescrambled":
+    "Część tego, co odczytano z tej płyty, jest nadal zaszyfrowana i nie da się jej odtworzyć. Wyczyść płytę i odczytaj ją ponownie.",
+  "optical.refusal.readIncompleteTitle":
+    "To, co odczytano z tej płyty, kończy się przed końcem tego tytułu. Wyczyść płytę i odczytaj ją ponownie.",
+  "optical.import.notDescrambledHeld":
+    "Część tego tytułu jest nadal zaszyfrowana i nie da się jej odtworzyć: {{files}}. Wyczyść płytę i odczytaj ją ponownie albo użyj tego odczytu bez zmian.",
+  "optical.import.incompleteHeld":
+    "Ten odczyt kończy się przed końcem tego tytułu: {{files}}. Wyczyść płytę i odczytaj ją ponownie albo użyj tego odczytu bez zmian.",
+  "optical.evidence.vouched": "Sprawdzono: ten tytuł odczytano w całości.",
+  "optical.evidence.damaged": "Sprawdzono: część tego tytułu jest uszkodzona.",
+  "optical.evidence.notDescrambled":
+    "Sprawdzono: część tego tytułu jest nadal zaszyfrowana.",
+  "optical.evidence.incomplete": "Sprawdzono: brakuje końca tego tytułu.",
+  "optical.evidence.inconclusive":
+    "Sprawdzono, ale nie ma pewności, że ten tytuł odczytano w całości.",
+  "optical.evidence.badAt":
+    "Wadliwe: {{size}}, najpierw w {{file}} w sektorze {{sector}}.",
   "optical.import.unvouchedHeld":
     "Czytnik nie zgłosił problemu, ale nie może potwierdzić, że odczytał ten tytuł w całości: {{files}}. Użyj tego odczytu takim, jaki jest, albo odczytaj płytę ponownie.",
   "optical.film.inspectingNoTitle":
@@ -18298,15 +18411,16 @@ const pl: LocaleDictionary = {
     "TheDiscDB zna tę płytę, ale żaden jej odcinek nie pasuje do odcinków tego serialu.",
   "optical.suggestions.sourceTheDiscDb": "z TheDiscDB",
   "optical.suggestions.sourceMenuText": "z menu płyty",
+  "optical.suggestions.sourceMenuPageLink": "ze strony menu płyty",
   "optical.suggestions.sourceBoth": "z TheDiscDB i menu płyty",
-  "optical.suggestions.menuReading":
-    "Odczytywanie tekstu przycisków menu płyty…",
   "optical.suggestions.menuAvailable":
     "Tekst przycisków menu płyty podpowiada odcinki dla jej tytułów. Nic nie zostanie powiązane, dopóki nie zaakceptujesz propozycji.",
   "optical.suggestions.menuNoMatch":
     "Tekst przycisków menu płyty nie pasuje jednoznacznie do tytułów odcinków tego serialu.",
+  "optical.suggestions.menuNoTitles":
+    "Menu płyty zostało odczytane, ale nie wiadomo, które tytuły odtwarzają jego przyciski, więc jego tekst niczego nie sugeruje.",
   "optical.suggestions.menuUnavailable":
-    "Żaden połączony worker nie potrafi odczytać tekstu przycisków menu płyty.",
+    "Worker, który narysował menu płyty, nie potrafi odczytać tekstu jego przycisków.",
   "optical.suggestions.menuFailed":
     "Nie udało się odczytać tekstu przycisków menu płyty.",
   "optical.suggestions.useAll": "Użyj propozycji",

@@ -1,7 +1,9 @@
 use async_graphql::{ComplexObject, Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
 use scryer_application::transcoding::workers::{
     self as domain,
-    check_in::{FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerRuntime},
+    check_in::{
+        FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerFfmpegBuild, WorkerRuntime,
+    },
 };
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::Long;
@@ -130,6 +132,32 @@ impl From<FfmpegSource> for TranscodeWorkerFfmpegSourceValue {
             FfmpegSource::Path => Self::Path,
             FfmpegSource::Jellyfin => Self::Jellyfin,
             FfmpegSource::Unknown => Self::Unknown,
+        }
+    }
+}
+
+/// Whose build a worker's ffmpeg is. Reading discs, drawing their menus and
+/// making previews need Scryer's own build at a recent enough level.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeWorkerFfmpegBuildValue {
+    /// Scryer's own build, recent enough for disc and menu work.
+    Current,
+    /// Scryer's own build, too old for disc and menu work.
+    Outdated,
+    /// A build that is not Scryer's: it does no disc or menu work.
+    Outside,
+    /// No ffmpeg was reported.
+    Unknown,
+}
+
+impl From<WorkerFfmpegBuild> for TranscodeWorkerFfmpegBuildValue {
+    fn from(value: WorkerFfmpegBuild) -> Self {
+        match value {
+            WorkerFfmpegBuild::Current => Self::Current,
+            WorkerFfmpegBuild::Outdated => Self::Outdated,
+            WorkerFfmpegBuild::Outside => Self::Outside,
+            WorkerFfmpegBuild::Unknown => Self::Unknown,
         }
     }
 }
@@ -295,8 +323,9 @@ pub struct TranscodeWorkerPayload {
     protocol_version: Option<Long>,
     /// Whether it reported a job in progress.
     busy: bool,
-    /// Whether it may be given jobs. A worker that may not stays listed;
-    /// `problems`, `standing` and `status` say why.
+    /// Whether it may be given jobs; false while it is paused on its machine.
+    /// A worker that may not stays listed; `problems`, `standing` and
+    /// `status` say why.
     takes_jobs: bool,
     /// Problems Scryer found in its check-in. Its own reports are in
     /// `checkIn.healthProblems`.
@@ -306,6 +335,9 @@ pub struct TranscodeWorkerPayload {
     ffmpeg_release: Option<String>,
     /// Where the ffmpeg it chose came from.
     ffmpeg_source: TranscodeWorkerFfmpegSourceValue,
+    /// Whether the ffmpeg it chose is Scryer's own build, recent enough for
+    /// reading discs, drawing their menus and making previews.
+    ffmpeg_build: TranscodeWorkerFfmpegBuildValue,
     /// Its last check-in.
     check_in: Option<TranscodeWorkerCheckInPayload>,
     /// Jobs it parked that wait for an administrator to release them; see
@@ -379,6 +411,13 @@ impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
             problems: value.problems.into_iter().map(Into::into).collect(),
             ffmpeg_release: worker.ffmpeg_release.map(|release| release.to_string()),
             ffmpeg_source: worker.ffmpeg_source.into(),
+            ffmpeg_build: worker
+                .check_in
+                .as_ref()
+                .map_or(WorkerFfmpegBuild::Unknown, |check_in| {
+                    check_in.ffmpeg.build()
+                })
+                .into(),
             check_in: worker.check_in.map(Into::into),
             cpu_threads: worker.cpu_threads.into(),
             parked_job_count,

@@ -59,6 +59,7 @@ impl Lab {
             &spec,
             &Optical {
                 menu_clips: false,
+                menu_pages: false,
                 contract: OPTICAL_CONTRACT,
                 readers: vec![],
                 drives: vec![],
@@ -66,6 +67,7 @@ impl Lab {
                 hold_reads: false,
                 title_builds: None,
             },
+            &crate::registry::disc_ffmpeg(),
         ));
         Self {
             scratch,
@@ -156,6 +158,7 @@ fn start() -> scryer_application::transcoding::jobs::OpticalReadStart {
         titles: Vec::new(),
         place: scryer_application::optical::OpticalDiscPlace::Scryer,
         keep: None,
+        menu_language: None,
     }
 }
 

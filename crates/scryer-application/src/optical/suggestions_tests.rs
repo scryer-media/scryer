@@ -143,7 +143,10 @@ pub(in crate::optical) fn catalog_episode(
 }
 
 /// Give the series `episodes`.
-async fn seed_episodes(harness: &Harness, episodes: Vec<scryer_domain::Episode>) {
+pub(in crate::optical) async fn seed_episodes(
+    harness: &Harness,
+    episodes: Vec<scryer_domain::Episode>,
+) {
     for episode in episodes {
         harness
             .app
@@ -259,11 +262,27 @@ mod reading {
     async fn the_owner_is_answered() {
         let (harness, stub) = harness(Answer::Miss, true).await;
         for_series(&harness, MediaFacet::Series).await;
-        store_listing(&harness, &["BDMV/STREAM/00001.m2ts"]);
+        store_disc(&harness);
+        // The disc has a menu, and while it is read the menu may still come.
+        let phase = |phase| {
+            harness
+                .imports
+                .row
+                .lock()
+                .unwrap()
+                .as_mut()
+                .unwrap()
+                .read_phase = phase;
+        };
+        phase(OpticalReadPhase::Reading);
+        let page = ask(&harness, &harness.admin).await.unwrap();
+        assert_eq!(page.menu_text, OpticalMenuTextStatus::NotReady);
+        // Its read ended without one: nothing more comes.
+        phase(OpticalReadPhase::Ready);
         let page = ask(&harness, &harness.admin).await.unwrap();
         assert_eq!(
             page,
-            nothing(Status::NoRecord, OpticalMenuTextStatus::NotReady)
+            nothing(Status::NoRecord, OpticalMenuTextStatus::NoMenu)
         );
         assert_eq!(stub.asks(), 1);
     }
@@ -323,11 +342,12 @@ mod reading {
     async fn an_outage_is_asked_again_and_an_answer_is_kept() {
         let (harness, stub) = harness(Answer::Outage, true).await;
         for_series(&harness, MediaFacet::Series).await;
+        // Navigation files that name no menu: the disc has none.
         store_listing(&harness, &["BDMV/STREAM/00001.m2ts"]);
         for asks in [1, 2] {
             assert_eq!(
                 ask(&harness, &harness.admin).await.unwrap(),
-                nothing(Status::Unavailable, OpticalMenuTextStatus::NotReady)
+                nothing(Status::Unavailable, OpticalMenuTextStatus::NoMenu)
             );
             assert_eq!(stub.asks(), asks);
         }
@@ -531,11 +551,12 @@ mod reading {
         assert_eq!(stub.asks(), 1);
     }
 
-    /// The menu's text is read by a worker once and suggests on its own,
-    /// with the lookup off.
+    /// The menu's text comes with its pages and suggests on its own, with the
+    /// lookup off.
     #[tokio::test]
     async fn the_menus_text_suggests_episodes_with_the_lookup_off() {
-        use crate::optical::menu_text::tests::{WORKER, end_pass, keep_menu, read};
+        use crate::optical::menu::OpticalMenuTextRead;
+        use crate::optical::menu_text::tests::keep_menu;
         let (harness, stub) = harness(Answer::Miss, false).await;
         for_series(&harness, MediaFacet::Series).await;
         seed_episodes(&harness, named_episodes()).await;
@@ -543,29 +564,24 @@ mod reading {
         let page = ask(&harness, &harness.admin).await.unwrap();
         assert_eq!(page.menu_text, OpticalMenuTextStatus::NotReady);
 
-        keep_menu(&harness, &["00002", "00001"], Some("en"));
+        let unread = [("00002", None), ("00001", None)];
+        keep_menu(
+            &harness,
+            &unread,
+            Some("en"),
+            OpticalMenuTextRead::NotAttempted,
+        );
         let page = ask(&harness, &harness.admin).await.unwrap();
         assert_eq!(page.menu_text, OpticalMenuTextStatus::Unavailable);
-
-        harness
-            .link
-            .menu_text_workers
-            .lock()
-            .unwrap()
-            .push(WORKER.into());
-        let page = ask(&harness, &harness.admin).await.unwrap();
-        assert_eq!(page.menu_text, OpticalMenuTextStatus::Reading);
         assert!(page.suggestions.is_empty());
+
         let [first, second] = NAMED.map(|name| name.unwrap());
-        end_pass(
-            &harness,
-            crate::transcoding::jobs::TranscodePassOutcome::Done,
-            Some(vec![
-                read(&format!("02, {second}!")),
-                read(&format!("01. {first}")),
-            ]),
-        )
-        .await;
+        let (first, second) = (format!("01. {first}"), format!("02, {second}!"));
+        let read = [
+            ("00002", Some(second.as_str())),
+            ("00001", Some(first.as_str())),
+        ];
+        keep_menu(&harness, &read, Some("en"), OpticalMenuTextRead::Read);
         let page = ask(&harness, &harness.admin).await.unwrap();
         assert_eq!(page.status, Status::Off);
         assert_eq!(page.menu_text, OpticalMenuTextStatus::Read);
@@ -581,7 +597,8 @@ mod reading {
             ]
         );
         assert_eq!(stub.asks(), 0);
-        assert_eq!(harness.link.started.lock().unwrap().len(), 1);
+        // No pass is started for it.
+        assert!(harness.link.started.lock().unwrap().is_empty());
     }
 
     /// A disc whose Japanese menu was read as two buttons, `texts`, leading
@@ -589,27 +606,17 @@ mod reading {
     async fn japanese_menu(
         texts: [&str; 2],
     ) -> (Harness, Arc<crate::optical::episode_names::tests::Names>) {
-        use crate::optical::menu_text::tests::{WORKER, end_pass, keep_menu, read};
+        use crate::optical::menu::OpticalMenuTextRead;
+        use crate::optical::menu_text::tests::keep_menu;
         let (mut harness, _) = harness(Answer::Miss, false).await;
         let gateway = Arc::new(crate::optical::episode_names::tests::Names::default());
         harness.app.services.library.metadata_gateway = gateway.clone();
         for_series(&harness, MediaFacet::Anime).await;
         seed_episodes(&harness, named_episodes()).await;
         store_disc(&harness);
-        keep_menu(&harness, &["00001", "00002"], Some("ja"));
-        harness
-            .link
-            .menu_text_workers
-            .lock()
-            .unwrap()
-            .push(WORKER.into());
-        ask(&harness, &harness.admin).await.unwrap();
-        end_pass(
-            &harness,
-            crate::transcoding::jobs::TranscodePassOutcome::Done,
-            Some(texts.map(read).to_vec()),
-        )
-        .await;
+        let [first, second] = texts;
+        let read = [("00001", Some(first)), ("00002", Some(second))];
+        keep_menu(&harness, &read, Some("ja"), OpticalMenuTextRead::Read);
         assert!(gateway.asked.lock().unwrap().is_empty(), "nothing read yet");
         (harness, gateway)
     }
@@ -1031,7 +1038,13 @@ fn merged(
             })
             .collect(),
         menu.iter()
-            .map(|(title_id, episode_id)| ((*title_id).into(), (*episode_id).into()))
+            .map(|(title_id, episode_id)| {
+                let named = crate::optical::menu_match::MenuEpisode {
+                    episode_id: (*episode_id).into(),
+                    sources: vec![OpticalEpisodeSuggestionSource::MenuText],
+                };
+                ((*title_id).into(), named)
+            })
             .collect(),
     )
     .into_iter()

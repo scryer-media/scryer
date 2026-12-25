@@ -91,6 +91,10 @@ pub struct OpticalWorkerView {
     /// unless an administrator turned it off.
     pub enabled: bool,
     pub reading: OpticalWorkerReading,
+    /// Whether its ffmpeg does disc and menu work: Scryer's own build, recent
+    /// enough. A worker whose ffmpeg does not is asked for none, however it
+    /// reports its readers. `None` while it is not connected.
+    pub does_disc_and_menu_work: Option<bool>,
     /// The readers the worker has, each with its version, whether it is
     /// ready, and what it misses. Empty unless `reading` is `On`.
     pub readers: Vec<Reader>,
@@ -154,7 +158,8 @@ fn stored_facts(json: Option<&str>) -> Vec<RefusalFact> {
 
 /// The facts beside a chosen title's reason code, as stored with it: the
 /// files a title held with one of [`refusal::FILE_HOLD_REASONS`] plays that
-/// its read could not read whole or that two attempts differ on.
+/// its read could not read whole or that two attempts differ on, and how much
+/// of it is bad and where the first of that is, when that was looked for.
 pub fn disc_title_reason_facts(title: &scryer_domain::DiscImportTitle) -> Vec<RefusalFact> {
     if title.reason_code.is_none() {
         return Vec::new();
@@ -179,9 +184,13 @@ pub fn optical_attention_facts(row: &OpticalImport) -> Vec<RefusalFact> {
     else {
         return facts;
     };
-    if reason == refusal::OpticalReason::WorkerDisconnected
-        && !has(&facts, OpticalFactKey::WorkerId)
-    {
+    let names_worker = matches!(
+        reason,
+        refusal::OpticalReason::WorkerDisconnected
+            | refusal::OpticalReason::WorkerFfmpegUnsupported
+            | refusal::OpticalReason::WorkerPaused
+    );
+    if names_worker && !has(&facts, OpticalFactKey::WorkerId) {
         facts.push(RefusalFact::new(
             OpticalFactKey::WorkerId.code(),
             row.worker_id.clone(),
@@ -195,6 +204,7 @@ pub fn optical_attention_facts(row: &OpticalImport) -> Vec<RefusalFact> {
             | refusal::OpticalReason::DiscChanged
             | refusal::OpticalReason::DiscRemoved
             | refusal::OpticalReason::DiscUnreadable
+            | refusal::OpticalReason::DiscCopyProtected
             | refusal::OpticalReason::DriveReadError
             | refusal::OpticalReason::ReaderAuthRefused
             | refusal::OpticalReason::ReaderDriveUnresolved
@@ -240,13 +250,16 @@ fn decode_cursor(cursor: &str) -> AppResult<(DateTime<Utc>, String)> {
 }
 
 /// A worker's disc reading from what it reports, `None` when it is not
-/// connected, and Scryer's switch for it.
+/// connected, Scryer's switch for it, and whether its ffmpeg does disc and
+/// menu work.
 fn optical_worker_view(
     worker_id: &str,
     reported: Option<super::inventory::OpticalWorker>,
     stored_name: Option<String>,
     enabled: bool,
+    does_disc_and_menu_work: bool,
 ) -> OpticalWorkerView {
+    let does_disc_and_menu_work = reported.is_some().then_some(does_disc_and_menu_work);
     let name = reported
         .as_ref()
         .map(|worker| worker.name.clone())
@@ -268,6 +281,7 @@ fn optical_worker_view(
         own: crate::transcoding::local_ffmpeg::is_local(worker_id),
         enabled,
         reading,
+        does_disc_and_menu_work,
         readers,
         drives,
     }
@@ -476,7 +490,12 @@ impl AppUseCase {
                 // is.
                 add_named_pieces(&mut disc, ids.iter().map(String::as_str));
             }
-            let mut listed = disc_folder_pick::list_series_titles(&disc, floor_seconds, ids);
+            let mut listed = disc_folder_pick::list_series_titles(
+                &disc,
+                floor_seconds,
+                ids,
+                &split.menu.play_alls(),
+            );
             for title in &mut listed.titles {
                 title.split = split.splits.shown(&title.id);
                 // Its episodes are its parts, whatever is left over.
@@ -546,6 +565,38 @@ impl AppUseCase {
         .map_err(|reason| {
             AppError::validation_refused(reason.code(), "The disc's titles could not be read.")
         })
+    }
+
+    /// The ids of the titles the stored navigation files of the import `id`
+    /// list, whatever became of its read; `None` when they cannot be read.
+    #[cfg(feature = "runtime-media-analysis")]
+    pub(crate) async fn optical_navigation_title_ids(&self, id: &str) -> Option<Vec<String>> {
+        let scratch = self.transcode_scratch()?.to_path_buf();
+        let import = id.to_owned();
+        let read = tokio::task::spawn_blocking(move || {
+            super::titles::probe_stored_navigation_blocking(&scratch, &import)
+        })
+        .await;
+        match read {
+            Ok(Ok((_, disc))) => Some(disc.titles.into_iter().map(|title| title.id).collect()),
+            Ok(Err(reason)) => {
+                tracing::warn!(
+                    optical_import_id = id,
+                    reason = reason.code(),
+                    "could not list a disc's titles beside what was found of them"
+                );
+                None
+            }
+            Err(error) => {
+                tracing::warn!(optical_import_id = id, error = %error, "could not list a disc's titles beside what was found of them");
+                None
+            }
+        }
+    }
+
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    pub(crate) async fn optical_navigation_title_ids(&self, _id: &str) -> Option<Vec<String>> {
+        None
     }
 
     #[cfg(not(feature = "runtime-media-analysis"))]
@@ -991,11 +1042,19 @@ impl AppUseCase {
         } else {
             None
         };
+        let able = self
+            .services
+            .config
+            .transcode_worker_connections
+            .disc_and_menu_workers()
+            .iter()
+            .any(|id| id == worker_id);
         Ok(optical_worker_view(
             worker_id,
             reported,
             stored_name,
             enabled,
+            able,
         ))
     }
 
@@ -1005,6 +1064,13 @@ impl AppUseCase {
     pub async fn optical_workers(&self, actor: &User) -> AppResult<Vec<OpticalWorkerView>> {
         self.require_transcode_worker_admin(actor).await?;
         let disabled = self.optical_disabled_workers().await?;
+        let able: std::collections::HashSet<String> = self
+            .services
+            .config
+            .transcode_worker_connections
+            .disc_and_menu_workers()
+            .into_iter()
+            .collect();
         let mut views: Vec<OpticalWorkerView> = self
             .services
             .config
@@ -1014,7 +1080,7 @@ impl AppUseCase {
             .map(|worker| {
                 let id = worker.worker_id.clone();
                 let enabled = !disabled.contains(&id);
-                optical_worker_view(&id, Some(worker), None, enabled)
+                optical_worker_view(&id, Some(worker), None, enabled, able.contains(&id))
             })
             .collect();
         views.sort_by(|a, b| a.worker_id.cmp(&b.worker_id));
@@ -1164,19 +1230,32 @@ mod tests {
             Some(reported("local", "Scryer")),
             None,
             true,
+            true,
         );
         assert_eq!((own.name.as_deref(), own.own), (Some("Scryer"), true));
-        let enrolled =
-            optical_worker_view("worker-1", Some(reported("worker-1", "Den")), None, true);
+        assert_eq!(own.does_disc_and_menu_work, Some(true));
+        let enrolled = optical_worker_view(
+            "worker-1",
+            Some(reported("worker-1", "Den")),
+            None,
+            true,
+            false,
+        );
         assert_eq!(
             (enrolled.name.as_deref(), enrolled.own),
             (Some("Den"), false)
         );
-        let gone = optical_worker_view("worker-1", None, Some("Den".into()), true);
+        let gone = optical_worker_view("worker-1", None, Some("Den".into()), true, false);
+        // Nothing is said of the ffmpeg of a worker that is not connected.
+        assert_eq!(enrolled.does_disc_and_menu_work, Some(false));
+        assert_eq!(gone.does_disc_and_menu_work, None);
         assert_eq!(
             (gone.name.as_deref(), gone.reading),
             (Some("Den"), OpticalWorkerReading::Disconnected)
         );
-        assert_eq!(optical_worker_view("unknown", None, None, true).name, None);
+        assert_eq!(
+            optical_worker_view("unknown", None, None, true, false).name,
+            None
+        );
     }
 }

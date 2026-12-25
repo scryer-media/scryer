@@ -382,6 +382,36 @@ test("the copy shows its own progress once the reader has finished", () => {
   }
 });
 
+test("what was read is shown being checked before it is copied", () => {
+  const at = (readBytes: number, discPlace: "SCRYER" | "WORKER") =>
+    opticalReadProgress(
+      facts({
+        readPhase: "READING",
+        totalBytes: 8_000_000_000,
+        receivedBytes: 0,
+        discPlace,
+        readerProgress: {
+          readBytes,
+          totalBytes: 6_000_000_000,
+          phase: "CHECKING",
+        },
+      }),
+    );
+  for (const discPlace of ["SCRYER", "WORKER"] as const) {
+    assert.deepEqual(at(0, discPlace), {
+      stage: "WORKER_CHECK",
+      fraction: 0,
+      doneBytes: 0,
+      totalBytes: 6_000_000_000,
+    });
+    assert.equal(at(3_000_000_000, discPlace)?.fraction, 0.5);
+  }
+  assert.match(
+    opticalReadProgressLabel(at(3_000_000_000, "SCRYER")!, t),
+    /^Checking what was read on the worker: \S+ \S+ of \S+ \S+$/,
+  );
+});
+
 test("titles without an episode and episodes held twice are flagged", () => {
   let assignments = assignOpticalEpisodes(new Map(), "t1", ["e1", "e2"]);
   assignments = assignOpticalEpisodes(assignments, "t2", ["e2"]);

@@ -372,11 +372,29 @@ pub enum PlannedTonemapSource {
 /// samples them before the encode and treats them by what it finds. A hard
 /// telecine is inverse telecined to film rate; interlaced or mixed
 /// pictures are deinterlaced into one frame per field; progressive
-/// pictures are left alone.
+/// pictures are left alone. A soft telecine, film flagged to be shown at
+/// 30000/1001, is given film's rate by a worker that is asked for it
+/// ([`Self::film_rate`]) when every one of its frames fits it.
+///
+/// What asking costs: the samples (at most about 3,600 decoded frames), and
+/// one software decode of the whole source only when the samples say soft
+/// telecine, ended at the first frame that does not fit and by the worker's
+/// own bound.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PlannedFields {
     /// The source's duration, which places the samples.
     pub duration_us: u64,
+    /// The pictures are whole frames, and only film's rate is asked about:
+    /// a DVD's film and its video both read this way, because the analysis
+    /// does not count the flags that repeat a field. An executor that cannot
+    /// answer encodes the pictures as they are.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub film_only: bool,
+    /// The current run asks for film's rate: chosen for the run's executor
+    /// by [`note_encoder`], and left as it was once a treatment is
+    /// [`found`](Self::found).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub film_rate: bool,
     /// What the job's first pass to sample the pictures found. Every later
     /// pass of the job (a resume, a retry, another machine) takes this
     /// treatment instead of sampling again, so all of the job's segments
@@ -386,11 +404,64 @@ pub struct PlannedFields {
 }
 
 impl PlannedFields {
+    /// Pictures of a source `duration_us` long to sample, nothing found of
+    /// them yet.
+    pub fn sampled(duration_us: u64) -> Self {
+        Self {
+            duration_us,
+            film_only: false,
+            film_rate: false,
+            found: None,
+        }
+    }
+
+    /// The treatment a pass before this one found; `None` when nothing was,
+    /// or one this version does not know.
+    pub fn known(&self) -> Option<FieldTreatment> {
+        self.found
+            .map(|found| found.treatment)
+            .filter(|treatment| *treatment != FieldTreatment::Unknown)
+    }
+
     /// Whether the pass treats the pictures' fields: it samples them, or a
     /// pass before it found a treatment.
     pub fn treats(&self) -> bool {
-        self.found
-            .is_none_or(|found| found.treatment != FieldTreatment::None)
+        match self.known() {
+            Some(treatment) => treatment != FieldTreatment::None,
+            None => self.film_rate || !self.film_only,
+        }
+    }
+
+    /// Whether only an executor that can treat fields runs the plan,
+    /// whatever an earlier run was asked.
+    pub fn needs_treating(&self) -> bool {
+        match self.known() {
+            Some(treatment) => treatment != FieldTreatment::None,
+            None => !self.film_only,
+        }
+    }
+
+    /// Whether the pass's samples are still to say if the source goes to
+    /// film's rate. Two runs that each asked may answer differently: the
+    /// read of every frame has a time bound.
+    pub fn film_rate_open(&self) -> bool {
+        self.film_rate && self.known().is_none()
+    }
+
+    /// These fields for a run that asks for film's rate as `film_rate` says;
+    /// unchanged once a treatment is found.
+    fn asking(self, film_rate: bool) -> Self {
+        match self.known() {
+            Some(_) => self,
+            None => Self { film_rate, ..self },
+        }
+    }
+
+    /// These fields for a comparison, which keeps its copy's times and so
+    /// does not ask for film's rate; `None` when nothing else was asked.
+    pub fn for_comparison(self) -> Option<Self> {
+        let fields = self.asking(false);
+        fields.treats().then_some(fields)
     }
 
     /// Keep what a pass's samples found, unless a pass before it already
@@ -414,6 +485,9 @@ impl PlannedFields {
 pub struct FoundFields {
     pub class: crate::transcoding::record::FieldsOutcome,
     pub treatment: FieldTreatment,
+    /// Whether a soft telecine went to film's rate, when the pass asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub film_rate: Option<crate::transcoding::record::FilmRateOutcome>,
 }
 
 /// A treatment of a source's fields, named so a later pass repeats it.
@@ -427,6 +501,9 @@ pub enum FieldTreatment {
     /// Inverse telecined to film rate, its film frames counted from the
     /// source's first frame at `first_frame_us`.
     InverseTelecine { first_frame_us: u64 },
+    /// Film flagged for 3:2 pulldown, its frames set to film rate from the
+    /// source's first frame at `first_frame_us`.
+    FilmRate { first_frame_us: u64 },
     /// A treatment this version does not know: the pass samples again.
     #[serde(other)]
     Unknown,
@@ -1252,6 +1329,17 @@ impl TranscodePass {
         {
             used.push(fields::FIELDS);
         }
+        if self
+            .video
+            .as_ref()
+            .and_then(|video| video.fields)
+            .is_some_and(|fields| match fields.known() {
+                Some(treatment) => matches!(treatment, FieldTreatment::FilmRate { .. }),
+                None => fields.film_rate,
+            })
+        {
+            used.push(fields::FILM_RATE);
+        }
         if self.covers {
             used.push(fields::COVERS);
         }
@@ -1422,7 +1510,8 @@ pub struct EncoderNeeds {
     /// [`PlannedVideo::tonemap`] is set: only a worker whose ffmpeg lists
     /// the tone map's filters runs the plan.
     pub tonemap: bool,
-    /// [`PlannedVideo::fields`] is set: only a worker whose ffmpeg lists
+    /// [`PlannedVideo::fields`] must be treated
+    /// ([`PlannedFields::needs_treating`]): only a worker whose ffmpeg lists
     /// the field treatments' filters runs the plan.
     pub fields: bool,
     /// The maximum bit rate, by whether it names its own buffer; `None`
@@ -1489,7 +1578,7 @@ impl EncoderNeeds {
             odd_size: video.odd_size,
             scales: video.scale.is_some(),
             tonemap: video.tonemap.is_some(),
-            fields: video.fields.is_some_and(|fields| fields.treats()),
+            fields: video.fields.is_some_and(|fields| fields.needs_treating()),
             rate_cap_buffer: video.rate_cap.map(|cap| cap.buffer_kbits.is_some()),
             dolby_vision: video.dolby_vision,
             aom_first: tries_aom_first(video),
@@ -2088,6 +2177,9 @@ pub fn note_encoder(
     plan.variance_boost = choices.variance_boost;
     plan.hardware_quality = choices.hardware_quality;
     plan.scryer_ffmpeg = choices.scryer_ffmpeg;
+    if let Some(video) = plan.video.as_mut() {
+        video.fields = video.fields.map(|fields| fields.asking(choices.film_rate));
+    }
     // The note a cover known only as a stream left at planning names it,
     // and stays.
     plan.notices.retain(|held| {
@@ -2210,6 +2302,24 @@ enum PictureScan {
     /// The worker samples the pictures and treats their fields
     /// ([`PlannedVideo::fields`]).
     Treat,
+    /// Every picture read is progressive, but the source may be film
+    /// flagged for 3:2 pulldown: a worker that gives film its rate samples
+    /// it ([`PlannedFields::film_only`]).
+    AskFilmRate,
+}
+
+/// Whether whole-frame pictures may be film flagged for 3:2 pulldown: MPEG-2
+/// video at a nominal 30000/1001, which is what a DVD's film is.
+fn may_be_flagged_film(stream: &StreamDetail) -> bool {
+    use scryer_media_types::Codec;
+    const NTSC_FPS: f64 = 30_000.0 / 1_001.0;
+    let metadata = &stream.metadata;
+    let nominal = metadata
+        .declared_frame_rate
+        .and_then(|rate| rate.as_f64())
+        .or(metadata.nominal_frame_rate_fps);
+    stream.codec.as_ref() == Some(&Codec::Mpeg2Video)
+        && nominal.is_some_and(|fps| (fps - NTSC_FPS).abs() < 0.01)
 }
 
 /// Whether an encode of the video may start, by how its pictures are
@@ -2217,6 +2327,8 @@ enum PictureScan {
 /// by the pictures it read or the field order the stream states, is
 /// treated when `treat` says the encode can: the worker samples its
 /// pictures and inverse telecines or deinterlaces them by what it finds.
+/// One found wholly progressive is sampled only when it may be flagged film
+/// ([`may_be_flagged_film`]).
 ///
 /// An encode that cannot treat them (an Expert encode, whose arguments
 /// stand in for every modelled setting, or a source with no duration to
@@ -2240,7 +2352,11 @@ fn picture_scan_check(index: u32, stream: &StreamDetail, treat: bool) -> AppResu
         None => order == Some("progressive"),
     };
     if progressive {
-        return Ok(PictureScan::Progressive);
+        return Ok(if treat && may_be_flagged_film(stream) {
+            PictureScan::AskFilmRate
+        } else {
+            PictureScan::Progressive
+        });
     }
     if treat {
         return Ok(PictureScan::Treat);
@@ -2320,10 +2436,11 @@ fn scan_outcome(
     match scan {
         PictureScan::Progressive => (None, None),
         PictureScan::Undecided(notice) => (None, Some(notice)),
-        PictureScan::Treat => (
+        PictureScan::Treat => (duration_us(source).map(PlannedFields::sampled), None),
+        PictureScan::AskFilmRate => (
             duration_us(source).map(|duration_us| PlannedFields {
-                duration_us,
-                found: None,
+                film_only: true,
+                ..PlannedFields::sampled(duration_us)
             }),
             None,
         ),
@@ -3628,6 +3745,8 @@ pub struct RunChoices {
     /// The executor's ffmpeg is Scryer's build, as its check-in reports
     /// it.
     pub scryer_ffmpeg: bool,
+    /// The run asks for film's rate ([`PlannedFields::film_rate`]).
+    pub film_rate: bool,
 }
 
 impl RunChoices {
@@ -3639,6 +3758,11 @@ impl RunChoices {
             variance_boost: plan.variance_boost,
             hardware_quality: plan.hardware_quality,
             scryer_ffmpeg: plan.scryer_ffmpeg,
+            film_rate: plan
+                .video
+                .as_ref()
+                .and_then(|video| video.fields)
+                .is_some_and(|fields| fields.film_rate),
         }
     }
 
@@ -3679,6 +3803,18 @@ impl RunChoices {
                     && (encoder.is_nvenc() || reads_field(check_in, fields::RATE_QUALITY))
             }),
             scryer_ffmpeg: check_in.ffmpeg.fork_level.is_some(),
+            // An executor that does not name the field is not asked. Whole
+            // frames are sampled only for this, so an executor is not chosen
+            // by the filters that takes; Scryer's build has them all from
+            // the level that reads discs.
+            film_rate: plan
+                .video
+                .as_ref()
+                .and_then(|video| video.fields)
+                .is_some_and(|fields| {
+                    reads_field(check_in, fields::FILM_RATE)
+                        && (!fields.film_only || has(ForkLevel::DISC_AND_MENU_WORK, fields::FIELDS))
+                }),
         }
     }
 }
@@ -3760,7 +3896,7 @@ fn resolve_with(
             crop_even: video.odd_size && encoder.is_x26x(),
             scale: video.scale,
             tonemap: video.tonemap,
-            fields: video.fields,
+            fields: video.fields.map(|fields| fields.asking(choices.film_rate)),
             // Set whatever the encoder: one that cannot write it refuses
             // the pass rather than dropping it.
             dolby_vision: video.dolby_vision,
@@ -7210,10 +7346,7 @@ mod tests {
                 source.duration_seconds = Some(1331.5);
                 source
             };
-        let measure = Some(PlannedFields {
-            duration_us: 1_331_500_000,
-            found: None,
-        });
+        let measure = Some(PlannedFields::sampled(1_331_500_000));
         let planned = |source: &AnalysisDetails| {
             let plan = compose(&encode, source, &[]).expect("planned");
             assert!(
@@ -7262,7 +7395,8 @@ mod tests {
                 .unwrap()
                 .fields,
             Some(scryer_transcode_command::Fields::Measure {
-                duration_us: 1_331_500_000
+                duration_us: 1_331_500_000,
+                film_rate: false,
             })
         );
 
@@ -7315,14 +7449,19 @@ mod tests {
             spec_fields(&plan),
             (
                 Some(Fields::Measure {
-                    duration_us: 1_331_500_000
+                    duration_us: 1_331_500_000,
+                    film_rate: false,
                 }),
                 true,
                 Some(true)
             )
         );
 
-        let found = |class, treatment| FoundFields { class, treatment };
+        let found = |class, treatment| FoundFields {
+            class,
+            treatment,
+            film_rate: None,
+        };
         let telecine = found(
             FieldsOutcome::HardTelecine,
             FieldTreatment::InverseTelecine {
@@ -7363,10 +7502,7 @@ mod tests {
 
         // The first found is kept; an unknown one is never kept, and one
         // kept from a newer worker gives way.
-        let mut fields = PlannedFields {
-            duration_us: 1,
-            found: None,
-        };
+        let mut fields = PlannedFields::sampled(1);
         let unknown = found(FieldsOutcome::Unknown, FieldTreatment::Unknown);
         assert!(!fields.keep_found(unknown));
         assert!(fields.keep_found(telecine));
@@ -7379,9 +7515,149 @@ mod tests {
         assert!(fields.treats());
         assert_eq!(
             super::super::pass_spec::field_treatment(fields),
-            Some(Fields::Measure { duration_us: 1 })
+            Some(Fields::Measure {
+                duration_us: 1,
+                film_rate: false,
+            })
         );
         assert!(fields.keep_found(telecine));
+    }
+
+    /// Whole-frame MPEG-2 at 30000/1001 may be flagged film: only a worker
+    /// that gives film its rate, on Scryer's ffmpeg, samples it; any other
+    /// runs the plan as it is. What was found is repeated, and film's rate
+    /// needs a worker that knows it.
+    #[test]
+    fn whole_frame_ntsc_mpeg2_is_sampled_for_film_rate_where_a_worker_can() {
+        use crate::transcoding::record::{FieldsOutcome, FilmRateOutcome};
+        use scryer_transcode_command::Fields;
+
+        let encode = profile(
+            intermediate_video(),
+            crate::transcode_profiles::tests::simple_audio(),
+        );
+        let planned = |codec: &str, fps: f64, scan: Option<(u32, u32)>| {
+            let mut source = source(vec![video_stream(Some(8)), audio_stream(None)]);
+            source.streams[0].codec = Some(codec.into());
+            source.streams[0].metadata.nominal_frame_rate_fps = Some(fps);
+            source.streams[0].metadata.picture_scan = scan.map(|(pictures, progressive)| {
+                let mut scan = scryer_media_types::PictureScan::default();
+                scan.pictures = pictures;
+                scan.progressive = progressive;
+                scan.interlaced = pictures - progressive;
+                scan
+            });
+            source.duration_seconds = Some(1331.5);
+            compose(&encode, &source, &[]).expect("planned")
+        };
+        let ntsc = 30_000.0 / 1_001.0;
+        let fields_of = |plan: &TranscodePlan| plan.video.as_ref().and_then(|video| video.fields);
+        let asked = PlannedFields {
+            film_only: true,
+            ..PlannedFields::sampled(1_331_500_000)
+        };
+        for scan in [None, Some((16, 16))] {
+            assert_eq!(fields_of(&planned("mpeg2video", ntsc, scan)), Some(asked));
+        }
+        assert_eq!(fields_of(&planned("mpeg2video", 25.0, None)), None);
+        assert_eq!(fields_of(&planned("mpeg2video", 30.0, None)), None);
+        assert_eq!(fields_of(&planned("h264", ntsc, None)), None);
+
+        let plan = planned("mpeg2video", ntsc, Some((16, 16)));
+        assert!(!EncoderNeeds::of(plan.video.as_ref().unwrap()).fields);
+        let encoder = Some(PlannedEncoder::SvtAv1);
+        let able = executor(Some(7), true);
+        let mut unaware = able.clone();
+        unaware
+            .pass_fields
+            .retain(|field| field != fields::FILM_RATE);
+        let spec = |plan: &TranscodePlan, check_in: &WorkerCheckIn| {
+            let pass = resolve_on(plan, encoder, check_in);
+            let mut noted = plan.clone();
+            note_encoder(&mut noted, encoder, Some(check_in));
+            assert_eq!(
+                resolve(&noted, encoder).video.unwrap().fields,
+                pass.video.as_ref().unwrap().fields,
+                "the run is given what it was chosen by"
+            );
+            (
+                super::super::pass_spec::pass_spec(&pass)
+                    .video
+                    .and_then(|video| video.fields),
+                pass.read_by(check_in),
+            )
+        };
+        let measure = Some(Fields::Measure {
+            duration_us: 1_331_500_000,
+            film_rate: true,
+        });
+        assert_eq!(spec(&plan, &able), (measure, true));
+        for other in [&unaware, &executor(Some(6), true), &executor(None, true)] {
+            assert_eq!(spec(&plan, other), (None, true));
+        }
+        // A run on a worker that cannot follows one on a worker that can.
+        let mut moved = plan.clone();
+        note_encoder(&mut moved, encoder, Some(&able));
+        assert!(fields_of(&moved).unwrap().film_rate_open());
+        assert!(!EncoderNeeds::of(moved.video.as_ref().unwrap()).fields);
+        assert_eq!(spec(&moved, &unaware), (None, true));
+
+        // An interlaced source is sampled either way, and asked for film's
+        // rate only where the worker knows it.
+        let interlaced = planned("mpeg2video", ntsc, Some((16, 4)));
+        assert_eq!(spec(&interlaced, &able), (measure, true));
+        assert_eq!(
+            spec(&interlaced, &unaware),
+            (
+                Some(Fields::Measure {
+                    duration_us: 1_331_500_000,
+                    film_rate: false,
+                }),
+                true
+            )
+        );
+        // A comparison does not ask, and does not sample whole frames.
+        assert_eq!(fields_of(&moved).unwrap().for_comparison(), None);
+        assert_eq!(
+            fields_of(&interlaced).unwrap().for_comparison(),
+            Some(PlannedFields::sampled(1_331_500_000))
+        );
+
+        // Found: repeated by name on every later pass.
+        let mut found = moved.clone();
+        assert!(
+            found
+                .video
+                .as_mut()
+                .and_then(|video| video.fields.as_mut())
+                .unwrap()
+                .keep_found(FoundFields {
+                    class: FieldsOutcome::SoftTelecine,
+                    treatment: FieldTreatment::FilmRate {
+                        first_frame_us: 66_733,
+                    },
+                    film_rate: Some(FilmRateOutcome::Applied),
+                })
+        );
+        assert!(EncoderNeeds::of(found.video.as_ref().unwrap()).fields);
+        let repeated = Some(Fields::FilmRate {
+            first_frame_us: 66_733,
+        });
+        assert_eq!(spec(&found, &able), (repeated, true));
+        assert_eq!(spec(&found, &unaware), (repeated, false));
+        let stored = serde_json::to_value(&found).unwrap();
+        assert_eq!(
+            stored["video"]["fields"]["found"],
+            serde_json::json!({
+                "class": "soft_telecine",
+                "treatment": {"kind": "film_rate", "first_frame_us": 66_733},
+                "film_rate": {"kind": "applied"},
+            })
+        );
+        assert_eq!(
+            serde_json::from_value::<TranscodePlan>(stored).unwrap(),
+            found
+        );
     }
 
     /// Without a duration to place the samples by, an encode keeps the

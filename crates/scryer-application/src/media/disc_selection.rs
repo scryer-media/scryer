@@ -430,9 +430,74 @@ pub(crate) fn episode_titles(
     disc: &DiscMetadata,
     floor_seconds: f64,
 ) -> impl Iterator<Item = &DiscTitle> {
-    disc.titles.iter().filter(move |title| {
-        (seconds(title) >= floor_seconds || is_chapter_piece(title)) && could_be_offered(title)
-    })
+    disc.titles
+        .iter()
+        .filter(move |title| long_enough(title, floor_seconds) && could_be_offered(title))
+}
+
+/// Whether a title is as long as an episode, or was made as one.
+fn long_enough(title: &DiscTitle, floor_seconds: f64) -> bool {
+    seconds(title) >= floor_seconds || is_chapter_piece(title)
+}
+
+/// The titles of a series disc that hold, or may hold, several episodes: the
+/// play-alls among all titles as long as an episode, those that cannot be
+/// offered included, and the titles listed with parts.
+pub(crate) fn titles_of_several(disc: &DiscMetadata, floor_seconds: f64) -> HashSet<String> {
+    let long: Vec<&DiscTitle> = disc
+        .titles
+        .iter()
+        .filter(|title| long_enough(title, floor_seconds))
+        .collect();
+    // Sure or possible, it holds several.
+    let play_alls = series_play_alls(&long, &MenuPlayAlls::default());
+    let split = long
+        .iter()
+        .filter(|title| is_chapter_piece(title))
+        .filter_map(|title| Some(title.part_of.as_ref()?.title_id.as_str()));
+    play_alls
+        .sure
+        .into_iter()
+        .chain(play_alls.possible)
+        .chain(split)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Why a title is not offered for import, whatever its length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TitleWithheld {
+    /// The disc reader could not tell what it plays.
+    Unsupported,
+    /// It is a still.
+    Still,
+    /// It plays one of its clips more than once: a loop.
+    RepeatsClip,
+}
+
+fn withheld(title: &DiscTitle) -> Option<TitleWithheld> {
+    if title.report.status == ProbeStatus::Unsupported {
+        Some(TitleWithheld::Unsupported)
+    } else if is_still(title) {
+        Some(TitleWithheld::Still)
+    } else if repeats_a_clip(title) {
+        Some(TitleWithheld::RepeatsClip)
+    } else {
+        None
+    }
+}
+
+/// The titles of a series disc as long as an episode that
+/// [`episode_titles`] leaves out, each with why, in the disc's own order.
+/// One whose length is not known is not among them.
+pub(crate) fn withheld_titles(
+    disc: &DiscMetadata,
+    floor_seconds: f64,
+) -> impl Iterator<Item = (&DiscTitle, TitleWithheld)> {
+    disc.titles
+        .iter()
+        .filter(move |title| seconds(title) >= floor_seconds)
+        .filter_map(|title| Some((title, withheld(title)?)))
 }
 
 /// The titles `ids` name, by id or alias, that could be offered at all:
@@ -454,7 +519,7 @@ pub(crate) fn named_candidates<'a>(
 
 /// Whether a title could be offered for import at all, whatever its length.
 fn could_be_offered(title: &DiscTitle) -> bool {
-    title.report.status != ProbeStatus::Unsupported && !is_still(title) && !repeats_a_clip(title)
+    withheld(title).is_none()
 }
 
 /// `titles` in the disc's order, each title the disc reader made of a
@@ -738,6 +803,11 @@ pub(crate) fn remux(
             name: chapter.title.clone(),
         })
         .collect();
+    let end_45k = items
+        .iter()
+        .map(|item| u64::from(item.out_45k.saturating_sub(item.in_45k)))
+        .sum();
+    let chapters = kept_chapters(chapters, end_45k);
     Ok(DiscRemux {
         root,
         title_id: film.id.clone(),
@@ -754,6 +824,26 @@ pub(crate) fn remux(
         worker_copy: None,
         worker_title: None,
     })
+}
+
+/// The title's chapter marks, of a title that ends at `end_45k`, without a
+/// last one that has less than a second left to it: discs mark their end so,
+/// and a player would show it as a chapter with nothing in it. The only
+/// chapter stays. The disc's own chapter numbers, which a title is split by,
+/// are not these.
+fn kept_chapters(
+    mut chapters: Vec<crate::transcoding::jobs::disc::DiscChapter>,
+    end_45k: u64,
+) -> Vec<crate::transcoding::jobs::disc::DiscChapter> {
+    const LEAST_45K: u64 = 45_000;
+    if chapters.len() > 1
+        && chapters
+            .last()
+            .is_some_and(|last| end_45k.saturating_sub(last.at_45k) < LEAST_45K)
+    {
+        chapters.pop();
+    }
+    chapters
 }
 
 /// The packet id Blu-ray gives a Dolby Vision enhancement layer.
@@ -1006,13 +1096,19 @@ pub(crate) fn covers(outer: &[PlayedRange], inner: &[PlayedRange]) -> bool {
 /// another, by id.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct SeriesPlayAlls<'a> {
-    /// Three titles or more: never offered, as its episodes are the titles
-    /// it plays.
+    /// Three titles or more, or two that the menu plays together and each on
+    /// its own: never offered, as its episodes are the titles it plays.
     pub sure: HashSet<&'a str>,
     /// Two titles: a play-all of two episodes, or one long episode the disc
     /// also lists in two halves. The disc cannot tell; the operator does.
     pub possible: HashSet<&'a str>,
 }
+
+/// The play-alls of a disc's menu: for each, the titles it plays, in order,
+/// every one of which the menu also starts on its own. Two halves of one
+/// long episode have no buttons of their own. Empty without a menu.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct MenuPlayAlls(pub Vec<Vec<String>>);
 
 /// The most of a play-all's length no title it plays accounts for: a logo or
 /// a warning between two episodes.
@@ -1025,10 +1121,13 @@ const PLAY_ALL_COMPARISONS: usize = 4_000_000;
 
 /// The titles among `offered`, the titles a series disc offers, that play
 /// two or more others whole, in order and without overlap, with next to
-/// nothing left over. Two titles that play the same are duplicates, not a
+/// nothing left over. `menu` makes one of two titles sure. Two titles that play the same are duplicates, not a
 /// play-all of each other. The filler cell every title of a DVD's title set
 /// ends with is no part of any of them.
-pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> SeriesPlayAlls<'a> {
+pub(crate) fn series_play_alls<'a>(
+    offered: &[&'a DiscTitle],
+    menu: &MenuPlayAlls,
+) -> SeriesPlayAlls<'a> {
     let filler = filler_endings(offered);
     let ranges: Vec<Vec<PlayedRange>> = offered
         .iter()
@@ -1043,6 +1142,7 @@ pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> SeriesPlayAlls<
                 .push(at);
         }
     }
+    let played_by_menu = played_by_menu(menu, offered, &ranges);
     let mut found = SeriesPlayAlls::default();
     let mut left = PLAY_ALL_COMPARISONS;
     for (at, title) in offered.iter().enumerate() {
@@ -1051,7 +1151,10 @@ pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> SeriesPlayAlls<
         };
         match played {
             0 | 1 => {}
-            2 => {
+            2 if !played_by_menu
+                .iter()
+                .any(|played| same_ranges(played, &ranges[at])) =>
+            {
                 found.possible.insert(title.id.as_str());
             }
             _ => {
@@ -1060,6 +1163,43 @@ pub(crate) fn series_play_alls<'a>(offered: &[&'a DiscTitle]) -> SeriesPlayAlls<
         }
     }
     found
+}
+
+/// What each play-all of `menu` plays, from the `ranges` of `offered`; one
+/// with a title that is not offered is left out.
+fn played_by_menu<'r>(
+    menu: &MenuPlayAlls,
+    offered: &[&DiscTitle],
+    ranges: &'r [Vec<PlayedRange>],
+) -> Vec<Vec<&'r PlayedRange>> {
+    if menu.0.is_empty() {
+        return Vec::new();
+    }
+    let by_id: HashMap<&str, &Vec<PlayedRange>> = offered
+        .iter()
+        .zip(ranges)
+        .map(|(title, ranges)| (title.id.as_str(), ranges))
+        .collect();
+    menu.0
+        .iter()
+        .filter_map(|titles| {
+            let played: Vec<_> = titles
+                .iter()
+                .map(|id| by_id.get(id.as_str()).copied())
+                .collect::<Option<_>>()?;
+            Some(played.into_iter().flatten().collect())
+        })
+        .collect()
+}
+
+fn same_ranges(played: &[&PlayedRange], title: &[PlayedRange]) -> bool {
+    let near = |a: f64, b: f64| (a - b).abs() <= SAME_TIME_SECONDS;
+    played.len() == title.len()
+        && played.iter().zip(title).all(|(a, b)| {
+            a.clip == b.clip
+                && near(a.in_seconds, b.in_seconds)
+                && near(a.out_seconds, b.out_seconds)
+        })
 }
 
 /// How many other titles the title at `at` plays one after another, when
@@ -1489,13 +1629,29 @@ fn dvd_remux(
             name: chapter.title.clone(),
         })
         .collect();
+    let chapters = kept_chapters(chapters, laid);
+    // The first track the disc marks as carrying forced captions only.
+    let forced_subtitle = film
+        .streams
+        .iter()
+        .filter(|stream| {
+            stream.kind == scryer_media_types::StreamKind::Subtitle
+                && stream.metadata.disposition.forced == Some(true)
+        })
+        .filter_map(|stream| stream.metadata.id.as_deref().and_then(dvd_stream_id))
+        .find_map(|id| {
+            tracks.iter().position(|track| {
+                track.kind == DiscTrackKind::Subtitle && u32::from(track.pid) == id
+            })
+        })
+        .and_then(|index| u32::try_from(index).ok());
     Ok(DiscRemux {
         root,
         title_id: film.id.clone(),
         tracks,
         items,
         chapters,
-        forced_subtitle: None,
+        forced_subtitle,
         stage: DiscStage::Remux,
         clip_records: Default::default(),
         appended: 0,
@@ -2475,12 +2631,47 @@ mod tests {
                 RemuxTrack::Copy { stream_id: 0x1200 },
             ]
         );
+        // The only chapter stays, however near the end it is.
         assert_eq!(remux.chapters.len(), 1);
         assert_eq!(remux.chapters[0].at_45k, 112_500);
         // Each clip is recorded when the job is queued, not here.
         assert!(remux.clip_records.is_empty());
         assert_eq!(remux.appended, 0);
         assert_eq!(remux.dolby_vision_layer, None);
+    }
+
+    #[test]
+    fn a_blu_rays_end_mark_is_not_a_chapter() {
+        // Three clips of a second each.
+        let clips = ["00010", "00011", "00012"];
+        for (last, kept) in [(2.5, vec![0]), (2.0, vec![0, 90_000])] {
+            let mut film = copyable("00800", 121.0, &clips);
+            film.chapters = [0.0, last]
+                .into_iter()
+                .map(|start_seconds| scryer_media_types::Chapter {
+                    start_seconds,
+                    ..Default::default()
+                })
+                .collect();
+            let disc = disc(vec![film]);
+            let choice = decide(&disc, &evidence()).expect("clear");
+            let remux = remux(
+                &disc,
+                &choice,
+                "/synthetic/disc".into(),
+                "BDMV/STREAM",
+                &listed(&clips),
+            )
+            .expect("copyable");
+            assert_eq!(
+                remux
+                    .chapters
+                    .iter()
+                    .map(|chapter| chapter.at_45k)
+                    .collect::<Vec<_>>(),
+                kept
+            );
+        }
     }
 
     /// `clips` as a copyable title whose clips each carry a Dolby Vision
@@ -2914,6 +3105,32 @@ mod tests {
             }
         }
 
+        /// A title whose first commands may call a menu before it plays has
+        /// its cells and its length, and is chosen by them as any other.
+        #[test]
+        fn a_title_guarded_at_its_start_is_chosen_like_any_other() {
+            let guarded = DiscTitle {
+                dvd_entry_guards: vec![
+                    serde_json::from_value(json!({
+                        "kind": "call",
+                        "target": { "kind": "manager_chain", "chain": 2 },
+                        "comparison": {
+                            "left": { "general": 0 },
+                            "operator": "equal",
+                            "right": { "value": 0 },
+                        },
+                        "resume_cell": 1,
+                    }))
+                    .expect("a guard"),
+                ],
+                ..film()
+            };
+            let disc = dvd(vec![guarded, extra()]);
+            let choice = decide(&disc, &DiscEvidence::default()).expect("the film");
+            assert_eq!(choice.title_id, "1");
+            assert!(!offered_titles_exclude(&disc, "1"));
+        }
+
         #[test]
         fn a_dvd_film_is_chosen_and_copied_cell_run_by_cell_run_across_its_files() {
             let disc = dvd(vec![film(), extra()]);
@@ -3014,6 +3231,50 @@ mod tests {
                     .collect::<Vec<_>>(),
                 [0, 90_000_000]
             );
+            assert_eq!(remux.forced_subtitle, None);
+        }
+
+        /// A last chapter with less than a second left to the title's end is
+        /// the disc's end mark, not a chapter.
+        #[test]
+        fn a_dvds_end_mark_is_not_a_chapter() {
+            // The cells are laid out over 5400 s.
+            for (at, kept) in [(5_399.5, 2), (5_398.9, 3)] {
+                let mut title = film();
+                title.chapters.push(Chapter {
+                    start_seconds: at,
+                    ..Default::default()
+                });
+                let remux = copied(title);
+                assert_eq!(remux.chapters.len(), kept, "{at}");
+            }
+        }
+
+        /// The subtitle track the disc marks as forced captions keeps the
+        /// mark in the copy.
+        #[test]
+        fn a_dvds_forced_captions_are_marked_in_the_copy() {
+            let mut title = film();
+            for stream in &mut title.streams {
+                stream.metadata.disposition.forced =
+                    Some(stream.metadata.id.as_deref() == Some("bd21"));
+            }
+            let remux = copied(title);
+            let forced = remux.forced_subtitle.expect("marked") as usize;
+            assert_eq!(remux.tracks[forced].pid, 0x21);
+        }
+
+        fn copied(title: DiscTitle) -> crate::transcoding::jobs::disc::DiscRemux {
+            let disc = dvd(vec![title]);
+            let choice = film_title(&disc, &DiscEvidence::default(), Some("1")).expect("the film");
+            remux(
+                &disc,
+                &choice,
+                "/synthetic/dvd".into(),
+                "VIDEO_TS",
+                &listing(),
+            )
+            .expect("copyable")
         }
 
         #[test]

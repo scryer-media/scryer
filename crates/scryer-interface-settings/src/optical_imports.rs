@@ -2,6 +2,7 @@
 //! the titles of an import's disc.
 
 use crate::optical_read_cause::OpticalReadCausePayload;
+use crate::optical_read_evidence::OpticalTitleEvidencePayload;
 use async_graphql::{
     ComplexObject, Context, Enum, ID, InputObject, Json, Result as GqlResult, SimpleObject,
 };
@@ -9,13 +10,14 @@ use chrono::{DateTime, Utc};
 use scryer_application::optical::{
     OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
     OpticalEpisodeSuggestionSource, OpticalEpisodeSuggestionStatus, OpticalImportOverall,
-    OpticalImportPage, OpticalImportProgress, OpticalImportViewer, OpticalMenuTextStatus,
-    OpticalStartCheck, OpticalStartWarning, OpticalTitlePieces, OpticalTitleProgress,
-    OpticalTitleStage, optical_attention_facts, optical_readers_tried,
+    OpticalImportPage, OpticalImportProgress, OpticalImportTitleView, OpticalImportViewer,
+    OpticalMenuTextStatus, OpticalStartCheck, OpticalStartWarning, OpticalTitleNotOffered,
+    OpticalTitleNotOfferedReason, OpticalTitlePieces, OpticalTitleProgress, OpticalTitleStage,
+    OpticalTitlesNotOfferedPage, optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
-    DiscImportTitle, DiscImportTitleState, MOST_OPTICAL_READ_ATTEMPTS, MediaFacet, OpticalCopyMode,
+    DiscImportTitleState, MOST_OPTICAL_READ_ATTEMPTS, MediaFacet, OpticalCopyMode,
     OpticalDiscPlace, OpticalDiscRelease, OpticalDiscType, OpticalEjectCode, OpticalExistingFiles,
     OpticalImport, OpticalImportState, OpticalReadAttempts, OpticalReadFailure, OpticalReadPhase,
     OpticalReaderKind, OpticalReaderPhase, OpticalSelectionPhase, OpticalTitleReason,
@@ -24,7 +26,8 @@ use scryer_domain::{
 use scryer_interface_core::app_from_ctx;
 use scryer_interface_media::mappers::from_job_run_progress;
 use scryer_interface_media::types::{
-    JobRunProgressPayload, Long, ManualImportDiscFolderTitlePayload, MediaFacetValue,
+    JobRunProgressPayload, Long, ManualImportDiscFolderTitlePayload,
+    MediaDvdNavigationWarningValue, MediaFacetValue,
 };
 use std::collections::HashMap;
 
@@ -76,6 +79,9 @@ pub enum OpticalReaderPhaseValue {
     Preparing,
     /// The reader is reading the disc.
     Reading,
+    /// The reader has ended, and the worker checks what it read before
+    /// sending it.
+    Checking,
     /// The reader has ended, however far it read; what it read may still be
     /// on its way to Scryer.
     Finished,
@@ -86,6 +92,7 @@ impl From<OpticalReaderPhase> for OpticalReaderPhaseValue {
         match value {
             OpticalReaderPhase::Preparing => Self::Preparing,
             OpticalReaderPhase::Reading => Self::Reading,
+            OpticalReaderPhase::Checking => Self::Checking,
             OpticalReaderPhase::Finished => Self::Finished,
         }
     }
@@ -471,7 +478,7 @@ pub enum OpticalTitleScanValue {
     None,
     /// MakeMKV scans the disc now.
     Scanning,
-    /// The scan ended: `opticalTitlesNotOffered` tells what it found.
+    /// The scan ended: `opticalTitlesNotOffered` includes what it found.
     Ready,
     /// The scan failed, for the reason in `titleScanCode`.
     Failed,
@@ -488,8 +495,7 @@ impl From<OpticalTitleScan> for OpticalTitleScanValue {
     }
 }
 
-/// Why a title of a disc cannot be, or was not, read alone. Each value is
-/// the title reason of the same name.
+/// Why a title of a disc is not offered, or cannot be read alone.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalTitleReason")]
 pub enum OpticalTitleReasonValue {
@@ -535,6 +541,32 @@ pub enum OpticalTitleReasonValue {
     /// No read delivered it yet.
     #[graphql(name = "OPTICAL_TITLE_NOT_READ")]
     NotRead,
+    /// Scryer could not follow its navigation, for what `navigation` names,
+    /// so it cannot tell what the title plays.
+    #[graphql(name = "OPTICAL_TITLE_NAVIGATION_UNSUPPORTED")]
+    NavigationUnsupported,
+    /// Scryer cannot read what it plays.
+    #[graphql(name = "OPTICAL_TITLE_UNSUPPORTED")]
+    Unsupported,
+    /// It is a still picture.
+    #[graphql(name = "OPTICAL_TITLE_STILL")]
+    Still,
+    /// It plays one of its clips more than once, as a loop behind a menu
+    /// does.
+    #[graphql(name = "OPTICAL_TITLE_REPEATS_CLIP")]
+    RepeatsClip,
+}
+
+impl From<OpticalTitleNotOfferedReason> for OpticalTitleReasonValue {
+    fn from(value: OpticalTitleNotOfferedReason) -> Self {
+        match value {
+            OpticalTitleNotOfferedReason::NavigationUnsupported => Self::NavigationUnsupported,
+            OpticalTitleNotOfferedReason::Unsupported => Self::Unsupported,
+            OpticalTitleNotOfferedReason::Still => Self::Still,
+            OpticalTitleNotOfferedReason::RepeatsClip => Self::RepeatsClip,
+            OpticalTitleNotOfferedReason::Reader(reason) => reason.into(),
+        }
+    }
 }
 
 impl From<OpticalTitleReason> for OpticalTitleReasonValue {
@@ -558,21 +590,54 @@ impl From<OpticalTitleReason> for OpticalTitleReasonValue {
     }
 }
 
-/// A title of a disc MakeMKV cannot deliver alone.
+/// A title of a disc that is not offered.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalTitleNotOffered")]
 pub struct OpticalTitleNotOfferedPayload {
     /// The disc title, as `opticalDiscTitles` names it.
     disc_title_id: ID,
-    /// Why MakeMKV cannot deliver it.
+    /// Why it is not.
     reason: OpticalTitleReasonValue,
+    /// What of its navigation Scryer could not follow; empty for any reason
+    /// but `OPTICAL_TITLE_NAVIGATION_UNSUPPORTED`.
+    navigation: Vec<MediaDvdNavigationWarningValue>,
+    /// Its length in seconds; null for a title MakeMKV cannot deliver alone.
+    duration_seconds: Option<f64>,
 }
 
-impl From<(String, OpticalTitleReason)> for OpticalTitleNotOfferedPayload {
-    fn from((disc_title_id, reason): (String, OpticalTitleReason)) -> Self {
+impl From<OpticalTitleNotOffered> for OpticalTitleNotOfferedPayload {
+    fn from(title: OpticalTitleNotOffered) -> Self {
         Self {
-            disc_title_id: ID(disc_title_id),
-            reason: reason.into(),
+            disc_title_id: ID(title.disc_title_id),
+            reason: title.reason.into(),
+            navigation: title.navigation.into_iter().map(Into::into).collect(),
+            duration_seconds: title.duration_seconds,
+        }
+    }
+}
+
+/// A page of the titles of an import's disc that are not offered.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalTitleNotOfferedConnection")]
+pub struct OpticalTitleNotOfferedConnectionPayload {
+    /// Whether MakeMKV scanned the disc, so the titles it cannot deliver
+    /// alone are among them. Until then nothing is known of those.
+    scanned: bool,
+    /// The titles of this page.
+    titles: Vec<OpticalTitleNotOfferedPayload>,
+    /// The cursor to pass as `after` for the next page.
+    end_cursor: Option<String>,
+    /// Whether another page follows.
+    has_next_page: bool,
+}
+
+impl From<OpticalTitlesNotOfferedPage> for OpticalTitleNotOfferedConnectionPayload {
+    fn from(page: OpticalTitlesNotOfferedPage) -> Self {
+        Self {
+            scanned: page.scanned,
+            titles: page.titles.into_iter().map(Into::into).collect(),
+            end_cursor: page.end_cursor,
+            has_next_page: page.has_next_page,
         }
     }
 }
@@ -610,9 +675,9 @@ impl From<OpticalExistingFilesValue> for OpticalExistingFiles {
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalImportAnswers", complex)]
 pub struct OpticalImportAnswersPayload {
-    /// Files a reader reports nothing wrong with and cannot vouch for are
-    /// used. Never covers damage a reader reports, or a file two attempts
-    /// got different bytes of.
+    /// Titles nothing is known to be wrong with and nothing vouches for are
+    /// used. Never covers damage, a title still scrambled or cut short, or a
+    /// file two attempts got different bytes of.
     accept_unvouched: bool,
     /// Who accepted those; null when nobody did or the user is gone.
     accepted_by: Option<String>,
@@ -891,7 +956,8 @@ pub struct OpticalImportPayload {
     /// The facts beside `attentionCode`, as an object of fact name to a
     /// string or a list of strings; null when there are none.
     attention_facts: Option<Json<serde_json::Value>>,
-    /// The reader of the current or last read; null before one ran.
+    /// The reader of the current or last read; null before one ran, and
+    /// while a read runs until its worker says which reader started.
     reader_kind: Option<OpticalReaderKindValue>,
     /// The readers the read tried, in order.
     readers_tried: Vec<OpticalReaderTriedPayload>,
@@ -937,13 +1003,19 @@ pub struct OpticalImportPayload {
     title_scan_code: Option<String>,
     /// The disc's size in bytes; 0 while it is unknown.
     total_bytes: Long,
-    /// Bytes Scryer has received from the worker so far.
+    /// Bytes of the disc Scryer has so far; 0 until the read sent any. With
+    /// a whole disc's read the files that came with its inspection count
+    /// too, so it ends at `totalBytes`. A worker that checks what its reader
+    /// wrote before sending it, as with a DVD, sends nothing until the reader
+    /// ended: `readerReadBytes` moves until then.
     received_bytes: Long,
     /// Bytes the worker's reader has read of the disc, when it says; null
     /// when unknown. A reader that copies the disc on the worker first, as
-    /// MakeMKV, reads it all before Scryer receives a byte.
+    /// MakeMKV, reads it all before Scryer receives a byte. While
+    /// `readerPhase` is `CHECKING`, the bytes the check has looked at.
     reader_read_bytes: Option<Long>,
-    /// Bytes the worker's reader will read; null when unknown.
+    /// Bytes the worker's reader will read; null when unknown. While
+    /// `readerPhase` is `CHECKING`, the bytes the check will look at.
     reader_total_bytes: Option<Long>,
     /// Whether that reader still reads the disc; null when unknown. It can
     /// finish with `readerReadBytes` short of `readerTotalBytes`.
@@ -1004,6 +1076,15 @@ fn facts_json(facts: Vec<RefusalFact>) -> Option<Json<serde_json::Value>> {
     })
 }
 
+/// The reader an import names: the running read's as its worker says it,
+/// else the one of its last read.
+fn reader_of(row: &OpticalImport) -> Option<OpticalReaderKind> {
+    match row.read_phase {
+        OpticalReadPhase::Reading => row.reader_progress.and_then(|progress| progress.reader),
+        _ => row.reader_kind,
+    }
+}
+
 fn long(value: u64) -> Long {
     Long(i64::try_from(value).unwrap_or(i64::MAX))
 }
@@ -1021,6 +1102,7 @@ impl OpticalImportPayload {
         let viewer_can_cancel = viewer.is_some_and(|viewer| viewer.may_cancel(&row));
         let attention_facts = facts_json(optical_attention_facts(&row));
         let disc_release = row.disc_release().into();
+        let reader_kind = reader_of(&row).map(Into::into);
         let readers_tried = optical_readers_tried(&row)
             .into_iter()
             .map(|tried| OpticalReaderTriedPayload {
@@ -1053,7 +1135,7 @@ impl OpticalImportPayload {
             read_attempts: OpticalReadAttemptsPayload::of(row.attempts),
             attention_code: row.attention_code,
             attention_facts,
-            reader_kind: row.reader_kind.map(Into::into),
+            reader_kind,
             readers_tried,
             read_detail: row.read_detail,
             read_cause: row.read_cause.map(Into::into),
@@ -1223,23 +1305,22 @@ impl From<OpticalEpisodeSuggestionStatus> for OpticalEpisodeSuggestionStatusValu
     }
 }
 
-/// Where the text of an import's menu buttons stands, which a connected
-/// worker reads for matching with the series' episode titles.
+/// Where the text of an import's menu buttons stands, which the worker that
+/// draws the menu reads for matching with the series' episode titles.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalMenuTextStatus", rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum OpticalMenuTextStatusValue {
     /// The import is not for a series.
     NotSeries,
-    /// The disc has no menu Scryer reads, or none of its buttons leads to a
-    /// title.
+    /// The disc has no menu Scryer reads.
     NoMenu,
-    /// The menu is not there yet: the disc is still being read, or its menu
-    /// drawn.
+    /// The menu is known and its text was read, but which title any of its
+    /// buttons plays is not, so it suggests nothing.
+    NoTitles,
+    /// The menu's pages have not come yet.
     NotReady,
-    /// No connected worker reads this menu's text; asking again may succeed.
+    /// The worker that drew the menu read no text.
     Unavailable,
-    /// A worker is reading it; ask again.
-    Reading,
     /// It was read; what it suggests is listed.
     Read,
     /// The worker could not read it.
@@ -1251,9 +1332,9 @@ impl From<OpticalMenuTextStatus> for OpticalMenuTextStatusValue {
         match value {
             OpticalMenuTextStatus::NotSeries => Self::NotSeries,
             OpticalMenuTextStatus::NoMenu => Self::NoMenu,
+            OpticalMenuTextStatus::NoTitles => Self::NoTitles,
             OpticalMenuTextStatus::NotReady => Self::NotReady,
             OpticalMenuTextStatus::Unavailable => Self::Unavailable,
-            OpticalMenuTextStatus::Reading => Self::Reading,
             OpticalMenuTextStatus::Read => Self::Read,
             OpticalMenuTextStatus::Failed => Self::Failed,
         }
@@ -1272,6 +1353,9 @@ pub enum OpticalEpisodeSuggestionSourceValue {
     TheDiscDb,
     /// The text of the disc's menu buttons that lead to the title.
     MenuText,
+    /// The text of the disc's menu buttons that lead to a page whose buttons
+    /// play the title and no other. Such a button plays nothing itself.
+    MenuPageLink,
 }
 
 impl From<OpticalEpisodeSuggestionSource> for OpticalEpisodeSuggestionSourceValue {
@@ -1279,6 +1363,7 @@ impl From<OpticalEpisodeSuggestionSource> for OpticalEpisodeSuggestionSourceValu
         match value {
             OpticalEpisodeSuggestionSource::TheDiscDb => Self::TheDiscDb,
             OpticalEpisodeSuggestionSource::MenuText => Self::MenuText,
+            OpticalEpisodeSuggestionSource::MenuPageLink => Self::MenuPageLink,
         }
     }
 }
@@ -1384,13 +1469,21 @@ pub struct OpticalImportTitlePayload {
     /// `OPTICAL_DISC_UNREADABLE`, `files` names the disc's stream files the
     /// title plays that its read reported damage in, and those two attempts
     /// got different bytes of; with `OPTICAL_READS_DISAGREE`, only such; and
-    /// with `OPTICAL_READ_UNVOUCHED`, those its reader cannot vouch for. With
+    /// with `OPTICAL_READ_UNVOUCHED`, those its reader cannot vouch for. Where
+    /// `evidence` found it bad, as with `OPTICAL_READ_NOT_DESCRAMBLED` and
+    /// `OPTICAL_READ_INCOMPLETE_TITLE`, `badSectors` and `bytes` say how much
+    /// of it, and `firstBadFile` and `firstBadSector` where first. With
     /// `IMPORT_DISC_NAVIGATION_INCOMPLETE`, it names the file or folder
     /// missing from what was read, where one is known.
     reason_facts: Option<Json<serde_json::Value>>,
     /// The operator accepted the disc's read for this title though it
     /// plays a file the read could not read whole.
     unreadable_accepted: bool,
+    /// What the worker's look at the bytes of the disc's read found of it;
+    /// null when it did not look, as at a read of chosen titles or of a
+    /// Blu-ray: the reader's own word then decides. A run of a title's
+    /// chapters has its whole title's.
+    evidence: Option<OpticalTitleEvidencePayload>,
     /// When it last changed.
     updated_at: DateTime<Utc>,
     #[graphql(skip)]
@@ -1421,8 +1514,14 @@ impl OpticalImportTitlePayload {
     }
 }
 
-impl From<(DiscImportTitle, Option<OpticalTitleProgress>)> for OpticalImportTitlePayload {
-    fn from((title, progress): (DiscImportTitle, Option<OpticalTitleProgress>)) -> Self {
+impl From<OpticalImportTitleView> for OpticalImportTitlePayload {
+    fn from(view: OpticalImportTitleView) -> Self {
+        let OpticalImportTitleView {
+            title,
+            progress,
+            evidence,
+            reread,
+        } = view;
         let reason_facts = facts_json(scryer_application::optical::disc_title_reason_facts(&title));
         Self {
             disc_title_id: ID(title.disc_title_id),
@@ -1430,6 +1529,7 @@ impl From<(DiscImportTitle, Option<OpticalTitleProgress>)> for OpticalImportTitl
             state: title.state.into(),
             reason_facts,
             unreadable_accepted: title.unreadable_accepted,
+            evidence: evidence.map(|found| OpticalTitleEvidencePayload::new(found, reread)),
             reason_code: title.reason_code,
             updated_at: title.updated_at,
             progress,
@@ -1439,7 +1539,32 @@ impl From<(DiscImportTitle, Option<OpticalTitleProgress>)> for OpticalImportTitl
 
 #[cfg(test)]
 mod tests {
-    use super::{OpticalTitlePieces, OpticalTitlePiecesInput};
+    use super::{
+        OpticalImport, OpticalReadPhase, OpticalReaderKind, OpticalTitlePieces,
+        OpticalTitlePiecesInput, reader_of,
+    };
+
+    #[test]
+    fn a_running_read_names_the_reader_that_runs() {
+        use scryer_domain::{OpticalReaderPhase, OpticalReaderProgress};
+        let mut row = OpticalImport::navigating(
+            "optical-1".into(),
+            "user-1".into(),
+            "worker-1".into(),
+            "drive-1".into(),
+            chrono::Utc::now(),
+        );
+        row.reader_kind = Some(OpticalReaderKind::FreeMkv);
+        row.read_phase = OpticalReadPhase::Reading;
+        assert_eq!(reader_of(&row), None, "not the earlier read's");
+        row.reader_progress = Some(
+            OpticalReaderProgress::new(1, 2, Some(OpticalReaderPhase::Reading))
+                .by(Some(OpticalReaderKind::MakeMkv)),
+        );
+        assert_eq!(reader_of(&row), Some(OpticalReaderKind::MakeMkv));
+        row.read_phase = OpticalReadPhase::Ready;
+        assert_eq!(reader_of(&row), Some(OpticalReaderKind::FreeMkv));
+    }
 
     #[test]
     fn a_chapter_below_one_is_never_a_chapter_of_the_title() {

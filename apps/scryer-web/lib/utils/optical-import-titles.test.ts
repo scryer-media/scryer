@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { OpticalTitleStage } from "../graphql/optical.ts";
+import { formatByteCount } from "./byte-size.ts";
 import {
   opticalCanConfirm,
+  opticalTitleBadAt,
   opticalTitleBar,
   opticalTitleStagesLine,
   opticalTitleReadDoubt,
@@ -157,6 +159,44 @@ test("only a title held for files its read could not read whole can have its rea
     opticalTitleUnreadableFiles(
       title("HELD", "OPTICAL_DISC_UNREADABLE", { files: [] }),
     ),
+    null,
+  );
+});
+
+test("a title found scrambled or cut short names its files, and its read can be accepted", () => {
+  const files = ["VIDEO_TS/VTS_01_2.VOB"];
+  for (const [reasonCode, doubt] of [
+    ["OPTICAL_READ_NOT_DESCRAMBLED", "NOT_DESCRAMBLED"],
+    ["OPTICAL_READ_INCOMPLETE_TITLE", "INCOMPLETE"],
+  ] as const) {
+    const title = {
+      state: "HELD",
+      reasonCode,
+      reasonFacts: { files },
+    } as const;
+    assert.equal(opticalTitleReadDoubt(title), doubt);
+    assert.deepEqual(opticalTitleUnreadableFiles(title), files);
+  }
+});
+
+test("how much of a title is bad is said with where the first of it is", () => {
+  const evidence = {
+    verdict: "DAMAGED",
+    badSectors: "3",
+    firstFault: { firstFile: "VIDEO_TS/VTS_01_2.VOB", firstSector: "77" },
+  } as const;
+  assert.deepEqual(opticalTitleBadAt({ evidence }), {
+    size: formatByteCount(6144),
+    file: "VIDEO_TS/VTS_01_2.VOB",
+    sector: "77",
+  });
+  assert.equal(opticalTitleBadAt({ evidence: null }), null);
+  assert.equal(
+    opticalTitleBadAt({ evidence: { ...evidence, badSectors: 0 } }),
+    null,
+  );
+  assert.equal(
+    opticalTitleBadAt({ evidence: { ...evidence, firstFault: null } }),
     null,
   );
 });

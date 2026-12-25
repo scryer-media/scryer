@@ -988,7 +988,7 @@ export function TranscodeSshHostsPane({
                 help={t("transcoding.sshHosts.workerPathHelp")}
                 value={draft.workerPath}
                 maxLength={HOST_PATH_MAX_CHARS}
-                placeholder="/usr/local/bin/scryer-transcode-worker"
+                placeholder="/opt/scryer-transcode/scryer-transcode-worker"
                 onChange={(workerPath) => setDraft({ ...draft, workerPath })}
               />
               <PathField
