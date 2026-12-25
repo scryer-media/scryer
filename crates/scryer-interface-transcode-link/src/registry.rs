@@ -776,6 +776,17 @@ impl Registry {
         conn.releasing.len() != before
     }
 
+    /// Whether the worker's last check-in lists its drive `drive`.
+    pub(crate) fn lists_drive(&self, worker: &str, drive: &str) -> bool {
+        self.with_optical_control(worker, |conn| {
+            conn.worker
+                .optical
+                .as_ref()
+                .is_some_and(|optical| optical.drives.iter().any(|listed| listed.id == drive))
+        })
+        .unwrap_or(false)
+    }
+
     /// Submit only on the connection whose inventory we expose. Pin it
     /// through dispatch so close and check-in cannot race the grant.
     pub(crate) fn with_optical_control<T>(
@@ -1702,6 +1713,7 @@ mod tests {
                     missing: ReaderMissing::Registration,
                     registration,
                     title_read: false,
+                    key_unused: false,
                 }],
                 drives: vec![],
                 resume_reads: false,

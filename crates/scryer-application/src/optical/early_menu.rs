@@ -11,6 +11,7 @@
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+#[cfg(feature = "runtime-media-analysis")]
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -522,6 +523,7 @@ mod fetching {
                 || !leaves_drive(row.read_phase)
                 || self.runtime.imports.optical_menu_fetches.runs(&row.id)
                 || self.optical_worker_lacks_ffmpeg(&row.worker_id)
+                || self.transcode_worker_paused(&row.worker_id)
             {
                 return;
             }
@@ -562,6 +564,10 @@ mod fetching {
             };
             if self.optical_worker_lacks_ffmpeg(&row.worker_id) {
                 return known(OpticalMenuFetch::WorkerFfmpegUnsupported);
+            }
+            // A paused worker takes nothing new, as one whose drive is in use.
+            if self.transcode_worker_paused(&row.worker_id) {
+                return known(OpticalMenuFetch::DriveBusy);
             }
             let connections = &self.services.config.transcode_worker_connections;
             let offered = connections

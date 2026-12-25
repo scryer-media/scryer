@@ -587,6 +587,52 @@ mod made {
         );
     }
 
+    /// A preview waits while the worker is paused on its machine, and while
+    /// it refused one as such a worker with no status since; it starts once a
+    /// status says the worker takes work again.
+    #[tokio::test]
+    async fn a_preview_waits_for_a_paused_worker_and_starts_once_it_is_resumed() {
+        use crate::transcoding::jobs::TranscodeWorkerRefusal;
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        let app = &harness.app;
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        harness.link.paused.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_titles(&harness, 1);
+        let asked = app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, strip_of(0))
+            .await
+            .unwrap();
+        assert_eq!(asked.state, OpticalPreviewState::Waiting);
+        app.dispatch_optical_previews().await;
+        let started = || harness.link.started.lock().unwrap().len();
+        assert_eq!(started(), 0);
+
+        harness.link.paused.lock().unwrap().clear();
+        app.transcode_worker_status_taken(WORKER, true).await;
+        assert_eq!(started(), 1);
+
+        // Paused as it was given the preview: its refusal comes first.
+        let job = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+        app.transcode_job_refused_by_worker(WORKER, &job, TranscodeWorkerRefusal::Unavailable)
+            .await
+            .unwrap();
+        let state = async || {
+            app.optical_previews(&harness.admin, IMPORT_ID)
+                .await
+                .unwrap()[0]
+                .state
+        };
+        app.optical_preview_still_held(WORKER, &[]).await;
+        app.dispatch_optical_previews().await;
+        assert_eq!(started(), 1);
+        assert_eq!(state().await, OpticalPreviewState::Waiting);
+
+        app.transcode_worker_status_taken(WORKER, true).await;
+        assert_eq!(started(), 2);
+        assert_eq!(state().await, OpticalPreviewState::Running);
+    }
+
     #[tokio::test]
     async fn one_import_has_at_most_four_previews_open_and_one_runs_per_worker() {
         let harness = Harness::new(OpticalReadPhase::Ready);

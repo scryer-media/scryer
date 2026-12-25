@@ -114,6 +114,10 @@ pub enum OpticalReadCauseKindValue {
     /// Everything was sent, `count` files with damage.
     #[graphql(name = "READ_DAMAGED")]
     Damaged,
+    /// Everything was sent and no damage was found: the reader cannot confirm
+    /// `count` files itself, as MakeMKV confirms none.
+    #[graphql(name = "READ_UNVOUCHED")]
+    Unvouched,
     /// Two reads of `count` of `of` files got different bytes from the disc.
     #[graphql(name = "READ_READS_DISAGREE")]
     ReadsDisagree,
@@ -179,6 +183,7 @@ impl From<OpticalReadCauseKind> for OpticalReadCauseKindValue {
             OpticalReadCauseKind::FileKept => Self::FileKept,
             OpticalReadCauseKind::KeptInUse => Self::KeptInUse,
             OpticalReadCauseKind::Damaged => Self::Damaged,
+            OpticalReadCauseKind::Unvouched => Self::Unvouched,
             OpticalReadCauseKind::ReadsDisagree => Self::ReadsDisagree,
             OpticalReadCauseKind::DiscNotHeld => Self::DiscNotHeld,
             OpticalReadCauseKind::TitleNotSent => Self::TitleNotSent,

@@ -53,6 +53,7 @@ pub use plan::{TranscodePass, TranscodePlan};
 #[cfg(test)]
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
+#[cfg(feature = "runtime-media-analysis")]
 pub(crate) use queue::bounded_detail;
 pub(crate) use queue::executor_ref;
 pub(crate) use queue::scratch_free_bytes;
@@ -525,6 +526,11 @@ pub struct OpticalRead {
     /// read's files came from. Only that disc is ejected after the read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub read_generation: Option<u64>,
+    /// Bytes of the disc's files that a read of the whole disc does not send,
+    /// as they came with its inspection. 0 for a read of chosen titles, and
+    /// for one stored before they were counted.
+    #[serde(default, skip_serializing_if = "is_no_bytes")]
+    pub inspected_bytes: u64,
     /// Bytes of the disc's files its import holds from earlier runs, as last
     /// counted: the next run goes on from them.
     #[serde(default, skip_serializing_if = "is_no_bytes")]
@@ -808,6 +814,7 @@ impl OpticalRead {
             last_failure: None,
             retry_at: None,
             read_generation: None,
+            inspected_bytes: 0,
             held_bytes: 0,
             held_files: 0,
             placement: None,
@@ -906,6 +913,16 @@ impl OpticalRead {
     /// titles may.
     pub fn total_bytes(&self) -> u64 {
         self.files.iter().map(|file| file.length).sum()
+    }
+
+    /// Bytes of the disc Scryer has once it `received` that much of the
+    /// read: 0 before the first, and the whole disc's at the read's end.
+    pub fn with_inspected(&self, received: u64) -> u64 {
+        if received == 0 {
+            0
+        } else {
+            received.saturating_add(self.inspected_bytes)
+        }
     }
 }
 

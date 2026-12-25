@@ -38,6 +38,8 @@ pub mod previews;
 mod progress;
 mod read;
 mod read_cause;
+#[cfg(feature = "runtime-media-analysis")]
+mod read_evidence;
 mod records;
 pub mod refusal;
 pub mod settings;
@@ -83,19 +85,23 @@ pub use previews::{
     OpticalPreviewState, is_preview_job,
 };
 pub use progress::{
-    OpticalImportOverall, OpticalImportProgress, OpticalTitleProgress, OpticalTitleStage,
+    OpticalImportOverall, OpticalImportProgress, OpticalImportTitleParts, OpticalImportTitleView,
+    OpticalTitleProgress, OpticalTitleStage,
 };
 pub use read::{OpticalAnswersInput, OpticalReadChoice};
 pub use read_cause::{read_cause, with_navigation_fault};
 pub use records::OpticalImportChangeFilter;
 pub use refusal::OpticalReason;
 pub use scryer_domain::{
-    OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCopyMode, OpticalDiscPlace,
-    OpticalEjectCode, OpticalExistingFiles, OpticalFileDoubt, OpticalHeldCopy, OpticalHeldFile,
-    OpticalIoFaultKind, OpticalMenuFetch, OpticalNavigationFaultKind, OpticalPlace,
-    OpticalReadCause, OpticalReadCauseKind, OpticalReadReport, OpticalReaderKind,
-    OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried, OpticalTitleRead,
-    OpticalTitleReason, OpticalTitleScan, OpticalUnreadableFile, OpticalUploadReason,
+    OpticalAnswerGiven, OpticalAnswers, OpticalAnswersGiven, OpticalCheckOutcome, OpticalCheckRan,
+    OpticalCopyMode, OpticalDescrambleCounts, OpticalDiscPlace, OpticalEjectCode,
+    OpticalExistingFiles, OpticalFileDoubt, OpticalHeldCopy, OpticalHeldFile, OpticalIoFaultKind,
+    OpticalMenuFetch, OpticalNavigationFaultKind, OpticalPlace, OpticalReadCause,
+    OpticalReadCauseKind, OpticalReadCheck, OpticalReadEvidence, OpticalReadReport,
+    OpticalReaderKind, OpticalReaderPhase, OpticalReaderProgress, OpticalReaderTried,
+    OpticalReread, OpticalSectorFault, OpticalTitleEvidence, OpticalTitleFault, OpticalTitleRead,
+    OpticalTitleReason, OpticalTitleScan, OpticalTitleVerdict, OpticalUndecided,
+    OpticalUnreadableFile, OpticalUploadReason,
 };
 pub use suggestions::{
     OpticalEpisodeSuggestion, OpticalEpisodeSuggestionPage, OpticalEpisodeSuggestionSource,

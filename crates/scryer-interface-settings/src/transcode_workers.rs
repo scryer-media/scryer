@@ -323,8 +323,9 @@ pub struct TranscodeWorkerPayload {
     protocol_version: Option<Long>,
     /// Whether it reported a job in progress.
     busy: bool,
-    /// Whether it may be given jobs. A worker that may not stays listed;
-    /// `problems`, `standing` and `status` say why.
+    /// Whether it may be given jobs; false while it is paused on its machine.
+    /// A worker that may not stays listed; `problems`, `standing` and
+    /// `status` say why.
     takes_jobs: bool,
     /// Problems Scryer found in its check-in. Its own reports are in
     /// `checkIn.healthProblems`.

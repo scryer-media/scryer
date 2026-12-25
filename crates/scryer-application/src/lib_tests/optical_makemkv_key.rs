@@ -220,6 +220,7 @@ fn a_reader_s_registration_is_what_its_worker_says() {
         missing: ReaderMissing::None,
         registration,
         title_read: false,
+        key_unused: false,
     };
     for (said, shown) in [
         (None, OpticalReaderRegistration::Unsupported),

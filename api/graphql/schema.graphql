@@ -8218,14 +8218,6 @@ type EpisodePayload {
 	"""
 	durationSeconds: Int
 	"""
-	Whether more than one audio stream is present in the available media.
-	"""
-	hasMultiAudio: Boolean!
-	"""
-	Whether at least one subtitle stream is present in the available media.
-	"""
-	hasSubtitle: Boolean!
-	"""
 	Whether the episode is classified as filler.
 	"""
 	isFiller: Boolean!
@@ -8288,6 +8280,14 @@ type EpisodePayload {
 	Media readiness for this episode, including missing and unmonitored states.
 	"""
 	mediaAvailability: EpisodeMediaAvailabilityPayload!
+	"""
+	Whether more than one audio stream is present in the available media.
+	"""
+	hasMultiAudio: Boolean!
+	"""
+	Whether at least one subtitle stream is present in the available media.
+	"""
+	hasSubtitle: Boolean!
 	"""
 	Media files associated with this episode, or an empty list when none are available.
 	"""
@@ -28950,6 +28950,28 @@ enum OpticalCopyMode {
 }
 
 """
+A title's scrambled sectors by what they show of the descrambling.
+"""
+type OpticalDescrambleCounts {
+	"""
+	Sectors that read as the streams they should be.
+	"""
+	passed: Long!
+	"""
+	Sectors that do not.
+	"""
+	failed: Long!
+	"""
+	Sectors that hold nothing to test.
+	"""
+	untested: Long!
+	"""
+	Sectors in stretches with too few that pass to speak for the rest.
+	"""
+	unproven: Long!
+}
+
+"""
 A disc format a drive reads.
 """
 enum OpticalDiscFormat {
@@ -29397,7 +29419,8 @@ type OpticalImport {
 	"""
 	attentionFacts: JSON
 	"""
-	The reader of the current or last read; null before one ran.
+	The reader of the current or last read; null before one ran, and
+	while a read runs until its worker says which reader started.
 	"""
 	readerKind: OpticalReaderKind
 	"""
@@ -29473,17 +29496,23 @@ type OpticalImport {
 	"""
 	totalBytes: Long!
 	"""
-	Bytes Scryer has received from the worker so far.
+	Bytes of the disc Scryer has so far; 0 until the read sent any. With
+	a whole disc's read the files that came with its inspection count
+	too, so it ends at `totalBytes`. A worker that checks what its reader
+	wrote before sending it, as with a DVD, sends nothing until the reader
+	ended: `readerReadBytes` moves until then.
 	"""
 	receivedBytes: Long!
 	"""
 	Bytes the worker's reader has read of the disc, when it says; null
 	when unknown. A reader that copies the disc on the worker first, as
-	MakeMKV, reads it all before Scryer receives a byte.
+	MakeMKV, reads it all before Scryer receives a byte. While
+	`readerPhase` is `CHECKING`, the bytes the check has looked at.
 	"""
 	readerReadBytes: Long
 	"""
-	Bytes the worker's reader will read; null when unknown.
+	Bytes the worker's reader will read; null when unknown. While
+	`readerPhase` is `CHECKING`, the bytes the check will look at.
 	"""
 	readerTotalBytes: Long
 	"""
@@ -29547,9 +29576,9 @@ What the operator answered ahead for an import.
 """
 type OpticalImportAnswers {
 	"""
-	Files a reader reports nothing wrong with and cannot vouch for are
-	used. Never covers damage a reader reports, or a file two attempts
-	got different bytes of.
+	Titles nothing is known to be wrong with and nothing vouches for are
+	used. Never covers damage, a title still scrambled or cut short, or a
+	file two attempts got different bytes of.
 	"""
 	acceptUnvouched: Boolean!
 	"""
@@ -29579,9 +29608,10 @@ What the operator answers ahead, so an import can be left alone.
 """
 input OpticalImportAnswersInput {
 	"""
-	Use files a reader reports nothing wrong with and cannot vouch for,
-	as every file MakeMKV reads. Damage a reader reports still holds the
-	titles that play it.
+	Use titles nothing is known to be wrong with and nothing vouches for:
+	neither the worker's look at their bytes (see
+	`OpticalTitleEvidence`) nor, where it did not look, the reader. A
+	title found bad is held all the same.
 	"""
 	acceptUnvouched: Boolean!
 	"""
@@ -29717,7 +29747,10 @@ type OpticalImportTitle {
 	`OPTICAL_DISC_UNREADABLE`, `files` names the disc's stream files the
 	title plays that its read reported damage in, and those two attempts
 	got different bytes of; with `OPTICAL_READS_DISAGREE`, only such; and
-	with `OPTICAL_READ_UNVOUCHED`, those its reader cannot vouch for. With
+	with `OPTICAL_READ_UNVOUCHED`, those its reader cannot vouch for. Where
+	`evidence` found it bad, as with `OPTICAL_READ_NOT_DESCRAMBLED` and
+	`OPTICAL_READ_INCOMPLETE_TITLE`, `badSectors` and `bytes` say how much
+	of it, and `firstBadFile` and `firstBadSector` where first. With
 	`IMPORT_DISC_NAVIGATION_INCOMPLETE`, it names the file or folder
 	missing from what was read, where one is known.
 	"""
@@ -29727,6 +29760,13 @@ type OpticalImportTitle {
 	plays a file the read could not read whole.
 	"""
 	unreadableAccepted: Boolean!
+	"""
+	What the worker's look at the bytes of the disc's read found of it;
+	null when it did not look, as at a read of chosen titles or of a
+	Blu-ray: the reader's own word then decides. A run of a title's
+	chapters has its whole title's.
+	"""
+	evidence: OpticalTitleEvidence
 	"""
 	When it last changed.
 	"""
@@ -31115,6 +31155,11 @@ enum OpticalReadCauseKind {
 	"""
 	READ_DAMAGED
 	"""
+	Everything was sent and no damage was found: the reader cannot confirm
+	`count` files itself, as MakeMKV confirms none.
+	"""
+	READ_UNVOUCHED
+	"""
 	Two reads of `count` of `of` files got different bytes from the disc.
 	"""
 	READ_READS_DISAGREE
@@ -31150,6 +31195,68 @@ enum OpticalReadCauseKind {
 	A cause this version does not know; the worker's own words say it.
 	"""
 	UNKNOWN
+}
+
+"""
+What a check of a disc read looks at.
+"""
+enum OpticalReadCheck {
+	"""
+	The files are as long as the title needs.
+	"""
+	EXTENT
+	"""
+	Each sector is whole and not filled in.
+	"""
+	PACKS
+	"""
+	Each sector is where its own numbers say.
+	"""
+	POSITION
+	"""
+	The disc's navigation leads through the title to its end.
+	"""
+	CHAIN
+	"""
+	No sector says it is scrambled.
+	"""
+	SCRAMBLING_CONTROL
+	"""
+	What was scrambled reads as the streams it should be.
+	"""
+	DESCRAMBLED
+}
+
+"""
+How a check of a disc read ended.
+"""
+enum OpticalReadCheckOutcome {
+	"""
+	It found nothing wrong.
+	"""
+	PASSED
+	"""
+	It found the title bad.
+	"""
+	FAILED
+	"""
+	It could not tell for too much of the title.
+	"""
+	UNDECIDED
+}
+
+"""
+A check that ran on a title, and how it ended.
+"""
+type OpticalReadCheckRan {
+	"""
+	The check.
+	"""
+	check: OpticalReadCheck!
+	"""
+	How it ended.
+	"""
+	outcome: OpticalReadCheckOutcome!
 }
 
 """
@@ -31227,6 +31334,53 @@ enum OpticalReadPhase {
 }
 
 """
+Why the checks of a disc read cannot tell.
+"""
+enum OpticalReadUndecided {
+	"""
+	The disc's navigation could not be read.
+	"""
+	NAVIGATION_UNREAD
+	"""
+	The navigation does not say which parts of the disc the title plays.
+	"""
+	CELLS_UNKNOWN
+	"""
+	The title's set plays more parts than are looked at.
+	"""
+	TOO_MANY_CELLS
+	"""
+	A file it plays was not part of the read.
+	"""
+	FILE_NOT_LISTED
+	"""
+	A file it plays was no longer there to look at, or is not the one that
+	was looked at.
+	"""
+	FILE_GONE
+	"""
+	Too much of it holds nothing that can be tested.
+	"""
+	TOO_LITTLE_TESTED
+	"""
+	The reader missed bytes that the checks did not find.
+	"""
+	READER_MISSED_BYTES
+	"""
+	The checks ran out of time.
+	"""
+	OUT_OF_TIME
+	"""
+	The worker vouches only for what it also decoded.
+	"""
+	NEEDS_DECODE
+	"""
+	The worker did not say, or gave a reason Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
 A program that reads a disc's streams.
 """
 enum OpticalReaderKind {
@@ -31278,6 +31432,11 @@ enum OpticalReaderPhase {
 	The reader is reading the disc.
 	"""
 	READING
+	"""
+	The reader has ended, and the worker checks what it read before
+	sending it.
+	"""
+	CHECKING
 	"""
 	The reader has ended, however far it read; what it read may still be
 	on its way to Scryer.
@@ -31339,6 +31498,74 @@ type OpticalReaderTried {
 	stay below it.
 	"""
 	totalBytes: Long
+}
+
+"""
+What came of reading a disc once more after a check failed.
+"""
+enum OpticalReread {
+	"""
+	The bad files came out the same.
+	"""
+	SAME
+	"""
+	At least one came out otherwise and took the first one's place.
+	"""
+	REPLACED
+	"""
+	The worker's scratch folder had no room for it.
+	"""
+	NO_ROOM
+	"""
+	The reader did not finish it.
+	"""
+	READER_FAILED
+	"""
+	The worker keeps nothing to compare a second read with.
+	"""
+	NOT_KEPT
+	"""
+	The worker named an outcome Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+What is wrong with a sector of a disc read.
+"""
+enum OpticalSectorFault {
+	"""
+	The files end before it.
+	"""
+	MISSING
+	"""
+	It holds zeros only.
+	"""
+	ZERO_FILLED
+	"""
+	It does not start as a sector of video does.
+	"""
+	NOT_A_PACK
+	"""
+	Its own numbers place it elsewhere on the disc.
+	"""
+	MISPLACED
+	"""
+	It is still scrambled.
+	"""
+	STILL_SCRAMBLED
+	"""
+	It was descrambled wrongly.
+	"""
+	DESCRAMBLE_FAILED
+	"""
+	The disc's navigation does not account for it.
+	"""
+	CHAIN_BROKEN
+	"""
+	The worker named a fault Scryer does not know.
+	"""
+	UNKNOWN
 }
 
 """
@@ -31511,6 +31738,78 @@ type OpticalTitleChapterPayload {
 	How the title can be cut there.
 	"""
 	cut: OpticalChapterCut!
+}
+
+"""
+What the worker's look at the bytes of a disc read found of one title.
+It decides whether the title is held, whichever reader read the disc.
+"""
+type OpticalTitleEvidence {
+	"""
+	What the checks make of it.
+	"""
+	verdict: OpticalTitleVerdict!
+	"""
+	Why the checks cannot tell, with `INCONCLUSIVE`; null otherwise.
+	"""
+	undecided: OpticalReadUndecided
+	"""
+	The checks that ran, each once.
+	"""
+	checks: [OpticalReadCheckRan!]!
+	"""
+	The sectors of 2,048 bytes it plays, each counted once.
+	"""
+	expectedSectors: Long!
+	"""
+	Those that were there to look at.
+	"""
+	walkedSectors: Long!
+	"""
+	Those that are bad.
+	"""
+	badSectors: Long!
+	"""
+	What is wrong with the bad ones, each kind once.
+	"""
+	faults: [OpticalTitleFault!]!
+	"""
+	The one of `faults` the verdict is about, to name first; null when
+	there are none.
+	"""
+	firstFault: OpticalTitleFault
+	"""
+	Its scrambled sectors by what they show of the descrambling.
+	"""
+	descramble: OpticalDescrambleCounts!
+	"""
+	What came of reading the disc once more; null when no check failed on
+	the first read.
+	"""
+	reread: OpticalReread
+}
+
+"""
+The sectors of a title with one kind of fault, and where the first is.
+"""
+type OpticalTitleFault {
+	"""
+	What is wrong with them.
+	"""
+	kind: OpticalSectorFault!
+	"""
+	How many sectors have it.
+	"""
+	sectors: Long!
+	"""
+	The disc's file with the first one; null when the worker named none.
+	"""
+	firstFile: String
+	"""
+	The first one, counted in sectors of 2,048 bytes from the start of its
+	file.
+	"""
+	firstSector: Long!
 }
 
 """
@@ -31755,6 +32054,36 @@ enum OpticalTitleStage {
 }
 
 """
+What the checks of a disc read make of one title.
+"""
+enum OpticalTitleVerdict {
+	"""
+	Every sector it plays was looked at and no check failed: it needs
+	nobody's acceptance, whichever reader read it.
+	"""
+	VOUCHED
+	"""
+	Sectors it plays are bad. Held as `OPTICAL_DISC_UNREADABLE`.
+	"""
+	DAMAGED
+	"""
+	Sectors it plays are still scrambled, or were descrambled wrongly.
+	Held as `OPTICAL_READ_NOT_DESCRAMBLED`.
+	"""
+	NOT_DESCRAMBLED
+	"""
+	The read's files end before it does. Held as
+	`OPTICAL_READ_INCOMPLETE_TITLE`.
+	"""
+	INCOMPLETE
+	"""
+	The checks cannot tell; `undecided` says why. Held as
+	`OPTICAL_READ_UNVOUCHED` unless unvouched files were accepted.
+	"""
+	INCONCLUSIVE
+}
+
+"""
 How a file's upload to Scryer failed.
 """
 enum OpticalUploadFaultKind {
@@ -31906,7 +32235,8 @@ type OpticalWorker {
 	Whether the worker's ffmpeg does disc and menu work: Scryer's own
 	build, recent enough. While false, reads, menus and previews on this
 	worker are refused with `OPTICAL_WORKER_FFMPEG_UNSUPPORTED`; ejecting
-	a disc still works. Null while the worker is not connected.
+	a disc still works. Null while the worker is not connected. A worker
+	paused on its machine is refused with `OPTICAL_WORKER_PAUSED` instead.
 	"""
 	doesDiscAndMenuWork: Boolean
 	"""
@@ -31939,6 +32269,12 @@ type OpticalWorkerReader {
 	Where its registration comes from; null for a reader that needs none.
 	"""
 	registration: OpticalReaderRegistration
+	"""
+	The registration already on the worker's host is in use, and a key the
+	worker holds, its own or Scryer's, was not applied: a worker replaces
+	no registration it did not write.
+	"""
+	keyUnused: Boolean!
 }
 
 """
@@ -50159,6 +50495,11 @@ type TranscodeRecordChoices {
 	"""
 	fields: TranscodeRecordFields
 	"""
+	Whether film flagged for 3:2 pulldown was given film's rate; null
+	when the source was not such film or the run did not ask.
+	"""
+	filmRate: TranscodeRecordFilmRate
+	"""
 	The depth the encode writes.
 	"""
 	bitDepth: TranscodeRecordBitDepth
@@ -50290,7 +50631,8 @@ enum TranscodeRecordFields {
 	"""
 	PROGRESSIVE
 	"""
-	Film flagged for 3:2 pulldown: decoded at film rate, nothing done.
+	Film flagged for 3:2 pulldown: its frames are whole. `filmRate` says
+	what became of its rate; when that is null, nothing was done.
 	"""
 	SOFT_TELECINE
 	"""
@@ -50309,6 +50651,82 @@ enum TranscodeRecordFields {
 	MIXED
 	"""
 	A class this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+What became of film flagged for 3:2 pulldown when the run asked its
+worker for film's rate.
+"""
+type TranscodeRecordFilmRate {
+	"""
+	What became of its rate.
+	"""
+	kind: TranscodeRecordFilmRateKind!
+	"""
+	Why the source's times were kept; null otherwise.
+	"""
+	keptReason: TranscodeRecordFilmRateKept
+	"""
+	The frame that decided it, counted from 0; null when no one frame
+	did.
+	"""
+	frame: Long
+}
+
+"""
+Why flagged film kept its own times.
+"""
+enum TranscodeRecordFilmRateKept {
+	"""
+	The source's first frame has no time to count from.
+	"""
+	NO_FIRST_FRAME
+	"""
+	A frame has no time.
+	"""
+	NO_TIME
+	"""
+	A frame is not shown for 2 or 3 fields.
+	"""
+	UNEVEN_STEP
+	"""
+	A frame is too far from where film's rate would put it.
+	"""
+	OFF_RATE
+	"""
+	ffmpeg gave no frame times that read.
+	"""
+	UNREAD
+	"""
+	Reading every frame's time took longer than the worker allows.
+	"""
+	OUT_OF_TIME
+	"""
+	The pass was a comparison, which keeps its copy's times.
+	"""
+	COMPARISON
+	"""
+	A reason this version does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+Whether film flagged for 3:2 pulldown was given film's rate.
+"""
+enum TranscodeRecordFilmRateKind {
+	"""
+	Every frame fits film's rate, and the encode has it.
+	"""
+	APPLIED
+	"""
+	The encode kept the source's own times.
+	"""
+	KEPT
+	"""
+	An outcome this version does not know.
 	"""
 	UNKNOWN
 }
@@ -51202,8 +51620,9 @@ type TranscodeWorker {
 	"""
 	busy: Boolean!
 	"""
-	Whether it may be given jobs. A worker that may not stays listed;
-	`problems`, `standing` and `status` say why.
+	Whether it may be given jobs; false while it is paused on its machine.
+	A worker that may not stays listed; `problems`, `standing` and
+	`status` say why.
 	"""
 	takesJobs: Boolean!
 	"""

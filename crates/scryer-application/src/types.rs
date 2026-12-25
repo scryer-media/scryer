@@ -1405,7 +1405,49 @@ pub struct TitleMediaFile {
     pub source: Option<Box<crate::MediaFileSourceFacts>>,
 }
 
+/// What an episode's media files hold beyond one audio track, read from their
+/// analyses.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EpisodeStreamFacts {
+    /// One of the files has more than one audio stream.
+    pub multi_audio: bool,
+    /// One of the files has a subtitle stream.
+    pub subtitle: bool,
+}
+
+impl EpisodeStreamFacts {
+    /// The facts of an episode's files, or `None` when none of them says what
+    /// streams it has: there is no file, or none was analysed yet.
+    #[must_use]
+    pub fn of_files(files: &[TitleMediaFile]) -> Option<Self> {
+        files.iter().filter(|file| file.says_its_streams()).fold(
+            None,
+            |facts: Option<Self>, file| {
+                let so_far = facts.unwrap_or(Self {
+                    multi_audio: false,
+                    subtitle: false,
+                });
+                Some(Self {
+                    multi_audio: so_far.multi_audio
+                        || file.has_multiaudio
+                        || file.audio_streams.len() > 1,
+                    subtitle: so_far.subtitle || !file.subtitle_streams.is_empty(),
+                })
+            },
+        )
+    }
+}
+
 impl TitleMediaFile {
+    /// Whether an analysis of this file, Scryer's own or one an import from
+    /// Arr brought, says which streams it has.
+    fn says_its_streams(&self) -> bool {
+        self.has_published_local_analysis()
+            || self.has_multiaudio
+            || !self.audio_streams.is_empty()
+            || !self.subtitle_streams.is_empty()
+    }
+
     pub(crate) fn has_published_local_analysis(&self) -> bool {
         self.analysis_details.revision > 0 || self.scan_status == "scanned"
     }
@@ -6686,6 +6728,43 @@ mod tests {
         library_scan_folder_full_path_key, library_scan_folder_leaf_key,
         library_scan_hints_examined_by,
     };
+
+    #[test]
+    fn an_episodes_streams_are_those_of_its_analysed_files() {
+        use crate::{AudioStreamDetail, EpisodeStreamFacts, SubtitleStreamDetail, TitleMediaFile};
+        let audio = AudioStreamDetail {
+            codec: Some("ac3".into()),
+            profile: None,
+            channels: Some(6),
+            language: Some("eng".into()),
+            name: None,
+            bitrate_kbps: None,
+        };
+        let subtitle = SubtitleStreamDetail {
+            codec: Some("dvd_subtitle".into()),
+            language: Some("eng".into()),
+            name: None,
+            forced: false,
+            default: false,
+            commentary: false,
+            hearing_impaired: false,
+        };
+        let file = |audios: usize, subtitles: usize| TitleMediaFile {
+            scan_status: "scanned".into(),
+            audio_streams: vec![audio.clone(); audios],
+            subtitle_streams: vec![subtitle.clone(); subtitles],
+            ..Default::default()
+        };
+        let facts = |files: &[TitleMediaFile]| {
+            EpisodeStreamFacts::of_files(files).map(|facts| (facts.multi_audio, facts.subtitle))
+        };
+        assert_eq!(facts(&[]), None);
+        assert_eq!(facts(&[TitleMediaFile::default()]), None, "not analysed");
+        assert_eq!(facts(&[file(1, 0)]), Some((false, false)));
+        assert_eq!(facts(&[file(3, 7)]), Some((true, true)));
+        // Two files of one track each are no choice of tracks.
+        assert_eq!(facts(&[file(1, 0), file(1, 1)]), Some((false, true)));
+    }
 
     #[test]
     fn a_settings_section_reads_and_writes_one_facet() {

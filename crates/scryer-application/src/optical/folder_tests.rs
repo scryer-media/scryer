@@ -268,3 +268,21 @@ fn only_files_under_an_imports_reads_are_kept_reads() {
         assert!(!kept(path.clone()), "{path}");
     }
 }
+
+/// A listing's streams and its other files together are the whole disc.
+#[test]
+fn a_listings_streams_and_other_files_are_the_whole_disc() {
+    let file = |path: &str, length, navigation| ListedFile {
+        path: path.into(),
+        length,
+        navigation,
+    };
+    let listing = Listing {
+        files: vec![
+            file("VIDEO_TS/VIDEO_TS.IFO", 12, true),
+            file("VIDEO_TS/VTS_01_0.VOB", 30, true),
+            file("VIDEO_TS/VTS_01_1.VOB", 500, false),
+        ],
+    };
+    assert_eq!((listing.stream_bytes(), listing.other_bytes()), (500, 42));
+}

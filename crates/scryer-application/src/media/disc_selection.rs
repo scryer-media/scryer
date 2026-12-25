@@ -803,6 +803,11 @@ pub(crate) fn remux(
             name: chapter.title.clone(),
         })
         .collect();
+    let end_45k = items
+        .iter()
+        .map(|item| u64::from(item.out_45k.saturating_sub(item.in_45k)))
+        .sum();
+    let chapters = kept_chapters(chapters, end_45k);
     Ok(DiscRemux {
         root,
         title_id: film.id.clone(),
@@ -819,6 +824,26 @@ pub(crate) fn remux(
         worker_copy: None,
         worker_title: None,
     })
+}
+
+/// The title's chapter marks, of a title that ends at `end_45k`, without a
+/// last one that has less than a second left to it: discs mark their end so,
+/// and a player would show it as a chapter with nothing in it. The only
+/// chapter stays. The disc's own chapter numbers, which a title is split by,
+/// are not these.
+fn kept_chapters(
+    mut chapters: Vec<crate::transcoding::jobs::disc::DiscChapter>,
+    end_45k: u64,
+) -> Vec<crate::transcoding::jobs::disc::DiscChapter> {
+    const LEAST_45K: u64 = 45_000;
+    if chapters.len() > 1
+        && chapters
+            .last()
+            .is_some_and(|last| end_45k.saturating_sub(last.at_45k) < LEAST_45K)
+    {
+        chapters.pop();
+    }
+    chapters
 }
 
 /// The packet id Blu-ray gives a Dolby Vision enhancement layer.
@@ -1604,13 +1629,29 @@ fn dvd_remux(
             name: chapter.title.clone(),
         })
         .collect();
+    let chapters = kept_chapters(chapters, laid);
+    // The first track the disc marks as carrying forced captions only.
+    let forced_subtitle = film
+        .streams
+        .iter()
+        .filter(|stream| {
+            stream.kind == scryer_media_types::StreamKind::Subtitle
+                && stream.metadata.disposition.forced == Some(true)
+        })
+        .filter_map(|stream| stream.metadata.id.as_deref().and_then(dvd_stream_id))
+        .find_map(|id| {
+            tracks.iter().position(|track| {
+                track.kind == DiscTrackKind::Subtitle && u32::from(track.pid) == id
+            })
+        })
+        .and_then(|index| u32::try_from(index).ok());
     Ok(DiscRemux {
         root,
         title_id: film.id.clone(),
         tracks,
         items,
         chapters,
-        forced_subtitle: None,
+        forced_subtitle,
         stage: DiscStage::Remux,
         clip_records: Default::default(),
         appended: 0,
@@ -2590,12 +2631,47 @@ mod tests {
                 RemuxTrack::Copy { stream_id: 0x1200 },
             ]
         );
+        // The only chapter stays, however near the end it is.
         assert_eq!(remux.chapters.len(), 1);
         assert_eq!(remux.chapters[0].at_45k, 112_500);
         // Each clip is recorded when the job is queued, not here.
         assert!(remux.clip_records.is_empty());
         assert_eq!(remux.appended, 0);
         assert_eq!(remux.dolby_vision_layer, None);
+    }
+
+    #[test]
+    fn a_blu_rays_end_mark_is_not_a_chapter() {
+        // Three clips of a second each.
+        let clips = ["00010", "00011", "00012"];
+        for (last, kept) in [(2.5, vec![0]), (2.0, vec![0, 90_000])] {
+            let mut film = copyable("00800", 121.0, &clips);
+            film.chapters = [0.0, last]
+                .into_iter()
+                .map(|start_seconds| scryer_media_types::Chapter {
+                    start_seconds,
+                    ..Default::default()
+                })
+                .collect();
+            let disc = disc(vec![film]);
+            let choice = decide(&disc, &evidence()).expect("clear");
+            let remux = remux(
+                &disc,
+                &choice,
+                "/synthetic/disc".into(),
+                "BDMV/STREAM",
+                &listed(&clips),
+            )
+            .expect("copyable");
+            assert_eq!(
+                remux
+                    .chapters
+                    .iter()
+                    .map(|chapter| chapter.at_45k)
+                    .collect::<Vec<_>>(),
+                kept
+            );
+        }
     }
 
     /// `clips` as a copyable title whose clips each carry a Dolby Vision
@@ -3155,6 +3231,50 @@ mod tests {
                     .collect::<Vec<_>>(),
                 [0, 90_000_000]
             );
+            assert_eq!(remux.forced_subtitle, None);
+        }
+
+        /// A last chapter with less than a second left to the title's end is
+        /// the disc's end mark, not a chapter.
+        #[test]
+        fn a_dvds_end_mark_is_not_a_chapter() {
+            // The cells are laid out over 5400 s.
+            for (at, kept) in [(5_399.5, 2), (5_398.9, 3)] {
+                let mut title = film();
+                title.chapters.push(Chapter {
+                    start_seconds: at,
+                    ..Default::default()
+                });
+                let remux = copied(title);
+                assert_eq!(remux.chapters.len(), kept, "{at}");
+            }
+        }
+
+        /// The subtitle track the disc marks as forced captions keeps the
+        /// mark in the copy.
+        #[test]
+        fn a_dvds_forced_captions_are_marked_in_the_copy() {
+            let mut title = film();
+            for stream in &mut title.streams {
+                stream.metadata.disposition.forced =
+                    Some(stream.metadata.id.as_deref() == Some("bd21"));
+            }
+            let remux = copied(title);
+            let forced = remux.forced_subtitle.expect("marked") as usize;
+            assert_eq!(remux.tracks[forced].pid, 0x21);
+        }
+
+        fn copied(title: DiscTitle) -> crate::transcoding::jobs::disc::DiscRemux {
+            let disc = dvd(vec![title]);
+            let choice = film_title(&disc, &DiscEvidence::default(), Some("1")).expect("the film");
+            remux(
+                &disc,
+                &choice,
+                "/synthetic/dvd".into(),
+                "VIDEO_TS",
+                &listing(),
+            )
+            .expect("copyable")
         }
 
         #[test]

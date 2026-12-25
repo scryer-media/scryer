@@ -230,6 +230,29 @@ pub(crate) struct PreviewLink {
     pub(crate) stopped: Mutex<Vec<(String, String)>>,
     /// Its starts and stops, in order.
     pub(crate) calls: Mutex<Vec<PreviewCall>>,
+    /// The workers that say they are paused on their machine.
+    pub(crate) paused: Mutex<Vec<String>>,
+}
+
+/// `workers` connected, each saying it is paused on its machine.
+pub(crate) fn paused_workers(
+    workers: &[String],
+) -> std::collections::HashMap<String, crate::transcoding::workers::LiveTranscodeWorker> {
+    use crate::transcoding::workers::{
+        LiveTranscodeWorker, WorkerLiveStatus, check_in::WorkerHealth,
+    };
+    let live = || LiveTranscodeWorker {
+        last_seen_at: chrono::Utc::now(),
+        status: Some(WorkerLiveStatus {
+            health_problems: vec![WorkerHealth::Paused],
+            ..Default::default()
+        }),
+        trials: false,
+    };
+    workers
+        .iter()
+        .map(|worker| (worker.clone(), live()))
+        .collect()
 }
 
 /// A preview's job pushed to a worker, or its stop.
@@ -242,6 +265,12 @@ pub(crate) enum PreviewCall {
 #[async_trait]
 impl TranscodeWorkerConnections for PreviewLink {
     async fn end_connections(&self, _: &str) {}
+
+    fn live(
+        &self,
+    ) -> std::collections::HashMap<String, crate::transcoding::workers::LiveTranscodeWorker> {
+        paused_workers(&self.paused.lock().unwrap())
+    }
 
     fn disc_and_menu_workers(&self) -> Vec<String> {
         self.workers.lock().unwrap().clone()

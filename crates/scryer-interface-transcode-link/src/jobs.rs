@@ -32,7 +32,7 @@
 //! Nothing here stats the source per block: it is opened, and its size
 //! checked, once per job.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -47,7 +47,7 @@ use scryer_application::optical::OpticalPreviewStart;
 use scryer_application::optical::previews::{PREVIEW_RESOURCE, PREVIEW_RUN, is_preview_job};
 use scryer_application::optical::refusal::CopyLost;
 use scryer_application::optical::{
-    OpticalFileDoubt, OpticalReadReport, OpticalReaderKind, OpticalReaderTried, OpticalTitleRead,
+    OpticalFileDoubt, OpticalReadReport, OpticalReaderTried, OpticalTitleRead,
     OpticalUnreadableFile,
 };
 use scryer_application::reason_codes::StoredReason;
@@ -62,12 +62,16 @@ use scryer_application::transcoding::jobs::{
     TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal, decode_link_json, encode_link_json,
     inside_transcode_scratch, refusal,
 };
-use scryer_application::transcoding::record::{FieldsOutcome, ReportedFfmpeg, ReportedRun};
+use scryer_application::transcoding::record::{
+    FieldsOutcome, FilmRateKept, FilmRateOutcome, ReportedFfmpeg, ReportedRun,
+};
 use scryer_application::transcoding::storage_mappings::MappedSource;
 use scryer_application::transcoding::workers::FfmpegRelease;
 use scryer_application::{AppResult, AppUseCase, RefusalFact};
 use scryer_transcode_command::Fields;
-use scryer_transcode_command::field_scan::{FieldClass, FieldScan};
+use scryer_transcode_command::field_scan::{
+    FieldClass, FieldScan, FilmRateOutcome as LinkFilmRate, KeptTimes,
+};
 use scryer_transcode_link::accept::{
     Commit, JobGrant, Leases, PassLease, Sealed, SourceLease, UploadLease, UploadLimits,
 };
@@ -106,6 +110,9 @@ const CHECK_CHUNK: usize = 1 << 20;
 /// The source byte the worker keeps from for a restart of a run: the start,
 /// which a restart may read again.
 const KEEP_FROM: u64 = 0;
+/// Most stopped jobs whose workers' last word is still listened for; the
+/// oldest goes first.
+const MOST_STOPPED: usize = 64;
 /// The least time between two words to a disc read's job on how much of a
 /// file is here: as often as its worker tells how far its reader is.
 const ARRIVING_EVERY: Duration = Duration::from_secs(PROGRESS_NOTICE_EVERY_SECS);
@@ -165,6 +172,18 @@ pub trait JobSink: Send + Sync {
         run: u32,
         end: TranscodePassEnd,
     ) -> AppResult<TranscodeRunAnswer>;
+    /// The worker of a job that was stopped said that the run's pass ended,
+    /// with what its samples of the pictures found, if they found anything.
+    async fn stopped_pass_ended(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        found: Option<FoundFields>,
+    ) -> AppResult<()> {
+        let _ = (worker_id, job_id, run, found);
+        Ok(())
+    }
     /// The job's source is not the size it was queued at; `found` is the
     /// size read, when the file was opened.
     async fn source_changed(&self, worker_id: &str, job_id: &str, found: Option<u64>);
@@ -273,6 +292,17 @@ impl JobSink for AppUseCase {
         end: TranscodePassEnd,
     ) -> AppResult<TranscodeRunAnswer> {
         self.transcode_pass_ended(worker_id, job_id, run, end).await
+    }
+
+    async fn stopped_pass_ended(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        found: Option<FoundFields>,
+    ) -> AppResult<()> {
+        self.transcode_stopped_pass_ended(worker_id, job_id, run, found)
+            .await
     }
 
     async fn source_changed(&self, worker_id: &str, job_id: &str, found: Option<u64>) {
@@ -798,6 +828,8 @@ struct Served {
     /// What the job reads over the link; `None` for a disc read, which
     /// reads its worker's drive.
     source: Option<TranscodeSource>,
+    /// The run of a file's job the lease last let report.
+    run: Option<u32>,
     /// The run of a disc read the lease is for.
     drive: Option<OpticalReadStart>,
     /// How a disc read's files are received, once its run was allowed.
@@ -820,6 +852,14 @@ struct Served {
     lease: Arc<Lease>,
 }
 
+/// The run of a file's job its worker was told to stop.
+#[derive(PartialEq, Eq)]
+struct StoppedRun {
+    worker: String,
+    job: String,
+    run: u32,
+}
+
 #[derive(Default)]
 struct Inner {
     jobs: HashMap<String, Served>,
@@ -829,6 +869,10 @@ struct Inner {
     /// Runs awaiting reconciliation at each worker’s next status.
     settle: HashMap<String, HashMap<String, u32>>,
     watching_holds: HashSet<String>,
+    /// Runs of files' jobs their workers were told to stop, oldest first, at
+    /// most [`MOST_STOPPED`]: the report of a run's pass comes after the
+    /// lease ended.
+    stopped: VecDeque<StoppedRun>,
     /// The files of each job while one of its leases, ended ones that are
     /// still deleting theirs among them, is in use.
     files: HashMap<String, Weak<JobFiles>>,
@@ -1127,13 +1171,7 @@ fn optical_read_report(
     files: &[scryer_application::transcoding::jobs::OpticalReadFile],
 ) -> OpticalReadReport {
     use scryer_application::optical::{read_cause, with_navigation_fault};
-    use scryer_transcode_command::ReaderKind;
     use scryer_transcode_link::read_cause::ReadCause;
-    let kind = |reader: ReaderKind| match reader {
-        ReaderKind::FreeMkv => Some(OpticalReaderKind::FreeMkv),
-        ReaderKind::MakeMkv => Some(OpticalReaderKind::MakeMkv),
-        ReaderKind::Unknown => None,
-    };
     let cause = |cause: &Option<ReadCause>| {
         cause.as_ref().map(|cause| {
             read_cause(cause, |index| {
@@ -1146,7 +1184,7 @@ fn optical_read_report(
     let of_read = report.read_cause.is_some() || report.menu_pages.is_none();
     let navigation_fault = report.navigation_fault.as_ref().filter(|_| of_read);
     OpticalReadReport {
-        reader: report.reader.and_then(kind),
+        reader: report.reader.and_then(convert::reader_kind),
         tried: report
             .tried
             .iter()
@@ -1154,7 +1192,7 @@ fn optical_read_report(
                 // A count means nothing without the other.
                 let bytes = attempt.read_bytes.zip(attempt.total_bytes);
                 Some(OpticalReaderTried {
-                    reader: kind(attempt.reader)?,
+                    reader: convert::reader_kind(attempt.reader)?,
                     end: scryer_application::optical::refusal::PassReason::of(attempt.end)
                         .map(|reason| reason.code().to_owned()),
                     cause: cause(&attempt.cause),
@@ -1181,6 +1219,10 @@ fn optical_read_report(
                 .unwrap_or_default()
         },
         hashes_unverified: report.hashes_unverified,
+        evidence: report
+            .evidence
+            .as_ref()
+            .map(|evidence| crate::read_evidence::read_evidence(evidence, files)),
         // Told apart by where the read's files are to stay.
         held: None,
         // The queue bounds and adds it, with the pass's end.
@@ -1198,6 +1240,20 @@ fn optical_read_report(
             })
             .collect(),
     }
+}
+
+/// How many files of a read its reader cannot vouch for, when its worker says
+/// that is all that keeps the read from being done. `None` for any other end.
+fn only_unvouched(report: &PassReport) -> Option<usize> {
+    use scryer_transcode_link::read_cause::ReadCauseKind;
+    if report.end != PassEnd::PassDiscUnreadable {
+        return None;
+    }
+    let cause = report.read_cause.as_ref().or_else(|| {
+        let last = report.tried.last()?;
+        last.cause.as_ref()
+    })?;
+    (cause.kind == ReadCauseKind::Unvouched).then_some(report.unreadable.len())
 }
 
 /// Whether a reader reported damage in a file listed as unreadable, two
@@ -1326,10 +1382,9 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         exit_code: report.exit_code,
         fields_found: report.fields.as_ref().and_then(fields_found),
         ran: report.ran.map(|ran| {
-            let fields = report
-                .fields
-                .as_ref()
-                .map(|scan| fields_outcome(scan.class));
+            let scan = report.fields.as_ref();
+            let fields = scan.map(|scan| fields_outcome(scan.class));
+            let film_rate = scan.and_then(|scan| scan.film_rate).map(film_rate_outcome);
             ReportedRun::bounded(
                 ran.argv,
                 ran.cut,
@@ -1343,7 +1398,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
                     source: convert::ffmpeg_source(ran.ffmpeg.source),
                 },
             )
-            .with_fields(fields)
+            .with_fields(fields, film_rate)
         }),
         detail: report.detail,
         source: report.source.map(|source| TranscodeSourceUse {
@@ -1359,11 +1414,12 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
 }
 
 /// What a worker's samples found and the treatment it gave the pictures,
-/// for the job's later passes to repeat. Nothing for a class or treatment
-/// this version does not know: those passes sample again.
+/// for the job's later passes to repeat. Nothing for a class, treatment or
+/// film rate outcome this version does not know: those passes sample again.
 fn fields_found(scan: &FieldScan) -> Option<FoundFields> {
     let class = fields_outcome(scan.class);
-    if class == FieldsOutcome::Unknown {
+    let film_rate = scan.film_rate.map(film_rate_outcome);
+    if class == FieldsOutcome::Unknown || film_rate == Some(FilmRateOutcome::Unknown) {
         return None;
     }
     let treatment = match scan.treatment() {
@@ -1372,9 +1428,36 @@ fn fields_found(scan: &FieldScan) -> Option<FoundFields> {
         Some(Fields::InverseTelecine { first_frame_us }) => {
             FieldTreatment::InverseTelecine { first_frame_us }
         }
+        Some(Fields::FilmRate { first_frame_us }) => FieldTreatment::FilmRate { first_frame_us },
         Some(Fields::Measure { .. } | Fields::Unknown) => return None,
     };
-    Some(FoundFields { class, treatment })
+    Some(FoundFields {
+        class,
+        treatment,
+        film_rate,
+    })
+}
+
+/// Whether a worker gave flagged film its rate, as the transcode record
+/// keeps it.
+fn film_rate_outcome(outcome: LinkFilmRate) -> FilmRateOutcome {
+    match outcome {
+        LinkFilmRate::Applied => FilmRateOutcome::Applied,
+        LinkFilmRate::Kept { why, frame } => FilmRateOutcome::Kept {
+            why: match why {
+                KeptTimes::NoFirstFrame => FilmRateKept::NoFirstFrame,
+                KeptTimes::NoTime => FilmRateKept::NoTime,
+                KeptTimes::UnevenStep => FilmRateKept::UnevenStep,
+                KeptTimes::OffRate => FilmRateKept::OffRate,
+                KeptTimes::Unread => FilmRateKept::Unread,
+                KeptTimes::OutOfTime => FilmRateKept::OutOfTime,
+                KeptTimes::Comparison => FilmRateKept::Comparison,
+                KeptTimes::Unknown => FilmRateKept::Unknown,
+            },
+            frame,
+        },
+        LinkFilmRate::Unknown => FilmRateOutcome::Unknown,
+    }
 }
 
 /// What a worker's samples found a source's pictures to be, as the
@@ -1396,7 +1479,8 @@ pub fn worker_refusal(reason: JobRefusal, held: Option<String>) -> TranscodeWork
         JobRefusal::WorkerHoldsAnother => TranscodeWorkerRefusal::HoldsAnother(held),
         JobRefusal::SourceSizeOutOfRange => TranscodeWorkerRefusal::SourceSizeOutOfRange,
         JobRefusal::FfmpegBuild => TranscodeWorkerRefusal::FfmpegUnsupported,
-        JobRefusal::ResourceUnavailable | JobRefusal::Unknown => TranscodeWorkerRefusal::Other,
+        JobRefusal::ResourceUnavailable => TranscodeWorkerRefusal::Unavailable,
+        JobRefusal::Unknown => TranscodeWorkerRefusal::Other,
     }
 }
 
@@ -1597,6 +1681,7 @@ impl LinkJobs {
                         worker: worker_id.to_string(),
                         handle: handle.clone(),
                         source: Some(source.clone()),
+                        run: None,
                         drive: None,
                         form: None,
                         starting: false,
@@ -1664,6 +1749,7 @@ impl LinkJobs {
             let mut inner = self.lock();
             inner.settle.remove(worker_id);
             inner.watching_holds.remove(worker_id);
+            inner.stopped.retain(|stopped| stopped.worker != worker_id);
             inner
                 .jobs
                 .extract_if(|_, served| served.worker == worker_id)
@@ -1778,7 +1864,7 @@ impl LinkJobs {
     /// Let `run` of the job upload its pieces, or, when it makes a title's
     /// file on the worker, nothing. Whether the job is leased for that.
     fn allow(&self, worker_id: &str, job_id: &str, run: u32, title_build: bool) -> bool {
-        if title_build {
+        let allowed = if title_build {
             self.registry
                 .with_optical_control(worker_id, |conn| conn.ffmpeg.clone())
                 .is_some_and(|ffmpeg| {
@@ -1787,7 +1873,17 @@ impl LinkJobs {
                 })
         } else {
             self.leases.allow_run(worker_id, job_id, run)
+        };
+        if allowed
+            && let Some(served) = self
+                .lock()
+                .jobs
+                .get_mut(job_id)
+                .filter(|served| served.worker == worker_id)
+        {
+            served.run = Some(run);
         }
+        allowed
     }
 
     /// Give a worker the job the queue chose for it: the job and its pass.
@@ -1974,6 +2070,7 @@ impl LinkJobs {
                         worker: worker_id.to_string(),
                         handle: String::new(),
                         source: None,
+                        run: None,
                         drive: Some(start.clone()),
                         form: None,
                         starting: false,
@@ -2049,7 +2146,66 @@ impl LinkJobs {
                 job: job_id.to_string(),
             },
         );
+        self.note_stopped(worker_id, job_id);
         self.end(worker_id, job_id);
+    }
+
+    /// Listen for the last report of a file's job that `worker_id` is told to
+    /// stop. A disc read's says nothing its job can still use.
+    fn note_stopped(&self, worker_id: &str, job_id: &str) {
+        let mut inner = self.lock();
+        let Some(run) = inner
+            .jobs
+            .get(job_id)
+            .filter(|served| served.worker == worker_id && served.drive.is_none())
+            .and_then(|served| served.run)
+        else {
+            return;
+        };
+        // Only a job's last run can still tell it something.
+        inner.stopped.retain(|stopped| stopped.job != job_id);
+        if inner.stopped.len() >= MOST_STOPPED {
+            inner.stopped.pop_front();
+        }
+        inner.stopped.push_back(StoppedRun {
+            worker: worker_id.to_owned(),
+            job: job_id.to_owned(),
+            run,
+        });
+    }
+
+    /// Whether `worker_id` was told to stop run `run` of `job_id` and has not
+    /// reported it since.
+    pub fn was_stopped(&self, worker_id: &str, job_id: &str, run: u32) -> bool {
+        self.lock().stopped.iter().any(|stopped| {
+            stopped.worker == worker_id && stopped.job == job_id && stopped.run == run
+        })
+    }
+
+    /// The report of a run its worker was told to stop. The lease is over, so
+    /// nothing of it counts but what the pass found the source's pictures to
+    /// be: the job's next run goes on from its pieces only when that is known,
+    /// and may wait to be told there is nothing. Taken once, and only for the
+    /// run that was stopped.
+    pub async fn stopped_report(
+        &self,
+        sink: &dyn JobSink,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        report: &PassReport,
+    ) {
+        let taken = {
+            let mut inner = self.lock();
+            let at = inner.stopped.iter().position(|stopped| {
+                stopped.worker == worker_id && stopped.job == job_id && stopped.run == run
+            });
+            at.and_then(|at| inner.stopped.remove(at)).is_some()
+        };
+        let found = report.fields.as_ref().and_then(fields_found);
+        if taken && let Err(error) = sink.stopped_pass_ended(worker_id, job_id, run, found).await {
+            warn!(job_id, worker_id, run, error = %error, "could not keep what a stopped pass found of its source");
+        }
     }
 
     /// Do what the queue answered for the worker's job.
@@ -2812,6 +2968,9 @@ impl LinkJobs {
         report: PassReport,
     ) -> Result<(), LinkError> {
         if !self.leases.current(pass) {
+            // The job was stopped while its report was read.
+            self.stopped_report(sink, worker_id, pass.job(), pass.run(), &report)
+                .await;
             return Err(unknown());
         }
         if self.navigation_report(worker_id, pass.job(), &report) {

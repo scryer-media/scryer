@@ -2594,6 +2594,14 @@ impl ImportRepository for TrackingImportRepo {
             return Ok(None);
         };
         let unreadable = self.optical_unreadable_files(id).await?;
+        let evidence = self.optical_read_evidence(id).await?;
+        let differ = unreadable
+            .iter()
+            .any(|file| file.doubt == scryer_domain::OpticalFileDoubt::ReadsDisagree);
+        let unaccepted = row.answers.unvouched_accepted.is_none()
+            || unreadable
+                .iter()
+                .any(|file| file.doubt != scryer_domain::OpticalFileDoubt::Unvouched);
         let titles = self.disc_titles.lock().await;
         row.unreadable_pending = row.state == OpticalImportState::Open
             && row.read_phase == OpticalReadPhase::Ready
@@ -2605,21 +2613,42 @@ impl ImportRepository for TrackingImportRepo {
                             .iter()
                             .any(|lost| lost.code() == code)
                     })
-            }) || (row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv)
-                || !unreadable.is_empty())
-                && (row.selection_phase != scryer_domain::OpticalSelectionPhase::Confirmed
-                    || titles.iter().any(|title| {
-                        Some(&title.import_id) == row.import_id.as_ref()
-                            && match title.state {
-                                DiscImportTitleState::Pending => !title.unreadable_accepted
-                                    && (row.answers.unvouched_accepted.is_none()
-                                        || unreadable.iter().any(|file| {
-                                            file.doubt != scryer_domain::OpticalFileDoubt::Unvouched
-                                        })),
-                                DiscImportTitleState::Held => held_for_its_read(title),
-                                _ => false,
+            }) || match &evidence {
+                Some(evidence) => {
+                    differ
+                        || row.selection_phase == scryer_domain::OpticalSelectionPhase::Confirmed
+                        || evidence.titles.is_empty()
+                        || evidence.titles.iter().any(|title| {
+                            title.verdict != scryer_domain::OpticalTitleVerdict::Vouched
+                        })
+                }
+                None => {
+                    row.reader_kind == Some(scryer_domain::OpticalReaderKind::MakeMkv)
+                        || !unreadable.is_empty()
+                }
+            } && (row.selection_phase
+                != scryer_domain::OpticalSelectionPhase::Confirmed
+                || titles.iter().any(|title| {
+                    Some(&title.import_id) == row.import_id.as_ref()
+                        && match title.state {
+                            DiscImportTitleState::Pending => {
+                                !title.unreadable_accepted
+                                    && match &evidence {
+                                        Some(evidence) => {
+                                            let verdict = evidence.of(&title.disc_title_id).verdict;
+                                            differ
+                                                || verdict.failed()
+                                                || (verdict
+                                                    != scryer_domain::OpticalTitleVerdict::Vouched
+                                                    && unaccepted)
+                                        }
+                                        None => unaccepted,
+                                    }
                             }
-                    })));
+                            DiscImportTitleState::Held => held_for_its_read(title),
+                            _ => false,
+                        }
+                })));
         Ok(Some(row))
     }
 
@@ -3051,6 +3080,25 @@ impl ImportRepository for TrackingImportRepo {
             .unwrap_or_default();
         files.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(files)
+    }
+
+    async fn optical_read_evidence(
+        &self,
+        optical_id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalReadEvidence>> {
+        let job = self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .find(|row| row.id == optical_id)
+            .and_then(|row| row.read_job_id.clone());
+        let reports = self.read_reports.lock().await;
+        Ok(reports
+            .iter()
+            .rev()
+            .find(|(job_id, _)| Some(job_id) == job.as_ref())
+            .and_then(|(_, report)| report.evidence.clone()))
     }
 }
 

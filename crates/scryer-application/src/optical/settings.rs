@@ -98,6 +98,18 @@ pub fn worker_disabled(worker_id: &str) -> AppError {
     )
 }
 
+/// The refusal for a worker that is paused on its machine.
+pub fn worker_paused(worker_id: &str) -> AppError {
+    AppError::validation_refused_with_facts(
+        refusal::OpticalReason::WorkerPaused.code(),
+        "The worker is paused on its machine and takes no new disc work.",
+        vec![crate::RefusalFact::new(
+            refusal::OpticalFactKey::WorkerId.code(),
+            worker_id,
+        )],
+    )
+}
+
 /// The refusal for a worker whose ffmpeg does no disc and menu work.
 pub fn worker_ffmpeg_unsupported(worker_id: &str) -> AppError {
     AppError::validation_refused_with_facts(
@@ -152,6 +164,17 @@ impl AppUseCase {
         }
         if self.optical_worker_lacks_ffmpeg(worker_id) {
             return Err(worker_ffmpeg_unsupported(worker_id));
+        }
+        Ok(())
+    }
+
+    /// As [`Self::ensure_optical_worker_reads`], for disc work that starts at
+    /// once instead of waiting in the queue: refuses with
+    /// `OPTICAL_WORKER_PAUSED` too while the worker is paused on its machine.
+    pub(crate) async fn ensure_optical_worker_takes_work(&self, worker_id: &str) -> AppResult<()> {
+        self.ensure_optical_worker_reads(worker_id).await?;
+        if self.transcode_worker_paused(worker_id) {
+            return Err(worker_paused(worker_id));
         }
         Ok(())
     }

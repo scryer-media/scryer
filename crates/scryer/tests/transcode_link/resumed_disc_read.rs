@@ -137,6 +137,7 @@ fn disc_worker() -> CheckIn {
                 missing: ReaderMissing::None,
                 registration: None,
                 title_read: false,
+                key_unused: false,
             }],
             drives: vec![Drive {
                 id: DRIVE.into(),
@@ -838,7 +839,18 @@ async fn a_disc_read_its_reader_failed_waits_for_its_next_attempt() {
             retry_at: waiting.attempts.retry_at,
         }
     );
-    assert_eq!(waiting.received_bytes, first.files[0].1.len() as u64);
+    // The first stream file, and the disc's other files, which its
+    // inspection brought.
+    let others: usize = import
+        .files
+        .iter()
+        .filter(|(path, _)| !path.starts_with("BDMV/STREAM/"))
+        .map(|(_, data)| data.len())
+        .sum();
+    assert_eq!(
+        waiting.received_bytes,
+        (first.files[0].1.len() + others) as u64
+    );
 
     import
         .ctx
@@ -1473,6 +1485,7 @@ async fn a_start_no_reader_is_ready_for_is_refused_with_what_it_lacks() {
                 },
                 registration: None,
                 title_read: false,
+                key_unused: false,
             })
             .to_vec();
         let import = Import::inspected_by(check_in).await;
@@ -1684,6 +1697,7 @@ async fn an_unvouched_read_is_offered_as_accepted_only_with_a_registration() {
                 missing,
                 registration: Some(registration),
                 title_read: false,
+                key_unused: false,
             });
         let import = Import::inspected_by(check_in).await;
         let answers = async |answered: Option<bool>| {

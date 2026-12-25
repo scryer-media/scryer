@@ -98,6 +98,8 @@ crate::reason_codes! {
         /// The worker does not run Scryer's own ffmpeg at the level disc and
         /// menu work needs, so it reads no disc and makes no menu or preview.
         WorkerFfmpegUnsupported => "OPTICAL_WORKER_FFMPEG_UNSUPPORTED",
+        /// The worker is paused on its machine and takes no new disc work.
+        WorkerPaused => "OPTICAL_WORKER_PAUSED",
         /// The import completed, expired or was cancelled; it cannot be cancelled
         /// or changed, and nothing more is kept or previewed in its folder.
         ImportEnded => "OPTICAL_IMPORT_ENDED",
@@ -182,6 +184,11 @@ crate::reason_codes! {
         /// The title's files were read by a reader that reported nothing wrong
         /// with them and cannot vouch for them.
         ReadUnvouched => "OPTICAL_READ_UNVOUCHED",
+        /// Sectors the title plays are still scrambled, or were descrambled
+        /// wrongly: the read's files do not play.
+        ReadNotDescrambled => "OPTICAL_READ_NOT_DESCRAMBLED",
+        /// The read's files end before the title does.
+        ReadIncompleteTitle => "OPTICAL_READ_INCOMPLETE_TITLE",
         /// A chosen episode or film has a file already, and nobody said whether
         /// it is replaced.
         ExistingFilesUnanswered => "OPTICAL_EXISTING_FILES_UNANSWERED",
@@ -228,12 +235,14 @@ pub const WORKER_SAID_FACT: &str = "workerSaid";
 
 /// The reasons a title is held with for the files it plays, named in
 /// [`FILES_FACT`]: its read reported damage in them, cannot vouch for them,
-/// or got different bytes of them at two attempts. The operator may accept
-/// the read for such a title.
-pub const FILE_HOLD_REASONS: [OpticalReason; 3] = [
+/// got different bytes of them at two attempts, left them scrambled or left
+/// their end out. The operator may accept the read for such a title.
+pub const FILE_HOLD_REASONS: [OpticalReason; 5] = [
     OpticalReason::DiscUnreadable,
     OpticalReason::ReadUnvouched,
     OpticalReason::ReadsDisagree,
+    OpticalReason::ReadNotDescrambled,
+    OpticalReason::ReadIncompleteTitle,
 ];
 
 /// Why a title is held whose disc stayed on the worker that read it: the
@@ -788,6 +797,12 @@ crate::reason_codes! {
         DiscType => "discType",
         /// How many bytes.
         Bytes => "bytes",
+        /// How many of the disc's sectors that a title plays are bad.
+        BadSectors => "badSectors",
+        /// The disc's file with the first bad sector.
+        FirstBadFile => "firstBadFile",
+        /// The first bad sector, counted from the start of its file.
+        FirstBadSector => "firstBadSector",
         /// The disc reader.
         Reader => "reader",
         /// The free space needed.
@@ -818,6 +833,16 @@ mod tests {
             assert_eq!(OpticalReason::parse(code), Some(*reason));
         }
         assert_eq!(OpticalReason::parse("OPTICAL_FROM_A_NEWER_BUILD"), None);
+        assert_eq!(
+            FILE_HOLD_REASONS.map(OpticalReason::code),
+            [
+                "OPTICAL_DISC_UNREADABLE",
+                "OPTICAL_READ_UNVOUCHED",
+                "OPTICAL_READS_DISAGREE",
+                "OPTICAL_READ_NOT_DESCRAMBLED",
+                "OPTICAL_READ_INCOMPLETE_TITLE",
+            ]
+        );
         for lost in CopyLost::ALL {
             assert_eq!(CopyLost::parse(lost.code()), Some(lost));
         }

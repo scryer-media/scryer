@@ -77,6 +77,9 @@ pub enum OpticalReadCauseKind {
     KeptInUse,
     /// Everything was sent, `count` files with damage.
     Damaged,
+    /// Everything was sent and no damage was found: the reader cannot confirm
+    /// `count` files itself, as MakeMKV confirms none.
+    Unvouched,
     /// Two reads of `count` of `of` files got different bytes from the disc.
     ReadsDisagree,
     /// The drive's disc is no longer the one being read.
@@ -99,7 +102,7 @@ pub enum OpticalReadCauseKind {
 
 impl OpticalReadCauseKind {
     /// Every one, `Unknown` last.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 43] = [
         Self::DriveCheckFailed,
         Self::NavigationFailed,
         Self::MenuClipsFailed,
@@ -133,6 +136,7 @@ impl OpticalReadCauseKind {
         Self::FileKept,
         Self::KeptInUse,
         Self::Damaged,
+        Self::Unvouched,
         Self::ReadsDisagree,
         Self::DiscNotHeld,
         Self::TitleNotSent,
@@ -180,6 +184,7 @@ impl OpticalReadCauseKind {
             Self::FileKept => "READ_FILE_KEPT",
             Self::KeptInUse => "READ_KEPT_IN_USE",
             Self::Damaged => "READ_DAMAGED",
+            Self::Unvouched => "READ_UNVOUCHED",
             Self::ReadsDisagree => "READ_READS_DISAGREE",
             Self::DiscNotHeld => "READ_DISC_NOT_HELD",
             Self::TitleNotSent => "READ_TITLE_NOT_SENT",

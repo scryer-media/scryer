@@ -166,6 +166,7 @@ fn kind(kind: ReadCauseKind) -> OpticalReadCauseKind {
         ReadCauseKind::FileKept => OpticalReadCauseKind::FileKept,
         ReadCauseKind::KeptInUse => OpticalReadCauseKind::KeptInUse,
         ReadCauseKind::Damaged => OpticalReadCauseKind::Damaged,
+        ReadCauseKind::Unvouched => OpticalReadCauseKind::Unvouched,
         ReadCauseKind::ReadsDisagree => OpticalReadCauseKind::ReadsDisagree,
         ReadCauseKind::DiscNotHeld => OpticalReadCauseKind::DiscNotHeld,
         ReadCauseKind::TitleNotSent => OpticalReadCauseKind::TitleNotSent,

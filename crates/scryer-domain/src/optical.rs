@@ -29,6 +29,8 @@ macro_rules! optical_codes {
     };
 }
 
+pub(crate) use optical_codes;
+
 optical_codes!(OpticalDiscType {
     BluRay => "blu_ray",
     Uhd => "uhd",
@@ -100,6 +102,7 @@ pub struct OpticalReadAttempts {
 optical_codes!(OpticalReaderPhase {
     Preparing => "preparing",
     Reading => "reading",
+    Checking => "checking",
     Finished => "finished",
 });
 
@@ -367,6 +370,8 @@ pub struct OpticalImport {
     pub hashes_unverified: bool,
     pub total_bytes: u64,
     pub reserved_bytes: u64,
+    /// Bytes of the disc Scryer has: what the read sent, and with a whole
+    /// disc's the files that came with its inspection.
     pub received_bytes: u64,
     /// How far the worker's reader has read the disc, when it says; a
     /// reader that copies the disc on the worker before sending it, as
@@ -873,6 +878,9 @@ pub struct OpticalReadReport {
     /// The files a read that leaves the disc on its worker holds there, as
     /// the worker says; `None` for a read that sends its files.
     pub held: Option<OpticalHeldCopy>,
+    /// What the worker's look at the bytes found, title by title; `None` when
+    /// it did not look: an older worker, a Blu-ray, a read of chosen titles.
+    pub evidence: Option<crate::OpticalReadEvidence>,
 }
 
 /// The copy of a disc its worker holds for an import. Scryer has none of its
@@ -922,37 +930,47 @@ pub struct OpticalUnreadableFile {
 
 /// How far a worker's reader has read a disc: bytes read of the bytes it
 /// will read, and whether it still runs. A reader can end short of the bytes
-/// it said it would read.
+/// it said it would read. While its worker checks what it read, the bytes are
+/// the check's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OpticalReaderProgress {
     pub read_bytes: u64,
     pub total_bytes: u64,
     pub phase: OpticalReaderPhase,
+    /// Which reader it is; `None` while that is not known.
+    pub reader: Option<OpticalReaderKind>,
 }
 
 impl OpticalReaderProgress {
     /// The progress of a reader whose worker said `phase` of it. A worker
     /// from before the phase says none: its reader has finished once it read
     /// all it said it would. One that runs and has read nothing yet is still
-    /// opening the disc, which can take a minute.
+    /// opening the disc, which can take a minute. A check stays one, whatever
+    /// it has looked at.
     pub fn new(read_bytes: u64, total_bytes: u64, phase: Option<OpticalReaderPhase>) -> Self {
-        let finished = match phase {
-            Some(OpticalReaderPhase::Finished) => true,
-            Some(OpticalReaderPhase::Preparing | OpticalReaderPhase::Reading) => false,
-            None => read_bytes >= total_bytes,
-        };
-        let phase = if finished {
-            OpticalReaderPhase::Finished
-        } else if read_bytes == 0 {
+        let running = if read_bytes == 0 {
             OpticalReaderPhase::Preparing
         } else {
             OpticalReaderPhase::Reading
+        };
+        let phase = match phase {
+            Some(OpticalReaderPhase::Finished) => OpticalReaderPhase::Finished,
+            Some(OpticalReaderPhase::Checking) => OpticalReaderPhase::Checking,
+            Some(OpticalReaderPhase::Preparing | OpticalReaderPhase::Reading) => running,
+            None if read_bytes >= total_bytes => OpticalReaderPhase::Finished,
+            None => running,
         };
         Self {
             read_bytes,
             total_bytes,
             phase,
+            reader: None,
         }
+    }
+
+    /// The same progress, told of `reader`.
+    pub fn by(self, reader: Option<OpticalReaderKind>) -> Self {
+        Self { reader, ..self }
     }
 
     /// Whether the reader reads no more of the disc.

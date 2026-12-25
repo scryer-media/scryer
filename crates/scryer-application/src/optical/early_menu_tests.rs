@@ -146,6 +146,8 @@ pub(in crate::optical) mod with_the_reader {
         dropped: AtomicBool,
         /// Whether the worker's ffmpeg does no disc and menu work.
         outside_ffmpeg: AtomicBool,
+        /// Whether the worker is paused on its machine.
+        paused: AtomicBool,
     }
 
     struct Ask<'a>(&'a MenuLink, bool);
@@ -161,6 +163,15 @@ pub(in crate::optical) mod with_the_reader {
     #[async_trait::async_trait]
     impl TranscodeWorkerConnections for MenuLink {
         async fn end_connections(&self, _: &str) {}
+
+        fn live(
+            &self,
+        ) -> std::collections::HashMap<String, crate::transcoding::workers::LiveTranscodeWorker>
+        {
+            let paused = self.paused.load(Ordering::SeqCst);
+            let worker = paused.then(|| "worker".to_string());
+            crate::optical::test_harness::paused_workers(worker.as_slice())
+        }
 
         fn disc_and_menu_workers(&self) -> Vec<String> {
             if self.outside_ffmpeg.load(Ordering::SeqCst) {
@@ -262,6 +273,7 @@ pub(in crate::optical) mod with_the_reader {
             job: Mutex::default(),
             dropped: AtomicBool::new(false),
             outside_ffmpeg: AtomicBool::new(false),
+            paused: AtomicBool::new(false),
         });
         harness.app.services.config.transcode_worker_connections = link.clone();
         {
@@ -671,6 +683,18 @@ pub(in crate::optical) mod with_the_reader {
             f.told().await,
             (false, Some(OpticalMenuFetch::WorkerFfmpegUnsupported))
         );
+        assert_eq!(f.requests(), 0);
+    }
+
+    /// A worker paused on its machine takes nothing new: it is not asked, and
+    /// the fetch ends as one whose drive is in use.
+    #[tokio::test]
+    async fn a_paused_worker_is_not_asked() {
+        let f = fixture(&menu_disc(), true, Ok(ahead(0)));
+        f.link.paused.store(true, Ordering::SeqCst);
+        f.start();
+        f.ended().await;
+        assert_eq!(f.told().await, (false, Some(OpticalMenuFetch::DriveBusy)));
         assert_eq!(f.requests(), 0);
     }
 

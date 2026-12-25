@@ -2335,10 +2335,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalMenuFetchPhase: 1546. The disc titles not offered come in pages
     // with OpticalTitleNotOfferedConnection: 1547. The shape a DVD's menu
     // page is shown in adds OpticalMenuPageAspect and OpticalMenuWideFit, and
-    // why a button is not settled OpticalMenuDependsOn: 1550.
+    // why a button is not settled OpticalMenuDependsOn: 1550. Whether
+    // flagged film got film's rate adds TranscodeRecordFilmRate,
+    // TranscodeRecordFilmRateKind and TranscodeRecordFilmRateKept: 1553. What
+    // the checks found of a disc read's titles adds four objects and six enums
+    // (listed with the counts below): 1563.
     assert_eq!(
         public_types.len(),
-        1550,
+        1563,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2566,7 +2570,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalMenuFetchProgress"));
     // OpticalTitleNotOfferedConnection: 793->794.
     assert!(public_type_names.contains(&"OpticalTitleNotOfferedConnection"));
-    assert_eq!(kind_count("OBJECT"), 794);
+    // TranscodeRecordFilmRate: 794->795.
+    assert!(public_type_names.contains(&"TranscodeRecordFilmRate"));
+    // OpticalTitleEvidence, OpticalReadCheckRan, OpticalTitleFault and
+    // OpticalDescrambleCounts: 795->799.
+    for name in [
+        "OpticalTitleEvidence",
+        "OpticalReadCheckRan",
+        "OpticalTitleFault",
+        "OpticalDescrambleCounts",
+    ] {
+        assert!(public_type_names.contains(&name), "missing {name}");
+    }
+    assert_eq!(kind_count("OBJECT"), 799);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2789,7 +2805,22 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 401->404.
     assert!(public_type_names.contains(&"OpticalMenuPageAspect"));
     assert!(public_type_names.contains(&"OpticalMenuDependsOn"));
-    assert_eq!(kind_count("ENUM"), 404);
+    // TranscodeRecordFilmRateKind and TranscodeRecordFilmRateKept: 404->406.
+    assert!(public_type_names.contains(&"TranscodeRecordFilmRateKind"));
+    assert!(public_type_names.contains(&"TranscodeRecordFilmRateKept"));
+    // OpticalReadCheck, OpticalReadCheckOutcome, OpticalReadUndecided,
+    // OpticalReread, OpticalSectorFault and OpticalTitleVerdict: 406->412.
+    for name in [
+        "OpticalReadCheck",
+        "OpticalReadCheckOutcome",
+        "OpticalReadUndecided",
+        "OpticalReread",
+        "OpticalSectorFault",
+        "OpticalTitleVerdict",
+    ] {
+        assert!(public_type_names.contains(&name), "missing {name}");
+    }
+    assert_eq!(kind_count("ENUM"), 412);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

@@ -768,6 +768,19 @@ async fn a_worker_still_probing_is_given_no_jobs_until_its_probes_end() {
     assert!(!probing.takes_jobs);
     assert!(probing.problems.is_empty(), "nothing is judged yet");
 
+    // So does one paused on its machine, until it is resumed there.
+    f.connections
+        .live
+        .lock()
+        .unwrap()
+        .insert(id.clone(), live(vec![WorkerHealth::Paused]));
+    let listed = f.app.list_transcode_workers(&f.admin).await;
+    let paused = listed.expect("listed").workers.remove(0);
+    assert!(f.app.transcode_worker_paused(&id));
+    assert!(!paused.takes_jobs);
+    assert!(paused.takes_jobs_unpaused());
+    assert!(paused.problems.is_empty(), "a pause is not a problem");
+
     f.connections
         .live
         .lock()

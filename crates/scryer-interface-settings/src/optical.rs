@@ -4,9 +4,9 @@ use async_graphql::{
 use chrono::{DateTime, Utc};
 use scryer_application::AppUseCase;
 use scryer_application::optical::{
-    OpticalAnswersInput, OpticalImportProgress, OpticalImportViewer, OpticalKeyFileView,
-    OpticalReadChoice, OpticalWorkerReading, OpticalWorkerView, inventory::OpticalDrive,
-    makemkv_key::reader_registration, settings::OpticalSettings,
+    OpticalAnswersInput, OpticalImportProgress, OpticalImportTitleParts, OpticalImportViewer,
+    OpticalKeyFileView, OpticalReadChoice, OpticalWorkerReading, OpticalWorkerView,
+    inventory::OpticalDrive, makemkv_key::reader_registration, settings::OpticalSettings,
 };
 use scryer_domain::{OpticalImport, OpticalReaderRegistration, User};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
@@ -252,9 +252,10 @@ impl From<OpticalSelectedTitleInput> for scryer_domain::OpticalSelectedTitle {
 /// What the operator answers ahead, so an import can be left alone.
 #[derive(InputObject)]
 pub struct OpticalImportAnswersInput {
-    /// Use files a reader reports nothing wrong with and cannot vouch for,
-    /// as every file MakeMKV reads. Damage a reader reports still holds the
-    /// titles that play it.
+    /// Use titles nothing is known to be wrong with and nothing vouches for:
+    /// neither the worker's look at their bytes (see
+    /// `OpticalTitleEvidence`) nor, where it did not look, the reader. A
+    /// title found bad is held all the same.
     accept_unvouched: bool,
     /// What becomes of a chosen episode or film that has a file already.
     /// Absent: not answered, which a selection with such a title refuses.
@@ -304,7 +305,8 @@ pub struct OpticalWorkerPayload {
     /// Whether the worker's ffmpeg does disc and menu work: Scryer's own
     /// build, recent enough. While false, reads, menus and previews on this
     /// worker are refused with `OPTICAL_WORKER_FFMPEG_UNSUPPORTED`; ejecting
-    /// a disc still works. Null while the worker is not connected.
+    /// a disc still works. Null while the worker is not connected. A worker
+    /// paused on its machine is refused with `OPTICAL_WORKER_PAUSED` instead.
     does_disc_and_menu_work: Option<bool>,
     /// The worker's readers. Empty unless `reading` is `ON`.
     readers: Vec<OpticalWorkerReaderPayload>,
@@ -390,6 +392,10 @@ pub struct OpticalWorkerReaderPayload {
     missing: OpticalReaderMissingValue,
     /// Where its registration comes from; null for a reader that needs none.
     registration: Option<OpticalReaderRegistrationValue>,
+    /// The registration already on the worker's host is in use, and a key the
+    /// worker holds, its own or Scryer's, was not applied: a worker replaces
+    /// no registration it did not write.
+    key_unused: bool,
 }
 
 impl OpticalWorkerReaderPayload {
@@ -402,6 +408,7 @@ impl OpticalWorkerReaderPayload {
         Some(Self {
             kind,
             registration: reader_registration(&reader).map(Into::into),
+            key_unused: reader.key_unused,
             version: reader.version,
             ready: reader.ready,
             missing: match reader.missing {
@@ -760,8 +767,11 @@ impl OpticalQueries {
     ) -> GqlResult<Vec<OpticalImportTitlePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        let with_progress = ctx.look_ahead().field("progress").exists();
-        app.optical_import_titles(&actor, import_id.as_str(), with_progress)
+        let parts = OpticalImportTitleParts {
+            progress: ctx.look_ahead().field("progress").exists(),
+            evidence: ctx.look_ahead().field("evidence").exists(),
+        };
+        app.optical_import_titles(&actor, import_id.as_str(), parts)
             .await
             .map(|titles| titles.into_iter().map(Into::into).collect())
             .map_err(to_gql_error)

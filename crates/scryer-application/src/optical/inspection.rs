@@ -57,7 +57,8 @@ impl AppUseCase {
         let Some(mut drive) = listed(self.optical_drives(actor).await?) else {
             return Err(self.unlisted_drive_refusal(drive_id).await?);
         };
-        self.ensure_optical_worker_reads(&drive.worker_id).await?;
+        self.ensure_optical_worker_takes_work(&drive.worker_id)
+            .await?;
         // A menu fetched ahead of a read gives way to a new inspection.
         if self
             .take_drive_from_menu_fetch(&drive.worker_id, &drive.drive.id, drive.drive.generation)

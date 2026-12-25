@@ -264,6 +264,9 @@ async fn an_optical_import_says_when_its_reader_has_finished() {
         (Some(0), Some("reading"), json!("PREPARING")),
         (Some(97), Some("reading"), json!("READING")),
         (Some(97), Some("finished"), json!("FINISHED")),
+        // What was read is checked: the bytes are the check's.
+        (Some(0), Some("checking"), json!("CHECKING")),
+        (Some(100), Some("checking"), json!("CHECKING")),
         // Rows without a phase go by their bytes.
         (Some(97), None, json!("READING")),
         (Some(100), None, json!("FINISHED")),

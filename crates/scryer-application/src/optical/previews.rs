@@ -1757,11 +1757,25 @@ impl AppUseCase {
     }
 
     /// Start waiting previews, in request order, each on a worker that does
-    /// disc and menu work and runs none now. With no such worker connected, a waiting
-    /// preview fails with `OPTICAL_PREVIEW_UNAVAILABLE`.
+    /// disc and menu work, runs none now and is not paused on its machine.
+    /// With no worker that does such work connected, a waiting preview fails
+    /// with `OPTICAL_PREVIEW_UNAVAILABLE`; while every one is paused, it
+    /// waits.
     pub async fn dispatch_optical_previews(&self) {
         let connections = self.services.config.transcode_worker_connections.clone();
         let previewing = connections.disc_and_menu_workers();
+        // Of the workers connected now; no more than there are of them.
+        let live = connections.live();
+        let paused: std::collections::HashSet<String> = previewing
+            .iter()
+            .filter(|worker| {
+                live.get(*worker)
+                    .and_then(|live| live.status.as_ref())
+                    .is_some_and(crate::transcoding::workers::WorkerLiveStatus::is_paused)
+                    || self.transcode_queue().refuses_work(worker)
+            })
+            .cloned()
+            .collect();
         let connected = |worker: &String| previewing.contains(worker);
         let state = self.optical_previews_state();
         let mut changes = Vec::new();
@@ -1803,7 +1817,10 @@ impl AppUseCase {
                 let Some(start) = preview.start.clone() else {
                     continue;
                 };
-                let Some(worker) = previewing.iter().rfind(|worker| !busy.contains(worker)) else {
+                let Some(worker) = previewing
+                    .iter()
+                    .rfind(|worker| !busy.contains(worker) && !paused.contains(*worker))
+                else {
                     continue;
                 };
                 busy.push(worker.clone());

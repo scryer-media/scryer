@@ -439,12 +439,28 @@ pub(crate) fn menu_progress(
     }
 }
 
-/// What a worker says it has read of a disc, as Scryer keeps it. A phase this
-/// Scryer does not know is as if it had said none.
+/// A worker's reader as Scryer names it; `None` for one this Scryer does not
+/// know.
+pub(crate) fn reader_kind(
+    reader: scryer_transcode_command::ReaderKind,
+) -> Option<scryer_application::optical::OpticalReaderKind> {
+    use scryer_application::optical::OpticalReaderKind;
+    use scryer_transcode_command::ReaderKind;
+    match reader {
+        ReaderKind::FreeMkv => Some(OpticalReaderKind::FreeMkv),
+        ReaderKind::MakeMkv => Some(OpticalReaderKind::MakeMkv),
+        ReaderKind::Unknown => None,
+    }
+}
+
+/// What a worker says it has read of a disc, or checked of what `reader`
+/// read, as Scryer keeps it. A phase or reader this Scryer does not know is
+/// as if it had said none.
 pub(crate) fn disc_progress(
     read_bytes: u64,
     total_bytes: u64,
     phase: Option<scryer_transcode_link::messages::ReaderPhase>,
+    reader: Option<scryer_transcode_command::ReaderKind>,
 ) -> DiscProgress {
     use scryer_application::optical::early_menu::{MenuFetchPhase, MenuFetchProgress};
     use scryer_application::optical::{OpticalReaderPhase, OpticalReaderProgress};
@@ -452,6 +468,7 @@ pub(crate) fn disc_progress(
     let phase = match phase {
         Some(ReaderPhase::Reading) => Some(OpticalReaderPhase::Reading),
         Some(ReaderPhase::Finished) => Some(OpticalReaderPhase::Finished),
+        Some(ReaderPhase::Checking) => Some(OpticalReaderPhase::Checking),
         Some(ReaderPhase::MenuImage) => {
             return DiscProgress::Menu(MenuFetchProgress::new(
                 MenuFetchPhase::ReadingProtectedMenu,
@@ -461,7 +478,9 @@ pub(crate) fn disc_progress(
         }
         Some(ReaderPhase::Unknown) | None => None,
     };
-    DiscProgress::Reader(OpticalReaderProgress::new(read_bytes, total_bytes, phase))
+    DiscProgress::Reader(
+        OpticalReaderProgress::new(read_bytes, total_bytes, phase).by(reader.and_then(reader_kind)),
+    )
 }
 
 #[cfg(test)]
@@ -520,11 +539,41 @@ mod tests {
                 Some(ReaderPhase::Unknown),
                 OpticalReaderPhase::Finished,
             ),
+            (0, Some(ReaderPhase::Checking), OpticalReaderPhase::Checking),
+            (
+                100,
+                Some(ReaderPhase::Checking),
+                OpticalReaderPhase::Checking,
+            ),
         ] {
-            let DiscProgress::Reader(progress) = disc_progress(read, 100, said) else {
+            let DiscProgress::Reader(progress) = disc_progress(read, 100, said, None) else {
                 panic!("{read} {said:?}");
             };
             assert_eq!(progress.phase, kept, "{read} {said:?}");
+        }
+    }
+
+    /// A reader is named as its worker names it; one this Scryer does not
+    /// know is not named.
+    #[test]
+    fn a_readers_progress_names_the_reader_its_worker_named() {
+        use super::{DiscProgress, disc_progress};
+        use scryer_application::optical::OpticalReaderKind;
+        use scryer_transcode_command::ReaderKind;
+        use scryer_transcode_link::messages::ReaderPhase;
+        for phase in [ReaderPhase::Reading, ReaderPhase::Checking] {
+            for (said, kept) in [
+                (Some(ReaderKind::FreeMkv), Some(OpticalReaderKind::FreeMkv)),
+                (Some(ReaderKind::MakeMkv), Some(OpticalReaderKind::MakeMkv)),
+                (Some(ReaderKind::Unknown), None),
+                (None, None),
+            ] {
+                let DiscProgress::Reader(progress) = disc_progress(40, 100, Some(phase), said)
+                else {
+                    panic!("{phase:?} {said:?}");
+                };
+                assert_eq!(progress.reader, kept, "{phase:?} {said:?}");
+            }
         }
     }
 
@@ -535,7 +584,7 @@ mod tests {
         use scryer_application::optical::early_menu::{MenuFetchPhase, MenuFetchProgress};
         use scryer_transcode_link::messages::ReaderPhase;
         for (read, kept) in [(0, 0), (40, 40), (130, 100)] {
-            let said = disc_progress(read, 100, Some(ReaderPhase::MenuImage));
+            let said = disc_progress(read, 100, Some(ReaderPhase::MenuImage), None);
             let progress = MenuFetchProgress {
                 phase: MenuFetchPhase::ReadingProtectedMenu,
                 read_bytes: kept,
@@ -546,7 +595,7 @@ mod tests {
         }
         // Drawing has no count of bytes, and a reader's is not the menu's.
         assert_eq!(menu_progress(None), None);
-        let reader = disc_progress(40, 100, Some(ReaderPhase::Reading));
+        let reader = disc_progress(40, 100, Some(ReaderPhase::Reading), None);
         assert_eq!(menu_progress(Some(reader)), None);
     }
 }

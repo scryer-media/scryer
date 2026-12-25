@@ -392,7 +392,8 @@ mod scan {
         /// already running is left to run. Refuses with
         /// `OPTICAL_IMPORT_NOT_READY` unless a read could be started, with
         /// `OPTICAL_WORKER_FFMPEG_UNSUPPORTED` where the worker's ffmpeg does
-        /// no disc work, with the worker's reason from
+        /// no disc work, with `OPTICAL_WORKER_PAUSED` while the worker is
+        /// paused on its machine, with the worker's reason from
         /// [`Self::optical_titles_mode`], and with the drive's when it holds
         /// no ready disc.
         pub async fn scan_optical_titles(
@@ -417,7 +418,8 @@ mod scan {
             if row.title_scan == OpticalTitleScan::Scanning {
                 return Ok(row);
             }
-            self.ensure_optical_worker_reads(&row.worker_id).await?;
+            self.ensure_optical_worker_takes_work(&row.worker_id)
+                .await?;
             self.optical_titles_mode(&row)?;
             let fingerprint = row
                 .disc_fingerprint

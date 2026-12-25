@@ -161,9 +161,9 @@ pub struct TranscodeWorkerView {
     /// in its check-in's health problems.
     pub problems: Vec<WorkerProblem>,
     /// Whether the worker may be given jobs: it has checked in, its link
-    /// protocol is one Scryer speaks, its first probes have ended, and its
-    /// ffmpeg meets [`MIN_FFMPEG_RELEASE`]. A worker that may not stays
-    /// listed.
+    /// protocol is one Scryer speaks, its first probes have ended, its
+    /// ffmpeg meets [`MIN_FFMPEG_RELEASE`], and it is not paused on its
+    /// machine. A worker that may not stays listed.
     pub takes_jobs: bool,
     /// Whether the link holds a connection from it now.
     pub connected: bool,
@@ -188,6 +188,12 @@ impl TranscodeWorkerView {
             return Some(refusal::WorkerReason::ParkedAfterFailedPasses);
         }
         self.parked_jobs.and_then(dispatch_refusal_reason)
+    }
+
+    /// Whether the worker takes jobs, or would once it is resumed on its
+    /// machine.
+    pub(crate) fn takes_jobs_unpaused(&self) -> bool {
+        takes_jobs_unpaused(self.status, &self.standing, &self.worker)
     }
 }
 
@@ -245,6 +251,14 @@ pub struct WorkerLiveStatus {
     pub health_problems: Vec<check_in::WorkerHealth>,
     /// Jobs the worker parked since its state folder was made.
     pub parked_total: u64,
+}
+
+impl WorkerLiveStatus {
+    /// [`WorkerCheckIn::is_paused`] as last reported.
+    pub fn is_paused(&self) -> bool {
+        self.health_problems
+            .contains(&check_in::WorkerHealth::Paused)
+    }
 }
 
 /// A worker the link holds a connection for, as kept in memory.
@@ -757,6 +771,24 @@ fn with_live(mut worker: TranscodeWorker, live: &LiveTranscodeWorker) -> Transco
     worker
 }
 
+/// Whether a worker may be given jobs, apart from a pause on its machine.
+fn takes_jobs_unpaused(
+    status: WorkerStatus,
+    standing: &WorkerVersionStanding,
+    worker: &TranscodeWorker,
+) -> bool {
+    status == WorkerStatus::Seen
+        && !matches!(
+            standing,
+            WorkerVersionStanding::Refused | WorkerVersionStanding::TooNew
+        )
+        && worker
+            .check_in
+            .as_ref()
+            .is_some_and(|check_in| !check_in.is_probing() && check_in.ffmpeg.found)
+        && ffmpeg_meets_floor(worker.ffmpeg_release)
+}
+
 fn view(
     worker: TranscodeWorker,
     live: Option<&LiveTranscodeWorker>,
@@ -786,10 +818,10 @@ fn view(
         .check_in
         .as_ref()
         .is_some_and(|check_in| check_in.ffmpeg.found);
-    let probing = worker
+    let paused = worker
         .check_in
         .as_ref()
-        .is_some_and(WorkerCheckIn::is_probing);
+        .is_some_and(WorkerCheckIn::is_paused);
     let problems: Vec<WorkerProblem> = worker
         .check_in
         .is_some()
@@ -797,14 +829,7 @@ fn view(
         .flatten()
         .into_iter()
         .collect();
-    let takes_jobs = status == WorkerStatus::Seen
-        && !matches!(
-            standing,
-            WorkerVersionStanding::Refused | WorkerVersionStanding::TooNew
-        )
-        && !probing
-        && ffmpeg_found
-        && ffmpeg_meets_floor(worker.ffmpeg_release);
+    let takes_jobs = !paused && takes_jobs_unpaused(status, &standing, &worker);
     TranscodeWorkerView {
         status,
         standing,
@@ -1302,6 +1327,49 @@ impl AppUseCase {
     /// Called by the link for every check-in, recorded or not; no write.
     pub fn transcode_worker_probed(&self, worker_id: &str) {
         self.transcode_queue().clear_failed_passes(worker_id);
+    }
+
+    /// Whether the worker takes nothing new: its connection last reported it
+    /// paused on its machine or ending, or it refused work as such a worker
+    /// does and has reported nothing since. What it holds goes on. Memory
+    /// only.
+    pub fn transcode_worker_paused(&self, worker_id: &str) -> bool {
+        self.transcode_worker_says_paused(worker_id)
+            || self.transcode_queue().refuses_work(worker_id)
+    }
+
+    /// Whether the worker's connection last reported it paused; `false` for a
+    /// worker that is not connected.
+    pub(crate) fn transcode_worker_says_paused(&self, worker_id: &str) -> bool {
+        self.services
+            .config
+            .transcode_worker_connections
+            .live()
+            .get(worker_id)
+            .and_then(|live| live.status.as_ref())
+            .is_some_and(WorkerLiveStatus::is_paused)
+    }
+
+    /// A status of the worker was taken and shown by its connection.
+    /// `was_paused` is what [`Self::transcode_worker_paused`] said before it:
+    /// what waited for a worker that takes work again is given out. Called by
+    /// the link for every check-in and heartbeat; no write of its own.
+    pub async fn transcode_worker_status_taken(&self, worker_id: &str, was_paused: bool) {
+        let paused = self.transcode_worker_says_paused(worker_id);
+        self.transcode_queue()
+            .worker_status_taken(worker_id, paused);
+        if was_paused && !paused {
+            self.transcode_worker_resumed(worker_id).await;
+        }
+    }
+
+    /// A paused worker was resumed on its machine: jobs, disc reads and
+    /// previews that waited for it are given out again.
+    pub(crate) async fn transcode_worker_resumed(&self, worker_id: &str) {
+        let queue = self.transcode_queue();
+        queue.note_drives_reported(worker_id);
+        queue.ring();
+        self.dispatch_optical_previews().await;
     }
 
     /// A worker's check-in reported its drives: a disc read waiting there

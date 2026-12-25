@@ -158,7 +158,8 @@ fn stored_facts(json: Option<&str>) -> Vec<RefusalFact> {
 
 /// The facts beside a chosen title's reason code, as stored with it: the
 /// files a title held with one of [`refusal::FILE_HOLD_REASONS`] plays that
-/// its read could not read whole or that two attempts differ on.
+/// its read could not read whole or that two attempts differ on, and how much
+/// of it is bad and where the first of that is, when that was looked for.
 pub fn disc_title_reason_facts(title: &scryer_domain::DiscImportTitle) -> Vec<RefusalFact> {
     if title.reason_code.is_none() {
         return Vec::new();
@@ -187,6 +188,7 @@ pub fn optical_attention_facts(row: &OpticalImport) -> Vec<RefusalFact> {
         reason,
         refusal::OpticalReason::WorkerDisconnected
             | refusal::OpticalReason::WorkerFfmpegUnsupported
+            | refusal::OpticalReason::WorkerPaused
     );
     if names_worker && !has(&facts, OpticalFactKey::WorkerId) {
         facts.push(RefusalFact::new(
@@ -563,6 +565,38 @@ impl AppUseCase {
         .map_err(|reason| {
             AppError::validation_refused(reason.code(), "The disc's titles could not be read.")
         })
+    }
+
+    /// The ids of the titles the stored navigation files of the import `id`
+    /// list, whatever became of its read; `None` when they cannot be read.
+    #[cfg(feature = "runtime-media-analysis")]
+    pub(crate) async fn optical_navigation_title_ids(&self, id: &str) -> Option<Vec<String>> {
+        let scratch = self.transcode_scratch()?.to_path_buf();
+        let import = id.to_owned();
+        let read = tokio::task::spawn_blocking(move || {
+            super::titles::probe_stored_navigation_blocking(&scratch, &import)
+        })
+        .await;
+        match read {
+            Ok(Ok((_, disc))) => Some(disc.titles.into_iter().map(|title| title.id).collect()),
+            Ok(Err(reason)) => {
+                tracing::warn!(
+                    optical_import_id = id,
+                    reason = reason.code(),
+                    "could not list a disc's titles beside what was found of them"
+                );
+                None
+            }
+            Err(error) => {
+                tracing::warn!(optical_import_id = id, error = %error, "could not list a disc's titles beside what was found of them");
+                None
+            }
+        }
+    }
+
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    pub(crate) async fn optical_navigation_title_ids(&self, _id: &str) -> Option<Vec<String>> {
+        None
     }
 
     #[cfg(not(feature = "runtime-media-analysis"))]

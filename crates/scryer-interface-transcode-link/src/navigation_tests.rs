@@ -304,6 +304,7 @@ async fn a_title_scan_answers_with_the_reports_list_for_the_disc_it_names() {
                     missing: ReaderMissing::None,
                     registration: None,
                     title_read: true,
+                    key_unused: false,
                 }],
                 drives: vec![Drive {
                     id: "drive".into(),
@@ -774,11 +775,28 @@ async fn navigation_follows_current_connection_and_disconnect_only_ends_its_leas
     assert_eq!(f.jobs.leased_jobs(WORKER), ["encoder"]);
 }
 
+/// A worker that still lists the drive refused because it takes nothing now.
+#[tokio::test]
+async fn a_worker_that_refuses_as_it_is_paused_keeps_its_drive_to_ask_again() {
+    let mut f = Fixture::new("navigation-paused", 16);
+    ready(&f.jobs, 1, 5);
+    let reply = start(&f.jobs, &mut f.pushes);
+    assert!(
+        f.jobs
+            .refuse_navigation(1, JOB, JobRefusal::ResourceUnavailable)
+    );
+    assert_eq!(bounded(reply).await, Err(DriveRequestError::DriveBusy));
+    assert!(f.jobs.leased_jobs(WORKER).is_empty());
+}
+
 #[tokio::test]
 async fn navigation_refusal_identifies_a_drive_that_disappeared_before_dispatch() {
     let mut f = Fixture::new("navigation-unavailable", 16);
     ready(&f.jobs, 1, 5);
     let reply = start(&f.jobs, &mut f.pushes);
+    f.jobs
+        .registry
+        .note_optical(1, false, None, &crate::registry::disc_ffmpeg());
     assert!(
         f.jobs
             .refuse_navigation(1, JOB, JobRefusal::ResourceUnavailable)

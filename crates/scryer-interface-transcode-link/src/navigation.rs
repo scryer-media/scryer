@@ -584,11 +584,26 @@ impl LinkJobs {
     }
 
     pub fn refuse_navigation(&self, id: ConnectionId, job: &str, reason: JobRefusal) -> bool {
+        // The registry is asked before this lock is taken, as elsewhere.
+        let asked = self
+            .lock()
+            .navigation
+            .get(job)
+            .map(|nav| (nav.worker.clone(), nav.drive.clone()));
+        // A worker that still lists the drive takes nothing now, as one that
+        // was paused as it was asked: the drive is there to ask again.
+        let error = if reason == JobRefusal::ResourceUnavailable
+            && asked.is_some_and(|(worker, drive)| self.registry.lists_drive(&worker, &drive))
+        {
+            DriveRequestError::DriveBusy
+        } else {
+            refused_request(reason)
+        };
         if let Some(nav) = self.lock().navigation.get_mut(job) {
             if nav.connection == id
                 && let Some(answer) = nav.answer.take()
             {
-                let _ = answer.send(Err(refused_request(reason)));
+                let _ = answer.send(Err(error));
             }
             return true;
         }

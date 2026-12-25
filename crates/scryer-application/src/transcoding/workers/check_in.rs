@@ -240,6 +240,12 @@ impl WorkerCheckIn {
         self.health_problems.contains(&WorkerHealth::Probing)
     }
 
+    /// Whether the worker is paused on its own machine, or lets its work end
+    /// before it stops: it takes no new job and goes on with those it holds.
+    pub fn is_paused(&self) -> bool {
+        self.health_problems.contains(&WorkerHealth::Paused)
+    }
+
     /// The check-in with every text and list cut to its bounds.
     pub fn bounded(self) -> Self {
         let text = |value: Option<String>| {

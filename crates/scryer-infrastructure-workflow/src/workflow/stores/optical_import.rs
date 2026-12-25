@@ -10,8 +10,8 @@ use scryer_domain::{
     OpticalReadAttempts, OpticalReadChange, OpticalReadFailure, OpticalReadPhase,
     OpticalReadQueued, OpticalReadReport, OpticalReadReservation, OpticalReaderKind,
     OpticalReaderPhase, OpticalReaderProgress, OpticalSelectionPhase, OpticalTitleReason,
-    OpticalTitleScan, OpticalTitleScanStart, OpticalUnreadableFile, OpticalUploadReason,
-    optical_copy_expires_at,
+    OpticalTitleScan, OpticalTitleScanStart, OpticalTitleVerdict, OpticalUnreadableFile,
+    OpticalUploadReason, optical_copy_expires_at,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
@@ -40,7 +40,7 @@ const FINISH: &str = "UPDATE optical_imports
 const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     disc_fingerprint, disc_label, disc_type, state, read_phase, attempt, read_job_id,
     selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, hashes_unverified, total_bytes,
-    reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, reader_phase, expires_at, title_id, library_id, quality_profile_id,
+    reserved_bytes, received_bytes, reader_read_bytes, reader_total_bytes, reader_phase, reader_running, expires_at, title_id, library_id, quality_profile_id,
     attention_facts_json, disc_eject, disc_eject_code, read_detail,
     read_cause_json, copy_mode, earlier_read_kept, title_scan, title_scan_code, menu_fetch,
     unvouched_accepted_by, unvouched_accepted_at, unvouched_declined, existing_files, created_at,
@@ -117,33 +117,77 @@ fn may_be_read() -> String {
 /// may, and after that one held for such files, one held because a read of
 /// chosen titles did not deliver it, or one not yet checked. One not yet
 /// checked does not wait when the operator accepted unvouched files ahead
-/// and none is worse: reported damage, or two attempts that differ. The reads
-/// are by primary key, and only
-/// for a ready import. A title held because the worker's copy of the disc is
-/// gone or damaged waits so too, whoever read it.
+/// and none is worse: reported damage, or two attempts that differ.
+///
+/// A read whose bytes were looked at is judged by that alone, whoever read
+/// them: a title it vouches for waits only for files two attempts differ on,
+/// and one it found bad was accepted by nobody ahead. Once titles are
+/// confirmed each is asked for itself, as the evidence may leave one out.
+///
+/// The reads are by primary key, and only for a ready import. A title held
+/// because the worker's copy of the disc is gone or damaged waits so too,
+/// whoever read it.
 fn unreadable_waits() -> String {
+    let evidence = "EXISTS (SELECT 1 FROM optical_read_evidence e
+                WHERE e.optical_import_id = o.id AND e.read_job_id = o.read_job_id)";
+    let differ = format!(
+        "EXISTS (SELECT 1 FROM optical_unreadable_files x
+                WHERE x.optical_import_id = o.id AND x.doubt = '{}')",
+        OpticalFileDoubt::ReadsDisagree.as_str()
+    );
+    // The accepted-ahead rule, for a title nothing vouches for.
+    let unaccepted = format!(
+        "(o.unvouched_accepted_at IS NULL OR EXISTS (
+                SELECT 1 FROM optical_unreadable_files r
+                WHERE r.optical_import_id = o.id AND r.doubt <> '{}'))",
+        OpticalFileDoubt::Unvouched.as_str()
+    );
+    // A run of a title's chapters has its title's verdict.
+    let verdict = |of: &str| {
+        format!(
+            "EXISTS (SELECT 1 FROM optical_title_evidence v
+                WHERE v.optical_import_id = o.id AND v.verdict {of}
+                  AND (d.disc_title_id = CAST(v.title_number AS TEXT)
+                    OR d.disc_title_id LIKE CAST(v.title_number AS TEXT) || '.%'))"
+        )
+    };
+    let failed = OpticalTitleVerdict::ALL
+        .into_iter()
+        .filter(|verdict| verdict.failed())
+        .map(|verdict| format!("'{}'", verdict.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let vouched = OpticalTitleVerdict::Vouched.as_str();
     format!(
         "(o.state = 'open' AND o.read_phase = 'ready'
             AND (EXISTS (
                 SELECT 1 FROM disc_import_titles k WHERE k.import_id = o.import_id
                   AND k.state = 'held' AND k.reason_code IN ({copy_lost}))
-            OR (o.reader_kind = '{make_mkv}' OR EXISTS (
-                SELECT 1 FROM optical_unreadable_files u WHERE u.optical_import_id = o.id))
+            OR (CASE WHEN {evidence} THEN {differ}
+                    OR o.selection_phase = '{confirmed}'
+                    OR NOT EXISTS (SELECT 1 FROM optical_title_evidence n
+                        WHERE n.optical_import_id = o.id)
+                    OR EXISTS (SELECT 1 FROM optical_title_evidence n
+                        WHERE n.optical_import_id = o.id AND n.verdict <> '{vouched}')
+                ELSE o.reader_kind = '{make_mkv}' OR EXISTS (
+                    SELECT 1 FROM optical_unreadable_files u WHERE u.optical_import_id = o.id) END)
             AND (o.selection_phase <> '{confirmed}' OR EXISTS (
                 SELECT 1 FROM disc_import_titles d WHERE d.import_id = o.import_id
                   AND ((d.state = 'pending' AND NOT d.unreadable_accepted
-                        AND (o.unvouched_accepted_at IS NULL OR EXISTS (
-                            SELECT 1 FROM optical_unreadable_files r
-                            WHERE r.optical_import_id = o.id AND r.doubt <> '{unvouched}')))
+                        AND CASE WHEN {evidence} THEN {differ}
+                                OR {found_bad}
+                                OR (NOT {found_whole} AND {unaccepted})
+                            ELSE {unaccepted} END)
                     OR (d.state = 'held' AND (
                         (d.reason_code IN ({unreadable}) AND d.reason_facts_json IS NOT NULL)
                         OR d.reason_code IN ({not_read}))))))))",
         make_mkv = OpticalReaderKind::MakeMkv.as_str(),
         confirmed = OpticalSelectionPhase::Confirmed.as_str(),
         unreadable = file_hold_codes(),
-        unvouched = OpticalFileDoubt::Unvouched.as_str(),
         not_read = not_read_codes(),
         copy_lost = copy_lost_codes(),
+        found_bad = verdict(&format!("IN ({failed})")),
+        found_whole = verdict(&format!("= '{vouched}'")),
     )
 }
 
@@ -447,7 +491,8 @@ const QUEUE: &str = "UPDATE optical_imports
         earlier_upload_reason = CASE WHEN read_phase = 'ready' THEN upload_reason END,
         earlier_read_kept = {},
         read_phase = 'queued', read_job_id = {}, reserved_bytes = {}, received_bytes = {},
-        reader_read_bytes = NULL, reader_total_bytes = NULL, reader_phase = NULL, read_detail = NULL,
+        reader_read_bytes = NULL, reader_total_bytes = NULL, reader_phase = NULL,
+        reader_running = NULL, read_detail = NULL,
         read_cause_json = NULL,
         attention_code = NULL, attention_facts_json = NULL, attempt = 0,
         read_paused = {}, read_attempt = 1, read_finished_files = 0, read_total_files = 0,
@@ -460,7 +505,7 @@ const QUEUE: &str = "UPDATE optical_imports
 const CHANGE: &str = "UPDATE optical_imports
     SET state = {}, read_phase = {}, attention_code = {}, attention_facts_json = NULL,
         attempt = {}, received_bytes = {}, reader_read_bytes = {}, reader_total_bytes = {},
-        reader_phase = {},
+        reader_phase = {}, reader_running = {},
         disc_eject = NULL, disc_eject_code = NULL, earlier_read_kept = {},
         earlier_copy_mode = CASE WHEN {} THEN NULL ELSE earlier_copy_mode END,
         reserved_bytes = CASE WHEN {} THEN 0 ELSE reserved_bytes END,
@@ -481,7 +526,7 @@ fn restore_earlier(read: &str) -> String {
              earlier_disc_place = NULL, earlier_upload_reason = NULL,
              received_bytes = COALESCE(earlier_received_bytes, 0),
              reader_read_bytes = NULL, reader_total_bytes = NULL, reader_phase = NULL,
-             earlier_read_job_id = NULL, earlier_copy_mode = NULL,
+             reader_running = NULL, earlier_read_job_id = NULL, earlier_copy_mode = NULL,
              earlier_received_bytes = NULL, earlier_read_kept = {{}},
              attention_code = {{}}, attention_facts_json = NULL,
              disc_eject = NULL, disc_eject_code = NULL, reserved_bytes = 0,
@@ -766,6 +811,12 @@ pub(super) async fn change_read(
                     .reader_progress
                     .map(|progress| progress.phase.as_str().to_owned()),
             ),
+            SqlArg::OptText(
+                change
+                    .reader_progress
+                    .and_then(|progress| progress.reader)
+                    .map(|reader| reader.as_str().to_owned()),
+            ),
             SqlArg::Bool(false),
             // A read that is ready stands in no other's place.
             SqlArg::Bool(change.read_phase == OpticalReadPhase::Ready),
@@ -959,11 +1010,16 @@ pub(super) async fn note_read_report(
     // What a pass that delivered every file tells is the whole set, also
     // when it did not read the disc.
     let unreadable = std::sync::Arc::new(report.unreadable.clone());
+    // What was found of the bytes is of the same files, and goes with them.
+    let evidence = std::sync::Arc::new(report.evidence.clone());
+    let job_id = job_id.to_owned();
     SqlRuntime::run_in_transaction(db, "note_optical_read_report", move |tx| {
         let args = args.clone();
         let over_earlier = over_earlier.clone();
         let without_reader = without_reader.clone();
         let unreadable = unreadable.clone();
+        let evidence = evidence.clone();
+        let job_id = job_id.clone();
         Box::pin(async move {
             if !delivered
                 && read_the_disc
@@ -991,6 +1047,8 @@ pub(super) async fn note_read_report(
                 std::slice::from_ref(&SqlArg::Text(import.clone())),
             )
             .await?;
+            super::optical_read_evidence::replace(tx, &import, &job_id, evidence.as_ref().as_ref())
+                .await?;
             if let Some(import_id) = row.opt_text("import_id")? {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
@@ -1167,7 +1225,8 @@ pub(super) async fn fail_reads_without_job(
         "UPDATE optical_imports
          SET read_phase = 'failed', attention_code = {{}}, attention_facts_json = NULL,
              reserved_bytes = 0, received_bytes = 0, reader_read_bytes = NULL,
-             reader_total_bytes = NULL, reader_phase = NULL, read_paused = {{}},
+             reader_total_bytes = NULL, reader_phase = NULL,
+             reader_running = NULL, read_paused = {{}},
              read_retry_at = NULL, updated_at = {{}}
          WHERE id IN ({marks}) AND {}
          RETURNING id",
@@ -1254,7 +1313,7 @@ pub(super) async fn busy(db: &StoreDatastore, worker: &str, drive: &str) -> AppR
     .is_some())
 }
 
-fn invalid(field: &str) -> AppError {
+pub(super) fn invalid(field: &str) -> AppError {
     AppError::Repository(format!("invalid optical inspection {field}"))
 }
 
@@ -1627,13 +1686,21 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             row.opt_i64("reader_read_bytes")?,
             row.opt_i64("reader_total_bytes")?,
         ) {
-            (Some(read), Some(total)) => Some(OpticalReaderProgress::new(
-                u64::try_from(read).map_err(|_| invalid("reader_read_bytes"))?,
-                u64::try_from(total).map_err(|_| invalid("reader_total_bytes"))?,
-                row.opt_text("reader_phase")?
-                    .map(|v| OpticalReaderPhase::parse(&v).ok_or_else(|| invalid("reader phase")))
-                    .transpose()?,
-            )),
+            (Some(read), Some(total)) => Some(
+                OpticalReaderProgress::new(
+                    u64::try_from(read).map_err(|_| invalid("reader_read_bytes"))?,
+                    u64::try_from(total).map_err(|_| invalid("reader_total_bytes"))?,
+                    row.opt_text("reader_phase")?
+                        .map(|v| {
+                            OpticalReaderPhase::parse(&v).ok_or_else(|| invalid("reader phase"))
+                        })
+                        .transpose()?,
+                )
+                .by(row
+                    .opt_text("reader_running")?
+                    .map(|v| OpticalReaderKind::parse(&v).ok_or_else(|| invalid("running reader")))
+                    .transpose()?),
+            ),
             _ => None,
         },
         expires_at: row.timestamp("expires_at")?,
@@ -1727,6 +1794,18 @@ mod tests {
     const POSTGRES_DISC_PLACE: &str =
         include_str!("../../../../scryer/src/db/postgres/migrations/0442_optical_disc_place.sql");
 
+    const SQLITE_READER_RUNNING: &str =
+        include_str!("../../../../scryer/src/db/migrations/0444_optical_reader_running.sql");
+    const POSTGRES_READER_RUNNING: &str = include_str!(
+        "../../../../scryer/src/db/postgres/migrations/0444_optical_reader_running.sql"
+    );
+
+    const SQLITE_EVIDENCE: &str =
+        include_str!("../../../../scryer/src/db/migrations/0443_optical_read_evidence.sql");
+    const POSTGRES_EVIDENCE: &str = include_str!(
+        "../../../../scryer/src/db/postgres/migrations/0443_optical_read_evidence.sql"
+    );
+
     const SQLITE_EARLIER_READ: &str =
         include_str!("../../../../scryer/src/db/migrations/0436_optical_earlier_read.sql");
     const SQLITE_MENU_FETCH: &str =
@@ -1757,6 +1836,8 @@ mod tests {
             "CREATE TABLE users (id TEXT PRIMARY KEY NOT NULL, username TEXT NOT NULL)",
             SQLITE_READ_ATTEMPTS,
             SQLITE_DISC_PLACE,
+            SQLITE_EVIDENCE,
+            SQLITE_READER_RUNNING,
         ] {
             sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
                 .execute(pool)
@@ -1884,6 +1965,16 @@ mod tests {
         assert_eq!(
             POSTGRES_DISC_PLACE.replace(" text", " TEXT"),
             SQLITE_DISC_PLACE
+        );
+        assert_eq!(
+            POSTGRES_EVIDENCE
+                .replace(" text", " TEXT")
+                .replace(" bigint", " INTEGER"),
+            SQLITE_EVIDENCE
+        );
+        assert_eq!(
+            POSTGRES_READER_RUNNING.replace(" text", " TEXT"),
+            SQLITE_READER_RUNNING
         );
         assert_eq!(
             POSTGRES_ANSWERS
@@ -2408,6 +2499,139 @@ mod tests {
         .expect("bounded");
     }
 
+    /// What was found of a read's bytes is kept with it, read back as it was
+    /// told, decides alone whether a title waits, and goes with the next read.
+    #[tokio::test]
+    async fn the_evidence_of_a_read_is_kept_with_it_and_says_which_titles_wait() {
+        use scryer_domain::{
+            OpticalCheckOutcome, OpticalCheckRan, OpticalDescrambleCounts, OpticalReadCheck,
+            OpticalReadEvidence, OpticalReread, OpticalSectorFault, OpticalTitleEvidence,
+            OpticalTitleFault, OpticalUndecided,
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("INSERT INTO imports (id) VALUES ('import-1')").execute(&pool).await.unwrap();
+            create_sqlite(&pool).await;
+            sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let row = OpticalImport::navigating(
+                "disc".into(), "operator".into(), "worker".into(), "drive".into(), now,
+            );
+            assert!(store.create_optical_import(&row).await.unwrap());
+            sqlx::query(
+                "UPDATE optical_imports SET read_phase = 'ready', read_job_id = 'job-1',
+                 import_id = 'import-1' WHERE id = 'disc'",
+            )
+            .execute(&pool).await.unwrap();
+            assert_eq!(store.optical_read_evidence("disc").await.unwrap(), None);
+            let of = |title, verdict| OpticalTitleEvidence {
+                verdict,
+                undecided: (verdict == OpticalTitleVerdict::Inconclusive)
+                    .then_some(OpticalUndecided::TooLittleTested),
+                expected_sectors: 10,
+                walked_sectors: 10,
+                ..OpticalTitleEvidence::undecided(title, OpticalUndecided::Unknown)
+            };
+            let report = |titles| OpticalReadReport {
+                reader: Some(OpticalReaderKind::MakeMkv),
+                evidence: Some(OpticalReadEvidence {
+                    undecided: None,
+                    reread: Some(OpticalReread::Same),
+                    titles,
+                }),
+                ..Default::default()
+            };
+            let damaged = OpticalTitleEvidence {
+                checks: vec![
+                    OpticalCheckRan { check: OpticalReadCheck::Chain, outcome: OpticalCheckOutcome::Undecided },
+                    OpticalCheckRan { check: OpticalReadCheck::Packs, outcome: OpticalCheckOutcome::Failed },
+                ],
+                bad_sectors: 3,
+                faults: vec![
+                    OpticalTitleFault {
+                        kind: OpticalSectorFault::ZeroFilled,
+                        sectors: 2,
+                        first_path: Some("VIDEO_TS/VTS_01_2.VOB".into()),
+                        first_sector: 7,
+                    },
+                    OpticalTitleFault {
+                        kind: OpticalSectorFault::Unknown,
+                        sectors: 1,
+                        first_path: None,
+                        first_sector: 8,
+                    },
+                ],
+                descramble: OpticalDescrambleCounts { passed: 4, failed: 3, untested: 2, unproven: 1 },
+                ..of(2, OpticalTitleVerdict::Damaged)
+            };
+            let told = report(vec![of(1, OpticalTitleVerdict::Vouched), damaged]);
+            assert!(store.note_optical_read_report("job-1", &told, true, now).await.unwrap());
+            assert_eq!(store.optical_read_evidence("disc").await.unwrap(), told.evidence);
+
+            let waits = async || {
+                store.optical_import_summary("disc").await.unwrap().unwrap().unreadable_pending
+            };
+            use OpticalTitleVerdict::{Damaged, Inconclusive, Incomplete, NotDescrambled, Vouched};
+            // Before the titles are confirmed any may be chosen.
+            assert!(waits().await);
+            let whole = report(vec![of(1, Vouched), of(2, Vouched)]);
+            assert!(store.note_optical_read_report("job-1", &whole, true, now).await.unwrap());
+            assert!(!waits().await, "MakeMKV read it, and every title is vouched for");
+            let nothing = report(Vec::new());
+            assert!(store.note_optical_read_report("job-1", &nothing, true, now).await.unwrap());
+            assert_eq!(store.optical_read_evidence("disc").await.unwrap(), nothing.evidence);
+            assert!(waits().await);
+
+            sqlx::query("UPDATE optical_imports SET selection_phase = 'confirmed' WHERE id = 'disc'")
+                .execute(&pool).await.unwrap();
+            sqlx::query(
+                "INSERT INTO disc_import_titles
+                 (import_id, disc_title_id, episode_ids_json, state, created_at, updated_at)
+                 VALUES ('import-1', '1.6-10', '[]', 'pending', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            )
+            .execute(&pool).await.unwrap();
+            for (chosen, another, waiting, accepted_ahead) in [
+                (Vouched, Damaged, false, false),
+                (Damaged, Vouched, true, true),
+                (NotDescrambled, Vouched, true, true),
+                (Incomplete, Vouched, true, true),
+                (Inconclusive, Vouched, true, false),
+            ] {
+                let told = report(vec![of(1, chosen), of(2, another), of(11, Damaged)]);
+                assert!(store.note_optical_read_report("job-1", &told, true, now).await.unwrap());
+                for (ahead, expected) in [("NULL", waiting), ("'2026-01-01T00:00:00Z'", accepted_ahead)] {
+                    sqlx::query(sqlx::AssertSqlSafe(format!(
+                        "UPDATE optical_imports SET unvouched_accepted_at = {ahead} WHERE id = 'disc'"
+                    )))
+                    .execute(&pool).await.unwrap();
+                    assert_eq!(waits().await, expected, "{chosen:?}, accepted ahead at {ahead}");
+                }
+            }
+            // One the evidence leaves out waits, though it vouches for all it names.
+            sqlx::query("UPDATE optical_imports SET unvouched_accepted_at = NULL WHERE id = 'disc'")
+                .execute(&pool).await.unwrap();
+            let without = report(vec![of(2, Vouched)]);
+            assert!(store.note_optical_read_report("job-1", &without, true, now).await.unwrap());
+            assert!(waits().await);
+            // It says nothing of another read's files.
+            sqlx::query("UPDATE optical_imports SET read_job_id = 'job-2' WHERE id = 'disc'")
+                .execute(&pool).await.unwrap();
+            assert_eq!(store.optical_read_evidence("disc").await.unwrap(), None);
+            let silent = OpticalReadReport { evidence: None, ..whole };
+            assert!(store.note_optical_read_report("job-2", &silent, true, now).await.unwrap());
+            for table in ["optical_read_evidence", "optical_title_evidence", "optical_title_checks", "optical_title_faults"] {
+                let rows: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                    .fetch_one(&pool).await.unwrap();
+                assert_eq!(rows, 0, "{table}");
+            }
+        })
+        .await
+        .expect("bounded");
+    }
+
     /// A run that finds every file held already delivers what an earlier pass
     /// read: what that pass said of the disc and of its damaged files stands,
     /// and the read takes an earlier ready one's place.
@@ -2732,6 +2956,7 @@ mod tests {
                 .execute(&pool).await.unwrap();
             assert!(!store.select_optical_reader("disc", Some(OpticalReaderKind::FreeMkv), now).await.unwrap());
             let report = OpticalReadReport {
+                evidence: None,
                 reader: Some(OpticalReaderKind::MakeMkv),
                 tried: vec![
                     scryer_domain::OpticalReaderTried {
@@ -3036,7 +3261,8 @@ mod tests {
             );
             // The reader's progress is kept beside the bytes received.
             let reader =
-                OpticalReaderProgress::new(70, 90, Some(OpticalReaderPhase::Finished));
+                OpticalReaderProgress::new(70, 90, Some(OpticalReaderPhase::Finished))
+                    .by(Some(OpticalReaderKind::MakeMkv));
             assert!(
                 store
                     .change_optical_read(&OpticalReadChange {

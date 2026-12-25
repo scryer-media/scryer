@@ -9,7 +9,9 @@
 //! menu or has none is answered from the stored navigation files alone, read
 //! once.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::BTreeMap;
+#[cfg(any(feature = "runtime-media-analysis", test))]
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -20,6 +22,7 @@ use super::menu_painted::OpticalPaintedWords;
 use super::menu_targets::ResolvedMenuTarget;
 use super::previews::OpticalPreviews;
 use super::{folder, refusal};
+#[cfg(any(feature = "runtime-media-analysis", test))]
 use crate::media::disc_selection::MenuPlayAlls;
 use crate::{AppError, AppResult, AppUseCase, User};
 
@@ -328,7 +331,7 @@ pub struct OpticalMenuTitleButtons {
     pub buttons: Vec<OpticalMenuButtonRef>,
 }
 
-#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+#[cfg(any(feature = "runtime-media-analysis", test))]
 impl OpticalDiscMenu {
     /// The play-alls its buttons start, each once: those of titles that
     /// other buttons start one by one, from the beginning.

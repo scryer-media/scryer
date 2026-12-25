@@ -217,8 +217,18 @@ impl Handler for LinkHandler {
             let sent = Sent::of(request.headers());
             let mut body = request.into_body();
             let result = match route {
-                Route::CheckIn => self.check_in(id, &who, &worker, &mut body).await,
-                Route::Heartbeat => self.heartbeat(id, &mut body).await,
+                Route::CheckIn => {
+                    let paused = self.app.transcode_worker_paused(&worker.worker_id);
+                    let taken = self.check_in(id, &who, &worker, &mut body).await;
+                    self.status_taken(&worker, paused, &taken).await;
+                    taken
+                }
+                Route::Heartbeat => {
+                    let paused = self.app.transcode_worker_paused(&worker.worker_id);
+                    let taken = self.heartbeat(id, &mut body).await;
+                    self.status_taken(&worker, paused, &taken).await;
+                    taken
+                }
                 Route::Log => self.log(&who, &worker, &mut body).await,
                 Route::Park { job } => self.park(&worker, &job, &mut body).await,
                 Route::Metrics => take_worker_report(&*self, &who, &Authorized::Metrics, &mut body)
@@ -235,6 +245,10 @@ impl Handler for LinkHandler {
                 | Route::Report { .. }
                 | Route::KeyFile { .. } => {
                     let asked = UploadAsked::of(&route);
+                    let reported = match &route {
+                        Route::Report { job, run } => Some((job.clone(), *run)),
+                        _ => None,
+                    };
                     match self.jobs.leases().authorize(&worker.worker_id, route) {
                         Ok(authorized) => {
                             let job = match &authorized {
@@ -258,6 +272,9 @@ impl Handler for LinkHandler {
                                 .await;
                         }
                         Err(error) => {
+                            if let Some((job, run)) = &reported {
+                                self.stopped_report(&worker, job, *run, &mut body).await;
+                            }
                             self.log_refused(&worker.worker_id, asked.as_ref(), &error);
                             Err(error)
                         }
@@ -417,6 +434,34 @@ impl LinkHandler {
         Ok(())
     }
 
+    /// Give out what waited for `worker` once the status it sent, if that was
+    /// taken, no longer says it is paused; `was_paused` is what was known of
+    /// it before.
+    async fn status_taken(&self, worker: &Known, was_paused: bool, taken: &Result<(), LinkError>) {
+        if taken.is_ok() {
+            self.app
+                .transcode_worker_status_taken(&worker.worker_id, was_paused)
+                .await;
+        }
+    }
+
+    /// Read the report of a job its worker was told to stop, whose lease is
+    /// over: what its pass found of the source is kept, and the report is
+    /// refused as any other without a lease. No other body is read.
+    async fn stopped_report(&self, worker: &Known, job: &str, run: u32, body: &mut h2::RecvStream) {
+        if !self.jobs.was_stopped(&worker.worker_id, job, run) {
+            return;
+        }
+        let report = read_body(body, MAX_REPORT)
+            .await
+            .and_then(|bytes| PassReport::decode(&bytes));
+        if let Ok(report) = report {
+            self.jobs
+                .stopped_report(&self.app, &worker.worker_id, job, run, &report)
+                .await;
+        }
+    }
+
     async fn heartbeat(
         &self,
         id: ConnectionId,
@@ -543,11 +588,12 @@ impl LinkHandler {
                 read_bytes,
                 total_bytes,
                 reader_phase,
+                reader,
             } => {
                 let said = read_bytes
                     .zip(total_bytes)
                     .map(|(read_bytes, total_bytes)| {
-                        convert::disc_progress(read_bytes, total_bytes, reader_phase)
+                        convert::disc_progress(read_bytes, total_bytes, reader_phase, reader)
                     });
                 if scryer_application::optical::is_navigation_job(&job) {
                     // Progress that is not the menu's says its read is over.

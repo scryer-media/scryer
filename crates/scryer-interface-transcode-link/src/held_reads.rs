@@ -43,7 +43,9 @@ use bytes::Bytes;
 use chrono::Utc;
 use scryer_application::AppResult;
 use scryer_application::optical::refusal::PassReason;
-use scryer_application::optical::{OpticalDiscPlace, OpticalHeldCopy, OpticalHeldFile};
+use scryer_application::optical::{
+    OpticalDiscPlace, OpticalHeldCopy, OpticalHeldFile, OpticalReadCauseKind,
+};
 use scryer_application::transcoding::jobs::{
     OpticalReadFile, OpticalReadHeld, OpticalReadKept, OpticalReadStart, SettledOpticalRead,
     TranscodePiece, TranscodeRunAnswer,
@@ -55,7 +57,7 @@ use scryer_transcode_link::chunks::{
     hash_header_value,
 };
 use scryer_transcode_link::messages::{PassEnd, PassReport, Push, UploadFinish};
-use scryer_transcode_link::read_cause::ReadCause;
+use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind};
 use scryer_transcode_link::titles::{TitleOutcome, TitleResult};
 use scryer_transcode_link::{ErrorKind, LinkError};
 use tracing::{debug, info, warn};
@@ -116,12 +118,28 @@ pub(super) fn kept_use(kept: KeptUse) -> OpticalReadKept {
 /// its worker's codes name it: once for the pass, once for each reader it
 /// tried and once for what failed in a look at the disc, which may be the one
 /// for its menu after a read that ended well.
+///
+/// A read whose files all arrived, and which its reader only cannot vouch
+/// for, ended well: it is said as that, and what kept an earlier reader from
+/// reading as that reader's.
 pub(super) fn log_read_causes(worker_id: &str, job_id: &str, run: u32, report: &PassReport) {
+    let unvouched = super::only_unvouched(report);
+    if let Some(files) = unvouched {
+        info!(
+            worker_id,
+            job_id,
+            run,
+            cause = OpticalReadCauseKind::Unvouched.code(),
+            files,
+            "a disc was read whole; its reader cannot confirm the files itself"
+        );
+    }
     let causes = report
         .read_cause
         .iter()
         .chain(report.tried.iter().filter_map(|tried| tried.cause.as_ref()))
-        .filter(|_| report.end != PassEnd::PassDone);
+        .filter(|_| report.end != PassEnd::PassDone)
+        .filter(|cause| unvouched.is_none() || cause.kind != ReadCauseKind::Unvouched);
     for cause in causes {
         let ReadCause {
             kind, file, upload, ..
@@ -137,7 +155,13 @@ pub(super) fn log_read_causes(worker_id: &str, job_id: &str, run: u32, report: &
             upload_fault = ?upload.map(|upload| upload.kind),
             upload_status = upload.and_then(|upload| upload.status),
             upload_reason = upload.and_then(|upload| upload.reason).map(ErrorKind::code),
-            "a disc read did not end well"
+            read_whole = unvouched.is_some(),
+            "{}",
+            if unvouched.is_some() {
+                "a reader could not read the disc; another read it"
+            } else {
+                "a disc read did not end well"
+            }
         );
     }
     if let Some(fault) = &report.navigation_fault {

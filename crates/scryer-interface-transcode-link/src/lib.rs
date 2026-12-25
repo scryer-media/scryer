@@ -28,6 +28,7 @@ mod gate;
 mod handler;
 mod jobs;
 mod policy;
+mod read_evidence;
 mod read_record;
 mod refusals;
 mod registry;

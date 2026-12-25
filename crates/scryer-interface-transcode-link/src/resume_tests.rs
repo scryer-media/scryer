@@ -1662,6 +1662,7 @@ fn connect_titles(core: &mut Keeping, index: usize) -> mpsc::Receiver<Push> {
         missing: ReaderMissing::None,
         registration: None,
         title_read: true,
+        key_unused: false,
     };
     core.registry.note_optical(
         id,

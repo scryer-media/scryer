@@ -609,6 +609,58 @@ fn a_read_report_names_its_unreadable_files_by_path_and_says_the_hashes_went_unc
     assert!(read.unreadable.is_empty());
 }
 
+/// A clean read that its reader only cannot vouch for is told apart from a
+/// damaged one by the kind its worker gives, although a worker ends both the
+/// same way.
+#[test]
+fn a_read_that_is_only_unvouched_is_not_told_as_damaged() {
+    use scryer_application::optical::OpticalReadCauseKind;
+    use scryer_application::transcoding::jobs::OpticalReadFile;
+    use scryer_transcode_command::ReaderKind;
+    use scryer_transcode_link::messages::{ReaderAttempt, Unreadable};
+    use scryer_transcode_link::read_cause::{ReadCause, ReadCauseKind};
+    let files = [OpticalReadFile {
+        path: "VIDEO_TS/VTS_01_1.VOB".into(),
+        length: 4096,
+    }];
+    let ended = |cause: ReadCause| {
+        let mut ended = report(PassEnd::PassDiscUnreadable);
+        ended.reader = Some(ReaderKind::MakeMkv);
+        ended.read_cause = Some(cause.clone());
+        ended.tried = vec![ReaderAttempt {
+            cause: Some(cause),
+            ..ReaderAttempt::new(ReaderKind::MakeMkv, PassEnd::PassDiscUnreadable)
+        }];
+        ended.unreadable = vec![Unreadable {
+            index: 0,
+            bytes: None,
+        }];
+        ended
+    };
+    let told = |report: &PassReport| {
+        let read = super::super::optical_read_report(report, &files);
+        (
+            read.cause.map(|cause| cause.kind),
+            read.tried[0].cause.as_ref().map(|cause| cause.kind),
+        )
+    };
+    let unvouched = Some(OpticalReadCauseKind::Unvouched);
+    let clean = ended(ReadCause::new(ReadCauseKind::Unvouched));
+    assert_eq!(told(&clean), (unvouched, unvouched));
+    assert_eq!(super::super::only_unvouched(&clean), Some(1));
+
+    // Damage stays damage, whether or not it names a file.
+    let damaged = Some(OpticalReadCauseKind::Damaged);
+    for file in [None, Some(0)] {
+        let report = ended(ReadCause {
+            file,
+            ..ReadCause::new(ReadCauseKind::Damaged)
+        });
+        assert_eq!(told(&report), (damaged, damaged));
+        assert_eq!(super::super::only_unvouched(&report), None);
+    }
+}
+
 /// What fails in the look for a disc's menu after a good read is not said of
 /// the read.
 #[test]
@@ -863,6 +915,7 @@ async fn a_read_of_chosen_titles_keeps_each_mkv_and_reports_each_title() {
         missing: ReaderMissing::None,
         registration: None,
         title_read: true,
+        key_unused: false,
     });
     drives
         .registry
@@ -1277,6 +1330,7 @@ fn lease_titles(drives: &Drives, worker: &str, job: &str, caps: &[usize]) {
         missing: ReaderMissing::None,
         registration: None,
         title_read: true,
+        key_unused: false,
     }];
     assert!(drives.jobs.leases().allow_title_pass(
         worker,
