@@ -1,5 +1,5 @@
 //! The speed and quality of every image Scryer encodes, named for what the
-//! image is for. AVIF speeds are rav1e's (lower is slower and smaller);
+//! image is for. AVIF speeds are avif-turbo's (lower is slower and smaller);
 //! qualities run to 100.
 
 use scryer_application::TitleImageKind;

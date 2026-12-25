@@ -418,7 +418,7 @@ fn avif_decode_of_files() {
             rgba
         };
         let by_planes = || {
-            let picture = dav1fe::decode(&avif, u64::MAX).unwrap();
+            let picture = avif_turbo::decode(&avif, u64::MAX).unwrap();
             let mut rgba = vec![0; picture.rgba_len()];
             picture
                 .write_rgba8(&mut rgba, AlphaOutput::Premultiplied)
@@ -518,7 +518,7 @@ fn decode_to(
 /// for alpha included: a grey picture encoded from RGBA and from the planes
 /// it converts to, which are the same file.
 fn conversion_ms((width, height): (u32, u32)) -> (f64, f64) {
-    use dav1fe::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
+    use avif_turbo::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
     let grey = [128, 128, 128, 255].repeat(width as usize * height as usize);
     let plane = vec![128; width as usize * height as usize];
     let planes = [InputPlane::new(Samples::U8(&plane), width as usize); 3];
@@ -526,13 +526,13 @@ fn conversion_ms((width, height): (u32, u32)) -> (f64, f64) {
     let options = EncodeOptions::new(10, 80);
     let from_rgba = least_of(
         || grey.clone(),
-        |rgba| dav1fe::encode_rgba8(rgba, width, height, &options).unwrap(),
+        |rgba| avif_turbo::encode_rgba8(rgba, width, height, &options).unwrap(),
     );
     let from_planes = least_of(
         || (),
         |()| {
             let image = PlanarImage::new(width, height, Layout::I444, 8, cicp, &planes);
-            dav1fe::encode_planes(&image, &options).unwrap()
+            avif_turbo::encode_planes(&image, &options).unwrap()
         },
     );
     (from_rgba, from_planes)
@@ -675,10 +675,10 @@ fn title_artwork_stages() {
                     // payload as long as this one's.
                     let grey = [128, 128, 128, 255].repeat(16 * 16);
                     let tiny = |xmp: &[u8]| {
-                        let options = dav1fe::EncodeOptions::new(10, 80).with_xmp(xmp);
+                        let options = avif_turbo::EncodeOptions::new(10, 80).with_xmp(xmp);
                         least_of(
                             || (),
-                            |()| dav1fe::encode_rgba8(&grey, 16, 16, &options).unwrap(),
+                            |()| avif_turbo::encode_rgba8(&grey, 16, 16, &options).unwrap(),
                         )
                     };
                     println!(

@@ -515,6 +515,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "avif-turbo"
+version = "0.1.0"
+dependencies = [
+ "arg_enum_proc_macro",
+ "arrayvec",
+ "atomig",
+ "av-data",
+ "av1-grain",
+ "bitflags 2.13.2",
+ "bitstream-io",
+ "cc",
+ "cfg-if",
+ "itertools",
+ "libc",
+ "nasm-rs",
+ "new_debug_unreachable",
+ "num-derive",
+ "num-traits",
+ "paste",
+ "raw-cpuid",
+ "rayon",
+ "simd_helpers",
+ "strum 0.26.3",
+ "thiserror 2.0.21",
+ "v_frame",
+ "zerocopy 0.7.35",
+]
+
+[[package]]
 name = "aws-lc-rs"
 version = "1.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1617,15 +1646,6 @@ name = "datasketches"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "11c0bd7d22989969a619bae09147b992a6aa7f31dd4f9d9af6345f533744781f"
-
-[[package]]
-name = "dav1fe"
-version = "0.1.0"
-dependencies = [
- "rav1d",
- "rav1e",
- "rayon",
-]
 
 [[package]]
 name = "deadpool"
@@ -5005,44 +5025,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rav1d"
-version = "1.1.1"
-dependencies = [
- "atomig",
- "av-data",
- "bitflags 2.13.2",
- "cc",
- "nasm-rs",
- "paste",
- "raw-cpuid",
- "strum 0.26.3",
- "zerocopy 0.7.35",
-]
-
-[[package]]
-name = "rav1e"
-version = "0.8.1+scryer.1"
-dependencies = [
- "arg_enum_proc_macro",
- "arrayvec",
- "av1-grain",
- "bitstream-io",
- "cc",
- "cfg-if",
- "itertools",
- "libc",
- "nasm-rs",
- "new_debug_unreachable",
- "num-derive",
- "num-traits",
- "paste",
- "rayon",
- "simd_helpers",
- "thiserror 2.0.21",
- "v_frame",
-]
-
-[[package]]
 name = "raw-cpuid"
 version = "11.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5856,7 +5838,7 @@ dependencies = [
 name = "scryer-image-processing"
 version = "0.24.1"
 dependencies = [
- "dav1fe",
+ "avif-turbo",
  "image",
  "kamadak-exif",
  "png",

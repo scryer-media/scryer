@@ -9,7 +9,7 @@ default = ["codecs"]
 # JPEG, PNG, AVIF and WebP decoding, PNG, AVIF and WebP encoding, and EXIF
 # orientation. The resize engines need none of it: without this feature the
 # crate has no third-party dependency.
-codecs = ["dep:dav1fe", "dep:kamadak-exif", "dep:png", "dep:rayon", "dep:zenwebp", "dep:zune-core", "dep:zune-jpeg"]
+codecs = ["dep:avif-turbo", "dep:kamadak-exif", "dep:png", "dep:rayon", "dep:zenwebp", "dep:zune-core", "dep:zune-jpeg"]
 # Builds the `resize_harness` binary, which checks and times the resize on
 # the host it runs on. It is a binary rather than an example, so it never
 # pulls in the test-only dependencies.
@@ -20,7 +20,8 @@ name = "resize_harness"
 required-features = ["harness"]
 
 [dependencies]
-# AVIF encoding and decoding: a fork of rav1e and rav1d cut down to stills.
+# AVIF encoding and decoding: rav1e and rav1d forked into one crate for
+# stills.
 # The encoder is asked for the calling Rayon pool's thread count and runs
 # its work on that pool (the artwork pool).
 # Both halves pick their assembly at run time: the x86-64 build needs NASM,
@@ -29,7 +30,7 @@ required-features = ["harness"]
 # LOCAL DEVELOPMENT ONLY: a checkout beside this repository, reached from one
 # of its worktrees, to be replaced with a published revision before this is
 # merged.
-dav1fe = { path = "../../../../../dav1fe/.worktrees/integration", optional = true }
+avif-turbo = { path = "../../../../../dav1fe", optional = true }
 kamadak-exif = { version = "0.6", optional = true }
 png = { version = "0.18", optional = true }
 # Only to ask the calling pool how many threads it has, for the AVIF encoder.

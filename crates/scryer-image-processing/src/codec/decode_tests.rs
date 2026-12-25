@@ -162,7 +162,7 @@ fn ten_bit_avif(
     matrix: u16,
     full: bool,
 ) -> Vec<u8> {
-    use dav1fe::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
+    use avif_turbo::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
     let mut samples: [Vec<u16>; 3] = Default::default();
     for pixel in pixels {
         for (plane, sample) in samples.iter_mut().zip(pixel) {
@@ -174,7 +174,7 @@ fn ten_bit_avif(
         .map(|plane| InputPlane::new(Samples::U16(plane), width as usize));
     let cicp = Cicp::new(1, 13, matrix, full);
     let image = PlanarImage::new(width, height, Layout::I444, 10, cicp, &planes);
-    dav1fe::encode_planes(&image, &EncodeOptions::new(8, 98)).expect("encodes")
+    avif_turbo::encode_planes(&image, &EncodeOptions::new(8, 98)).expect("encodes")
 }
 
 #[test]
@@ -258,13 +258,13 @@ fn avif_past_the_pixel_limit_is_refused_before_decoding() {
 /// undecodable file: BT.2020 constant luminance and ICtCp.
 #[test]
 fn an_avif_with_a_matrix_the_decoder_cannot_undo_is_refused() {
-    use dav1fe::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
+    use avif_turbo::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
     let samples = [128_u8; 16 * 16];
     let planes = [InputPlane::new(Samples::U8(&samples), 16); 3];
     for (matrix, decodes) in [(9, true), (10, false), (14, false)] {
         let cicp = Cicp::new(9, 16, matrix, true);
         let image = PlanarImage::new(16, 16, Layout::I444, 8, cicp, &planes);
-        let file = dav1fe::encode_planes(&image, &EncodeOptions::new(10, 60)).expect("encodes");
+        let file = avif_turbo::encode_planes(&image, &EncodeOptions::new(10, 60)).expect("encodes");
         match read_avif(&file, u64::MAX) {
             Ok(_) => assert!(decodes, "matrix {matrix}"),
             Err(error) => assert!(

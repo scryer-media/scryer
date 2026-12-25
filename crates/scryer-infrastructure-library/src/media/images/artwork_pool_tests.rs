@@ -1,4 +1,4 @@
-//! Every production path that reaches rav1e runs on the artwork pool: each
+//! Every production path that reaches avif-turbo runs on the artwork pool: each
 //! encode sees only the pool's threads, the global Rayon pool is never
 //! built, and the same encodes called from anywhere else are refused.
 
@@ -89,7 +89,7 @@ async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
         image::ImageFormat::Avif
     );
 
-    // The same encodes off the pool are refused rather than reaching rav1e.
+    // The same encodes off the pool are refused rather than reaching avif-turbo.
     let off_pool = tokio::task::spawn_blocking(move || {
         (
             encode_artwork_avif(&card(8, 8)).is_err(),

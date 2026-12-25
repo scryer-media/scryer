@@ -1110,7 +1110,7 @@ fn the_codec_dispatches_to_assembly() {
     if std::env::var_os("RAV1E_CPU_TARGET").is_some() {
         return;
     }
-    assert!(dav1fe::uses_assembly(), "built without its assembly");
+    assert!(avif_turbo::uses_assembly(), "built without its assembly");
 }
 
 /// An encode that takes its buffer over gives the bytes the borrowing one

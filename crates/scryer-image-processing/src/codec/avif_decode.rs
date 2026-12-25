@@ -1,20 +1,20 @@
-//! AVIF decoding through dav1fe: the picture is converted a few rows at a
+//! AVIF decoding through avif-turbo: the picture is converted a few rows at a
 //! time, as they are decoded, into a buffer the caller owns. That buffer is
 //! the only full-size copy.
 
-use dav1fe::{DecodeError, Transform};
+use avif_turbo::{DecodeError, Transform};
 
 use crate::{ImageError, ImageResult, Rgba8, decode_failed};
 
 /// How alpha lands in the output: straight, as `image` and the encoders
 /// expect, or multiplied into the colour, as tiny-skia's canvas holds it.
-pub use dav1fe::AlphaOutput;
+pub use avif_turbo::AlphaOutput;
 /// The most pixels and the most memory a still may take; a bare `u64` is the
 /// pixels alone.
-pub use dav1fe::DecodeLimits;
+pub use avif_turbo::DecodeLimits;
 
 /// An AVIF still whose container is read and checked, not yet decoded.
-pub struct AvifStill<'a>(dav1fe::Still<'a>);
+pub struct AvifStill<'a>(avif_turbo::Still<'a>);
 
 impl AvifStill<'_> {
     pub fn width(&self) -> u32 {
@@ -77,7 +77,7 @@ impl AvifStill<'_> {
 /// they declare more than `limits` allow. Nothing is decoded until
 /// [`AvifStill::write_rgba`].
 pub fn read_avif(bytes: &[u8], limits: impl Into<DecodeLimits>) -> ImageResult<AvifStill<'_>> {
-    dav1fe::read(bytes, limits)
+    avif_turbo::read(bytes, limits)
         .map(AvifStill)
         .map_err(image_error)
 }

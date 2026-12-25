@@ -70,7 +70,7 @@ thread_local! {
 }
 
 /// Refuses work that must run on an artwork worker when the calling
-/// thread is not one. AVIF encodes go through this, so rav1e's nested work
+/// thread is not one. AVIF encodes go through this, so avif-turbo's nested work
 /// always lands on the artwork pool and peak memory stays within its
 /// workers.
 pub(crate) fn require_artwork_worker() -> AppResult<()> {

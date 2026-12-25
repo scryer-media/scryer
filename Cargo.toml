@@ -136,13 +136,7 @@ opt-level = 1
 [profile.dev.package.scryer-image-processing]
 opt-level = 3
 
-[profile.dev.package.dav1fe]
-opt-level = 3
-
-[profile.dev.package.rav1e]
-opt-level = 3
-
-[profile.dev.package.rav1d]
+[profile.dev.package.avif-turbo]
 opt-level = 3
 
 [profile.dev.package.zenwebp]
@@ -347,16 +341,10 @@ opt-level = 3
 [profile.release-lean.package.miniz_oxide]
 opt-level = 3
 
-[profile.release-lean.package.dav1fe]
-opt-level = 3
-
-[profile.release-lean.package.rav1e]
+[profile.release-lean.package.avif-turbo]
 opt-level = 3
 
 [profile.release-lean.package.scryer-image-processing]
-opt-level = 3
-
-[profile.release-lean.package.rav1d]
 opt-level = 3
 
 [profile.release-lean.package.zenwebp]
@@ -459,16 +447,10 @@ opt-level = 3
 [profile.rc.package.miniz_oxide]
 opt-level = 3
 
-[profile.rc.package.dav1fe]
-opt-level = 3
-
-[profile.rc.package.rav1e]
+[profile.rc.package.avif-turbo]
 opt-level = 3
 
 [profile.rc.package.scryer-image-processing]
-opt-level = 3
-
-[profile.rc.package.rav1d]
 opt-level = 3
 
 [profile.rc.package.zenwebp]

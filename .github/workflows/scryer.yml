@@ -1858,7 +1858,7 @@ jobs:
             release_lto: ""
             install_nasm: false
             use_clang_cl: false
-            # rav1d's and rav1e's ARM64 assembly is GNU syntax, which only
+            # avif-turbo's ARM64 assembly is GNU syntax, which only
             # clang assembles; cl.exe cannot.
             vs_clang_c: true
             use_lld_link: true

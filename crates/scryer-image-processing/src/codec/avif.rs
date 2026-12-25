@@ -1,4 +1,4 @@
-//! RGBA8 to AVIF through dav1fe.
+//! RGBA8 to AVIF through avif-turbo.
 //!
 //! The colour is one AV1 still picture: 8-bit YCbCr 4:4:4, full range, with
 //! the BT.601 matrix, BT.709 primaries and the sRGB transfer. Quality maps
@@ -14,18 +14,18 @@
 
 use std::borrow::Cow;
 
-use dav1fe::{EncodeError, EncodeOptions, RowEncoder};
+use avif_turbo::{EncodeError, EncodeOptions, RowEncoder};
 
 use crate::{ImageResult, RowSink};
 
 /// The longest frame side the encoder accepts.
-pub const MAX_DIMENSION: u32 = dav1fe::MAX_DIMENSION;
+pub const MAX_DIMENSION: u32 = avif_turbo::MAX_DIMENSION;
 /// The largest source the artwork pipeline accepts.
 pub const MAX_PIXELS: u64 = crate::limits::MAX_SOURCE_PIXELS;
 
 // The encoder checks the area against its own limit, which has to be the
 // pipeline's.
-const _: () = assert!(dav1fe::MAX_PIXELS == MAX_PIXELS);
+const _: () = assert!(avif_turbo::MAX_PIXELS == MAX_PIXELS);
 
 /// Why an image was not encoded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,7 +100,7 @@ pub fn encode_rgba8(
     exif: Option<&[u8]>,
 ) -> Result<Vec<u8>, AvifEncodeError> {
     let options = options(speed, quality, exif, pool_threads());
-    Ok(dav1fe::encode_rgba8(rgba, width, height, &options)?)
+    Ok(avif_turbo::encode_rgba8(rgba, width, height, &options)?)
 }
 
 /// [`encode_rgba8`] of a buffer the caller gives up: it is freed once the
@@ -116,7 +116,7 @@ pub fn encode_rgba8_owned(
     exif: Option<&[u8]>,
 ) -> Result<Vec<u8>, AvifEncodeError> {
     let options = options(speed, quality, exif, pool_threads());
-    Ok(dav1fe::encode_rgba8(rgba, width, height, &options)?)
+    Ok(avif_turbo::encode_rgba8(rgba, width, height, &options)?)
 }
 
 /// [`encode_rgba8`] without Exif, or [`encode_rgba8_owned`] for an owned
@@ -131,7 +131,7 @@ pub(crate) fn encode_on(
     threads: u16,
 ) -> Result<Vec<u8>, AvifEncodeError> {
     let options = options(speed, quality, None, threads);
-    Ok(dav1fe::encode_rgba8(rgba, width, height, &options)?)
+    Ok(avif_turbo::encode_rgba8(rgba, width, height, &options)?)
 }
 
 /// As many threads as the calling Rayon pool has.
