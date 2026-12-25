@@ -30,10 +30,10 @@ pub use discovery::{
     DISCOVERY_DISMISSALS_PER_USER, DISCOVERY_MIN_CREDIBLE_RATING_SOURCE_COUNT,
     DISCOVERY_NEIGHBORS_DEFAULT_LIMIT, DiscoveryCollectionMembersQuery, DiscoveryDismissalOutcome,
     DiscoveryDismissalPage, DiscoveryDismissalRecord, DiscoveryDismissalRefusal,
-    DiscoveryDismissalRepository, DiscoveryNeighborsQuery, DiscoveryNeighborsView,
-    DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge, LibraryGraphNode,
-    LibraryGraphQuery, LibraryGraphView, catalog_owned_probe_for_targets,
-    catalog_ownership_decisions,
+    DiscoveryDismissalRepository, DiscoveryItemRunKind, DiscoveryNeighborsQuery,
+    DiscoveryNeighborsView, DiscoverySectionKind, LibraryGraphCluster, LibraryGraphEdge,
+    LibraryGraphNode, LibraryGraphQuery, LibraryGraphView, StoredDiscoveryItemRunKind,
+    catalog_owned_probe_for_targets, catalog_ownership_decisions,
 };
 #[cfg(test)]
 pub(crate) use discovery::{

@@ -594,7 +594,7 @@ fn hero(
         .expect("a section with items")
     };
     let mut public = with_backdrop(card("public", 1.0, &[]));
-    public.source_run_kind = "public_feed".to_string();
+    public.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
     select_discovery_home_hero_with_candidates(
         &[section("popular", "public", vec![public])],
         &[section("for_you", "personalized", items.to_vec())],
@@ -606,7 +606,7 @@ fn hero(
 }
 
 fn with_backdrop(mut item: DiscoveryItemRecord) -> DiscoveryItemRecord {
-    item.source_run_kind = "library_context".to_string();
+    item.source_run_kind = StoredDiscoveryItemRunKind::parse("library_context");
     item.background_url = Some("https://example.invalid/backdrop.jpg".to_string());
     item
 }
@@ -620,7 +620,7 @@ fn the_hero_follows_a_watched_rail_then_relevance_then_falls_back_to_public() {
         subject_keys: HashSet::from([subject_key("a")]),
     };
     let mut no_backdrop = card("no-backdrop", 20.0, &["a"]);
-    no_backdrop.source_run_kind = "library_context".to_string();
+    no_backdrop.source_run_kind = StoredDiscoveryItemRunKind::parse("library_context");
     let items = [
         no_backdrop,
         with_backdrop(card("relevant", 9.0, &["b"])),

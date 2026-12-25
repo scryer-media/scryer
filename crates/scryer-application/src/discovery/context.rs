@@ -622,7 +622,7 @@ pub(crate) fn snapshot_item_records(
             discovery_item_record(
                 run_id,
                 base_generation_id,
-                "context_snapshot",
+                DiscoveryItemRunKind::ContextSnapshot,
                 None,
                 index,
                 item,
@@ -668,7 +668,7 @@ impl<'a> SnapshotRecords<'a> {
             self.items.push(discovery_item_record(
                 self.run_id,
                 self.run_id,
-                "context_snapshot",
+                DiscoveryItemRunKind::ContextSnapshot,
                 None,
                 index,
                 item,
@@ -708,7 +708,7 @@ pub(crate) fn incremental_item_records(
             discovery_item_record(
                 run_id,
                 base_generation_id,
-                "context_incremental",
+                DiscoveryItemRunKind::ContextIncremental,
                 None,
                 index,
                 item,
@@ -742,7 +742,7 @@ pub(crate) fn public_feed_item_records(
             let mut record = discovery_item_record(
                 run_id,
                 run_id,
-                "public_feed",
+                DiscoveryItemRunKind::PublicFeed,
                 Some(section.section_id.clone()),
                 section_index * 10_000 + item_index,
                 item,

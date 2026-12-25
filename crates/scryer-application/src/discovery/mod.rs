@@ -268,6 +268,8 @@ mod dismissals;
 mod franchise;
 mod gateway_item;
 mod home;
+mod item_run_kind;
+pub use item_run_kind::{DiscoveryItemRunKind, StoredDiscoveryItemRunKind};
 mod language;
 mod library_graph;
 mod medium;

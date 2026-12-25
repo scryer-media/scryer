@@ -405,10 +405,17 @@ pub(super) fn ranked_top_rated_discovery_items<'a>(
 }
 
 pub(super) fn discovery_home_item_is_personalized(item: &DiscoveryItemRecord) -> bool {
-    !item
-        .source_run_kind
-        .trim()
-        .eq_ignore_ascii_case("public_feed")
+    match item.source_run_kind.known() {
+        Some(DiscoveryItemRunKind::PublicFeed) => false,
+        Some(
+            DiscoveryItemRunKind::ContextSnapshot
+            | DiscoveryItemRunKind::ContextIncremental
+            | DiscoveryItemRunKind::TitleMoreLikeThis
+            | DiscoveryItemRunKind::Watchlist
+            | DiscoveryItemRunKind::GatewayTitle,
+        )
+        | None => true,
+    }
 }
 
 /// What the viewer watched, as far as it decides which personalized title the

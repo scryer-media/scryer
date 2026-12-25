@@ -1112,7 +1112,7 @@ pub struct DiscoveryItemRecord {
     pub id: String,
     pub run_id: String,
     pub base_generation_id: Option<String>,
-    pub source_run_kind: String,
+    pub source_run_kind: crate::StoredDiscoveryItemRunKind,
     pub section_id: Option<String>,
     pub sort_index: i32,
     pub target_key: String,

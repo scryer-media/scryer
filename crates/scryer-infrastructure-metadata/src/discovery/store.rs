@@ -6,14 +6,15 @@ use scryer_application::{
     DiscoveryContextSnapshotCommit, DiscoveryExternalIdRecord, DiscoveryFacetRecord,
     DiscoveryHomeCandidate, DiscoveryHomeFilterOptions, DiscoveryHomeFilters,
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemLibraryProvenanceRecord,
-    DiscoveryItemRecord, DiscoveryItemTargetRecord, DiscoveryItemsPageRecord,
+    DiscoveryItemRecord, DiscoveryItemRunKind, DiscoveryItemTargetRecord, DiscoveryItemsPageRecord,
     DiscoveryItemsStorageQuery, DiscoveryMatchedSubject, DiscoveryNeighborCacheRecord,
     DiscoveryNeighborItemRecord, DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType,
     DiscoveryPruneReport, DiscoveryPublicFeedCommit, DiscoveryRelatedGroup, DiscoveryRelationKind,
     DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoveryRepository, DiscoverySectionRecord,
     DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord,
     DiscoverySyncStateRecord, DiscoveryTopReason, DiscoveryValueField, LibraryGraphRunRecord,
-    LibraryGraphSnapshotRecord, TitleRatingSummary, discovery_rank::DiscoveryRankComponent,
+    LibraryGraphSnapshotRecord, StoredDiscoveryItemRunKind, TitleRatingSummary,
+    discovery_rank::DiscoveryRankComponent,
 };
 use scryer_infrastructure_sql::json::{decode_compressed_json, encode_compressed_json};
 use serde_json::Value as JsonValue;
@@ -2831,7 +2832,7 @@ fn recommendation_item_from_row(row: &SqlRow) -> AppResult<Option<DiscoveryItemR
     item.id = format!("{source_title_id}:more-like-this:{discovery_title_id}");
     item.run_id = source_title_id;
     item.base_generation_id = None;
-    item.source_run_kind = "title_more_like_this".to_string();
+    item.source_run_kind = DiscoveryItemRunKind::TitleMoreLikeThis.into();
     item.section_id = None;
     item.sort_index = row.i32("sort_index")?;
     item.rank_score = row.opt_f64("rank_score")?;
@@ -5732,7 +5733,7 @@ fn item_from_row(row: &SqlRow) -> AppResult<DiscoveryItemRecord> {
         id: row.text("id")?,
         run_id: row.text("run_id")?,
         base_generation_id: row.opt_text("base_generation_id")?,
-        source_run_kind: row.text("source_run_kind")?,
+        source_run_kind: StoredDiscoveryItemRunKind::parse(&row.text("source_run_kind")?),
         section_id: row.opt_text("section_id")?,
         sort_index: row.i32("sort_index")?,
         target_key: row.text("target_key")?,
@@ -6993,7 +6994,7 @@ fn occurrence_args(item: &DiscoveryItemRecord, discovery_title_id: &str) -> Vec<
         SqlArg::Text(item.run_id.clone()),
         SqlArg::OptText(item.base_generation_id.clone()),
         SqlArg::Text(discovery_title_id.to_string()),
-        SqlArg::Text(item.source_run_kind.clone()),
+        SqlArg::Text(item.source_run_kind.code().to_string()),
         SqlArg::OptText(item.section_id.clone()),
         SqlArg::I32(item.sort_index),
         SqlArg::OptText(item.best_source.clone()),
@@ -9225,7 +9226,7 @@ mod tests {
                          original_title: Option<&str>| {
             let mut item = discovery_prune_item(run_id, now);
             item.id = id.to_string();
-            item.source_run_kind = "public_feed".to_string();
+            item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
             item.section_id = Some("popular".to_string());
             item.sort_index = sort_index;
             item.target_key = target_key.to_string();
@@ -9419,7 +9420,7 @@ mod tests {
         let make_item = |id: &str, sort_index: i32, target_key: &str, display_title: &str| {
             let mut item = discovery_prune_item(run_id, now);
             item.id = id.to_string();
-            item.source_run_kind = "public_feed".to_string();
+            item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
             item.section_id = Some("popular".to_string());
             item.sort_index = sort_index;
             item.target_key = target_key.to_string();
@@ -9585,7 +9586,7 @@ mod tests {
 
         let mut item = discovery_prune_item(run_id, now);
         item.id = "item-top-rated-backdrop".to_string();
-        item.source_run_kind = "public_feed".to_string();
+        item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
         item.section_id = Some("popular".to_string());
         item.target_key = "tmdb:movie:1001".to_string();
         item.resolved = true;
@@ -9654,7 +9655,7 @@ mod tests {
             .expect("section should replace");
         let mut item = discovery_prune_item(run_id, now);
         item.id = "item-candidate-facts".to_string();
-        item.source_run_kind = "public_feed".to_string();
+        item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
         item.section_id = Some("popular".to_string());
         item.target_key = "tmdb:movie:1002".to_string();
         item.resolved = true;
@@ -9784,7 +9785,7 @@ mod tests {
 
             let mut item = discovery_prune_item(run_id, now);
             item.id = "item-top-rated-typed-null".to_string();
-            item.source_run_kind = "public_feed".to_string();
+            item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
             item.section_id = Some("popular".to_string());
             item.target_key = "tmdb:movie:1000".to_string();
             item.resolved = true;
@@ -10823,7 +10824,7 @@ mod tests {
                         id: "item-row-1".to_string(),
                         run_id: "run-1".to_string(),
                         base_generation_id: Some("run-1".to_string()),
-                        source_run_kind: "context_incremental".to_string(),
+                        source_run_kind: DiscoveryItemRunKind::ContextIncremental.into(),
                         section_id: Some("for_you".to_string()),
                         sort_index: 0,
                         target_key: "tmdb:movie:10".to_string(),
@@ -10970,7 +10971,7 @@ mod tests {
                         id: "item-row-raw-only".to_string(),
                         run_id: "run-1".to_string(),
                         base_generation_id: Some("run-1".to_string()),
-                        source_run_kind: "context_incremental".to_string(),
+                        source_run_kind: DiscoveryItemRunKind::ContextIncremental.into(),
                         section_id: None,
                         sort_index: 1,
                         target_key: "tvdb:series:2".to_string(),
@@ -12713,7 +12714,7 @@ mod tests {
             let mut item = discovery_prune_item(public_run_id, now);
             item.id = format!("public-item-{index}");
             item.base_generation_id = None;
-            item.source_run_kind = "public_feed".to_string();
+            item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
             item.target_key = format!("tmdb:movie:{}", 30_000 + index);
             item.display_title = format!("Public {index}");
             item.sort_title = Some(item.display_title.clone());
@@ -12833,7 +12834,7 @@ mod tests {
         let mut public_items = items(public_run_id, 30_000, 500);
         for item in &mut public_items {
             item.base_generation_id = None;
-            item.source_run_kind = "public_feed".to_string();
+            item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
         }
         store
             .commit_discovery_public_feed(&DiscoveryPublicFeedCommit {
@@ -12903,7 +12904,7 @@ mod tests {
         let item = |run_id: &str, id: &str, target: u32, title: &str| {
             let mut item = discovery_prune_item(run_id, now);
             item.id = format!("{run_id}:{id}");
-            item.source_run_kind = "public_feed".to_string();
+            item.source_run_kind = DiscoveryItemRunKind::PublicFeed.into();
             item.target_key = format!("tmdb:movie:{target}");
             item.display_title = title.to_string();
             item.sort_title = Some(title.to_string());
@@ -12935,7 +12936,7 @@ mod tests {
 
         // Ashgrove is also in the active context run, with its own chart signal.
         let mut context_ashgrove = item("context-one", "ashgrove", 51_003, "Ashgrove");
-        context_ashgrove.source_run_kind = "context_snapshot".to_string();
+        context_ashgrove.source_run_kind = DiscoveryItemRunKind::ContextSnapshot.into();
         context_ashgrove.chart_signals = vec!["top_rated".to_string()];
         store
             .commit_discovery_context_snapshot(&DiscoveryContextSnapshotCommit {
@@ -13010,7 +13011,7 @@ mod tests {
         brindlemoor_pick.id = "title:library-ashgrove:more_like_this:item:0".to_string();
         brindlemoor_pick.run_id = "title:library-ashgrove:more_like_this".to_string();
         brindlemoor_pick.base_generation_id = None;
-        brindlemoor_pick.source_run_kind = "title_more_like_this".to_string();
+        brindlemoor_pick.source_run_kind = DiscoveryItemRunKind::TitleMoreLikeThis.into();
         store
             .replace_title_more_like_this_items("library-ashgrove", "eng", &[brindlemoor_pick])
             .await
@@ -14125,7 +14126,7 @@ mod tests {
                     item.target_key = format!("tmdb:movie:{index}");
                     item.display_title = format!("Browse {index:04}");
                     item.sort_title = Some(item.display_title.clone());
-                    item.source_run_kind = kind.to_string();
+                    item.source_run_kind = StoredDiscoveryItemRunKind::parse(kind);
                     item.resolved = true;
                     item.canonical_tags = canonical_genre_tags(&["Drama"]);
                     if index % 2 == 0 {
@@ -14451,7 +14452,7 @@ mod tests {
                     item.target_key = key.to_string();
                     item.display_title = format!("Cinderwake {index:02}");
                     item.sort_title = Some(item.display_title.clone());
-                    item.source_run_kind = kind.to_string();
+                    item.source_run_kind = StoredDiscoveryItemRunKind::parse(kind);
                     item.resolved = true;
                     item.rank_score = Some(index as f64);
                     item.canonical_tags = match index % 5 {
@@ -14569,7 +14570,7 @@ mod tests {
                     item.target_key = key.to_string();
                     item.display_title = format!("Emberfall {index:02}");
                     item.sort_title = Some(item.display_title.clone());
-                    item.source_run_kind = kind.to_string();
+                    item.source_run_kind = StoredDiscoveryItemRunKind::parse(kind);
                     item.resolved = !index.is_multiple_of(3);
                     item.rank_score = Some(index as f64);
                     item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
@@ -14829,7 +14830,7 @@ mod tests {
             id: format!("{run_id}:item:tmdb:movie:604"),
             run_id: run_id.to_string(),
             base_generation_id: Some(run_id.to_string()),
-            source_run_kind: "context_snapshot".to_string(),
+            source_run_kind: DiscoveryItemRunKind::ContextSnapshot.into(),
             section_id: None,
             sort_index: 0,
             target_key: "tmdb:movie:604".to_string(),

@@ -57,7 +57,7 @@ pub(crate) fn append_snapshot_page_facet_records(
 /// An unresolved item no discovery run stored, holding only what names the
 /// title. `run_kind` stands in for its run and prefixes its id.
 pub(super) fn bare_discovery_item_record(
-    run_kind: &str,
+    run_kind: DiscoveryItemRunKind,
     target_key: &str,
     entity: crate::MetadataEntity,
     media_kind: &str,
@@ -68,7 +68,7 @@ pub(super) fn bare_discovery_item_record(
         id: format!("{run_kind}:{target_key}"),
         run_id: run_kind.to_string(),
         base_generation_id: None,
-        source_run_kind: run_kind.to_string(),
+        source_run_kind: run_kind.into(),
         section_id: None,
         sort_index: 0,
         target_key: target_key.to_string(),
@@ -138,7 +138,7 @@ pub(super) fn bare_discovery_item_record(
 pub(super) fn discovery_item_record(
     run_id: &str,
     base_generation_id: &str,
-    source_run_kind: &str,
+    source_run_kind: DiscoveryItemRunKind,
     section_id: Option<String>,
     index: usize,
     item: &DiscoveryTitle,
@@ -151,7 +151,7 @@ pub(super) fn discovery_item_record(
         id: format!("{run_id}:item:{index}"),
         run_id: run_id.to_string(),
         base_generation_id: Some(base_generation_id.to_string()),
-        source_run_kind: source_run_kind.to_string(),
+        source_run_kind: source_run_kind.into(),
         section_id,
         sort_index: index as i32,
         target_key: item.target_key.clone(),
@@ -265,7 +265,7 @@ pub(crate) fn title_more_like_this_item_records(
         let mut record = discovery_item_record(
             &run_id,
             &run_id,
-            "title_more_like_this",
+            DiscoveryItemRunKind::TitleMoreLikeThis,
             None,
             records.len(),
             item,
