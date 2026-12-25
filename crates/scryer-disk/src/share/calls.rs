@@ -36,4 +36,14 @@ pub enum ShareCall {
     WriteBytes,
     /// Flushing a written file and giving it its name.
     FinishFile,
+    /// Opening a file and creating the new one the server copies it to:
+    /// several round trips, none that carries the file's bytes.
+    StartCopy,
+    /// One part of a file, copied by the server: one round trip, or two
+    /// where the first finds that the server takes less at once.
+    CopyStep,
+    /// Checking the lengths of a copy the server made and flushing it.
+    FinishCopy,
+    /// Removing the part-written file of a copy the server was making.
+    AbortCopy,
 }

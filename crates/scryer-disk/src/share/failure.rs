@@ -67,8 +67,12 @@ impl ShareFailure {
     pub(super) fn lost_connection(&self) -> bool {
         matches!(
             self,
-            Self::Share(ShareError::ConnectionLost | ShareError::ServerUnresponsive)
-                | Self::TimedOut
+            Self::Share(
+                ShareError::ConnectionLost
+                    | ShareError::ServerUnresponsive
+                    | ShareError::Tampered
+                    | ShareError::EncryptionRequired
+            ) | Self::TimedOut
         )
     }
 
@@ -84,16 +88,22 @@ impl ShareFailure {
                 ShareError::ConnectionLost
                 | ShareError::ServerUnresponsive
                 | ShareError::Tampered
+                | ShareError::EncryptionRequired
+                | ShareError::ShortWrite { .. }
+                | ShareError::UploadInterrupted
+                | ShareError::RangeUnknown { .. }
                 | ShareError::Malformed => true,
                 ShareError::Dial(_)
                 | ShareError::SignInRefused
                 | ShareError::GuestRefused
+                | ShareError::SessionRefused
                 | ShareError::EncryptionUnavailable
                 | ShareError::AccessDenied
                 | ShareError::NotFound
                 | ShareError::AlreadyExists
                 | ShareError::NotADirectory
                 | ShareError::IsADirectory
+                | ShareError::IsALink
                 | ShareError::DirectoryNotEmpty
                 | ShareError::InUse
                 | ShareError::ReadOnly
@@ -102,8 +112,14 @@ impl ShareFailure {
                 | ShareError::NameInvalid(_)
                 | ShareError::LinksUnsupported
                 | ShareError::CopyUnsupported
+                | ShareError::SourceChanged
+                | ShareError::CopyIncomplete { .. }
                 | ShareError::DifferentShare
                 | ShareError::TooLarge { .. }
+                | ShareError::FieldTooLong { .. }
+                | ShareError::FlushUnsupported
+                | ShareError::SparseUnsupported
+                | ShareError::ReserveUnsupported
                 | ShareError::VerifyFailed(_)
                 | ShareError::ResumeRefused(_)
                 | ShareError::CheckpointUnreadable
@@ -135,7 +151,8 @@ impl ShareFailure {
                 ShareError::AccessDenied
                 | ShareError::ReadOnly
                 | ShareError::SignInRefused
-                | ShareError::GuestRefused => Kind::PermissionDenied,
+                | ShareError::GuestRefused
+                | ShareError::SessionRefused => Kind::PermissionDenied,
                 ShareError::NotFound => Kind::NotFound,
                 ShareError::AlreadyExists => Kind::AlreadyExists,
                 ShareError::NotADirectory => Kind::NotADirectory,
@@ -145,13 +162,26 @@ impl ShareFailure {
                 ShareError::NoRoom => Kind::StorageFull,
                 ShareError::QuotaExceeded => Kind::QuotaExceeded,
                 ShareError::NameInvalid(_) => Kind::InvalidFilename,
-                ShareError::LinksUnsupported | ShareError::CopyUnsupported => Kind::Unsupported,
+                // A link where a file was to be opened: none is followed.
+                ShareError::IsALink
+                | ShareError::LinksUnsupported
+                | ShareError::CopyUnsupported
+                | ShareError::FlushUnsupported
+                | ShareError::SparseUnsupported
+                | ShareError::ReserveUnsupported => Kind::Unsupported,
                 ShareError::DifferentShare => Kind::CrossesDevices,
                 ShareError::TooLarge { .. } => Kind::FileTooLarge,
-                ShareError::VerifyFailed(_) | ShareError::Tampered | ShareError::Malformed => {
-                    Kind::InvalidData
-                }
+                ShareError::FieldTooLong { .. } => Kind::InvalidInput,
+                ShareError::ShortWrite { .. } => Kind::WriteZero,
+                ShareError::VerifyFailed(_)
+                | ShareError::SourceChanged
+                | ShareError::Tampered
+                | ShareError::Malformed => Kind::InvalidData,
                 ShareError::EncryptionUnavailable
+                | ShareError::EncryptionRequired
+                | ShareError::CopyIncomplete { .. }
+                | ShareError::UploadInterrupted
+                | ShareError::RangeUnknown { .. }
                 | ShareError::ResumeRefused(_)
                 | ShareError::CheckpointUnreadable
                 | ShareError::ShareNotFound

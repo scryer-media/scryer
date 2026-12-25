@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use super::Disk;
 use super::capacity::FilesystemSpace;
+use super::name::PathFaultCause;
 
 /// The folder every network share appears under.
 pub const NETWORK_ROOT: &str = "/smb";
@@ -200,6 +201,43 @@ pub struct FoundServer {
     pub domain: Option<String>,
 }
 
+/// What one connection to a share found out about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NetworkShareCheck {
+    pub space: FilesystemSpace,
+    pub protection: ShareProtection,
+    pub protection_cause: ShareProtectionCause,
+}
+
+/// What keeps others on the network from a share's traffic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ShareProtection {
+    /// Nobody else can read or change it.
+    Encrypted,
+    /// Nobody else can change it; anyone on the way can read it.
+    Signed,
+    /// Anyone on the way can read and change it.
+    Unprotected,
+}
+
+/// Why a connection has the [`ShareProtection`] it has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ShareProtectionCause {
+    /// Encrypted, because this share is set to require it.
+    RequiredHere,
+    /// Encrypted, because the server requires it.
+    RequiredByServer,
+    /// Encrypted, because the server signs too slowly.
+    FasterThanSigning,
+    /// Signed: the server offered encryption and then did not answer an
+    /// encrypted request.
+    EncryptionNotAnswered,
+    /// Signed, with nothing that asked for more.
+    NothingMoreAsked,
+    /// Unprotected: a session without an account has no key.
+    NoAccount,
+}
+
 /// Why a share cannot be used, as far as its operator can act on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum ShareProblem {
@@ -217,8 +255,14 @@ pub enum ShareProblem {
     SignInRefused,
     #[error("the server offered a guest session instead of the account")]
     GuestOnly,
+    /// The server refused the session, and not the account name or password.
+    #[error("the server refused the session")]
+    SessionRefused,
     #[error("the server cannot encrypt the connection")]
     EncryptionUnavailable,
+    /// The server encrypts, which a session without an account cannot do.
+    #[error("the server requires encryption, which needs an account")]
+    EncryptionRequired,
     #[error("the server has no share of that name")]
     ShareNotFound,
     #[error("the account may not open the share")]
@@ -389,10 +433,28 @@ impl Disk {
                 .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
     }
 
+    /// The outcome of a call on `path`, with "nothing is there" told as a
+    /// share that cannot be reached where the path is on one that is not
+    /// mounted: the file may well be there, so no reader may take it as gone.
+    /// Probes as [`Self::share_is_not_mounted`], only after a "not found".
+    pub(crate) fn unless_unmounted<T>(&self, path: &Path, outcome: io::Result<T>) -> io::Result<T> {
+        match outcome {
+            Err(error)
+                if error.kind() == io::ErrorKind::NotFound && self.share_is_not_mounted(path) =>
+            {
+                Err(io::Error::new(
+                    io::ErrorKind::HostUnreachable,
+                    PathFaultCause::ShareNotConnected,
+                ))
+            }
+            outcome => outcome,
+        }
+    }
+
     /// Connect to the share once, on a connection of its own, and read its
-    /// size. Blocking, and bounded by the share timings' connect and call
-    /// limits. Mounts nothing.
-    pub fn check_network_share(share: &NetworkShare) -> Result<FilesystemSpace, ShareProblem> {
+    /// size and how the connection is protected. Blocking, and bounded by the
+    /// share timings' connect and call limits. Mounts nothing.
+    pub fn check_network_share(share: &NetworkShare) -> Result<NetworkShareCheck, ShareProblem> {
         #[cfg(feature = "smb")]
         {
             super::share::check(share)

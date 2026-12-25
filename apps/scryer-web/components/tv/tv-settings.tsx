@@ -32,6 +32,7 @@ import {
 } from "@/lib/graphql/queries";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import { formatBytes } from "@/lib/utils/activity-utils";
+import { networkShareProtectionLabelKey } from "@/lib/utils/network-share-protection";
 import {
   APP_PERMISSIONS,
   hasAnyPrivilegedLibraryAccess,
@@ -78,7 +79,11 @@ type TvShare = {
   share: string;
   username: string;
 };
-type TvShareSpace = { totalBytes: number; availableBytes: number };
+type TvShareSpace = {
+  totalBytes: number;
+  availableBytes: number;
+  protection: string;
+};
 type TvSharesData = { networkShares?: TvShare[] | null };
 
 /** One block of the screen: its heading, then its rows or its state. */
@@ -252,12 +257,12 @@ function SettingsList({ user, onOpenFullApp }: TvSettingsProps) {
       return;
     }
     const space = data.checkStoredNetworkShare;
-    toast({
-      text: t("networkShares.space", {
-        available: formatBytes(space.availableBytes),
-        total: formatBytes(space.totalBytes),
-      }),
+    const found = t("networkShares.space", {
+      available: formatBytes(space.availableBytes),
+      total: formatBytes(space.totalBytes),
     });
+    const protection = networkShareProtectionLabelKey(space.protection);
+    toast({ text: protection ? `${found} · ${t(protection)}` : found });
   };
   const remove = async (share: TvShare) => {
     setWorking(share.id);

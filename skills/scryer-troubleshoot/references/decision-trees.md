@@ -119,7 +119,9 @@ not run them.
 5. Hardlinks: `same_filesystem_pairs` empty while operator expects hardlinks
    = download and library roots on different filesystems. For files already
    imported, `TitleHistory.graphql` with `eventTypes: ["IMPORTED"]` shows
-   `filePlacements` per file. `placement` `COPY` with `linkFallback.cause`
+   `filePlacements` per file. `placement` `SERVER_COPY` = the file server
+   that holds both paths copied the file itself; read its `linkFallback` as
+   for `COPY`. `placement` `COPY` with `linkFallback.cause`
    `FAILED` = the hard link call failed and the file was copied; `reason` and
    `osErrorCode` carry the error, and the log has a WARN
    `hard link failed; handing import to copy lane` for it. `NOT_POSSIBLE` =

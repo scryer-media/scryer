@@ -505,8 +505,10 @@ fn read_archive_marker<T: serde::de::DeserializeOwned>(path: &Path) -> MarkerRea
     let Ok(file) = disk.open_blocking(path, Open::read().without_following_links()) else {
         return MarkerRead::Unreadable;
     };
-    let mut bounded = std::io::Read::take(file, 4097);
-    match serde_json::from_reader(&mut bounded) {
+    // The decoder takes one byte at a time, and each read may be a call to a
+    // share.
+    let bounded = std::io::BufReader::new(std::io::Read::take(file, 4097));
+    match serde_json::from_reader(bounded) {
         Ok(marker) => MarkerRead::Found(marker, modified),
         Err(error) if error.is_io() => MarkerRead::Unreadable,
         Err(_) => MarkerRead::NoMarker,
@@ -2299,7 +2301,7 @@ fn read_replacement_manifest(path: &Path) -> AppResult<Vec<PathBuf>> {
     let file = Disk::process()
         .open_blocking(path, Open::read())
         .map_err(|e| AppError::Repository(e.to_string()))?;
-    let bounded = std::io::Read::take(file, 8 * 1024 * 1024);
+    let bounded = std::io::BufReader::new(std::io::Read::take(file, 8 * 1024 * 1024));
     serde_json::from_reader(bounded)
         .map_err(|e| AppError::Repository(format!("invalid repaired-source manifest: {e}")))
 }

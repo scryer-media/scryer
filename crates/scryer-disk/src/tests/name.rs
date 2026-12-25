@@ -152,6 +152,34 @@ mod on_a_share {
         assert!(!file.mark.names_volume());
     }
 
+    /// A numbered record holds for its own file untouched, and for nothing else:
+    /// neither a copy of one length and time nor the file once it was written.
+    #[test]
+    fn a_numbered_record_holds_one_file_untouched() {
+        let (disk, share) = mounted();
+        share.put_file("synthetic.mkv", b"synthetic");
+        share.put_file("copy.mkv", b"synthetic");
+        let record = |name: &str| {
+            let read = disk.read_name_blocking(&share.path(name)).expect("a file");
+            disk.numbered_record(&read.mark)
+        };
+        let first = record("synthetic.mkv").expect("numbers");
+        let copy = record("copy.mkv").expect("numbers");
+        assert!(disk.numbered_record_holds(&first, &first));
+        assert!(disk.records_number_one_file(&first, &first));
+        assert!(!disk.numbered_record_holds(&copy, &first));
+        assert!(!disk.records_number_one_file(&copy, &first));
+
+        share.append("synthetic.mkv", b" more");
+        let written = record("synthetic.mkv").expect("numbers");
+        assert!(disk.records_number_one_file(&written, &first));
+        assert!(!disk.numbered_record_holds(&written, &first));
+        assert!(!disk.numbered_record_holds("not a record", &first));
+
+        share.set_file_numbers(false);
+        assert_eq!(record("copy.mkv"), None);
+    }
+
     /// A read that follows the name keeps the same causes, in one call.
     #[test]
     fn a_followed_read_keeps_its_cause() {

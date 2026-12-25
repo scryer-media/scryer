@@ -15,6 +15,8 @@
 //!   own and takes its name when it is synced, or when its handle is
 //!   dropped. A name is therefore claimed when the file is complete, never
 //!   before; a name taken in between fails the write and keeps what took it.
+//! - **Copying** from one name on the share to another is made by the server
+//!   where it offers that, so the file's bytes never come here.
 //! - **Removal.** A file, an empty folder or a whole tree, as on a local
 //!   disk. A link is removed itself and never entered. The read-only
 //!   attribute refuses a removal unless the caller asked for it to be
@@ -22,6 +24,7 @@
 //! - **Listings** carry kind, size and time, so nothing is asked per entry.
 
 mod calls;
+mod copying;
 mod driver;
 mod failure;
 mod file;
@@ -48,7 +51,7 @@ pub(crate) use self::finding::find_servers;
 pub(crate) use self::mounting::{check, list_shares, problem_of};
 use super::backend::{
     ClaimedRenameFailed, DirEntries, DiskBackend, Extra, FolderHold, FolderOpen, HeldFolder,
-    Listing, RawEntry, RawStat, RawVisit, Refused, SyncOutcome, WriteFailure,
+    Listing, RawEntry, RawStat, RawVisit, Refused, ServerCopying, SyncOutcome, WriteFailure,
 };
 use super::{Access, DiskFile, EntryKind, FileIdentity, Open, OpenMode, OwnerOnly, Replace};
 
@@ -563,6 +566,14 @@ impl DiskBackend for ShareBackend {
             })
     }
 
+    fn start_server_copy(
+        &self,
+        source: &Path,
+        dest: &Path,
+    ) -> io::Result<Option<Box<dyn ServerCopying>>> {
+        copying::start(&self.link, self.share_path(source)?, self.share_path(dest)?)
+    }
+
     fn symlink(&self, _target: &Path, _at: &Path) -> io::Result<()> {
         Err(unsupported(ShareUnsupported::MakingLinks))
     }
@@ -602,8 +613,10 @@ impl DiskBackend for ShareBackend {
                     ShareError::AlreadyExists
                     | ShareError::NotFound
                     | ShareError::NotADirectory
+                    | ShareError::IsALink
                     | ShareError::AccessDenied
-                    | ShareError::NameInvalid(_),
+                    | ShareError::NameInvalid(_)
+                    | ShareError::FieldTooLong { .. },
                 )) => WriteFailure::not_created(error),
                 _ => WriteFailure::created(error),
             })

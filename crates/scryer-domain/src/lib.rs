@@ -4877,7 +4877,10 @@ impl ImportFileResult {
         }
         match self.strategy {
             ImportStrategy::HardLink => ImportPlacement::HardLink,
-            ImportStrategy::Copy => ImportPlacement::Copy,
+            ImportStrategy::Copy => match self.verification.as_ref().map(|proof| proof.copied_by) {
+                Some(CopiedBy::Server) => ImportPlacement::ServerCopy,
+                Some(CopiedBy::Scryer) | None => ImportPlacement::Copy,
+            },
             ImportStrategy::Symlink => ImportPlacement::Symlink,
             ImportStrategy::Move => ImportPlacement::Renamed,
         }
@@ -4889,7 +4892,8 @@ impl ImportFileResult {
         ImportFilePlacement {
             path,
             placement,
-            link_fallback: (placement == ImportPlacement::Copy)
+            link_fallback: placement
+                .is_copy()
                 .then(|| self.link_fallback.clone())
                 .flatten(),
         }
@@ -4904,6 +4908,9 @@ pub enum ImportPlacement {
     HardLink,
     /// A copy of the download's file, proven before the import went on.
     Copy,
+    /// A copy of the download's file that the file server made on its own
+    /// storage, proven before the import went on.
+    ServerCopy,
     /// A symbolic link, made because the download's file is itself one.
     Symlink,
     /// The download's file was renamed into place, so nothing is left at its
@@ -4911,6 +4918,16 @@ pub enum ImportPlacement {
     Renamed,
     /// The library already held the file; nothing was placed.
     AlreadyPresent,
+}
+
+impl ImportPlacement {
+    /// Whether the library holds a second file with the download's content.
+    pub fn is_copy(self) -> bool {
+        match self {
+            Self::Copy | Self::ServerCopy => true,
+            Self::HardLink | Self::Symlink | Self::Renamed | Self::AlreadyPresent => false,
+        }
+    }
 }
 
 /// Why a copy was made where a hard link was tried.
@@ -5132,8 +5149,15 @@ pub struct StreamedContentHashes {
 /// the import worker's process boundary, so everything in it serializes.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ImportVerification {
-    /// Hashes streamed while the bytes were copied.
-    pub hashes: StreamedContentHashes,
+    /// Hashes of the whole file, taken from the source's bytes. `None` when a
+    /// file server made the copy and the quick check proved it by both
+    /// files' sizes and samples: nothing read the file end to end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hashes: Option<StreamedContentHashes>,
+    /// Who carried the bytes. Absent on results stored before file servers
+    /// were asked to, which Scryer always copied itself.
+    #[serde(default)]
+    pub copied_by: CopiedBy,
     /// Requested vs applied depth, and whether the quick floor was a fallback.
     pub depth: AppliedVerificationDepth,
     pub outcome: FileVerificationOutcome,
@@ -5144,6 +5168,17 @@ pub struct ImportVerification {
     /// destination did not read as a regular file of the copied length.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub destination_mark: Option<String>,
+}
+
+/// Who carried a copy's bytes from one file to the other.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CopiedBy {
+    /// Scryer read the source and wrote the destination.
+    #[default]
+    Scryer,
+    /// The file server that holds both files copied one to the other.
+    Server,
 }
 
 impl ImportVerification {
@@ -10944,6 +10979,42 @@ mod tests {
         assert!(copied.link_fallback.is_some());
         let linked = result(ImportStrategy::HardLink, created, retained).file_placement("p".into());
         assert_eq!(linked.link_fallback, None);
+
+        // A copy the file server made says so, and keeps why it was no link.
+        let mut by_server = result(ImportStrategy::Copy, created, retained);
+        by_server.verification = Some(ImportVerification {
+            hashes: None,
+            copied_by: CopiedBy::Server,
+            depth: AppliedVerificationDepth::exact(VerificationDepth::Quick),
+            outcome: FileVerificationOutcome::Verified,
+            detail: None,
+            destination_mark: None,
+        });
+        let placed = by_server.file_placement("p".into());
+        assert_eq!(placed.placement, ImportPlacement::ServerCopy);
+        assert!(placed.link_fallback.is_some());
+        assert_eq!(
+            serde_json::to_value(placed.placement).expect("a code"),
+            serde_json::json!("server_copy")
+        );
+    }
+
+    #[test]
+    fn an_import_verification_stored_before_server_copies_still_reads() {
+        let stored = serde_json::json!({
+            "hashes": {
+                "size_bytes": 3,
+                "crc_algorithm": serde_json::to_value(MoveCrcAlgorithm::Crc64Nvme).expect("a code"),
+                "move_crc": 7,
+                "full_blake3": "ab"
+            },
+            "depth": AppliedVerificationDepth::exact(VerificationDepth::Quick),
+            "outcome": FileVerificationOutcome::Verified,
+            "detail": null
+        });
+        let read: ImportVerification = serde_json::from_value(stored).expect("it reads");
+        assert_eq!(read.copied_by, CopiedBy::Scryer);
+        assert_eq!(read.hashes.map(|hashes| hashes.size_bytes), Some(3));
     }
 
     fn synthetic_title_context() -> TitleContextSnapshot {

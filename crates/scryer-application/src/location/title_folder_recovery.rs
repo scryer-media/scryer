@@ -5,7 +5,7 @@ mod execute;
 mod tests;
 
 use super::model::*;
-use crate::disk::{Disk, EntryKind, Mark, NameRead, PathFaultCause, PathReading, Visited};
+use crate::disk::{Disk, EntryKind, NameRead, PathFaultCause, PathReading, Visited};
 use crate::fs_safety::{ShareUnread, settled_reading, share_failure, share_not_connected};
 use crate::stored_paths::{folder_paths_match, path_to_stored_string, stored_path_to_path_buf};
 use crate::title_folder_rules::{
@@ -514,18 +514,19 @@ fn share_file_version(read: &NameRead) -> AppResult<String> {
             "Recovery requires a regular file",
         ));
     }
-    if !read.mark.still_marks(&read.mark) {
-        return Err(fail(
+    let record = Disk::process().numbered_record(&read.mark).ok_or_else(|| {
+        fail(
             crate::error_reasons::location::RECOVERY_FILE_IDENTITY_UNAVAILABLE,
             "Filesystem identity is unavailable",
-        ));
-    }
-    Ok(format!("{SHARE_VERSION_PREFIX}{}", read.mark.to_stored()))
+        )
+    })?;
+    Ok(format!("{SHARE_VERSION_PREFIX}{record}"))
 }
 
-/// The mark in a share file's recovery version; `None` for a local file's.
-fn share_version_mark(version: &str) -> Option<Mark> {
-    Mark::from_stored(version.strip_prefix(SHARE_VERSION_PREFIX)?)
+/// The disk service's record in a share file's recovery version; `None` for
+/// a local file's.
+fn share_record(version: &str) -> Option<&str> {
+    version.strip_prefix(SHARE_VERSION_PREFIX)
 }
 
 /// Whether a source and a destination with these versions are one file. Two
@@ -533,9 +534,11 @@ fn share_version_mark(version: &str) -> Option<Mark> {
 /// numbers say it.
 fn versions_name_one_file(source: &str, destination: &str) -> bool {
     source == destination
-        || share_version_mark(source)
-            .zip(share_version_mark(destination))
-            .is_some_and(|(source, destination)| source.still_marks(&destination))
+        || share_record(source)
+            .zip(share_record(destination))
+            .is_some_and(|(source, destination)| {
+                Disk::process().records_number_one_file(source, destination)
+            })
 }
 
 /// A recovery receipt's version of the regular file at `path`: its file
@@ -607,15 +610,12 @@ async fn recovery_file_version(path: &Path) -> AppResult<String> {
 /// they do not. A file on a share has to be the same file by its numbers and
 /// read alike whole: there is no second evidence to fall back on. No probe.
 pub(super) fn recovery_version_holds(actual: &str, recorded: &str) -> bool {
-    if [actual, recorded]
-        .iter()
-        .any(|version| version.starts_with(SHARE_VERSION_PREFIX))
-    {
-        return share_version_mark(recorded)
-            .zip(share_version_mark(actual))
-            .is_some_and(|(then, now)| {
-                then.still_marks(&now) && then.compare(&now).is_untouched()
-            });
+    match (share_record(actual), share_record(recorded)) {
+        (Some(now), Some(then)) => {
+            return Disk::process().numbered_record_holds(now, then);
+        }
+        (Some(_), None) | (None, Some(_)) => return false,
+        (None, None) => {}
     }
     let own_version = |version: &'_ str| -> Option<String> {
         let mut fields = version.splitn(RECOVERY_IDENTITY_FIELDS + 1, ':');

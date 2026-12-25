@@ -95,10 +95,10 @@ pub use cache::DISK_STAT_REUSE;
 #[doc(hidden)]
 pub use copy::{CacheBypass, ReadBackHandle, ReadBackOpener, open_cache_bypassed};
 pub use copy::{
-    Cancel, Check, ContentHasher, ContentHashes, Copied, CopyAdmission, CopyPermit, CrcKind, Depth,
-    Evidence, FILE_NAME_MAX_BYTES, HashRefusal, HeldSample, Landing, Phase, Progress, Proof,
-    RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy, StagedCopyRefusal, StagedStep,
-    Verdict, Watch, resumable_staging_path,
+    Cancel, Check, ContentHasher, ContentHashes, Copied, CopiedContent, CopyAdmission, CopyCarrier,
+    CopyPermit, CrcKind, Depth, Evidence, FILE_NAME_MAX_BYTES, HashRefusal, HeldSample, Landing,
+    Phase, Progress, Proof, RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy,
+    StagedCopyRefusal, StagedStep, Verdict, Watch, resumable_staging_path,
 };
 pub use folder::{ApprovedFolder, FolderStanding};
 pub use handle::{DiskFile, DiskFileAsync};
@@ -113,7 +113,8 @@ pub use links::{
 pub use mark::{Drift, EntryAlias, Holding, Mark, Pair, Sameness, Witness};
 pub use name::{FreeNameRename, NameRead, PathFault, PathFaultCause};
 pub use network::{
-    DEFAULT_SHARE_PORT, FoundServer, NETWORK_ROOT, NetworkShare, ShareAddressRefused, ShareProblem,
+    DEFAULT_SHARE_PORT, FoundServer, NETWORK_ROOT, NetworkShare, NetworkShareCheck,
+    ShareAddressRefused, ShareProblem, ShareProtection, ShareProtectionCause,
 };
 pub use place::{
     CannotLink, Done, Doubt, Fallback, FreeNameMove, Leftover, LinkAfter, LinkProof, LinkProven,
@@ -1004,6 +1005,7 @@ impl Disk {
         #[cfg(any(test, feature = "test-support"))]
         test_support::count_followed(self, path);
         let result = self.call("stat", || self.backend(path).stat(path));
+        let result = self.unless_unmounted(path, result);
         PathReading::from_result(&result, self.inner.clock.now())
     }
 
@@ -1052,17 +1054,22 @@ impl Disk {
     /// mark: missing or unreachable, never the two confused.
     pub fn fingerprint_blocking(&self, path: &Path) -> Result<Mark, PathReading> {
         let result = self.call("lstat", || self.backend(path).lstat(path));
-        self.mark_of(result)
+        self.mark_of(path, result)
     }
 
     /// `Disk::fingerprint_blocking` of what `path` resolves to through any
     /// links: one probe.
     pub fn fingerprint_followed_blocking(&self, path: &Path) -> Result<Mark, PathReading> {
         let result = self.call("stat", || self.backend(path).stat(path));
-        self.mark_of(result)
+        self.mark_of(path, result)
     }
 
-    fn mark_of(&self, result: io::Result<backend::RawStat>) -> Result<Mark, PathReading> {
+    fn mark_of(
+        &self,
+        path: &Path,
+        result: io::Result<backend::RawStat>,
+    ) -> Result<Mark, PathReading> {
+        let result = self.unless_unmounted(path, result);
         match &result {
             Ok(stat) => Ok(Mark::of_stat(stat)),
             Err(_) => Err(PathReading::from_result(&result, self.inner.clock.now())),
@@ -1141,7 +1148,8 @@ impl Disk {
     /// Open `dir` for a listing, with the cache epoch from before the open.
     fn open_listing_blocking(&self, dir: &Path) -> Result<(u64, backend::Listing), DiskError> {
         let epoch = self.inner.cache.epoch();
-        self.call("list", || self.backend(dir).list(dir))
+        let listing = self.call("list", || self.backend(dir).list(dir));
+        self.unless_unmounted(dir, listing)
             .map(|raw| (epoch, raw))
             .map_err(|error| DiskError::new(DiskVerb::List, dir, error))
     }
@@ -1218,7 +1226,8 @@ impl Disk {
     /// Whether the directory `dir` holds any entry. Reads at most one entry,
     /// so a large directory costs no more than an empty one.
     pub fn has_entries_blocking(&self, dir: &Path) -> Result<bool, DiskError> {
-        self.call("has_entries", || self.backend(dir).has_entries(dir))
+        let entries = self.call("has_entries", || self.backend(dir).has_entries(dir));
+        self.unless_unmounted(dir, entries)
             .map_err(|error| DiskError::new(DiskVerb::List, dir, error))
     }
 
@@ -1263,7 +1272,7 @@ impl Disk {
         let opened = self.call("visit_unfollowed", || {
             self.backend(dir).open_dir_unfollowed(dir)
         });
-        match opened {
+        match self.unless_unmounted(dir, opened) {
             Ok(backend::FolderOpen::Opened(entries)) => {
                 walk(self, dir, entries, each);
                 FolderVisit::Listed
@@ -1301,7 +1310,7 @@ impl Disk {
         let held = self.call("hold_unfollowed", || {
             self.backend(dir).hold_dir_unfollowed(dir)
         });
-        let folder = match held {
+        let folder = match self.unless_unmounted(dir, held) {
             Ok(backend::FolderHold::Held(folder)) => folder,
             Ok(backend::FolderHold::Link) => return FolderFilesRemoval::Link,
             Ok(backend::FolderHold::NotAFolder) => return FolderFilesRemoval::NotAFolder,
@@ -1351,7 +1360,8 @@ impl Disk {
     }
 
     fn open_dir_blocking(&self, dir: &Path) -> Result<backend::DirEntries, DiskError> {
-        self.call("visit", || self.backend(dir).open_dir(dir))
+        let entries = self.call("visit", || self.backend(dir).open_dir(dir));
+        self.unless_unmounted(dir, entries)
             .map_err(|error| DiskError::new(DiskVerb::List, dir, error))
     }
 
@@ -1404,7 +1414,8 @@ impl Disk {
 
     /// The absolute path with every link resolved.
     pub fn canonicalize_blocking(&self, path: &Path) -> Result<PathBuf, DiskError> {
-        self.call("canonicalize", || self.backend(path).canonicalize(path))
+        let real = self.call("canonicalize", || self.backend(path).canonicalize(path));
+        self.unless_unmounted(path, real)
             .map_err(|error| DiskError::new(DiskVerb::Resolve, path, error))
     }
 
@@ -1533,7 +1544,8 @@ impl Disk {
 
     /// Where the link at `path` points.
     pub fn read_link_blocking(&self, path: &Path) -> Result<PathBuf, DiskError> {
-        self.call("read_link", || self.backend(path).read_link(path))
+        let target = self.call("read_link", || self.backend(path).read_link(path));
+        self.unless_unmounted(path, target)
             .map_err(|error| DiskError::new(DiskVerb::Resolve, path, error))
     }
 
@@ -1570,7 +1582,7 @@ impl Disk {
             Remove::File | Remove::FileEvenReadOnly => self.inner.cache.evict(&key_of(path)),
             _ => self.inner.cache.evict_subtree(&key_of(path)),
         }
-        match result {
+        match self.unless_unmounted(path, result) {
             Ok(()) => Ok(Removal::Removed),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Removal::AlreadyAbsent),
             Err(error) => Err(DiskError::new(DiskVerb::Remove, path, error)),
@@ -1966,7 +1978,8 @@ impl Disk {
 
     /// The whole contents of `path`, following links.
     pub fn read_blocking(&self, path: &Path) -> Result<Vec<u8>, DiskError> {
-        self.call("read", || self.backend(path).read(path))
+        let bytes = self.call("read", || self.backend(path).read(path));
+        self.unless_unmounted(path, bytes)
             .map_err(|error| DiskError::new(DiskVerb::Read, path, error))
     }
 
@@ -2032,7 +2045,39 @@ impl Disk {
         if open.writes() {
             self.inner.cache.evict(&key_of(path));
         }
-        result.map_err(|error| DiskError::new(open.verb(), path, error))
+        self.unless_unmounted(path, result)
+            .map_err(|error| DiskError::new(open.verb(), path, error))
+    }
+
+    /// Has the server of the one share both paths lie on start copying
+    /// `source` to the new name `target`. `None` where the paths are not on
+    /// one share, or its server copies no files; nothing is asked of any
+    /// disk for paths that are not.
+    pub(crate) fn start_server_copy_blocking(
+        &self,
+        source: &Path,
+        target: &Path,
+    ) -> Result<Option<Box<dyn backend::ServerCopying>>, DiskError> {
+        if !self.on_same_network_share(source, target) {
+            return Ok(None);
+        }
+        let started = self.call("start_server_copy", || {
+            self.backend_of_both(source, target)?
+                .start_server_copy(source, target)
+        });
+        self.inner.cache.evict(&key_of(target));
+        started.map_err(|error| DiskError::new(DiskVerb::Write, target, error))
+    }
+
+    /// The mark of `target`, a file the server has just finished copying,
+    /// read by its name, with what is held about it forgotten. `None` when
+    /// `wanted` is false, or when the name does not read.
+    pub(crate) fn mark_server_copy_blocking(&self, target: &Path, wanted: bool) -> Option<Mark> {
+        self.inner.cache.evict(&key_of(target));
+        if !wanted {
+            return None;
+        }
+        self.fingerprint_blocking(target).ok()
     }
 
     /// Reads the permission bits of an open handle without looking up its path.
@@ -2459,7 +2504,8 @@ impl Disk {
                 .own_kind_reads
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
-        self.call("lstat", || self.backend(path).lstat(path))
+        let stat = self.call("lstat", || self.backend(path).lstat(path));
+        self.unless_unmounted(path, stat)
             .map(|stat| stat.kind)
             .map_err(|error| DiskError::new(DiskVerb::Read, path, error))
     }
@@ -2488,6 +2534,7 @@ impl Disk {
 
     fn lstat(&self, path: &Path) -> PathReading {
         let result = self.call("lstat", || self.backend(path).lstat(path));
+        let result = self.unless_unmounted(path, result);
         PathReading::from_result(&result, self.inner.clock.now())
     }
 

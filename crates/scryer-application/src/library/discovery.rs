@@ -877,8 +877,6 @@ impl BoundaryListing {
         tokio::fs::read_dir(path).await.map(Self::Local)
     }
 
-    // disk-guard: the boundary walk reads each entry's type only when it reaches it.
-    #[allow(clippy::disallowed_methods)]
     async fn next_entry(&mut self) -> std::io::Result<Option<BoundaryListed>> {
         match self {
             Self::Local(entries) => Ok(entries.next_entry().await?.map(BoundaryListed::Local)),

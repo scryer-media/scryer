@@ -476,6 +476,32 @@ impl Disk {
         }
     }
 
+    /// The record of `read` for a caller that has only the file's numbers to
+    /// know it by later: `None` where they could not be told again, a zero or
+    /// missing number or a volume not named. No probe.
+    pub fn numbered_record(&self, read: &Mark) -> Option<String> {
+        read.still_marks(read).then(|| read.to_stored())
+    }
+
+    /// Whether two [`Self::numbered_record`]s name one file by its numbers,
+    /// whatever its length and time did between them. `false` says nothing,
+    /// not that they are two files. No probe.
+    pub fn records_number_one_file(&self, left: &str, right: &str) -> bool {
+        Mark::from_stored(left)
+            .zip(Mark::from_stored(right))
+            .is_some_and(|(left, right)| left.still_marks(&right))
+    }
+
+    /// Whether a [`Self::numbered_record`] read now, `now`, is the file
+    /// `recorded` names by its numbers and nothing read about it differs.
+    /// Stricter than [`Self::version_holds`]: numbers that moved are never
+    /// set aside for the length and time. No probe.
+    pub fn numbered_record_holds(&self, now: &str, recorded: &str) -> bool {
+        Mark::from_stored(recorded)
+            .zip(Mark::from_stored(now))
+            .is_some_and(|(then, now)| then.still_marks(&now) && then.compare(&now).is_untouched())
+    }
+
     /// [`Self::still_fits_record_blocking`] on a blocking thread.
     pub async fn still_fits_record(&self, path: impl Into<PathBuf>, record: &str) -> Fit {
         let (disk, path, record) = (self.clone(), path.into(), record.to_owned());

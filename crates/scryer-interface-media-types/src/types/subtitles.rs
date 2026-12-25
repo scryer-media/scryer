@@ -544,6 +544,9 @@ pub enum ImportPlacementValue {
     HardLink,
     /// A copy of the download's file, proven before the import went on.
     Copy,
+    /// A copy of the download's file that the file server made on its own
+    /// storage, proven before the import went on.
+    ServerCopy,
     /// A symbolic link, made because the download's file is itself one.
     Symlink,
     /// The download's file was renamed into place.
@@ -596,6 +599,7 @@ impl ImportFilePlacementPayload {
             placement: match placement.placement {
                 ImportPlacement::HardLink => ImportPlacementValue::HardLink,
                 ImportPlacement::Copy => ImportPlacementValue::Copy,
+                ImportPlacement::ServerCopy => ImportPlacementValue::ServerCopy,
                 ImportPlacement::Symlink => ImportPlacementValue::Symlink,
                 ImportPlacement::Renamed => ImportPlacementValue::Renamed,
                 ImportPlacement::AlreadyPresent => ImportPlacementValue::AlreadyPresent,

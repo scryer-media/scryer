@@ -869,8 +869,10 @@ impl CoordinatedImportFileResult {
     /// bytes. The claim writes the size, the signature and the hashes
     /// together, so a row never pairs a hash with another file's signature.
     ///
-    /// Only a proven copy has hashes: a hardlink or same-filesystem rename
-    /// moved no bytes and leaves the columns for the backfill job to fill.
+    /// Only a proven copy that read the whole file has hashes: a hardlink, a
+    /// same-filesystem rename and a copy the file server made at quick depth
+    /// read no bytes to hash, and leave the columns for the backfill job to
+    /// fill.
     /// A destination with no mark keeps no signature, so its hash is read
     /// again before the disk owner answers with it.
     fn with_landed_facts(
@@ -898,14 +900,18 @@ impl CoordinatedImportFileResult {
             .and_then(crate::file_source_signature::file_source_signature_from_modified);
         input.source_signature_scheme = signature.as_ref().map(|s| s.scheme.clone());
         input.source_signature_value = signature.map(|s| s.value);
-        let hashes = verification.permits_source_removal().then(|| {
-            crate::location::model::PersistedContentHashes::from_verified(
-                &verification.hashes,
-                &verification.depth,
-                mark.as_ref(),
-                Utc::now(),
-            )
-        });
+        let hashes = verification
+            .hashes
+            .as_ref()
+            .filter(|_| verification.permits_source_removal())
+            .map(|hashes| {
+                crate::location::model::PersistedContentHashes::from_verified(
+                    hashes,
+                    &verification.depth,
+                    mark.as_ref(),
+                    Utc::now(),
+                )
+            });
         (input, hashes)
     }
 

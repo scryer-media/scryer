@@ -10204,6 +10204,11 @@ enum ImportPlacementValue {
 	"""
 	COPY
 	"""
+	A copy of the download's file that the file server made on its own
+	storage, proven before the import went on.
+	"""
+	SERVER_COPY
+	"""
 	A symbolic link, made because the download's file is itself one.
 	"""
 	SYMLINK
@@ -27555,6 +27560,14 @@ type NetworkShareCheck {
 	The space left on the share in bytes.
 	"""
 	availableBytes: Long!
+	"""
+	What kept others on the network from this connection.
+	"""
+	protection: NetworkShareProtectionValue!
+	"""
+	Why the connection had that protection.
+	"""
+	protectionCause: NetworkShareProtectionCauseValue!
 }
 
 """
@@ -27589,6 +27602,55 @@ input NetworkShareInput {
 	Refuse a server that cannot encrypt the connection.
 	"""
 	requireEncryption: Boolean! = false
+}
+
+"""
+Why a connection to a share has the protection it has.
+"""
+enum NetworkShareProtectionCauseValue {
+	"""
+	Encrypted, because the share is set to require it.
+	"""
+	REQUIRED_HERE
+	"""
+	Encrypted, because the server requires it.
+	"""
+	REQUIRED_BY_SERVER
+	"""
+	Encrypted, because the server signs too slowly.
+	"""
+	FASTER_THAN_SIGNING
+	"""
+	Signed: the server offered encryption and then did not answer an
+	encrypted request.
+	"""
+	ENCRYPTION_NOT_ANSWERED
+	"""
+	Signed, with nothing that asked for more.
+	"""
+	NOTHING_MORE_ASKED
+	"""
+	Unprotected, because a session without an account has no key.
+	"""
+	NO_ACCOUNT
+}
+
+"""
+What keeps others on the network from a share's traffic.
+"""
+enum NetworkShareProtectionValue {
+	"""
+	Nobody else can read or change it.
+	"""
+	ENCRYPTED
+	"""
+	Nobody else can change it; anyone on the way can read it.
+	"""
+	SIGNED
+	"""
+	Anyone on the way can read and change it.
+	"""
+	UNPROTECTED
 }
 
 """

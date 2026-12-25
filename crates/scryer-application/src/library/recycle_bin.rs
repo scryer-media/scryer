@@ -4064,13 +4064,8 @@ fn relocation_collision(dest: &Path) -> NotRelocated {
 
 /// Claims the new entry's folder by making it. On a share a lost answer is a
 /// failure: the folder may be there, and it is not this call's to remove.
-// disk-guard: a local claim keeps its one plain call.
-#[allow(clippy::disallowed_methods)]
 async fn claim_entry_copy(dest: &Path) -> std::io::Result<()> {
-    if Disk::process().is_on_network_share(dest) {
-        return Ok(Disk::process().create_dir(dest, Parents::MustExist).await?);
-    }
-    tokio::fs::create_dir(dest).await
+    Ok(Disk::process().create_dir(dest, Parents::MustExist).await?)
 }
 
 /// Removes the partial copy at `dest`, a folder this relocation claimed.

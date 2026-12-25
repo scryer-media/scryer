@@ -533,6 +533,8 @@ mod mounts;
 mod name;
 mod place;
 #[cfg(feature = "smb")]
+mod server_copy;
+#[cfg(feature = "smb")]
 mod share;
 mod stored_version;
 

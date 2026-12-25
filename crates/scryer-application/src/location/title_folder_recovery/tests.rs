@@ -544,7 +544,7 @@ async fn recovery_journaled_copy_preserves_staging_collisions_and_sources() {
         .await
         .unwrap();
     assert_eq!(
-        hash.full_blake3,
+        hash.expect("an unproven copy has its hashes").full_blake3,
         blake3::hash(b"original").to_hex().to_string()
     );
     tokio::fs::write(&fresh, b"changed copy").await.unwrap();

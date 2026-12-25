@@ -37,7 +37,8 @@ pub enum PathFaultCause {
     TimedOut,
     #[error("the connection was lost")]
     ConnectionLost,
-    /// The server refused the account, or offered a guest session instead.
+    /// The server refused the account or its session, or offered a guest
+    /// session instead.
     #[error("the server refused the sign-in")]
     SignInRefused,
     #[error("the server has no share of that name")]
@@ -55,13 +56,16 @@ impl PathFaultCause {
             ShareProblem::ConnectionRefused => Self::ConnectionRefused,
             ShareProblem::TimedOut => Self::TimedOut,
             ShareProblem::ConnectionLost => Self::ConnectionLost,
-            ShareProblem::SignInRefused | ShareProblem::GuestOnly => Self::SignInRefused,
+            ShareProblem::SignInRefused
+            | ShareProblem::GuestOnly
+            | ShareProblem::SessionRefused => Self::SignInRefused,
             ShareProblem::ShareNotFound => Self::ShareNotFound,
             ShareProblem::AccessDenied => Self::AccessDenied,
             ShareProblem::NotBuiltIn => Self::ShareNotConnected,
-            ShareProblem::EncryptionUnavailable | ShareProblem::BadAnswer | ShareProblem::Other => {
-                Self::Other
-            }
+            ShareProblem::EncryptionUnavailable
+            | ShareProblem::EncryptionRequired
+            | ShareProblem::BadAnswer
+            | ShareProblem::Other => Self::Other,
         }
     }
 

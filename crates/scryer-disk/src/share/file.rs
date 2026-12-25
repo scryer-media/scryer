@@ -13,9 +13,10 @@ use crate::backend::{Extra, RawStat, SyncOutcome};
 use crate::handle::BackendFile;
 use crate::{DiskFile, EntryKind, FileIdentity, OwnerOnly, Replace};
 
-/// The most one request to a share carries here. A reader that asks for
-/// less is read ahead of by this much, since each request is a round trip;
-/// a writer's small writes are gathered to it.
+/// The most one call to an open file on a share carries. A writer's small
+/// writes are gathered to it, since each call is a round trip. A reader's
+/// are not: the share client reads ahead of calls that follow one another
+/// through the file, and asks for no more than the bytes of one that jumps.
 const CHUNK_BYTES: usize = 1024 * 1024;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -36,7 +37,7 @@ pub(super) fn reading(link: &Arc<Link>, at: SharePath, stat: RawStat) -> io::Res
         link: Arc::clone(link),
         handle: Arc::new(handle),
         stat,
-        cursor: Mutex::default(),
+        at: Mutex::default(),
     })))
 }
 
@@ -45,16 +46,8 @@ struct Reading {
     handle: Arc<ReadHandle>,
     /// What the file read as when it was opened.
     stat: RawStat,
-    cursor: Mutex<Cursor>,
-}
-
-#[derive(Default)]
-struct Cursor {
-    at: u64,
-    /// Bytes read ahead of the caller, starting at `ahead_from`. Empty until
-    /// the first read, and never more than one chunk.
-    ahead: Vec<u8>,
-    ahead_from: u64,
+    /// Where the next read starts.
+    at: Mutex<u64>,
 }
 
 impl Reading {
@@ -73,23 +66,11 @@ impl BackendFile for Reading {
         if buf.is_empty() {
             return Ok(0);
         }
-        let mut cursor = lock(&self.cursor);
-        let held = cursor
-            .at
-            .checked_sub(cursor.ahead_from)
-            .and_then(|skip| usize::try_from(skip).ok())
-            .filter(|skip| *skip < cursor.ahead.len());
-        let skip = match held {
-            Some(skip) => skip,
-            None => {
-                cursor.ahead = self.fetch(cursor.at, buf.len().max(CHUNK_BYTES))?;
-                cursor.ahead_from = cursor.at;
-                0
-            }
-        };
-        let taken = (cursor.ahead.len() - skip).min(buf.len());
-        buf[..taken].copy_from_slice(&cursor.ahead[skip..skip + taken]);
-        cursor.at = cursor.at.saturating_add(taken as u64);
+        let mut at = lock(&self.at);
+        let bytes = self.fetch(*at, buf.len())?;
+        let taken = bytes.len().min(buf.len());
+        buf[..taken].copy_from_slice(&bytes[..taken]);
+        *at = at.saturating_add(taken as u64);
         Ok(taken)
     }
 
@@ -102,14 +83,14 @@ impl BackendFile for Reading {
     }
 
     fn seek(&self, to: SeekFrom) -> io::Result<u64> {
-        let mut cursor = lock(&self.cursor);
+        let mut at = lock(&self.at);
         let to = match to {
             SeekFrom::Start(to) => Some(to),
-            SeekFrom::Current(by) => cursor.at.checked_add_signed(by),
+            SeekFrom::Current(by) => at.checked_add_signed(by),
             SeekFrom::End(by) => self.stat.len.checked_add_signed(by),
         };
-        cursor.at = to.ok_or(io::ErrorKind::InvalidInput)?;
-        Ok(cursor.at)
+        *at = to.ok_or(io::ErrorKind::InvalidInput)?;
+        Ok(*at)
     }
 
     fn read_exact_at(&self, mut buf: &mut [u8], mut offset: u64) -> io::Result<()> {
@@ -209,7 +190,7 @@ impl Pen {
                 Ok(()) => Ok(upload),
                 Err(error) => {
                     // The write's own failure is the answer.
-                    let _ = upload.finish().await;
+                    upload.abort().await;
                     Err(error)
                 }
             }

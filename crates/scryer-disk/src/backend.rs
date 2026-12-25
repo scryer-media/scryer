@@ -401,6 +401,44 @@ impl From<io::Error> for ClaimedRenameFailed {
     }
 }
 
+/// Why a copy the server was making stopped.
+#[derive(Debug)]
+pub(crate) enum ServerCopyFailed {
+    /// The server turned out not to copy files, before it copied any part.
+    NotOffered(io::Error),
+    /// The source is not the length it was when the copy started.
+    SourceChanged(io::Error),
+    Other(io::Error),
+}
+
+/// What became of the new file of a copy that was given up.
+#[derive(Debug)]
+pub(crate) enum ServerCopyAborted {
+    /// The server removed it.
+    Removed,
+    /// The server refused to remove it, for this reason: it is still there.
+    Kept(io::Error),
+    /// The server did not say, for this reason: it may still be there.
+    Unconfirmed(io::Error),
+}
+
+/// A copy from one name to a new one on the same server, made by the server
+/// a bounded part at a time, so none of the file's bytes come here. The new
+/// file has its name from the start and is partial until [`Self::finish`].
+/// Each call is bounded in time.
+pub(crate) trait ServerCopying: Send {
+    /// The source's length when the copy started, which is what is copied.
+    fn len(&self) -> u64;
+    /// Copies the next part, and says how many bytes are copied so far.
+    fn step(&mut self) -> Result<u64, ServerCopyFailed>;
+    /// Checks both lengths and has the server put the new file on its disk.
+    /// After a failure the new file may be there or not: nothing says which.
+    fn finish(self: Box<Self>) -> Result<(), ServerCopyFailed>;
+    /// Gives the copy up and removes the new file, by the handle that made
+    /// it and never by its name.
+    fn abort(self: Box<Self>) -> ServerCopyAborted;
+}
+
 /// The disk seam. One method per platform operation.
 pub(crate) trait DiskBackend: Send + Sync + 'static {
     /// Total and free bytes of the disk `path` lies on: one call.
@@ -468,6 +506,18 @@ pub(crate) trait DiskBackend: Send + Sync + 'static {
     /// refuses it, and the reservation released.
     fn rename_claimed(&self, source: &Path, dest: &Path) -> Result<(), ClaimedRenameFailed>;
     fn hard_link(&self, source: &Path, dest: &Path) -> io::Result<()>;
+    /// Starts a copy of `source` to the new name `dest` that the server
+    /// makes itself. `Ok(None)` where nothing but this process can copy the
+    /// bytes. Fails with `AlreadyExists` when `dest` exists; a failure whose
+    /// answer was lost may have created it.
+    fn start_server_copy(
+        &self,
+        source: &Path,
+        dest: &Path,
+    ) -> io::Result<Option<Box<dyn ServerCopying>>> {
+        let _ = (source, dest);
+        Ok(None)
+    }
     fn symlink(&self, target: &Path, at: &Path) -> io::Result<()>;
     /// Creates `path` and its missing parents, each with `access`.
     fn create_dir_all(&self, path: &Path, access: Access) -> io::Result<()>;

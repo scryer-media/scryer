@@ -34,10 +34,10 @@ pub use scryer_disk::{
 #[doc(hidden)]
 pub use scryer_disk::{CacheBypass, ReadBackHandle, ReadBackOpener};
 pub use scryer_disk::{
-    Cancel, Check, ContentHasher, ContentHashes, ContentSample, Copied, CopyAdmission, CrcKind,
-    Depth, Evidence, FILE_NAME_MAX_BYTES, HeldSample, Landing, Phase, Progress, Proof,
-    RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy, StagedCopyRefusal, StagedStep,
-    Verdict, Watch, resumable_staging_path,
+    Cancel, Check, ContentHasher, ContentHashes, ContentSample, Copied, CopiedContent,
+    CopyAdmission, CopyCarrier, CrcKind, Depth, Evidence, FILE_NAME_MAX_BYTES, HeldSample, Landing,
+    Phase, Progress, Proof, RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy,
+    StagedCopyRefusal, StagedStep, Verdict, Watch, resumable_staging_path,
 };
 pub use scryer_disk::{
     CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, LEGACY_PAYLOAD_SAMPLE_BYTES,

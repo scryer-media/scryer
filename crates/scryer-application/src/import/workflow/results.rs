@@ -1965,11 +1965,16 @@ fn share_failure_cause(error: &std::io::Error) -> Option<crate::disk::PathFaultC
         Problem::ConnectionRefused => Cause::ConnectionRefused,
         Problem::TimedOut => Cause::TimedOut,
         Problem::ConnectionLost => Cause::ConnectionLost,
-        Problem::SignInRefused | Problem::GuestOnly => Cause::SignInRefused,
+        Problem::SignInRefused | Problem::GuestOnly | Problem::SessionRefused => {
+            Cause::SignInRefused
+        }
         Problem::ShareNotFound => Cause::ShareNotFound,
         Problem::AccessDenied => Cause::AccessDenied,
         Problem::NotBuiltIn => Cause::ShareNotConnected,
-        Problem::EncryptionUnavailable | Problem::BadAnswer | Problem::Other => Cause::Other,
+        Problem::EncryptionUnavailable
+        | Problem::EncryptionRequired
+        | Problem::BadAnswer
+        | Problem::Other => Cause::Other,
     })
 }
 
@@ -3905,7 +3910,7 @@ async fn finalize_import_source_cleanup(
         tracing::info!(
             dest_path = %file_result.dest_path.display(),
             verification = %verification.stamp(),
-            bytes = verification.hashes.size_bytes,
+            bytes = file_result.size_bytes,
             "verified import copy before removing the source"
         );
     }

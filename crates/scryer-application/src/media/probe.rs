@@ -38,7 +38,8 @@ pub(crate) fn require_local_file(path: &Path) -> AppResult<()> {
 /// for a disc image on a network share; the inner one is the probe's own.
 ///
 /// Blocking. `options` bounds what is read, and the open file on a share
-/// holds one read-ahead chunk, so no part of this grows with the file.
+/// holds a bounded read-ahead, so no part of this grows with the file. A probe
+/// jumps about, and a read that jumps asks the server for its own bytes only.
 pub(crate) fn probe_blocking(
     path: &Path,
     disc: Option<DiscSelection>,

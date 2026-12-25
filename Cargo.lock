@@ -7033,10 +7033,12 @@ dependencies = [
 
 [[package]]
 name = "smb-share"
-version = "0.1.0"
+version = "0.2.0"
+source = "git+https://github.com/scryer-media/smb-share.git?rev=967aaeb5856ec81b83d186b31de795110df0ede4#967aaeb5856ec81b83d186b31de795110df0ede4"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
+ "crc-turbo",
  "smb2",
  "thiserror 2.0.21",
  "tokio",
@@ -7044,11 +7046,13 @@ dependencies = [
 
 [[package]]
 name = "smb2"
-version = "0.44.0"
+version = "0.45.2"
+source = "git+https://github.com/scryer-media/smb2.git?rev=318674631783ddab05e72dc6de5afa534e9fe1ec#318674631783ddab05e72dc6de5afa534e9fe1ec"
 dependencies = [
  "aes",
  "async-trait",
  "aws-lc-rs",
+ "bytes",
  "ccm",
  "digest 0.11.3",
  "futures-util",

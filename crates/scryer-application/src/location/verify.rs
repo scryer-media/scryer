@@ -18,8 +18,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use chrono::{DateTime, Utc};
 
 use crate::disk::{
-    ContentHasher, ContentHashes, CrcKind, Depth, Disk, Phase, Placement, Progress, Proof, Refused,
-    Verdict, Watch,
+    ContentHasher, ContentHashes, CopiedContent, CrcKind, Depth, Disk, Phase, Placement, Progress,
+    Proof, Refused, Verdict, Watch,
 };
 use crate::location::model::{
     AppliedVerificationDepth, FileVerificationOutcome, FileVerificationRecord, MoveCrcAlgorithm,
@@ -365,7 +365,9 @@ pub(super) fn copy_refusal(refused: Refused, sentence: String) -> AppError {
 }
 
 /// Copy `source` onto `destination` as `policy`, a recorded-copy policy from
-/// [`crate::disk::placement`], says, and report what the copy streamed.
+/// [`crate::disk::placement`], says, and report the copy's hashes. `None`
+/// where a policy that proves the copy at quick depth had a share's server
+/// make it: then only the ends of the source were read.
 ///
 /// A copy failure is an error. What the destination proved to be is in the
 /// answer, not an error: a mismatched destination is a fact to record and
@@ -376,7 +378,10 @@ pub async fn recorded_copy(
     destination: &Path,
     policy: Placement,
     progress: &CopyProgress,
-) -> AppResult<(StreamedContentHashes, Option<VerificationAssessment>)> {
+) -> AppResult<(
+    Option<StreamedContentHashes>,
+    Option<VerificationAssessment>,
+)> {
     recorded_copy_reporting(disk, source, destination, policy, progress)
         .await
         .map(|copied| (copied.hashes, copied.proof))
@@ -414,16 +419,16 @@ async fn recorded_copy_reporting(
         destination_written: true,
     })?;
     Ok(RecordedCopy {
-        hashes: persisted_hashes(copied.hashes),
+        hashes: copied.content.hashes().cloned().map(persisted_hashes),
         proof: copied.proof.map(assessment),
         mark: copied.mark.map(|mark| mark.to_stored()),
     })
 }
 
-/// What a recorded copy streamed, what its destination proved to be, and the
+/// The hashes of what was copied, where every byte of it was read, what its destination proved to be, and the
 /// stored mark of the file it wrote.
 struct RecordedCopy {
-    hashes: StreamedContentHashes,
+    hashes: Option<StreamedContentHashes>,
     proof: Option<VerificationAssessment>,
     mark: Option<String>,
 }
@@ -463,12 +468,12 @@ pub async fn copy_and_verify_reporting(
     Ok(VerifiedFile {
         source_path: source.to_path_buf(),
         destination_path: destination.to_path_buf(),
-        hashes: Some(hashes),
+        content_matched: hashes.is_none(),
+        hashes,
         depth: proof.depth,
         outcome: proof.outcome,
         detail: proof.detail,
         destination_mark: mark,
-        content_matched: false,
     })
 }
 
@@ -492,20 +497,20 @@ pub async fn verify(
     .map_err(join_failure)
 }
 
-/// Blocking twin of [`verify`], for callers already on a blocking thread (the
-/// download-client copy path).
+/// Prove `destination` against what its copy kept of the content, for a caller
+/// already on a blocking thread (the download-client copy path).
 pub fn verify_blocking(
     disk: &Disk,
     source: &Path,
     destination: &Path,
-    hashes: &StreamedContentHashes,
+    content: &CopiedContent,
     requested: VerificationDepth,
     progress: &CopyProgress,
 ) -> VerificationAssessment {
-    assessment(disk.prove_copy_blocking(
+    assessment(disk.prove_content_blocking(
         source,
         destination,
-        &disk_hashes(hashes),
+        content,
         disk_depth(requested),
         &progress.disk_progress(),
     ))
@@ -617,7 +622,7 @@ impl VerifiedCopier {
         let policy = crate::disk::placement::unproven_copy(claim);
         recorded_copy(&self.0, source, destination, policy, progress)
             .await
-            .map(|(hashes, _)| hashes)
+            .map(|(hashes, _)| hashes.expect("an unproven copy has its hashes"))
     }
 
     pub(crate) async fn copy_and_verify(

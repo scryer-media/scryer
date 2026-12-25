@@ -22,6 +22,10 @@ test("an unknown code has no label key, so the caller shows the code", () => {
   assert.equal(importPlacementLabelKey("REFLINK"), null);
   assert.equal(importLinkFallbackLabelKey("SOMETHING_NEW"), null);
   assert.equal(importPlacementLabelKey("COPY"), "history.placementCopy");
+  assert.equal(
+    importPlacementLabelKey("SERVER_COPY"),
+    "history.placementServerCopy",
+  );
 });
 
 test("only copies after a failed hard link are singled out", () => {

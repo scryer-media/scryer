@@ -12,7 +12,7 @@ use std::pin::Pin;
 use std::sync::{Arc, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
-use smb_share::{Share, ShareError};
+use smb_share::{ServerCopy, Share, ShareError, SharePath};
 
 use super::ShareTimings;
 use super::calls::ShareCall;
@@ -83,6 +83,9 @@ struct State {
     not_before: Option<Instant>,
     /// Why the last connection failed.
     last: Option<ShareFailure>,
+    /// The connection on which the server said it copies no files itself.
+    /// Asked again on the next one.
+    copies_refused_on: Option<u64>,
 }
 
 impl Link {
@@ -193,16 +196,71 @@ impl Link {
         F: Future<Output = Result<T, ShareError>>,
     {
         let (which, share) = self.share().await?;
-        let failure =
-            match tokio::time::timeout(self.timings.call, self.answered(what, call(share))).await {
-                Ok(Ok(answer)) => return Ok(answer),
-                Ok(Err(error)) => ShareFailure::Share(error),
-                Err(_) => ShareFailure::TimedOut,
-            };
+        self.on(which, what, call(share)).await
+    }
+
+    /// `call`, made on connection `which`: given the time one call is given,
+    /// and its failure taken as news of that connection.
+    async fn on<T>(
+        &self,
+        which: u64,
+        what: ShareCall,
+        call: impl Future<Output = Result<T, ShareError>>,
+    ) -> Result<T, ShareFailure> {
+        let failure = match tokio::time::timeout(self.timings.call, self.answered(what, call)).await
+        {
+            Ok(Ok(answer)) => return Ok(answer),
+            Ok(Err(error)) => ShareFailure::Share(error),
+            Err(_) => ShareFailure::TimedOut,
+        };
         if failure.lost_connection() {
             self.lost(which).await;
         }
+        if failure == ShareFailure::Share(ShareError::CopyUnsupported) {
+            self.state.lock().await.copies_refused_on = Some(which);
+        }
         Err(failure)
+    }
+
+    /// Has the server start copying `from` to the new file `to`, and says
+    /// which connection the copy lives on. `None` when the server does not
+    /// copy files, which it is asked once a connection.
+    pub(super) fn start_copy(
+        self: &Arc<Self>,
+        from: SharePath,
+        to: SharePath,
+    ) -> io::Result<Option<(u64, ServerCopy)>> {
+        let link = Arc::clone(self);
+        let answer = run(self.patience(), async move {
+            let (which, share) = link.share().await?;
+            if link.state.lock().await.copies_refused_on == Some(which) {
+                return Ok(None);
+            }
+            let started = link.on(which, ShareCall::StartCopy, async move {
+                share.start_server_copy(&from, &to).await
+            });
+            match started.await {
+                Ok(copy) => Ok(Some((which, copy))),
+                Err(ShareFailure::Share(ShareError::CopyUnsupported)) => Ok(None),
+                Err(failure) => Err(failure),
+            }
+        });
+        Ok(answer??)
+    }
+
+    /// A call on something open on connection `which`, whose failure is
+    /// taken as news of that connection.
+    pub(super) fn hold_on<T: Send + 'static>(
+        self: &Arc<Self>,
+        which: u64,
+        what: ShareCall,
+        call: impl Future<Output = Result<T, ShareError>> + Send + 'static,
+    ) -> Result<T, ShareFailure> {
+        let link = Arc::clone(self);
+        run(
+            self.patience(),
+            async move { link.on(which, what, call).await },
+        )?
     }
 
     /// The longest a call that may connect, and may be asked twice, can take.

@@ -14,8 +14,8 @@ use scryer_application::{
     location::verify::persisted_hashes,
 };
 use scryer_domain::{
-    ImportContentProof, ImportDestinationDisposition, ImportFileIdentity, ImportFileResult,
-    ImportLinkFallback, ImportLinkFallbackCause, ImportMode, ImportPlacement,
+    CopiedBy, ImportContentProof, ImportDestinationDisposition, ImportFileIdentity,
+    ImportFileResult, ImportLinkFallback, ImportLinkFallbackCause, ImportMode,
     ImportSourceCleanupGuard, ImportSourceDisposition, ImportSourceFault, ImportSourceIdentity,
     ImportSourceIdentityKind, ImportSourceSnapshot, ImportStrategy, ImportTransferPhase,
     ImportVerification, VerificationDepth,
@@ -889,16 +889,9 @@ fn source_holds_what_landed(
     let (held, witness) = match landed {
         Landed::Copy {
             source: held,
-            copied,
-            streamed,
+            content,
             ..
-        } => (
-            held,
-            Witness::Streamed {
-                hashes: copied.clone(),
-                sample: streamed.clone(),
-            },
-        ),
+        } => (held, content.witness()),
         Landed::HardLink(held, _) => (held, Witness::File(dest.to_path_buf())),
         Landed::Link(_) => {
             return if actual.kind == expected.kind {
@@ -1050,7 +1043,7 @@ fn with_link_fallback(
     report: Option<&LinkFallbackReport>,
 ) -> ImportFileResult {
     if let Some(report) = report
-        && result.placement() == ImportPlacement::Copy
+        && result.placement().is_copy()
     {
         result.link_fallback = Some(report.fallback.clone());
     }
@@ -2542,7 +2535,9 @@ fn import_copy_refusal(
 /// Copies one regular file through the disk service and proves the
 /// destination at `depth`.
 ///
-/// Returns the streamed hashes and what verification concluded. A destination
+/// Returns what verification concluded and what the copy keeps of the
+/// content: every byte's hashes, or, where a share's server made the copy and
+/// `depth` is quick, the sample of its ends. A destination
 /// that cannot be proven is removed and the import fails. An import that
 /// errors here never reaches source cleanup, so a corrupt copy can never cost
 /// the user the original.
@@ -2557,7 +2552,7 @@ fn copy_regular_source_to_destination(
     depth: VerificationDepth,
     progress: Option<&ImportFileTransferProgressSender>,
     cancellation: Option<&scryer_application::ImportCancellation>,
-) -> AppResult<(ImportVerification, Option<Mark>, disk::ContentSample)> {
+) -> AppResult<(ImportVerification, Option<Mark>, disk::CopiedContent)> {
     let temp_dest = scryer_application::import_staging_path(dest);
     let sender = progress.cloned();
     let watch = Watch {
@@ -2603,9 +2598,11 @@ fn copy_regular_source_to_destination(
             "import destination filesystem does not support fsync; relying on copy verification"
         );
     }
-    let copied_hashes = copied.hashes.clone();
-    let streamed = copied.streamed;
-    let hashes = persisted_hashes(copied.hashes);
+    let content = copied.content;
+    let copied_by = match copied.by {
+        disk::CopyCarrier::Stream => CopiedBy::Scryer,
+        disk::CopyCarrier::Server => CopiedBy::Server,
+    };
 
     if force_copy_verification_failure(&options) {
         let _ = Disk::process().remove_blocking(dest, Remove::File);
@@ -2679,8 +2676,7 @@ fn copy_regular_source_to_destination(
                     placed: promoted.as_ref(),
                     source: source_mark,
                     depth,
-                    copied: &copied_hashes,
-                    streamed: &streamed,
+                    content: &content,
                 },
             ));
         }
@@ -2696,8 +2692,7 @@ fn copy_regular_source_to_destination(
             placed: landed.as_ref(),
             source: source_mark,
             depth,
-            copied: &copied_hashes,
-            streamed: &streamed,
+            content: &content,
         },
     )?;
 
@@ -2713,8 +2708,7 @@ fn copy_regular_source_to_destination(
                 placed: landed.as_ref(),
                 source: source_mark,
                 depth,
-                copied: &copied_hashes,
-                streamed: &streamed,
+                content: &content,
             },
         ));
     }
@@ -2744,7 +2738,7 @@ fn copy_regular_source_to_destination(
         &verified_copier_for(&options),
         source,
         dest,
-        &hashes,
+        &content,
         depth,
         &verification_progress,
     );
@@ -2754,7 +2748,8 @@ fn copy_regular_source_to_destination(
         after_assessed(source, dest);
     }
     let verification = ImportVerification {
-        hashes,
+        hashes: content.hashes().cloned().map(persisted_hashes),
+        copied_by,
         depth: assessment.depth,
         outcome: assessment.outcome,
         detail: assessment.detail,
@@ -2779,8 +2774,7 @@ fn copy_regular_source_to_destination(
                 placed: landed.as_ref(),
                 source: source_mark,
                 depth,
-                copied: &copied_hashes,
-                streamed: &streamed,
+                content: &content,
             },
         ));
     }
@@ -2789,7 +2783,7 @@ fn copy_regular_source_to_destination(
     if let Some(after_verified) = options.after_copy_verified {
         after_verified(source, dest);
     }
-    Ok((verification, landed, streamed))
+    Ok((verification, landed, content))
 }
 
 /// What an import placed at its destination, and the mark it is known by.
@@ -2797,14 +2791,12 @@ fn copy_regular_source_to_destination(
 enum Landed<'a> {
     /// The staged file a copy promoted, `None` when the copy kept no mark,
     /// the source as the copy read it, the operator's verification depth,
-    /// and what the copy streamed from the source: its hashes, and the
-    /// sample of its head and tail taken as the bytes passed.
+    /// and what the copy keeps of the source's content.
     Copy {
         placed: Option<&'a Mark>,
         source: &'a Mark,
         depth: VerificationDepth,
-        copied: &'a disk::ContentHashes,
-        streamed: &'a disk::ContentSample,
+        content: &'a disk::CopiedContent,
     },
     /// A second name of the source's own file, marked as the source was
     /// read before the link, and the operator's verification depth.
@@ -2825,12 +2817,7 @@ impl<'a> Landed<'a> {
     /// bytes it streamed, a link's or hard link's to the source it shares.
     fn dest_witness(self, source: &Path) -> Witness {
         match self {
-            Self::Copy {
-                copied, streamed, ..
-            } => Witness::Streamed {
-                hashes: copied.clone(),
-                sample: streamed.clone(),
-            },
+            Self::Copy { content, .. } => content.witness(),
             Self::HardLink(..) | Self::Link(_) => Witness::File(source.to_path_buf()),
         }
     }
@@ -2843,18 +2830,6 @@ impl<'a> Landed<'a> {
             Self::Copy { depth, .. } | Self::HardLink(_, depth) => depth,
             Self::Link(_) => VerificationDepth::Quick,
         }
-    }
-}
-
-/// What a copy streamed, as the disk service holds it.
-fn copied_content(hashes: &scryer_domain::StreamedContentHashes) -> disk::ContentHashes {
-    disk::ContentHashes {
-        size_bytes: hashes.size_bytes,
-        crc_kind: match hashes.crc_algorithm {
-            scryer_domain::MoveCrcAlgorithm::Crc64Nvme => disk::CrcKind::Crc64Nvme,
-        },
-        crc: hashes.move_crc,
-        blake3: hashes.full_blake3.clone(),
     }
 }
 
@@ -2949,17 +2924,8 @@ fn take_back_placed(source: &Path, dest: &Path, landed: Landed<'_>) -> TakeBack 
     // copy; a link import placed no data of its own.
     let source_witness = match landed {
         Landed::Copy {
-            source,
-            copied,
-            streamed,
-            ..
-        } => Some((
-            source,
-            Witness::Streamed {
-                hashes: copied.clone(),
-                sample: streamed.clone(),
-            },
-        )),
+            source, content, ..
+        } => Some((source, content.witness())),
         Landed::HardLink(mark, _) => Some((mark, Witness::File(dest.to_path_buf()))),
         Landed::Link(_) => None,
     };
@@ -4401,7 +4367,7 @@ fn copy_prepared_import_in(prepared: PreparedImportPlacement) -> AppResult<Impor
     };
     validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)?;
     ensure_import_destination_absent(&prepared.dest)?;
-    let (verification, landed, streamed) = copy_regular_source_to_destination(
+    let (verification, landed, content) = copy_regular_source_to_destination(
         &prepared.source,
         &prepared.dest,
         &prepared.source_fingerprint,
@@ -4413,7 +4379,6 @@ fn copy_prepared_import_in(prepared: PreparedImportPlacement) -> AppResult<Impor
         prepared.cancellation.as_ref(),
     )?;
     let copy_depth = prepared.verification_depth;
-    let copied = copied_content(&verification.hashes);
     validate_import_destination_guard_after_placement(
         &prepared.destination_guard,
         &prepared.source,
@@ -4422,8 +4387,7 @@ fn copy_prepared_import_in(prepared: PreparedImportPlacement) -> AppResult<Impor
             placed: landed.as_ref(),
             source: &source_mark,
             depth: prepared.verification_depth,
-            copied: &copied,
-            streamed: &streamed,
+            content: &content,
         },
     )?;
     finalize_imported_regular_destination(&prepared.dest, &prepared.options, &prepared.permissions);
@@ -4437,8 +4401,7 @@ fn copy_prepared_import_in(prepared: PreparedImportPlacement) -> AppResult<Impor
             placed: landed.as_ref(),
             source: &source_mark,
             depth: copy_depth,
-            copied: &copied,
-            streamed: &streamed,
+            content: &content,
         },
     )?;
     result.verification = Some(verification);
@@ -4669,7 +4632,7 @@ fn import_hardlink_or_copy_blocking(
             }
         }
 
-        let (verification, landed, streamed) = copy_regular_source_to_destination(
+        let (verification, landed, content) = copy_regular_source_to_destination(
             &source,
             &dest,
             &source_fingerprint,
@@ -4680,7 +4643,6 @@ fn import_hardlink_or_copy_blocking(
             progress.as_ref(),
             None,
         )?;
-        let copied = copied_content(&verification.hashes);
         validate_import_destination_guard_after_placement(
             &destination_guard,
             &source,
@@ -4689,8 +4651,7 @@ fn import_hardlink_or_copy_blocking(
                 placed: landed.as_ref(),
                 source: &source_mark,
                 depth: verification_depth,
-                copied: &copied,
-                streamed: &streamed,
+                content: &content,
             },
         )?;
         finalize_imported_regular_destination(&dest, &options, &permissions);
@@ -4706,8 +4667,7 @@ fn import_hardlink_or_copy_blocking(
                 placed: landed.as_ref(),
                 source: &source_mark,
                 depth: verification_depth,
-                copied: &copied,
-                streamed: &streamed,
+                content: &content,
             },
         )?;
         Ok(ImportFileResult {
@@ -6344,22 +6304,17 @@ impl FsFileImporter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scryer_domain::ImportPlacement;
 
     /// What a copy of `path` as it now is would have streamed.
-    /// The sampled head and tail of `path` as it is now.
-    fn sample_of_file(path: &Path) -> disk::ContentSample {
-        let mut sampler = disk::ContentHasher::sampling();
-        sampler.update(&std::fs::read(path).expect("read for a sample"));
-        sampler
-            .finalize_sampled()
-            .1
-            .expect("a sampling hasher samples")
-    }
-
-    fn content_of(path: &Path) -> disk::ContentHashes {
-        let mut hasher = disk::ContentHasher::new();
+    fn content_of(path: &Path) -> disk::CopiedContent {
+        let mut hasher = disk::ContentHasher::sampling();
         hasher.update(&std::fs::read(path).expect("read the file"));
-        hasher.finalize()
+        let (hashes, sample) = hasher.finalize_sampled();
+        disk::CopiedContent::Whole {
+            hashes,
+            sample: sample.expect("a sampling hasher samples"),
+        }
     }
 
     fn round_trip_worker_error(error: AppError) -> AppError {
@@ -7985,8 +7940,7 @@ mod tests {
                 placed: placed.as_ref(),
                 source: &source_mark,
                 depth: VerificationDepth::Quick,
-                copied: &content_of(&source),
-                streamed: &sample_of_file(&source),
+                content: &content_of(&source),
             },
         )
         .expect("a renumbered parent that still holds the placed file is accepted");
@@ -8039,8 +7993,7 @@ mod tests {
                     placed: placed.as_ref(),
                     source: &source_mark,
                     depth,
-                    copied: &content_of(&source),
-                    streamed: &sample_of_file(&source),
+                    content: &content_of(&source),
                 },
             )
             .expect("a renumbered copy holding the streamed bytes is accepted");
@@ -8076,8 +8029,7 @@ mod tests {
                 placed: placed.as_ref(),
                 source: &source_mark,
                 depth: VerificationDepth::Quick,
-                copied: &content_of(&source),
-                streamed: &sample_of_file(&source),
+                content: &content_of(&source),
             },
         )
         .expect_err("changed parent should be rejected");
@@ -8135,8 +8087,7 @@ mod tests {
                     placed: placed.as_ref(),
                     source: &source_mark,
                     depth: VerificationDepth::Quick,
-                    copied: &content_of(&source),
-                    streamed: &sample_of_file(&source),
+                    content: &content_of(&source),
                 },
             )
             .expect_err("a destination that is not a file is rejected");
@@ -8812,16 +8763,17 @@ mod tests {
         // show up here.
         let mut expected = scryer_application::location::verify::StreamedContentHasher::new();
         expected.update(b"fake video bytes");
-        assert_eq!(verification.hashes, expected.finalize());
+        let hashes = verification
+            .hashes
+            .expect("a streamed copy keeps its hashes");
+        assert_eq!(hashes, expected.finalize());
+        assert_eq!(hashes.size_bytes, b"fake video bytes".len() as u64);
         assert_eq!(
-            verification.hashes.size_bytes,
-            b"fake video bytes".len() as u64
-        );
-        assert_eq!(
-            verification.hashes.crc_algorithm,
+            hashes.crc_algorithm,
             scryer_domain::MoveCrcAlgorithm::Crc64Nvme
         );
-        assert_eq!(verification.hashes.full_blake3.len(), 64);
+        assert_eq!(hashes.full_blake3.len(), 64);
+        assert_eq!(verification.copied_by, CopiedBy::Scryer);
     }
 
     /// US9 scenario 2: quick check records the reduced guarantee so it is
@@ -9960,8 +9912,7 @@ mod tests {
                 std::fs::write(&source, b"synthetic video bytes").expect("write source");
                 std::fs::write(&dest, b"synthetic video bytes").expect("write the copy");
                 std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
-                let copied = content_of(&source);
-                let streamed = sample_of_file(&source);
+                let content = content_of(&source);
                 let source_mark =
                     unnumbered(&Disk::process().fingerprint_blocking(&source).unwrap());
                 match case {
@@ -9990,8 +9941,7 @@ mod tests {
                         placed: Some(&placed),
                         source: &source_mark,
                         depth,
-                        copied: &copied,
-                        streamed: &streamed,
+                        content: &content,
                     },
                 );
 
@@ -11828,13 +11778,15 @@ mod tests {
         #[tokio::test]
         async fn one_file_costs_a_known_number_of_round_trips() {
             let mut costs = Vec::new();
-            for (links, after) in [
-                (true, ImportSourceAfterImport::Kept),
-                (false, ImportSourceAfterImport::Disposable),
-                (false, ImportSourceAfterImport::Kept),
+            for (links, copies, after) in [
+                (true, true, ImportSourceAfterImport::Kept),
+                (false, true, ImportSourceAfterImport::Disposable),
+                (false, true, ImportSourceAfterImport::Kept),
+                (false, false, ImportSourceAfterImport::Kept),
             ] {
                 let fixture = ShareFixture::new();
                 fixture.share.set_hard_links(links);
+                fixture.share.set_server_copies(copies);
                 let result = fixture.import(after).await.expect("import");
                 costs.push((result.placement(), fixture.share.total_calls()));
             }
@@ -11843,7 +11795,10 @@ mod tests {
                 [
                     (ImportPlacement::HardLink, 8),
                     (ImportPlacement::Renamed, 16),
-                    (ImportPlacement::Copy, 29),
+                    (ImportPlacement::ServerCopy, 26),
+                    // One of them is the server saying that it copies nothing,
+                    // asked once a connection.
+                    (ImportPlacement::Copy, 30),
                 ]
             );
         }
@@ -11913,9 +11868,57 @@ mod tests {
                     .await
                     .expect("import");
 
-                assert_eq!(result.placement(), ImportPlacement::Copy);
+                assert_eq!(result.placement(), ImportPlacement::ServerCopy);
                 assert!(result.link_fallback.is_some());
                 fixture.assert_folders(Some(SYNTHETIC_PAYLOAD), Some(SYNTHETIC_PAYLOAD));
+            }
+        }
+
+        /// The share's server copies the file: nothing is written from here.
+        /// A quick proof has no hashes of the whole file and says so; a full
+        /// one has them. A server that copies nothing is streamed.
+        #[tokio::test]
+        async fn a_copy_on_one_share_says_who_made_it_and_what_proved_it() {
+            for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
+                for copies in [true, false] {
+                    let fixture = ShareFixture::new();
+                    fixture.share.set_hard_links(false);
+                    fixture.share.set_server_copies(copies);
+
+                    let result = import(
+                        &FsFileImporter::new(),
+                        &fixture.source,
+                        &fixture.dest,
+                        ImportMode::HardlinkOrCopy,
+                        ImportSourceAfterImport::Kept,
+                        depth,
+                    )
+                    .await
+                    .expect("import");
+
+                    let (placement, by) = match copies {
+                        true => (ImportPlacement::ServerCopy, CopiedBy::Server),
+                        false => (ImportPlacement::Copy, CopiedBy::Scryer),
+                    };
+                    assert_eq!(result.placement(), placement);
+                    let proof = result.verification.expect("a copy is verified");
+                    assert_eq!(proof.copied_by, by);
+                    assert_eq!(
+                        proof.depth,
+                        scryer_domain::AppliedVerificationDepth::exact(depth)
+                    );
+                    assert!(proof.permits_source_removal());
+                    assert_eq!(
+                        proof.hashes.is_none(),
+                        copies && depth == VerificationDepth::Quick
+                    );
+                    assert_eq!(
+                        fixture.share.calls(ShareCall::WriteBytes) == 0
+                            && fixture.share.calls(ShareCall::StartFile) == 0,
+                        copies
+                    );
+                    fixture.assert_folders(Some(SYNTHETIC_PAYLOAD), Some(SYNTHETIC_PAYLOAD));
+                }
             }
         }
 

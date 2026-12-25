@@ -282,6 +282,29 @@ impl TestShare {
         self.share.set_links_supported(offered);
     }
 
+    /// Whether the server copies files itself. It does at first. Turned off
+    /// while it is copying one, the next step answers that it does not.
+    pub fn set_server_copies(&self, offered: bool) {
+        self.share.set_copy_supported(offered);
+    }
+
+    /// The most bytes the server copies in one step.
+    pub fn set_copy_step_bytes(&self, bytes: u32) {
+        self.share.set_copy_batch(bytes);
+    }
+
+    /// Adds bytes to the end of a file, as another program would.
+    pub fn append(&self, below: &str, bytes: &[u8]) {
+        assert!(self.share.append(&Self::at(below), bytes), "a file there");
+    }
+
+    /// The read requests the server answered, each for at most 64 KiB, and
+    /// never set back to zero. One [`ShareCall::ReadBytes`] can be several or,
+    /// where the bytes were read ahead, none.
+    pub fn read_requests(&self) -> u64 {
+        self.share.read_requests()
+    }
+
     /// Whether the server gives file numbers. It does at first.
     pub fn set_file_numbers(&self, given: bool) {
         self.script.state().unnumbered = !given;

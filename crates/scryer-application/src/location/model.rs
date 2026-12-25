@@ -462,7 +462,8 @@ pub struct FileVerificationRecord {
     /// Stored-path string of the destination file.
     pub destination_path: String,
     /// Hashes computed during the copy; absent for same-filesystem renames,
-    /// which need no verification pass (FR-032).
+    /// which need no verification pass (FR-032), and for a copy the file
+    /// server made and the quick check proved.
     pub hashes: Option<StreamedContentHashes>,
     /// Requested vs applied depth and whether the quick floor was a fallback.
     pub depth: AppliedVerificationDepth,
@@ -470,9 +471,10 @@ pub struct FileVerificationRecord {
     pub outcome: FileVerificationOutcome,
     /// Human-readable explanation for a non-verified outcome or a fallback.
     pub detail: Option<String>,
-    /// The destination was already there and the quick check, which keeps no
-    /// hashes, proved it the source's copy. A record written before this was
-    /// kept reads as unset. See [`Self::is_link`].
+    /// The quick check, which keeps no hashes, proved the destination the
+    /// source's copy: it was already there, or the file server made it. A
+    /// record written before this was kept reads as unset. See
+    /// [`Self::is_link`].
     #[serde(default)]
     pub content_matched: bool,
     pub verified_at: DateTime<Utc>,

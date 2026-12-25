@@ -38,6 +38,7 @@ use crate::disk::{
     Disk, Done, Doubt, EntryKind, LinkAfter, LinkProof, Mark, Parents, Placed, Removal, Remove,
     Sameness, Unproven,
 };
+use crate::fs_safety::settled_reading;
 use crate::location::executor::{
     FileMoveRequest, PlannedTitle, TitleAdmission, TitleAdmissionCheck, TitleAdmissionContext,
     TitleFileMover, TitleReconciler, TitleStepOutcome,
@@ -2409,7 +2410,8 @@ impl TitleAdmissionCheck for RootMoveAdmission<'_> {
                     file.source_path
                 ),
             );
-            if Disk::process().uncached(&path).await.exists() != Some(true) {
+            // A share that does not answer is that, never a source that is gone.
+            if settled_reading(&path).await?.exists() != Some(true) {
                 return Ok(stale(PlanInputChange::UnprocessedSourceItem, detail));
             }
         }

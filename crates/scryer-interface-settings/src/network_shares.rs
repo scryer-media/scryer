@@ -1,8 +1,8 @@
-use async_graphql::{Context, ID, InputObject, Object, Result as GqlResult, SimpleObject};
+use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::disk::network_shares::{
     FoundNetworkServer, NetworkShareAccount, NetworkShareDescription, NetworkShareRecord,
-    NetworkShareSpace,
+    NetworkShareSpace, ShareProtection, ShareProtectionCause,
 };
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::Long;
@@ -58,6 +58,62 @@ pub struct NetworkShareCheckPayload {
     total_bytes: Long,
     /// The space left on the share in bytes.
     available_bytes: Long,
+    /// What kept others on the network from this connection.
+    protection: NetworkShareProtectionValue,
+    /// Why the connection had that protection.
+    protection_cause: NetworkShareProtectionCauseValue,
+}
+
+/// What keeps others on the network from a share's traffic.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum NetworkShareProtectionValue {
+    /// Nobody else can read or change it.
+    Encrypted,
+    /// Nobody else can change it; anyone on the way can read it.
+    Signed,
+    /// Anyone on the way can read and change it.
+    Unprotected,
+}
+
+impl From<ShareProtection> for NetworkShareProtectionValue {
+    fn from(protection: ShareProtection) -> Self {
+        match protection {
+            ShareProtection::Encrypted => Self::Encrypted,
+            ShareProtection::Signed => Self::Signed,
+            ShareProtection::Unprotected => Self::Unprotected,
+        }
+    }
+}
+
+/// Why a connection to a share has the protection it has.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum NetworkShareProtectionCauseValue {
+    /// Encrypted, because the share is set to require it.
+    RequiredHere,
+    /// Encrypted, because the server requires it.
+    RequiredByServer,
+    /// Encrypted, because the server signs too slowly.
+    FasterThanSigning,
+    /// Signed: the server offered encryption and then did not answer an
+    /// encrypted request.
+    EncryptionNotAnswered,
+    /// Signed, with nothing that asked for more.
+    NothingMoreAsked,
+    /// Unprotected, because a session without an account has no key.
+    NoAccount,
+}
+
+impl From<ShareProtectionCause> for NetworkShareProtectionCauseValue {
+    fn from(cause: ShareProtectionCause) -> Self {
+        match cause {
+            ShareProtectionCause::RequiredHere => Self::RequiredHere,
+            ShareProtectionCause::RequiredByServer => Self::RequiredByServer,
+            ShareProtectionCause::FasterThanSigning => Self::FasterThanSigning,
+            ShareProtectionCause::EncryptionNotAnswered => Self::EncryptionNotAnswered,
+            ShareProtectionCause::NothingMoreAsked => Self::NothingMoreAsked,
+            ShareProtectionCause::NoAccount => Self::NoAccount,
+        }
+    }
 }
 
 impl From<NetworkShareSpace> for NetworkShareCheckPayload {
@@ -65,6 +121,8 @@ impl From<NetworkShareSpace> for NetworkShareCheckPayload {
         Self {
             total_bytes: Long(i64::try_from(space.total_bytes).unwrap_or(i64::MAX)),
             available_bytes: Long(i64::try_from(space.available_bytes).unwrap_or(i64::MAX)),
+            protection: space.protection.into(),
+            protection_cause: space.protection_cause.into(),
         }
     }
 }
