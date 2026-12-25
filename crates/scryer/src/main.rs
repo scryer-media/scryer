@@ -118,7 +118,7 @@ use std::sync::{
 use std::time::Duration;
 
 use axum::Router;
-use axum::extract::{DefaultBodyLimit, Path as AxumPath, Query, State};
+use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -2942,15 +2942,9 @@ async fn bootstrap_application(
         .route("/oauth/authorize", get(ui_fallback))
         .route(
             "/graphql",
-            post(graphql_handler)
-                .with_state(auth_state.clone())
-                .layer(DefaultBodyLimit::max(
-                    middleware::GRAPHQL_MAX_MESSAGE_BYTES,
-                ))
-                .layer(async_graphql_axum::GraphQLOptions(
-                    async_graphql::http::RequestOptions::default()
-                        .max_json_size(middleware::GRAPHQL_MAX_MESSAGE_BYTES),
-                )),
+            post(graphql_handler).with_state(auth_state.clone()).layer(
+                async_graphql_axum::GraphQLOptions(middleware::graphql_request_options()),
+            ),
         )
         .route(
             mcp::MCP_PATH,

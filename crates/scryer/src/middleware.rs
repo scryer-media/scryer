@@ -57,6 +57,20 @@ const X_FORWARDED_PROTO: &str = "x-forwarded-proto";
 // Sized for `installUploadedPlugin`: real plugin components are multi-MB and
 // travel inline as base64, so this must stay well above the artifact ceiling.
 pub(crate) const GRAPHQL_MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
+
+/// What the `/graphql` route accepts. A JSON body, and the JSON parts of a
+/// multipart one, are bounded like a WebSocket message. An uploaded file goes
+/// to a temporary file and has no bound here: a restore bundle is as large as
+/// the instance it was made from, and each upload operation states its own.
+pub(crate) fn graphql_request_options() -> async_graphql::http::RequestOptions {
+    async_graphql::http::RequestOptions::default()
+        .max_json_size(GRAPHQL_MAX_MESSAGE_BYTES)
+        .multipart(
+            async_graphql::http::MultipartOptions::default()
+                .max_file_size(None)
+                .max_upload_size(None),
+        )
+}
 const GRAPHQL_MAX_BATCH_OPERATIONS: usize = 200;
 const GRAPHQL_MAX_AUTH_BATCH_OPERATIONS: usize = 10;
 const GRAPHQL_POST_EXECUTION_TIMEOUT_CODE: &str = "GRAPHQL_EXECUTION_TIMEOUT";
@@ -5015,6 +5029,70 @@ mod tests {
             assert_eq!(wire["extensions"]["reason"], reason);
             assert!(wire.get("locations").is_none());
         }
+    }
+
+    /// The options are those of the `/graphql` route.
+    async fn post_to_graphql_transport(
+        content_type: &str,
+        preflight: bool,
+        body: String,
+    ) -> StatusCode {
+        async fn accept(_request: async_graphql_axum::GraphQLBatchRequest) -> StatusCode {
+            StatusCode::NO_CONTENT
+        }
+        let router = axum::Router::new().route(
+            "/graphql",
+            axum::routing::post(accept)
+                .layer(async_graphql_axum::GraphQLOptions(graphql_request_options())),
+        );
+        let mut request =
+            http::Request::post("/graphql").header(header::CONTENT_TYPE, content_type);
+        if preflight {
+            request = request.header("x-graphql-turbo-preflight", "1");
+        }
+        tower::ServiceExt::oneshot(router, request.body(Body::from(body)).unwrap())
+            .await
+            .unwrap()
+            .status()
+    }
+
+    #[tokio::test]
+    async fn graphql_json_bodies_are_read_up_to_the_message_limit() {
+        let body = |size: usize| {
+            let mut body = String::from(r#"{"query":"{ __typename }"}"#);
+            body.extend(std::iter::repeat_n(' ', size - body.len()));
+            body
+        };
+        let json = "application/json";
+        assert_eq!(
+            post_to_graphql_transport(json, false, body(GRAPHQL_MAX_MESSAGE_BYTES)).await,
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(
+            post_to_graphql_transport(json, false, body(GRAPHQL_MAX_MESSAGE_BYTES + 1)).await,
+            StatusCode::PAYLOAD_TOO_LARGE
+        );
+    }
+
+    #[tokio::test]
+    async fn graphql_uploads_need_the_preflight_header() {
+        let body = concat!(
+            "--b\r\nContent-Disposition: form-data; name=\"operations\"\r\n\r\n",
+            r#"{"query":"query($file: Upload) { __typename }","variables":{"file":null}}"#,
+            "\r\n--b\r\nContent-Disposition: form-data; name=\"map\"\r\n\r\n",
+            r#"{"0":["variables.file"]}"#,
+            "\r\n--b\r\nContent-Disposition: form-data; name=\"0\"; filename=\"a.enc\"\r\n\r\n",
+            "fixture\r\n--b--\r\n",
+        );
+        let multipart = "multipart/form-data; boundary=b";
+        assert_eq!(
+            post_to_graphql_transport(multipart, true, body.into()).await,
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(
+            post_to_graphql_transport(multipart, false, body.into()).await,
+            StatusCode::BAD_REQUEST
+        );
     }
 
     #[tokio::test]
