@@ -2785,6 +2785,7 @@ export const LIBRARY_SCAN_PROGRESS_FIELDS = `
     arrFilesFromHistory
     arrFilesConflicted
   }
+  failureReason
 `;
 
 export const activeLibraryScansQuery = `query ActiveLibraryScans {

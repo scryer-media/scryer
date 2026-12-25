@@ -852,6 +852,77 @@ enum BoundaryChild {
     Unread(PathBuf),
 }
 
+/// Why a folder of the boundary walk could not be read: the words, and the
+/// reason code where a network share holds it and gave no usable answer.
+#[derive(Clone, Debug)]
+struct UnreadBoundary {
+    text: String,
+    share_reason: Option<&'static str>,
+}
+
+impl std::fmt::Display for UnreadBoundary {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+impl UnreadBoundary {
+    fn of(path: &Path, error: std::io::Error) -> Self {
+        let text = error.to_string();
+        let fault = Disk::process().fault_at(path, error);
+        let share_reason = crate::fs_safety::share_fault(path, fault)
+            .ok()
+            .and_then(|unread| AppError::from(unread).validation_reason());
+        Self { text, share_reason }
+    }
+
+    fn local(text: String) -> Self {
+        Self {
+            text,
+            share_reason: None,
+        }
+    }
+
+    /// The error of a walk that stopped at, or could not read, a folder.
+    fn into_error(self) -> AppError {
+        match self.share_reason {
+            Some(reason) => AppError::validation_refused(reason, self.text),
+            None => AppError::Repository(self.text),
+        }
+    }
+
+    /// [`Self::into_error`], naming the folder first.
+    fn error_at(&self, path: &Path) -> AppError {
+        Self {
+            text: format!("{}: {}", path.display(), self.text),
+            share_reason: self.share_reason,
+        }
+        .into_error()
+    }
+}
+
+/// `error` with the folder named first, its reason code kept.
+fn boundary_error_at(path: &Path, error: &AppError) -> AppError {
+    let text = format!("{}: {error}", path.display());
+    match error.validation_reason() {
+        Some(reason) => AppError::validation_refused(reason, text),
+        None => AppError::Repository(text),
+    }
+}
+
+/// A disk failure at `path`: a share's typed refusal, or the error `local`
+/// makes of it.
+fn disk_error_or(
+    path: &Path,
+    error: DiskError,
+    local: impl FnOnce(DiskError) -> AppError,
+) -> AppError {
+    match crate::fs_safety::share_failure(path, error) {
+        Ok(unread) => unread.into(),
+        Err(error) => local(error),
+    }
+}
+
 /// One folder's listing as the walk reads it: a local one entry by entry, a
 /// network share's whole, its entries' kinds with it.
 enum BoundaryListing {
@@ -1017,7 +1088,7 @@ struct BoundaryFrame {
     matches_parent: bool,
     child_titles: bool,
     blocked: bool,
-    inspection_error: Option<String>,
+    inspection_error: Option<UnreadBoundary>,
     rejection_emitted: bool,
     skip_extras: bool,
     deferred_extras: bool,
@@ -1252,7 +1323,7 @@ impl BoundaryFrame {
         note_boundary_probe(&path, BoundaryProbe::ReadDir);
         let mut listing = BoundaryListing::open(&path, on_share)
             .await
-            .map_err(|e| AppError::Repository(e.to_string()))?;
+            .map_err(|error| UnreadBoundary::of(&path, error).into_error())?;
         let sidecar_names = boundary_sidecar_names(episodic);
         let mut listed = [ListedSidecar::Absent; 2];
         let listed = &mut listed[..sidecar_names.len()];
@@ -1296,7 +1367,7 @@ impl BoundaryFrame {
                 }
                 Err(error) => {
                     let error = error.to_string();
-                    inspection_error.get_or_insert_with(|| error.clone());
+                    inspection_error.get_or_insert_with(|| UnreadBoundary::local(error.clone()));
                     listing_error = Some(error);
                     break;
                 }
@@ -1304,7 +1375,8 @@ impl BoundaryFrame {
             let kind = match entry.kind().await {
                 Ok(kind) => kind,
                 Err(error) => {
-                    inspection_error.get_or_insert_with(|| error.to_string());
+                    inspection_error
+                        .get_or_insert_with(|| UnreadBoundary::local(error.to_string()));
                     note_listed_sidecar(listed, sidecar_names, &entry.file_name(), None);
                     children.push(entry.untyped());
                     continue;
@@ -1465,7 +1537,7 @@ impl BoundaryFrame {
             {
                 Ok(identity) => identity,
                 Err(error) => {
-                    inspection_error.get_or_insert_with(|| error.to_string());
+                    inspection_error.get_or_insert_with(|| UnreadBoundary::of(&path, error));
                     None
                 }
             }
@@ -1579,10 +1651,11 @@ async fn discover_title_folder_boundaries(
             "batch size must be positive",
         ));
     }
-    let resolved_root = Disk::process()
-        .canonicalize(&root)
-        .await
-        .map_err(|error| AppError::Repository(error.words().to_string()))?;
+    let resolved_root = Disk::process().canonicalize(&root).await.map_err(|error| {
+        disk_error_or(&root, error, |error| {
+            AppError::Repository(error.words().to_string())
+        })
+    })?;
     let episodic = policy.facet != MediaFacet::Movie;
     let ownership_index = FolderOwnershipIndex::new(&policy);
     let mut root_frame =
@@ -1602,7 +1675,7 @@ async fn discover_title_folder_boundaries(
             return Ok(());
         }
         if let Some(error) = frame.inspection_error.take() {
-            first_io_error.get_or_insert_with(|| format!("{}: {error}", frame.path.display()));
+            first_io_error.get_or_insert_with(|| error.error_at(&frame.path));
             frame.rejection_emitted = true;
             batch.push(TitleFolderBoundary {
                 evidence: None,
@@ -1619,7 +1692,9 @@ async fn discover_title_folder_boundaries(
             Ok(entry) => entry,
             Err(error) => {
                 frame.blocked = true;
-                first_io_error.get_or_insert_with(|| format!("{}: {error}", frame.path.display()));
+                first_io_error.get_or_insert_with(|| {
+                    AppError::Repository(format!("{}: {error}", frame.path.display()))
+                });
                 if !frame.rejection_emitted {
                     frame.rejection_emitted = true;
                     batch.push(TitleFolderBoundary {
@@ -1639,7 +1714,9 @@ async fn discover_title_folder_boundaries(
                 Ok(kind) => kind,
                 Err(error) => {
                     frame.blocked = true;
-                    first_io_error.get_or_insert_with(|| format!("{}: {error}", path.display()));
+                    first_io_error.get_or_insert_with(|| {
+                        AppError::Repository(format!("{}: {error}", path.display()))
+                    });
                     batch.push(TitleFolderBoundary {
                         evidence: None,
                         path,
@@ -1738,10 +1815,17 @@ async fn discover_title_folder_boundaries(
                         }
                         Ok(_) => Some("folder resolves outside its library root".to_owned()),
                         Err(error) => {
-                            let error = error.words();
-                            first_io_error
-                                .get_or_insert_with(|| format!("{}: {error}", path.display()));
-                            Some(format!("cannot inspect title boundary: {error}"))
+                            let words = error.words().to_string();
+                            first_io_error.get_or_insert_with(|| {
+                                disk_error_or(&path, error, |error| {
+                                    AppError::Repository(format!(
+                                        "{}: {}",
+                                        path.display(),
+                                        error.words()
+                                    ))
+                                })
+                            });
+                            Some(format!("cannot inspect title boundary: {words}"))
                         }
                     }
                 };
@@ -1904,8 +1988,7 @@ async fn discover_title_folder_boundaries(
                     }
                     Err(error) => {
                         stack.last_mut().unwrap().blocked = true;
-                        first_io_error
-                            .get_or_insert_with(|| format!("{}: {error}", path.display()));
+                        first_io_error.get_or_insert_with(|| boundary_error_at(&path, &error));
                         batch.push(TitleFolderBoundary {
                             evidence: None,
                             path,
@@ -1990,7 +2073,7 @@ async fn discover_title_folder_boundaries(
         tokio::select! { _ = cancel.cancelled() => return Ok(()), result = sender.send(Ok(batch)) => if result.is_err() { return Ok(()); } }
     }
     match first_io_error {
-        Some(error) => Err(AppError::Repository(error)),
+        Some(error) => Err(error),
         None => Ok(()),
     }
 }
@@ -2057,10 +2140,9 @@ async fn directory_has_episode_layout(
             _ => ControlFlow::Break(()),
         }
     });
-    found
-        .await
-        .flatten()
-        .map_err(|error| AppError::Repository(error.to_string()))
+    found.await.flatten().map_err(|error| {
+        disk_error_or(path, error, |error| AppError::Repository(error.to_string()))
+    })
 }
 
 /// The entries of `dir` with their kinds, in listing order, up to the first
@@ -2080,7 +2162,7 @@ async fn listed_kinds(dir: &Path) -> AppResult<(Vec<(PathBuf, EntryKind)>, AppRe
     });
     visited
         .await
-        .map_err(|error| AppError::Repository(error.to_string()))
+        .map_err(|error| disk_error_or(dir, error, |error| AppError::Repository(error.to_string())))
 }
 
 const MAX_TITLE_PART_NESTING: usize = 4;
@@ -2314,7 +2396,7 @@ async fn verify_scan_boundary(
     ];
     while let Some(frame) = stack.last_mut() {
         if let Some(error) = frame.inspection_error.take() {
-            return Err(AppError::Repository(error));
+            return Err(error.into_error());
         }
         if frame.evidence.conflicts_with(&owner.identity)
             || frame.identity_conflicts()
@@ -2447,9 +2529,9 @@ pub(crate) async fn list_child_directories(root: &Path) -> AppResult<Vec<PathBuf
 }
 
 pub(crate) async fn count_series_loose_root_files(root: &Path) -> AppResult<usize> {
-    loose_root_files(root)
-        .await
-        .map_err(|error| AppError::Repository(error.to_string()))
+    loose_root_files(root).await.map_err(|error| {
+        disk_error_or(root, error, |error| AppError::Repository(error.to_string()))
+    })
 }
 
 async fn loose_root_files(root: &Path) -> Result<usize, DiskError> {
@@ -2861,7 +2943,7 @@ where
 
 fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String, String)> {
     let disk = Disk::process();
-    let reading = disk.follow_blocking(&path);
+    let reading = crate::fs_safety::settled_target_blocking(&path)?;
     if reading.exists() != Some(true) {
         return Err(AppError::Repository(format!(
             "failed to inspect {}: {}",
@@ -2872,8 +2954,14 @@ fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String,
 
     if reading.is(EntryKind::Directory) {
         let mut markers = Vec::new();
-        let entries =
-            (disk.list_blocking(&path)).map_err(|error| AppError::Repository(error.to_string()))?;
+        // A share's listing carries each file's size and time, the facts a
+        // read of the file would give.
+        let on_share = disk.is_on_network_share(&path);
+        let entries = disk.list_blocking(&path).map_err(|error| {
+            disk_error_or(&path, error, |error| {
+                AppError::Repository(error.to_string())
+            })
+        })?;
         for Listed {
             path: child_path,
             reading: listed,
@@ -2881,6 +2969,11 @@ fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String,
         {
             let followed = match listed.kind() {
                 Some(EntryKind::Other) => continue,
+                Some(EntryKind::File) if on_share && listed.size().is_some() => listed,
+                // A folder that gave no answer must not pass for a changed one.
+                Some(EntryKind::Directory) if on_share => {
+                    crate::fs_safety::settled_target_blocking(&child_path)?
+                }
                 Some(_) => disk.follow_blocking(&child_path),
                 None => {
                     return Err(AppError::Repository(format!(

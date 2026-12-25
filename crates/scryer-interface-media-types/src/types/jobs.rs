@@ -490,6 +490,8 @@ pub struct LibraryScanProgressPayload {
     pub media_analysis_progress: LibraryScanPhaseProgressPayload,
     /// Final scan summary, or null until a summary is available.
     pub summary: Option<LibraryScanSummaryPayload>,
+    /// Reason code of what ended a failed scan, or null when it has none.
+    pub failure_reason: Option<String>,
 }
 
 /// Schedule details for a job definition.

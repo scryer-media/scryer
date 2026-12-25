@@ -20,6 +20,7 @@ import { useClient, useQuery } from "urql";
 import { toast } from "@/components/ui/sonner";
 import type { Translate } from "@/components/root/types";
 import { cancelLibraryScanMutation } from "@/lib/graphql/mutations";
+import { PUBLIC_ERROR_REASON_KEYS } from "@/lib/graphql/public-error-reason-keys";
 import { librariesQuery } from "@/lib/graphql/queries";
 import { facetById } from "@/lib/facets/registry";
 import type { Facet } from "@/lib/types/titles";
@@ -711,12 +712,18 @@ export function LibraryScanToast({
       };
     }
   } else if (visualState === "failed") {
+    const reason = session.failureReason ?? "";
+    const reasonKey = Object.hasOwn(PUBLIC_ERROR_REASON_KEYS, reason)
+      ? PUBLIC_ERROR_REASON_KEYS[reason]
+      : null;
     chip = {
       Icon: CircleAlert,
       color: "var(--scry-danger-text-soft)",
       bg: "var(--scry-danger-bg)",
       border: "var(--scry-danger-border)",
-      text: session.warningMessage || t("settings.libraryScanFailed"),
+      text: reasonKey
+        ? t(reasonKey)
+        : session.warningMessage || t("settings.libraryScanFailed"),
     };
   }
 

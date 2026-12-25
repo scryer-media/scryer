@@ -4004,6 +4004,7 @@ async fn discovery_sync_failed_canceled_or_empty_scan_does_not_accelerate_first_
         DomainEventPayload::LibraryScanFailed(LibraryScanFailedEventData {
             session_id: "scan-failed".to_string(),
             error_message: "scan failed".to_string(),
+            reason: None,
         }),
     );
     failed_event.occurred_at = now;

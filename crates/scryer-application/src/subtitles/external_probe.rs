@@ -2,11 +2,11 @@ use std::{path::Path, sync::LazyLock};
 
 use chrono::{DateTime, Utc};
 use regex::Regex;
-use tokio::{fs, io::AsyncReadExt};
+use tokio::io::AsyncReadExt;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use whatlang::{Lang, detect};
 
-use crate::disk::{Disk, EntryKind, Open};
+use crate::disk::{Disk, EntryKind, Open, PathFault};
 use crate::stored_paths::path_to_stored_string;
 use crate::{AppError, AppResult};
 
@@ -338,30 +338,29 @@ fn text_probe_capable_extension(extension: &str) -> bool {
     !extension.eq_ignore_ascii_case("idx")
 }
 
-// disk-guard: the fingerprint decides whether a sidecar edited moments ago is
-// probed again, so it needs a current lstat; the owner's readings may be
-// reused for up to a second. A link, accepted only beside a linked video, is
-// fingerprinted by what it resolves to: one more stat.
-#[allow(clippy::disallowed_methods)]
+/// Read afresh, so a sidecar edited moments ago is probed again. A link,
+/// accepted only beside a linked video, is fingerprinted by what it resolves
+/// to: one more read.
 async fn collect_fingerprint(
     path: &Path,
     links_accepted: bool,
 ) -> AppResult<ExternalSubtitleFingerprint> {
-    let mut metadata = fs::symlink_metadata(path)
-        .await
-        .map_err(|error| AppError::Repository(format!("cannot stat subtitle file: {error}")))?;
-    let linked = links_accepted && metadata.file_type().is_symlink();
+    let unread = |fault: PathFault| {
+        crate::fs_safety::share_error_or(path, fault, |fault| {
+            AppError::Repository(format!("cannot stat subtitle file: {}", fault.words()))
+        })
+    };
+    let disk = Disk::process();
+    let mut read = disk.read_name(path).await.map_err(unread)?;
+    let linked = links_accepted && read.kind == EntryKind::Symlink;
     if linked {
-        metadata = fs::metadata(path)
-            .await
-            .map_err(|error| AppError::Repository(format!("cannot stat subtitle file: {error}")))?;
+        read = disk.read_target(path).await.map_err(unread)?;
     }
-    validate_regular_subtitle_sidecar(&metadata)?;
-    let size_bytes = i64::try_from(metadata.len())
+    validate_regular_subtitle_kind(Some(read.kind))?;
+    let size_bytes = i64::try_from(read.size)
         .map_err(|_| AppError::Repository("subtitle file is too large to fingerprint".into()))?;
-    let modified_at = metadata
-        .modified()
-        .ok()
+    let modified_at = read
+        .modified
         .map(|value| DateTime::<Utc>::from(value).to_rfc3339());
 
     Ok(ExternalSubtitleFingerprint {
@@ -369,17 +368,6 @@ async fn collect_fingerprint(
         modified_at,
         probe_version: EXTERNAL_SUBTITLE_PROBE_VERSION,
         linked,
-    })
-}
-
-fn validate_regular_subtitle_sidecar(metadata: &std::fs::Metadata) -> AppResult<()> {
-    let file_type = metadata.file_type();
-    validate_regular_subtitle_kind(if file_type.is_symlink() {
-        Some(EntryKind::Symlink)
-    } else if file_type.is_file() {
-        Some(EntryKind::File)
-    } else {
-        None
     })
 }
 

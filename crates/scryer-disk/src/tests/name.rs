@@ -349,6 +349,40 @@ mod on_a_share {
     }
 
     #[test]
+    fn a_listing_carries_a_files_facts_and_a_read_of_it_costs_one_call() {
+        let (disk, share) = mounted();
+        let path = share.path("Synthetic Title/synthetic.mkv");
+        share.put_file("Synthetic Title/synthetic.mkv", b"synthetic");
+        let mut listed = Vec::new();
+        disk.visit_blocking(&share.path("Synthetic Title"), |entry| {
+            listed.push(entry.expect("an entry").listed_file());
+            std::ops::ControlFlow::Continue(())
+        })
+        .expect("a listing");
+        assert_eq!(share.calls(ShareCall::Stat), 0);
+        let facts = listed[0].expect("a share lists the facts");
+        assert_eq!((listed.len(), facts.size), (1, 9));
+
+        let (read, _) = disk
+            .read_target_with_volume_blocking(&path)
+            .expect("a file");
+        assert_eq!(share.calls(ShareCall::Stat), 1);
+        assert_eq!((read.size, read.modified), (9, Some(facts.modified)));
+    }
+
+    #[test]
+    fn an_error_from_a_share_that_is_not_connected_keeps_its_cause() {
+        let (disk, share) = mounted();
+        let path = share.path("synthetic.mkv");
+        drop(share);
+        let error = disk.read_blocking(&path).expect_err("not connected");
+        assert_eq!(
+            disk.fault_at(&path, error).cause(),
+            PathFaultCause::ShareNotConnected
+        );
+    }
+
+    #[test]
     fn a_rename_between_two_shares_needs_a_copy() {
         let (disk, one) = mounted();
         let other = TestShare::mount_on(&disk);

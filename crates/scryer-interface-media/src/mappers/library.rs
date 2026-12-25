@@ -671,6 +671,7 @@ pub fn from_library_scan_session(
         media_analysis_total_known: session.file_total_known,
         media_analysis_progress: from_library_scan_phase_progress(session.file_progress),
         summary: session.summary.map(from_library_scan_summary),
+        failure_reason: session.failure_reason,
     }
 }
 

@@ -956,6 +956,7 @@ mod tests {
                 LibraryScanFailedEventData {
                     session_id: "session-1".to_string(),
                     error_message: "boom".to_string(),
+                    reason: None,
                 },
             )),
             event(DomainEventPayload::LibraryScanCanceled(
@@ -1393,6 +1394,7 @@ mod tests {
             DomainEventPayload::LibraryScanFailed(LibraryScanFailedEventData {
                 session_id: "session-1".to_string(),
                 error_message: "boom".to_string(),
+                reason: None,
             }),
             DomainEventPayload::JobRunStarted(JobRunStartedEventData {
                 run_id: "run-1".to_string(),

@@ -1,5 +1,6 @@
 import type { Translate } from "@/components/root/types";
 import type { JobKey, JobRunStatus, JobTriggerSource } from "@/lib/types";
+import { PUBLIC_ERROR_REASON_KEYS } from "../graphql/public-error-reason-keys.ts";
 import {
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
@@ -814,7 +815,9 @@ export function jobRunOutcomeKey(reason: string | null): string | null {
     keyFor(JOB_RUN_OUTCOME_KEYS, reason) ??
     keyFor(IMAGE_JOB_REASON_KEYS, reason) ??
     keyFor(SUBTITLE_OCR_JOB_REASON_KEYS, reason) ??
-    keyFor(TRANSCODE_JOB_REASON_KEYS, reason)
+    keyFor(TRANSCODE_JOB_REASON_KEYS, reason) ??
+    // A library scan or refresh ends with the refusal that stopped it.
+    keyFor(PUBLIC_ERROR_REASON_KEYS, reason)
   );
 }
 

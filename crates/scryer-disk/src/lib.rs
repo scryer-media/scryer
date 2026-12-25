@@ -90,7 +90,7 @@ pub use aside::{
     AsideRemoval, LinkFolderPlan, LinkSwap, LinkSwapNames, LinkSwapSettle, PUT_BACK_RETRY_PAUSES,
     PutBackAside, aside_path_for,
 };
-pub use backend::SyncOutcome;
+pub use backend::{ListedFile, SyncOutcome};
 pub use cache::DISK_STAT_REUSE;
 #[doc(hidden)]
 pub use copy::{CacheBypass, ReadBackHandle, ReadBackOpener, open_cache_bypassed};
@@ -615,6 +615,13 @@ impl Visited {
     #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> Result<u64, DiskError> {
         (self.raw.len()).map_err(|error| DiskError::new(DiskVerb::Read, &self.path, error))
+    }
+
+    /// The size and modification time the listing carried for a regular
+    /// file, as a network share's does. Never a probe: `None` where the
+    /// listing has neither, as on a local disk, and for a link.
+    pub fn listed_file(&self) -> Option<ListedFile> {
+        self.raw.listed_file()
     }
 }
 

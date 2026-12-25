@@ -1,8 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
-use crate::disk::{Disk, DiskError, EntryKind, PathFault, PathFaultCause};
+use crate::disk::{Disk, DiskError, EntryKind, ListedFile, PathFault, PathFaultCause};
+use crate::fs_safety::ShareRefusal;
 use crate::{AppError, AppResult};
 use scryer_domain::is_standalone_video_file as is_video_file;
 
@@ -43,6 +44,9 @@ pub struct WalkedDirectory {
     pub subdirs: Vec<PathBuf>,
     pub files: Vec<PathBuf>,
     pub filenames_lower: HashSet<String>,
+    /// The size and modification time the listing itself carried, by file: a
+    /// network share's does. Empty for a local folder.
+    pub listed: HashMap<PathBuf, ListedFile>,
     symlinked_subdirs: HashSet<PathBuf>,
 }
 
@@ -54,6 +58,8 @@ pub(crate) enum WalkFailure {
     Unread {
         message: String,
         cause: PathFaultCause,
+        /// Whether a network share, connected or not, holds it.
+        on_share: bool,
     },
     /// The visitor stopped the walk with an error of its own.
     #[error(transparent)]
@@ -62,9 +68,13 @@ pub(crate) enum WalkFailure {
 
 impl WalkFailure {
     fn unread(what: &str, path: &Path, error: DiskError) -> Self {
+        let message = format!("{what} {}: {}", path.display(), error.words());
+        let cause = PathFault::of(error.into()).cause();
         Self::Unread {
-            message: format!("{what} {}: {}", path.display(), error.words()),
-            cause: PathFault::of(error.into()).cause(),
+            message,
+            cause,
+            on_share: cause == PathFaultCause::ShareNotConnected
+                || Disk::process().is_on_network_share(path),
         }
     }
 
@@ -80,6 +90,11 @@ impl WalkFailure {
 impl From<WalkFailure> for AppError {
     fn from(failure: WalkFailure) -> Self {
         match failure {
+            WalkFailure::Unread {
+                message,
+                cause,
+                on_share: true,
+            } => Self::validation_refused(ShareRefusal::of(cause).reason(), message),
             WalkFailure::Unread { message, .. } => Self::Repository(message),
             WalkFailure::Stopped(error) => error,
         }
@@ -354,13 +369,23 @@ impl FilesystemWalker {
     fn read_directory_once(&self, dir: &Path) -> Result<(WalkedDirectory, usize), WalkFailure> {
         let disk = Disk::process();
         let mut entries = Vec::new();
+        let mut listed = HashMap::new();
         let mut failure = None;
         disk.visit_blocking(dir, |entry| {
             let kind = match entry {
                 Ok(entry) => match entry.kind_by_name_first(|path| {
                     self.files_by_name && crate::library::discovery::link_name_is_a_file(path)
                 }) {
-                    Ok(kind) => Ok((entry.into_path(), kind)),
+                    Ok(kind) => {
+                        let facts = entry.listed_file();
+                        let path = entry.into_path();
+                        if let Some(facts) = facts
+                            && self.should_include_file(&path)
+                        {
+                            listed.insert(path.clone(), facts);
+                        }
+                        Ok((path, kind))
+                    }
                     Err(error) => Err((
                         "failed to inspect filesystem entry",
                         entry.into_path(),
@@ -424,6 +449,7 @@ impl FilesystemWalker {
                 subdirs,
                 files,
                 filenames_lower,
+                listed,
                 symlinked_subdirs,
             },
             entry_count,

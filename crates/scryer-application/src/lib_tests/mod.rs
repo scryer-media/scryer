@@ -50,6 +50,7 @@ mod landed_bar_memo;
 mod libraries;
 mod library_layout;
 mod library_scan;
+mod library_scan_shares;
 mod lifecycle_action_sequences;
 mod lifecycle_claims;
 mod lifecycle_evaluation;

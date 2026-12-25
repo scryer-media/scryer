@@ -20,7 +20,7 @@ pub(crate) enum ShareRefusal {
 }
 
 impl ShareRefusal {
-    fn of(cause: PathFaultCause) -> Self {
+    pub(crate) fn of(cause: PathFaultCause) -> Self {
         match cause {
             PathFaultCause::ShareNotConnected => Self::NotConnected,
             PathFaultCause::AccessDenied | PathFaultCause::SignInRefused => Self::AccessDenied,
@@ -97,6 +97,67 @@ pub(crate) fn share_failure(path: &Path, error: DiskError) -> Result<ShareUnread
         path,
         PathFault::of(io::Error::from(error)),
     ))
+}
+
+/// What a followed read at `path` that failed means: a share's typed refusal
+/// where a network share, connected or not, gave no usable answer. A local
+/// path's fault comes back for the caller's own words, and so does an answer
+/// that nothing has the name. Reads the mounts alone.
+pub(crate) fn share_fault(path: &Path, fault: PathFault) -> Result<ShareUnread, PathFault> {
+    let answered = fault.cause() == PathFaultCause::Missing || fault.is_below_a_file();
+    let unread = fault.cause() == PathFaultCause::ShareNotConnected
+        || (!answered && Disk::process().is_on_network_share(path));
+    if unread {
+        Ok(ShareUnread::new(path, fault))
+    } else {
+        Err(fault)
+    }
+}
+
+/// `error`, unless `path` is on a network share and `fault` is why nothing
+/// was learned of it: then the share's typed refusal.
+pub(crate) fn share_error_or(
+    path: &Path,
+    fault: PathFault,
+    error: impl FnOnce(PathFault) -> AppError,
+) -> AppError {
+    match share_fault(path, fault) {
+        Ok(unread) => unread.into(),
+        Err(fault) => error(fault),
+    }
+}
+
+/// [`Disk::follow`], except that a path on a network share that gives no
+/// usable answer is a typed refusal, as [`settled_reading`] refuses it. One
+/// read, as [`Disk::follow`] makes.
+pub(crate) async fn settled_target(path: &Path) -> Result<PathReading, ShareUnread> {
+    let disk = Disk::process();
+    if !path.starts_with(scryer_disk::NETWORK_ROOT) {
+        return Ok(disk.follow(path).await);
+    }
+    match settled(&disk, path, disk.read_target(path).await)? {
+        Some(reading) => Ok(reading),
+        None => Ok(disk.follow(path).await),
+    }
+}
+
+/// [`settled_target`] for a blocking thread.
+pub(crate) fn settled_target_blocking(path: &Path) -> Result<PathReading, ShareUnread> {
+    let disk = Disk::process();
+    if !path.starts_with(scryer_disk::NETWORK_ROOT) {
+        return Ok(disk.follow_blocking(path));
+    }
+    match settled(&disk, path, disk.read_target_blocking(path))? {
+        Some(reading) => Ok(reading),
+        None => Ok(disk.follow_blocking(path)),
+    }
+}
+
+/// One followed read of a folder a scan was given. A folder on a network
+/// share that gives no usable answer is refused with the share's own reason,
+/// never read as a folder that is not there.
+pub async fn scan_folder_reading(path: &Path) -> AppResult<PathReading> {
+    Ok(settled_target(path).await?)
 }
 
 /// Refuse a removal that has to know how many hard links the file at `path`

@@ -673,6 +673,19 @@ test("a failure is filled from the facts kept with its reason", () => {
   );
 });
 
+test("a library run that a refusal ended says so in the viewer's language", () => {
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED",
+        outcomeFacts: [],
+      },
+      tp,
+    ),
+    en["error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED"],
+  );
+});
+
 test("retry is offered on an ended transcode run that still names its job", () => {
   const failed = run({
     jobKey: "TRANSCODE",

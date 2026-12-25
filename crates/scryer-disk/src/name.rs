@@ -11,7 +11,7 @@ use std::time::SystemTime;
 use super::backend::{RawStat, Refused};
 use super::network::ShareProblem;
 use super::{
-    Bounded, Disk, DiskVerb, EntryKind, FileIdentity, Mark, is_cross_device_error,
+    Bounded, Disk, DiskVerb, EntryKind, FileIdentity, Mark, VolumeToken, is_cross_device_error,
     is_occupied_error,
 };
 
@@ -103,15 +103,26 @@ pub struct PathFault {
 impl PathFault {
     /// The cause of an error the disk service returned.
     pub fn of(source: io::Error) -> Self {
-        let cause = match ShareProblem::of(&source) {
+        // A call on a share that is not connected carries its cause.
+        let carried = source
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<PathFaultCause>())
+            .copied();
+        let cause = carried.unwrap_or_else(|| match ShareProblem::of(&source) {
             Some(problem) => PathFaultCause::of_problem(problem),
             None => PathFaultCause::of_kind(source.kind()),
-        };
+        });
         Self { cause, source }
     }
 
     pub fn cause(&self) -> PathFaultCause {
         self.cause
+    }
+
+    /// Whether the path runs through something that is not a folder, so
+    /// nothing can have its name.
+    pub fn is_below_a_file(&self) -> bool {
+        self.source.kind() == io::ErrorKind::NotADirectory
     }
 
     /// The platform's own words for the failure. Never to be matched on.
@@ -234,6 +245,20 @@ impl Disk {
         self.name_read_or_fault(path, read)
     }
 
+    /// [`Self::read_target_blocking`], with the volume it was read on when
+    /// the reading names one: the same one probe.
+    pub fn read_target_with_volume_blocking(
+        &self,
+        path: &Path,
+    ) -> Result<(NameRead, Option<VolumeToken>), PathFault> {
+        #[cfg(any(test, feature = "test-support"))]
+        super::test_support::count_followed(self, path);
+        let read = self.call("stat", || self.backend(path).stat(path));
+        let volume = (read.as_ref().ok()).and_then(|stat| VolumeToken::of(&stat.extra));
+        self.name_read_or_fault(path, read)
+            .map(|found| (found, volume))
+    }
+
     fn name_read_or_fault(
         &self,
         path: &Path,
@@ -241,16 +266,25 @@ impl Disk {
     ) -> Result<NameRead, PathFault> {
         match read {
             Ok(stat) => Ok(NameRead::of(&stat)),
-            Err(error)
-                if error.kind() == io::ErrorKind::NotFound && self.share_is_not_mounted(path) =>
-            {
-                Err(PathFault {
-                    cause: PathFaultCause::ShareNotConnected,
-                    source: error,
-                })
-            }
-            Err(error) => Err(PathFault::of(error)),
+            Err(error) => Err(self.fault_at(path, error)),
         }
+    }
+
+    /// Why a call of this service on `path` failed: [`PathFault::of`], with
+    /// "nothing is there" told as a share that is not connected where `path`
+    /// is on one.
+    ///
+    /// Probes: none, except one of the local disk for a path where shares
+    /// appear, on no mounted share, that was not found.
+    pub fn fault_at(&self, path: &Path, error: impl Into<io::Error>) -> PathFault {
+        let source = error.into();
+        if source.kind() == io::ErrorKind::NotFound && self.share_is_not_mounted(path) {
+            return PathFault {
+                cause: PathFaultCause::ShareNotConnected,
+                source,
+            };
+        }
+        PathFault::of(source)
     }
 
     /// [`Self::read_name_blocking`] off the async runtime, bounded as
@@ -268,11 +302,21 @@ impl Disk {
             .await
     }
 
-    async fn read_bounded(
+    /// [`Self::read_target_with_volume_blocking`] off the async runtime,
+    /// bounded as [`Self::read_name`] is.
+    pub async fn read_target_with_volume(
+        &self,
+        path: impl Into<PathBuf>,
+    ) -> Result<(NameRead, Option<VolumeToken>), PathFault> {
+        self.read_bounded(path.into(), Self::read_target_with_volume_blocking)
+            .await
+    }
+
+    async fn read_bounded<T: Send + 'static>(
         &self,
         path: PathBuf,
-        read: fn(&Self, &Path) -> Result<NameRead, PathFault>,
-    ) -> Result<NameRead, PathFault> {
+        read: fn(&Self, &Path) -> Result<T, PathFault>,
+    ) -> Result<T, PathFault> {
         let timeout = self.traits(&path).probe_timeout;
         let (owner, probed) = (self.clone(), path.clone());
         match self

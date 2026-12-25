@@ -995,7 +995,7 @@ impl MediaAnalyzer for BlockingMediaAnalyzer {
 }
 
 #[derive(Clone, Default)]
-struct CountingValidMediaAnalyzer {
+pub(super) struct CountingValidMediaAnalyzer {
     analyze_calls: Arc<AtomicUsize>,
 }
 

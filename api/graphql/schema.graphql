@@ -13379,6 +13379,10 @@ type LibraryScanProgressPayload {
 	Final scan summary, or null until a summary is available.
 	"""
 	summary: LibraryScanSummaryPayload
+	"""
+	Reason code of what ended a failed scan, or null when it has none.
+	"""
+	failureReason: String
 }
 
 """

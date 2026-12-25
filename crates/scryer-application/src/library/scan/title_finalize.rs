@@ -20,6 +20,9 @@ struct ExistingScannedMediaFile<'a> {
 pub(super) struct MovieScanReads {
     /// The volume each file read was on.
     pub(super) volumes: HashMap<String, crate::disk::VolumeToken>,
+    /// Files on a network share the walk listed or read this pass, which has
+    /// no volume to record.
+    pub(super) seen_on_share: HashSet<String>,
     /// Files with nothing at their name.
     pub(super) gone: HashSet<String>,
 }
@@ -1046,7 +1049,7 @@ pub(super) async fn finalize_movie_scan_file(
             }
             // Nothing at the name: a link that leads nowhere, which a listing
             // that hides links shows as a file. The cleanup judges it.
-            Err(failed) if failed.kind == std::io::ErrorKind::NotFound => {
+            Err(failed) if failed.cause == crate::disk::PathFaultCause::Missing => {
                 reads.gone.insert(file.path.clone());
                 return Ok(());
             }
@@ -1071,6 +1074,10 @@ pub(super) async fn finalize_movie_scan_file(
             }
         }
     };
+
+    if crate::disk::Disk::process().is_on_network_share(&file_path) {
+        reads.seen_on_share.insert(file.path.clone());
+    }
 
     let existing_files = match app
         .services

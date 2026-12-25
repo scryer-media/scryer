@@ -1929,6 +1929,7 @@ mod tests {
                 },
                 summary: None,
                 warning_message: None,
+                failure_reason: None,
             })
             .await;
 

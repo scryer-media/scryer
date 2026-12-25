@@ -153,12 +153,11 @@ enum TitleDirectory {
 /// replaced, and two for a linked one.
 async fn read_episodic_title_directory(title_dir: &Path) -> AppResult<TitleDirectory> {
     use crate::library::discovery::{BoundaryProbe, note_boundary_probe};
-    let disk = Disk::process();
     note_boundary_probe(title_dir, BoundaryProbe::Lstat);
-    let own = disk.uncached(title_dir).await;
+    let own = crate::fs_safety::settled_reading(title_dir).await?;
     let (reading, linked) = if own.is(EntryKind::Symlink) {
         note_boundary_probe(title_dir, BoundaryProbe::Follow);
-        (disk.follow(title_dir).await, true)
+        (crate::fs_safety::settled_target(title_dir).await?, true)
     } else {
         (own, false)
     };
@@ -293,7 +292,7 @@ pub(crate) enum LibraryRootState {
 
 pub(crate) async fn library_root_state(root: &Path) -> AppResult<LibraryRootState> {
     let disk = Disk::process();
-    let reading = disk.follow(root).await;
+    let reading = crate::fs_safety::settled_target(root).await?;
     match reading.exists() {
         Some(true) if reading.is(EntryKind::Directory) => {}
         Some(_) => return Ok(LibraryRootState::Missing),
@@ -304,10 +303,12 @@ pub(crate) async fn library_root_state(root: &Path) -> AppResult<LibraryRootStat
             )));
         }
     }
-    let has_entry = disk
-        .has_entries(root)
-        .await
-        .map_err(|error| AppError::Repository(format!("failed to read library root: {error}")))?;
+    let has_entry = disk.has_entries(root).await.map_err(|error| {
+        match crate::fs_safety::share_failure(root, error) {
+            Ok(unread) => unread.into(),
+            Err(error) => AppError::Repository(format!("failed to read library root: {error}")),
+        }
+    })?;
     Ok(if has_entry {
         LibraryRootState::Populated
     } else {
@@ -352,7 +353,7 @@ async fn discover_movie_title_files(
             continue;
         }
 
-        let reading = Disk::process().follow(&ordered_path_buf).await;
+        let reading = crate::fs_safety::settled_target(&ordered_path_buf).await?;
         match reading.kind() {
             Some(EntryKind::File) => {}
             Some(EntryKind::Directory) => {
@@ -444,13 +445,13 @@ async fn discover_movie_title_files(
             &candidate_path,
             crate::library::discovery::BoundaryProbe::Lstat,
         );
-        let own = Disk::process().uncached(&candidate_path).await;
+        let own = crate::fs_safety::settled_reading(&candidate_path).await?;
         let reading = if own.is(EntryKind::Symlink) {
             crate::library::discovery::note_boundary_probe(
                 &candidate_path,
                 crate::library::discovery::BoundaryProbe::Follow,
             );
-            let reading = Disk::process().follow(&candidate_path).await;
+            let reading = crate::fs_safety::settled_target(&candidate_path).await?;
             // The folder the title records is converted before anything is
             // read through it.
             if reading.is(EntryKind::Directory) {
@@ -589,7 +590,8 @@ impl StaleFiles {
             self.alive.insert(id.to_owned());
             return;
         }
-        if read.is_some() {
+        // A share follows no links, so nothing on one is judged by a volume.
+        if read.is_some() || Disk::process().is_on_network_share(path) {
             self.seen(id, read);
             return;
         }
@@ -1309,8 +1311,9 @@ async fn cleanup_missing_movie_title_records(
     title: &Title,
     cleanup: &LibraryScanMovieCleanupContext,
     movie_scope: &MovieScanScope,
-    read_volumes: &HashMap<String, VolumeToken>,
+    reads: &MovieScanReads,
 ) -> bool {
+    let read_volumes = &reads.volumes;
     let mut title_updated = false;
     // The quality profiles that lost a file; each reopens only its own movie.
     let mut lost_profile_slots = std::collections::BTreeSet::new();
@@ -1366,6 +1369,10 @@ async fn cleanup_missing_movie_title_records(
         // gave.
         if let Some(volume) = read_volumes.get(&media_file.file_path) {
             stale.seen(&media_file.id, Some(volume.clone()));
+            continue;
+        }
+        if reads.seen_on_share.contains(&media_file.file_path) {
+            stale.seen(&media_file.id, None);
             continue;
         }
         let file_path = stored_path_to_path_buf(&media_file.file_path);
@@ -1437,6 +1444,7 @@ async fn cleanup_missing_movie_title_records(
             .is_some_and(|path| movie_scope.file_is_outside_canonical_folder(path));
         let missing_by_path = if let Some(path) = collection.ordered_path.as_deref()
             && !read_volumes.contains_key(path)
+            && !reads.seen_on_share.contains(path)
         {
             stale
                 .movie_path_confirmed_missing(None, Path::new(path))
@@ -3230,6 +3238,11 @@ impl AppUseCase {
             if summary.imported > imported_before {
                 newly_imported_paths.insert(file.path.clone());
             }
+            // A session's discovery counts the movies it finds; a walk of one
+            // title has only this to count its files.
+            if mode == LibraryScanTitleWalkMode::OneOff && !reads.gone.contains(&file.path) {
+                summary.scanned += 1;
+            }
             if let Some(coordinator) = session_coordinator.as_ref() {
                 coordinator.mark_file_completed(1).await;
             }
@@ -3250,14 +3263,9 @@ impl AppUseCase {
                 &discovered_files,
             );
             let (_, arr_updated) = arr_adoptions.apply(self, &title, &mut summary).await;
-            let cleanup_updated = cleanup_missing_movie_title_records(
-                self,
-                &title,
-                &cleanup,
-                &movie_scope,
-                &reads.volumes,
-            )
-            .await;
+            let cleanup_updated =
+                cleanup_missing_movie_title_records(self, &title, &cleanup, &movie_scope, &reads)
+                    .await;
             let roles_updated = normalize_movie_file_roles_after_scan(
                 self,
                 &title,
@@ -3818,7 +3826,7 @@ impl AppUseCase {
                         // Nothing at the name: a link that leads nowhere, which
                         // a listing that hides links shows as a file. It is
                         // judged with the tracked files the walk did not find.
-                        Err(failed) if failed.kind == std::io::ErrorKind::NotFound => {
+                        Err(failed) if failed.cause == crate::disk::PathFaultCause::Missing => {
                             stat_elapsed = stat_elapsed.saturating_add(stat_started.elapsed());
                             if tracked {
                                 remaining_existing_paths.insert(file.path.clone());

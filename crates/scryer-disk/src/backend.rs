@@ -203,6 +203,18 @@ pub(crate) trait RawVisit: Send + Sync {
     fn kind(&self) -> io::Result<EntryKind>;
     /// The entry's own length; a link is not followed.
     fn len(&self) -> io::Result<u64>;
+    /// The size and modification time the listing itself carried for a
+    /// regular file. `None` where reading them would take a call.
+    fn listed_file(&self) -> Option<ListedFile> {
+        None
+    }
+}
+
+/// What a listing told of a regular file, with no read of the file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ListedFile {
+    pub size: u64,
+    pub modified: std::time::SystemTime,
 }
 
 impl RawVisit for std::fs::DirEntry {

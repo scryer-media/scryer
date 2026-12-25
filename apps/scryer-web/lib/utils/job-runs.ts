@@ -206,6 +206,8 @@ export function normalizeLibraryScanProgress(
           unmatched: normalizeNumber(value.summary.unmatched),
         }
       : null,
+    failureReason:
+      typeof value.failureReason === "string" ? value.failureReason : null,
   };
 }
 

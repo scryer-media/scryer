@@ -109,6 +109,8 @@ pub struct LibraryScanSession {
     pub file_progress: LibraryScanPhaseProgress,
     pub summary: Option<LibraryScanSummary>,
     pub warning_message: Option<String>,
+    /// The reason code of what ended a failed scan, where it has one.
+    pub failure_reason: Option<String>,
 }
 
 impl LibraryScanSession {
@@ -131,6 +133,7 @@ impl LibraryScanSession {
             file_progress: LibraryScanPhaseProgress::default(),
             summary: None,
             warning_message: None,
+            failure_reason: None,
         }
     }
 
@@ -1061,7 +1064,16 @@ impl LibraryScanTracker {
         Some(event.session)
     }
 
+    #[cfg(test)]
     pub(crate) async fn fail_session(&self, session_id: &str) -> Option<LibraryScanSession> {
+        self.fail_session_with_reason(session_id, None).await
+    }
+
+    pub(crate) async fn fail_session_with_reason(
+        &self,
+        session_id: &str,
+        reason: Option<&'static str>,
+    ) -> Option<LibraryScanSession> {
         let event = {
             let mut state = self.state.lock().await;
             let mut session = state.sessions.remove(session_id)?;
@@ -1072,6 +1084,7 @@ impl LibraryScanTracker {
             state.pending_deltas.remove(session_id);
             state.file_progress_cadence.remove(session_id);
             session.status = LibraryScanStatus::Failed;
+            session.failure_reason = reason.map(str::to_string);
             state.next_sequence = state.next_sequence.saturating_add(1);
             LibraryScanTrackerEvent {
                 sequence: state.next_sequence,
@@ -1210,6 +1223,7 @@ pub fn reduce_library_scan_projection_event(
                 .unwrap_or_else(|| library_scan_session_from_failed(data, event));
             session.updated_at = event.occurred_at;
             session.status = LibraryScanStatus::Failed;
+            session.failure_reason = data.reason.clone();
             session.title_match_total_known = true;
             session.metadata_total_known = true;
             session.file_total_known = true;
@@ -1247,6 +1261,7 @@ fn library_scan_session_from_started(
         file_progress: LibraryScanPhaseProgress::default(),
         summary: None,
         warning_message: None,
+        failure_reason: None,
     }
 }
 
@@ -1271,6 +1286,7 @@ fn library_scan_session_from_title_discovered(
         file_progress: LibraryScanPhaseProgress::default(),
         summary: None,
         warning_message: None,
+        failure_reason: None,
     }
 }
 
@@ -1295,6 +1311,7 @@ fn library_scan_session_from_progressed(
         file_progress: LibraryScanPhaseProgress::default(),
         summary: None,
         warning_message: None,
+        failure_reason: None,
     };
     apply_library_scan_progress(&mut session, data, event);
     session
@@ -1321,6 +1338,7 @@ fn library_scan_session_from_completed(
         file_progress: LibraryScanPhaseProgress::default(),
         summary: None,
         warning_message: None,
+        failure_reason: None,
     };
     apply_library_scan_completed(&mut session, data, event);
     session
@@ -1347,6 +1365,7 @@ fn library_scan_session_from_failed(
         file_progress: LibraryScanPhaseProgress::default(),
         summary: None,
         warning_message: None,
+        failure_reason: None,
     }
 }
 
@@ -1371,6 +1390,7 @@ fn library_scan_session_from_canceled(
         file_progress: LibraryScanPhaseProgress::default(),
         summary: None,
         warning_message: None,
+        failure_reason: None,
     };
     apply_library_scan_canceled(&mut session, data, event);
     session

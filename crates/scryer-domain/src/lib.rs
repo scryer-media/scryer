@@ -6997,6 +6997,10 @@ pub struct LibraryScanCanceledEventData {
 pub struct LibraryScanFailedEventData {
     pub session_id: String,
     pub error_message: String,
+    /// The reason code of what ended the scan. `None` for a scan that ended
+    /// with no code, and for events written before the field was.
+    #[serde(default)]
+    pub reason: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

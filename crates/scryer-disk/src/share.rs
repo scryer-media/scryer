@@ -51,7 +51,8 @@ pub(crate) use self::finding::find_servers;
 pub(crate) use self::mounting::{check, list_shares, problem_of};
 use super::backend::{
     ClaimedRenameFailed, DirEntries, DiskBackend, Extra, FolderHold, FolderOpen, HeldFolder,
-    Listing, RawEntry, RawStat, RawVisit, Refused, ServerCopying, SyncOutcome, WriteFailure,
+    ListedFile, Listing, RawEntry, RawStat, RawVisit, Refused, ServerCopying, SyncOutcome,
+    WriteFailure,
 };
 use super::{Access, DiskFile, EntryKind, FileIdentity, Open, OpenMode, OwnerOnly, Replace};
 
@@ -269,6 +270,16 @@ impl RawVisit for Visit {
     }
     fn len(&self) -> io::Result<u64> {
         Ok(self.0.size)
+    }
+    fn listed_file(&self) -> Option<ListedFile> {
+        let stat = stat_of(&self.0);
+        (stat.kind == EntryKind::File)
+            .then_some(stat.modified)
+            .flatten()
+            .map(|modified| ListedFile {
+                size: stat.len,
+                modified,
+            })
     }
 }
 
