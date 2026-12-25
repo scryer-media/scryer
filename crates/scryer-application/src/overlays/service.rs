@@ -27,6 +27,7 @@ use super::ports::{
 };
 use super::push::{JellyfinPush, PosterPushCounts, PushTitle};
 use super::reasons;
+use crate::host_tier::{HostTier, host_tier};
 use crate::{
     AppError, AppResult, AppUseCase, ImageProxyKind, ImageProxyOwnerType, ImageProxySourceRecord,
     MediaServerConnectionRepository,
@@ -47,9 +48,15 @@ pub(super) fn renders_in_flight(cores: usize) -> usize {
 const SAVE_FLUSH_TITLES: usize = 50;
 /// Longest a finished render waits to be recorded while a page draws.
 const SAVE_FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
-/// Fitted posters kept from a page's renders for its push, about 6 MB each.
-/// A copy past the bound is composed again from the original.
-const MAX_HELD_PUSH_BASES: usize = 16;
+/// Fitted posters kept from a page's renders for its push on a host of
+/// `tier`, about 6 MB each: two on a small host, one push chunk's on a
+/// standard one. A copy past the bound is composed again from the original.
+pub(super) fn max_held_push_bases(tier: HostTier) -> usize {
+    match tier {
+        HostTier::Small => 2,
+        HostTier::Standard => super::push::PUSH_CHUNK_TITLES,
+    }
+}
 /// Titles a pass over titles alone is asked for, past which a library-wide
 /// pass is asked instead.
 const MAX_PASS_TITLES: usize = 10_000;
@@ -809,6 +816,7 @@ impl AppPosterOverlayServices {
         let mut retired = Vec::new();
         let mut retired_copies = Vec::new();
         let mut held_bases = 0;
+        let max_held_bases = max_held_push_bases(host_tier());
         let mut outcomes = Vec::with_capacity(title_ids.len());
         let mut last_flush = std::time::Instant::now();
         while let Some(work) = works.next().await {
@@ -840,7 +848,7 @@ impl AppPosterOverlayServices {
             if let Some(push_key) = work.push_key {
                 // Held only up to a bound; a copy past it is composed again
                 // from the original.
-                let base = work.push_base.filter(|_| held_bases < MAX_HELD_PUSH_BASES);
+                let base = work.push_base.filter(|_| held_bases < max_held_bases);
                 held_bases += usize::from(base.is_some());
                 current.push((work.title_id.clone(), push_key, work.rerendered, base));
             }

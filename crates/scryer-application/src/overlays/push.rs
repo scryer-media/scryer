@@ -72,7 +72,7 @@ use crate::{AppError, AppResult, MediaServerConnectionRepository};
 const PUSH_TARGET_CACHE_TTL: Duration = Duration::from_secs(60);
 /// Titles pushed to every connection before the next ones, so the copies
 /// made for them can be shared between servers.
-const PUSH_CHUNK_TITLES: usize = 8;
+pub(super) const PUSH_CHUNK_TITLES: usize = 8;
 /// Encoded copies held in memory at once. A copy is at most
 /// [`super::MAX_PUSH_BYTES`], so this bounds the memory they take.
 pub(super) const MAX_HELD_COPIES: usize = 16;
