@@ -548,6 +548,30 @@ impl AppUseCase {
                 continue;
             }
             let label = health_library_root_label(&root);
+            // Only the disk service reads a network share: one round trip. A
+            // share says nothing about whether the root is read-only.
+            let path = std::path::Path::new(&root.path);
+            if path.starts_with(scryer_disk::NETWORK_ROOT) {
+                let (message, reason) = match crate::fs_safety::settled_target(path).await {
+                    Ok(reading) if reading.exists() == Some(false) => (
+                        format!("{label} root folder does not exist: {}", root.path),
+                        None,
+                    ),
+                    Ok(_) => continue,
+                    Err(unread) => {
+                        let message = format!("{label} root folder: {unread}");
+                        (message, crate::AppError::from(unread).reason())
+                    }
+                };
+                results.push(HealthCheckResult {
+                    source: "RootFolder".into(),
+                    status: HealthCheckStatus::Error,
+                    message,
+                    reason,
+                    facts: Vec::new(),
+                });
+                continue;
+            }
             match tokio::fs::metadata(&root.path).await {
                 Err(_) => results.push(HealthCheckResult {
                     source: "RootFolder".into(),

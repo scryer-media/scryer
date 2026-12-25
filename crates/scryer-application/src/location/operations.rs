@@ -3669,7 +3669,6 @@ pub(super) async fn read_destination_entries(
 ///   the check found the same takes too, and a marker of the source's own
 ///   otherwise. A pair the check could not settle leaves the source `None`,
 ///   which the planner reports rather than guessing.
-#[allow(clippy::disallowed_methods)] // disk-guard: raw dev/ino same-file check
 pub(crate) async fn quick_check_name_collisions(
     files: &mut [SourceFile],
     destination_entries: &mut [DestinationItem],

@@ -27,6 +27,7 @@
 //! alone.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -576,8 +577,15 @@ async fn stage_same_filesystem_file(
         })?;
     #[cfg(unix)]
     if seen.kind() == Some(EntryKind::Symlink) {
-        let target = tokio::fs::read_link(source).await.map_err(|error| {
-            AppError::Repository(format!("cannot read link {}: {error}", source.display()))
+        let target = Disk::process().read_link(source).await.map_err(|error| {
+            match crate::fs_safety::share_failure(source, error) {
+                Ok(unread) => unread.into(),
+                Err(error) => AppError::Repository(format!(
+                    "cannot read link {}: {}",
+                    source.display(),
+                    std::io::Error::from(error)
+                )),
+            }
         })?;
         if tokio::fs::symlink_metadata(destination).await.is_ok() {
             return Ok(tokio::fs::read_link(destination).await.ok().as_ref() == Some(&target));
@@ -853,7 +861,6 @@ pub(super) async fn distinct_directory_entries(source: &Path, destination: &Path
 
 /// [`distinct_directory_entries`] once the folders are read: `parents` is
 /// how the disk service's reads of the two folders compare.
-#[allow(clippy::disallowed_methods)] // disk-guard: early-exit listing
 pub(super) async fn distinct_entries_in(
     parents: Sameness,
     source: &Path,
@@ -870,15 +877,20 @@ pub(super) async fn distinct_entries_in(
     /// Whether `folder`'s listing holds `name` exactly. One listing,
     /// stopped at the name.
     async fn lists(folder: &Path, name: &std::ffi::OsStr) -> bool {
-        let Ok(mut entries) = tokio::fs::read_dir(folder).await else {
-            return false;
-        };
-        while let Ok(Some(entry)) = entries.next_entry().await {
-            if entry.file_name() == name {
-                return true;
-            }
-        }
-        false
+        let name = name.to_os_string();
+        Disk::process()
+            .visit(folder, false, move |found, entry| {
+                let Ok(entry) = entry else {
+                    return ControlFlow::Break(());
+                };
+                if entry.name() == name {
+                    *found = true;
+                    return ControlFlow::Break(());
+                }
+                ControlFlow::Continue(())
+            })
+            .await
+            .unwrap_or(false)
     }
     // One name under folders not shown to be two is never shown two entries
     // by listing: the same folder lists it under each spelling.
@@ -889,19 +901,22 @@ pub(super) async fn distinct_entries_in(
         return lists(source_parent, source_name).await
             && lists(destination_parent, destination_name).await;
     }
-    let Ok(mut entries) = tokio::fs::read_dir(source_parent).await else {
-        return false;
-    };
-    let (mut saw_source, mut saw_destination) = (false, false);
-    while let Ok(Some(entry)) = entries.next_entry().await {
-        let name = entry.file_name();
-        saw_source |= name == source_name;
-        saw_destination |= name == destination_name;
-        if saw_source && saw_destination {
-            return true;
-        }
-    }
-    false
+    let (source_name, destination_name) =
+        (source_name.to_os_string(), destination_name.to_os_string());
+    let seen = Disk::process()
+        .visit(source_parent, (false, false), move |seen, entry| {
+            let Ok(entry) = entry else {
+                return ControlFlow::Break(());
+            };
+            seen.0 |= entry.name() == source_name;
+            seen.1 |= entry.name() == destination_name;
+            if *seen == (true, true) {
+                return ControlFlow::Break(());
+            }
+            ControlFlow::Continue(())
+        })
+        .await;
+    matches!(seen, Ok((true, true)))
 }
 
 /// Whether two reads are one regular file, two, or cannot be told apart.

@@ -16,6 +16,9 @@
 //! - **Resumable.** See the cursor note below.
 //! - **Skips** unavailable mounts, files an active location operation owns, and
 //!   files that already carry a current full hash.
+//! - **Reads a network share through the disk service**, like any other path. A
+//!   share that is away or refuses is reported once per run with its reason
+//!   code, the rest of its files are skipped, and all of them stay queued.
 //! - **Never visits** a library whose backfill is turned off. Its files are
 //!   left out of the queue itself, so the job makes no probe and no read on
 //!   that library's disks. Their hashes are taken when something needs them:
@@ -52,6 +55,8 @@ use std::time::Duration;
 use chrono::{DateTime, Local, TimeZone, Timelike, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::disk::{Disk, Open, PathFault, PathFaultCause, PathReading};
+use crate::fs_safety::{share_error_or, share_fault};
 use crate::location::model::PersistedContentHashes;
 use crate::location::ownership_guard::OwnedEntity;
 use crate::location::verify::StreamedContentHasher;
@@ -248,7 +253,8 @@ pub struct FullHashBackfillCursor {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum BackfillSkip {
     /// The file, or the directory it should live in, is not readable — an
-    /// unmounted share, a removed disk, a deleted file.
+    /// unmounted disk, a deleted file, or a network share this run already
+    /// found away.
     UnavailableMount,
     /// A live location operation owns the title or the root.
     OwnedByOperation,
@@ -476,6 +482,9 @@ impl AppUseCase {
         let mut cursor = self.read_full_hash_backfill_cursor().await;
         let mut persisted_cursor = cursor.clone();
         let mut summary = FullHashBackfillSummary::default();
+        // The network shares this run found away. Holds at most one entry per
+        // share, and goes with the run.
+        let mut away_shares = HashSet::new();
         let library_generation = &self.runtime.jobs.full_hash_library_generation;
 
         'sweep: while summary.examined < options.files_per_run {
@@ -532,6 +541,7 @@ impl AppUseCase {
                     .backfill_one_media_file(
                         &candidate,
                         &owned,
+                        &away_shares,
                         io.clone(),
                         &cancellation,
                         permit.clone(),
@@ -547,11 +557,16 @@ impl AppUseCase {
                         skipped = true;
                         summary.record_skip(skip);
                     }
-                    Err(BackfillOutcome::Failed { reason, code }) => {
+                    Err(BackfillOutcome::Failed {
+                        reason,
+                        code,
+                        away_share,
+                    }) => {
                         if cancellation.is_cancelled() {
                             summary.cancelled = true;
                             break 'sweep;
                         }
+                        away_shares.extend(away_share);
                         summary.record_failure(&candidate.id, &candidate.file_path, &reason, code);
                         tracing::warn!(
                             media_file_id = %candidate.id,
@@ -618,6 +633,7 @@ impl AppUseCase {
         &self,
         candidate: &MediaFileHashCandidate,
         owned: &OwnedScope,
+        away_shares: &HashSet<PathBuf>,
         io: std::sync::Arc<HashIoStats>,
         cancellation: &tokio_util::sync::CancellationToken,
         permit: std::sync::Arc<BackfillPermits>,
@@ -628,19 +644,44 @@ impl AppUseCase {
             return Err(BackfillOutcome::Skipped(BackfillSkip::OwnedByOperation));
         }
 
-        // Stat the parent before the file: an unmounted share answers "no such
-        // directory" instantly, where opening the file itself can block on a
-        // dead network mount.
-        if let Some(parent) = path.parent()
-            && crate::disk::Disk::process().follow(parent).await.exists() != Some(true)
-        {
-            return Err(BackfillOutcome::Skipped(BackfillSkip::UnavailableMount));
-        }
-        let disk = crate::disk::Disk::process();
-        let before = disk
-            .fingerprint_followed(&path)
-            .await
-            .map_err(|_| BackfillOutcome::Skipped(BackfillSkip::UnavailableMount))?;
+        let disk = Disk::process();
+        let share = network_share_name(&path);
+        let before = if let Some(share) = &share {
+            // A share this run found away is not asked again for each file.
+            if away_shares.contains(share) {
+                return Err(BackfillOutcome::Skipped(BackfillSkip::UnavailableMount));
+            }
+            // One round trip: the disk service bounds a share that is away.
+            match disk.read_target(&path).await {
+                Ok(read) => read.mark,
+                Err(fault) => {
+                    let away = share_is_away(fault.cause());
+                    return Err(match share_fault(&path, fault) {
+                        Ok(unread) => {
+                            let error = AppError::from(unread);
+                            BackfillOutcome::Failed {
+                                code: error.reason(),
+                                reason: error.to_string(),
+                                away_share: away.then(|| share.clone()),
+                            }
+                        }
+                        Err(_) => BackfillOutcome::Skipped(BackfillSkip::UnavailableMount),
+                    });
+                }
+            }
+        } else {
+            // Stat the parent before the file: an unmounted share answers "no
+            // such directory" instantly, where opening the file itself can
+            // block on a dead network mount.
+            if let Some(parent) = path.parent()
+                && disk.follow(parent).await.exists() != Some(true)
+            {
+                return Err(BackfillOutcome::Skipped(BackfillSkip::UnavailableMount));
+            }
+            disk.fingerprint_followed(&path)
+                .await
+                .map_err(|_| BackfillOutcome::Skipped(BackfillSkip::UnavailableMount))?
+        };
 
         // The queue predicate already excluded hashed rows, but a copy or an
         // import can hash this file between the page query and its turn. One
@@ -676,21 +717,23 @@ impl AppUseCase {
                     current.size_bytes
                 ),
                 code: Some(crate::error_reasons::location::BACKFILL_SIZE_MISMATCH),
+                away_share: None,
             });
         }
 
         let hashes =
             hash_file_cancellable(path.clone(), io, cancellation.child_token(), Some(permit))
                 .await
-                .map_err(|error| BackfillOutcome::failed(error.to_string()))?;
+                .map_err(BackfillOutcome::from)?;
         let bytes = hashes.size_bytes;
-        let after = disk.fingerprint_followed(&path).await.map_err(|reading| {
-            BackfillOutcome::failed(format!(
-                "cannot read {}: {}",
-                path.display(),
-                reading.describe_absence()
-            ))
-        })?;
+        let after = if share.is_some() {
+            let read = disk.read_target(&path).await;
+            read.map_err(|fault| unreadable_after(&path, fault))?.mark
+        } else {
+            disk.fingerprint_followed(&path)
+                .await
+                .map_err(|reading| absent_after(&path, &reading))?
+        };
         if !before.compare(&after).is_untouched() || !after.is_len(bytes) {
             return Err(BackfillOutcome::failed("file changed while hashing"));
         }
@@ -705,6 +748,7 @@ impl AppUseCase {
                     current.size_bytes
                 ),
                 code: Some(crate::error_reasons::location::BACKFILL_SIZE_MISMATCH),
+                away_share: None,
             });
         }
 
@@ -803,6 +847,8 @@ enum BackfillOutcome {
         reason: String,
         /// The stable code for a failure a client can tell apart.
         code: Option<&'static str>,
+        /// The network share the file is on, when the whole share is away.
+        away_share: Option<PathBuf>,
     },
 }
 
@@ -811,8 +857,56 @@ impl BackfillOutcome {
         Self::Failed {
             reason: reason.into(),
             code: None,
+            away_share: None,
         }
     }
+}
+
+impl From<AppError> for BackfillOutcome {
+    fn from(error: AppError) -> Self {
+        Self::Failed {
+            code: error.reason(),
+            reason: error.to_string(),
+            away_share: None,
+        }
+    }
+}
+
+/// The host and share `path` names below the folder network shares appear
+/// under. `None` for a local path. Reads nothing.
+fn network_share_name(path: &Path) -> Option<PathBuf> {
+    let below = path.strip_prefix(scryer_disk::NETWORK_ROOT).ok()?;
+    Some(below.components().take(2).collect())
+}
+
+/// Whether `cause` says the whole share is away, rather than one file of it.
+fn share_is_away(cause: PathFaultCause) -> bool {
+    match cause {
+        PathFaultCause::ShareNotConnected
+        | PathFaultCause::HostUnreachable
+        | PathFaultCause::ConnectionRefused
+        | PathFaultCause::TimedOut
+        | PathFaultCause::ConnectionLost
+        | PathFaultCause::SignInRefused
+        | PathFaultCause::ShareNotFound => true,
+        PathFaultCause::Missing | PathFaultCause::AccessDenied | PathFaultCause::Other => false,
+    }
+}
+
+/// Why a share's file could not be read again once its bytes were.
+fn unreadable_after(path: &Path, fault: PathFault) -> AppError {
+    share_error_or(path, fault, |fault| {
+        AppError::Repository(format!("cannot read {}: {fault}", path.display()))
+    })
+}
+
+/// Why a local file could not be read again once its bytes were.
+fn absent_after(path: &Path, reading: &PathReading) -> AppError {
+    AppError::Repository(format!(
+        "cannot read {}: {}",
+        path.display(),
+        reading.describe_absence()
+    ))
 }
 
 type BackfillPermits = (
@@ -837,7 +931,9 @@ fn duration_ms(value: Duration) -> u64 {
 /// (see [`crate::location::verify`]'s measurements), and having it persisted
 /// means a later move can compare a destination read-back against a stored
 /// value instead of re-reading the source.
-#[allow(clippy::disallowed_methods)] // disk-guard: hinted handle
+///
+/// The disk service opens the file with a sequential hint. Over a network
+/// share the reads run front to back, so its client reads ahead.
 async fn hash_file_cancellable(
     path: PathBuf,
     io: std::sync::Arc<HashIoStats>,
@@ -865,17 +961,22 @@ async fn hash_file_cancellable(
                         "Full-hash backfill cancelled",
                     ));
                 }
-                let mut file = open_full_hash_backfill_file(&path).map_err(|error| {
-                    AppError::Repository(format!(
-                        "failed to open {} for full-hash backfill: {error}",
-                        path.display()
-                    ))
-                })?;
-                let before = crate::disk::Mark::of(
-                    &file
-                        .metadata()
-                        .map_err(|error| AppError::Repository(error.to_string()))?,
-                );
+                // Why the file could not be opened or read: a network share's
+                // typed refusal, or the disk's own words.
+                let failed = |doing: &str, error: std::io::Error| {
+                    share_error_or(&path, PathFault::of(error), |fault| {
+                        AppError::Repository(format!(
+                            "failed to {doing} {} for full-hash backfill: {}",
+                            path.display(),
+                            fault.words()
+                        ))
+                    })
+                };
+                let disk = Disk::process();
+                let mut file = disk
+                    .open_blocking(&path, Open::read().sequentially())
+                    .map_err(|error| failed("open", error.into()))?;
+                let before = file.mark().map_err(|error| failed("read", error))?;
                 let mut hasher = StreamedContentHasher::new();
                 let mut buffer = vec![0u8; FULL_HASH_BACKFILL_CHUNK_BYTES];
                 loop {
@@ -893,12 +994,7 @@ async fn hash_file_cancellable(
                         read_started.elapsed().as_nanos().min(u64::MAX as u128) as u64,
                         std::sync::atomic::Ordering::Relaxed,
                     );
-                    let read = read_result.map_err(|error| {
-                        AppError::Repository(format!(
-                            "failed to read {} for full-hash backfill: {error}",
-                            path.display()
-                        ))
-                    })?;
+                    let read = read_result.map_err(|error| failed("read", error))?;
                     if read == 0 {
                         break;
                     }
@@ -911,15 +1007,13 @@ async fn hash_file_cancellable(
                         std::sync::atomic::Ordering::Relaxed,
                     );
                 }
-                let after = crate::disk::Disk::process()
-                    .fingerprint_followed_blocking(&path)
-                    .map_err(|reading| {
-                        AppError::Repository(format!(
-                            "cannot read {}: {}",
-                            path.display(),
-                            reading.describe_absence()
-                        ))
-                    })?;
+                let after = if network_share_name(&path).is_some() {
+                    let read = disk.read_target_blocking(&path);
+                    read.map_err(|fault| unreadable_after(&path, fault))?.mark
+                } else {
+                    disk.fingerprint_followed_blocking(&path)
+                        .map_err(|reading| absent_after(&path, &reading))?
+                };
                 if cancellation.is_cancelled() {
                     return Err(AppError::validation_refused(
                         crate::error_reasons::location::FULL_HASH_BACKFILL_CANCELLED,
@@ -943,30 +1037,6 @@ async fn hash_file_cancellable(
     receive.await.map_err(|error| {
         AppError::Repository(format!("full-hash backfill task failed to join: {error}"))
     })?
-}
-
-/// Opens a buffered, read-only handle with a sequential access hint where supported.
-#[allow(clippy::disallowed_methods)] // disk-guard: sequential-scan open hint
-fn open_full_hash_backfill_file(path: &Path) -> std::io::Result<std::fs::File> {
-    let mut options = std::fs::OpenOptions::new();
-    options.read(true);
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_SEQUENTIAL_SCAN;
-
-        options.custom_flags(FILE_FLAG_SEQUENTIAL_SCAN);
-    }
-    let file = options.open(path)?;
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    {
-        use std::os::fd::AsRawFd;
-
-        // Advisory only: unsupported filesystems must still be hashable.
-        // SAFETY: the file owns this live descriptor; zero length covers the whole file.
-        let _ = unsafe { libc::posix_fadvise(file.as_raw_fd(), 0, 0, libc::POSIX_FADV_SEQUENTIAL) };
-    }
-    Ok(file)
 }
 
 /// Applied only to this short-lived reader thread, never to a runtime pool.
@@ -1017,30 +1087,39 @@ mod tests {
     use super::*;
     use chrono::{FixedOffset, TimeZone};
 
-    #[test]
-    fn full_hash_backfill_opens_existing_files_read_only_without_changing_contents() {
-        use std::io::{Read, Write};
+    async fn hashed(path: &Path) -> AppResult<crate::location::model::StreamedContentHashes> {
+        crate::test_wait::within_deadline(
+            "full hash of one file",
+            hash_file_cancellable(
+                path.to_path_buf(),
+                std::sync::Arc::default(),
+                tokio_util::sync::CancellationToken::new(),
+                None,
+            ),
+        )
+        .await
+    }
 
+    #[tokio::test]
+    async fn full_hash_backfill_reads_existing_files_without_changing_contents() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("media.bin");
         let contents = b"synthetic media bytes";
         std::fs::write(&path, contents).unwrap();
 
-        let mut file = open_full_hash_backfill_file(&path).unwrap();
-        assert!(file.write_all(b"changed bytes").is_err());
-        let mut actual = Vec::new();
-        file.read_to_end(&mut actual).unwrap();
-        assert_eq!(actual, contents);
+        let hashes = hashed(&path).await.unwrap();
+        assert_eq!(hashes.full_blake3, blake3::hash(contents).to_hex().as_str());
+        assert_eq!(hashes.size_bytes, contents.len() as u64);
         assert_eq!(std::fs::read(&path).unwrap(), contents);
     }
 
-    #[test]
-    fn full_hash_backfill_open_does_not_create_missing_files() {
+    #[tokio::test]
+    async fn full_hash_backfill_does_not_create_missing_files() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("missing.bin");
 
-        let error = open_full_hash_backfill_file(&path).unwrap_err();
-        assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+        let error = hashed(&path).await.unwrap_err();
+        assert!(matches!(error, AppError::Repository(_)));
         assert!(!path.exists());
     }
 
