@@ -720,6 +720,7 @@ pub use subtitles::orchestration::{
     DownloadSubtitleForMediaFileRequest, SubtitleFileSearchTrigger, SubtitleSearchOutcome,
     SubtitleSearchStatus, spawn_subtitle_search_for_file, start_background_subtitle_poller,
 };
+pub use subtitles::refusal::SubtitleReason;
 
 pub(crate) const LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY: usize = 4;
 pub(crate) const LIBRARY_SCAN_MOVIE_TITLE_ANALYSIS_GROUP_CONCURRENCY: usize = 24;

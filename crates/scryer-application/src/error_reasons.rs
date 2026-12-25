@@ -5817,202 +5817,225 @@ pub mod application_upgrade {
 
 pub mod subtitles {
     /// Select between one and 1000 episodes from the same series.
-    pub const BATCH_SELECTION_INVALID: &str = "SUBTITLES_BATCH_SELECTION_INVALID";
+    pub const BATCH_SELECTION_INVALID: &str = crate::SubtitleReason::BatchSelectionInvalid.code();
     /// Subtitle handling is disabled.
-    pub const BATCH_DISABLED: &str = "SUBTITLES_BATCH_DISABLED";
+    pub const BATCH_DISABLED: &str = crate::SubtitleReason::BatchDisabled.code();
     /// No wanted subtitle languages are configured.
-    pub const BATCH_LANGUAGES_REQUIRED: &str = "SUBTITLES_BATCH_LANGUAGES_REQUIRED";
+    pub const BATCH_LANGUAGES_REQUIRED: &str = crate::SubtitleReason::BatchLanguagesRequired.code();
     /// An episode subtitle batch is already running.
-    pub const BATCH_ALREADY_RUNNING: &str = "SUBTITLES_BATCH_ALREADY_RUNNING";
+    pub const BATCH_ALREADY_RUNNING: &str = crate::SubtitleReason::BatchAlreadyRunning.code();
 
     /// Invalid subtitle language code.
-    pub const SUBTITLE_LANGUAGE_CODE_INVALID: &str = "SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID";
+    pub const SUBTITLE_LANGUAGE_CODE_INVALID: &str =
+        crate::SubtitleReason::SubtitleLanguageCodeInvalid.code();
     /// Unsupported subtitle format.
-    pub const SUBTITLE_FORMAT_UNSUPPORTED: &str = "SUBTITLES_SUBTITLE_FORMAT_UNSUPPORTED";
+    pub const SUBTITLE_FORMAT_UNSUPPORTED: &str =
+        crate::SubtitleReason::SubtitleFormatUnsupported.code();
     /// Subtitle provider config name must not be empty.
     pub const SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED: &str =
-        "SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED";
+        crate::SubtitleReason::SubtitleProviderConfigNameRequired.code();
     /// Subtitle provider type must not be empty.
-    pub const SUBTITLE_PROVIDER_TYPE_REQUIRED: &str = "SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED";
+    pub const SUBTITLE_PROVIDER_TYPE_REQUIRED: &str =
+        crate::SubtitleReason::SubtitleProviderTypeRequired.code();
     /// At least one subtitle provider config field must be provided.
     pub const SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED: &str =
-        "SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED";
+        crate::SubtitleReason::SubtitleProviderConfigFieldRequired.code();
     /// Subtitle provider config was not found.
     pub const SUBTITLE_PROVIDER_CONFIG_NOT_FOUND: &str =
-        "SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND";
+        crate::SubtitleReason::SubtitleProviderConfigNotFound.code();
     /// No subtitle plugin for provider type was not found.
     pub const SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND: &str =
-        "SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND";
+        crate::SubtitleReason::SubtitlePluginProviderTypeNotFound.code();
     /// Subtitle provider config_json must be a JSON object.
     pub const SUBTITLE_PROVIDER_CONFIG_JSON_INVALID: &str =
-        "SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID";
+        crate::SubtitleReason::SubtitleProviderConfigJsonInvalid.code();
     /// File too small for subtitle file hash.
     pub const FILE_TOO_SMALL_SUBTITLE_FILE_HASH: &str =
-        "SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH";
+        crate::SubtitleReason::FileTooSmallSubtitleFileHash.code();
     /// Unsupported subtitle artifact format.
     pub const SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED: &str =
-        "SUBTITLES_SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED";
+        crate::SubtitleReason::SubtitleArtifactFormatUnsupported.code();
     /// Subtitle sidecar must not be a symlink.
-    pub const SIDECAR_SYMLINK_FORBIDDEN: &str = "SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN";
+    pub const SIDECAR_SYMLINK_FORBIDDEN: &str =
+        crate::SubtitleReason::SidecarSymlinkForbidden.code();
     /// Subtitle sidecar must be a regular file.
-    pub const SUBTITLE_SIDECAR_INVALID: &str = "SUBTITLES_SUBTITLE_SIDECAR_INVALID";
+    pub const SUBTITLE_SIDECAR_INVALID: &str = crate::SubtitleReason::SubtitleSidecarInvalid.code();
     /// Subtitle sidecar exceeds content probe size limit.
     pub const SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT: &str =
-        "SUBTITLES_SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT";
+        crate::SubtitleReason::SubtitleSidecarExceedsContentProbeSizeLimit.code();
     /// Subtitle sidecar changed during content probe.
     pub const SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE: &str =
-        "SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE";
+        crate::SubtitleReason::SubtitleSidecarChangedDuringContentProbe.code();
     /// No enabled subtitle providers are configured.
     pub const NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED: &str =
-        "SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED";
+        crate::SubtitleReason::NoEnabledSubtitleProvidersNotConfigured.code();
     /// Subtitle provider  is not configured was not found.
-    pub const SUBTITLE_PROVIDER_NOT_NOT_FOUND: &str = "SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND";
+    pub const SUBTITLE_PROVIDER_NOT_NOT_FOUND: &str =
+        crate::SubtitleReason::SubtitleProviderNotNotFound.code();
     /// Media file was not found.
-    pub const MEDIA_FILE_NOT_FOUND: &str = "SUBTITLES_MEDIA_FILE_NOT_FOUND";
+    pub const MEDIA_FILE_NOT_FOUND: &str = crate::SubtitleReason::MediaFileNotFound.code();
     /// Title was not found.
-    pub const TITLE_NOT_FOUND: &str = "SUBTITLES_TITLE_NOT_FOUND";
+    pub const TITLE_NOT_FOUND: &str = crate::SubtitleReason::TitleNotFound.code();
     /// Subtitle archive did not contain a supported subtitle file.
-    pub const ARCHIVE_SUBTITLE_NOT_FOUND: &str = "SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND";
+    pub const ARCHIVE_SUBTITLE_NOT_FOUND: &str =
+        crate::SubtitleReason::ArchiveSubtitleNotFound.code();
     /// Subtitle artifact exceeds nesting or input limits.
     pub const SUBTITLE_ARTIFACT_EXCEEDS_NESTING_INPUT_LIMITS: &str =
-        "SUBTITLES_SUBTITLE_ARTIFACT_EXCEEDS_NESTING_INPUT_LIMITS";
+        crate::SubtitleReason::SubtitleArtifactExceedsNestingInputLimits.code();
     /// Subtitle artifacts contain too many files.
     pub const SUBTITLE_ARTIFACTS_CONTAIN_TOO_MANY_FILES: &str =
-        "SUBTITLES_SUBTITLE_ARTIFACTS_CONTAIN_TOO_MANY_FILES";
+        crate::SubtitleReason::SubtitleArtifactsContainTooManyFiles.code();
     /// Archive plugin does not support this subtitle archive format.
     pub const ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_SUBTITLE_ARCHIVE_FORMAT: &str =
-        "SUBTITLES_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_SUBTITLE_ARCHIVE_FORMAT";
+        crate::SubtitleReason::ArchivePluginDoesNotSupportSubtitleArchiveFormat.code();
     /// Subtitle archive has multiple equally ranked subtitle files.
     pub const SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES: &str =
-        "SUBTITLES_SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES";
+        crate::SubtitleReason::SubtitleArchiveMultipleEquallyRankedSubtitleFiles.code();
     /// Subtitle archive contains too many files.
     pub const SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES: &str =
-        "SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES";
+        crate::SubtitleReason::SubtitleArchiveContainsTooManyFiles.code();
     /// Archive plugin output escaped output root.
     pub const ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT: &str =
-        "SUBTITLES_ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT";
+        crate::SubtitleReason::ArchivePluginOutputEscapedOutputRoot.code();
     /// The subtitle artifact expands beyond the 128 MiB limit.
     pub const SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT: &str =
-        "SUBTITLES_SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT";
+        crate::SubtitleReason::SubtitleArtifactExpandsBeyondByteLimit.code();
     /// A subtitle Scryer did not download already sits where the download
     /// would be saved, and Scryer does not overwrite it.
-    pub const EXISTING_SUBTITLE_NOT_DOWNLOADED: &str = "SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED";
+    pub const EXISTING_SUBTITLE_NOT_DOWNLOADED: &str =
+        crate::SubtitleReason::ExistingSubtitleNotDownloaded.code();
     /// No subtitle language profile has this id.
-    pub const PROFILE_NOT_FOUND: &str = "SUBTITLES_PROFILE_NOT_FOUND";
+    pub const PROFILE_NOT_FOUND: &str = crate::SubtitleReason::ProfileNotFound.code();
     /// A library or title uses the subtitle language profile, so it is not
     /// deleted.
-    pub const PROFILE_IN_USE: &str = "SUBTITLES_PROFILE_IN_USE";
+    pub const PROFILE_IN_USE: &str = crate::SubtitleReason::ProfileInUse.code();
     /// The default subtitle language profile cannot be deleted.
-    pub const PROFILE_DEFAULT_NOT_DELETABLE: &str = "SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE";
+    pub const PROFILE_DEFAULT_NOT_DELETABLE: &str =
+        crate::SubtitleReason::ProfileDefaultNotDeletable.code();
     /// A subtitle language profile needs a name.
-    pub const PROFILE_NAME_REQUIRED: &str = "SUBTITLES_PROFILE_NAME_REQUIRED";
+    pub const PROFILE_NAME_REQUIRED: &str = crate::SubtitleReason::ProfileNameRequired.code();
     /// Another subtitle language profile already has this name.
-    pub const PROFILE_NAME_TAKEN: &str = "SUBTITLES_PROFILE_NAME_TAKEN";
+    pub const PROFILE_NAME_TAKEN: &str = crate::SubtitleReason::ProfileNameTaken.code();
     /// The profile's cutoff names a language the profile does not list.
-    pub const PROFILE_CUTOFF_NOT_IN_PROFILE: &str = "SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE";
+    pub const PROFILE_CUTOFF_NOT_IN_PROFILE: &str =
+        crate::SubtitleReason::ProfileCutoffNotInProfile.code();
     /// The cursor of a page of files missing a subtitle is not one the
     /// server handed out.
-    pub const MISSING_CURSOR_INVALID: &str = "SUBTITLES_MISSING_CURSOR_INVALID";
+    pub const MISSING_CURSOR_INVALID: &str = crate::SubtitleReason::MissingCursorInvalid.code();
     /// No subtitle is recorded with this id.
-    pub const SUBTITLE_NOT_FOUND: &str = "SUBTITLES_SUBTITLE_NOT_FOUND";
+    pub const SUBTITLE_NOT_FOUND: &str = crate::SubtitleReason::SubtitleNotFound.code();
     /// An uploaded subtitle has no content.
-    pub const UPLOAD_EMPTY: &str = "SUBTITLES_UPLOAD_EMPTY";
+    pub const UPLOAD_EMPTY: &str = crate::SubtitleReason::UploadEmpty.code();
     /// The uploaded file could not be read from the request.
-    pub const UPLOAD_UNREADABLE: &str = "SUBTITLES_UPLOAD_UNREADABLE";
+    pub const UPLOAD_UNREADABLE: &str = crate::SubtitleReason::UploadUnreadable.code();
     /// An uploaded subtitle could not be recorded; the file it wrote was
     /// taken back out when nothing else had changed it.
-    pub const UPLOAD_NOT_RECORDED: &str = "SUBTITLES_UPLOAD_NOT_RECORDED";
+    pub const UPLOAD_NOT_RECORDED: &str = crate::SubtitleReason::UploadNotRecorded.code();
     /// Another subtitle operation is working on this media file; applying a
     /// shift or re-sync waits for nothing and is refused.
-    pub const APPLY_BUSY: &str = "SUBTITLES_APPLY_BUSY";
+    pub const APPLY_BUSY: &str = crate::SubtitleReason::ApplyBusy.code();
     /// Applying a shift or re-sync needs the recycle bin for the old file,
     /// and it is off or cannot take files. Nothing was touched.
-    pub const APPLY_RECYCLE_BIN_UNAVAILABLE: &str = "SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE";
+    pub const APPLY_RECYCLE_BIN_UNAVAILABLE: &str =
+        crate::SubtitleReason::ApplyRecycleBinUnavailable.code();
     /// The subtitle file changed or went away while a shift or re-sync was
     /// applied. Nothing was replaced.
-    pub const APPLY_FILE_CHANGED: &str = "SUBTITLES_APPLY_FILE_CHANGED";
+    pub const APPLY_FILE_CHANGED: &str = crate::SubtitleReason::ApplyFileChanged.code();
     /// The shift or re-sync would leave the subtitle exactly as it is.
-    pub const APPLY_UNCHANGED: &str = "SUBTITLES_APPLY_UNCHANGED";
+    pub const APPLY_UNCHANGED: &str = crate::SubtitleReason::ApplyUnchanged.code();
     /// The sync engine did not find a new timing, so there is nothing to
     /// apply.
-    pub const APPLY_RESYNC_NOT_ALIGNED: &str = "SUBTITLES_APPLY_RESYNC_NOT_ALIGNED";
+    pub const APPLY_RESYNC_NOT_ALIGNED: &str = crate::SubtitleReason::ApplyResyncNotAligned.code();
     /// The result worked out for an apply differs from the one previewed.
-    pub const APPLY_PREVIEW_CHANGED: &str = "SUBTITLES_APPLY_PREVIEW_CHANGED";
+    pub const APPLY_PREVIEW_CHANGED: &str = crate::SubtitleReason::ApplyPreviewChanged.code();
     /// An uploaded subtitle is larger than an upload may be.
-    pub const UPLOAD_TOO_LARGE: &str = "SUBTITLES_UPLOAD_TOO_LARGE";
+    pub const UPLOAD_TOO_LARGE: &str = crate::SubtitleReason::UploadTooLarge.code();
     /// An uploaded file is not a text subtitle Scryer reads (SRT, ASS, SSA
     /// or WebVTT).
-    pub const UPLOAD_FORMAT_UNSUPPORTED: &str = "SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED";
+    pub const UPLOAD_FORMAT_UNSUPPORTED: &str =
+        crate::SubtitleReason::UploadFormatUnsupported.code();
     /// A file already sits where the uploaded subtitle would be saved, and
     /// an upload never replaces one.
-    pub const UPLOAD_DESTINATION_TAKEN: &str = "SUBTITLES_UPLOAD_DESTINATION_TAKEN";
+    pub const UPLOAD_DESTINATION_TAKEN: &str = crate::SubtitleReason::UploadDestinationTaken.code();
     /// The subtitle is not in a timing format Scryer can shift or re-sync.
-    pub const TIMING_FORMAT_UNSUPPORTED: &str = "SUBTITLES_TIMING_FORMAT_UNSUPPORTED";
+    pub const TIMING_FORMAT_UNSUPPORTED: &str =
+        crate::SubtitleReason::TimingFormatUnsupported.code();
     /// A timing shift is larger than a shift may be.
-    pub const SHIFT_OUT_OF_RANGE: &str = "SUBTITLES_SHIFT_OUT_OF_RANGE";
+    pub const SHIFT_OUT_OF_RANGE: &str = crate::SubtitleReason::ShiftOutOfRange.code();
     /// A re-sync reference subtitle is the subtitle being re-synced, or
     /// belongs to another media file.
-    pub const RESYNC_REFERENCE_INVALID: &str = "SUBTITLES_RESYNC_REFERENCE_INVALID";
+    pub const RESYNC_REFERENCE_INVALID: &str = crate::SubtitleReason::ResyncReferenceInvalid.code();
     /// The chosen audio track does not exist on the media file, or has no
     /// language tag to pick it out by.
-    pub const RESYNC_AUDIO_TRACK_INVALID: &str = "SUBTITLES_RESYNC_AUDIO_TRACK_INVALID";
+    pub const RESYNC_AUDIO_TRACK_INVALID: &str =
+        crate::SubtitleReason::ResyncAudioTrackInvalid.code();
     /// The chosen embedded subtitle track could not be read within the
     /// part of the video a re-sync reads for a reference.
-    pub const RESYNC_EMBEDDED_READ_LIMIT: &str = "SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT";
+    pub const RESYNC_EMBEDDED_READ_LIMIT: &str =
+        crate::SubtitleReason::ResyncEmbeddedReadLimit.code();
     /// The subtitle sync plugin is not installed, or too old, so nothing
     /// can be re-synced.
-    pub const SYNC_PLUGIN_UNAVAILABLE: &str = "SUBTITLES_SYNC_PLUGIN_UNAVAILABLE";
+    pub const SYNC_PLUGIN_UNAVAILABLE: &str = crate::SubtitleReason::SyncPluginUnavailable.code();
     /// The chosen source is not an image subtitle (a PGS or VobSub track, a
     /// `.sup` file, or an `.idx` and `.sub` pair) of the media file.
-    pub const GENERATE_SOURCE_INVALID: &str = "SUBTITLES_GENERATE_SOURCE_INVALID";
+    pub const GENERATE_SOURCE_INVALID: &str = crate::SubtitleReason::GenerateSourceInvalid.code();
     /// The image track is stored in a way that is not read: an encoding
     /// other than zlib or header stripping, or VobSub without its header.
-    pub const GENERATE_TRACK_UNSUPPORTED: &str = "SUBTITLES_GENERATE_TRACK_UNSUPPORTED";
+    pub const GENERATE_TRACK_UNSUPPORTED: &str =
+        crate::SubtitleReason::GenerateTrackUnsupported.code();
     /// The image subtitle could not be read: the file is damaged or not
     /// what its name says.
-    pub const GENERATE_INPUT_UNREADABLE: &str = "SUBTITLES_GENERATE_INPUT_UNREADABLE";
+    pub const GENERATE_INPUT_UNREADABLE: &str =
+        crate::SubtitleReason::GenerateInputUnreadable.code();
     /// The image subtitle holds no pictures.
-    pub const GENERATE_INPUT_EMPTY: &str = "SUBTITLES_GENERATE_INPUT_EMPTY";
+    pub const GENERATE_INPUT_EMPTY: &str = crate::SubtitleReason::GenerateInputEmpty.code();
     /// The image subtitle is larger than a generator reads.
-    pub const GENERATE_INPUT_TOO_LARGE: &str = "SUBTITLES_GENERATE_INPUT_TOO_LARGE";
+    pub const GENERATE_INPUT_TOO_LARGE: &str = crate::SubtitleReason::GenerateInputTooLarge.code();
     /// Reading the track would read more of the video than generation reads.
-    pub const GENERATE_READ_LIMIT: &str = "SUBTITLES_GENERATE_READ_LIMIT";
+    pub const GENERATE_READ_LIMIT: &str = crate::SubtitleReason::GenerateReadLimit.code();
     /// No installed subtitle generator reads this codec in this language.
-    pub const GENERATE_GENERATOR_UNAVAILABLE: &str = "SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE";
+    pub const GENERATE_GENERATOR_UNAVAILABLE: &str =
+        crate::SubtitleReason::GenerateGeneratorUnavailable.code();
     /// A subtitle is already being generated for this media file.
-    pub const GENERATE_ALREADY_RUNNING: &str = "SUBTITLES_GENERATE_ALREADY_RUNNING";
+    pub const GENERATE_ALREADY_RUNNING: &str = crate::SubtitleReason::GenerateAlreadyRunning.code();
     /// A file already exists where the generated subtitle would be saved.
-    pub const GENERATE_DESTINATION_TAKEN: &str = "SUBTITLES_GENERATE_DESTINATION_TAKEN";
+    pub const GENERATE_DESTINATION_TAKEN: &str =
+        crate::SubtitleReason::GenerateDestinationTaken.code();
     /// The generated subtitle was written but could not be recorded, so it
     /// was taken back out.
-    pub const GENERATE_NOT_RECORDED: &str = "SUBTITLES_GENERATE_NOT_RECORDED";
+    pub const GENERATE_NOT_RECORDED: &str = crate::SubtitleReason::GenerateNotRecorded.code();
     /// The track names no language and none was chosen.
-    pub const GENERATE_LANGUAGE_REQUIRED: &str = "SUBTITLES_GENERATE_LANGUAGE_REQUIRED";
+    pub const GENERATE_LANGUAGE_REQUIRED: &str =
+        crate::SubtitleReason::GenerateLanguageRequired.code();
     /// A file the generator needs, such as a recognition model, could not
     /// be fetched or did not match its declared size and hash.
-    pub const GENERATE_RESOURCE_UNAVAILABLE: &str = "SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE";
+    pub const GENERATE_RESOURCE_UNAVAILABLE: &str =
+        crate::SubtitleReason::GenerateResourceUnavailable.code();
     /// Image subtitle OCR is turned off in the subtitle settings.
-    pub const GENERATE_DISABLED: &str = "SUBTITLES_GENERATE_DISABLED";
+    pub const GENERATE_DISABLED: &str = crate::SubtitleReason::GenerateDisabled.code();
     /// Recognition found no text in the image subtitle.
-    pub const GENERATE_NO_TEXT: &str = "SUBTITLES_GENERATE_NO_TEXT";
+    pub const GENERATE_NO_TEXT: &str = crate::SubtitleReason::GenerateNoText.code();
     /// The generated subtitle is larger than a subtitle Scryer writes.
-    pub const GENERATE_OUTPUT_TOO_LARGE: &str = "SUBTITLES_GENERATE_OUTPUT_TOO_LARGE";
+    pub const GENERATE_OUTPUT_TOO_LARGE: &str =
+        crate::SubtitleReason::GenerateOutputTooLarge.code();
     /// The generator did not finish within its time budget.
-    pub const GENERATE_TIMED_OUT: &str = "SUBTITLES_GENERATE_TIMED_OUT";
+    pub const GENERATE_TIMED_OUT: &str = crate::SubtitleReason::GenerateTimedOut.code();
     /// The generator failed for a reason it did not name more closely.
-    pub const GENERATE_FAILED: &str = "SUBTITLES_GENERATE_FAILED";
+    pub const GENERATE_FAILED: &str = crate::SubtitleReason::GenerateFailed.code();
     /// No installed plugin has text correction rules for the subtitle's
     /// language.
-    pub const CLEANUP_LANGUAGE_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED";
+    pub const CLEANUP_LANGUAGE_UNSUPPORTED: &str =
+        crate::SubtitleReason::CleanupLanguageUnsupported.code();
     /// Text correction reads only SRT subtitles.
-    pub const CLEANUP_FORMAT_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED";
+    pub const CLEANUP_FORMAT_UNSUPPORTED: &str =
+        crate::SubtitleReason::CleanupFormatUnsupported.code();
     /// The text correction plugin failed.
-    pub const CLEANUP_FAILED: &str = "SUBTITLES_CLEANUP_FAILED";
+    pub const CLEANUP_FAILED: &str = crate::SubtitleReason::CleanupFailed.code();
     /// The nightly OCR run stopped at the end of its run length with files
     /// still waiting.
-    pub const OCR_BACKLOG_WINDOW_ENDED: &str = "SUBTITLES_OCR_BACKLOG_WINDOW_ENDED";
+    pub const OCR_BACKLOG_WINDOW_ENDED: &str = crate::SubtitleReason::OcrBacklogWindowEnded.code();
     /// The nightly OCR run could not make a subtitle for some files.
-    pub const OCR_BACKLOG_FILES_FAILED: &str = "SUBTITLES_OCR_BACKLOG_FILES_FAILED";
+    pub const OCR_BACKLOG_FILES_FAILED: &str = crate::SubtitleReason::OcrBacklogFilesFailed.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,

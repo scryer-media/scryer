@@ -2515,7 +2515,7 @@ impl AppUseCase {
                 if summary.failed > 0 {
                     outcome.status_override = Some(JobRunStatus::Warning);
                 }
-                outcome.outcome_reason = summary.outcome;
+                outcome.outcome_reason = summary.outcome.map(crate::SubtitleReason::code);
                 Ok(outcome)
             }
             JobKey::ArtworkEncoding => {

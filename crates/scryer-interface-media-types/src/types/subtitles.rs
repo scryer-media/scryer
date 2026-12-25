@@ -273,7 +273,7 @@ impl SubtitleResyncInput {
                 .map(|value| {
                     usize::try_from(value).map_err(|_| {
                         scryer_application::AppError::validation_refused(
-                            scryer_application::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
+                            scryer_application::SubtitleReason::ResyncReferenceInvalid,
                             "a stream position cannot be negative",
                         )
                     })

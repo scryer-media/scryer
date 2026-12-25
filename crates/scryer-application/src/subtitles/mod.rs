@@ -30,6 +30,7 @@ pub mod missing;
 pub mod orchestration;
 pub mod profiles;
 pub mod provider;
+pub(crate) mod refusal;
 pub mod scoring;
 pub mod search;
 pub mod search_backoff;
