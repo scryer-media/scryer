@@ -481,8 +481,8 @@ fn width_specs(widths: &[(&str, u32)]) -> Vec<TitleImageVariantSpec> {
         .collect()
 }
 
-/// A JPEG upright or mirrored whose variants are all narrower streams its
-/// rows into the resize; every other source is decoded whole. Either way
+/// A JPEG's rows go into the resize, turned upright first when its EXIF says
+/// so; every other source is decoded whole. Either way
 /// the variants are byte for byte those of the whole picture, and a refusal
 /// is the whole decode's.
 #[test]
@@ -491,6 +491,7 @@ fn variants_straight_from_the_bytes_are_the_whole_picture_variants() {
     let plain = jpeg(&DynamicImage::ImageRgb8(source.to_rgb8()));
     let narrower = width_specs(&[("w48", 48), ("w21", 21), ("w95", 95)]);
     let mixed = width_specs(&[("w48", 48), ("w500", 500)]);
+    let repeated = width_specs(&[("w500", 500), ("w48", 48), ("w900", 900), ("other", 48)]);
     let cut = plain[..plain.len() / 2].to_vec();
     let cases = [
         ("jpeg without exif", plain.clone(), &narrower),
@@ -515,6 +516,17 @@ fn variants_straight_from_the_bytes_are_the_whole_picture_variants() {
             &narrower,
         ),
         ("jpeg, a full-width variant", plain.clone(), &mixed),
+        (
+            "jpeg, orientation 8, repeated full-width variants",
+            with_orientation(&plain, 8),
+            &repeated,
+        ),
+        ("progressive jpeg", progressive_blocks(96, 144), &narrower),
+        (
+            "progressive jpeg, orientation 5, a full-width variant",
+            with_orientation(&progressive_blocks(96, 144), 5),
+            &mixed,
+        ),
         (
             "png",
             png(source.as_bytes(), 96, 144, ExtendedColorType::Rgba8),

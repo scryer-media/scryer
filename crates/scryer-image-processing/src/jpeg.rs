@@ -10,7 +10,7 @@ use zune_jpeg::JpegDecoder;
 use zune_jpeg::errors::DecodeErrors;
 
 use super::jpeg_sampling::refuse_unsupported_jpeg_sampling;
-use super::{ImageError, ImageResult, Kernel, Lanes, OpaqueResize, Rgba8, decode_failed};
+use super::{ImageError, ImageResult, Kernel, Lanes, OpaqueResize, Rgba8, decode_failed, orient};
 
 /// RGBA output written by the decoder itself, and no side limit of the decoder's own: the caller's pixel
 /// limit decides, and a JPEG side cannot pass 65,535 anyway.
@@ -50,8 +50,9 @@ fn decoder(
 
 /// Decodes a JPEG to packed RGB8 with its width and height, after the same
 /// refusals as [`decode_jpeg`]: three bytes a pixel, a quarter less than
-/// RGBA, for a caller that resizes the rows and never needs alpha.
-pub fn decode_jpeg_rgb(bytes: &[u8], max_pixels: u64) -> ImageResult<(u32, u32, Vec<u8>)> {
+/// RGBA. The whole decode the streamed rows are held to.
+#[cfg(test)]
+pub(crate) fn decode_jpeg_rgb(bytes: &[u8], max_pixels: u64) -> ImageResult<(u32, u32, Vec<u8>)> {
     let (mut decoder, width, height) =
         decoder(bytes, options().jpeg_set_out_colorspace(ColorSpace::RGB))?;
     let len = super::checked_len(width, height, max_pixels)? / 4 * 3;
@@ -119,24 +120,42 @@ pub(crate) fn decode_jpeg_rows(
     Ok((width, height))
 }
 
-/// A JPEG resized to each of `sizes` by the crate's one resize, its rows
-/// going from the decoder straight into one opaque resize, mirrored left
-/// to right when `mirrored` (EXIF orientation 2): no whole-image buffer
-/// exists. The same pixels as [`decode_jpeg`], mirrored, through
+/// An upright JPEG resized to each of `sizes` by the crate's one resize, a
+/// size equal to the picture's leaving its pixels as they are: the same
+/// pixels as [`decode_jpeg`] turned upright for EXIF `orientation`, through
 /// [`resize_many`](crate::artwork::resize_many). Refused as
-/// [`jpeg_dimensions`] refuses, before the resize is built.
+/// [`jpeg_dimensions`] refuses, before anything is held.
+///
+/// Upright rows are the stored rows, mirrored for orientation 2: they go
+/// from the decoder straight into the resize, and no whole source exists.
+/// Orientations 3 to 8 need the last stored row first, so those are held as
+/// RGB, without an upright copy; the resize is made after that decode, so
+/// its buffers are never beside the decoder's.
 pub fn resize_jpeg_rows(
     bytes: &[u8],
     max_pixels: u64,
     progressive: ProgressiveRows,
-    mirrored: bool,
+    orientation: u16,
     sizes: &[(u32, u32)],
 ) -> ImageResult<Vec<Rgba8>> {
     let (decoder, width, height) = row_decoder(bytes, max_pixels)?;
-    let mut resize = OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, (width, height), sizes)?;
+    let stored = (width as usize, height as usize);
+    let upright = orient::upright_size((width, height), orientation);
+    let resize = || OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, upright, sizes);
+    if (3..=8).contains(&orientation) {
+        let mut rgb = Vec::with_capacity(stored.0 * stored.1 * 3);
+        push_rows(decoder, progressive, |row| {
+            rgb.extend_from_slice(row);
+            Ok(())
+        })?;
+        let mut resize = resize()?;
+        orient::for_each_upright_row(&rgb, stored, 3, orientation, |row| resize.push(row))?;
+        return resize.finish();
+    }
+    let mut resize = resize()?;
     let mut flipped = Vec::new();
     push_rows(decoder, progressive, |row| {
-        if !mirrored {
+        if orientation != 2 {
             return resize.push(row);
         }
         flipped.clear();

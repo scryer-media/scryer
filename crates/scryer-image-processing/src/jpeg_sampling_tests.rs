@@ -251,9 +251,8 @@ fn banded_and_whole_plane_progressive_rows_agree() {
             rows == rgb,
             "{progressive:?} rows differ from the whole decode"
         );
-        resized.push(
-            crate::jpeg::resize_jpeg_rows(&jpeg, u64::MAX, progressive, false, &sizes).unwrap(),
-        );
+        resized
+            .push(crate::jpeg::resize_jpeg_rows(&jpeg, u64::MAX, progressive, 1, &sizes).unwrap());
         let sos = jpeg.windows(2).position(|m| m == [0xFF, 0xDA]).unwrap();
         for cut in [sos + 40, (sos + jpeg.len()) / 2, jpeg.len() - 3] {
             assert_eq!(
@@ -710,7 +709,7 @@ fn jpegs_cut_short_are_refused_as_truncated_by_every_decode() {
                         short,
                         u64::MAX,
                         progressive,
-                        false,
+                        1,
                         &[(width / 2, height / 2)]
                     )
                     .err(),
@@ -756,10 +755,10 @@ fn proxy_jpegs_pass_the_guard() {
     }
 }
 
-/// A JPEG resized from its streamed rows is its whole decode, mirrored for
-/// EXIF orientation 2, through the crate's one resize: the same pixels,
+/// A JPEG resized from its rows is its whole decode, turned upright for each
+/// EXIF orientation, through the crate's one resize: the same pixels,
 /// baseline and progressive, every supported layout, to several sizes in
-/// one pass. Its header size and its pixel-limit refusal are the whole
+/// one pass, its own among them. Its header size and its pixel-limit refusal are the whole
 /// decode's.
 #[test]
 fn resized_rows_are_the_whole_decode_resized() {
@@ -793,20 +792,31 @@ fn resized_rows_are_the_whole_decode_resized() {
             Ok((width, height)),
             "{label}"
         );
-        let sizes: Vec<(u32, u32)> = [width / 2, width / 3, 1]
-            .into_iter()
-            .map(|target| (target, crate::artwork::scaled_height(width, height, target)))
-            .collect();
-        for mirrored in [false, true] {
-            let upright = crate::orient::orient(whole.clone(), if mirrored { 2 } else { 1 });
+        for orientation in 1..=8 {
+            let upright = crate::orient::orient(whole.clone(), orientation);
+            let (width, height) = (upright.width(), upright.height());
+            assert_eq!(
+                crate::orient::upright_size((whole.width(), whole.height()), orientation),
+                (width, height),
+                "{label} {orientation}"
+            );
+            let sizes: Vec<(u32, u32)> = [width / 2, width / 3, 1, width]
+                .into_iter()
+                .map(|target| (target, crate::artwork::scaled_height(width, height, target)))
+                .collect();
             let want = crate::artwork::resize_many(upright.view(), &sizes).unwrap();
             for progressive in PROGRESSIVE_ROWS {
-                let got =
-                    crate::jpeg::resize_jpeg_rows(&jpeg, u64::MAX, progressive, mirrored, &sizes)
-                        .unwrap_or_else(|error| panic!("{label}: {error}"));
+                let got = crate::jpeg::resize_jpeg_rows(
+                    &jpeg,
+                    u64::MAX,
+                    progressive,
+                    orientation,
+                    &sizes,
+                )
+                .unwrap_or_else(|error| panic!("{label}: {error}"));
                 assert!(
                     got == want,
-                    "{label} {progressive:?} mirrored {mirrored} differs"
+                    "{label} {progressive:?} orientation {orientation} differs"
                 );
             }
         }
@@ -825,7 +835,7 @@ fn resized_rows_are_the_whole_decode_resized() {
             &jpeg,
             limit,
             crate::jpeg::ProgressiveRows::Banded,
-            false,
+            1,
             &[(18, 14)]
         )
         .err(),

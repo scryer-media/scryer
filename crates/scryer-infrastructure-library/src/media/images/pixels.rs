@@ -121,28 +121,19 @@ pub(crate) fn load_within(bytes: &[u8], max_pixels: u64) -> AppResult<(ImageForm
 
 /// Source artwork as [`load`] decodes it, at the size `fitted` gives for its
 /// upright size: resized to it, or as decoded when that is its size already.
-///
-/// A JPEG upright as stored or mirrored is never held whole: its rows go
-/// from the decoder into the resize.
+/// A JPEG goes by [`jpeg_at_sizes`].
 pub(crate) fn load_fitted(
     bytes: &[u8],
     fitted: impl FnOnce((u32, u32)) -> (u32, u32),
 ) -> AppResult<Rgba8> {
     let max_pixels = source_pixel_limit();
     if sniff(bytes) == Some(ImageFormat::Jpeg) {
-        let orientation = read_exif_orientation(bytes).unwrap_or(1);
-        if !(3..=8).contains(&orientation) {
-            let source = jpeg::jpeg_dimensions(bytes, max_pixels).map_err(artwork_error)?;
-            return jpeg::resize_jpeg_rows(
-                bytes,
-                max_pixels,
-                PROGRESSIVE_ROWS,
-                orientation == 2,
-                &[fitted(source)],
-            )
-            .and_then(|mut resized| resized.pop().ok_or(ImageError::NoPixels))
-            .map_err(artwork_error);
-        }
+        let (_, mut pictures) = jpeg_at_sizes(bytes, max_pixels, PROGRESSIVE_ROWS, |source| {
+            vec![fitted(source)]
+        })?;
+        return pictures
+            .pop()
+            .ok_or_else(|| artwork_error(ImageError::NoPixels));
     }
     let (_, picture) = load_within(bytes, max_pixels)?;
     let source = (picture.width(), picture.height());
@@ -152,6 +143,24 @@ pub(crate) fn load_fitted(
     } else {
         artwork::resize(picture.view(), width, height).map_err(artwork_error)
     }
+}
+
+/// A JPEG's upright size, and the JPEG at each of the sizes that `sizes`
+/// names for it, by its rows as
+/// [`resize_jpeg_rows`](jpeg::resize_jpeg_rows) takes them.
+fn jpeg_at_sizes(
+    bytes: &[u8],
+    max_pixels: u64,
+    progressive: jpeg::ProgressiveRows,
+    sizes: impl FnOnce((u32, u32)) -> Vec<(u32, u32)>,
+) -> AppResult<((u32, u32), Vec<Rgba8>)> {
+    let orientation = read_exif_orientation(bytes).unwrap_or(1);
+    let stored = jpeg::jpeg_dimensions(bytes, max_pixels).map_err(artwork_error)?;
+    let upright = orient::upright_size(stored, orientation);
+    let pictures =
+        jpeg::resize_jpeg_rows(bytes, max_pixels, progressive, orientation, &sizes(upright))
+            .map_err(artwork_error)?;
+    Ok((upright, pictures))
 }
 
 /// A WebP through zenwebp, as straight-alpha RGBA.
@@ -326,13 +335,11 @@ pub(crate) fn load_width_variants(
 /// straight from its bytes, at `speed` and `quality`, refusing more than
 /// `max_pixels`. Runs on an artwork worker only.
 ///
-/// A JPEG upright as stored or mirrored (EXIF orientation 1 or 2) whose
-/// every variant is narrower than it never exists as a whole picture: its
-/// rows go from the decoder into one resize for every variant. Anything
-/// else is [`load`]ed whole and goes through [`build_width_variants`]: a
-/// turned JPEG, other formats, which may carry alpha, and a variant as wide
-/// as the source, which is the source itself encoded. `progressive` chooses
-/// how a progressive JPEG's rows are decoded.
+/// A JPEG goes by its rows into one resize for every variant, a variant as
+/// wide as the source among them, and each size is encoded once. Any other
+/// format may carry alpha: it is [`load`]ed whole and goes through
+/// [`build_width_variants`]. `progressive` chooses how a progressive JPEG's
+/// rows are decoded.
 pub(crate) fn load_width_variants_within(
     bytes: &[u8],
     max_pixels: u64,
@@ -342,27 +349,20 @@ pub(crate) fn load_width_variants_within(
     quality: u8,
 ) -> AppResult<(ImageFormat, (u32, u32), Vec<TitleImageVariantRecord>)> {
     if sniff(bytes) == Some(ImageFormat::Jpeg) {
-        let orientation = read_exif_orientation(bytes).unwrap_or(1);
-        if !(3..=8).contains(&orientation) {
-            let source = jpeg::jpeg_dimensions(bytes, max_pixels).map_err(artwork_error)?;
-            let sizes = variant_sizes(source, specs);
-            if !sizes.is_empty() && sizes.iter().all(|&(width, _)| width < source.0) {
-                let resized = jpeg::resize_jpeg_rows(
-                    bytes,
-                    max_pixels,
-                    progressive,
-                    orientation == 2,
-                    &sizes,
-                )
-                .map_err(artwork_error)?;
-                let encoded = resized
-                    .into_iter()
-                    .map(|variant| encode_avif_owned(variant, speed, quality).map(Some))
-                    .collect::<AppResult<Vec<_>>>()?;
-                let variants = variant_records(specs, sizes, encoded)?;
-                return Ok((ImageFormat::Jpeg, source, variants));
-            }
-        }
+        let mut sizes = Vec::new();
+        let mut distinct = Vec::new();
+        let (source, pictures) = jpeg_at_sizes(bytes, max_pixels, progressive, |source| {
+            sizes = variant_sizes(source, specs);
+            distinct = distinct_sizes(&sizes);
+            distinct.clone()
+        })?;
+        let encoded = pictures
+            .into_iter()
+            .map(|picture| encode_avif_owned(picture, speed, quality))
+            .collect::<AppResult<Vec<_>>>()?;
+        let encoded = for_each_size(&sizes, &distinct, encoded);
+        let variants = variant_records(specs, sizes, encoded)?;
+        return Ok((ImageFormat::Jpeg, source, variants));
     }
     let (format, picture) = load_within(bytes, max_pixels)?;
     let source = (picture.width(), picture.height());
@@ -378,6 +378,39 @@ fn variant_sizes(source: (u32, u32), specs: &[TitleImageVariantSpec]) -> Vec<(u3
         .map(|spec| {
             let width = source.0.min(spec.width);
             (width, scaled_height(source.0, source.1, width))
+        })
+        .collect()
+}
+
+/// Each of `sizes` once, in the order they first come.
+fn distinct_sizes(sizes: &[(u32, u32)]) -> Vec<(u32, u32)> {
+    let mut distinct = Vec::new();
+    for size in sizes {
+        if !distinct.contains(size) {
+            distinct.push(*size);
+        }
+    }
+    distinct
+}
+
+/// The file of each of `sizes`, from the one file `encoded` holds for each
+/// of `distinct`; copied only for a size that comes again.
+fn for_each_size(
+    sizes: &[(u32, u32)],
+    distinct: &[(u32, u32)],
+    encoded: Vec<Vec<u8>>,
+) -> Vec<Option<Vec<u8>>> {
+    let mut encoded: Vec<Option<Vec<u8>>> = encoded.into_iter().map(Some).collect();
+    sizes
+        .iter()
+        .enumerate()
+        .map(|(at, size)| {
+            let file = distinct.iter().position(|of| of == size)?;
+            if sizes[at + 1..].contains(size) {
+                encoded.get(file)?.clone()
+            } else {
+                encoded.get_mut(file)?.take()
+            }
         })
         .collect()
 }

@@ -34,6 +34,16 @@ pub fn orient(mut picture: Rgba8, orientation: u16) -> Rgba8 {
     }
 }
 
+/// The size of a stored `(width, height)` picture once EXIF `orientation`
+/// turns it upright: orientations 5 to 8 swap the sides.
+pub fn upright_size((width, height): (u32, u32), orientation: u16) -> (u32, u32) {
+    if (5..=8).contains(&orientation) {
+        (height, width)
+    } else {
+        (width, height)
+    }
+}
+
 /// Upright rows gathered at a time for orientations 5 to 8: each pass over
 /// the stored rows then reads a short run of each, and the buffer stays
 /// small (`ROW_BLOCK` upright rows).

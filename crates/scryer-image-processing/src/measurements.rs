@@ -573,7 +573,7 @@ fn title_artwork_stages() {
             for progressive in [ProgressiveRows::WholePlanes, ProgressiveRows::Banded] {
                 let whole = || {
                     jpeg_dimensions(&jpeg, u64::MAX).unwrap();
-                    resize_jpeg_rows(&jpeg, u64::MAX, progressive, false, &sizes)
+                    resize_jpeg_rows(&jpeg, u64::MAX, progressive, 1, &sizes)
                         .unwrap()
                         .into_iter()
                         .map(|variant| encode_avif_owned(variant, speed, quality).unwrap())
@@ -636,7 +636,7 @@ fn title_artwork_stages() {
                         );
                     }
                     let (_, peak) = counting::peak(|| {
-                        resize_jpeg_rows(&jpeg, u64::MAX, progressive, false, &sizes).unwrap()
+                        resize_jpeg_rows(&jpeg, u64::MAX, progressive, 1, &sizes).unwrap()
                     });
                     println!("  {progressive:?} decode into resize: {}", mib(peak));
                 });
