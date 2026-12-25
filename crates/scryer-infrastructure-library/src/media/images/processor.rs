@@ -5,7 +5,7 @@ use super::normalize_title_image_source_url;
 use super::{MAX_SOURCE_BYTES, encode_policy, pixels};
 use async_trait::async_trait;
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
-use scryer_application::host_tier::{HostTier, host_tier};
+use scryer_application::host_tier::host_tier;
 use scryer_application::{
     AppError, AppResult, TitleImageKind, TitleImageProcessor, TitleImageSourceResult,
     TitleImageVariantSpec,
@@ -51,20 +51,10 @@ pub(crate) fn source_pixel_limit() -> u64 {
     })
 }
 
-/// How title artwork and cached JPEGs decode a progressive JPEG's rows on a
-/// host of `tier`: banded on a small host, for the least memory; with whole
-/// planes on a standard host, the faster decode.
-fn progressive_rows_for(tier: HostTier) -> ProgressiveRows {
-    match tier {
-        HostTier::Small => ProgressiveRows::Banded,
-        HostTier::Standard => ProgressiveRows::WholePlanes,
-    }
-}
-
-/// [`progressive_rows_for`] this host's tier.
-pub(crate) fn progressive_rows() -> ProgressiveRows {
-    progressive_rows_for(host_tier())
-}
+/// How artwork decodes a progressive JPEG's rows: in bands on every host. A
+/// 3840x2160 backdrop holds a fifth of the memory it does with whole planes,
+/// for a decode of about 20 ms more in the background.
+pub(crate) const PROGRESSIVE_ROWS: ProgressiveRows = ProgressiveRows::Banded;
 
 /// Thread name prefix of the artwork workers; short enough that the index
 /// survives the 15-byte thread name limit some platforms impose.
@@ -334,7 +324,7 @@ impl HttpTitleImageProcessor {
     ) -> AppResult<TitleImageSourceResult> {
         let (speed, quality) = encode_policy::title_artwork_avif(kind);
         let (source_format, (source_width, source_height), variants) =
-            pixels::load_width_variants(bytes, progressive_rows(), &variant_specs, speed, quality)?;
+            pixels::load_width_variants(bytes, PROGRESSIVE_ROWS, &variant_specs, speed, quality)?;
 
         Ok(TitleImageSourceResult {
             kind,
@@ -407,7 +397,7 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
 
     async fn encode_cached_jpeg(&self, bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>> {
         self.run_on_artwork_pool("cached JPEG task", move || {
-            pixels::encode_proxy_webp(&bytes, width, progressive_rows())
+            pixels::encode_proxy_webp(&bytes, width, PROGRESSIVE_ROWS)
         })
         .await
     }
@@ -1118,19 +1108,6 @@ mod tests {
             not_an_image.validation_reason(),
             Some(crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED)
         );
-    }
-
-    #[test]
-    fn small_hosts_decode_progressive_rows_in_bands() {
-        assert_eq!(
-            progressive_rows_for(HostTier::Small),
-            ProgressiveRows::Banded
-        );
-        assert_eq!(
-            progressive_rows_for(HostTier::Standard),
-            ProgressiveRows::WholePlanes
-        );
-        assert_eq!(progressive_rows(), progressive_rows_for(host_tier()));
     }
 
     #[test]

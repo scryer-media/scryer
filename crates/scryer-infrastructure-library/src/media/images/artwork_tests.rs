@@ -1029,8 +1029,8 @@ async fn title_artwork_load_memory() {
 }
 
 /// Title artwork through the title path's own load, under each host tier's
-/// profile: small (one worker, banded progressive rows) and standard (four
-/// workers running four images at once, whole-plane progressive rows).
+/// profile: small (one worker) and standard (four workers running four
+/// images at once).
 /// Peak heap of every thread beside each timing, per input and summed up
 /// per profile. The JPEGs listed, colon separated, in
 /// `SCRYER_ARTWORK_CORPUS`.
@@ -1050,8 +1050,8 @@ async fn title_artwork_tier_profiles() {
         inputs.push((name, bytes));
     }
     let profiles = [
-        ("small", 1, ProgressiveRows::Banded),
-        ("standard", 4, ProgressiveRows::WholePlanes),
+        ("small", 1, processor::PROGRESSIVE_ROWS),
+        ("standard", 4, processor::PROGRESSIVE_ROWS),
     ];
     // (profile, progressive) -> (images, summed ms per image, peak bytes)
     let mut totals = std::collections::BTreeMap::<(&str, bool), (usize, f64, usize)>::new();
