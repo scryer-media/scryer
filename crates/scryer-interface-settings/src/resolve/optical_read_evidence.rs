@@ -3,7 +3,6 @@ use scryer_application::optical::{
     OpticalCheckOutcome, OpticalReadCheck, OpticalReread, OpticalSectorFault, OpticalTitleEvidence,
     OpticalTitleFault, OpticalTitleVerdict, OpticalUndecided,
 };
-use scryer_interface_media::types::Long;
 
 impl From<OpticalTitleVerdict> for OpticalTitleVerdictValue {
     fn from(verdict: OpticalTitleVerdict) -> Self {

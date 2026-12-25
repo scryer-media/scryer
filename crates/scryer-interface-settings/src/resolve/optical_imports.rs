@@ -6,7 +6,7 @@ use scryer_application::optical::{
     OpticalEpisodeSuggestionSource, OpticalEpisodeSuggestionStatus, OpticalImportOverall,
     OpticalImportPage, OpticalImportProgress, OpticalImportTitleView, OpticalImportViewer,
     OpticalMenuTextStatus, OpticalStartCheck, OpticalStartWarning, OpticalTitleNotOffered,
-    OpticalTitleNotOfferedReason, OpticalTitlePieces, OpticalTitleProgress, OpticalTitleStage,
+    OpticalTitleNotOfferedReason, OpticalTitlePieces, OpticalTitleStage,
     OpticalTitlesNotOfferedPage, optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};

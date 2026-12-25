@@ -1,6 +1,6 @@
 use crate::context::{require_config_app_permission, to_gql_error};
 use crate::types::*;
-use graphql_turbo::{Context, ID, Json, MaybeUndefined, Result as GqlResult};
+use graphql_turbo::{Context, Json, MaybeUndefined, Result as GqlResult};
 use scryer_domain::{AppPermission, User};
 use std::collections::HashMap;
 
