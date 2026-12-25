@@ -1,15 +1,18 @@
-use std::cell::Cell;
+use std::cell::OnceCell;
+use std::ops::Deref;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::normalize_title_image_source_url;
 use super::{MAX_SOURCE_BYTES, encode_policy, pixels};
 use async_trait::async_trait;
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
-use scryer_application::host_tier::{HostTier, host_tier};
+use scryer_application::host_tier::host_tier;
 use scryer_application::{
     AppError, AppResult, TitleImageKind, TitleImageProcessor, TitleImageSourceResult,
     TitleImageVariantSpec,
 };
+use scryer_image_processing::codec::avif::pool_threads;
 use scryer_image_processing::jpeg::ProgressiveRows;
 use scryer_image_processing::limits::MAX_SOURCE_PIXELS;
 use scryer_outbound_http::{
@@ -51,36 +54,27 @@ pub(crate) fn source_pixel_limit() -> u64 {
     })
 }
 
-/// How title artwork and cached JPEGs decode a progressive JPEG's rows on a
-/// host of `tier`: banded on a small host, for the least memory; with whole
-/// planes on a standard host, the faster decode.
-fn progressive_rows_for(tier: HostTier) -> ProgressiveRows {
-    match tier {
-        HostTier::Small => ProgressiveRows::Banded,
-        HostTier::Standard => ProgressiveRows::WholePlanes,
-    }
-}
-
-/// [`progressive_rows_for`] this host's tier.
-pub(crate) fn progressive_rows() -> ProgressiveRows {
-    progressive_rows_for(host_tier())
-}
+/// How artwork decodes a progressive JPEG's rows: in bands on every host. A
+/// 3840x2160 backdrop holds a fifth of the memory it does with whole planes,
+/// for a decode of about 20 ms more in the background.
+pub(crate) const PROGRESSIVE_ROWS: ProgressiveRows = ProgressiveRows::Banded;
 
 /// Thread name prefix of the artwork workers; short enough that the index
 /// survives the 15-byte thread name limit some platforms impose.
 pub(crate) const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
 
 thread_local! {
-    /// Set on each artwork worker as it starts, and on no other thread.
-    static ARTWORK_WORKER: Cell<bool> = const { Cell::new(false) };
+    /// Set on each artwork worker as it starts, and on no other thread: the
+    /// count of its pool's [`ArtworkJob`]s.
+    static ARTWORK_JOBS: OnceCell<Arc<AtomicUsize>> = const { OnceCell::new() };
 }
 
 /// Refuses work that must run on an artwork worker when the calling
-/// thread is not one. AVIF encodes go through this, so rav1e's nested work
+/// thread is not one. AVIF encodes go through this, so avif-turbo's nested work
 /// always lands on the artwork pool and peak memory stays within its
 /// workers.
 pub(crate) fn require_artwork_worker() -> AppResult<()> {
-    if ARTWORK_WORKER.with(Cell::get) {
+    if ARTWORK_JOBS.with(|jobs| jobs.get().is_some()) {
         Ok(())
     } else {
         Err(AppError::Repository(
@@ -89,9 +83,49 @@ pub(crate) fn require_artwork_worker() -> AppResult<()> {
     }
 }
 
+/// How many threads an AVIF encode on this artwork worker may use: all of
+/// the pool's when no other image waits or runs on it, else one. Images side
+/// by side already fill the pool, and an encode that waits on the pool for
+/// its tiles may start another image meanwhile, and hold both.
+pub(crate) fn encoder_threads() -> u16 {
+    let jobs = ARTWORK_JOBS.with(|jobs| jobs.get().map_or(0, |jobs| jobs.load(Ordering::Relaxed)));
+    if jobs > 1 { 1 } else { pool_threads() }
+}
+
+/// The artwork workers, and how many jobs wait or run on them.
+pub(crate) struct ArtworkPool {
+    pool: rayon::ThreadPool,
+    jobs: Arc<AtomicUsize>,
+}
+
+impl Deref for ArtworkPool {
+    type Target = rayon::ThreadPool;
+
+    fn deref(&self) -> &rayon::ThreadPool {
+        &self.pool
+    }
+}
+
+impl ArtworkPool {
+    /// Counts one job until the returned value is dropped.
+    pub(super) fn job(&self) -> ArtworkJob {
+        self.jobs.fetch_add(1, Ordering::Relaxed);
+        ArtworkJob(Arc::clone(&self.jobs))
+    }
+}
+
+/// One job in its pool's count; dropped with it however it ends.
+pub(super) struct ArtworkJob(Arc<AtomicUsize>);
+
+impl Drop for ArtworkJob {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 /// A pool of `workers` artwork workers at background priority. Only these
 /// threads pass [`require_artwork_worker`].
-pub(crate) fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
+pub(crate) fn artwork_pool(workers: usize) -> AppResult<ArtworkPool> {
     if !(1..=4).contains(&workers) {
         return Err(AppError::validation_refused(
             crate::error_reasons::MEDIA_ARTWORK_WORKER_COUNT_INVALID,
@@ -99,11 +133,14 @@ pub(crate) fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
         ));
     }
     let (ready, results) = std::sync::mpsc::channel();
+    let jobs = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&jobs);
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(workers)
         .thread_name(|index| format!("{ARTWORK_THREAD_PREFIX}{index}"))
         .start_handler(move |index| {
-            ARTWORK_WORKER.with(|worker| worker.set(true));
+            // A worker starts once, so its cell is empty.
+            let _ = ARTWORK_JOBS.with(|jobs| jobs.set(Arc::clone(&counted)));
             let result = scryer_application::background_worker_priority();
             match &result {
                 Ok(()) => tracing::debug!(index, "artwork worker priority initialized"),
@@ -124,7 +161,7 @@ pub(crate) fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
             })?;
     }
     tracing::info!(workers, "dedicated artwork pool ready");
-    Ok(pool)
+    Ok(ArtworkPool { pool, jobs })
 }
 
 #[derive(Clone)]
@@ -135,7 +172,7 @@ pub struct HttpTitleImageProcessor {
     /// made.
     workers: usize,
     /// The one artwork pool, started with [`Self::workers`] on first use.
-    encoding_pool: Arc<tokio::sync::OnceCell<rayon::ThreadPool>>,
+    encoding_pool: Arc<tokio::sync::OnceCell<ArtworkPool>>,
 }
 
 impl HttpTitleImageProcessor {
@@ -145,7 +182,7 @@ impl HttpTitleImageProcessor {
         Self::with_workers(host_tier().artwork_workers())
     }
 
-    fn with_workers(workers: usize) -> Self {
+    pub(super) fn with_workers(workers: usize) -> Self {
         Self {
             outbound_http: OutboundHttpClient::new(
                 no_redirect_reqwest_client(),
@@ -287,7 +324,7 @@ impl HttpTitleImageProcessor {
 
     /// The artwork pool, started with [`Self::workers`] the first time any
     /// clone of this processor asks for it.
-    async fn pool(&self) -> AppResult<&rayon::ThreadPool> {
+    pub(super) async fn pool(&self) -> AppResult<&ArtworkPool> {
         let workers = self.workers;
         self.encoding_pool
             .get_or_try_init(|| async move {
@@ -310,12 +347,14 @@ impl HttpTitleImageProcessor {
     {
         let pool = self.pool().await?;
         let (send, receive) = tokio::sync::oneshot::channel();
+        let job = pool.job();
         pool.spawn(move || {
             if send.is_closed() {
                 return;
             }
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
                 .unwrap_or_else(|_| Err(AppError::Repository(format!("{what} panicked"))));
+            drop(job);
             let _ = send.send(result);
         });
         receive
@@ -323,18 +362,18 @@ impl HttpTitleImageProcessor {
             .map_err(|error| AppError::Repository(format!("{what} was dropped: {error}")))?
     }
 
-    fn process_bytes(
+    pub(super) fn process_bytes(
         &self,
         kind: TitleImageKind,
         source_url: &str,
-        bytes: &[u8],
+        bytes: impl AsRef<[u8]>,
         source_etag: Option<String>,
         source_last_modified: Option<String>,
         variant_specs: Vec<TitleImageVariantSpec>,
     ) -> AppResult<TitleImageSourceResult> {
-        let (speed, quality) = encode_policy::title_artwork_avif(kind);
+        let (speed, quality) = encode_policy::title_artwork_avif(kind, host_tier());
         let (source_format, (source_width, source_height), variants) =
-            pixels::load_width_variants(bytes, progressive_rows(), &variant_specs, speed, quality)?;
+            pixels::load_width_variants(bytes, PROGRESSIVE_ROWS, &variant_specs, speed, quality)?;
 
         Ok(TitleImageSourceResult {
             kind,
@@ -407,7 +446,7 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
 
     async fn encode_cached_jpeg(&self, bytes: Vec<u8>, width: u32) -> AppResult<Vec<u8>> {
         self.run_on_artwork_pool("cached JPEG task", move || {
-            pixels::encode_proxy_webp(&bytes, width, progressive_rows())
+            pixels::encode_proxy_webp(bytes, width, PROGRESSIVE_ROWS)
         })
         .await
     }
@@ -423,7 +462,7 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
         let this = self.clone();
         let mut result = self
             .run_on_artwork_pool("image encode task", move || {
-                this.process_bytes(kind, &source_url, &bytes, etag, last_modified, variants)
+                this.process_bytes(kind, &source_url, bytes, etag, last_modified, variants)
             })
             .await?;
         result.requested_source_url = requested_source_url;
@@ -462,7 +501,7 @@ mod tests {
     #[tokio::test]
     async fn avif_nested_work_stays_on_background_pool_when_global_pool_is_busy() {
         // Nextest runs this test in its own process. A blocked, normal-priority global
-        // worker detects accidental fallback anywhere in image -> ravif -> rav1e.
+        // worker detects accidental fallback anywhere on the way to the AV1 encoder.
         rayon::ThreadPoolBuilder::new()
             .num_threads(1)
             .build_global()
@@ -498,11 +537,12 @@ mod tests {
                             rgba8(&pixels).view(),
                             POSTER_AVIF_SPEED,
                             POSTER_AVIF_QUALITY,
+                            pool_threads(),
                         )
                         .unwrap();
                         assert!(!bytes.is_empty());
                         assert_eq!(image::guess_format(&bytes).unwrap(), ImageFormat::Avif);
-                        // ravif's color/alpha join and all nested parallel operations
+                        // The encoder's color/alpha join and all nested parallel operations
                         // share this pool's fixed total worker budget.
                         assert_eq!(rayon::current_num_threads(), workers);
                     }
@@ -618,8 +658,13 @@ mod tests {
                 96,
                 image::Rgba([12, 34, 56, 255]),
             ));
-            let direct = encode_avif(source.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY)
-                .expect("direct encode");
+            let direct = encode_avif(
+                source.view(),
+                POSTER_AVIF_SPEED,
+                POSTER_AVIF_QUALITY,
+                pool_threads(),
+            )
+            .expect("direct encode");
 
             // Target wider than the source: no upscaling, and the encoded
             // bytes must be exactly what encoding the shared source gives.
@@ -660,8 +705,13 @@ mod tests {
             assert_eq!((variant.width, variant.height), (32, 48));
             assert_ne!(
                 variant.bytes,
-                encode_avif(source.view(), POSTER_AVIF_SPEED, POSTER_AVIF_QUALITY)
-                    .expect("direct encode")
+                encode_avif(
+                    source.view(),
+                    POSTER_AVIF_SPEED,
+                    POSTER_AVIF_QUALITY,
+                    pool_threads()
+                )
+                .expect("direct encode")
             );
         });
     }
@@ -770,12 +820,14 @@ mod tests {
                     rgba8(&source).view(),
                     BACKGROUND_AVIF_SPEED,
                     BACKGROUND_AVIF_QUALITY,
+                    pool_threads(),
                 )
                 .expect("background encode"),
                 encode_avif(
                     rgba8(&source).view(),
                     POSTER_AVIF_SPEED,
                     POSTER_AVIF_QUALITY,
+                    pool_threads(),
                 )
                 .expect("poster encode"),
             )
@@ -1121,19 +1173,6 @@ mod tests {
     }
 
     #[test]
-    fn small_hosts_decode_progressive_rows_in_bands() {
-        assert_eq!(
-            progressive_rows_for(HostTier::Small),
-            ProgressiveRows::Banded
-        );
-        assert_eq!(
-            progressive_rows_for(HostTier::Standard),
-            ProgressiveRows::WholePlanes
-        );
-        assert_eq!(progressive_rows(), progressive_rows_for(host_tier()));
-    }
-
-    #[test]
     fn the_pixel_limit_follows_memory_between_its_floor_and_ceiling() {
         const GIB: u64 = 1 << 30;
         // Unknown memory keeps the ceiling; no figure ever raises it.
@@ -1189,7 +1228,7 @@ mod tests {
         let processor = HttpTitleImageProcessor::new_for_tests();
         let avif = artwork_pool(2)
             .unwrap()
-            .install(|| encode_avif(rgba8(&test_image()).view(), 10, 60))
+            .install(|| encode_avif(rgba8(&test_image()).view(), 10, 60, pool_threads()))
             .unwrap();
         for (format, bytes) in [
             ("png", encode_test_image(ImageFormat::Png)),

@@ -2166,14 +2166,6 @@ fn run_clippy_windows(ctx: &TaskContext) -> Result<()> {
     add_ci_clippy_package_args(&mut command);
     command.args(["--exclude", WINDOWS_CLIPPY_EXCLUDED_PACKAGE]);
     command.args(&unoptimized);
-    // re_rav1d's build script picks nasm's debug format by the host, not the
-    // target, so a debug build cross-compiled for Windows asks nasm for DWARF
-    // in win64 objects, which it refuses. Without debug assertions it adds no
-    // debug format.
-    command.args([
-        "--config",
-        "profile.dev.package.re_rav1d.debug-assertions=false",
-    ]);
     command.args(["--", "-D", "warnings"]);
     // Clippy never links, so regorus's Spectre library lookup only needs a real directory.
     command.env(
