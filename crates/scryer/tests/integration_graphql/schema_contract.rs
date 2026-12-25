@@ -2324,11 +2324,21 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A title's trailers and where it can be watched add TitleTrailerPayload,
     // TitleTrailerSiteValue, TitleTrailerKindValue, TitleWatchProviderPayload
     // and TitleWatchAccessValue, and a discovery title's collection adds
-    // DiscoveryCollectionMembersInput: 1537. What a disc's Java menu plays
-    // adds three objects and four enums (listed with the counts below): 1544.
+    // DiscoveryCollectionMembersInput: 1537. How a worker's
+    // work on a disc's menu went adds one object and three enums, the edge a
+    // Java menu's button is at adds OpticalMenuEdge and what a page's still
+    // shows OpticalMenuBackground: 1543. A menu page's frame is no preview of
+    // its own, so OpticalBackgroundPreviewInput is gone: 1542. Whose build a
+    // worker's ffmpeg is adds TranscodeWorkerFfmpegBuildValue: 1543.
+    // How a worker's system failed at a disc adds OpticalIoFaultKind: 1544.
+    // How far a menu fetch has come adds OpticalMenuFetchProgress and
+    // OpticalMenuFetchPhase: 1546. The disc titles not offered come in pages
+    // with OpticalTitleNotOfferedConnection: 1547. The shape a DVD's menu
+    // page is shown in adds OpticalMenuPageAspect and OpticalMenuWideFit, and
+    // why a button is not settled OpticalMenuDependsOn: 1550.
     assert_eq!(
         public_types.len(),
-        1544,
+        1550,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2550,9 +2560,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TitleTrailerPayload and TitleWatchProviderPayload: 789->791.
     assert!(public_type_names.contains(&"TitleTrailerPayload"));
     assert!(public_type_names.contains(&"TitleWatchProviderPayload"));
-    // OpticalJavaMenu, OpticalJavaMenuItem and OpticalJavaMenuPicture:
-    // 791->794.
-    assert!(public_type_names.contains(&"OpticalJavaMenu"));
+    // OpticalMenuPagesOutcome: 791->792.
+    assert!(public_type_names.contains(&"OpticalMenuPagesOutcome"));
+    // OpticalMenuFetchProgress: 792->793.
+    assert!(public_type_names.contains(&"OpticalMenuFetchProgress"));
+    // OpticalTitleNotOfferedConnection: 793->794.
+    assert!(public_type_names.contains(&"OpticalTitleNotOfferedConnection"));
     assert_eq!(kind_count("OBJECT"), 794);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
@@ -2615,7 +2628,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalTitlePiecesInput"));
     // DiscoveryCollectionMembersInput: 340->341.
     assert!(public_type_names.contains(&"DiscoveryCollectionMembersInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 341);
+    // OpticalBackgroundPreviewInput is gone: 341->340.
+    assert!(!public_type_names.contains(&"OpticalBackgroundPreviewInput"));
+    assert_eq!(kind_count("INPUT_OBJECT"), 340);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2760,10 +2775,21 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"RuleDisabledReasonValue"));
     // TitleTrailerSiteValue, TitleTrailerKindValue and TitleWatchAccessValue:
     // 390->393.
-    // OpticalJavaMenuState, OpticalJavaMenuStop, OpticalJavaMenuFault and
-    // OpticalRemoteKey: 393->397.
-    assert!(public_type_names.contains(&"OpticalRemoteKey"));
-    assert_eq!(kind_count("ENUM"), 397);
+    // OpticalMenuPagesState, OpticalMenuPagesStop, OpticalMenuPagesFault,
+    // OpticalMenuEdge and OpticalMenuBackground: 393->398.
+    assert!(public_type_names.contains(&"OpticalMenuPagesFault"));
+    assert!(public_type_names.contains(&"OpticalMenuBackground"));
+    // TranscodeWorkerFfmpegBuildValue: 398->399.
+    assert!(public_type_names.contains(&"TranscodeWorkerFfmpegBuildValue"));
+    // How a worker's system failed at a disc, OpticalIoFaultKind: 399->400.
+    assert!(public_type_names.contains(&"OpticalIoFaultKind"));
+    // What a menu fetch is at, OpticalMenuFetchPhase: 400->401.
+    assert!(public_type_names.contains(&"OpticalMenuFetchPhase"));
+    // OpticalMenuPageAspect, OpticalMenuWideFit and OpticalMenuDependsOn:
+    // 401->404.
+    assert!(public_type_names.contains(&"OpticalMenuPageAspect"));
+    assert!(public_type_names.contains(&"OpticalMenuDependsOn"));
+    assert_eq!(kind_count("ENUM"), 404);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

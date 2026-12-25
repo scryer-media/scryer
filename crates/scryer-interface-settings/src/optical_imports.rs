@@ -10,8 +10,9 @@ use scryer_application::optical::{
     OpticalCopyChoices, OpticalDiscTitlePage, OpticalEpisodeSuggestionPage,
     OpticalEpisodeSuggestionSource, OpticalEpisodeSuggestionStatus, OpticalImportOverall,
     OpticalImportPage, OpticalImportProgress, OpticalImportViewer, OpticalMenuTextStatus,
-    OpticalStartCheck, OpticalStartWarning, OpticalTitlePieces, OpticalTitleProgress,
-    OpticalTitleStage, optical_attention_facts, optical_readers_tried,
+    OpticalStartCheck, OpticalStartWarning, OpticalTitleNotOffered, OpticalTitleNotOfferedReason,
+    OpticalTitlePieces, OpticalTitleProgress, OpticalTitleStage, OpticalTitlesNotOfferedPage,
+    optical_attention_facts, optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
@@ -24,7 +25,8 @@ use scryer_domain::{
 use scryer_interface_core::app_from_ctx;
 use scryer_interface_media::mappers::from_job_run_progress;
 use scryer_interface_media::types::{
-    JobRunProgressPayload, Long, ManualImportDiscFolderTitlePayload, MediaFacetValue,
+    JobRunProgressPayload, Long, ManualImportDiscFolderTitlePayload,
+    MediaDvdNavigationWarningValue, MediaFacetValue,
 };
 use std::collections::HashMap;
 
@@ -471,7 +473,7 @@ pub enum OpticalTitleScanValue {
     None,
     /// MakeMKV scans the disc now.
     Scanning,
-    /// The scan ended: `opticalTitlesNotOffered` tells what it found.
+    /// The scan ended: `opticalTitlesNotOffered` includes what it found.
     Ready,
     /// The scan failed, for the reason in `titleScanCode`.
     Failed,
@@ -488,8 +490,7 @@ impl From<OpticalTitleScan> for OpticalTitleScanValue {
     }
 }
 
-/// Why a title of a disc cannot be, or was not, read alone. Each value is
-/// the title reason of the same name.
+/// Why a title of a disc is not offered, or cannot be read alone.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalTitleReason")]
 pub enum OpticalTitleReasonValue {
@@ -535,6 +536,32 @@ pub enum OpticalTitleReasonValue {
     /// No read delivered it yet.
     #[graphql(name = "OPTICAL_TITLE_NOT_READ")]
     NotRead,
+    /// Scryer could not follow its navigation, for what `navigation` names,
+    /// so it cannot tell what the title plays.
+    #[graphql(name = "OPTICAL_TITLE_NAVIGATION_UNSUPPORTED")]
+    NavigationUnsupported,
+    /// Scryer cannot read what it plays.
+    #[graphql(name = "OPTICAL_TITLE_UNSUPPORTED")]
+    Unsupported,
+    /// It is a still picture.
+    #[graphql(name = "OPTICAL_TITLE_STILL")]
+    Still,
+    /// It plays one of its clips more than once, as a loop behind a menu
+    /// does.
+    #[graphql(name = "OPTICAL_TITLE_REPEATS_CLIP")]
+    RepeatsClip,
+}
+
+impl From<OpticalTitleNotOfferedReason> for OpticalTitleReasonValue {
+    fn from(value: OpticalTitleNotOfferedReason) -> Self {
+        match value {
+            OpticalTitleNotOfferedReason::NavigationUnsupported => Self::NavigationUnsupported,
+            OpticalTitleNotOfferedReason::Unsupported => Self::Unsupported,
+            OpticalTitleNotOfferedReason::Still => Self::Still,
+            OpticalTitleNotOfferedReason::RepeatsClip => Self::RepeatsClip,
+            OpticalTitleNotOfferedReason::Reader(reason) => reason.into(),
+        }
+    }
 }
 
 impl From<OpticalTitleReason> for OpticalTitleReasonValue {
@@ -558,21 +585,54 @@ impl From<OpticalTitleReason> for OpticalTitleReasonValue {
     }
 }
 
-/// A title of a disc MakeMKV cannot deliver alone.
+/// A title of a disc that is not offered.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalTitleNotOffered")]
 pub struct OpticalTitleNotOfferedPayload {
     /// The disc title, as `opticalDiscTitles` names it.
     disc_title_id: ID,
-    /// Why MakeMKV cannot deliver it.
+    /// Why it is not.
     reason: OpticalTitleReasonValue,
+    /// What of its navigation Scryer could not follow; empty for any reason
+    /// but `OPTICAL_TITLE_NAVIGATION_UNSUPPORTED`.
+    navigation: Vec<MediaDvdNavigationWarningValue>,
+    /// Its length in seconds; null for a title MakeMKV cannot deliver alone.
+    duration_seconds: Option<f64>,
 }
 
-impl From<(String, OpticalTitleReason)> for OpticalTitleNotOfferedPayload {
-    fn from((disc_title_id, reason): (String, OpticalTitleReason)) -> Self {
+impl From<OpticalTitleNotOffered> for OpticalTitleNotOfferedPayload {
+    fn from(title: OpticalTitleNotOffered) -> Self {
         Self {
-            disc_title_id: ID(disc_title_id),
-            reason: reason.into(),
+            disc_title_id: ID(title.disc_title_id),
+            reason: title.reason.into(),
+            navigation: title.navigation.into_iter().map(Into::into).collect(),
+            duration_seconds: title.duration_seconds,
+        }
+    }
+}
+
+/// A page of the titles of an import's disc that are not offered.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalTitleNotOfferedConnection")]
+pub struct OpticalTitleNotOfferedConnectionPayload {
+    /// Whether MakeMKV scanned the disc, so the titles it cannot deliver
+    /// alone are among them. Until then nothing is known of those.
+    scanned: bool,
+    /// The titles of this page.
+    titles: Vec<OpticalTitleNotOfferedPayload>,
+    /// The cursor to pass as `after` for the next page.
+    end_cursor: Option<String>,
+    /// Whether another page follows.
+    has_next_page: bool,
+}
+
+impl From<OpticalTitlesNotOfferedPage> for OpticalTitleNotOfferedConnectionPayload {
+    fn from(page: OpticalTitlesNotOfferedPage) -> Self {
+        Self {
+            scanned: page.scanned,
+            titles: page.titles.into_iter().map(Into::into).collect(),
+            end_cursor: page.end_cursor,
+            has_next_page: page.has_next_page,
         }
     }
 }
@@ -1223,23 +1283,22 @@ impl From<OpticalEpisodeSuggestionStatus> for OpticalEpisodeSuggestionStatusValu
     }
 }
 
-/// Where the text of an import's menu buttons stands, which a connected
-/// worker reads for matching with the series' episode titles.
+/// Where the text of an import's menu buttons stands, which the worker that
+/// draws the menu reads for matching with the series' episode titles.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalMenuTextStatus", rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum OpticalMenuTextStatusValue {
     /// The import is not for a series.
     NotSeries,
-    /// The disc has no menu Scryer reads, or none of its buttons leads to a
-    /// title.
+    /// The disc has no menu Scryer reads.
     NoMenu,
-    /// The menu is not there yet: the disc is still being read, or its menu
-    /// drawn.
+    /// The menu is known and its text was read, but which title any of its
+    /// buttons plays is not, so it suggests nothing.
+    NoTitles,
+    /// The menu's pages have not come yet.
     NotReady,
-    /// No connected worker reads this menu's text; asking again may succeed.
+    /// The worker that drew the menu read no text.
     Unavailable,
-    /// A worker is reading it; ask again.
-    Reading,
     /// It was read; what it suggests is listed.
     Read,
     /// The worker could not read it.
@@ -1251,9 +1310,9 @@ impl From<OpticalMenuTextStatus> for OpticalMenuTextStatusValue {
         match value {
             OpticalMenuTextStatus::NotSeries => Self::NotSeries,
             OpticalMenuTextStatus::NoMenu => Self::NoMenu,
+            OpticalMenuTextStatus::NoTitles => Self::NoTitles,
             OpticalMenuTextStatus::NotReady => Self::NotReady,
             OpticalMenuTextStatus::Unavailable => Self::Unavailable,
-            OpticalMenuTextStatus::Reading => Self::Reading,
             OpticalMenuTextStatus::Read => Self::Read,
             OpticalMenuTextStatus::Failed => Self::Failed,
         }
@@ -1272,6 +1331,9 @@ pub enum OpticalEpisodeSuggestionSourceValue {
     TheDiscDb,
     /// The text of the disc's menu buttons that lead to the title.
     MenuText,
+    /// The text of the disc's menu buttons that lead to a page whose buttons
+    /// play the title and no other. Such a button plays nothing itself.
+    MenuPageLink,
 }
 
 impl From<OpticalEpisodeSuggestionSource> for OpticalEpisodeSuggestionSourceValue {
@@ -1279,6 +1341,7 @@ impl From<OpticalEpisodeSuggestionSource> for OpticalEpisodeSuggestionSourceValu
         match value {
             OpticalEpisodeSuggestionSource::TheDiscDb => Self::TheDiscDb,
             OpticalEpisodeSuggestionSource::MenuText => Self::MenuText,
+            OpticalEpisodeSuggestionSource::MenuPageLink => Self::MenuPageLink,
         }
     }
 }

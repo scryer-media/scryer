@@ -2,11 +2,9 @@
 //! that shows them. The GraphQL menu and previews name these routes; the
 //! bytes never travel inside GraphQL.
 //!
-//! - `GET /api/optical/imports/{id}/menu/{page}/{state}`: a page's composite.
+//! - `GET /api/optical/imports/{id}/menu/{page}/{state}`: a page's still.
 //! - `GET /api/optical/imports/{id}/menu/{page}/buttons/{button}/{state}`: a
 //!   button's picture.
-//! - `GET /api/optical/imports/{id}/menu/java/{playlist}`: the picture of the
-//!   Java menu's item that plays a playlist.
 //! - `GET /api/optical/imports/{id}/previews/{number}/{index}`: one file of a
 //!   finished preview, with byte ranges so a player can seek a clip.
 //!
@@ -40,8 +38,6 @@ pub(crate) const OPTICAL_MENU_PAGE_PICTURE_PATH: &str =
     "/api/optical/imports/{id}/menu/{page}/{state}";
 pub(crate) const OPTICAL_MENU_BUTTON_PICTURE_PATH: &str =
     "/api/optical/imports/{id}/menu/{page}/buttons/{button}/{state}";
-pub(crate) const OPTICAL_JAVA_MENU_PICTURE_PATH: &str =
-    "/api/optical/imports/{id}/menu/java/{playlist}";
 pub(crate) const OPTICAL_PREVIEW_FILE_PATH: &str =
     "/api/optical/imports/{id}/previews/{number}/{index}";
 
@@ -59,10 +55,6 @@ pub(crate) fn optical_file_router(auth_state: AuthState) -> axum::Router {
         .route(
             OPTICAL_MENU_BUTTON_PICTURE_PATH,
             get(optical_menu_button_picture_handler).with_state(auth_state.clone()),
-        )
-        .route(
-            OPTICAL_JAVA_MENU_PICTURE_PATH,
-            get(optical_java_menu_picture_handler).with_state(auth_state.clone()),
         )
         .route(
             OPTICAL_PREVIEW_FILE_PATH,
@@ -127,27 +119,6 @@ pub(crate) async fn optical_menu_button_picture_handler(
     .await
 }
 
-pub(crate) async fn optical_java_menu_picture_handler(
-    State(state): State<AuthState>,
-    headers: HeaderMap,
-    ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
-    AxumPath((id, playlist)): AxumPath<(String, String)>,
-) -> Response {
-    let actor = match full_actor(&state, &headers, remote_addr).await {
-        Ok(actor) => actor,
-        Err(response) => return response,
-    };
-    let Ok(playlist) = playlist.parse::<u32>() else {
-        return not_found();
-    };
-    picture_response(
-        state
-            .app
-            .optical_java_menu_picture(&actor.user, &id, playlist)
-            .await,
-    )
-}
-
 async fn menu_picture(
     state: AuthState,
     headers: HeaderMap,
@@ -170,21 +141,18 @@ async fn menu_picture(
     let (Some(page), Some(picture_state)) = (page, button_state(&picture_state)) else {
         return not_found();
     };
-    picture_response(
-        state
-            .app
-            .optical_menu_picture(&actor.user, &id, page, button, picture_state)
-            .await,
-    )
-}
-
-/// One PNG of a menu, or why it is not given.
-fn picture_response(picture: Result<Vec<u8>, AppError>) -> Response {
-    match picture {
-        Ok(bytes) => {
+    match state
+        .app
+        .optical_menu_picture(&actor.user, &id, page, button, picture_state)
+        .await
+    {
+        Ok((file, bytes)) => {
             let mut response = bytes.into_response();
             let headers = response.headers_mut();
-            headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/png"));
+            headers.insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static(file.content_type()),
+            );
             headers.insert(
                 header::CACHE_CONTROL,
                 HeaderValue::from_static("private, no-store"),
@@ -397,6 +365,35 @@ mod tests {
     use std::net::Ipv4Addr;
     use tower::ServiceExt as _;
 
+    /// The routes' state of `context`, with nobody let in without signing in.
+    fn signed_in_state(
+        context: &common::TestContext,
+        rate_limiter: ScryerRateLimiter,
+    ) -> AuthState {
+        AuthState {
+            app: context.app.clone(),
+            schema: context.schema.clone(),
+            // The shared fixture leaves authless local access on, which would
+            // resolve a default administrator for an anonymous request.
+            auth_runtime: scryer_interface::context::AuthRuntimeStateHandle::new(
+                scryer_interface::context::AuthRuntimeStateSnapshot {
+                    form_login_enabled: true,
+                    skip_login_for_local_ips: false,
+                    effective_form_login_enabled: true,
+                    webauthn_configured: false,
+                    passkey_enabled: false,
+                    env_override_active: false,
+                    env_override_description: None,
+                    epoch: 1,
+                },
+            ),
+            rate_limiter,
+            ws_origin_policy: WebSocketOriginPolicy::default(),
+            list_account_origin_policy: Default::default(),
+            authless_web_client_proof: AuthlessWebClientProofState::new(),
+        }
+    }
+
     async fn served(file: OpticalPreviewFile, range: Option<&str>) -> (Response, Vec<u8>) {
         let mut headers = HeaderMap::new();
         if let Some(range) = range {
@@ -454,34 +451,14 @@ mod tests {
     #[tokio::test]
     async fn optical_file_routes_are_metered_by_the_api_rate_limit() {
         let context = common::TestContext::new().await;
-        let state = AuthState {
-            app: context.app.clone(),
-            schema: context.schema.clone(),
-            auth_runtime: scryer_interface::context::AuthRuntimeStateHandle::new(
-                scryer_interface::context::AuthRuntimeStateSnapshot {
-                    form_login_enabled: true,
-                    skip_login_for_local_ips: false,
-                    effective_form_login_enabled: true,
-                    webauthn_configured: false,
-                    passkey_enabled: false,
-                    env_override_active: false,
-                    env_override_description: None,
-                    epoch: 1,
-                },
-            ),
-            rate_limiter: ScryerRateLimiter::for_api_test(5),
-            ws_origin_policy: WebSocketOriginPolicy::default(),
-            list_account_origin_policy: Default::default(),
-            authless_web_client_proof: AuthlessWebClientProofState::new(),
-        };
+        let state = signed_in_state(&context, ScryerRateLimiter::for_api_test(4));
         let router = optical_file_router(state);
         let routes = [
-            ("GET", "/api/optical/imports/missing/menu/0/selected"),
+            ("GET", "/api/optical/imports/missing/menu/0/normal"),
             (
                 "GET",
                 "/api/optical/imports/missing/menu/0/buttons/2/normal",
             ),
-            ("GET", "/api/optical/imports/missing/menu/java/800"),
             ("GET", "/api/optical/imports/missing/previews/1/0"),
             ("POST", "/api/optical/key-files?name=KEYDB.cfg"),
         ];
@@ -498,10 +475,10 @@ mod tests {
             let response = router.clone().oneshot(request).await.expect("response");
             statuses.push(response.status());
         }
-        // The bucket admits five requests; every later one, on any of the
+        // The bucket admits four requests; every later one, on any of the
         // routes, is turned away before its handler runs.
-        assert_eq!(&statuses[..5], &[StatusCode::UNAUTHORIZED; 5]);
-        assert_eq!(&statuses[5..], &[StatusCode::TOO_MANY_REQUESTS; 5]);
+        assert_eq!(&statuses[..4], &[StatusCode::UNAUTHORIZED; 4]);
+        assert_eq!(&statuses[4..], &[StatusCode::TOO_MANY_REQUESTS; 4]);
     }
 
     #[test]
@@ -511,10 +488,7 @@ mod tests {
             button_state("selected"),
             Some(OpticalMenuButtonState::Selected)
         );
-        assert_eq!(
-            button_state("activated"),
-            Some(OpticalMenuButtonState::Activated)
-        );
+        assert_eq!(button_state("activated"), None);
         assert_eq!(button_state("Normal"), None);
         assert_eq!(button_state("hover"), None);
     }
@@ -532,28 +506,7 @@ mod tests {
             .issue_access_token(&admin)
             .await
             .expect("issue administrator token");
-        let state = AuthState {
-            app: context.app.clone(),
-            schema: context.schema.clone(),
-            // The shared fixture leaves authless local access on, which would
-            // resolve a default administrator for an anonymous request.
-            auth_runtime: scryer_interface::context::AuthRuntimeStateHandle::new(
-                scryer_interface::context::AuthRuntimeStateSnapshot {
-                    form_login_enabled: true,
-                    skip_login_for_local_ips: false,
-                    effective_form_login_enabled: true,
-                    webauthn_configured: false,
-                    passkey_enabled: false,
-                    env_override_active: false,
-                    env_override_description: None,
-                    epoch: 1,
-                },
-            ),
-            rate_limiter: ScryerRateLimiter::from_env(Default::default()),
-            ws_origin_policy: WebSocketOriginPolicy::default(),
-            list_account_origin_policy: Default::default(),
-            authless_web_client_proof: AuthlessWebClientProofState::new(),
-        };
+        let state = signed_in_state(&context, ScryerRateLimiter::from_env(Default::default()));
         let router = Router::new()
             .route(
                 OPTICAL_MENU_PAGE_PICTURE_PATH,
@@ -562,10 +515,6 @@ mod tests {
             .route(
                 OPTICAL_MENU_BUTTON_PICTURE_PATH,
                 get(optical_menu_button_picture_handler),
-            )
-            .route(
-                OPTICAL_JAVA_MENU_PICTURE_PATH,
-                get(optical_java_menu_picture_handler),
             )
             .route(OPTICAL_PREVIEW_FILE_PATH, get(optical_preview_file_handler))
             .with_state(state);
@@ -600,11 +549,10 @@ mod tests {
             }
         };
 
-        let picture = "/api/optical/imports/missing/menu/0/selected";
+        let picture = "/api/optical/imports/missing/menu/0/normal";
         let button = "/api/optical/imports/missing/menu/0/buttons/2/normal";
-        let java = "/api/optical/imports/missing/menu/java/800";
         let file = "/api/optical/imports/missing/previews/1/0";
-        for uri in [picture, button, java, file] {
+        for uri in [picture, button, file] {
             assert_eq!(
                 send(None, uri).await,
                 (
@@ -630,9 +578,8 @@ mod tests {
             )
         );
         for uri in [
-            "/api/optical/imports/missing/menu/0/selected?ticket=made-up",
+            "/api/optical/imports/missing/menu/0/normal?ticket=made-up",
             "/api/optical/imports/missing/menu/0/buttons/2/normal?ticket=made-up",
-            "/api/optical/imports/missing/menu/java/800?ticket=made-up",
         ] {
             assert_eq!(
                 send(None, uri).await,
@@ -678,6 +625,142 @@ mod tests {
                         == scryer_application::optical::refusal::OpticalReason::Disabled.code(),
                 "{uri}: {status} {reason}"
             );
+        }
+    }
+
+    /// A stored still and a button's picture leave as the WebP they came as.
+    #[tokio::test]
+    async fn menu_pictures_are_served_as_webp() {
+        use scryer_application::ImportRepository as _;
+        use scryer_application::optical::menu::{MENU_INDEX_FILE, menu_folder, picture_file_name};
+        use scryer_application::optical::{
+            OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuPage,
+            OpticalMenuPicture, OpticalMenuPictureFile, OpticalMenuRect, OpticalMenuStatus,
+        };
+        const IMPORT_ID: &str = "4d1c2b3a-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+
+        let context = common::TestContext::new().await;
+        let admin = context
+            .app
+            .find_or_create_default_user()
+            .await
+            .expect("default administrator");
+        let token = context
+            .app
+            .issue_access_token(&admin)
+            .await
+            .expect("issue administrator token");
+        let row = scryer_domain::OpticalImport::navigating(
+            IMPORT_ID.into(),
+            admin.id.clone(),
+            "worker-synthetic".into(),
+            "drive-synthetic".into(),
+            chrono::Utc::now() + chrono::Duration::days(1),
+        );
+        let created = scryer_infrastructure_workflow::workflow::stores::ImportStore::new(
+            context.db.datastore(),
+        )
+        .create_optical_import(&row)
+        .await
+        .expect("create the import");
+        assert!(created);
+
+        let folder = menu_folder(
+            &context.app_data_dir.path().join("transcode-scratch"),
+            IMPORT_ID,
+        )
+        .expect("menu folder");
+        std::fs::create_dir_all(&folder).expect("menu folder");
+        let kept = |name: u8, bytes: &[u8], button, state| {
+            let picture = OpticalMenuPicture {
+                page: 0,
+                button,
+                state,
+                at: OpticalMenuRect {
+                    x: 0,
+                    y: 0,
+                    width: 20,
+                    height: 10,
+                },
+                file: OpticalMenuPictureFile::Webp { blake3: [name; 32] },
+            };
+            std::fs::write(folder.join(picture_file_name(&picture)), bytes).expect("picture");
+            picture
+        };
+        let (still, chosen) = (b"RIFF a still".as_slice(), b"RIFF a button".as_slice());
+        let menu = OpticalDiscMenu {
+            status: OpticalMenuStatus::Available,
+            pages: vec![OpticalMenuPage {
+                number: 0,
+                id: 0,
+                playlist: None,
+                menu_titles: Vec::new(),
+                passes_on: false,
+                width: 20,
+                height: 10,
+                aspect: None,
+                wide_fit: None,
+                background: OpticalMenuBackground::Included,
+                still: Some(kept(1, still, None, OpticalMenuButtonState::Normal)),
+                buttons: vec![OpticalMenuButton {
+                    number: 0,
+                    id: 1,
+                    auto_action: false,
+                    rect: OpticalMenuRect {
+                        x: 0,
+                        y: 0,
+                        width: 20,
+                        height: 10,
+                    },
+                    pictures: vec![kept(2, chosen, Some(0), OpticalMenuButtonState::Selected)],
+                    targets: Vec::new(),
+                    text: None,
+                    written: None,
+                    edge: None,
+                    depends_on: None,
+                    painted: Vec::new(),
+                }],
+                language: None,
+            }],
+            titles: Vec::new(),
+            language: None,
+            asked_language: None,
+            text: None,
+            origin: None,
+            menu_hash: None,
+            pages_state: None,
+            pages_cause: None,
+        };
+        std::fs::write(
+            folder.join(MENU_INDEX_FILE),
+            serde_json::to_vec(&menu).expect("menu index"),
+        )
+        .expect("menu index");
+
+        let router = optical_file_router(signed_in_state(
+            &context,
+            ScryerRateLimiter::from_env(Default::default()),
+        ));
+        for (picture, bytes) in [("normal", still), ("buttons/0/selected", chosen)] {
+            let mut request = axum::http::Request::builder()
+                .uri(format!("/api/optical/imports/{IMPORT_ID}/menu/0/{picture}"))
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .expect("picture request");
+            request
+                .extensions_mut()
+                .insert(ConnectInfo(SocketAddr::from((Ipv4Addr::LOCALHOST, 3000))));
+            let response = router.clone().oneshot(request).await.expect("response");
+            assert_eq!(response.status(), StatusCode::OK, "{picture}");
+            assert_eq!(response.headers()[header::CONTENT_TYPE], "image/webp");
+            assert_eq!(
+                response.headers()[header::X_CONTENT_TYPE_OPTIONS],
+                "nosniff"
+            );
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .expect("picture body");
+            assert_eq!(body, bytes, "{picture}");
         }
     }
 }

@@ -20,7 +20,7 @@ use crate::optical_imports::{
     OpticalEpisodeSuggestionConnectionPayload, OpticalExistingFilesValue,
     OpticalImportConnectionPayload, OpticalImportPayload, OpticalImportStateValue,
     OpticalImportTitlePayload, OpticalReaderKindValue, OpticalStartCheckPayload,
-    OpticalTitleNotOfferedPayload, OpticalTitlePiecesInput,
+    OpticalTitleNotOfferedConnectionPayload, OpticalTitlePiecesInput,
 };
 use crate::optical_menus::{
     OpticalDiscMenuPayload, OpticalPreviewPayload, OpticalPreviewRequestInput,
@@ -301,6 +301,11 @@ pub struct OpticalWorkerPayload {
     enabled: bool,
     /// Whether the worker reads discs, as it reports it.
     reading: OpticalWorkerReadingValue,
+    /// Whether the worker's ffmpeg does disc and menu work: Scryer's own
+    /// build, recent enough. While false, reads, menus and previews on this
+    /// worker are refused with `OPTICAL_WORKER_FFMPEG_UNSUPPORTED`; ejecting
+    /// a disc still works. Null while the worker is not connected.
+    does_disc_and_menu_work: Option<bool>,
     /// The worker's readers. Empty unless `reading` is `ON`.
     readers: Vec<OpticalWorkerReaderPayload>,
 }
@@ -313,6 +318,7 @@ impl From<OpticalWorkerView> for OpticalWorkerPayload {
             own: value.own,
             enabled: value.enabled,
             reading: value.reading.into(),
+            does_disc_and_menu_work: value.does_disc_and_menu_work,
             // A reader this build does not know is not listed.
             readers: value
                 .readers
@@ -776,32 +782,48 @@ impl OpticalQueries {
             .map_err(to_gql_error)
     }
 
-    /// The titles of an import's disc MakeMKV cannot deliver alone, each
-    /// with why, as its scan of the disc says; every other title it can.
-    /// Null before `scanOpticalTitles` left `titleScan` `READY`.
+    /// The titles of an import's disc that are not offered, each once with
+    /// why. For a series, first those as long as an episode that
+    /// `opticalDiscTitles` leaves out because Scryer cannot tell what they
+    /// play, or because they are a still or a loop, in disc order; a shorter
+    /// title is left out of both, and so is one whose length the disc does
+    /// not give. Then, once `scanOpticalTitles` left `titleScan` `READY`,
+    /// those MakeMKV cannot deliver alone; `scanned` says whether they are
+    /// among them. Refused with `OPTICAL_IMPORT_NOT_READY` for a series
+    /// before the disc is inspected. Visible to whoever may see the import.
     async fn optical_titles_not_offered(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The optical import.")] import_id: ID,
-    ) -> GqlResult<Option<Vec<OpticalTitleNotOfferedPayload>>> {
+        #[graphql(desc = "Titles to list: 50 when omitted, at most 200.")] first: Option<i32>,
+        #[graphql(desc = "The `endCursor` of the page before.")] after: Option<String>,
+        #[graphql(
+            desc = "List as for this library title until the import has one of its own. Needs `RESOLVE_IMPORTS` in the title's library."
+        )]
+        title_id: Option<ID>,
+    ) -> GqlResult<OpticalTitleNotOfferedConnectionPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.optical_titles_not_offered(&actor, import_id.as_str())
-            .await
-            .map(|titles| titles.map(|titles| titles.into_iter().map(Into::into).collect()))
-            .map_err(to_gql_error)
+        app.optical_titles_not_offered(
+            &actor,
+            import_id.as_str(),
+            first.map(|first| usize::try_from(first).unwrap_or(0)),
+            after.as_deref(),
+            title_id.as_ref().map(|id| id.as_str()),
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
     }
 
     /// An import's disc menu: its pages, their buttons with hot zones and
-    /// pictures, and what each button leads to. Drawn when the read ends,
-    /// in the menu language `language` names; a call made while it is
-    /// drawn, or after the metadata language changed, waits for the
-    /// drawing. During a read of the whole disc it is drawn as soon as
-    /// every file it shows has arrived, and on a worker that can, it is
-    /// fetched from an inspected disc ahead of its read; `origin` tells
-    /// which one is shown. Before that, a Java menu or none is
-    /// known from the navigation files and anything else is `NOT_READY`.
-    /// A Java menu has no pages; `javaMenu` lists what running it found.
+    /// pictures, and what each button leads to. A worker draws it, in the
+    /// instance's metadata language where the disc has it: ahead of the read
+    /// on a worker that can fetch a menu from an inspected disc, else with
+    /// the read; `origin` tells which one is shown. Before that, a Java menu
+    /// or none is known from the navigation files and anything else is
+    /// `NOT_READY`. A call made after the metadata language changed has the
+    /// menu fetched again while its disc is in the drive.
     /// Once the import is for a series, a button to a chapter leads to the
     /// run of chapters `opticalDiscTitles` lists for the episode that holds
     /// it, and a button to the whole title to all of its runs. Before that
@@ -819,14 +841,19 @@ impl OpticalQueries {
             .await
             .map_err(to_gql_error)?;
         let selected = ctx.look_ahead();
-        let fetch =
-            if selected.field("fetchingAhead").exists() || selected.field("aheadFetch").exists() {
-                app.optical_menu_fetch(&actor, import_id.as_str())
-                    .await
-                    .map_err(to_gql_error)?
-            } else {
-                (false, None)
-            };
+        let of_fetch = [
+            "fetchingAhead",
+            "aheadFetchProgress",
+            "aheadFetch",
+            "aheadFetchCause",
+        ];
+        let fetch = if of_fetch.iter().any(|name| selected.field(name).exists()) {
+            app.optical_menu_fetch(&actor, import_id.as_str())
+                .await
+                .map_err(to_gql_error)?
+        } else {
+            Default::default()
+        };
         Ok(OpticalDiscMenuPayload::new(import_id.as_str(), menu, fetch))
     }
 

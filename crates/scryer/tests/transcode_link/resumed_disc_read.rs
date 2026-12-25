@@ -20,7 +20,8 @@ use scryer_domain::{
 use scryer_infrastructure_workflow::workflow::stores::ImportStore;
 use scryer_interface_transcode_link::command::ReaderKind;
 use scryer_transcode_link::checkin::{
-    DiscFormat, Drive, DriveState, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing, Registration,
+    DiscFormat, Drive, DriveState, ForkLevel, OPTICAL_CONTRACT, Optical, Reader, ReaderMissing,
+    Registration,
 };
 use scryer_transcode_link::chunks::{
     AcceptedFile, CHUNK, CHUNK_HASH_HEADER, ChunkMap, FileDamage, KeptUse, chunk_hash, chunk_span,
@@ -112,6 +113,7 @@ fn navigation(files: &[DiscFile]) -> Vec<u8> {
             path: path.to_string(),
             length: data.len() as u64,
             blake3: digest,
+            unread: None,
         });
     }
     let manifest = serde_json::to_vec(&entries).expect("manifest");
@@ -126,7 +128,7 @@ fn disc_worker() -> CheckIn {
     CheckIn {
         optical: Some(Optical {
             menu_clips: false,
-            java_menu: false,
+            menu_pages: false,
             contract: OPTICAL_CONTRACT,
             readers: vec![Reader {
                 kind: ReaderKind::FreeMkv,
@@ -147,6 +149,10 @@ fn disc_worker() -> CheckIn {
             hold_reads: false,
             title_builds: None,
         }),
+        ffmpeg: Ffmpeg {
+            fork: Some(ForkLevel::DISC_AND_MENU_WORK),
+            ..check_in().ffmpeg
+        },
         ..check_in()
     }
 }
@@ -472,6 +478,7 @@ impl Import {
     ) -> OpticalImport {
         let report = PassReport {
             menu_clips: None,
+            menu_pages: None,
             reader: accepted
                 .last()
                 .map(|file| file.reader)
@@ -1388,6 +1395,7 @@ async fn a_start_without_the_space_for_the_disc_is_refused() {
         path: format!("BDMV/STREAM/{clip:05}.m2ts"),
         length: (1 << 40) - 1,
         blake3: None,
+        unread: None,
     }));
     entries.sort_by(|a, b| a.path.cmp(&b.path));
     let manifest = serde_json::to_vec(&entries).expect("manifest");

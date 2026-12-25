@@ -132,10 +132,13 @@ pub struct TranscodeSshHostPayload {
     proxy_name: Option<String>,
     /// Whether that configuration is turned on.
     proxy_enabled: bool,
-    /// The ffmpeg the host runs: a program name on its PATH, or an absolute
-    /// path.
+    /// The ffmpeg the host's worker runs: `ffmpeg` for the one shipped with
+    /// the worker, or the absolute path of another, which is not supported
+    /// and does no disc or menu work.
     ffmpeg_path: String,
-    /// The absolute path of `scryer-transcode-worker` on the host.
+    /// The absolute path of `scryer-transcode-worker` on the host, in the
+    /// folder its release archive unpacks to: the worker runs the ffmpeg in
+    /// the `ffmpeg` folder beside it.
     worker_path: String,
     /// The folder on the host a pass writes its output to.
     scratch_dir: String,
@@ -239,8 +242,9 @@ pub struct TranscodeSshHostSettingsInput {
     name: String,
     /// An SSH tunnel proxy configuration. An enabled host needs it turned on.
     proxy_config_id: ID,
-    /// A program name on the host's PATH, or an absolute path; `ffmpeg` when
-    /// omitted or blank.
+    /// The absolute path of an ffmpeg to use in place of the one shipped with
+    /// the worker. Omitted, blank or `ffmpeg` uses the shipped one, which
+    /// disc and menu work needs.
     ffmpeg_path: Option<String>,
     /// The absolute path of `scryer-transcode-worker` on the host.
     worker_path: String,
@@ -371,6 +375,11 @@ pub struct TranscodeManagedFfmpegPayload {
     binary_missing: bool,
     /// The release an install takes.
     default_version: String,
+    /// Why the installed ffmpeg does no disc or menu work, as a stable code:
+    /// `TRANSCODE_LOCAL_FFMPEG_OUTDATED` while it is below the level that
+    /// work needs. It still encodes; installing or updating to
+    /// `defaultVersion` clears it. Null otherwise.
+    held_reason: Option<String>,
     /// The newest published release, from the last lookup that succeeded.
     latest_version: Option<String>,
     /// The release an update would install; null when none is newer.
@@ -400,6 +409,7 @@ impl From<ManagedInstallStatus> for TranscodeManagedFfmpegPayload {
             path: status.path.map(|path| path.display().to_string()),
             binary_missing: status.binary_missing,
             default_version: status.default_version,
+            held_reason: status.held_reason.map(|reason| reason.code().to_owned()),
             latest_version: status.latest_version,
             update_version: status.update_version,
             auto_update: status.auto_update,

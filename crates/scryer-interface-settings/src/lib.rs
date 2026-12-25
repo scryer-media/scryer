@@ -34,8 +34,7 @@ pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
 pub use mutation::SettingsMutations;
 pub use optical::{OpticalMutations, OpticalQueries};
 pub use optical_menus::{
-    OPTICAL_IMPORTS_PATH, optical_java_menu_picture_path, optical_menu_picture_path,
-    optical_preview_file_path,
+    OPTICAL_IMPORTS_PATH, optical_menu_picture_path, optical_preview_file_path,
 };
 pub use single_sign_on::{SingleSignOnMutations, SingleSignOnQueries};
 pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueries};

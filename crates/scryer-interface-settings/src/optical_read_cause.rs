@@ -1,8 +1,8 @@
 //! Why a disc read did not end well, as GraphQL shows it.
 use async_graphql::{Enum, SimpleObject};
 use scryer_domain::{
-    OpticalReadCause, OpticalReadCauseKind, OpticalUploadFaultKind, OpticalUploadRefusal,
-    OpticalUploadStage,
+    OpticalIoFaultKind, OpticalReadCause, OpticalReadCauseKind, OpticalUploadFaultKind,
+    OpticalUploadRefusal, OpticalUploadStage,
 };
 use scryer_interface_media::types::Long;
 
@@ -16,6 +16,11 @@ pub enum OpticalReadCauseKindValue {
     /// The disc's navigation files could not be read.
     #[graphql(name = "READ_NAVIGATION_FAILED")]
     NavigationFailed,
+    /// The files the disc's menu is drawn from could not be fetched. When the
+    /// worker's scratch folder has no room for them, `expectedBytes` needed and
+    /// `actualBytes` free.
+    #[graphql(name = "READ_MENU_CLIPS_FAILED")]
+    MenuClipsFailed,
     /// The worker's scratch folder is short of room: `expectedBytes` needed, `actualBytes` free.
     #[graphql(name = "READ_SCRATCH_ROOM")]
     ScratchRoom,
@@ -143,6 +148,7 @@ impl From<OpticalReadCauseKind> for OpticalReadCauseKindValue {
         match value {
             OpticalReadCauseKind::DriveCheckFailed => Self::DriveCheckFailed,
             OpticalReadCauseKind::NavigationFailed => Self::NavigationFailed,
+            OpticalReadCauseKind::MenuClipsFailed => Self::MenuClipsFailed,
             OpticalReadCauseKind::ScratchRoom => Self::ScratchRoom,
             OpticalReadCauseKind::RereadRoom => Self::RereadRoom,
             OpticalReadCauseKind::ScratchFolder => Self::ScratchFolder,
@@ -297,6 +303,95 @@ impl From<OpticalUploadRefusal> for OpticalUploadRefusalValue {
     }
 }
 
+/// How an operation of the worker's system failed.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalIoFaultKind")]
+pub enum OpticalIoFaultKindValue {
+    /// It is not there.
+    #[graphql(name = "IO_NOT_FOUND")]
+    NotFound,
+    /// The worker may not read it.
+    #[graphql(name = "IO_PERMISSION_DENIED")]
+    PermissionDenied,
+    /// Another program uses it.
+    #[graphql(name = "IO_BUSY")]
+    Busy,
+    /// The drive failed to read it.
+    #[graphql(name = "IO_DEVICE_ERROR")]
+    DeviceError,
+    /// The drive refused because of the disc's copy protection.
+    #[graphql(name = "IO_COPY_PROTECTED")]
+    CopyProtected,
+    /// The drive is not ready.
+    #[graphql(name = "IO_DEVICE_NOT_READY")]
+    DeviceNotReady,
+    /// The drive is gone.
+    #[graphql(name = "IO_DEVICE_GONE")]
+    DeviceGone,
+    /// The drive holds no disc.
+    #[graphql(name = "IO_NO_MEDIA")]
+    NoMedia,
+    /// The disc changed.
+    #[graphql(name = "IO_MEDIA_CHANGED")]
+    MediaChanged,
+    /// What was read is not valid.
+    #[graphql(name = "IO_INVALID_DATA")]
+    InvalidData,
+    /// The system took the request as not valid.
+    #[graphql(name = "IO_INVALID_INPUT")]
+    InvalidInput,
+    /// It ended early.
+    #[graphql(name = "IO_END_OF_FILE")]
+    EndOfFile,
+    /// It is too large.
+    #[graphql(name = "IO_TOO_LARGE")]
+    TooLarge,
+    /// The system does not do this.
+    #[graphql(name = "IO_UNSUPPORTED")]
+    Unsupported,
+    /// It took too long.
+    #[graphql(name = "IO_TIMED_OUT")]
+    TimedOut,
+    /// It was interrupted.
+    #[graphql(name = "IO_INTERRUPTED")]
+    Interrupted,
+    /// The worker ran out of memory.
+    #[graphql(name = "IO_OUT_OF_MEMORY")]
+    OutOfMemory,
+    /// It failed for no named reason.
+    #[graphql(name = "IO_OTHER")]
+    Other,
+    /// A fault this version does not know.
+    #[graphql(name = "UNKNOWN")]
+    Unknown,
+}
+
+impl From<OpticalIoFaultKind> for OpticalIoFaultKindValue {
+    fn from(value: OpticalIoFaultKind) -> Self {
+        match value {
+            OpticalIoFaultKind::NotFound => Self::NotFound,
+            OpticalIoFaultKind::PermissionDenied => Self::PermissionDenied,
+            OpticalIoFaultKind::Busy => Self::Busy,
+            OpticalIoFaultKind::DeviceError => Self::DeviceError,
+            OpticalIoFaultKind::CopyProtected => Self::CopyProtected,
+            OpticalIoFaultKind::DeviceNotReady => Self::DeviceNotReady,
+            OpticalIoFaultKind::DeviceGone => Self::DeviceGone,
+            OpticalIoFaultKind::NoMedia => Self::NoMedia,
+            OpticalIoFaultKind::MediaChanged => Self::MediaChanged,
+            OpticalIoFaultKind::InvalidData => Self::InvalidData,
+            OpticalIoFaultKind::InvalidInput => Self::InvalidInput,
+            OpticalIoFaultKind::EndOfFile => Self::EndOfFile,
+            OpticalIoFaultKind::TooLarge => Self::TooLarge,
+            OpticalIoFaultKind::Unsupported => Self::Unsupported,
+            OpticalIoFaultKind::TimedOut => Self::TimedOut,
+            OpticalIoFaultKind::Interrupted => Self::Interrupted,
+            OpticalIoFaultKind::OutOfMemory => Self::OutOfMemory,
+            OpticalIoFaultKind::Other => Self::Other,
+            OpticalIoFaultKind::Unknown => Self::Unknown,
+        }
+    }
+}
+
 /// What ended a disc read, or one of its readers, and its facts. A fact is
 /// null when it does not apply or is not known.
 #[derive(SimpleObject)]
@@ -320,6 +415,9 @@ pub struct OpticalReadCausePayload {
     error: Option<Long>,
     /// The status the reader exited with.
     exit_status: Option<i32>,
+    /// How the worker's system failed at `file`, or at the disc when that is
+    /// null.
+    io_fault: Option<OpticalIoFaultKindValue>,
     /// With `READ_UPLOAD_FAILED`: which part of the upload failed. With another
     /// kind: that of an earlier upload that was not made good.
     upload_stage: Option<OpticalUploadStageValue>,
@@ -351,6 +449,10 @@ impl From<OpticalReadCause> for OpticalReadCausePayload {
             message: cause.message.map(long),
             error: cause.error.map(long),
             exit_status: cause.exit_status,
+            io_fault: cause
+                .navigation
+                .and_then(|fault| fault.io)
+                .map(|io| io.kind.into()),
             upload_stage: cause.upload.map(|fault| fault.stage.into()),
             upload_fault: cause.upload.map(|fault| fault.kind.into()),
             upload_status: cause.upload.and_then(|fault| fault.status).map(i32::from),
