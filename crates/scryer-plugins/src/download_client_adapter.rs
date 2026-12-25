@@ -925,6 +925,8 @@ fn map_completed_download(
         },
     );
     CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         client_type: client_type.to_string(),
         client_id: client_id.to_string(),

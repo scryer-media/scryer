@@ -5103,6 +5103,8 @@ mod tests {
                 .unwrap()
                 .push((client_ids.to_vec(), client_types.to_vec()));
             Ok(vec![scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9167,6 +9169,8 @@ mod tests {
                     .lock()
                     .unwrap()
                     .push(scryer_domain::CompletedDownload {
+                        output_share: None,
+                        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                         client_job_protocol: None,
                         subtitle_paths: Vec::new(),
                         client_type: "qbittorrent".to_string(),
@@ -9284,6 +9288,8 @@ mod tests {
 
         client_a.completed_downloads.lock().unwrap().extend([
             scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9300,6 +9306,8 @@ mod tests {
                 posted_file_names: Vec::new(),
             },
             scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9318,6 +9326,8 @@ mod tests {
         ]);
         client_b.completed_downloads.lock().unwrap().extend([
             scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9334,6 +9344,8 @@ mod tests {
                 posted_file_names: Vec::new(),
             },
             scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9401,6 +9413,8 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9464,6 +9478,8 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9559,6 +9575,8 @@ mod tests {
             let release_dir = root.path().join(release_name);
             std::fs::create_dir(&release_dir).unwrap();
             let mut item = scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "any-torrent-client".to_string(),
@@ -9591,6 +9609,8 @@ mod tests {
             "missing.7z",
         ] {
             let mut item = scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "any-torrent-client".to_string(),
@@ -9813,6 +9833,8 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "torrent-client".to_string(),
@@ -9892,6 +9914,8 @@ mod tests {
             .lock()
             .unwrap()
             .push(scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),
@@ -9945,6 +9969,8 @@ mod tests {
         // recent activity, so they arrive on the snapshot, unconditioned.
         *client.prefetched_completed.lock().unwrap() =
             Some(vec![scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "qbittorrent".to_string(),

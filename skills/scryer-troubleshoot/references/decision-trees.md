@@ -54,7 +54,9 @@ not run them.
      `with_remote_path_mappings` in `summary.download_clients`. In containers
      both services need the same host path mounted, or a remote path mapping
      (`REMOTE => LOCAL`) on the client. Health check "output path
-     unresolvable" confirms it.
+     unresolvable" confirms it. Weaver 0.18.2 or newer that sends downloads
+     to a network share: the same share must be added in Scryer, once, with
+     the server named as Weaver names it.
    - `PERMISSION_DENIED`: ownership or mount mode. Operator fixes it on the
      host.
    - `DISK_FULL`: `jq '.filesystems.roots' $B/environment.json`.

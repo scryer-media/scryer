@@ -2761,6 +2761,8 @@ fn completed_downloads_from_sab_slots(
                 completed_ts.map(|ts| DateTime::from_timestamp(ts, 0).unwrap_or_else(Utc::now));
 
             Some(CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "sabnzbd".to_string(),

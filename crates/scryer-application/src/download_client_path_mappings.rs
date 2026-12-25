@@ -1,5 +1,5 @@
-use crate::{AppError, AppResult, DownloadClientStatus};
-use scryer_domain::CompletedDownload;
+use crate::{AppError, AppResult, AppUseCase, DownloadClientStatus};
+use scryer_domain::{CompletedDownload, DestDirOrigin};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
@@ -148,17 +148,94 @@ pub fn remap_remote_path(
     })
 }
 
+/// What the operator's remote path mappings did to a completed download.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RemotePathMappingOutcome {
+    /// A mapping matched and rewrote the path now.
+    Applied,
+    /// The path was settled before, by a mapping or from a held network
+    /// share, and is left as it is.
+    AlreadyApplied,
+    /// No mapping matches; the path is the client's own.
+    NoneApplied,
+}
+
 pub fn apply_remote_path_mappings_to_completed_download(
     completed: &mut CompletedDownload,
     mappings: &[DownloadClientRemotePathMapping],
-) {
+) -> RemotePathMappingOutcome {
+    match completed.dest_dir_origin {
+        DestDirOrigin::Client => {}
+        // Already a path on this host: a broad mapping such as `/` must not
+        // rewrite it a second time.
+        DestDirOrigin::HeldShare | DestDirOrigin::Unknown => {
+            return RemotePathMappingOutcome::AlreadyApplied;
+        }
+    }
     if completed_download_has_remote_path_mapping_applied(completed) {
+        return RemotePathMappingOutcome::AlreadyApplied;
+    }
+
+    let Some(remapped_path) = remap_remote_path(&completed.dest_dir, mappings) else {
+        return RemotePathMappingOutcome::NoneApplied;
+    };
+    completed.dest_dir = remapped_path;
+    mark_completed_download_remote_path_mapping_applied(completed);
+    RemotePathMappingOutcome::Applied
+}
+
+/// Settle a completed download's path on this host: from its client's saved
+/// mappings, else from the network share the client names. A client that is
+/// gone, or whose settings cannot be read, leaves the path as the client
+/// reported it.
+pub(crate) async fn settle_completed_download_path(
+    app: &AppUseCase,
+    completed: &mut CompletedDownload,
+) {
+    let client_id = completed.client_id.trim();
+    if client_id.is_empty() {
         return;
     }
 
-    if let Some(remapped_path) = remap_remote_path(&completed.dest_dir, mappings) {
-        completed.dest_dir = remapped_path;
-        mark_completed_download_remote_path_mapping_applied(completed);
+    let config = match app
+        .services
+        .integrations
+        .download_client_configs
+        .get_by_id(client_id)
+        .await
+    {
+        Ok(Some(config)) => config,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(
+                client_id,
+                error = %error,
+                "failed to load download client config for remote path mapping"
+            );
+            return;
+        }
+    };
+
+    match parse_download_client_remote_path_mappings(&config.config_json) {
+        Ok(mappings) => {
+            let mapping = apply_remote_path_mappings_to_completed_download(completed, &mappings);
+            if let Err(error) =
+                crate::download_output_share::settle_from_held_shares(app, completed, mapping).await
+            {
+                tracing::warn!(
+                    client_id = %config.id,
+                    error = %error,
+                    "failed to load network shares for a completed download"
+                );
+            }
+        }
+        Err(error) => {
+            tracing::warn!(
+                client_id,
+                error = %error,
+                "failed to parse remote path mappings"
+            );
+        }
     }
 }
 
@@ -593,6 +670,8 @@ mod tests {
         )
         .expect("parse mappings");
         let mut completed = CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "qbittorrent".to_string(),
@@ -621,6 +700,8 @@ mod tests {
         )
         .expect("parse mappings");
         let mut completed = CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "qbittorrent".to_string(),
@@ -637,8 +718,14 @@ mod tests {
             posted_file_names: Vec::new(),
         };
 
-        apply_remote_path_mappings_to_completed_download(&mut completed, &mappings);
-        apply_remote_path_mappings_to_completed_download(&mut completed, &mappings);
+        assert_eq!(
+            apply_remote_path_mappings_to_completed_download(&mut completed, &mappings),
+            RemotePathMappingOutcome::Applied
+        );
+        assert_eq!(
+            apply_remote_path_mappings_to_completed_download(&mut completed, &mappings),
+            RemotePathMappingOutcome::AlreadyApplied
+        );
 
         assert_eq!(completed.dest_dir, "/downloads/local/Example");
         assert_eq!(

@@ -863,6 +863,8 @@ const ko: LocaleDictionary = {
     "압축 파일 소스 메타데이터는 일반 파일을 가리켜야 합니다.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "압축 파일 소스가 일반 디렉터리가 아닙니다.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "네트워크 공유에 있는 압축 파일은 압축 해제할 수 없습니다. 다운로드가 로컬 폴더에 있어야 합니다.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "압축 파일 소스는 심볼릭 링크일 수 없습니다.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -3518,6 +3520,8 @@ const ko: LocaleDictionary = {
     "Scryer에 충돌 파일 또는 폴더를 읽을 권한이 없습니다.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "충돌 파일 또는 폴더를 읽을 수 없습니다. 스토리지 접근을 확인하고 미리보기를 새로고침하세요.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "네트워크 공유에 있는 폴더는 통합할 수 없습니다.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "충돌 미리보기를 준비할 수 없습니다. 미리보기를 새로고침하고, 계속 실패하면 서버 로그를 확인하세요.",
   "pendingImports.conflict.actionableCount":

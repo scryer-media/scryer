@@ -51,6 +51,51 @@ pub(crate) use scryer_disk::{
     staging_path_for, write,
 };
 
+/// What one bounded read of a small file found.
+pub(crate) enum SmallFile {
+    Bytes(Vec<u8>),
+    /// Larger than the caller's limit; nothing past the limit was read.
+    TooLarge,
+    /// A folder, a link or anything else that is not a regular file.
+    NotAFile,
+}
+
+/// Read the regular file at `path` whole, a link not followed, when it holds
+/// at most `max_bytes`. A missing file is the error `NotFound`.
+///
+/// On a network share: one stat, one open and the reads of its bytes.
+pub(crate) async fn read_small_file(
+    path: &std::path::Path,
+    max_bytes: u64,
+) -> std::io::Result<SmallFile> {
+    use tokio::io::AsyncReadExt;
+    let open = Open::read().without_following_links();
+    let file = match Disk::process().open(path, open).await {
+        Ok(file) => file,
+        Err(error)
+            if matches!(
+                error.reason(),
+                reason::DISK_WRONG_KIND | reason::DISK_LINK_NOT_FOLLOWED
+            ) =>
+        {
+            return Ok(SmallFile::NotAFile);
+        }
+        Err(error) => return Err(error.into()),
+    };
+    if file.len().await? > max_bytes {
+        return Ok(SmallFile::TooLarge);
+    }
+    let mut bytes = Vec::new();
+    file.take(max_bytes.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .await?;
+    Ok(if bytes.len() as u64 > max_bytes {
+        SmallFile::TooLarge
+    } else {
+        SmallFile::Bytes(bytes)
+    })
+}
+
 impl crate::AppUseCase {
     /// Install the configured roots on the process's owner: every library
     /// root, and a custom recycle bin. Run once at startup and after every

@@ -24,9 +24,6 @@ use crate::tracked_downloads::{NoVideoImportSourceSignature, TrackedDownload};
 use crate::{
     AppResult, AppUseCase, ClientJobLocator, DownloadSubmissionActorSnapshot, ImportArtifact, User,
 };
-use crate::{
-    apply_remote_path_mappings_to_completed_download, parse_download_client_remote_path_mappings,
-};
 
 mod check;
 mod execute;

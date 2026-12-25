@@ -1,38 +1,5 @@
 async fn remap_completed_download_for_client(app: &AppUseCase, completed: &mut CompletedDownload) {
-    let client_id = completed.client_id.trim();
-    if client_id.is_empty() {
-        return;
-    }
-
-    let config = match app
-        .services
-        .integrations
-        .download_client_configs
-        .get_by_id(client_id)
-        .await
-    {
-        Ok(Some(config)) => config,
-        Ok(None) => return,
-        Err(error) => {
-            tracing::warn!(
-                client_id,
-                error = %error,
-                "import: failed to load download client config for remote path mapping"
-            );
-            return;
-        }
-    };
-
-    match parse_download_client_remote_path_mappings(&config.config_json) {
-        Ok(mappings) => apply_remote_path_mappings_to_completed_download(completed, &mappings),
-        Err(error) => {
-            tracing::warn!(
-                client_id,
-                error = %error,
-                "import: failed to parse remote path mappings"
-            );
-        }
-    }
+    crate::download_client_path_mappings::settle_completed_download_path(app, completed).await;
 }
 
 #[derive(Clone, Debug)]

@@ -6,6 +6,7 @@ mod sidecars;
 pub(crate) use sidecars::language_suffix as subtitle_language_suffix;
 
 use crate::disk::{Disk, EntryKind, PathReading, Removal, Remove, reason};
+use crate::download_output_share::{HeldShareOutcome, ShareCleanupRefusal};
 use crate::helpers::parse_usable_release_title;
 use crate::import::srrdb::{crc32_iso_hdlc_of_file, srrdb_lookup_applies};
 #[cfg(test)]
@@ -30,9 +31,9 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use scryer_domain::{
-    Collection, CollectionType, CompletedDownload, DomainEventPayload, DownloadQueueItem, Id,
-    ImportCompletedEventData, ImportDecision, ImportErrorCode, ImportRecord, ImportResult,
-    ImportSkipReason, ImportStatus, ImportType, MediaFacet, PostedFileName, Title,
+    Collection, CollectionType, CompletedDownload, DestDirOrigin, DomainEventPayload,
+    DownloadQueueItem, Id, ImportCompletedEventData, ImportDecision, ImportErrorCode, ImportRecord,
+    ImportResult, ImportSkipReason, ImportStatus, ImportType, MediaFacet, PostedFileName, Title,
     TrackedDownloadState, User,
 };
 // Only a standalone library suffix makes an import candidate, the same list

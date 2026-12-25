@@ -98,6 +98,13 @@ separate containers). One per line, `REMOTE => LOCAL`:
 Local side must be absolute. Refusals start with
 `DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_` (`refusal-codes.md`).
 
+A `weaver` client from version 0.18.2 that sends finished downloads to a
+network (SMB) share needs no mapping when the same share is added in Scryer:
+Scryer imports from the share, and cleans the download's folder up there. The
+server must be named the same way in both (a name and an address do not
+match), and only one added share may have that server and share name. A mapping
+that matches Weaver's path goes first.
+
 ### Update replaces config
 
 `config` on update replaces every non-secret key. Start from

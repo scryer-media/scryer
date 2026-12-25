@@ -28,8 +28,9 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 use super::weaver::{
-    WeaverCredential, WeaverDownloadClient, WeaverProtocol, WeaverQueueItem, WeaverQueueState,
-    WeaverTorrent, weaver_item_to_queue_item, weaver_torrent_to_completed_download,
+    WeaverCredential, WeaverDocuments, WeaverDownloadClient, WeaverProtocol, WeaverQueueItem,
+    WeaverQueueState, WeaverTorrent, weaver_item_to_queue_item,
+    weaver_torrent_to_completed_download,
 };
 use crate::graphql::weaver as graphql_docs;
 
@@ -575,10 +576,9 @@ enum SubscriptionOutcome {
 #[derive(Default)]
 struct BridgeStreamState {
     last_cursor: Option<String>,
-    /// Set on each connect when this Weaver is older than torrents need, or
-    /// its version cannot be read: the bridge subscribes with the NZB-only
-    /// documents and every row it pushes is an NZB.
-    nzb_only: bool,
+    /// Set on each connect from this Weaver's version. With the NZB-only
+    /// documents every row it pushes is an NZB.
+    documents: WeaverDocuments,
 }
 
 /// What one connection keeps: the torrent jobs its queue stream holds, so a
@@ -638,29 +638,37 @@ impl<'a> WsMessageState<'a> {
     }
 }
 
-fn snapshot_subscribe_message(nzb_only: bool) -> Value {
+fn snapshot_subscribe_message(documents: WeaverDocuments) -> Value {
     json!({
         "id": "snapshot",
         "type": "subscribe",
         "payload": {
-            "query": if nzb_only {
-                QUEUE_SNAPSHOTS_QUERY
-            } else {
-                graphql_docs::QUEUE_SNAPSHOTS_WITH_TORRENTS_SUBSCRIPTION
+            "query": match documents {
+                WeaverDocuments::NzbOnly => QUEUE_SNAPSHOTS_QUERY,
+                WeaverDocuments::Torrents => {
+                    graphql_docs::QUEUE_SNAPSHOTS_WITH_TORRENTS_SUBSCRIPTION
+                }
+                WeaverDocuments::TorrentsAndOutputShare => {
+                    graphql_docs::QUEUE_SNAPSHOTS_WITH_OUTPUT_SHARE_SUBSCRIPTION
+                }
             },
         }
     })
 }
 
-fn events_subscribe_message(nzb_only: bool, after: Option<&str>) -> Value {
+fn events_subscribe_message(documents: WeaverDocuments, after: Option<&str>) -> Value {
     json!({
         "id": "events",
         "type": "subscribe",
         "payload": {
-            "query": if nzb_only {
-                QUEUE_EVENTS_QUERY
-            } else {
-                graphql_docs::QUEUE_EVENTS_WITH_TORRENTS_SUBSCRIPTION
+            "query": match documents {
+                WeaverDocuments::NzbOnly => QUEUE_EVENTS_QUERY,
+                WeaverDocuments::Torrents => {
+                    graphql_docs::QUEUE_EVENTS_WITH_TORRENTS_SUBSCRIPTION
+                }
+                WeaverDocuments::TorrentsAndOutputShare => {
+                    graphql_docs::QUEUE_EVENTS_WITH_OUTPUT_SHARE_SUBSCRIPTION
+                }
             },
             "variables": {
                 "after": after,
@@ -716,14 +724,13 @@ where
 
 /// The documents follow this Weaver's version, read again on every connect:
 /// one older than torrents need, or whose schema has no version, is
-/// subscribed with the NZB-only documents and never sent a torrent one. A
+/// subscribed with the NZB-only documents and never sent a torrent one, and
+/// one that does not report a job's network share is never asked for it. A
 /// read that fails is a failed connect, retried with the usual backoff.
-async fn subscribes_nzb_only(bridge_client: &WeaverSubscriptionBridgeClient) -> AppResult<bool> {
-    bridge_client
-        .download_client
-        .refresh_takes_torrents()
-        .await
-        .map(|takes_torrents| !takes_torrents)
+async fn subscription_documents(
+    bridge_client: &WeaverSubscriptionBridgeClient,
+) -> AppResult<WeaverDocuments> {
+    bridge_client.download_client.refresh_documents().await
 }
 
 async fn run_subscription(
@@ -732,8 +739,8 @@ async fn run_subscription(
     token: &CancellationToken,
     stream_state: &mut BridgeStreamState,
 ) -> SubscriptionOutcome {
-    stream_state.nzb_only = match subscribes_nzb_only(bridge_client).await {
-        Ok(nzb_only) => nzb_only,
+    stream_state.documents = match subscription_documents(bridge_client).await {
+        Ok(documents) => documents,
         Err(error) => {
             return SubscriptionOutcome::ConnectError(format!(
                 "weaver version read failed: {error}"
@@ -846,7 +853,7 @@ async fn run_authenticated_subscription(
     debug!("weaver WebSocket connection_ack received");
 
     // --- Subscribe to queueSnapshots ---
-    let snapshot_subscribe_msg = snapshot_subscribe_message(stream_state.nzb_only);
+    let snapshot_subscribe_msg = snapshot_subscribe_message(stream_state.documents);
     if let Err(e) = write
         .send(Message::Text(snapshot_subscribe_msg.to_string().into()))
         .await
@@ -857,7 +864,7 @@ async fn run_authenticated_subscription(
     }
 
     let events_subscribe_msg =
-        events_subscribe_message(stream_state.nzb_only, stream_state.last_cursor.as_deref());
+        events_subscribe_message(stream_state.documents, stream_state.last_cursor.as_deref());
     if let Err(e) = write
         .send(Message::Text(events_subscribe_msg.to_string().into()))
         .await
@@ -939,7 +946,7 @@ where
                     "snapshot" => {
                         let mut parsed: QueueSnapshotsPayload = serde_json::from_value(payload)
                             .map_err(|e| format!("invalid queueSnapshots payload: {e}"))?;
-                        if state.stream.nzb_only {
+                        if state.stream.documents == WeaverDocuments::NzbOnly {
                             parsed
                                 .queue_snapshots
                                 .items
@@ -962,7 +969,7 @@ where
                     "events" => {
                         let mut parsed: QueueEventsPayload = serde_json::from_value(payload)
                             .map_err(|e| format!("invalid queueEvents payload: {e}"))?;
-                        if state.stream.nzb_only
+                        if state.stream.documents == WeaverDocuments::NzbOnly
                             && let Some(item) = parsed.queue_events.item.as_mut()
                         {
                             mark_nzb_only(item);
@@ -1281,6 +1288,7 @@ mod tests {
             attributes: Vec::new(),
             client_request_id: None,
             output_dir: None,
+            output_share: None,
             created_at: Utc::now(),
             completed_at: None,
             attention: None,
@@ -1619,6 +1627,8 @@ mod tests {
         let on_page = bridge.map_queue_item(&queue_item(42, WeaverQueueState::Completed));
         let off_page = bridge.map_queue_item(&queue_item(99, WeaverQueueState::Completed));
         let mut prefetched = CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: String::new(),
@@ -1915,31 +1925,48 @@ mod tests {
 
     // The bridge picks its documents by the Weaver's version on each connect:
     // an older Weaver, or one whose version cannot be read, gets the NZB-only
-    // subscriptions and no torrent document; 0.17.6 gets the torrent ones.
+    // subscriptions, 0.17.6 the torrent ones, and only 0.18.2 and newer is
+    // asked for a job's network share.
     #[tokio::test]
     async fn the_subscription_documents_follow_the_weaver_version() {
-        for (version, nzb_only) in [
-            (Some("0.17.5"), true),
-            (None, true),
-            (Some("0.17.6-rc.1"), true),
-            (Some("0.17.6"), false),
+        use WeaverDocuments::{NzbOnly, Torrents, TorrentsAndOutputShare};
+        for (version, documents) in [
+            (Some("0.17.5"), NzbOnly),
+            (None, NzbOnly),
+            (Some("0.17.6-rc.1"), NzbOnly),
+            (Some("0.17.6"), Torrents),
+            (Some("0.18.1"), Torrents),
+            (Some("0.18.2-rc.1"), Torrents),
+            (Some("0.18.2"), TorrentsAndOutputShare),
         ] {
             let server = MockServer::start().await;
             let bridge = bridge_reporting(&server, version).await;
 
             assert_eq!(
-                subscribes_nzb_only(&bridge).await.expect("version read"),
-                nzb_only,
+                subscription_documents(&bridge).await.expect("version read"),
+                documents,
                 "{version:?}"
             );
-            let snapshot = snapshot_subscribe_message(nzb_only);
-            let events = events_subscribe_message(nzb_only, Some("7"));
-            if nzb_only {
-                assert_eq!(snapshot["payload"]["query"], QUEUE_SNAPSHOTS_QUERY);
-                assert_eq!(events["payload"]["query"], QUEUE_EVENTS_QUERY);
-            } else {
-                assert_ne!(snapshot["payload"]["query"], QUEUE_SNAPSHOTS_QUERY);
-                assert_ne!(events["payload"]["query"], QUEUE_EVENTS_QUERY);
+            let snapshot = snapshot_subscribe_message(documents);
+            let events = events_subscribe_message(documents, Some("7"));
+            let (snapshot_query, events_query) = match documents {
+                NzbOnly => (QUEUE_SNAPSHOTS_QUERY, QUEUE_EVENTS_QUERY),
+                Torrents => (
+                    graphql_docs::QUEUE_SNAPSHOTS_WITH_TORRENTS_SUBSCRIPTION,
+                    graphql_docs::QUEUE_EVENTS_WITH_TORRENTS_SUBSCRIPTION,
+                ),
+                TorrentsAndOutputShare => (
+                    graphql_docs::QUEUE_SNAPSHOTS_WITH_OUTPUT_SHARE_SUBSCRIPTION,
+                    graphql_docs::QUEUE_EVENTS_WITH_OUTPUT_SHARE_SUBSCRIPTION,
+                ),
+            };
+            assert_eq!(snapshot["payload"]["query"], snapshot_query);
+            assert_eq!(events["payload"]["query"], events_query);
+            for query in [snapshot_query, events_query] {
+                assert_eq!(
+                    query.contains("outputShare"),
+                    documents == TorrentsAndOutputShare
+                );
             }
             assert_eq!(events["payload"]["variables"]["after"], "7");
         }
@@ -1965,7 +1992,7 @@ mod tests {
         let token = CancellationToken::new();
         let mut stream = BridgeStreamState {
             last_cursor: None,
-            nzb_only: false,
+            documents: WeaverDocuments::Torrents,
         };
 
         let outcome = run_subscription(&bridge, &ingest, &token, &mut stream).await;
@@ -1973,10 +2000,15 @@ mod tests {
             matches!(outcome, SubscriptionOutcome::ConnectError(_)),
             "a failed version read is a connect failure"
         );
-        assert!(!stream.nzb_only, "the failure does not choose NZB-only");
+        assert_eq!(
+            stream.documents,
+            WeaverDocuments::Torrents,
+            "the failure does not choose NZB-only"
+        );
 
-        assert!(
-            !subscribes_nzb_only(&bridge).await.expect("read again"),
+        assert_eq!(
+            subscription_documents(&bridge).await.expect("read again"),
+            WeaverDocuments::Torrents,
             "the next connect reads the version again and takes torrents"
         );
     }
@@ -1994,7 +2026,7 @@ mod tests {
         let (mut write, _read) = socket.clone().split();
         let mut stream = BridgeStreamState {
             last_cursor: None,
-            nzb_only: subscribes_nzb_only(&bridge).await.expect("version read"),
+            documents: subscription_documents(&bridge).await.expect("version read"),
         };
         let mut state = WsMessageState::new(&mut stream);
 

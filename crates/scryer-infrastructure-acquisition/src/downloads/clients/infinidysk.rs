@@ -1391,6 +1391,8 @@ fn completed_downloads_from_slots(slots: &[Value], cutoff: Option<i64>) -> Vec<C
                 .filter(|dir| !dir.is_empty())?
                 .to_string();
             Some(CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: CLIENT_TYPE.to_string(),

@@ -4205,6 +4205,43 @@ pub struct CompletedDownload {
     /// client.
     #[serde(default)]
     pub client_job_protocol: Option<ClientJobProtocol>,
+    /// The network share the client says it put the finished job on. `None`
+    /// when the job is not on a share or the client does not say; only Weaver
+    /// does.
+    #[serde(default)]
+    pub output_share: Option<DownloadOutputShare>,
+    /// How `dest_dir` was settled.
+    #[serde(default)]
+    pub dest_dir_origin: DestDirOrigin,
+}
+
+/// A finished job's folder on a network share, as the download client names
+/// it. Untrusted: nothing here is a path Scryer may open until it is matched
+/// to a share Scryer holds.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DownloadOutputShare {
+    /// The client's own id for the share. It names nothing in Scryer.
+    pub share_id: i64,
+    pub host: String,
+    pub share: String,
+    /// The job's folder inside the share, separated by `/`.
+    pub path: String,
+}
+
+/// Where a completed download's `dest_dir` came from.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DestDirOrigin {
+    /// The path the client reported, with the operator's remote path mapping
+    /// applied when one matches.
+    #[default]
+    Client,
+    /// The folder on a network share Scryer holds, matched from
+    /// `output_share`. It is already a path on this host.
+    HeldShare,
+    /// An origin this build does not know, saved by a newer one.
+    #[serde(other)]
+    Unknown,
 }
 
 /// A downloaded file's name on disk and the name it was posted with.

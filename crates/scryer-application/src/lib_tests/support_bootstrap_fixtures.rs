@@ -2184,6 +2184,8 @@ pub(super) fn completed_download_fixture_item(
     dest_dir: &str,
 ) -> CompletedDownload {
     CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),

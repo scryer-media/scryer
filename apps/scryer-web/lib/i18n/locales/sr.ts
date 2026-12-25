@@ -39,6 +39,8 @@ const sr: LocaleDictionary = {
     "Scryer нема дозволу да чита датотеку или фасциклу у сукобу.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Датотека или фасцикла у сукобу није могла да се прочита. Проверите приступ складишту и освежите преглед.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Фасцикле на мрежном дељењу не могу да се обједине.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Преглед сукоба није могао да се припреми. Освежите преглед и проверите дневнике сервера ако и даље не успева.",
   "pendingImports.conflict.actionableCount":
@@ -1389,6 +1391,8 @@ const sr: LocaleDictionary = {
     "Метаподаци извора архиве морају да означавају обичну датотеку.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Извор архиве није обична фасцикла.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Архиве на мрежном дељеном ресурсу не могу се распаковати. Преузимање мора бити у локалној фасцикли.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Извор архиве не сме бити симболичка веза.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

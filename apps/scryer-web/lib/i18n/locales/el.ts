@@ -41,6 +41,8 @@ const el: LocaleDictionary = {
     "Το Scryer δεν έχει δικαίωμα ανάγνωσης ενός αρχείου ή φακέλου της διένεξης.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Δεν ήταν δυνατή η ανάγνωση ενός αρχείου ή φακέλου της διένεξης. Ελέγξτε την πρόσβαση στον αποθηκευτικό χώρο και ανανεώστε την προεπισκόπηση.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Οι φάκελοι σε κοινόχρηστο φάκελο δικτύου δεν μπορούν να ενοποιηθούν.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Δεν ήταν δυνατή η προετοιμασία της προεπισκόπησης της διένεξης. Ανανεώστε την προεπισκόπηση και ελέγξτε τα αρχεία καταγραφής του διακομιστή αν εξακολουθεί να αποτυγχάνει.",
   "pendingImports.conflict.actionableCount":
@@ -1423,6 +1425,8 @@ const el: LocaleDictionary = {
     "Τα μεταδεδομένα πηγής της αρχειοθήκης πρέπει να αναφέρονται σε κανονικό αρχείο.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Η πηγή της αρχειοθήκης δεν είναι κανονικός κατάλογος.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Οι αρχειοθήκες σε κοινόχρηστο φάκελο δικτύου δεν μπορούν να αποσυμπιεστούν. Η λήψη πρέπει να βρίσκεται σε τοπικό φάκελο.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Η πηγή της αρχειοθήκης δεν πρέπει να είναι συμβολικός σύνδεσμος.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

@@ -1059,6 +1059,8 @@ const cs: LocaleDictionary = {
     "Scryer nemá oprávnění číst soubor nebo složku konfliktu.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Soubor nebo složku konfliktu se nepodařilo přečíst. Zkontrolujte přístup k úložišti a obnovte náhled.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Složky na síťové sdílené složce nelze sloučit.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Náhled konfliktu se nepodařilo připravit. Obnovte náhled, a pokud chyba přetrvá, zkontrolujte protokoly serveru.",
   "pendingImports.conflict.actionableCount":
@@ -12098,6 +12100,8 @@ const cs: LocaleDictionary = {
     "Metadata zdroje archivu musí určovat běžný soubor.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Zdroj archivu není běžná složka.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Archivy na síťové sdílené složce nelze rozbalit. Stahování musí být v místní složce.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Zdroj archivu nesmí být symbolický odkaz.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

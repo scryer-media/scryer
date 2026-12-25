@@ -138,6 +138,10 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `IMPORT_QUALITY_PROFILE_NOT_ON_TITLE`: the download was grabbed for a
   quality profile the title no longer has, or has switched off, so it is held
   for manual import. Operator picks the quality profile in the manual import.
+- `IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE`: the download holds archives and
+  lies on a network share added in Scryer, where they cannot be extracted.
+  Nothing was changed. Operator has the download client extract them or
+  finish the download in a local folder, then retries the import.
 - `IMPORT_DESTINATION_PARENT_CHANGED`: the destination folder stopped
   resolving to the folder the import approved while the file was placed, so
   the placed file was not catalogued and the import is retried.
@@ -278,7 +282,8 @@ if they no longer want it.
 `importErrorCode` → likely cause:
 
 - FILE_NOT_FOUND: Scryer cannot see the client's output path: remote path
-  mapping or container volume
+  mapping, container volume, or a network share Weaver sends downloads to that
+  is not added in Scryer
 - PERMISSION_DENIED: file ownership or mount permissions
 - DISK_FULL: target filesystem full
 - IO_FAILED: filesystem or network share error

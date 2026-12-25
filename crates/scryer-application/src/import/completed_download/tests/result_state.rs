@@ -1224,6 +1224,94 @@ async fn burned_usenet_rejection_deletes_the_mapped_job_directory() {
     assert!(!job_dir.exists());
 }
 
+/// A burned download that was found on a held share is removed there, not at
+/// the folder of the same name the client reported.
+#[tokio::test]
+async fn a_burned_download_found_on_a_share_is_removed_from_the_share() {
+    const JOB: &str = "complete/Synthetic.Job-GRP";
+    const NEIGHBOUR: &str = "complete/Other.Job-GRP/other.mkv";
+    let app = build_app_with_download_client_configs_submissions_and_settings(
+        vec![build_title("title-1", "Show", MediaFacet::Movie)],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        TestAppRepositories {
+            download_client: Arc::new(NullDownloadClient),
+            download_client_configs: Arc::new(NullDownloadClientConfigRepository),
+            download_submissions: Arc::new(
+                crate::null_repositories::NullDownloadSubmissionRepository,
+            ),
+            settings: Arc::new(super::route_gate::RoutingSettingsRepo::default()),
+        },
+    );
+    let share = scryer_disk::test_support::TestShare::mount();
+    let source = format!("{JOB}/release/episode.mkv");
+    share.put_file(&source, b"synthetic video");
+    share.put_file(NEIGHBOUR, b"someone else's");
+    let local = tempfile::tempdir().expect("temp dir");
+    let reported = local.path().join("Synthetic.Job-GRP");
+    std::fs::create_dir(&reported).expect("a local folder");
+    std::fs::write(reported.join("episode.mkv"), b"not this job's").expect("a local file");
+    let host = share
+        .root()
+        .parent()
+        .and_then(|server| server.file_name())
+        .and_then(|name| name.to_str())
+        .expect("the share's server");
+    let mut completed = build_completed_download(
+        "Synthetic.Job-GRP",
+        reported.to_string_lossy().as_ref(),
+        None,
+    );
+    completed.output_share = Some(scryer_domain::DownloadOutputShare {
+        share_id: 1,
+        host: host.to_owned(),
+        share: "media".to_owned(),
+        path: JOB.to_owned(),
+    });
+    let outcome = crate::download_output_share::apply_held_share_to_completed_download(
+        &mut completed,
+        crate::RemotePathMappingOutcome::NoneApplied,
+        &[crate::disk::network_shares::NetworkShareRecord {
+            id: "held".to_owned(),
+            host: host.to_owned(),
+            port: 445,
+            share: "media".to_owned(),
+            username: String::new(),
+            password: String::new(),
+            domain: String::new(),
+            require_encryption: false,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }],
+    );
+    assert!(matches!(
+        outcome,
+        crate::download_output_share::HeldShareOutcome::Applied(_)
+    ));
+
+    let removed = crate::import_workflow::delete_burned_download_data(
+        &app,
+        &completed,
+        &[share.path(&source)],
+    )
+    .await;
+
+    assert!(
+        matches!(
+            removed,
+            crate::import_workflow::BurnedDataCleanupOutcome::DeletedDirectory(_)
+        ),
+        "{removed:?}"
+    );
+    assert_eq!(
+        share.names("complete"),
+        Some(vec!["Other.Job-GRP".to_owned()])
+    );
+    assert!(share.file_bytes(NEIGHBOUR).is_some());
+    assert!(reported.join("episode.mkv").exists());
+}
+
 #[tokio::test]
 async fn burned_usenet_rejection_keeps_data_when_remove_failed_is_off() {
     let settings = Arc::new(super::route_gate::RoutingSettingsRepo::default());

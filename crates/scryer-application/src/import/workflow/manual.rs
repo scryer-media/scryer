@@ -864,7 +864,7 @@ async fn resolve_live_manual_import_source(
     app: &AppUseCase,
     identity: &ClientJobLocator,
 ) -> AppResult<CompletedDownload> {
-    let completed = match app
+    let mut completed = match app
         .resolve_manual_import_source(
             identity.client_id.as_deref(),
             Some(identity.client_type.as_str()),
@@ -881,6 +881,7 @@ async fn resolve_live_manual_import_source(
     if !completed_download_matches_source(&completed, identity) {
         return Err(manual_import_source_unavailable());
     }
+    remap_completed_download_for_client(app, &mut completed).await;
 
     Ok(completed)
 }

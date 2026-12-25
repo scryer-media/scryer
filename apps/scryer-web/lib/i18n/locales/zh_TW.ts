@@ -694,6 +694,8 @@ const zh_TW: LocaleDictionary = {
     "Scryer 沒有權限讀取某個衝突檔案或資料夾。",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "無法讀取某個衝突檔案或資料夾。請檢查儲存空間存取並重新整理預覽。",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "網路共用上的資料夾無法合併。",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "無法準備衝突預覽。請重新整理預覽；若仍失敗，請檢查伺服器記錄。",
   "pendingImports.conflict.actionableCount":
@@ -10733,6 +10735,8 @@ const zh_TW: LocaleDictionary = {
     "壓縮檔來源中繼資料必須指向一般檔案。",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "壓縮檔來源不是一般目錄。",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "無法解壓縮網路共用上的壓縮檔。下載必須位於本機資料夾。",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "壓縮檔來源不得為符號連結。",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

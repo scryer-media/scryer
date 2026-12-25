@@ -6410,6 +6410,8 @@ pub mod import {
         "IMPORT_ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT";
     /// Archive source must not be a symlink.
     pub const ARCHIVE_SOURCE_SYMLINK_FORBIDDEN: &str = "IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN";
+    /// The archives lie on a network share, where they cannot be extracted.
+    pub const ARCHIVE_SOURCE_ON_NETWORK_SHARE: &str = "IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE";
     /// The download holds more than 256 archive sets.
     pub const DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS: &str = "IMPORT_DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS";
     /// Archive source metadata exceeds entry limit.
@@ -6811,6 +6813,7 @@ pub mod import {
         ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY,
         ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT,
         ARCHIVE_SOURCE_SYMLINK_FORBIDDEN,
+        ARCHIVE_SOURCE_ON_NETWORK_SHARE,
         DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS,
         ARCHIVE_SOURCE_METADATA_EXCEEDS_ENTRY_LIMIT,
         ARCHIVE_SOURCE_METADATA_MUST_IDENTIFY_REGULAR_FILE,
@@ -7510,6 +7513,10 @@ mod tests {
             ("ACQUISITION_", acquisition::ALL),
             ("STANDBY_", standby::ALL),
             ("LOCATION_", location::ALL),
+            (
+                "LOCATION_CONFLICT_",
+                crate::location::conflicts::refusal::ALL,
+            ),
             ("PLUGIN_", plugins::ALL),
             ("PORTS_", ports::ALL),
             ("FOLDER_OWNERSHIP_", folder_ownership::ALL),

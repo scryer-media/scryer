@@ -872,6 +872,8 @@ const it: LocaleDictionary = {
     "I metadati dell'origine dell'archivio devono identificare un file normale.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "L'origine dell'archivio non è una directory normale.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Gli archivi su una condivisione di rete non possono essere estratti. Il download deve trovarsi in una cartella locale.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "L'origine dell'archivio non deve essere un collegamento simbolico.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -3559,6 +3561,8 @@ const it: LocaleDictionary = {
     "Scryer non ha il permesso di leggere un file o una cartella del conflitto.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Impossibile leggere un file o una cartella del conflitto. Controlla l'accesso all'archiviazione e aggiorna l'anteprima.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Le cartelle su una condivisione di rete non possono essere consolidate.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Impossibile preparare l'anteprima del conflitto. Aggiorna l'anteprima e, se l'errore persiste, controlla i log del server.",
   "pendingImports.conflict.actionableCount":

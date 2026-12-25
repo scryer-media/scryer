@@ -39,6 +39,8 @@ const hu: LocaleDictionary = {
     "A Scryernek nincs engedélye egy ütköző fájl vagy mappa olvasására.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Egy ütköző fájlt vagy mappát nem sikerült beolvasni. Ellenőrizze a tárhely elérését, és frissítse az előnézetet.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "A hálózati megosztáson lévő mappák nem vonhatók össze.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Az ütközés előnézetét nem sikerült elkészíteni. Frissítse az előnézetet, és ha továbbra is sikertelen, nézze meg a szervernaplókat.",
   "pendingImports.conflict.actionableCount":
@@ -1406,6 +1408,8 @@ const hu: LocaleDictionary = {
     "Az archívumforrás metaadatainak szabályos fájlt kell azonosítaniuk.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Az archívumforrás nem szabályos könyvtár.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "A hálózati megosztáson lévő archívumok nem bonthatók ki. A letöltésnek helyi mappában kell lennie.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Az archívumforrás nem lehet szimbolikus hivatkozás.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

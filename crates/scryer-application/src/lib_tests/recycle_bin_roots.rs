@@ -3095,6 +3095,8 @@ impl DownloadCopyFixture {
                 created_at: now,
             });
         let completed = scryer_domain::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             subtitle_paths: Vec::new(),
             client_type: "synthetic-client".to_string(),
             client_id: String::new(),

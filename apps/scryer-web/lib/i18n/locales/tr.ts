@@ -38,6 +38,8 @@ const tr: LocaleDictionary = {
     "Scryer'ın bir çakışma dosyasını veya klasörünü okuma izni yok.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Bir çakışma dosyası veya klasörü okunamadı. Depolama erişimini denetleyin ve önizlemeyi yenileyin.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Ağ paylaşımındaki klasörler birleştirilemez.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Çakışma önizlemesi hazırlanamadı. Önizlemeyi yenileyin ve hâlâ başarısız olursa sunucu günlüklerini denetleyin.",
   "pendingImports.conflict.actionableCount":
@@ -1370,6 +1372,8 @@ const tr: LocaleDictionary = {
     "Arşiv kaynağı üst verisi normal bir dosyayı belirtmelidir.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Arşiv kaynağı normal bir dizin değil.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Ağ paylaşımındaki arşivler çıkarılamaz. İndirme yerel bir klasörde olmalıdır.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Arşiv kaynağı sembolik bağlantı olmamalıdır.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

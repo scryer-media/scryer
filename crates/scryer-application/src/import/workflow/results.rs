@@ -1689,7 +1689,7 @@ pub(crate) struct HostPayloadCleanupReport {
     pub(crate) found: HostPayloadFound,
     filesystem_checkpoint: Option<std::path::PathBuf>,
     /// The cleanup row's payload checkpoint as this deletion left it.
-    stored_checkpoint: serde_json::Value,
+    pub(crate) stored_checkpoint: serde_json::Value,
 }
 
 /// One file Scryer expects to delete, captured before the first deletion and
@@ -2599,6 +2599,60 @@ async fn plan_host_payload_backup(
     }))
 }
 
+/// Whether an import of this download read its files from a held share.
+async fn imported_from_a_held_share(
+    app: &AppUseCase,
+    imports: &[ImportRecord],
+    completed: &CompletedDownload,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+) -> AppResult<bool> {
+    let from_a_share: Vec<ImportRecord> = imports
+        .iter()
+        .filter(|import| import_read_a_held_share(import, completed))
+        .cloned()
+        .collect();
+    if from_a_share.is_empty() {
+        return Ok(false);
+    }
+    Ok(
+        !import_records_of_download(app, from_a_share, canonical_download_id)
+            .await?
+            .is_empty(),
+    )
+}
+
+fn import_read_a_held_share(import: &ImportRecord, completed: &CompletedDownload) -> bool {
+    if let Ok(request) =
+        serde_json::from_str::<StoredCompletedImportRequestPayload>(&import.payload_json)
+    {
+        let origin = match request {
+            StoredCompletedImportRequestPayload::Current(payload) => {
+                payload.completed.dest_dir_origin
+            }
+            StoredCompletedImportRequestPayload::Legacy(completed) => completed.dest_dir_origin,
+        };
+        return match origin {
+            DestDirOrigin::Client => false,
+            DestDirOrigin::HeldShare | DestDirOrigin::Unknown => true,
+        };
+    }
+    // A manual import keeps the files chosen and the folder they were chosen
+    // from. A client that itself reports a path where shares appear is
+    // cleaned up there as always.
+    if is_where_shares_appear(std::path::Path::new(completed.dest_dir.trim())) {
+        return false;
+    }
+    serde_json::from_str::<ManualImportRequestPayload>(&import.payload_json).is_ok_and(|request| {
+        // Files unpacked from an archive no longer say where it was.
+        (request.archive_workspace_root.is_some() && completed.output_share.is_some())
+            || request
+                .trusted_source_root
+                .iter()
+                .chain(request.files.iter().map(|file| &file.file_path))
+                .any(|path| is_where_shares_appear(&stored_path_to_path_buf(path)))
+    })
+}
+
 enum HostPayloadStep {
     /// The deletion plan, stored on the cleanup row; nothing was deleted.
     Planned(serde_json::Value),
@@ -2703,7 +2757,7 @@ async fn run_host_payload_cleanup(
     if client_type == "nzbget" {
         verify_nzbget_cleanup_identity(&completed, canonical_download_id, download_client_item_id)?;
     }
-    let authoritative_completed = completed.clone();
+    let reported_completed = completed.clone();
     let config = app
         .services
         .integrations
@@ -2712,7 +2766,43 @@ async fn run_host_payload_cleanup(
         .await?
         .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::import::DOWNLOAD_CLIENT_NOT_FOUND, format!("download client {client_id}")))?;
     let mappings = parse_download_client_remote_path_mappings(&config.config_json)?;
-    apply_remote_path_mappings_to_completed_download(&mut completed, &mappings);
+    let mapping = apply_remote_path_mappings_to_completed_download(&mut completed, &mappings);
+    let location =
+        crate::download_output_share::settle_cleanup_location(app, &mut completed, mapping)
+            .await?
+            .map_err(ShareCleanupRefusal::into_error)?;
+
+    // Every import of this job, read once: which files came from here is
+    // checked against it below.
+    let share_missing = match location {
+        HeldShareOutcome::Applied(_) | HeldShareOutcome::AlreadySettled => None,
+        HeldShareOutcome::NotReported => Some(ShareCleanupRefusal::NotReported),
+        HeldShareOutcome::Missed(miss) => Some(ShareCleanupRefusal::Unresolved(miss)),
+    };
+    let imports = if canonical_download_id.is_some() || share_missing.is_some() {
+        let locator =
+            crate::ClientJobLocator::new(Some(client_id), client_type, download_client_item_id);
+        app.services
+            .workflow
+            .imports
+            .list_imports_for_identities(&[locator])
+            .await?
+    } else {
+        Vec::new()
+    };
+    // The client's own path is not where files imported from a share are, so
+    // a folder there is not this download's to remove.
+    if let Some(refusal) = share_missing
+        && imported_from_a_held_share(app, &imports, &completed, canonical_download_id).await?
+    {
+        return Err(refusal.into_error());
+    }
+    // A location found on a share is kept in the plan, so a retry checks that
+    // same folder. Any other plan keeps the row as the client reported it.
+    let authoritative_completed = match completed.dest_dir_origin {
+        DestDirOrigin::HeldShare => completed.clone(),
+        DestDirOrigin::Client | DestDirOrigin::Unknown => reported_completed,
+    };
 
     // Mapped roots translate paths and, when one contains the payload, add the
     // root-availability and symlink-ancestor checks. Deletion authority itself
@@ -2857,14 +2947,6 @@ async fn run_host_payload_cleanup(
     // Whether one of them placed a disc's title and let the disc go.
     let mut disc_let_go = false;
     if let Some(download_id) = canonical_download_id {
-        let locator =
-            crate::ClientJobLocator::new(Some(client_id), client_type, download_client_item_id);
-        let imports = app
-            .services
-            .workflow
-            .imports
-            .list_imports_for_identities(&[locator])
-            .await?;
         for import in imports {
             if import.status != ImportStatus::Completed
                 || app
@@ -4925,6 +5007,8 @@ mod share_payload_cleanup_tests {
         let payload = |below: &str| crate::DownloadCleanupPayload {
             native_delete_paths: vec![share.path(below).display().to_string()],
             download: scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
                 client_job_protocol: None,
                 subtitle_paths: Vec::new(),
                 client_type: "nzbget".into(),

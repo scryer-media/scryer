@@ -40,6 +40,8 @@ const uk: LocaleDictionary = {
     "Scryer не має дозволу на читання файлу або папки конфлікту.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Не вдалося прочитати файл або папку конфлікту. Перевірте доступ до сховища й оновіть попередній перегляд.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Папки всередині мережевої папки не можна об'єднати.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Не вдалося підготувати попередній перегляд конфлікту. Оновіть попередній перегляд і, якщо помилка не зникне, перевірте журнали сервера.",
   "pendingImports.conflict.actionableCount":
@@ -1398,6 +1400,8 @@ const uk: LocaleDictionary = {
     "Метадані джерела архіву мають вказувати на звичайний файл.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Джерело архіву не є звичайним каталогом.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Архіви в мережевій папці не можна розпакувати. Завантаження має бути в локальній папці.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Джерело архіву не може бути символьним посиланням.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

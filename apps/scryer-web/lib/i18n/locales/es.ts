@@ -878,6 +878,8 @@ const es: LocaleDictionary = {
     "Los metadatos del origen del archivo comprimido deben identificar un archivo normal.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "El origen del archivo comprimido no es un directorio normal.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Los archivos comprimidos en un recurso compartido de red no se pueden extraer. La descarga debe estar en una carpeta local.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "El origen del archivo comprimido no debe ser un enlace simbólico.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -3575,6 +3577,8 @@ const es: LocaleDictionary = {
     "Scryer no tiene permiso para leer un archivo o carpeta del conflicto.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "No se pudo leer un archivo o carpeta del conflicto. Comprueba el acceso al almacenamiento y actualiza la vista previa.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Las carpetas de un recurso compartido de red no se pueden consolidar.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "No se pudo preparar la vista previa del conflicto. Actualiza la vista previa y revisa los registros del servidor si sigue fallando.",
   "pendingImports.conflict.actionableCount":

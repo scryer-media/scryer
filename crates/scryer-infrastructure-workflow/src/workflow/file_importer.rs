@@ -5762,7 +5762,8 @@ impl FileImporter for FsFileImporter {
         let expected_source = expected_source.cloned();
         let permissions = permissions.clone();
 
-        tokio::task::spawn_blocking(move || {
+        let started = Instant::now();
+        let placed = tokio::task::spawn_blocking(move || {
             import_file_blocking(
                 source,
                 dest,
@@ -5774,7 +5775,11 @@ impl FileImporter for FsFileImporter {
             )
         })
         .await
-        .map_err(|e| AppError::Repository(format!("import task panicked: {}", e)))?
+        .map_err(|e| AppError::Repository(format!("import task panicked: {}", e)))?;
+        if let Ok(result) = &placed {
+            log_import_placement(result, started.elapsed());
+        }
+        placed
     }
 
     async fn import_file_with_execution_context(
@@ -5914,6 +5919,22 @@ impl FileImporter for FsFileImporter {
     }
 }
 
+/// One line per imported file: how it reached the library path. Every
+/// placement returns through a caller of this in the importing process,
+/// whether a worker process or this one did the filesystem work.
+fn log_import_placement(result: &ImportFileResult, elapsed: Duration) {
+    let disk = Disk::process();
+    tracing::info!(
+        placement = ?result.placement(),
+        strategy = result.strategy.as_str(),
+        source_on_share = disk.is_on_network_share(&result.source_path),
+        dest_on_share = disk.is_on_network_share(&result.dest_path),
+        size_bytes = result.size_bytes,
+        elapsed_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+        "import file placed"
+    );
+}
+
 impl FsFileImporter {
     /// The one placement implementation. Both trait entry points land here; the
     /// only thing that varies is the depth the copy path proves at.
@@ -5932,13 +5953,46 @@ impl FsFileImporter {
         context: &ImportFileExecutionContext,
         verification_depth: VerificationDepth,
     ) -> AppResult<ImportFileResult> {
-        let cancellation = context.cancellation_token();
         // Before any lane permit, as a cleanup takes it.
         let _turn = wait_for_import_operation_or_cancel(
-            cancellation.as_ref(),
+            context.cancellation_token().as_ref(),
             SourceTurns::shared().take(source),
         )
         .await?;
+        let started = Instant::now();
+        let result = self
+            .place_import_file_in_turn(
+                source,
+                dest,
+                mode,
+                expected_source,
+                progress,
+                permissions,
+                context,
+                verification_depth,
+            )
+            .await?;
+        log_import_placement(&result, started.elapsed());
+        Ok(result)
+    }
+
+    /// [`Self::place_import_file`] once the source's turn is held.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "file placement keeps transfer, permission, source-snapshot, lane, and verification context explicit"
+    )]
+    async fn place_import_file_in_turn(
+        &self,
+        source: &Path,
+        dest: &Path,
+        mode: ImportMode,
+        expected_source: Option<&ImportSourceSnapshot>,
+        progress: Option<ImportFileTransferProgressSender>,
+        permissions: &ImportFilePermissions,
+        context: &ImportFileExecutionContext,
+        verification_depth: VerificationDepth,
+    ) -> AppResult<ImportFileResult> {
+        let cancellation = context.cancellation_token();
         if let Some(executable) = self.worker_for(&[source, dest]) {
             let preparation_permit = wait_for_import_operation_or_cancel(
                 cancellation.as_ref(),

@@ -36,3 +36,13 @@ pub const QUEUE_EVENTS_WITH_TORRENTS_SUBSCRIPTION: &str =
     include_str!("weaver/queue_events_torrents.graphql");
 pub const TORRENT_ROW_UPDATES_SUBSCRIPTION: &str =
     include_str!("weaver/torrent_row_updates.graphql");
+pub const QUEUE_ITEMS_WITH_OUTPUT_SHARE_QUERY: &str =
+    include_str!("weaver/queue_items_output_share.graphql");
+pub const HISTORY_ITEMS_WITH_OUTPUT_SHARE_QUERY: &str =
+    include_str!("weaver/history_items_output_share.graphql");
+pub const HISTORY_ITEM_WITH_OUTPUT_SHARE_QUERY: &str =
+    include_str!("weaver/history_item_output_share.graphql");
+pub const QUEUE_SNAPSHOTS_WITH_OUTPUT_SHARE_SUBSCRIPTION: &str =
+    include_str!("weaver/queue_snapshots_output_share.graphql");
+pub const QUEUE_EVENTS_WITH_OUTPUT_SHARE_SUBSCRIPTION: &str =
+    include_str!("weaver/queue_events_output_share.graphql");

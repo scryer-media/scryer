@@ -867,6 +867,8 @@ const nl: LocaleDictionary = {
     "De metadata van de archiefbron moeten een gewoon bestand aanduiden.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "De archiefbron is geen gewone map.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Archieven op een netwerkshare kunnen niet worden uitgepakt. De download moet in een lokale map staan.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "De archiefbron mag geen symlink zijn.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -3537,6 +3539,8 @@ const nl: LocaleDictionary = {
     "Scryer heeft geen toestemming om een bestand of map van het conflict te lezen.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Een bestand of map van het conflict kon niet worden gelezen. Controleer de toegang tot de opslag en vernieuw het voorbeeld.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Mappen op een netwerkshare kunnen niet worden samengevoegd.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Het voorbeeld van het conflict kon niet worden voorbereid. Vernieuw het voorbeeld en controleer de serverlogs als het blijft mislukken.",
   "pendingImports.conflict.actionableCount":

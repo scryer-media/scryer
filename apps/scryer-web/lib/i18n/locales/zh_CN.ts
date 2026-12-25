@@ -774,6 +774,8 @@ const zh_CN: LocaleDictionary = {
     "压缩包来源中继数据必须指向一般文件。",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "压缩包来源不是一般目录。",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "无法解压网络共享上的压缩包。下载必须位于本地文件夹中。",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "压缩包来源不得为符号链接。",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -3157,6 +3159,8 @@ const zh_CN: LocaleDictionary = {
     "Scryer 没有权限读取某个冲突文件或文件夹。",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "无法读取某个冲突文件或文件夹。请检查保存空间访问并刷新预览。",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "网络共享上的文件夹无法合并。",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "无法准备冲突预览。请刷新预览；若仍失败，请检查服务器记录。",
   "pendingImports.conflict.actionableCount":

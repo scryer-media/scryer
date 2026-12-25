@@ -873,6 +873,8 @@ const de: LocaleDictionary = {
     "Die Metadaten der Archivquelle müssen eine reguläre Datei bezeichnen.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Die Archivquelle ist kein reguläres Verzeichnis.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Archive auf einer Netzwerkfreigabe können nicht entpackt werden. Der Download muss in einem lokalen Ordner liegen.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Die Archivquelle darf kein Symlink sein.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -3577,6 +3579,8 @@ const de: LocaleDictionary = {
     "Scryer hat keine Berechtigung, eine Konfliktdatei oder einen Konfliktordner zu lesen.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Eine Konfliktdatei oder ein Konfliktordner konnte nicht gelesen werden. Prüfe den Speicherzugriff und aktualisiere die Vorschau.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Ordner auf einer Netzwerkfreigabe können nicht zusammengeführt werden.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Die Konfliktvorschau konnte nicht erstellt werden. Aktualisiere die Vorschau und prüfe die Serverprotokolle, falls es weiterhin fehlschlägt.",
   "pendingImports.conflict.actionableCount":

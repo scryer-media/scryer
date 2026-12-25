@@ -875,6 +875,8 @@ const ja: LocaleDictionary = {
     "アーカイブのソースのメタデータは通常のファイルを示す必要があります。",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "アーカイブのソースが通常のディレクトリではありません。",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "ネットワーク共有上のアーカイブは展開できません。ダウンロードはローカルフォルダーに置く必要があります。",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "アーカイブのソースにシンボリックリンクは使用できません。",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -3574,6 +3576,8 @@ const ja: LocaleDictionary = {
     "Scryer には競合しているファイルまたはフォルダーを読み取る権限がありません。",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "競合しているファイルまたはフォルダーを読み取れませんでした。ストレージへのアクセスを確認し、プレビューを更新してください。",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "ネットワーク共有上のフォルダーは統合できません。",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "競合のプレビューを準備できませんでした。プレビューを更新し、それでも失敗する場合はサーバーログを確認してください。",
   "pendingImports.conflict.actionableCount":

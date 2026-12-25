@@ -40,6 +40,8 @@ const ro: LocaleDictionary = {
     "Scryer nu are permisiunea de a citi un fișier sau folder din conflict.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Un fișier sau folder din conflict nu a putut fi citit. Verificați accesul la stocare și reîmprospătați previzualizarea.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Folderele de pe o partajare de rețea nu pot fi consolidate.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Previzualizarea conflictului nu a putut fi pregătită. Reîmprospătați previzualizarea și verificați jurnalele serverului dacă eșuează în continuare.",
   "pendingImports.conflict.actionableCount":
@@ -1417,6 +1419,8 @@ const ro: LocaleDictionary = {
     "Metadatele sursei arhivei trebuie să identifice un fișier obișnuit.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Sursa arhivei nu este un director obișnuit.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Arhivele de pe o partajare de rețea nu pot fi dezarhivate. Descărcarea trebuie să fie într-un folder local.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Sursa arhivei nu trebuie să fie o legătură simbolică.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

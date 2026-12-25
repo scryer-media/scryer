@@ -39,6 +39,8 @@ const pl: LocaleDictionary = {
     "Scryer nie ma uprawnień do odczytu pliku lub folderu konfliktu.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Nie udało się odczytać pliku lub folderu konfliktu. Sprawdź dostęp do pamięci masowej i odśwież podgląd.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Folderów na udziale sieciowym nie można scalić.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Nie udało się przygotować podglądu konfliktu. Odśwież podgląd i sprawdź logi serwera, jeśli błąd się powtarza.",
   "pendingImports.conflict.actionableCount":
@@ -1413,6 +1415,8 @@ const pl: LocaleDictionary = {
     "Metadane źródła archiwum muszą wskazywać zwykły plik.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Źródło archiwum nie jest zwykłym katalogiem.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Archiwów na udziale sieciowym nie można rozpakować. Pobrane pliki muszą znajdować się w folderze lokalnym.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Źródło archiwum nie może być dowiązaniem symbolicznym.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

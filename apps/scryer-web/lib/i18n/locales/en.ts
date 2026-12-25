@@ -37,6 +37,8 @@ const en: LocaleDictionary = {
     "Scryer does not have permission to read a conflict file or folder.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "A conflict file or folder could not be read. Check storage access and refresh the preview.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Folders on a network share cannot be consolidated.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "The conflict preview could not be prepared. Refresh the preview and check the server logs if it still fails.",
   "pendingImports.conflict.actionableCount":
@@ -1378,6 +1380,8 @@ const en: LocaleDictionary = {
     "Archive source metadata must identify a regular file.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Archive source is not a regular directory.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Archives on a network share cannot be extracted. The download must be in a local folder.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Archive source must not be a symlink.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

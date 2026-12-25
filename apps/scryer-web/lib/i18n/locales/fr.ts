@@ -874,6 +874,8 @@ const fr: LocaleDictionary = {
     "Les métadonnées de la source de l'archive doivent identifier un fichier ordinaire.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "La source de l'archive n'est pas un répertoire ordinaire.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Les archives situées sur un partage réseau ne peuvent pas être extraites. Le téléchargement doit se trouver dans un dossier local.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "La source de l'archive ne doit pas être un lien symbolique.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -3449,6 +3451,8 @@ const fr: LocaleDictionary = {
     "Scryer n'a pas l'autorisation de lire un fichier ou dossier en conflit.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Un fichier ou dossier en conflit n'a pas pu être lu. Vérifiez l'accès au stockage et actualisez l'aperçu.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Les dossiers situés sur un partage réseau ne peuvent pas être regroupés.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "L'aperçu du conflit n'a pas pu être préparé. Actualisez l'aperçu et consultez les journaux du serveur si l'échec persiste.",
   "pendingImports.conflict.actionableCount":

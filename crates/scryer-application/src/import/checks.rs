@@ -4,7 +4,7 @@
 //! `run_import_checks` executes them in order and short-circuits on the first
 //! `Reject`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::disk::{Disk, PathReading};
 use crate::release_parser::ParsedReleaseMetadata;
@@ -274,13 +274,55 @@ pub fn check_not_already_imported(
     }
 }
 
+/// Which volume an import's destination is on. Blocked imports waiting for
+/// room on the same volume are one incident, so two destinations compare equal
+/// here only when they draw on the same free space.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum DestinationVolume {
+    /// A local disk, by its raw device number.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    Device(u64),
+    /// A network share Scryer reaches itself, by where it is mounted.
+    Share(PathBuf),
+    /// The platform gave no volume identity; the title's root stands in.
+    Unknown,
+}
+
+impl DestinationVolume {
+    // disk-guard: the volume key is the raw device number, which owner readings
+    // keep opaque and drop entirely on filesystems that report a zero inode.
+    #[allow(clippy::disallowed_methods)]
+    fn of(path: &Path) -> Self {
+        // The mount table answers for a share, with no call to its server.
+        if let Some(root) = Disk::process().network_share_root_of(path) {
+            return Self::Share(root);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            std::fs::metadata(path).map_or(Self::Unknown, |metadata| Self::Device(metadata.dev()))
+        }
+        #[cfg(not(unix))]
+        Self::Unknown
+    }
+
+    /// The incident's stored key. None when the title's root has to stand in.
+    fn incident_key(&self) -> Option<String> {
+        match self {
+            Self::Device(device) => Some(format!("device:{device}")),
+            Self::Share(root) => Some(format!("share:{}", root.to_string_lossy())),
+            Self::Unknown => None,
+        }
+    }
+}
+
+/// Free bytes at the destination, and the volume they were measured on.
+type SpaceReading = (u64, DestinationVolume);
+
 /// Reject if available disk space is insufficient.
 ///
 /// Requires at least `source_size + 500 MB` free on the destination volume.
-// disk-guard: the volume key is the raw device number, which owner readings
-// keep opaque and drop entirely on filesystems that report a zero inode.
-#[allow(clippy::disallowed_methods)]
-fn measured_disk_space(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<(u64, String)>) {
+fn measured_disk_space(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<SpaceReading>) {
     let target_dir = destination_directory(ctx.dest_path);
     let disk = Disk::process();
     let stat_path = disk
@@ -297,18 +339,7 @@ fn measured_disk_space(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<(
             None
         }
     };
-    let identity = available.map(|available| {
-        #[cfg(unix)]
-        let volume = {
-            use std::os::unix::fs::MetadataExt;
-            std::fs::metadata(stat_path)
-                .ok()
-                .map_or_default(|metadata| format!("device:{}", metadata.dev()))
-        };
-        #[cfg(not(unix))]
-        let volume = String::new();
-        (available, volume)
-    });
+    let identity = available.map(|available| (available, DestinationVolume::of(stat_path)));
     (
         disk_space_verdict_for_measurement(available, ctx.source_size),
         identity,
@@ -326,7 +357,7 @@ pub fn run_import_checks(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
 fn run_observed_checks(
     ctx: &ImportCheckContext<'_>,
     depth: crate::disk::Depth,
-) -> (ImportVerdict, Option<(u64, String)>) {
+) -> (ImportVerdict, Option<SpaceReading>) {
     run_checks_with_measurement(ctx, depth, measured_disk_space)
 }
 
@@ -335,7 +366,7 @@ fn run_observed_checks(
 async fn run_observed_checks_off_runtime(
     ctx: &ImportCheckContext<'_>,
     depth: crate::disk::Depth,
-) -> (ImportVerdict, Option<(u64, String)>) {
+) -> (ImportVerdict, Option<SpaceReading>) {
     let source_path = ctx.source_path.to_path_buf();
     let dest_path = ctx.dest_path.to_path_buf();
     let source_size = ctx.source_size;
@@ -372,8 +403,8 @@ async fn run_observed_checks_off_runtime(
 fn run_checks_with_measurement(
     ctx: &ImportCheckContext<'_>,
     depth: crate::disk::Depth,
-    measure: impl FnOnce(&ImportCheckContext<'_>) -> (ImportVerdict, Option<(u64, String)>),
-) -> (ImportVerdict, Option<(u64, String)>) {
+    measure: impl FnOnce(&ImportCheckContext<'_>) -> (ImportVerdict, Option<SpaceReading>),
+) -> (ImportVerdict, Option<SpaceReading>) {
     let checks: &[fn(&ImportCheckContext<'_>) -> ImportVerdict] = &[
         // Active-download suffixes change the apparent extension, so this
         // transient check must run before extension validation.
@@ -537,7 +568,9 @@ pub(crate) async fn run_import_checks_and_report(
         let destination = destination_directory(ctx.dest_path)
             .to_string_lossy()
             .into_owned();
-        let destination_key = if volume.is_empty() {
+        let destination_key = if let Some(key) = volume.incident_key() {
+            key
+        } else {
             let root = match app.title_root_folder_path_override(title).await {
                 Ok(root) => root,
                 Err(error) => {
@@ -546,8 +579,6 @@ pub(crate) async fn run_import_checks_and_report(
                 }
             };
             normalized_space_root(std::path::Path::new(&root))
-        } else {
-            volume
         };
         let job_key = completed
             .map(|job| {
@@ -946,7 +977,10 @@ mod tests {
         let ctx = dummy_ctx(&src, &dest, 5, &parsed, &rows);
         let (verdict, measurement) =
             run_checks_with_measurement(&ctx, crate::disk::Depth::Quick, |_| {
-                (ImportVerdict::Accept, Some((123, "device:fixture".into())))
+                (
+                    ImportVerdict::Accept,
+                    Some((123, DestinationVolume::Device(7))),
+                )
             });
         assert_matches!(
             verdict,
@@ -955,8 +989,64 @@ mod tests {
                 ..
             }
         );
-        assert_eq!(measurement, Some((123, "device:fixture".into())));
+        assert_eq!(measurement, Some((123, DestinationVolume::Device(7))));
         assert_eq!(std::fs::read(&dest).unwrap(), b"video");
+    }
+
+    fn measured_volume(dest: &Path) -> DestinationVolume {
+        let parsed = parse_release_metadata("Fixture.Movie.2000");
+        let source = Path::new("/fixture/Fixture.Movie.2000.mkv");
+        let ctx = dummy_ctx(source, dest, 5, &parsed, &[]);
+        let (_, measured) = measured_disk_space(&ctx);
+        measured.expect("free space is measured").1
+    }
+
+    #[test]
+    fn a_share_destination_is_one_volume_and_no_other() {
+        let first = crate::disk::test_support::TestShare::mount();
+        let second = crate::disk::test_support::TestShare::mount();
+        let local = tempfile::tempdir().unwrap();
+        first.put_folder("movies/Fixture Movie (2000)");
+        second.put_folder("movies/Fixture Movie (2000)");
+
+        // The folder is there for one destination and not yet for the other.
+        let there = measured_volume(&first.path("movies/Fixture Movie (2000)/Fixture Movie.mkv"));
+        let not_yet = measured_volume(&first.path("movies/Fixture Movie (2001)/Fixture Movie.mkv"));
+        assert_eq!(there, DestinationVolume::Share(first.root().to_path_buf()));
+        assert_eq!(there, not_yet);
+        assert_eq!(there.incident_key(), not_yet.incident_key());
+
+        let other = measured_volume(&second.path("movies/Fixture Movie (2000)/Fixture Movie.mkv"));
+        assert_ne!(there, other);
+        assert_ne!(there.incident_key(), other.incident_key());
+
+        let on_disk = measured_volume(&local.path().join("Fixture Movie.mkv"));
+        assert_ne!(there, on_disk);
+        assert_ne!(there.incident_key(), on_disk.incident_key());
+    }
+
+    #[test]
+    fn naming_a_share_destinations_volume_asks_its_server_nothing() {
+        let share = crate::disk::test_support::TestShare::mount();
+        share.put_folder("movies");
+        share.reset_calls();
+        assert_eq!(
+            DestinationVolume::of(&share.path("movies")),
+            DestinationVolume::Share(share.root().to_path_buf())
+        );
+        assert_eq!(share.total_calls(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_local_destinations_volume_is_its_device_number() {
+        use std::os::unix::fs::MetadataExt;
+        let temp = tempfile::tempdir().unwrap();
+        let device = std::fs::metadata(temp.path()).unwrap().dev();
+        let volume = measured_volume(&temp.path().join("absent").join("Fixture Movie.mkv"));
+        assert_eq!(volume, DestinationVolume::Device(device));
+        assert_eq!(volume.incident_key(), Some(format!("device:{device}")));
+        assert_eq!(DestinationVolume::Unknown.incident_key(), None);
     }
 
     #[test]
@@ -1041,7 +1131,7 @@ mod tests {
         ] {
             let ctx = dummy_ctx(src, dest, 15, &parsed, &rows);
             // Free space moves between calls; compare the verdict and volume.
-            let observed = |(verdict, measured): (ImportVerdict, Option<(u64, String)>)| {
+            let observed = |(verdict, measured): (ImportVerdict, Option<SpaceReading>)| {
                 (verdict, measured.map(|(_, volume)| volume))
             };
             assert_eq!(

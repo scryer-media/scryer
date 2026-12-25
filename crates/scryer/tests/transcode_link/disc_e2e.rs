@@ -672,6 +672,8 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
         .await
         .expect("the submission");
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),

@@ -8606,6 +8606,8 @@ const ru: LocaleDictionary = {
     "Метаданные источника архива должны указывать на обычный файл.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Источник архива не является обычным каталогом.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Архивы в сетевой папке нельзя извлечь. Загрузка должна находиться в локальной папке.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Источник архива не должен быть символической ссылкой.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -14613,6 +14615,8 @@ const ru: LocaleDictionary = {
     "У Scryer нет разрешения на чтение файла или папки конфликта.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Не удалось прочитать файл или папку конфликта. Проверьте доступ к хранилищу и обновите предпросмотр.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Папки внутри сетевой папки нельзя объединить.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Не удалось подготовить предпросмотр конфликта. Обновите предпросмотр; если ошибка повторится, проверьте журнал сервера.",
   "pendingImports.conflict.actionableCount":

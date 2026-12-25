@@ -472,6 +472,8 @@ mod tests {
     #[test]
     fn from_import_record_uses_release_folder_for_numeric_weaver_job_name() {
         let payload = CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "weaver".to_string(),

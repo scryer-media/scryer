@@ -38,6 +38,8 @@ const da: LocaleDictionary = {
     "Scryer har ikke tilladelse til at læse en konfliktfil eller -mappe.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "En konfliktfil eller -mappe kunne ikke læses. Kontrollér adgangen til lageret, og opdater forhåndsvisningen.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Mapper på et netværksshare kan ikke samles.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Forhåndsvisningen af konflikten kunne ikke forberedes. Opdater forhåndsvisningen, og se serverens logfiler, hvis det stadig mislykkes.",
   "pendingImports.conflict.actionableCount":
@@ -1395,6 +1397,8 @@ const da: LocaleDictionary = {
     "Metadata for arkivets kilde skal angive en almindelig fil.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Arkivets kilde er ikke en almindelig mappe.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Arkiver på et netværksshare kan ikke udpakkes. Downloaden skal ligge i en lokal mappe.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Arkivets kilde må ikke være et symbolsk link.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":

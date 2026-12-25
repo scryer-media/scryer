@@ -876,6 +876,8 @@ const pt_BR: LocaleDictionary = {
     "Os metadados da origem do arquivo compactado devem identificar um arquivo comum.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "A origem do arquivo compactado não é um diretório comum.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Arquivos compactados em um compartilhamento de rede não podem ser extraídos. O download deve estar em uma pasta local.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "A origem do arquivo compactado não pode ser um link simbólico.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -3571,6 +3573,8 @@ const pt_BR: LocaleDictionary = {
     "O Scryer não tem permissão para ler um arquivo ou pasta do conflito.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Não foi possível ler um arquivo ou pasta do conflito. Verifique o acesso ao armazenamento e atualize a prévia.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Pastas em um compartilhamento de rede não podem ser consolidadas.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Não foi possível preparar a prévia do conflito. Atualize a prévia e verifique os logs do servidor se o erro persistir.",
   "pendingImports.conflict.actionableCount":

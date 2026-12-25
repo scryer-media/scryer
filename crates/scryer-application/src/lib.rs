@@ -32,6 +32,7 @@ pub(crate) use discovery::{
 mod download_client_config;
 mod download_client_path_mappings;
 mod download_identity;
+mod download_output_share;
 pub mod http_release_refusal;
 pub mod indexer_clients;
 pub mod initial_auth;
@@ -255,6 +256,8 @@ pub use import::archive_extraction::{
     sweep_archive_workspaces_at_startup,
 };
 pub(crate) use import::archive_extractor;
+#[cfg(feature = "runtime-archives")]
+pub use import::archive_extractor::ArchiveShareRefusal;
 pub use import::archive_extractor::initialize_archive_workspace_ownership;
 pub(crate) use import::checks as import_checks;
 pub(crate) use import::decide as import_decide;
@@ -536,9 +539,10 @@ pub use disk::capacity::{
 };
 pub use domain_events::DomainEventActor;
 pub use download_client_path_mappings::{
-    DownloadClientRemotePathMapping, apply_remote_path_mappings_to_completed_download,
-    apply_remote_path_mappings_to_status, has_download_client_remote_path_mappings,
-    parse_download_client_remote_path_mappings, remap_remote_path,
+    DownloadClientRemotePathMapping, RemotePathMappingOutcome,
+    apply_remote_path_mappings_to_completed_download, apply_remote_path_mappings_to_status,
+    has_download_client_remote_path_mappings, parse_download_client_remote_path_mappings,
+    remap_remote_path,
 };
 pub use event_views::{
     apply_download_queue_projection_event, apply_job_next_run_projection_event,

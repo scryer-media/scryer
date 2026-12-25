@@ -37,6 +37,8 @@ const fi: LocaleDictionary = {
     "Scryerillä ei ole oikeutta lukea ristiriidan tiedostoa tai kansiota.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Ristiriidan tiedostoa tai kansiota ei voitu lukea. Tarkista tallennustilan käyttöoikeus ja päivitä esikatselu.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Verkkojaossa olevia kansioita ei voi yhdistää.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Ristiriidan esikatselua ei voitu valmistella. Päivitä esikatselu ja tarkista palvelimen lokit, jos se epäonnistuu edelleen.",
   "pendingImports.conflict.actionableCount":
@@ -1391,6 +1393,8 @@ const fi: LocaleDictionary = {
     "Arkiston lähteen metatietojen on osoitettava tavalliseen tiedostoon.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Arkiston lähde ei ole tavallinen kansio.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Verkkojaossa olevia arkistoja ei voi purkaa. Latauksen on oltava paikallisessa kansiossa.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Arkiston lähde ei saa olla symbolinen linkki.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
