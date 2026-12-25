@@ -654,6 +654,16 @@ const pt_BR: LocaleDictionary = {
     "Uma raiz de mídia configurada não está disponível.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Uma raiz de mídia configurada não pode ser lida.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "O compartilhamento de rede não permite acesso a este caminho.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Este arquivo está em um compartilhamento de rede, que não informa se o arquivo tem outros hard links, então ele foi mantido.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "O compartilhamento de rede não está conectado.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "O compartilhamento de rede não respondeu.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Não foi possível ler este caminho no compartilhamento de rede.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "O explorador de API está desativado.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1094,6 +1104,8 @@ const pt_BR: LocaleDictionary = {
     "A atualização foi recusada porque o arquivo antigo está fora das raízes de mídia atuais; mantenha a raiz antiga configurada até que os arquivos existentes sejam movidos, substituídos ou excluídos.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "A titularidade do diretório do conteúdo não foi verificada; a exclusão do diretório compartilhado foi recusada.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "A pasta do compartilhamento de rede da qual este download foi importado não leva mais ao local salvo; seus arquivos foram mantidos.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "O conteúdo se sobrepõe a uma raiz de lixeira.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3818,6 +3830,26 @@ const pt_BR: LocaleDictionary = {
     "A extração do arquivo compactado está bloqueada até você tentar novamente",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "A pasta do título precisa de atenção",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "O download concluído não está no seu local.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "O acesso ao download concluído foi negado.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "O compartilhamento de rede com o download concluído não está conectado.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Não é possível alcançar o servidor com o download concluído.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "O servidor com o download concluído recusou a conexão.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "A leitura do download concluído excedeu o tempo limite.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "A conexão com o servidor foi perdida durante a leitura do download concluído.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "O servidor recusou o login no compartilhamento de rede.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "O servidor não tem um compartilhamento de rede com esse nome.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Não foi possível ler o download concluído.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "O provedor da lista pediu menos solicitações.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":

@@ -2351,7 +2351,7 @@ async fn host_cleanup_keeps_everything_when_the_import_share_no_longer_resolves(
         };
         assert_eq!(
             refusal.validation_reason(),
-            Some(crate::error_reasons::import::PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED)
+            Some(crate::error_reasons::import::PAYLOAD_SHARE_LOCATION_UNRESOLVED)
         );
         let cleanup = clean_up_share_payload(&job.app, &job.tracked).await;
         assert_eq!(cleanup.payload, Some(HostPayloadDisposition::Unverified));
@@ -9078,6 +9078,7 @@ async fn a_refused_torrent_is_failed_then_seeds_to_its_goal_before_removal() {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         let settled = crate::completed_download_handler::apply_import_result_with_completed(

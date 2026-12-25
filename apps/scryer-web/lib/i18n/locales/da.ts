@@ -301,6 +301,26 @@ const da: LocaleDictionary = {
     "Arkivudpakning er blokeret, indtil du prøver igen",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Titelmappen kræver opmærksomhed",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Den færdige download findes ikke på sin placering.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Adgang til den færdige download blev nægtet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Netværkssharet med den færdige download er ikke forbundet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Serveren med den færdige download kan ikke nås.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Serveren med den færdige download afviste forbindelsen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Læsning af den færdige download fik timeout.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Forbindelsen til serveren blev afbrudt under læsning af den færdige download.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Serveren afviste login til netværkssharet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Serveren har ikke noget netværksshare med det navn.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Den færdige download kunne ikke læses.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Listeudbyderen bad om færre forespørgsler.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "Listeudbyderen kunne ikke nås.",
@@ -1178,6 +1198,16 @@ const da: LocaleDictionary = {
     "En konfigureret medierodmappe er ikke tilgængelig.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "En konfigureret medierodmappe kan ikke læses.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Netværkssharet giver ikke adgang til denne sti.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Denne fil ligger på et netværksshare, som ikke oplyser, om filen har andre hårde links, så den blev beholdt.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Netværkssharet er ikke forbundet.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Netværkssharet svarede ikke.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Denne sti på netværkssharet kunne ikke læses.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API-stifinderen er deaktiveret.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Dublet af adgangstilstand for API-stifinderen.",
@@ -1612,6 +1642,8 @@ const da: LocaleDictionary = {
     "Nægter at opgradere, fordi den gamle fil ligger uden for de nuværende medierodmapper; behold den gamle rodmappe konfigureret, indtil eksisterende filer er flyttet, erstattet eller slettet.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Ejerskabet af indholdsmappen er ikke verificeret; nægter at slette en delt mappe.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Mappen på netværkssharet, som denne download blev importeret fra, fører ikke længere til den gemte placering; filerne blev beholdt.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Indholdet overlapper en papirkurvsrodmappe.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

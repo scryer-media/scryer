@@ -293,6 +293,30 @@ if they no longer want it.
 - SCENE_SUBTITLE_PENDING: waiting for a subtitle file
 - UNKNOWN: read the log lines around the import
 
+`attentionSourceFault` on a queue item, `sourceFault` in import history,
+`importSourceFault` in title history: why Scryer could not read the finished
+download. Null for any other failure.
+
+- IMPORT_SOURCE_MISSING: nothing is at the location the client reported
+- IMPORT_SOURCE_ACCESS_DENIED: reading was refused by permissions
+- IMPORT_SOURCE_SHARE_NOT_CONNECTED: the network share is not connected
+- IMPORT_SOURCE_HOST_UNREACHABLE: no answer from the share's server
+- IMPORT_SOURCE_CONNECTION_REFUSED: the server refused the connection
+- IMPORT_SOURCE_TIMED_OUT: the read timed out
+- IMPORT_SOURCE_CONNECTION_LOST: the connection dropped during the read
+- IMPORT_SOURCE_SIGN_IN_REFUSED: the server refused the saved account
+- IMPORT_SOURCE_SHARE_NOT_FOUND: the server has no share with that name
+- IMPORT_SOURCE_UNREADABLE: any other read failure; the message has the detail
+
+ACCESS_DENIED, SIGN_IN_REFUSED and SHARE_NOT_FOUND stop the automatic
+retries: the item is import-blocked until the operator retries the import
+from the queue item. The others keep retrying.
+
+`IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED`: the network share folder a
+download was imported from no longer leads to the saved location, so cleanup
+kept the download's files. `IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED`:
+cleanup could not tell that the folder belongs to that download alone.
+
 Import `decision`: IMPORTED, REJECTED, SKIPPED, CONFLICT, UNMATCHED, FAILED.
 `skipReason`: ALREADY_IMPORTED, DUPLICATE_FILE, POST_DOWNLOAD_RULE_BLOCKED,
 POLICY_MISMATCH, UNRESOLVED_IDENTITY, UNPARSEABLE_EPISODE, NO_VIDEO_FILES,

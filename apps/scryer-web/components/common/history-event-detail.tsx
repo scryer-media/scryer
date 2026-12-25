@@ -1,4 +1,5 @@
 import { importSkipReasonLabelKey } from "@/lib/utils/import-skip-reason";
+import { importSourceFaultLabelKey } from "@/lib/utils/import-source-fault";
 import type { TitleHistoryEvent } from "@/lib/types";
 import { ScoreStat, ScoreValue } from "@/components/common/score-log";
 import { toScoreLogEntries } from "@/lib/utils/score-log";
@@ -114,6 +115,8 @@ type HistoryEventDetailEntry = {
   value: string;
   /** Stable code beside the reason; the reason text is the fallback. */
   code?: string | null;
+  /** The reason's label, when the client knows its cause. */
+  labelKey?: string | null;
 };
 
 const DOWNLOAD_REASON_KEYS: Readonly<Record<string, string>> = {
@@ -135,7 +138,7 @@ export function buildHistoryEventDetail(event: TitleHistoryEvent): {
   if (moveDetails) {
     return { structuredDetails: moveDetails, rawDetails: [], hasDetail: true };
   }
-  const structuredDetails = [
+  const entries: Array<HistoryEventDetailEntry | null> = [
     event.importId ? { key: "import_id", value: event.importId } : null,
     event.downloadId ? { key: "download_id", value: event.downloadId } : null,
     event.clientId ? { key: "client_id", value: event.clientId } : null,
@@ -152,17 +155,21 @@ export function buildHistoryEventDetail(event: TitleHistoryEvent): {
     event.skipReason ? { key: "skip_reason", value: event.skipReason } : null,
     event.sourcePath ? { key: "source_path", value: event.sourcePath } : null,
     event.destPath ? { key: "dest_path", value: event.destPath } : null,
-    event.failureReason
+    event.failureReason || event.importSourceFault
       ? {
           key: "reason",
-          value: event.failureReason,
+          value: event.failureReason ?? event.importSourceFault ?? "",
           code: event.failureReasonCode,
+          labelKey: importSourceFaultLabelKey(event.importSourceFault),
         }
       : null,
     event.blocklistReason
       ? { key: "blocklist_reason", value: event.blocklistReason }
       : null,
-  ].filter((entry): entry is HistoryEventDetailEntry => entry !== null);
+  ];
+  const structuredDetails = entries.filter(
+    (entry): entry is HistoryEventDetailEntry => entry !== null,
+  );
   const rawDetails = Object.entries(data ?? {}).filter(
     ([key]) => !structuredDataKeys.has(key),
   );
@@ -310,7 +317,7 @@ export function HistoryEventDetailContent({
           </ul>
         </div>
       ) : null}
-      {structuredDetails.map(({ key, value, code }) => (
+      {structuredDetails.map(({ key, value, code, labelKey }) => (
         <div
           key={key}
           className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 text-xs @min-[28rem]/history-detail:grid-cols-[max-content_minmax(0,1fr)]"
@@ -322,14 +329,16 @@ export function HistoryEventDetailContent({
               key.endsWith("_path") && "font-[family-name:var(--font-code)]",
             )}
           >
-            {key === "reason" && code && REASON_CODE_KEYS[code]
-              ? t(REASON_CODE_KEYS[code])
-              : key === "reason" && DOWNLOAD_REASON_KEYS[value]
-                ? t(DOWNLOAD_REASON_KEYS[value])
-                : key === "skip_reason" &&
-                    importSkipReasonLabelKey(String(value))
-                  ? t(importSkipReasonLabelKey(String(value))!)
-                  : formatValue(value, key)}
+            {labelKey
+              ? t(labelKey)
+              : key === "reason" && code && REASON_CODE_KEYS[code]
+                ? t(REASON_CODE_KEYS[code])
+                : key === "reason" && DOWNLOAD_REASON_KEYS[value]
+                  ? t(DOWNLOAD_REASON_KEYS[value])
+                  : key === "skip_reason" &&
+                      importSkipReasonLabelKey(String(value))
+                    ? t(importSkipReasonLabelKey(String(value))!)
+                    : formatValue(value, key)}
           </span>
         </div>
       ))}

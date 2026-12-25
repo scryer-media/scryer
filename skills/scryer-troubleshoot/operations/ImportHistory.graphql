@@ -9,6 +9,7 @@ query ImportHistory($limit: Int) {
     status
     decision
     skipReason
+    sourceFault
     errorMessage
     titleId
     startedAt

@@ -298,6 +298,26 @@ const hu: LocaleDictionary = {
     "Az archívum kibontása az újrapróbálásig blokkolva",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "A cím mappája figyelmet igényel",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "A befejezett letöltés nincs a helyén.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "A befejezett letöltéshez való hozzáférés megtagadva.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "A befejezett letöltést tartalmazó hálózati megosztás nincs csatlakoztatva.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "A befejezett letöltést tartalmazó kiszolgáló nem érhető el.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "A befejezett letöltést tartalmazó kiszolgáló elutasította a kapcsolatot.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "A befejezett letöltés olvasása túllépte az időkorlátot.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "A befejezett letöltés olvasása közben megszakadt a kapcsolat a kiszolgálóval.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "A kiszolgáló elutasította a bejelentkezést a hálózati megosztásra.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "A kiszolgálón nincs ilyen nevű hálózati megosztás.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "A befejezett letöltés nem olvasható.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "A listaszolgáltató kevesebb kérést kér.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "A listaszolgáltató nem érhető el.",
@@ -1189,6 +1209,16 @@ const hu: LocaleDictionary = {
     "Egy beállított médiagyökér nem érhető el.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Egy beállított médiagyökér nem olvasható.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "A hálózati megosztás nem engedi a hozzáférést ehhez az útvonalhoz.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Ez a fájl hálózati megosztáson van, amely nem közli, hogy vannak-e más hard linkjei, ezért megmaradt.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "A hálózati megosztás nincs csatlakoztatva.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "A hálózati megosztás nem válaszolt.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "A hálózati megosztás ezen útvonala nem olvasható.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "Az API-böngésző le van tiltva.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Ismétlődő API-böngésző hozzáférési mód.",
@@ -1624,6 +1654,8 @@ const hu: LocaleDictionary = {
     "A frissítés megtagadva, mert a régi fájl a jelenlegi médiagyökereken kívül van; tartsa beállítva a régi gyökeret, amíg a meglévő fájlokat át nem helyezi, le nem cseréli vagy nem törli.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "A tartalomkönyvtár tulajdonlása nincs ellenőrizve; a megosztott könyvtár törlése megtagadva.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "A hálózati megosztás mappája, ahonnan ez a letöltés importálva lett, már nem a mentett helyre vezet; a fájljai megmaradtak.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "A tartalom átfedésben van egy lomtárgyökérrel.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

@@ -724,6 +724,9 @@ pub fn from_title_history_record(
         retry_requires_password: record.retry_requires_password,
         failure_reason: record.failure_reason,
         failure_reason_code: record.failure_reason_code,
+        import_source_fault: record
+            .import_source_fault
+            .map(ImportSourceFaultValue::from_domain),
         blocklist_reason: record.blocklist_reason,
         source_path: record.source_path,
         dest_path: record.dest_path,

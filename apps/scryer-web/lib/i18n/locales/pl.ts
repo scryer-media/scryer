@@ -306,6 +306,26 @@ const pl: LocaleDictionary = {
     "Rozpakowywanie archiwum jest zablokowane do czasu ponowienia",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Folder tytułu wymaga uwagi",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Ukończonego pobierania nie ma w jego lokalizacji.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Odmówiono dostępu do ukończonego pobierania.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Udział sieciowy z ukończonym pobieraniem nie jest połączony.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Serwer z ukończonym pobieraniem jest nieosiągalny.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Serwer z ukończonym pobieraniem odrzucił połączenie.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Upłynął limit czasu odczytu ukończonego pobierania.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Utracono połączenie z serwerem podczas odczytu ukończonego pobierania.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Serwer odrzucił logowanie do udziału sieciowego.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Serwer nie ma udziału sieciowego o tej nazwie.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Nie udało się odczytać ukończonego pobierania.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Dostawca listy poprosił o mniej żądań.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -1197,6 +1217,16 @@ const pl: LocaleDictionary = {
     "Skonfigurowany folder główny mediów jest niedostępny.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Skonfigurowanego folderu głównego mediów nie można odczytać.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Udział sieciowy nie zezwala na dostęp do tej ścieżki.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Ten plik znajduje się w udziale sieciowym, który nie podaje, czy plik ma inne dowiązania twarde, więc został zachowany.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Udział sieciowy nie jest połączony.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Udział sieciowy nie odpowiedział.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Nie udało się odczytać tej ścieżki w udziale sieciowym.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "Eksplorator API jest wyłączony.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Zduplikowany tryb dostępu eksploratora API.",
@@ -1632,6 +1662,8 @@ const pl: LocaleDictionary = {
     "Odmowa aktualizacji, ponieważ stary plik leży poza bieżącymi folderami głównymi mediów; zachowaj stary folder główny w konfiguracji, dopóki istniejące pliki nie zostaną przeniesione, zastąpione lub usunięte.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Własność katalogu danych nie jest potwierdzona; odmowa usunięcia współdzielonego katalogu.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Folder udziału sieciowego, z którego zaimportowano to pobieranie, nie prowadzi już do zapisanej lokalizacji; jego pliki zachowano.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Dane nakładają się na katalog kosza.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

@@ -297,6 +297,7 @@ async fn execute_history_retry(
             let result = ImportResult {
                 decision: ImportDecision::Failed,
                 skip_reason,
+                source_fault: error.import_source_fault(),
                 error_message: Some(error.to_string()),
                 reason_code: error.reason().map(str::to_string),
                 // A failure the operator must settle, such as a source cleanup
@@ -382,6 +383,7 @@ async fn retry_tracked_snapshot(
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     };
     Ok(Some(
         crate::tracked_downloads::TrackedDownloadService::build_new_tracked_download(
@@ -509,7 +511,7 @@ async fn compute_history_retry_state(
     } else {
         td.state = TrackedDownloadState::ImportBlocked;
         td.status = scryer_domain::TrackedDownloadStatus::Warning;
-        td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(result.error_message.clone().unwrap_or_else(|| {
+        td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::of_source_fault(result.source_fault, result.error_message.clone().unwrap_or_else(|| {
             if success {
                 "Import is incomplete; review the retained files and retry import".into()
             } else {
@@ -530,7 +532,7 @@ pub(crate) async fn reconcile_history_retry_result(
 ) -> AppResult<()> {
     compute_history_retry_state(app, td, completed, release_evidence, result).await?;
     let reason = if td.state == scryer_domain::TrackedDownloadState::ImportBlocked {
-        Some(crate::tracked_downloads::ImportBlockedReason::AfterImport.as_str())
+        Some(crate::tracked_downloads::ImportBlockedReason::after_import(td).as_str())
     } else if td.burned_by_import_gate {
         Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON)
     } else {
@@ -3960,11 +3962,20 @@ async fn finalize_deferred_import_source_cleanup(
 /// a password-protected archive can never succeed without operator input, and
 /// disk-full / permission-denied skips are environmental and clear on their own.
 /// Source-change races carry their own skip reasons, regardless of wording.
+/// A source whose read was refused for a cause only the operator can change
+/// (access, sign-in, a share that does not exist) is never re-attempted.
 pub(crate) fn completed_import_result_is_retryable(result: &ImportResult) -> bool {
     // Its files are placed; only the removal of their sources is left, and
     // that is retried whatever else the attempt says.
     if result.source_cleanup_failed {
         return true;
+    }
+    // The source refused in a way no wait changes: the operator settles it.
+    if result
+        .source_fault
+        .is_some_and(scryer_domain::ImportSourceFault::needs_operator)
+    {
+        return false;
     }
     match result.decision {
         ImportDecision::Failed => !matches!(

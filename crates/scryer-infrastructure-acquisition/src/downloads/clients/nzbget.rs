@@ -813,6 +813,7 @@ impl NzbgetDownloadClient {
                     tracked_import_retry_at: None,
                     seeding: None,
                     attention_declared_extent: None,
+                    attention_source_fault: None,
                 })
             })
             .collect();
@@ -1019,6 +1020,7 @@ impl NzbgetDownloadClient {
                     tracked_import_retry_at: None,
                     seeding: None,
                     attention_declared_extent: None,
+                    attention_source_fault: None,
                 });
                 let next_index = items.len() - 1;
                 item_index_by_id.insert(id, next_index);
@@ -1250,6 +1252,7 @@ fn history_queue_item_from_nzbget_entry(entry: &Value) -> Option<DownloadQueueIt
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     })
 }
 
@@ -3368,6 +3371,7 @@ mod tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         };
         let wrong_release = DownloadQueueItem {
             attention_reason_code: None,

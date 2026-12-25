@@ -904,6 +904,26 @@ const zh_TW: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
     "解壓縮已封鎖，需重試才能繼續",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT": "作品資料夾需要處理",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "已完成的下載不在其位置。",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "對已完成下載的存取遭拒。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "已完成下載所在的網路共用未連線。",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "無法連線到已完成下載所在的伺服器。",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "已完成下載所在的伺服器拒絕了連線。",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "讀取已完成的下載逾時。",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "讀取已完成的下載時，與伺服器的連線已中斷。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "伺服器拒絕了網路共用的登入。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "伺服器上沒有該名稱的網路共用。",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "無法讀取已完成的下載。",
   "error.reason.LIST_SOURCE_RATE_LIMITED": "清單提供者要求減少請求次數。",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "無法連線到清單提供者。",
   "error.reason.LIST_SOURCE_FAILED": "提供者沒有傳回可讀取的清單。",
@@ -10538,6 +10558,16 @@ const zh_TW: LocaleDictionary = {
     "某個已設定的媒體根目錄無法使用。",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "某個已設定的媒體根目錄無法讀取。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "網路共用不允許存取此路徑。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "此檔案位於網路共用上，而網路共用不會說明檔案是否還有其他硬連結，因此已保留該檔案。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "網路共用未連線。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "網路共用沒有回應。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "無法讀取網路共用上的此路徑。",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API 瀏覽器已停用。",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE": "API 瀏覽器存取模式重複。",
   "error.reason.HTTP_API_EXPLORER_MODE_INVALID": "API 瀏覽器存取模式無效。",
@@ -10942,6 +10972,8 @@ const zh_TW: LocaleDictionary = {
     "拒絕升級，因為舊檔案位於目前的媒體根目錄之外；在現有檔案被移動、取代或刪除之前，請保留舊的根目錄設定。",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "內容目錄的歸屬未經驗證；拒絕刪除共用目錄。",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "匯入此下載時使用的網路共用資料夾不再指向已儲存的位置；其檔案已保留。",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "內容與資源回收根目錄重疊。",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

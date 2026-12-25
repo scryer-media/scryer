@@ -298,6 +298,26 @@ const sr: LocaleDictionary = {
     "Распакивање архиве је блокирано док не покушате поново",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Фасцикла наслова захтева пажњу",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Завршено преузимање није на својој локацији.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Приступ завршеном преузимању је одбијен.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Мрежни дељени ресурс са завршеним преузимањем није повезан.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Сервер са завршеним преузимањем није доступан.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Сервер са завршеним преузимањем је одбио везу.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Истекло је време за читање завршеног преузимања.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Веза са сервером је прекинута током читања завршеног преузимања.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Сервер је одбио пријаву на мрежни дељени ресурс.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Сервер нема мрежни дељени ресурс са тим називом.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Завршено преузимање није могло да се прочита.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Провајдер листе је затражио мање захтева.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "Провајдер листе није доступан.",
@@ -1173,6 +1193,16 @@ const sr: LocaleDictionary = {
     "Подешена коренска фасцикла медија није доступна.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Подешена коренска фасцикла медија не може да се чита.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Мрежни дељени ресурс не дозвољава приступ овој путањи.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Ова датотека је на мрежном дељеном ресурсу, који не наводи да ли она има друге чврсте везе, па је задржана.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Мрежни дељени ресурс није повезан.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Мрежни дељени ресурс није одговорио.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Ова путања на мрежном дељеном ресурсу није могла да се прочита.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API истраживач је искључен.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Дуплирани режим приступа API истраживачу.",
@@ -1609,6 +1639,8 @@ const sr: LocaleDictionary = {
     "Надоградња је одбијена јер је стара датотека ван тренутних коренских фасцикли медија; задржите стару коренску фасциклу подешеном док се постојеће датотеке не преместе, замене или обришу.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Власништво над фасциклом садржаја није проверено; дељена фасцикла неће бити обрисана.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Фасцикла мрежног дељеног ресурса из које је ово преузимање увезено више не води до сачуване локације; његове датотеке су задржане.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Садржај се преклапа са коренском фасциклом корпе за отпатке.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

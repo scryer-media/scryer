@@ -264,6 +264,7 @@ fn import_rejected_payload(
         skip_reason: None,
         episode_ids: vec![],
         reason_code: None,
+        source_fault: None,
     })
 }
 

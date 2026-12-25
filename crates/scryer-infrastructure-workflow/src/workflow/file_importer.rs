@@ -9,13 +9,14 @@ use scryer_application::{
         PathReading, Phase, Placed, Progress, Refused, Removal, Remove, Sameness, StagedCause,
         StagedCopy, StagedCopyRefusal, StagedStep, Unproven, Watch, Witness,
     },
-    fs_integrity::recorded_content_proof,
+    fs_integrity::{import_source_content_proof, recorded_content_proof},
+    import_source_fault_fact, import_source_fault_of, import_source_fault_of_io,
     location::verify::persisted_hashes,
 };
 use scryer_domain::{
     ImportContentProof, ImportDestinationDisposition, ImportFileIdentity, ImportFileResult,
     ImportLinkFallback, ImportLinkFallbackCause, ImportMode, ImportPlacement,
-    ImportSourceCleanupGuard, ImportSourceDisposition, ImportSourceIdentity,
+    ImportSourceCleanupGuard, ImportSourceDisposition, ImportSourceFault, ImportSourceIdentity,
     ImportSourceIdentityKind, ImportSourceSnapshot, ImportStrategy, ImportTransferPhase,
     ImportVerification, VerificationDepth,
 };
@@ -88,6 +89,13 @@ fn import_path_fault(fault: &PathFault, message: String) -> AppError {
         | PathFaultCause::Other => import::IO_FAILED,
     };
     AppError::RepositoryFailed { message, reason }
+}
+
+/// [`import_path_fault`] for the import's source: the same reason, with why
+/// the source could not be read beside it.
+fn import_source_path_fault(fault: &PathFault, message: String) -> AppError {
+    import_path_fault(fault, message)
+        .with_import_source_fault(import_source_fault_of(fault.cause()))
 }
 
 /// Context may add diagnostics but must not discard a routed failure fact.
@@ -559,7 +567,7 @@ fn stable_import_source_snapshot(
         Some(fingerprint) => fingerprint.clone(),
         None => read_import_source_at_start(path, fingerprint_import_source)?,
     };
-    let proof = recorded_content_proof(path)?;
+    let proof = import_source_content_proof(path)?;
     ensure_same_source(path, &initial)?;
     Ok(ImportSourceSnapshot {
         identity: source_identity_from_fingerprint(&initial),
@@ -594,23 +602,27 @@ fn ensure_expected_source_snapshot(
     if source_identity_from_fingerprint(current_fingerprint).kind != expected.identity.kind {
         return Err(changed());
     }
-    hold_to_recorded_sample(path, &expected.proof, changed)?;
+    hold_to_recorded_sample(path, &expected.proof, changed, |error| {
+        import_io_error(&error, error.to_string())
+            .with_import_source_fault(import_source_fault_of_io(error))
+    })?;
     ensure_same_source(path, current_fingerprint)
 }
 
 /// `path` held by the disk service to the sample `proof` recorded: content
 /// that differs, or a file that changed while it was read, is `changed()`; a
-/// read that fails keeps its import I/O reason. Probes: one open of `path`,
+/// read that fails is `unread`, which keeps its import I/O reason. Probes: one open of `path`,
 /// its length read through the handle twice and its two sampled windows.
 fn hold_to_recorded_sample(
     path: &Path,
     proof: &scryer_domain::ImportContentProof,
     changed: impl Fn() -> AppError,
+    unread: fn(io::Error) -> AppError,
 ) -> AppResult<()> {
     match Disk::process().check_sample_or_error_blocking(path, &recorded_sample(proof)) {
         Ok(disk::Check::Same) => Ok(()),
         Ok(_) => Err(changed()),
-        Err(error) => Err(import_io_error(&error, error.to_string())),
+        Err(error) => Err(unread(error)),
     }
 }
 
@@ -706,12 +718,26 @@ fn read_import_source_at_start<T>(path: &Path, read: fn(&Path) -> AppResult<T>) 
 /// cleanup starts, and the destination once it lands. A link is
 /// fingerprinted by the file it reaches, with two more local reads; a share
 /// follows no link, so one there is no regular file.
+fn read_import_source_marked(path: &Path) -> AppResult<(ImportSourceFingerprint, Mark)> {
+    read_marked(path, import_source_path_fault)
+}
+
+/// [`read_import_source_marked`] of a file an import placed: a failure says
+/// nothing of the source.
+fn read_import_destination_marked(path: &Path) -> AppResult<(ImportSourceFingerprint, Mark)> {
+    read_marked(path, import_path_fault)
+}
+
+/// The one read behind both, with `unread` naming a failure.
 // disk-guard: a link's target is fingerprinted with its owner, and a
 // failure's own error kind names the import reason; a reading carries neither.
 #[allow(clippy::disallowed_methods)]
-fn read_import_source_marked(path: &Path) -> AppResult<(ImportSourceFingerprint, Mark)> {
+fn read_marked(
+    path: &Path,
+    unread: fn(&PathFault, String) -> AppError,
+) -> AppResult<(ImportSourceFingerprint, Mark)> {
     let read = Disk::process().read_name_blocking(path).map_err(|fault| {
-        import_path_fault(
+        unread(
             &fault,
             format!(
                 "import path not found or inaccessible: {}: {}",
@@ -721,25 +747,27 @@ fn read_import_source_marked(path: &Path) -> AppResult<(ImportSourceFingerprint,
         )
     })?;
     if read.kind == EntryKind::Symlink && !Disk::process().is_on_network_share(path) {
-        let source_link_target = std::fs::read_link(path).map_err(|e| {
-            import_io_error(
-                &e,
+        let source_link_target = std::fs::read_link(path).map_err(|error| {
+            let fault = PathFault::of(error);
+            unread(
+                &fault,
                 format!(
                     "failed to read import symlink target: {}: {}",
                     path.display(),
-                    e
+                    fault.words()
                 ),
             )
         })?;
         let resolved_target = resolve_symlink_target(path, &source_link_target);
-        let target_meta = std::fs::metadata(&resolved_target).map_err(|e| {
-            import_io_error(
-                &e,
+        let target_meta = std::fs::metadata(&resolved_target).map_err(|error| {
+            let fault = PathFault::of(error);
+            unread(
+                &fault,
                 format!(
                     "import symlink target not found or inaccessible: {} -> {}: {}",
                     path.display(),
                     resolved_target.display(),
-                    e
+                    fault.words()
                 ),
             )
         })?;
@@ -2614,10 +2642,10 @@ fn copy_regular_source_to_destination(
             dest.display()
         )))
     } else {
-        read_import_source_marked(dest)
+        read_import_destination_marked(dest)
     };
     #[cfg(not(test))]
-    let read_dest = read_import_source_marked(dest);
+    let read_dest = read_import_destination_marked(dest);
     let (dest_fingerprint, landed, destination_mark) = match read_dest {
         Ok((fingerprint, named)) => {
             let destination_mark = (named.kind() == Some(EntryKind::File) && named.is_len(size))
@@ -3026,14 +3054,24 @@ fn took_back(error: AppError, source: &Path, dest: &Path, landed: Landed<'_>) ->
         AppError::Canceled(message) => {
             return AppError::Canceled(format!("{message}; {note}"));
         }
-        AppError::ImportSourceChanged { path, message } => {
+        AppError::ImportSourceChanged {
+            path,
+            message,
+            fault,
+        } => {
             return AppError::ImportSourceChanged {
+                fault,
                 path,
                 message: format!("{message}; {note}"),
             };
         }
-        AppError::ImportSourceInspection { path, message } => {
+        AppError::ImportSourceInspection {
+            path,
+            message,
+            fault,
+        } => {
             return AppError::ImportSourceInspection {
+                fault,
                 path,
                 message: format!("{message}; {note}"),
             };
@@ -3881,7 +3919,9 @@ fn rename_source_into_place(rename: &SourceRename<'_>) -> AppResult<bool> {
                     rename.dest.display()
                 ))
             };
-            hold_to_recorded_sample(rename.dest, &source.proof, mismatch)?;
+            hold_to_recorded_sample(rename.dest, &source.proof, mismatch, |error| {
+                import_io_error(&error, error.to_string())
+            })?;
             ensure_same_source(rename.dest, &fingerprint)
         });
     let Err(error) = placed else {
@@ -4874,6 +4914,9 @@ enum ImportFileWorkerError {
         /// Where a failed copy was kept, for a failure that names one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         kept_path: Option<String>,
+        /// Why the source could not be read, for a failure that says.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source_fault: Option<String>,
     },
     ManualReconciliationRequired {
         message: String,
@@ -4890,6 +4933,7 @@ enum ImportFileWorkerError {
 
 impl From<AppError> for ImportFileWorkerError {
     fn from(error: AppError) -> Self {
+        let source_fault = error.import_source_fault();
         match error {
             AppError::ManualReconciliationRequired(message) => Self::ManualReconciliationRequired {
                 message,
@@ -4911,12 +4955,14 @@ impl From<AppError> for ImportFileWorkerError {
                     message,
                     reason: None,
                     kept_path: None,
+                    source_fault: None,
                 }
             }
             AppError::RepositoryFailed { message, reason } => Self::Repository {
                 message,
                 reason: Some(reason.to_string()),
                 kept_path: None,
+                source_fault: None,
             },
             AppError::RepositoryFailedWithFacts {
                 message,
@@ -4925,12 +4971,14 @@ impl From<AppError> for ImportFileWorkerError {
             } => Self::Repository {
                 message,
                 reason: Some(reason.to_string()),
+                source_fault: source_fault.map(|fault| fault.code().to_string()),
                 kept_path: kept_path_of(facts),
             },
             other => Self::Repository {
                 message: other.to_string(),
                 reason: None,
                 kept_path: None,
+                source_fault: None,
             },
         }
     }
@@ -4953,6 +5001,7 @@ impl From<io::Error> for ImportFileWorkerError {
             message: format!("failed to write import worker event: {error}"),
             reason: Some(import_io_reason(&error).to_string()),
             kept_path: None,
+            source_fault: None,
         }
     }
 }
@@ -4964,15 +5013,31 @@ impl From<ImportFileWorkerError> for AppError {
                 message,
                 reason,
                 kept_path,
-            } => match (import_reason(reason.as_deref()), kept_path) {
-                (Some(reason), Some(path)) => AppError::RepositoryFailedWithFacts {
-                    message,
-                    reason,
-                    facts: vec![kept_path_fact(Path::new(&path))],
-                },
-                (Some(reason), None) => AppError::RepositoryFailed { message, reason },
-                (None, _) => AppError::Repository(message),
-            },
+                source_fault,
+            } => {
+                let Some(reason) = import_reason(reason.as_deref()) else {
+                    return AppError::Repository(message);
+                };
+                let facts: Vec<RefusalFact> = kept_path
+                    .map(|path| kept_path_fact(Path::new(&path)))
+                    .into_iter()
+                    .chain(
+                        source_fault
+                            .as_deref()
+                            .and_then(ImportSourceFault::parse)
+                            .map(import_source_fault_fact),
+                    )
+                    .collect();
+                if facts.is_empty() {
+                    AppError::RepositoryFailed { message, reason }
+                } else {
+                    AppError::RepositoryFailedWithFacts {
+                        message,
+                        reason,
+                        facts,
+                    }
+                }
+            }
             ImportFileWorkerError::ManualReconciliationRequired {
                 message,
                 reason,
@@ -5068,6 +5133,7 @@ pub fn run_import_file_worker() -> i32 {
                         message: error,
                         reason: None,
                         kept_path: None,
+                        source_fault: None,
                     },
                 },
             );
@@ -5084,6 +5150,7 @@ pub fn run_import_file_worker() -> i32 {
                     message: format!("unsupported import worker protocol version {version}"),
                     reason: None,
                     kept_path: None,
+                    source_fault: None,
                 },
             },
         );
@@ -6361,6 +6428,22 @@ mod tests {
                 round_trip_worker_error(import_io_error(&error, "context may change".into()));
             assert_eq!(result.reason(), Some(reason));
         }
+    }
+
+    /// Why the source could not be read crosses the worker's stdout beside the
+    /// failure's reason, for every fault.
+    #[test]
+    fn worker_error_round_trip_preserves_the_source_fault() {
+        use scryer_application::error_reasons::import;
+        for fault in scryer_domain::ImportSourceFault::ALL {
+            let error = import_io_error(&io::Error::other("detail"), "context".into())
+                .with_import_source_fault(fault);
+            let error = round_trip_worker_error(error);
+            assert_eq!(error.import_source_fault(), Some(fault));
+            assert_eq!(error.reason(), Some(import::IO_FAILED));
+        }
+        let plain = import_io_error(&io::Error::other("detail"), "context".into());
+        assert_eq!(round_trip_worker_error(plain).import_source_fault(), None);
     }
 
     /// A refusal's import reason, and the path a failed copy was kept at,
@@ -11634,6 +11717,45 @@ mod tests {
                     depth,
                 )
                 .await
+        }
+
+        /// The snapshot taken before an import names why the share did not
+        /// give the source.
+        #[tokio::test]
+        async fn a_source_snapshot_that_fails_names_its_fault() {
+            use scryer_disk::test_support::ConnectRefusal;
+            use scryer_domain::ImportSourceFault as Fault;
+            let share = TestShare::mount();
+            let source = put_download(&share);
+            let importer = FsFileImporter::new();
+            let absent = share.path(&below(DOWNLOADS, "absent.mkv"));
+            let faulted = async |source: &Path, expected: Fault| {
+                let answer = tokio::time::timeout(
+                    std::time::Duration::from_secs(120),
+                    importer.snapshot_import_source(source),
+                )
+                .await
+                .expect("the snapshot answers");
+                let error = answer.expect_err("the source cannot be read");
+                assert_eq!(error.import_source_fault(), Some(expected), "{error:?}");
+            };
+            for (refusal, fault) in [
+                (ConnectRefusal::ConnectionRefused, Fault::ConnectionRefused),
+                (ConnectRefusal::HostUnreachable, Fault::HostUnreachable),
+                (ConnectRefusal::SignInRefused, Fault::SignInRefused),
+                (ConnectRefusal::ShareNotFound, Fault::ShareNotFound),
+                (ConnectRefusal::TimedOut, Fault::TimedOut),
+            ] {
+                share.refuse_connections(Some(refusal));
+                faulted(&source, fault).await;
+                share.refuse_connections(None);
+            }
+            share.refuse(ShareCall::Stat, Some(CallRefusal::AccessDenied));
+            faulted(&source, Fault::AccessDenied).await;
+            share.refuse(ShareCall::Stat, None);
+            faulted(&absent, Fault::Missing).await;
+            drop(share);
+            faulted(&source, Fault::ShareNotConnected).await;
         }
 
         impl ShareFixture {

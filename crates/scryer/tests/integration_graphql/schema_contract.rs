@@ -2221,9 +2221,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // The search for file servers adds `LocalNetworkServer`: 1425->1426.
     assert!(public_type_names.contains(&"LocalNetworkServer"));
+    // ImportSourceFaultValue: 1426->1427.
     assert_eq!(
         public_types.len(),
-        1426,
+        1427,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2537,7 +2538,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The media file page's role and sort, and why a file is left out of a
     // delete: 323->326.
     // What a file delete does to monitoring adds two: 332->334.
-    assert_eq!(kind_count("ENUM"), 334);
+    // ImportSourceFaultValue: 334->335.
+    assert!(public_type_names.contains(&"ImportSourceFaultValue"));
+    assert_eq!(kind_count("ENUM"), 335);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

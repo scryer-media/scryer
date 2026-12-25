@@ -303,6 +303,26 @@ const sv: LocaleDictionary = {
     "Arkivextraheringen är blockerad tills du försöker igen",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Titelns mapp kräver åtgärd",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Den slutförda nedladdningen finns inte på sin plats.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Åtkomst till den slutförda nedladdningen nekades.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Nätverksresursen med den slutförda nedladdningen är inte ansluten.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Servern med den slutförda nedladdningen kan inte nås.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Servern med den slutförda nedladdningen nekade anslutningen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Läsningen av den slutförda nedladdningen överskred tidsgränsen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Anslutningen till servern bröts när den slutförda nedladdningen lästes.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Servern nekade inloggningen till nätverksresursen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Servern har ingen nätverksresurs med det namnet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Den slutförda nedladdningen kunde inte läsas.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Listleverantören bad om färre förfrågningar.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "Listleverantören kunde inte nås.",
@@ -1183,6 +1203,16 @@ const sv: LocaleDictionary = {
     "En konfigurerad mediarot är inte tillgänglig.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "En konfigurerad mediarot kan inte läsas.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Nätverksresursen ger inte åtkomst till den här sökvägen.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Filen ligger på en nätverksresurs som inte anger om filen har andra hårda länkar, så den behölls.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Nätverksresursen är inte ansluten.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Nätverksresursen svarade inte.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Den här sökvägen på nätverksresursen kunde inte läsas.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API-utforskaren är inaktiverad.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Dubblett av åtkomstläge för API-utforskaren.",
@@ -1616,6 +1646,8 @@ const sv: LocaleDictionary = {
     "Vägrar att uppgradera eftersom den gamla filen ligger utanför de nuvarande mediarötterna; behåll den gamla roten konfigurerad tills befintliga filer har flyttats, ersatts eller raderats.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Ägarskapet av innehållskatalogen är inte verifierat; vägrar att radera en delad katalog.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Mappen på nätverksresursen som den här nedladdningen importerades från leder inte längre till den sparade platsen; filerna behölls.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Innehållet överlappar en papperskorgsrot.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

@@ -654,6 +654,16 @@ const ja: LocaleDictionary = {
     "設定されたメディアルートを利用できません。",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "設定されたメディアルートを読み取れません。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "ネットワーク共有がこのパスへのアクセスを許可していません。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "このファイルがあるネットワーク共有では、他のハードリンクの有無が分からないため、ファイルは残されました。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "ネットワーク共有が接続されていません。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "ネットワーク共有が応答しませんでした。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "ネットワーク共有のこのパスを読み取れませんでした。",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "API エクスプローラーは無効になっています。",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1093,6 +1103,8 @@ const ja: LocaleDictionary = {
     "古いファイルが現在のメディアルートの外にあるため、アップグレードを拒否しました。既存のファイルを移動、置き換え、または削除するまで、古いルートを設定したままにしてください。",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "ペイロードディレクトリの所有権が確認されていないため、共有ディレクトリの削除を拒否しました。",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "このダウンロードのインポート元だったネットワーク共有のフォルダーは、保存された場所を指さなくなっています。ファイルは残されました。",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "ペイロードがごみ箱のルートと重なっています。",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3817,6 +3829,26 @@ const ja: LocaleDictionary = {
     "再試行するまでアーカイブの展開はブロックされます",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "タイトルフォルダーの確認が必要です",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "完了したダウンロードが所定の場所にありません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "完了したダウンロードへのアクセスが拒否されました。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "完了したダウンロードがあるネットワーク共有は接続されていません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "完了したダウンロードがあるサーバーに到達できません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "完了したダウンロードがあるサーバーが接続を拒否しました。",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "完了したダウンロードの読み取りがタイムアウトしました。",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "完了したダウンロードの読み取り中にサーバーとの接続が失われました。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "サーバーがネットワーク共有へのサインインを拒否しました。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "サーバーにその名前のネットワーク共有はありません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "完了したダウンロードを読み取れませんでした。",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "リストプロバイダーからリクエストを減らすよう求められました。",
   "error.reason.LIST_SOURCE_UNAVAILABLE":

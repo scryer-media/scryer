@@ -99,6 +99,18 @@ not run them.
    - `attentionReasonCode` `IMPORT_RETRY_LIMIT_REACHED`: six passes in a row
      made no progress. Read the import's last `skipReason` and error (step 3)
      for the cause; operator retries from the queue item once it is fixed.
+   - `attentionSourceFault` set: Scryer could not read the finished download.
+     `IMPORT_SOURCE_SIGN_IN_REFUSED`: the share's saved account no longer
+     works; operator changes it in the network share settings.
+     `IMPORT_SOURCE_ACCESS_DENIED`: the account or the Scryer process may not
+     read the folder. `IMPORT_SOURCE_SHARE_NOT_FOUND`: the share was renamed
+     or removed on the server. These three do not retry by themselves:
+     operator retries the import from the queue item once the cause is
+     fixed. `IMPORT_SOURCE_HOST_UNREACHABLE`,
+     `IMPORT_SOURCE_CONNECTION_REFUSED`, `IMPORT_SOURCE_TIMED_OUT`,
+     `IMPORT_SOURCE_CONNECTION_LOST`, `IMPORT_SOURCE_SHARE_NOT_CONNECTED`:
+     the server or its connection is down; the import retries by itself.
+     `IMPORT_SOURCE_MISSING`: treat as `FILE_NOT_FOUND`.
 3. `ImportHistory.graphql` with limit 25, group by `decision` and
    `skipReason`. `UNRESOLVED_IDENTITY`, `UNPARSEABLE_EPISODE`: file name did
    not map to a title or episode. Operator resolves it from the queue item's

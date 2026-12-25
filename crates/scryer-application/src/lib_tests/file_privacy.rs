@@ -828,6 +828,7 @@ async fn activity_stream_sends_viewers_a_bare_catalog_refresh_signal() {
                 skip_reason: None,
                 episode_ids: vec![EPISODE_ID.to_string()],
                 reason_code: None,
+                source_fault: None,
             }),
         ))
         .await

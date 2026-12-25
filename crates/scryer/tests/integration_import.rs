@@ -3119,6 +3119,7 @@ fn tracked_movie_download(
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
         completed_source: Some(completed.clone()),
         state: scryer_domain::TrackedDownloadState::ImportBlocked,

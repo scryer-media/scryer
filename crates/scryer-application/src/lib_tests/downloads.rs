@@ -925,6 +925,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }];
     app.runtime
         .acquisition
@@ -1018,6 +1019,7 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }];
 
     let items = app
@@ -1138,6 +1140,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }];
     app.runtime
         .acquisition
@@ -1384,6 +1387,7 @@ async fn local_password_retry_action_requires_current_identity_failure_and_libra
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
     let record = ImportRecord {
         id: result.import_id.clone(),
@@ -3290,6 +3294,7 @@ async fn a_manual_import_beside_an_unresolved_reconciliation_is_not_taken_as_imp
         upgrade: false,
         upgrade_previous_path: None,
         declared_extent: None,
+        source_fault: None,
     };
     let error =
         run_manual_import_beside_a_prior_import(Some(serde_json::to_string(&refused).unwrap()))
@@ -3375,6 +3380,7 @@ async fn a_queued_manual_import_pass_runs_as_a_manual_import_job() {
         upgrade: false,
         upgrade_previous_path: None,
         declared_extent: None,
+        source_fault: None,
     };
     let job_runs = Arc::new(RecordingJobRunRepo::default());
     let error = run_manual_import_beside_a_prior_import_recording_runs(
@@ -3939,6 +3945,7 @@ async fn list_download_import_page_uses_runtime_tracked_snapshot_cache() {
                 status: scryer_domain::TrackedDownloadStatus::Warning,
                 status_messages: vec!["moving files to nas".to_string()],
                 stalled: None,
+                source_fault: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
@@ -4088,6 +4095,7 @@ async fn download_import_page_renders_importing_state_from_runtime_snapshot() {
                 status: scryer_domain::TrackedDownloadStatus::Ok,
                 status_messages: vec!["Moving files to library.".to_string()],
                 stalled: None,
+                source_fault: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
@@ -9631,6 +9639,7 @@ fn post_download_rule_error_rejection_is_held_by_the_disposition_helpers() {
                 skip_reason: rejection.skip_reason.clone(),
                 blocking_rule_codes: rejection.blocking_rule_codes.clone(),
                 declared_extent: None,
+                source_fault: None,
             });
             assert!(wrapped.requires_review(), "{origin:?}");
             assert_eq!(
@@ -16643,6 +16652,7 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
                 status: scryer_domain::TrackedDownloadStatus::Ok,
                 status_messages: Vec::new(),
                 stalled: None,
+                source_fault: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
@@ -16954,6 +16964,7 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }];
     app.runtime
         .acquisition
@@ -26240,6 +26251,7 @@ pub(super) fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 

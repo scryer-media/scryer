@@ -1288,6 +1288,9 @@ pub fn from_import_record(record: scryer_domain::ImportRecord) -> ImportRecordPa
     // application-layer overlay is the one reader that understands both, so a
     // manual failure carries its reason here too instead of reading as null.
     let overlay = scryer_application::import_record_result_overlay(&record);
+    let source_fault = overlay
+        .source_fault
+        .map(ImportSourceFaultValue::from_domain);
     let (error_message, decision, skip_reason, title_id, source_path, dest_path) = (
         overlay.error_message,
         overlay.decision.map(ImportDecisionValue::from_domain),
@@ -1319,6 +1322,7 @@ pub fn from_import_record(record: scryer_domain::ImportRecord) -> ImportRecordPa
         error_message,
         decision,
         skip_reason,
+        source_fault,
         title_id: title_id.map(Into::into),
         source_path,
         dest_path,

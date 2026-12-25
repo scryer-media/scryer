@@ -33,6 +33,7 @@ query DownloadQueuePage($limit: Int!, $offset: Int!, $titleId: ID) {
         fileLength
         missingBytes
       }
+      attentionSourceFault
       attentionReason
       passwordFailureCode
       importStatus

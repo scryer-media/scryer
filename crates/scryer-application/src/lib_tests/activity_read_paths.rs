@@ -622,6 +622,7 @@ fn import_rejected(title: &Title, n: usize) -> DomainEventPayload {
         reason_code: None,
         skip_reason: None,
         episode_ids: Vec::new(),
+        source_fault: None,
     })
 }
 

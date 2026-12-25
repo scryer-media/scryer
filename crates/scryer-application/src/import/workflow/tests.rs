@@ -1212,6 +1212,7 @@ mod tests {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         assert_eq!(
@@ -1389,6 +1390,7 @@ mod tests {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         assert_eq!(
@@ -1430,6 +1432,7 @@ mod tests {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         for message in [
@@ -2068,6 +2071,7 @@ mod pack_blocklist_ledger_tests {
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: vec!["quality_contradicted:1080P->720P".to_string()],
             declared_extent: None,
+            source_fault: None,
         }
     }
 
@@ -2214,6 +2218,7 @@ mod pack_blocklist_ledger_tests {
             skip_reason: Some(scryer_domain::ImportSkipReason::PostDownloadRuleBlocked),
             blocking_rule_codes: vec!["no_eight_bit".to_string()],
             declared_extent: None,
+            source_fault: None,
         };
         assert_eq!(
             crate::import_decide::prepare_rejection_disposition_for_origin(
@@ -2229,6 +2234,7 @@ mod pack_blocklist_ledger_tests {
             skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
             declared_extent: None,
+            source_fault: None,
         };
         assert_eq!(
             crate::import_decide::prepare_rejection_disposition_for_origin(

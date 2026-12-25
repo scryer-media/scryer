@@ -796,6 +796,7 @@ pub(crate) fn queue_item_for(
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 

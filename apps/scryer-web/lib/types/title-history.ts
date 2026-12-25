@@ -61,6 +61,8 @@ export type TitleHistoryEvent = {
   skipReason: string | null;
   retryRequiresPassword: boolean;
   failureReasonCode?: string | null;
+  /** Why a failed import could not read its source. */
+  importSourceFault?: import("./import-history").ImportSourceFault | null;
   failureReason: string | null;
   blocklistReason: string | null;
   sourcePath: string | null;

@@ -332,6 +332,10 @@ pub use events::metrics::describe_domain_event_metrics;
 pub use events::retention::live_feed_domain_event_types;
 pub use import::failed_download as failed_download_handler;
 pub use import::post_processing as app_usecase_post_processing;
+pub use import::source_fault::{
+    import_source_fault_fact, import_source_fault_of, import_source_fault_of_io,
+    import_source_fault_sentence,
+};
 pub use import::srrdb::{SRRDB_API_BASE_URL, SrrdbHttpFilenameLookup};
 pub use import::thediscdb::{THEDISCDB_BASE_URL, TheDiscDbHttpLookup};
 pub use import::upgrade;
@@ -1368,13 +1372,23 @@ pub enum AppError {
     ImportEvidenceUnavailable(String),
 
     #[error("failed to inspect import source {path}: {message}")]
-    ImportSourceInspection { path: String, message: String },
+    ImportSourceInspection {
+        path: String,
+        message: String,
+        /// Why it could not be read, when the disk service named a cause.
+        fault: Option<scryer_domain::ImportSourceFault>,
+    },
 
     #[error("unsupported import source type: {path}")]
     UnsupportedImportSource { path: String },
 
     #[error("import source changed while being inspected {path}: {message}")]
-    ImportSourceChanged { path: String, message: String },
+    ImportSourceChanged {
+        path: String,
+        message: String,
+        /// Why it could not be read again, when that is how it changed.
+        fault: Option<scryer_domain::ImportSourceFault>,
+    },
 
     /// A discovery generation was built for a presentation (metadata language
     /// and revision) that changed before it could be committed. The commit is

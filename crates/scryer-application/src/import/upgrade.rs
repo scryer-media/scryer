@@ -303,6 +303,7 @@ pub(crate) fn incumbent_other_profile_rejection(
         skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,
+        source_fault: None,
     }
 }
 

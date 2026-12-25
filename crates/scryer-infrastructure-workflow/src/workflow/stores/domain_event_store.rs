@@ -843,6 +843,7 @@ mod title_history_filter_tests {
                     skip_reason: Some(ImportSkipReason::PostDownloadRuleBlocked),
                     episode_ids: Vec::new(),
                     reason_code: None,
+                    source_fault: None,
                 }),
                 2 => DomainEventPayload::MediaFileDeleted(MediaFileDeletedEventData {
                     title: title_snapshot(),
@@ -1296,6 +1297,7 @@ mod title_history_filter_tests {
                         skip_reason: None,
                         episode_ids: Vec::new(),
                         reason_code: None,
+                        source_fault: None,
                     }),
                 ),
                 event_with_payload(
@@ -1376,6 +1378,7 @@ mod title_history_filter_tests {
                 skip_reason,
                 episode_ids: Vec::new(),
                 reason_code: None,
+                source_fault: None,
             })
         };
         let deleted = |reason| {
@@ -1744,6 +1747,7 @@ mod title_history_filter_tests {
                     skip_reason,
                     episode_ids: Vec::new(),
                     reason_code: None,
+                    source_fault: None,
                 }),
             )
         };

@@ -7506,6 +7506,26 @@ const ru: LocaleDictionary = {
     "Распаковка архива заблокирована до повтора",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Папка тайтла требует внимания",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Завершённая загрузка отсутствует в указанном расположении.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Доступ к завершённой загрузке запрещён.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Сетевая папка с завершённой загрузкой не подключена.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Сервер с завершённой загрузкой недоступен.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Сервер с завершённой загрузкой отклонил подключение.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Истекло время чтения завершённой загрузки.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Соединение с сервером потеряно при чтении завершённой загрузки.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Сервер отклонил вход в сетевую папку.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "На сервере нет сетевой папки с таким именем.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Не удалось прочитать завершённую загрузку.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Поставщик списков запросил снижение частоты запросов.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -8386,6 +8406,16 @@ const ru: LocaleDictionary = {
     "Один из настроенных медиакорней недоступен.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Один из настроенных медиакорней недоступен для чтения.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Сетевая папка не даёт доступа к этому пути.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Файл находится в сетевой папке, которая не сообщает, есть ли у него другие жёсткие ссылки, поэтому он сохранён.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Сетевая папка не подключена.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Сетевая папка не ответила.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Не удалось прочитать этот путь в сетевой папке.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "Обозреватель API отключён.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Повторяющийся режим доступа к обозревателю API.",
@@ -8821,6 +8851,8 @@ const ru: LocaleDictionary = {
     "Обновление запрещено: старый файл находится вне текущих медиакорней; оставьте старый корень в настройках, пока существующие файлы не будут перемещены, заменены или удалены.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Принадлежность каталога данных не подтверждена; удаление общего каталога запрещено.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Сетевая папка, из которой импортирована эта загрузка, больше не ведёт в сохранённое расположение; её файлы сохранены.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Данные пересекаются с корневым каталогом корзины.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

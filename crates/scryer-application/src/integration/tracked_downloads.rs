@@ -41,8 +41,14 @@ pub enum TrackedStatusMessageKind {
     StalledEntryKept,
     PasswordRetryReconciliation,
     TitleUnmatched,
-    PathWaiting,
-    PathUnavailable,
+    /// The finished download is not readable yet, inside the grace window,
+    /// with why when the disk service named a cause.
+    PathWaiting(Option<scryer_domain::ImportSourceFault>),
+    /// The same after the grace window; the path is read again on a schedule.
+    PathUnavailable(Option<scryer_domain::ImportSourceFault>),
+    /// Blocked because the import could not read its source, for a cause only
+    /// the operator can change; reopened only by the operator's retry.
+    SourceUnreadable(scryer_domain::ImportSourceFault),
     PathUnsupported,
     SceneSubtitlePending,
     SeedingHold,
@@ -69,6 +75,18 @@ pub struct TrackedStatusMessage {
     pub text: String,
 }
 impl TrackedStatusMessage {
+    /// The status of a failed import: named by its fault when only the
+    /// operator can change why the source was not readable.
+    pub(crate) fn of_source_fault(
+        fault: Option<scryer_domain::ImportSourceFault>,
+        text: String,
+    ) -> Self {
+        match fault.filter(|fault| fault.needs_operator()) {
+            Some(fault) => Self::new(TrackedStatusMessageKind::SourceUnreadable(fault), text),
+            None => Self::from(text),
+        }
+    }
+
     pub fn new(kind: TrackedStatusMessageKind, text: impl Into<String>) -> Self {
         Self {
             kind,
@@ -312,6 +330,32 @@ impl StalledAttention {
     }
 }
 
+impl TrackedStatusMessageKind {
+    /// Why the import's source could not be read, for a kind that says.
+    pub(crate) const fn source_fault(self) -> Option<scryer_domain::ImportSourceFault> {
+        match self {
+            Self::PathWaiting(fault) | Self::PathUnavailable(fault) => fault,
+            Self::SourceUnreadable(fault) => Some(fault),
+            Self::Informational
+            | Self::IdOnlyConfirmation
+            | Self::IdOnlyConflict
+            | Self::WarningTimeout
+            | Self::DownloadStalled
+            | Self::StalledEntryKept
+            | Self::PasswordRetryReconciliation
+            | Self::TitleUnmatched
+            | Self::PathUnsupported
+            | Self::SceneSubtitlePending
+            | Self::SeedingHold
+            | Self::ManualReview
+            | Self::ArchiveExtractorRequired
+            | Self::ImportRetryLimitReached
+            | Self::UnwantedExecutables
+            | Self::ImportRefused => None,
+        }
+    }
+}
+
 /// `Eq` is not derivable: the client item carries an observed seed ratio
 /// (`f64`).
 #[derive(Clone, Debug, PartialEq)]
@@ -327,6 +371,9 @@ pub struct TrackedDownloadQueueMetadata {
     pub status_messages: Vec<String>,
     /// What became of a download the stall clock failed.
     pub stalled: Option<StalledAttention>,
+    /// Why the finished download could not be read, when that is what holds
+    /// its import.
+    pub source_fault: Option<scryer_domain::ImportSourceFault>,
     pub match_type: TitleMatchType,
     pub import_hold: Option<ImportHold>,
     /// When the next automatic import attempt is due, while one waits out its
@@ -353,6 +400,7 @@ impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
                 .map(|message| message.text.clone())
                 .collect(),
             stalled: StalledAttention::of(&value.status_messages),
+            source_fault: value.source_fault(),
             match_type: value.match_type,
             import_hold: value.import_hold,
             import_retry_at: value.import_retry_at(),
@@ -365,6 +413,33 @@ impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
 impl TrackedDownload {
     pub(crate) fn canonical_download_id(&self) -> Option<&DownloadId> {
         Some(&self.download_id)
+    }
+
+    /// Why the finished download could not be read, when that is what its
+    /// status says.
+    pub(crate) fn source_fault(&self) -> Option<scryer_domain::ImportSourceFault> {
+        self.status_messages
+            .iter()
+            .find_map(|message| message.kind.source_fault())
+    }
+
+    /// Stops automatic imports of a download whose source refused the read in
+    /// a way only the operator can change. Nothing is cleaned up.
+    pub(crate) fn block_import_for_source_fault(
+        &mut self,
+        fault: scryer_domain::ImportSourceFault,
+        message: impl Into<String>,
+    ) {
+        self.import_execution_retry = None;
+        self.no_video_import_retry = None;
+        self.path_missing_since = None;
+        self.state = TrackedDownloadState::ImportBlocked;
+        self.waiting_for_completed_history = false;
+        self.status = TrackedDownloadStatus::Warning;
+        self.status_messages = vec![TrackedStatusMessage::new(
+            TrackedStatusMessageKind::SourceUnreadable(fault),
+            message,
+        )];
     }
 
     pub fn warn(&mut self, message: impl Into<String>) {
@@ -621,6 +696,10 @@ pub(crate) enum ImportBlockedReason {
     /// Repeated import passes made no progress; only the operator's retry
     /// reopens the download.
     RetryLimitReached,
+    /// The import could not read its source, for a cause only the operator
+    /// can change. Stored as the fault's own code; only the operator's retry
+    /// reopens the download.
+    SourceUnreadable(scryer_domain::ImportSourceFault),
 }
 
 impl ImportBlockedReason {
@@ -636,6 +715,7 @@ impl ImportBlockedReason {
             Self::BlocklistConfirmationFailed => "manual_blocklist_confirmation_failed",
             Self::ArchiveExtractorRequired => "archive_extractor_required",
             Self::RetryLimitReached => "import_retry_limit_reached",
+            Self::SourceUnreadable(fault) => fault.code(),
         }
     }
 
@@ -651,7 +731,7 @@ impl ImportBlockedReason {
             "manual_blocklist_confirmation_failed" => Some(Self::BlocklistConfirmationFailed),
             "archive_extractor_required" => Some(Self::ArchiveExtractorRequired),
             "import_retry_limit_reached" => Some(Self::RetryLimitReached),
-            _ => None,
+            _ => scryer_domain::ImportSourceFault::parse(value).map(Self::SourceUnreadable),
         }
     }
 
@@ -667,6 +747,8 @@ impl ImportBlockedReason {
             .any(|message| message.kind == TrackedStatusMessageKind::ArchiveExtractorRequired)
         {
             Self::ArchiveExtractorRequired
+        } else if let Some(fault) = td.source_fault() {
+            Self::SourceUnreadable(fault)
         } else if td
             .status_messages
             .iter()
@@ -2304,6 +2386,14 @@ impl TrackedDownloadService {
                     // Keeps the reason when the block is persisted again.
                     for message in &mut td.status_messages {
                         message.kind = TrackedStatusMessageKind::ImportRetryLimitReached;
+                    }
+                } else if let Some(ImportBlockedReason::SourceUnreadable(fault)) =
+                    terminal_failure_reason
+                        .as_deref()
+                        .and_then(ImportBlockedReason::parse)
+                {
+                    for message in &mut td.status_messages {
+                        message.kind = TrackedStatusMessageKind::SourceUnreadable(fault);
                     }
                 }
             }
@@ -5199,6 +5289,7 @@ mod tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         }
     }
 
@@ -9821,6 +9912,76 @@ mod tests {
             tracker.get_by_download_id(id).unwrap().state,
             TrackedDownloadState::ImportPending
         );
+    }
+
+    /// A download blocked because its source refused the read stays blocked
+    /// for the same reason after a restart; the stored reason is the code.
+    #[tokio::test]
+    async fn a_source_fault_block_keeps_its_reason_across_a_restart() {
+        for fault in scryer_domain::ImportSourceFault::ALL
+            .into_iter()
+            .filter(|fault| fault.needs_operator())
+        {
+            let canonical_download_id = DownloadId::new();
+            let download_submissions = Arc::new(TestDownloadSubmissionRepo::default());
+            let registry = Arc::new(TestDownloadRegistry {
+                ids: Mutex::new(HashMap::from([(
+                    "source-fault-job".to_string(),
+                    canonical_download_id,
+                )])),
+                failing_item_ids: HashSet::new(),
+                conflicting_item_ids: HashMap::new(),
+                fallback_download_ids: HashMap::new(),
+            });
+            let app = build_app(
+                download_submissions.clone(),
+                Arc::new(TestImportRepo::default()),
+            )
+            .with_test_overrides(|services| services.with_download_registry(registry));
+            let mut item = build_client_item();
+            item.download_client_item_id = "source-fault-job".to_string();
+            let tracked_id = tracked_download_id_for_item(&item);
+            let mut tracker = TrackedDownloadService::new();
+            tracker.track(&app, item.clone()).await;
+            let mut tracked = tracker.find(&tracked_id).unwrap().clone();
+            tracked.block_import_for_source_fault(fault, "the source refused the read");
+            let reason = ImportBlockedReason::after_import(&tracked);
+            assert!(
+                persist_tracked_download_state_marker(
+                    &app,
+                    &tracked,
+                    TrackedDownloadState::ImportBlocked,
+                    Some(reason.as_str()),
+                    Some("the source refused the read"),
+                )
+                .await
+            );
+            assert_eq!(
+                download_submissions
+                    .canonical_identity_tracked_state_reasons
+                    .lock()
+                    .await
+                    .get(&canonical_download_id)
+                    .map(String::as_str),
+                Some(fault.code())
+            );
+
+            let mut restarted = TrackedDownloadService::new();
+            restarted.track(&app, item).await;
+            let recovered = restarted.find(&tracked_id).unwrap();
+            assert_eq!(recovered.state, TrackedDownloadState::ImportBlocked);
+            assert_eq!(recovered.source_fault(), Some(fault));
+            assert_eq!(recovered.import_retry_at(), None);
+        }
+    }
+
+    #[test]
+    fn source_fault_block_reasons_read_back_and_an_unknown_one_is_not_a_fault() {
+        for fault in scryer_domain::ImportSourceFault::ALL {
+            let reason = ImportBlockedReason::SourceUnreadable(fault);
+            assert_eq!(ImportBlockedReason::parse(reason.as_str()), Some(reason));
+        }
+        assert_eq!(ImportBlockedReason::parse("IMPORT_SOURCE_FROM_LATER"), None);
     }
 
     #[tokio::test]

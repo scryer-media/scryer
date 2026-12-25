@@ -1949,6 +1949,7 @@ impl AppUseCase {
         if permanent == config.enabled {
             return Err(Self::recycle_bin_changed_refusal());
         }
+        crate::fs_safety::refuse_uncounted_links(&path).await?;
         let (version, mark) = crate::location::resolution::regular_file_snapshot(&path).await?;
         if !cfg!(unix) {
             // The persisted non-Unix version does not identify a file after a move.
@@ -2076,7 +2077,7 @@ impl AppUseCase {
         tokio::task::spawn_blocking(move || crate::fs_safety::ensure_root_available(&root))
             .await
             .map_err(|error| AppError::Repository(error.to_string()))??;
-        let reading = Disk::process().uncached(&path).await;
+        let reading = crate::fs_safety::settled_reading(&path).await?;
         reading
             .exists()
             .map(|exists| !exists)
@@ -2144,7 +2145,7 @@ impl AppUseCase {
     ) -> AppResult<bool> {
         let receipt = &saved.file;
         let path = stored_path_to_path_buf(&issue.file_path_snapshot);
-        let reading = Disk::process().uncached(&path).await;
+        let reading = crate::fs_safety::settled_reading(&path).await?;
         match reading.exists() {
             Some(true) => return Ok(false),
             Some(false) => {}
@@ -2873,6 +2874,14 @@ impl AppUseCase {
                         "recorded media path is outside its title's owned folder",
                     ));
                 }
+                // On a share a path resolves to its own spelling, so there the
+                // same components are read for links.
+                let read_for_links = if origin == MediaFileDeleteOrigin::SingleFile {
+                    source_path.parent().unwrap_or(&source_path)
+                } else {
+                    &source_path
+                };
+                crate::fs_safety::refuse_share_links_below_blocking(&owned_path, read_for_links)?;
                 // The file resolves to where it is spelled unless a link lies
                 // between the owned folder and the file. No probe.
                 let spelled_below_folder = file_path
@@ -2971,8 +2980,7 @@ impl AppUseCase {
                 for subtitle_path in subtitle_paths {
                     let path = stored_path_to_path_buf(&subtitle_path);
                     if (links_below_folder || in_subs_folder.contains(&subtitle_path))
-                        && Disk::process().uncached_blocking(&path).kind()
-                            == Some(EntryKind::Symlink)
+                        && crate::fs_safety::settled_reading_blocking(&path)?.is(EntryKind::Symlink)
                     {
                         continue;
                     }
@@ -2980,6 +2988,7 @@ impl AppUseCase {
                     if resolved == owned_path || !resolved.starts_with(&owned_path) {
                         return Err(AppError::validation_refused(crate::error_reasons::library::RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER, "recorded subtitle path is outside its title's owned folder"));
                     }
+                    crate::fs_safety::refuse_share_links_below_blocking(&owned_path, &resolved)?;
                     kept.push(subtitle_path);
                 }
                 Ok(kept)
@@ -3280,7 +3289,8 @@ fn build_title_delete_manifest(context: TitleDeleteContext) -> AppResult<UserDel
     }
 
     let disk = Disk::process();
-    let reading = disk.uncached_blocking(&normalized_folder);
+    // A share that is not connected, or gives no answer, has not lost the folder.
+    let reading = crate::fs_safety::settled_reading_blocking(&normalized_folder)?;
     match reading.kind() {
         Some(EntryKind::Directory) => {}
         Some(EntryKind::Symlink) => {
@@ -3339,13 +3349,28 @@ fn build_title_delete_manifest(context: TitleDeleteContext) -> AppResult<UserDel
             "resolved title folder is not strictly within its library root",
         ));
     }
-    let has_recorded_media = recorded_paths.iter().any(|path| {
+    // A share resolves a path to its own spelling, so there the components a
+    // resolved path would answer for are read for links instead.
+    if let Some(root) =
+        crate::fs_safety::most_specific_containing_root(&normalized_folder, &normalized_roots)
+        && let Some(parent) = normalized_folder.parent()
+    {
+        crate::fs_safety::refuse_share_links_below_blocking(&root, parent)?;
+    }
+    let mut has_recorded_media = false;
+    for path in &recorded_paths {
         let path = stored_path_to_path_buf(path);
-        disk.follow_blocking(&path).is(EntryKind::File)
+        if disk.follow_blocking(&path).is(EntryKind::File)
             && path.starts_with(&normalized_folder)
             && (disk.canonicalize_blocking(&path))
                 .is_ok_and(|path| path.starts_with(&resolved_folder))
-    });
+        {
+            let holder = path.parent().unwrap_or(&path);
+            crate::fs_safety::refuse_share_links_below_blocking(&normalized_folder, holder)?;
+            has_recorded_media = true;
+            break;
+        }
+    }
     if !has_recorded_media {
         return Err(AppError::validation_refused(
             crate::title_delete::NO_VERIFIED_MEDIA,
@@ -3604,16 +3629,30 @@ fn walk_directory_entries(
     directory_entries: &mut Vec<DeleteManifestEntry>,
 ) -> AppResult<()> {
     let disk = Disk::process();
-    // Names only: each child is probed once below.
-    let mut child_paths: Vec<PathBuf> = (disk.entries_blocking(directory, |_| true))
-        .map_err(|error| AppError::Repository(error.to_string()))?
-        .into_iter()
-        .map(crate::disk::Visited::into_path)
-        .collect();
-    child_paths.sort();
+    let failed = |error| match crate::fs_safety::share_failure(directory, error) {
+        Ok(unread) => unread.into(),
+        Err(error) => AppError::Repository(error.to_string()),
+    };
+    // On a local disk names only: each child is probed once below. A share's
+    // listing already says what each child is.
+    let listing_answers = disk.is_on_network_share(directory);
+    let mut children = Vec::new();
+    for child in disk.entries_blocking(directory, |_| true).map_err(failed)? {
+        let listed = if listing_answers {
+            Some(child.kind().map_err(failed)?)
+        } else {
+            None
+        };
+        children.push((child.into_path(), listed));
+    }
+    children.sort_by(|(left, _), (right, _)| left.cmp(right));
 
-    for path in child_paths {
-        match known_kind(&path, disk.uncached_blocking(&path))? {
+    for (path, listed) in children {
+        let kind = match listed {
+            Some(kind) => kind,
+            None => known_kind(&path, disk.uncached_blocking(&path))?,
+        };
+        match kind {
             EntryKind::Symlink => {
                 file_entries.push(DeleteManifestEntry {
                     path,
@@ -3648,7 +3687,7 @@ fn walk_directory_entries(
 fn collect_leaf_manifest_entries(paths: BTreeSet<PathBuf>) -> AppResult<Vec<DeleteManifestEntry>> {
     let mut entries = Vec::new();
     for path in paths {
-        let reading = Disk::process().uncached_blocking(&path);
+        let reading = crate::fs_safety::settled_reading_blocking(&path)?;
         if reading.exists() == Some(false) {
             continue;
         }
@@ -4012,6 +4051,7 @@ async fn delete_single_path(entry: &DeleteManifestEntry) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::disk::test_support::{CallRefusal, LostAnswer, ShareCall, TestShare};
 
     /// A planned file is held to the record its plan took of it, whatever
     /// number the volume gives it later: a file of the recorded length and
@@ -4172,6 +4212,192 @@ mod tests {
         apply_delete_manifest(&manifest).await.unwrap();
         assert!(!folder.exists());
         assert_eq!(std::fs::read(sibling).unwrap(), b"unrelated");
+    }
+
+    fn share_title_context(share: &TestShare) -> TitleDeleteContext {
+        for (below, bytes) in [
+            ("library/Movie/Disc 1/movie.mkv", b"owned media".as_slice()),
+            ("library/Movie/Disc 2/movie.mkv", b"owned media"),
+            ("library/Movie/movie.nfo", b"details"),
+            ("library/Other/movie.mkv", b"unrelated"),
+            ("elsewhere/movie.mkv", b"unrelated"),
+        ] {
+            share.put_file(below, bytes);
+        }
+        let recorded = |disc: &str| {
+            path_to_stored_string(share.path(&format!("library/Movie/{disc}/movie.mkv")))
+        };
+        TitleDeleteContext {
+            title_id: "movie".into(),
+            title_name: "Movie".into(),
+            facet: MediaFacet::Movie,
+            folder_path: Some(path_to_stored_string(share.path("library/Movie"))),
+            root_folders: vec![test_root_entry(&share.path("library"))],
+            other_titles: vec![],
+            recorded_paths: vec![recorded("Disc 1"), recorded("Disc 2")],
+        }
+    }
+
+    fn assert_share_title_neighbours(share: &TestShare) {
+        for below in ["library/Other/movie.mkv", "elsewhere/movie.mkv"] {
+            assert_eq!(
+                share.file_bytes(below).as_deref(),
+                Some(b"unrelated".as_slice()),
+                "{below}"
+            );
+        }
+    }
+
+    async fn delete_share_title(context: TitleDeleteContext) -> AppResult<()> {
+        let manifest =
+            run_blocking_delete_check(move || build_title_delete_manifest(context)).await?;
+        apply_delete_manifest(&manifest).await
+    }
+
+    #[tokio::test]
+    async fn a_title_folder_on_a_share_is_deleted_and_nothing_beside_it() {
+        let share = TestShare::mount();
+        let context = share_title_context(&share);
+        share.reset_calls();
+        let planned = context.clone();
+        let manifest = run_blocking_delete_check(move || build_title_delete_manifest(planned))
+            .await
+            .unwrap();
+        // One listing per folder answers for every file in it.
+        assert_eq!(share.calls(ShareCall::List), 3);
+        // However many files there are: the folder five times and its root four
+        // (the overlap keys and the containment check resolve both, and the
+        // folder is inspected once), the recorded file twice, and the disc
+        // folder it is in once.
+        assert_eq!(share.calls(ShareCall::Stat), 12);
+        assert_eq!(manifest.entries.len() - manifest.directory_count, 3);
+        assert_eq!(manifest.media_count, 2);
+
+        share.reset_calls();
+        apply_delete_manifest(&manifest).await.unwrap();
+        assert_eq!(share.calls(ShareCall::RemoveFile), 3);
+        assert_eq!(share.calls(ShareCall::RemoveFolder), 3);
+        assert_eq!(share.total_calls(), 6);
+        assert_eq!(share.names("library/Movie"), None);
+        assert_share_title_neighbours(&share);
+    }
+
+    #[tokio::test]
+    async fn a_share_without_an_answer_has_not_lost_a_title_folder() {
+        use crate::error_reasons::fs_safety as reasons;
+        for (refusal, code) in [
+            (
+                CallRefusal::AccessDenied,
+                reasons::NETWORK_SHARE_ACCESS_DENIED,
+            ),
+            (CallRefusal::TimedOut, reasons::NETWORK_SHARE_UNREACHABLE),
+        ] {
+            for call in [ShareCall::Stat, ShareCall::List] {
+                let share = TestShare::mount();
+                let context = share_title_context(&share);
+                share.reset_calls();
+                share.refuse(call, Some(refusal));
+                let error = delete_share_title(context).await.unwrap_err();
+                share.refuse(call, None);
+                assert_eq!(error.reason(), Some(code), "{call:?}");
+                assert_eq!(share.calls(ShareCall::RemoveFile), 0);
+                assert_eq!(share.calls(ShareCall::RemoveFolder), 0);
+                assert!(share.file_bytes("library/Movie/movie.nfo").is_some());
+            }
+        }
+
+        let share = TestShare::mount();
+        let mut context = share_title_context(&share);
+        let absent = Path::new("/smb/fixture-absent.invalid/media");
+        context.folder_path = Some(path_to_stored_string(absent.join("Movie")));
+        context.root_folders = vec![test_root_entry(absent)];
+        let error = delete_share_title(context).await.unwrap_err();
+        assert_eq!(error.reason(), Some(reasons::NETWORK_SHARE_NOT_CONNECTED));
+    }
+
+    #[tokio::test]
+    async fn a_title_folder_already_gone_from_a_share_deletes_nothing() {
+        let share = TestShare::mount();
+        let mut context = share_title_context(&share);
+        context.folder_path = Some(path_to_stored_string(share.path("library/Gone")));
+        share.reset_calls();
+        delete_share_title(context).await.unwrap();
+        // The overlap keys ask for the folder once and its root four times,
+        // the inspection for the folder once more; nothing is changed.
+        assert_eq!(share.calls(ShareCall::Stat), 6);
+        assert_eq!(share.total_calls(), 6);
+        assert_share_title_neighbours(&share);
+        assert!(share.file_bytes("library/Movie/movie.nfo").is_some());
+    }
+
+    #[tokio::test]
+    async fn a_title_folder_on_a_share_without_its_recorded_media_is_kept() {
+        let share = TestShare::mount();
+        let mut context = share_title_context(&share);
+        context.recorded_paths = vec![path_to_stored_string(share.path("elsewhere/movie.mkv"))];
+        let error = delete_share_title(context).await.unwrap_err();
+        assert_eq!(error.reason(), Some(crate::title_delete::NO_VERIFIED_MEDIA));
+        assert!(share.file_bytes("library/Movie/movie.nfo").is_some());
+        assert_share_title_neighbours(&share);
+    }
+
+    /// Whichever call loses the connection, only the title's own files go,
+    /// and success is said only when all of them did.
+    #[tokio::test]
+    async fn a_title_delete_touches_nothing_else_whichever_answer_a_share_loses() {
+        let share = TestShare::mount();
+        let context = share_title_context(&share);
+        share.reset_calls();
+        delete_share_title(context).await.unwrap();
+        let calls = u32::try_from(share.total_calls()).unwrap();
+        for nth in 1..=calls {
+            for when in [LostAnswer::BeforeItRan, LostAnswer::AfterItRan] {
+                let share = TestShare::mount();
+                let context = share_title_context(&share);
+                share.lose_connection_at(nth, when);
+                let deleted = delete_share_title(context).await;
+                if deleted.is_ok() {
+                    assert_eq!(share.names("library/Movie"), None, "{when:?} {nth}");
+                }
+                assert_share_title_neighbours(&share);
+            }
+        }
+    }
+
+    /// A single-file delete on a share: the file goes, and a share that does
+    /// not answer for one of its paths deletes nothing.
+    #[tokio::test]
+    async fn a_media_file_on_a_share_is_deleted_alone() {
+        let share = TestShare::mount();
+        share_title_context(&share);
+        let context = MediaFileDeleteContext {
+            title_id: "movie".into(),
+            file_id: "file".into(),
+            file_path: path_to_stored_string(share.path("library/Movie/Disc 1/movie.mkv")),
+            subtitle_paths: vec![],
+            root_folders: vec![test_root_entry(&share.path("library"))],
+            facet: MediaFacet::Movie,
+        };
+        share.refuse(ShareCall::Stat, Some(CallRefusal::TimedOut));
+        let planned = context.clone();
+        let error = run_blocking_delete_check(move || build_media_file_delete_manifest(planned))
+            .await
+            .unwrap_err();
+        share.refuse(ShareCall::Stat, None);
+        assert_eq!(
+            error.reason(),
+            Some(crate::error_reasons::fs_safety::NETWORK_SHARE_UNREACHABLE)
+        );
+
+        let manifest = run_blocking_delete_check(move || build_media_file_delete_manifest(context))
+            .await
+            .unwrap();
+        apply_delete_manifest(&manifest).await.unwrap();
+        assert_eq!(share.file_bytes("library/Movie/Disc 1/movie.mkv"), None);
+        for kept in ["library/Movie/Disc 2/movie.mkv", "library/Movie/movie.nfo"] {
+            assert!(share.file_bytes(kept).is_some(), "{kept}");
+        }
+        assert_share_title_neighbours(&share);
     }
 
     #[tokio::test]

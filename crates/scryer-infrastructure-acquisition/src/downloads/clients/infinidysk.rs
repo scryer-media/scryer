@@ -1264,6 +1264,7 @@ fn queue_item_from_slot(slot: &Value, globally_paused: bool) -> Option<DownloadQ
         tracked_match_type: None,
         tracked_import_retry_at: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
         seeding: None,
     })
 }
@@ -1358,6 +1359,7 @@ fn history_item_from_slot(slot: &Value) -> Option<DownloadQueueItem> {
         tracked_match_type: None,
         tracked_import_retry_at: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
         seeding: None,
     })
 }

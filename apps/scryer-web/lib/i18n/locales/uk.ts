@@ -303,6 +303,26 @@ const uk: LocaleDictionary = {
     "Розпакування архіву заблоковано до повторної спроби",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Папка тайтлу потребує уваги",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Завершеного завантаження немає в його розташуванні.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Доступ до завершеного завантаження заборонено.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Мережеву папку із завершеним завантаженням не підключено.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Сервер із завершеним завантаженням недоступний.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Сервер із завершеним завантаженням відхилив підключення.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Час читання завершеного завантаження вичерпано.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "З'єднання із сервером втрачено під час читання завершеного завантаження.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Сервер відхилив вхід до мережевої папки.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "На сервері немає мережевої папки з такою назвою.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Не вдалося прочитати завершене завантаження.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Постачальник списку попросив зменшити кількість запитів.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -1183,6 +1203,16 @@ const uk: LocaleDictionary = {
     "Налаштована коренева папка медіа недоступна.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Налаштовану кореневу папку медіа неможливо прочитати.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Мережева папка не надає доступу до цього шляху.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Цей файл розташований у мережевій папці, яка не повідомляє, чи має він інші жорсткі посилання, тож його збережено.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Мережеву папку не підключено.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Мережева папка не відповіла.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Не вдалося прочитати цей шлях у мережевій папці.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "Оглядач API вимкнено.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Повторюваний режим доступу оглядача API.",
@@ -1615,6 +1645,8 @@ const uk: LocaleDictionary = {
     "Оновлення відхилено, бо старий файл розташований поза поточними кореневими папками медіа; залиште стару кореневу папку налаштованою, доки наявні файли не буде переміщено, замінено або видалено.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Володіння каталогом вмісту не перевірено; видалення спільного каталогу відхилено.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Мережева папка, з якої імпортовано це завантаження, більше не веде до збереженого розташування; його файли залишено.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Вміст перетинається з кореневою папкою кошика.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

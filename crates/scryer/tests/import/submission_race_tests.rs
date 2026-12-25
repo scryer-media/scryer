@@ -244,6 +244,7 @@ impl RaceHarness {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         };
         let completed = CompletedDownload {
             output_share: None,

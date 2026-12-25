@@ -1047,6 +1047,7 @@ fn media_request_title_history_records(
             skip_reason: None,
             retry_requires_password: false,
             failure_reason_code: None,
+            import_source_fault: None,
             failure_reason: None,
             blocklist_reason: None,
             source_path: None,

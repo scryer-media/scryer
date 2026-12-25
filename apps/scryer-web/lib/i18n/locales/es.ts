@@ -657,6 +657,16 @@ const es: LocaleDictionary = {
     "Una raíz de medios configurada no está disponible.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "No se puede leer una raíz de medios configurada.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "El recurso compartido de red no permite acceder a esta ruta.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Este archivo está en un recurso compartido de red, que no indica si el archivo tiene otros enlaces duros, así que se conservó.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "El recurso compartido de red no está conectado.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "El recurso compartido de red no respondió.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "No se pudo leer esta ruta del recurso compartido de red.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "El explorador de API está desactivado.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1095,6 +1105,8 @@ const es: LocaleDictionary = {
     "Se rechaza la mejora porque el archivo antiguo está fuera de las raíces de medios actuales; mantén configurada la raíz antigua hasta que los archivos existentes se muevan, se reemplacen o se eliminen.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "La propiedad del directorio de contenido no está verificada; se rechaza eliminar un directorio compartido.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "La carpeta del recurso compartido de red desde la que se importó esta descarga ya no lleva a la ubicación guardada; se conservaron sus archivos.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "El contenido se solapa con una raíz de reciclaje.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3824,6 +3836,26 @@ const es: LocaleDictionary = {
     "La extracción del archivo comprimido está bloqueada hasta que reintentes",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "La carpeta del título requiere atención",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "La descarga terminada no está en su ubicación.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Se denegó el acceso a la descarga terminada.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "El recurso compartido de red con la descarga terminada no está conectado.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "No se puede acceder al servidor con la descarga terminada.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "El servidor con la descarga terminada rechazó la conexión.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Se agotó el tiempo de lectura de la descarga terminada.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Se perdió la conexión con el servidor al leer la descarga terminada.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "El servidor rechazó el inicio de sesión en el recurso compartido de red.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "El servidor no tiene ningún recurso compartido de red con ese nombre.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "No se pudo leer la descarga terminada.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "El proveedor de la lista pidió menos solicitudes.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":

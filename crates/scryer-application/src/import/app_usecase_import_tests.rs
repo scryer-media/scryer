@@ -3184,6 +3184,7 @@ fn completed_manual_import_record_for(
             error_code: None,
             error_message: None,
             declared_extent: None,
+            source_fault: None,
             reason_code: None,
         }],
         disc_copy_end: None,

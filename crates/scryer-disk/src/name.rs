@@ -97,7 +97,8 @@ pub struct PathFault {
 }
 
 impl PathFault {
-    fn of(source: io::Error) -> Self {
+    /// The cause of an error the disk service returned.
+    pub fn of(source: io::Error) -> Self {
         let cause = match ShareProblem::of(&source) {
             Some(problem) => PathFaultCause::of_problem(problem),
             None => PathFaultCause::of_kind(source.kind()),
@@ -213,7 +214,28 @@ impl Disk {
     /// lost is asked once more, on a new one. A path where shares appear, on
     /// no mounted share, takes one more local probe when it is not found.
     pub fn read_name_blocking(&self, path: &Path) -> Result<NameRead, PathFault> {
-        match self.call("lstat", || self.backend(path).lstat(path)) {
+        let read = self.call("lstat", || self.backend(path).lstat(path));
+        self.name_read_or_fault(path, read)
+    }
+
+    /// What `path` resolves to through any links, or why that is not known:
+    /// [`Self::follow_blocking`] with the cause kept. Never cached. Blocks on
+    /// the disk: call it only from a blocking thread.
+    ///
+    /// Probes: as [`Self::read_name_blocking`].
+    pub fn read_target_blocking(&self, path: &Path) -> Result<NameRead, PathFault> {
+        #[cfg(any(test, feature = "test-support"))]
+        super::test_support::count_followed(self, path);
+        let read = self.call("stat", || self.backend(path).stat(path));
+        self.name_read_or_fault(path, read)
+    }
+
+    fn name_read_or_fault(
+        &self,
+        path: &Path,
+        read: io::Result<RawStat>,
+    ) -> Result<NameRead, PathFault> {
+        match read {
             Ok(stat) => Ok(NameRead::of(&stat)),
             Err(error)
                 if error.kind() == io::ErrorKind::NotFound && self.share_is_not_mounted(path) =>
@@ -231,11 +253,26 @@ impl Disk {
     /// [`Self::uncached`] is: a disk that does not answer in time, or is
     /// already known not to, is [`PathFaultCause::TimedOut`].
     pub async fn read_name(&self, path: impl Into<PathBuf>) -> Result<NameRead, PathFault> {
-        let path = path.into();
+        self.read_bounded(path.into(), Self::read_name_blocking)
+            .await
+    }
+
+    /// [`Self::read_target_blocking`] off the async runtime, bounded as
+    /// [`Self::read_name`] is.
+    pub async fn read_target(&self, path: impl Into<PathBuf>) -> Result<NameRead, PathFault> {
+        self.read_bounded(path.into(), Self::read_target_blocking)
+            .await
+    }
+
+    async fn read_bounded(
+        &self,
+        path: PathBuf,
+        read: fn(&Self, &Path) -> Result<NameRead, PathFault>,
+    ) -> Result<NameRead, PathFault> {
         let timeout = self.traits(&path).probe_timeout;
         let (owner, probed) = (self.clone(), path.clone());
         match self
-            .bounded(&path, timeout, move || owner.read_name_blocking(&probed))
+            .bounded(&path, timeout, move || read(&owner, &probed))
             .await
         {
             Bounded::Done(read) => read,

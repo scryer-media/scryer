@@ -124,11 +124,11 @@ async fn validate_import_retry_source(
     Ok(canonical)
 }
 
-pub(crate) async fn retry_tracked_import(
+/// The latest import attempt recorded for a tracked download.
+pub(crate) async fn tracked_import_record(
     app: &AppUseCase,
-    actor: &User,
     tracked: &crate::tracked_downloads::TrackedDownload,
-) -> AppResult<ImportResult> {
+) -> AppResult<Option<String>> {
     let source = ClientJobLocator::new(
         Some(&tracked.client_id),
         &tracked.client_type,
@@ -151,11 +151,18 @@ pub(crate) async fn retry_tracked_import(
         .imports
         .canonical_download_ids_for_imports(&record_ids)
         .await?;
-    if let Some(record_id) = record_ids
-        .iter()
-        .find(|id| canonical_ids.get(*id) == Some(&tracked.download_id))
-    {
-        return retry_failed_import(app, actor, record_id, None).await;
+    Ok(record_ids
+        .into_iter()
+        .find(|id| canonical_ids.get(id) == Some(&tracked.download_id)))
+}
+
+pub(crate) async fn retry_tracked_import(
+    app: &AppUseCase,
+    actor: &User,
+    tracked: &crate::tracked_downloads::TrackedDownload,
+) -> AppResult<ImportResult> {
+    if let Some(record_id) = tracked_import_record(app, tracked).await? {
+        return retry_failed_import(app, actor, &record_id, None).await;
     }
     Err(AppError::validation_refused(crate::error_reasons::import::NO_COMPLETED_IMPORT_ATTEMPT_UNAVAILABLE, "no completed import attempt is available to retry; use manual import"))
 }
@@ -170,7 +177,7 @@ async fn reconcile_claimed_history_retry(
 ) -> AppResult<()> {
     compute_history_retry_state(app, td, completed, evidence, result).await?;
     let reason = if td.state == TrackedDownloadState::ImportBlocked {
-        Some(crate::tracked_downloads::ImportBlockedReason::AfterImport.as_str())
+        Some(crate::tracked_downloads::ImportBlockedReason::after_import(td).as_str())
     } else if td.burned_by_import_gate {
         Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON)
     } else {

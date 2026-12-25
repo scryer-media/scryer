@@ -619,6 +619,7 @@ impl SabnzbdDownloadClient {
                     tracked_import_retry_at: None,
                     seeding: None,
                     attention_declared_extent: None,
+                    attention_source_fault: None,
                 })
             })
             .collect())
@@ -704,6 +705,7 @@ impl SabnzbdDownloadClient {
                     tracked_import_retry_at: None,
                     seeding: None,
                     attention_declared_extent: None,
+                    attention_source_fault: None,
                 })
             })
             .collect())
@@ -2711,6 +2713,7 @@ fn history_queue_item_from_sab_slot(slot: &Value) -> Option<DownloadQueueItem> {
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     })
 }
 

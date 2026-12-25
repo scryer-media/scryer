@@ -203,6 +203,7 @@ mod tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         }
     }
 
@@ -1705,6 +1706,60 @@ mod tests {
         }
     }
 
+    /// Why a source could not be read reaches the queue row from an automatic
+    /// or a manual import record. A record stored without it, or with a code
+    /// this build does not know, still reads.
+    #[test]
+    fn a_source_fault_reaches_the_queue_row_and_an_older_record_still_reads() {
+        let automatic = |extra: &str| {
+            let mut record = manual_import_record(
+                "job-source-auto",
+                ImportStatus::Failed,
+                &format!(
+                    r#"{{"import_id":"import-auto","decision":"failed","source_path":"/downloads/synthetic.mkv","episode_ids":[],"error_message":"unreadable"{extra},"started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+                ),
+            );
+            record.import_type = ImportType::MovieDownload;
+            record
+        };
+        let manual = |extra: &str| {
+            manual_import_record(
+                "job-source-manual",
+                ImportStatus::Failed,
+                &format!(
+                    r#"{{"import_id":"import-2","client_type":"weaver","download_client_item_id":"job-source-manual","title_id":"title-1","status":"failed","error_code":null,"error_message":null,"file_results":[{{"file_path":"/downloads/synthetic.mkv","success":false,"skipped":false,"dest_path":null,"error_code":"io_failed","error_message":"unreadable"{extra}}}],"completed_at":"2026-09-17T00:00:00Z"}}"#
+                ),
+            )
+        };
+        let shown = |record: &ImportRecord| {
+            let mut queue_item = item(&record.source_ref, DownloadQueueState::Completed);
+            apply_import_record_to_queue_item(&mut queue_item, record);
+            queue_item.attention_source_fault
+        };
+        for fault in scryer_domain::ImportSourceFault::ALL {
+            let stored = format!(r#","source_fault":"{}""#, fault.code());
+            for record in [automatic(&stored), manual(&stored)] {
+                assert_eq!(
+                    import_record_result_overlay(&record).source_fault,
+                    Some(fault)
+                );
+                assert_eq!(shown(&record), Some(fault), "{}", record.id);
+            }
+        }
+        for extra in ["", r#","source_fault":"IMPORT_SOURCE_FROM_LATER""#] {
+            for record in [automatic(extra), manual(extra)] {
+                let overlay = import_record_result_overlay(&record);
+                assert_eq!(overlay.source_fault, None, "{extra}");
+                assert_eq!(
+                    overlay.error_message.as_deref(),
+                    Some("unreadable"),
+                    "{extra}"
+                );
+                assert_eq!(shown(&record), None, "{extra}");
+            }
+        }
+    }
+
     #[test]
     fn import_actions_follow_the_state_the_download_is_actually_in() {
         // A blocked series download offers the mapping dialog, plus the
@@ -2783,6 +2838,29 @@ mod tests {
         let (kind, _) = prepare_tracked_download_background_work_dispatch(&mut tracker, download_id)
             .expect("the next pass dispatches the import");
         assert_eq!(kind, TrackedDownloadBackgroundWorkKind::Import);
+    }
+
+    /// A download blocked before any import ran, because its source refused
+    /// the read, goes back to the source check when the operator retries it.
+    #[tokio::test]
+    async fn retrying_a_source_fault_block_reads_the_source_again() {
+        let (app, actor) = crate::lib_tests::bootstrap();
+        let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+        let mut td = tracked_for_dispatch(SHARED_TORRENT_ID);
+        td.block_import_for_source_fault(
+            scryer_domain::ImportSourceFault::SignInRefused,
+            "the server refused the sign-in",
+        );
+        let download_id = tracker.insert_for_tests(td);
+
+        send_retry_import(&app, &actor, &mut tracker)
+            .await
+            .expect("the operator can retry");
+
+        let td = tracker.get_by_download_id(download_id).expect("row");
+        assert_eq!(td.state, TrackedDownloadState::Downloading);
+        assert_eq!(td.source_fault(), None);
+        assert_eq!(td.import_retry_at(), None);
     }
 
     #[tokio::test]

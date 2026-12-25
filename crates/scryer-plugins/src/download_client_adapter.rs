@@ -832,6 +832,7 @@ fn map_queue_item(
         tracked_import_retry_at: None,
         seeding,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -1018,6 +1019,7 @@ fn map_history_item_from_completed(
         // adapter stamps the last queue observation on afterwards.
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 

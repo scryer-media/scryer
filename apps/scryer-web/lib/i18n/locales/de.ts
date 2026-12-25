@@ -653,6 +653,16 @@ const de: LocaleDictionary = {
     "Ein konfigurierter Medien-Stammordner ist nicht verfügbar.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Ein konfigurierter Medien-Stammordner ist nicht lesbar.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Die Netzwerkfreigabe erlaubt keinen Zugriff auf diesen Pfad.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Diese Datei liegt auf einer Netzwerkfreigabe, die nicht angibt, ob die Datei weitere Hardlinks hat. Sie wurde daher behalten.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Die Netzwerkfreigabe ist nicht verbunden.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Die Netzwerkfreigabe hat nicht geantwortet.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Dieser Pfad auf der Netzwerkfreigabe konnte nicht gelesen werden.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "Der API-Explorer ist deaktiviert.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1090,6 +1100,8 @@ const de: LocaleDictionary = {
     "Das Upgrade wird verweigert, weil die alte Datei außerhalb der aktuellen Medien-Stammordner liegt. Lass den alten Stammordner konfiguriert, bis vorhandene Dateien verschoben, ersetzt oder gelöscht sind.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Die Zugehörigkeit des Nutzlastverzeichnisses ist nicht bestätigt; ein gemeinsam genutztes Verzeichnis wird nicht gelöscht.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Der Ordner der Netzwerkfreigabe, aus dem dieser Download importiert wurde, führt nicht mehr zum gespeicherten Speicherort; die Dateien wurden behalten.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Die Nutzlast überschneidet sich mit einem Papierkorb-Stammordner.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3822,6 +3834,26 @@ const de: LocaleDictionary = {
     "Entpacken des Archivs ist blockiert, bis du es erneut versuchst",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Titelordner erfordert Aufmerksamkeit",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Der abgeschlossene Download befindet sich nicht an seinem Speicherort.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Der Zugriff auf den abgeschlossenen Download wurde verweigert.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Die Netzwerkfreigabe mit dem abgeschlossenen Download ist nicht verbunden.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Der Server mit dem abgeschlossenen Download ist nicht erreichbar.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Der Server mit dem abgeschlossenen Download hat die Verbindung abgelehnt.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Beim Lesen des abgeschlossenen Downloads wurde das Zeitlimit überschritten.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Die Verbindung zum Server wurde beim Lesen des abgeschlossenen Downloads unterbrochen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Der Server hat die Anmeldung an der Netzwerkfreigabe abgelehnt.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Der Server hat keine Netzwerkfreigabe mit diesem Namen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Der abgeschlossene Download konnte nicht gelesen werden.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Der Listenanbieter hat um weniger Anfragen gebeten.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":

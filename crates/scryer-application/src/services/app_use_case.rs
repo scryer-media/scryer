@@ -2032,6 +2032,7 @@ fn import_rejected_event(
                     skip_reason: result.skip_reason.clone(),
                     episode_ids: result.episode_ids.clone(),
                     reason_code: None,
+                    source_fault: result.source_fault,
                 },
             ),
         }
@@ -2053,6 +2054,7 @@ fn import_rejected_event(
                     skip_reason: result.skip_reason.clone(),
                     episode_ids: result.episode_ids.clone(),
                     reason_code: None,
+                    source_fault: result.source_fault,
                 },
             ),
         )

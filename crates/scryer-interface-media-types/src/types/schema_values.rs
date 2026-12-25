@@ -3,8 +3,8 @@ use chrono::NaiveDate;
 use scryer_domain::{
     AppPermission, CollectionType, DomainEventActorKind, DomainEventType, DownloadQueueState,
     EpisodeType, ExecutionMode, ImportDecision, ImportErrorCode, ImportMode, ImportSkipReason,
-    ImportStatus, ImportTransferPhase, ImportType, LibraryPermission, MediaFacet,
-    MediaRequestStatus, TitleMatchType, TrackedDownloadState, TrackedDownloadStatus,
+    ImportSourceFault, ImportStatus, ImportTransferPhase, ImportType, LibraryPermission,
+    MediaFacet, MediaRequestStatus, TitleMatchType, TrackedDownloadState, TrackedDownloadStatus,
 };
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
@@ -1622,6 +1622,58 @@ impl ImportSkipReasonValue {
             ImportSkipReason::ArchiveExtractionTimedOut => Self::ArchiveExtractionTimedOut,
             ImportSkipReason::ArchiveExtractionBlocked => Self::ArchiveExtractionBlocked,
             ImportSkipReason::TitleFolderConflict => Self::TitleFolderConflict,
+        }
+    }
+}
+
+/// Why an import could not read its source.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+pub enum ImportSourceFaultValue {
+    /// Nothing is at the source location.
+    #[graphql(name = "IMPORT_SOURCE_MISSING")]
+    Missing,
+    /// Access to the source was denied. The import is not retried by itself.
+    #[graphql(name = "IMPORT_SOURCE_ACCESS_DENIED")]
+    AccessDenied,
+    /// The network share holding the source is not connected.
+    #[graphql(name = "IMPORT_SOURCE_SHARE_NOT_CONNECTED")]
+    ShareNotConnected,
+    /// The host of the network share could not be reached.
+    #[graphql(name = "IMPORT_SOURCE_HOST_UNREACHABLE")]
+    HostUnreachable,
+    /// The host of the network share refused the connection.
+    #[graphql(name = "IMPORT_SOURCE_CONNECTION_REFUSED")]
+    ConnectionRefused,
+    /// Reading the source timed out.
+    #[graphql(name = "IMPORT_SOURCE_TIMED_OUT")]
+    TimedOut,
+    /// The connection to the network share was lost.
+    #[graphql(name = "IMPORT_SOURCE_CONNECTION_LOST")]
+    ConnectionLost,
+    /// The network share refused the sign-in. The import is not retried by itself.
+    #[graphql(name = "IMPORT_SOURCE_SIGN_IN_REFUSED")]
+    SignInRefused,
+    /// The host has no share with this name. The import is not retried by itself.
+    #[graphql(name = "IMPORT_SOURCE_SHARE_NOT_FOUND")]
+    ShareNotFound,
+    /// The source could not be read for a cause that has no value of its own.
+    #[graphql(name = "IMPORT_SOURCE_UNREADABLE")]
+    Unreadable,
+}
+
+impl ImportSourceFaultValue {
+    pub fn from_domain(value: ImportSourceFault) -> Self {
+        match value {
+            ImportSourceFault::Missing => Self::Missing,
+            ImportSourceFault::AccessDenied => Self::AccessDenied,
+            ImportSourceFault::ShareNotConnected => Self::ShareNotConnected,
+            ImportSourceFault::HostUnreachable => Self::HostUnreachable,
+            ImportSourceFault::ConnectionRefused => Self::ConnectionRefused,
+            ImportSourceFault::TimedOut => Self::TimedOut,
+            ImportSourceFault::ConnectionLost => Self::ConnectionLost,
+            ImportSourceFault::SignInRefused => Self::SignInRefused,
+            ImportSourceFault::ShareNotFound => Self::ShareNotFound,
+            ImportSourceFault::Unreadable => Self::Unreadable,
         }
     }
 }

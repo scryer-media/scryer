@@ -7091,6 +7091,11 @@ type DownloadQueueItemPayload {
 	"""
 	attentionDeclaredExtent: MediaDeclaredExtentPayload
 	"""
+	Why the import could not read the finished download; null when that is
+	not what holds it.
+	"""
+	attentionSourceFault: ImportSourceFaultValue
+	"""
 	Stable password-related download failure classification; never contains credentials.
 	"""
 	passwordFailureCode: DownloadPasswordFailureCodeValue
@@ -10257,6 +10262,11 @@ type ImportRecordPayload {
 	"""
 	skipReason: ImportSkipReasonValue
 	"""
+	Why the import could not read its source, or null when that is not what
+	failed.
+	"""
+	sourceFault: ImportSourceFaultValue
+	"""
 	Bound title ID, or null when no title was selected.
 	"""
 	titleId: ID
@@ -10314,6 +10324,11 @@ type ImportResultPayload {
 	Error message, or null when the operation completed without an error.
 	"""
 	errorMessage: String
+	"""
+	Why the import could not read its source, or null when that is not what
+	failed.
+	"""
+	sourceFault: ImportSourceFaultValue
 }
 
 """
@@ -10396,6 +10411,52 @@ enum ImportSkipReasonValue {
 	The title's folder must be resolved before the import can run.
 	"""
 	TITLE_FOLDER_CONFLICT
+}
+
+"""
+Why an import could not read its source.
+"""
+enum ImportSourceFaultValue {
+	"""
+	Nothing is at the source location.
+	"""
+	IMPORT_SOURCE_MISSING
+	"""
+	Access to the source was denied. The import is not retried by itself.
+	"""
+	IMPORT_SOURCE_ACCESS_DENIED
+	"""
+	The network share holding the source is not connected.
+	"""
+	IMPORT_SOURCE_SHARE_NOT_CONNECTED
+	"""
+	The host of the network share could not be reached.
+	"""
+	IMPORT_SOURCE_HOST_UNREACHABLE
+	"""
+	The host of the network share refused the connection.
+	"""
+	IMPORT_SOURCE_CONNECTION_REFUSED
+	"""
+	Reading the source timed out.
+	"""
+	IMPORT_SOURCE_TIMED_OUT
+	"""
+	The connection to the network share was lost.
+	"""
+	IMPORT_SOURCE_CONNECTION_LOST
+	"""
+	The network share refused the sign-in. The import is not retried by itself.
+	"""
+	IMPORT_SOURCE_SIGN_IN_REFUSED
+	"""
+	The host has no share with this name. The import is not retried by itself.
+	"""
+	IMPORT_SOURCE_SHARE_NOT_FOUND
+	"""
+	The source could not be read for a cause that has no value of its own.
+	"""
+	IMPORT_SOURCE_UNREADABLE
 }
 
 """
@@ -42283,6 +42344,11 @@ type TitleHistoryEventPayload {
 	Stable failure condition separate from the human-readable reason.
 	"""
 	failureReasonCode: String
+	"""
+	Why a failed import could not read its source, or null when that is not
+	what failed.
+	"""
+	importSourceFault: ImportSourceFaultValue
 	"""
 	Blocklist reason, or null when the event was not blocklisted.
 	"""

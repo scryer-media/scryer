@@ -7,7 +7,7 @@ use crate::media::release_labels::{
 };
 use crate::release_parser::AudioCodec;
 use crate::{
-    AppUseCase, NewBlocklistEntry, ReleaseDownloadAttemptOutcome,
+    AppError, AppUseCase, NewBlocklistEntry, ReleaseDownloadAttemptOutcome,
     acquisition::convergence::CoverageReopen, normalize_release_attempt_hint,
     normalize_release_name,
 };
@@ -231,6 +231,8 @@ pub struct ImportedFileRejection {
     /// the structure that declares the file reaches further than it does,
     /// with its declared end and the file's length; `None` otherwise.
     pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
+    /// Why the source could not be read, when that is what stopped the file.
+    pub source_fault: Option<scryer_domain::ImportSourceFault>,
 }
 
 pub(crate) const DISC_REVIEW_REQUIRED_CODE: &str = "disc_review_required";
@@ -301,6 +303,7 @@ fn disc_review_rejection(message: impl Into<String>) -> ImportedFileRejection {
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: vec![DISC_REVIEW_REQUIRED_CODE.to_string()],
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -392,22 +395,24 @@ fn import_source_changed_rejection(
         skip_reason: Some(ImportSkipReason::SourceChanged),
         blocking_rule_codes: vec![SOURCE_CHANGED_AFTER_PROBE_CODE.to_string()],
         declared_extent: None,
+        source_fault: None,
     }
 }
 
 fn import_source_snapshot_unavailable_rejection(
     path: &Path,
-    detail: impl std::fmt::Display,
+    error: &AppError,
 ) -> ImportedFileRejection {
     ImportedFileRejection {
         message: format!(
-            "import source snapshot temporarily unavailable: {} ({detail})",
+            "import source snapshot temporarily unavailable: {} ({error})",
             path.display()
         ),
         recycle_reason: SOURCE_SNAPSHOT_UNAVAILABLE_CODE,
         skip_reason: Some(ImportSkipReason::SourceUnavailable),
         blocking_rule_codes: vec![SOURCE_SNAPSHOT_UNAVAILABLE_CODE.to_string()],
         declared_extent: None,
+        source_fault: error.import_source_fault(),
     }
 }
 
@@ -425,6 +430,7 @@ fn content_block_rejection(path: &Path) -> ImportedFileRejection {
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: vec![media::IMPORT_MATCHES_BAD_FILE.to_string()],
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -444,6 +450,7 @@ fn content_block_lookup_rejection(
         skip_reason: Some(ImportSkipReason::SourceUnavailable),
         blocking_rule_codes: vec![media::BAD_FILE_LOOKUP_FAILED.to_string()],
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -461,6 +468,7 @@ fn bad_incumbent_rejection(path: &Path) -> ImportedFileRejection {
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: vec![media::UPGRADE_REPLACES_BAD_FILE.to_string()],
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -546,6 +554,7 @@ fn post_download_rule_error_rejection(message: String) -> ImportedFileRejection 
         skip_reason: Some(ImportSkipReason::PostDownloadRuleBlocked),
         blocking_rule_codes: vec![POST_DOWNLOAD_RULE_ERROR_CODE.to_string()],
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -905,6 +914,7 @@ fn imported_runtime_sample_rejection(code: &'static str, message: String) -> Imp
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: vec![code.to_string()],
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -1190,6 +1200,7 @@ fn media_review_hold(code: &'static str, message: impl Into<String>) -> Imported
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: vec![code.to_string()],
         declared_extent: None,
+        source_fault: None,
     })
 }
 
@@ -1231,6 +1242,7 @@ fn container_truncation_hold(truncation: ContainerTruncation) -> ImportedFileRej
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: vec![code.to_string()],
         declared_extent: truncation.declared_extent,
+        source_fault: None,
     }
 }
 
@@ -1306,6 +1318,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
                 skip_reason: Some(ImportSkipReason::PolicyMismatch),
                 blocking_rule_codes: vec![reason.to_string()],
                 declared_extent: None,
+                source_fault: None,
             });
         }
         // An uncoded failure (a metadata read through a mount symlink, a probe
@@ -1441,6 +1454,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
                 skip_reason: Some(ImportSkipReason::PolicyMismatch),
                 blocking_rule_codes: vec![MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE.to_string()],
                 declared_extent: None,
+                source_fault: None,
             });
         }
         return ImportedFileGateDecision::Rejected(ImportedFileRejection {
@@ -1449,6 +1463,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
             skip_reason: None,
             blocking_rule_codes: Vec::new(),
             declared_extent: None,
+            source_fault: None,
         });
     }
 
@@ -1603,6 +1618,7 @@ async fn evaluate_import_analysis(
                         skip_reason: None,
                         blocking_rule_codes: Vec::new(),
                         declared_extent: None,
+                        source_fault: None,
                     });
                 }
                 crate::RequiredAudioVerdict::Indeterminate(unverified) => {
@@ -1744,6 +1760,7 @@ async fn evaluate_import_analysis(
                     skip_reason: Some(ImportSkipReason::PostDownloadRuleBlocked),
                     blocking_rule_codes,
                     declared_extent: None,
+                    source_fault: None,
                 });
             }
         }
@@ -1997,7 +2014,7 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             .file_importer
             .snapshot_import_source(path)
             .await
-            .map_err(|err| import_source_snapshot_unavailable_rejection(path, err))?;
+            .map_err(|err| import_source_snapshot_unavailable_rejection(path, &err))?;
         if let Some(expected) = revalidated.as_ref()
             && (!same_source_snapshot(expected, &source_snapshot_before)
                 || source_written_between(expected, &source_snapshot_before))
@@ -2042,7 +2059,7 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             .file_importer
             .snapshot_import_source(path)
             .await
-            .map_err(|err| import_source_snapshot_unavailable_rejection(path, err))?;
+            .map_err(|err| import_source_snapshot_unavailable_rejection(path, &err))?;
         if !same_source_snapshot(&source_snapshot_before, &source_snapshot_after) {
             // Other sampled content, or another kind or link target, is
             // another version than the one probed, and defers the import.
@@ -2389,6 +2406,7 @@ pub(crate) fn resolve_truth_verdict_action_for_origin(
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: codes.clone(),
             declared_extent: None,
+            source_fault: None,
         }),
         // The profile refuses the file over something the name never claimed.
         // A proven tier downgrade still takes the dedicated path first; every
@@ -2412,6 +2430,7 @@ pub(crate) fn resolve_truth_verdict_action_for_origin(
                 skip_reason: Some(ImportSkipReason::PolicyMismatch),
                 blocking_rule_codes: codes.clone(),
                 declared_extent: None,
+                source_fault: None,
             })
         }
         TruthVerdict::Contradicted { codes } => {
@@ -2459,6 +2478,7 @@ fn quality_mismatch_hold(
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: codes.to_vec(),
         declared_extent: None,
+        source_fault: None,
     })
 }
 
@@ -2477,6 +2497,7 @@ fn quality_downgrade_rejection(announced: &str, landed: &str) -> ImportedFileRej
             "{QUALITY_CONTRADICTED_PREFIX}{announced}->{landed}"
         )],
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -2887,6 +2908,7 @@ async fn finalize_import_rejection(
                 skip_reason: rejection.skip_reason.clone(),
                 episode_ids: episode_ids.to_vec(),
                 reason_code,
+                source_fault: None,
             }),
         ))
         .await;
@@ -5225,6 +5247,7 @@ mod source_review_reason_tests {
                 skip_reason: Some(ImportSkipReason::SourceChanged),
                 blocking_rule_codes: Vec::new(),
                 declared_extent: None,
+                source_fault: None,
             };
             assert_eq!(
                 rejection.review_hold_skip_reason(),

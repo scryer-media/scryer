@@ -33,6 +33,22 @@ pub fn import_io_failure(error: &std::io::Error, message: String) -> AppError {
 /// fails is, with the failure's kind kept. Probes: one open, two stats of the
 /// handle and the two sampled windows.
 pub fn recorded_content_proof(path: &Path) -> AppResult<ImportContentProof> {
+    content_proof(path, |error| import_io_failure(&error, error.to_string()))
+}
+
+/// [`recorded_content_proof`] of an import's source: a read that fails also
+/// says why the source could not be read.
+pub fn import_source_content_proof(path: &Path) -> AppResult<ImportContentProof> {
+    content_proof(path, |error| {
+        import_io_failure(&error, error.to_string())
+            .with_import_source_fault(crate::import_source_fault_of_io(error))
+    })
+}
+
+fn content_proof(
+    path: &Path,
+    unread: impl FnOnce(std::io::Error) -> AppError,
+) -> AppResult<ImportContentProof> {
     match crate::disk::Disk::process().take_sample_or_error_blocking(path) {
         Ok(Some(sample)) => Ok(ImportContentProof {
             size_bytes: sample.size_bytes,
@@ -46,7 +62,7 @@ pub fn recorded_content_proof(path: &Path) -> AppResult<ImportContentProof> {
                 path.display()
             ),
         }),
-        Err(error) => Err(import_io_failure(&error, error.to_string())),
+        Err(error) => Err(unread(error)),
     }
 }
 

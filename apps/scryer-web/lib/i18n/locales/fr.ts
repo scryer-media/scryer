@@ -653,6 +653,16 @@ const fr: LocaleDictionary = {
     "Une racine multimédia configurée est indisponible.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Une racine multimédia configurée est illisible.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Le partage réseau n'autorise pas l'accès à ce chemin.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Ce fichier se trouve sur un partage réseau, qui n'indique pas si le fichier a d'autres liens physiques ; il a donc été conservé.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Le partage réseau n'est pas connecté.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Le partage réseau n'a pas répondu.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Ce chemin du partage réseau n'a pas pu être lu.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "L'explorateur d'API est désactivé.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1092,6 +1102,8 @@ const fr: LocaleDictionary = {
     "Refus de mettre à niveau, car l'ancien fichier se trouve hors des racines multimédias actuelles ; gardez l'ancienne racine configurée jusqu'à ce que les fichiers existants soient déplacés, remplacés ou supprimés.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "La propriété du répertoire de contenu n'est pas vérifiée ; refus de supprimer un répertoire partagé.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Le dossier du partage réseau d'où ce téléchargement a été importé ne mène plus à l'emplacement enregistré ; ses fichiers ont été conservés.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Le contenu chevauche une racine de corbeille.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3700,6 +3712,26 @@ const fr: LocaleDictionary = {
     "L'extraction de l'archive est bloquée jusqu'à une nouvelle tentative",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Le dossier du titre nécessite votre attention",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Le téléchargement terminé n'est pas à son emplacement.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "L'accès au téléchargement terminé a été refusé.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Le partage réseau contenant le téléchargement terminé n'est pas connecté.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Le serveur contenant le téléchargement terminé est injoignable.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Le serveur contenant le téléchargement terminé a refusé la connexion.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Le délai de lecture du téléchargement terminé a expiré.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "La connexion au serveur a été perdue pendant la lecture du téléchargement terminé.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Le serveur a refusé l'identification au partage réseau.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Le serveur n'a aucun partage réseau portant ce nom.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Le téléchargement terminé n'a pas pu être lu.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Le fournisseur de la liste a demandé moins de requêtes.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":

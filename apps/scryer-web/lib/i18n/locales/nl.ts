@@ -647,6 +647,16 @@ const nl: LocaleDictionary = {
     "Een ingestelde mediahoofdmap is niet beschikbaar.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Een ingestelde mediahoofdmap is niet leesbaar.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "De netwerkshare geeft geen toegang tot dit pad.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Dit bestand staat op een netwerkshare, die niet aangeeft of het bestand andere hardlinks heeft, dus het is behouden.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "De netwerkshare is niet verbonden.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "De netwerkshare heeft niet geantwoord.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Dit pad op de netwerkshare kon niet worden gelezen.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "De API-verkenner is uitgeschakeld.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1084,6 +1094,8 @@ const nl: LocaleDictionary = {
     "Upgraden wordt geweigerd, omdat het oude bestand buiten de huidige mediahoofdmappen staat; houd de oude hoofdmap ingesteld tot bestaande bestanden zijn verplaatst, vervangen of verwijderd.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Het eigendom van de inhoudsmap is niet geverifieerd; verwijderen van een gedeelde map wordt geweigerd.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "De map op de netwerkshare waaruit deze download is geïmporteerd, leidt niet meer naar de opgeslagen locatie; de bestanden zijn behouden.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "De inhoud overlapt met een prullenbakmap.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3779,6 +3791,26 @@ const nl: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
     "Uitpakken van archief is geblokkeerd tot je het opnieuw probeert",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT": "Titelmap vraagt aandacht",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "De voltooide download staat niet op zijn locatie.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Toegang tot de voltooide download is geweigerd.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "De netwerkshare met de voltooide download is niet verbonden.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "De server met de voltooide download is niet bereikbaar.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "De server met de voltooide download heeft de verbinding geweigerd.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Het lezen van de voltooide download duurde te lang.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "De verbinding met de server is verbroken tijdens het lezen van de voltooide download.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "De server heeft de aanmelding bij de netwerkshare geweigerd.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "De server heeft geen netwerkshare met die naam.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "De voltooide download kon niet worden gelezen.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "De lijstaanbieder vroeg om minder verzoeken.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":

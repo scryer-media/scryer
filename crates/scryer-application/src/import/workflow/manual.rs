@@ -3014,6 +3014,13 @@ pub struct ManualImportFileResult {
     /// the code, its declared end and the file's length.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
+    /// Why the source could not be read, when that is what failed the file.
+    #[serde(
+        default,
+        with = "scryer_domain::import_source_fault_code",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub source_fault: Option<scryer_domain::ImportSourceFault>,
 }
 
 fn manual_import_file_result(
@@ -3038,7 +3045,26 @@ fn manual_import_file_result(
         error_code,
         error_message,
         declared_extent: None,
+        source_fault: None,
         reason_code: None,
+    }
+}
+
+/// [`manual_import_file_result`] of a file whose import failed, with why its
+/// source could not be read when that is the failure.
+fn manual_import_failed_file(
+    mapping: &ManualImportFileMapping,
+    error: &AppError,
+) -> ManualImportFileResult {
+    ManualImportFileResult {
+        source_fault: error.import_source_fault(),
+        ..manual_import_file_result(
+            mapping,
+            false,
+            None,
+            Some(classify_manual_import_error(error)),
+            Some(error.to_string()),
+        )
     }
 }
 
@@ -3656,13 +3682,16 @@ async fn execute_manual_series_movie_import(
         Ok(prepared) => prepared,
         Err(rejection) => {
             return Ok(with_container_truncation(
-                manual_import_file_result(
-                    mapping,
-                    false,
-                    None,
-                    Some(ImportErrorCode::PolicyMismatch),
-                    Some(rejection.message),
-                ),
+                ManualImportFileResult {
+                    source_fault: rejection.source_fault,
+                    ..manual_import_file_result(
+                        mapping,
+                        false,
+                        None,
+                        Some(ImportErrorCode::PolicyMismatch),
+                        Some(rejection.message),
+                    )
+                },
                 Some(rejection.recycle_reason),
                 rejection.declared_extent,
             ));
@@ -3809,16 +3838,7 @@ async fn execute_manual_series_movie_import(
     {
         Ok(file_result) => file_result,
         Err(error) if error.requires_manual_reconciliation() => return Err(error),
-        Err(error) => {
-            let message = error.to_string();
-            return Ok(manual_import_file_result(
-                mapping,
-                false,
-                None,
-                Some(classify_manual_import_error(&error)),
-                Some(message),
-            ));
-        }
+        Err(error) => return Ok(manual_import_failed_file(mapping, &error)),
     };
     let quality_label = parsed.quality.clone();
     let started_at = Utc::now();
@@ -4577,28 +4597,22 @@ async fn execute_manual_import_with_release_evidence_inner(
                             self_notified_results.insert(results.len());
                         }
                         with_movie_import_reason(
-                            manual_import_file_result(
-                                mapping,
-                                success,
-                                import_result.dest_path,
-                                (!success).then_some(ImportErrorCode::Unknown),
-                                import_result.error_message,
-                            ),
+                            ManualImportFileResult {
+                                source_fault: import_result.source_fault,
+                                ..manual_import_file_result(
+                                    mapping,
+                                    success,
+                                    import_result.dest_path,
+                                    (!success).then_some(ImportErrorCode::Unknown),
+                                    import_result.error_message,
+                                )
+                            },
                             import_result.reason_code.as_deref(),
                             import_result.declared_extent,
                         )
                     }
                     Err(error) if error.requires_manual_reconciliation() => return Err(error),
-                    Err(error) => {
-                        let message = error.to_string();
-                        manual_import_file_result(
-                            mapping,
-                            false,
-                            None,
-                            Some(classify_manual_import_error(&error)),
-                            Some(message),
-                        )
-                    }
+                    Err(error) => manual_import_failed_file(mapping, &error),
                 };
                 results.push(file_result);
                 continue;
@@ -4882,6 +4896,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                 skip_reason,
                 already_present_destination,
                 declared_extent,
+                source_fault,
                 ..
             }) => {
                 if episode_skip_is_already_present(skip_reason.as_ref()) {
@@ -4918,13 +4933,16 @@ async fn execute_manual_import_with_release_evidence_inner(
                     continue;
                 }
                 results.push(with_container_truncation(
-                    manual_import_file_result(
-                        mapping,
-                        false,
-                        None,
-                        Some(manual_import_error_from_skip_reason(skip_reason.clone())),
-                        Some(message),
-                    ),
+                    ManualImportFileResult {
+                        source_fault,
+                        ..manual_import_file_result(
+                            mapping,
+                            false,
+                            None,
+                            Some(manual_import_error_from_skip_reason(skip_reason.clone())),
+                            Some(message),
+                        )
+                    },
                     reason_code.as_deref(),
                     declared_extent,
                 ));
@@ -4943,27 +4961,21 @@ async fn execute_manual_import_with_release_evidence_inner(
                 ));
             }
             Ok(EpisodeImportOutcome::Rejected { rejection, .. }) => {
-                results.push(manual_import_file_result(
-                    mapping,
-                    false,
-                    None,
-                    Some(manual_import_error_from_skip_reason(
-                        rejection.skip_reason.clone(),
-                    )),
-                    Some(rejection.message),
-                ));
+                results.push(ManualImportFileResult {
+                    source_fault: rejection.source_fault,
+                    ..manual_import_file_result(
+                        mapping,
+                        false,
+                        None,
+                        Some(manual_import_error_from_skip_reason(
+                            rejection.skip_reason.clone(),
+                        )),
+                        Some(rejection.message),
+                    )
+                });
             }
             Err(error) if error.requires_manual_reconciliation() => return Err(error),
-            Err(err) => {
-                let error_message = err.to_string();
-                results.push(manual_import_file_result(
-                    mapping,
-                    false,
-                    None,
-                    Some(classify_manual_import_error(&err)),
-                    Some(error_message),
-                ));
-            }
+            Err(err) => results.push(manual_import_failed_file(mapping, &err)),
         }
     }
 
@@ -5564,6 +5576,7 @@ impl QueuedManualImportOutcome {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
         Self {
             status: ImportStatus::Skipped,
@@ -6123,6 +6136,7 @@ mod manual_import_recovery_tests {
                 error_code: None,
                 error_message: None,
                 declared_extent: None,
+                source_fault: None,
                 reason_code: None,
             }],
             disc_copy_end: None,
@@ -6383,6 +6397,7 @@ mod manual_import_recovery_tests {
             error_code: None,
             error_message: Some("skipped: not the primary movie file".to_string()),
             declared_extent: None,
+            source_fault: None,
             reason_code: None,
         }
     }
@@ -6445,6 +6460,7 @@ mod manual_import_recovery_tests {
             error_code: (!success).then_some(ImportErrorCode::PolicyMismatch),
             error_message: message.map(str::to_string),
             declared_extent: None,
+            source_fault: None,
             reason_code: None,
         }
     }

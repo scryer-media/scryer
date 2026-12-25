@@ -304,6 +304,26 @@ const ro: LocaleDictionary = {
     "Dezarhivarea este blocată până la reîncercare",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Folderul titlului necesită atenție",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Descărcarea finalizată nu se află la locația sa.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Accesul la descărcarea finalizată a fost refuzat.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Partajarea de rețea cu descărcarea finalizată nu este conectată.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Serverul cu descărcarea finalizată nu poate fi contactat.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Serverul cu descărcarea finalizată a refuzat conexiunea.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Citirea descărcării finalizate a depășit limita de timp.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Conexiunea cu serverul s-a pierdut în timpul citirii descărcării finalizate.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Serverul a refuzat autentificarea la partajarea de rețea.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Serverul nu are nicio partajare de rețea cu acest nume.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Descărcarea finalizată nu a putut fi citită.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Furnizorul listei a cerut mai puține cereri.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -1199,6 +1219,16 @@ const ro: LocaleDictionary = {
     "O rădăcină media configurată nu este disponibilă.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "O rădăcină media configurată nu poate fi citită.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Partajarea de rețea nu permite accesul la această cale.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Acest fișier se află pe o partajare de rețea, care nu indică dacă fișierul are alte legături fixe, așa că a fost păstrat.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Partajarea de rețea nu este conectată.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Partajarea de rețea nu a răspuns.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Această cale din partajarea de rețea nu a putut fi citită.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "Exploratorul API este dezactivat.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1636,6 +1666,8 @@ const ro: LocaleDictionary = {
     "Îmbunătățirea este refuzată, deoarece fișierul vechi este în afara rădăcinilor media curente; păstrați vechea rădăcină configurată până când fișierele existente sunt mutate, înlocuite sau șterse.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Proprietatea directorului de conținut nu este verificată; ștergerea directorului partajat este refuzată.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Folderul partajării de rețea din care a fost importată această descărcare nu mai duce la locația salvată; fișierele au fost păstrate.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Conținutul se suprapune cu o rădăcină de reciclare.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

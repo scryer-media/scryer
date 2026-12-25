@@ -519,6 +519,7 @@ mod tests {
             skip_reason,
             episode_ids: Vec::new(),
             reason_code: None,
+            source_fault: None,
         }
     }
 
@@ -636,6 +637,7 @@ mod tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         }
     }
 

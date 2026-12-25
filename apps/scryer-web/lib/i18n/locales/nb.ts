@@ -301,6 +301,26 @@ const nb: LocaleDictionary = {
     "Utpakking av arkiv er blokkert til du prøver igjen",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Tittelmappen krever oppmerksomhet",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Den fullførte nedlastingen er ikke på plasseringen sin.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Tilgang til den fullførte nedlastingen ble nektet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Nettverksressursen med den fullførte nedlastingen er ikke tilkoblet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Serveren med den fullførte nedlastingen kan ikke nås.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Serveren med den fullførte nedlastingen avviste tilkoblingen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Lesing av den fullførte nedlastingen fikk tidsavbrudd.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Tilkoblingen til serveren ble brutt under lesing av den fullførte nedlastingen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Serveren avviste påloggingen til nettverksressursen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Serveren har ingen nettverksressurs med det navnet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Den fullførte nedlastingen kunne ikke leses.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Listeleverandøren ba om færre forespørsler.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "Listeleverandøren kunne ikke nås.",
@@ -1175,6 +1195,16 @@ const nb: LocaleDictionary = {
     "En konfigurert mediarot er utilgjengelig.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "En konfigurert mediarot kan ikke leses.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Nettverksressursen gir ikke tilgang til denne banen.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Denne filen ligger på en nettverksressurs som ikke oppgir om filen har andre hardlenker, så den ble beholdt.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Nettverksressursen er ikke tilkoblet.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Nettverksressursen svarte ikke.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Denne banen på nettverksressursen kunne ikke leses.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API-utforskeren er deaktivert.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Duplisert tilgangsmodus for API-utforskeren.",
@@ -1610,6 +1640,8 @@ const nb: LocaleDictionary = {
     "Nekter å oppgradere fordi den gamle filen ligger utenfor de gjeldende mediarøttene; behold den gamle roten konfigurert til eksisterende filer er flyttet, erstattet eller slettet.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Eierskapet til innholdsmappen er ikke bekreftet; nekter å slette en delt mappe.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Mappen på nettverksressursen som denne nedlastingen ble importert fra, fører ikke lenger til den lagrede plasseringen; filene ble beholdt.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Innholdet overlapper en papirkurvrot.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

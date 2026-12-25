@@ -2174,6 +2174,7 @@ pub(super) fn queue_history_fixture_item(
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -2237,6 +2238,7 @@ pub(super) async fn insert_tracked_download_snapshot(
                 status: scryer_domain::TrackedDownloadStatus::Warning,
                 status_messages: vec![format!("tracked {}", state.as_str())],
                 stalled: None,
+                source_fault: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
@@ -2342,6 +2344,7 @@ pub(super) fn failed_history_item(
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 

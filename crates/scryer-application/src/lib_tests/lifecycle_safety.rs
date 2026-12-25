@@ -293,6 +293,7 @@ async fn an_expired_import_frees_its_title_and_a_live_one_still_holds() {
                 status: scryer_domain::TrackedDownloadStatus::Ok,
                 status_messages: Vec::new(),
                 stalled: None,
+                source_fault: None,
                 match_type: scryer_domain::TitleMatchType::Unmatched,
                 import_hold: None,
                 import_retry_at: None,

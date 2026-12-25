@@ -59,6 +59,7 @@ fn destination_other_profile_outcome(
         episode_ids: target_episode_ids.to_vec(),
         already_present_destination: None,
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -239,6 +240,7 @@ async fn execute_resolved_episode_import(
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec!["additional_file_multi_episode".to_string()],
                     declared_extent: None,
+                    source_fault: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
                 reason_code: Some("additional_file_multi_episode".to_string()),
@@ -344,6 +346,7 @@ async fn execute_resolved_episode_import(
                     prior.file.id.clone(),
                 )),
                 declared_extent: None,
+                source_fault: None,
             });
         }
         let prior_additional_file = prior_additional_file.map(|prior| prior.file);
@@ -419,6 +422,7 @@ async fn execute_resolved_episode_import(
                 )
                 .await?,
                 declared_extent: None,
+                source_fault: None,
             });
         }
 
@@ -621,6 +625,7 @@ async fn execute_resolved_episode_import(
             )
             .await?,
             declared_extent: None,
+            source_fault: None,
         });
     }
 
@@ -685,6 +690,7 @@ async fn execute_resolved_episode_import(
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: None,
                     declared_extent: rejection.declared_extent,
+                    source_fault: rejection.source_fault,
                 });
             }
             // The probe refused the bytes outright. A corrupt container or a
@@ -727,6 +733,7 @@ async fn execute_resolved_episode_import(
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
             declared_extent: None,
+            source_fault: None,
         };
         let rejection = origin.held_rejection(rejection);
         return Ok(EpisodeImportOutcome::Rejected {
@@ -774,6 +781,7 @@ async fn execute_resolved_episode_import(
             episode_ids: target_episode_ids.clone(),
             already_present_destination: None,
             declared_extent: None,
+            source_fault: None,
         });
     }
 
@@ -889,6 +897,7 @@ async fn execute_resolved_episode_import(
                     already_present_destination: covers_every_target
                         .then(|| (own.media_file.file_path.clone(), own.media_file.id.clone())),
                     declared_extent: None,
+                    source_fault: None,
                 });
             }
             tracing::info!(
@@ -916,6 +925,7 @@ async fn execute_resolved_episode_import(
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: None,
                     declared_extent: None,
+                    source_fault: None,
                 });
             }
             if pack_member
@@ -939,6 +949,7 @@ async fn execute_resolved_episode_import(
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: None,
                     declared_extent: None,
+                    source_fault: None,
                 });
             }
             return Ok(EpisodeImportOutcome::Rejected {
@@ -1002,6 +1013,7 @@ async fn execute_resolved_episode_import(
                     .contains(own.media_file.id.as_str())
                     .then(|| (own.media_file.file_path.clone(), own.media_file.id.clone())),
                 declared_extent: None,
+                source_fault: None,
             });
         }
         match crate::upgrade::superseded_source_identity(
@@ -1046,6 +1058,7 @@ async fn execute_resolved_episode_import(
                         existing_file.id.clone(),
                     )),
                     declared_extent: None,
+                    source_fault: None,
                 });
             }
         }

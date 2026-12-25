@@ -1,5 +1,5 @@
 use super::{
-    ActorKindValue, Long, MediaFacetValue, QualityProfileAssignmentPayload,
+    ActorKindValue, ImportSourceFaultValue, Long, MediaFacetValue, QualityProfileAssignmentPayload,
     ReleaseDecidingStepValue, TitleCatalogDateOperatorValue,
 };
 use async_graphql::{ComplexObject, Enum, ID, InputObject, Json, SimpleObject};
@@ -494,6 +494,9 @@ pub struct TitleHistoryEventPayload {
     pub failure_reason: Option<String>,
     /// Stable failure condition separate from the human-readable reason.
     pub failure_reason_code: Option<String>,
+    /// Why a failed import could not read its source, or null when that is not
+    /// what failed.
+    pub import_source_fault: Option<ImportSourceFaultValue>,
     /// Blocklist reason, or null when the event was not blocklisted.
     pub blocklist_reason: Option<String>,
     /// Source file path, or null when unavailable.

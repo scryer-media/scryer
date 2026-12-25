@@ -156,6 +156,7 @@ fn expired_result(
         error_message: None,
         reason_code: None,
         declared_extent: None,
+        source_fault: None,
         needs_reconciliation: false,
         disc_copy_end: None,
         source_cleanup_failed: false,

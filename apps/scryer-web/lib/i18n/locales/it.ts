@@ -652,6 +652,16 @@ const it: LocaleDictionary = {
     "Una radice multimediale configurata non è disponibile.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Una radice multimediale configurata non è leggibile.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "La condivisione di rete non consente l'accesso a questo percorso.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Questo file si trova su una condivisione di rete, che non indica se il file ha altri hard link, quindi è stato mantenuto.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "La condivisione di rete non è connessa.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "La condivisione di rete non ha risposto.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Impossibile leggere questo percorso della condivisione di rete.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "L'API explorer è disattivato.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Modalità di accesso dell'API explorer duplicata.",
@@ -1090,6 +1100,8 @@ const it: LocaleDictionary = {
     "Aggiornamento rifiutato perché il vecchio file si trova fuori dalle radici multimediali attuali; mantieni configurata la vecchia radice finché i file esistenti non vengono spostati, sostituiti o eliminati.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "La proprietà della directory del contenuto non è verificata; eliminazione della directory condivisa rifiutata.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "La cartella della condivisione di rete da cui è stato importato questo download non porta più alla posizione salvata; i suoi file sono stati conservati.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Il contenuto si sovrappone a una radice del cestino.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3807,6 +3819,26 @@ const it: LocaleDictionary = {
     "L'estrazione dell'archivio è bloccata finché non riprovi",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "La cartella del titolo richiede attenzione",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Il download completato non si trova nella sua posizione.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "L'accesso al download completato è stato negato.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "La condivisione di rete con il download completato non è connessa.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Il server con il download completato non è raggiungibile.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Il server con il download completato ha rifiutato la connessione.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Il tempo per la lettura del download completato è scaduto.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "La connessione al server è stata persa durante la lettura del download completato.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Il server ha rifiutato l'accesso con credenziali alla condivisione di rete.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Il server non ha una condivisione di rete con quel nome.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Impossibile leggere il download completato.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Il provider della lista ha chiesto di ridurre le richieste.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":

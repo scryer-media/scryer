@@ -307,6 +307,26 @@ const el: LocaleDictionary = {
     "Η αποσυμπίεση της αρχειοθήκης είναι αποκλεισμένη μέχρι να δοκιμάσετε ξανά",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Ο φάκελος του τίτλου χρειάζεται προσοχή",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Η ολοκληρωμένη λήψη δεν βρίσκεται στη θέση της.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Δεν επιτράπηκε η πρόσβαση στην ολοκληρωμένη λήψη.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Ο κοινόχρηστος φάκελος δικτύου με την ολοκληρωμένη λήψη δεν είναι συνδεδεμένος.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Δεν είναι δυνατή η πρόσβαση στον διακομιστή με την ολοκληρωμένη λήψη.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Ο διακομιστής με την ολοκληρωμένη λήψη αρνήθηκε τη σύνδεση.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Έληξε το χρονικό όριο ανάγνωσης της ολοκληρωμένης λήψης.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Η σύνδεση με τον διακομιστή χάθηκε κατά την ανάγνωση της ολοκληρωμένης λήψης.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Ο διακομιστής απέρριψε τη σύνδεση χρήστη στον κοινόχρηστο φάκελο δικτύου.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Ο διακομιστής δεν έχει κοινόχρηστο φάκελο δικτύου με αυτό το όνομα.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Δεν ήταν δυνατή η ανάγνωση της ολοκληρωμένης λήψης.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Ο πάροχος της λίστας ζήτησε λιγότερα αιτήματα.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -1204,6 +1224,16 @@ const el: LocaleDictionary = {
     "Ένας ρυθμισμένος ριζικός φάκελος πολυμέσων δεν είναι διαθέσιμος.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Ένας ρυθμισμένος ριζικός φάκελος πολυμέσων δεν είναι αναγνώσιμος.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Ο κοινόχρηστος φάκελος δικτύου δεν επιτρέπει την πρόσβαση σε αυτήν τη διαδρομή.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Αυτό το αρχείο βρίσκεται σε κοινόχρηστο φάκελο δικτύου, ο οποίος δεν δηλώνει αν το αρχείο έχει άλλα hard link, γι' αυτό διατηρήθηκε.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Ο κοινόχρηστος φάκελος δικτύου δεν είναι συνδεδεμένος.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Ο κοινόχρηστος φάκελος δικτύου δεν απάντησε.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Δεν ήταν δυνατή η ανάγνωση αυτής της διαδρομής στον κοινόχρηστο φάκελο δικτύου.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "Η εξερεύνηση API είναι απενεργοποιημένη.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1643,6 +1673,8 @@ const el: LocaleDictionary = {
     "Η αναβάθμιση δεν θα γίνει, επειδή το παλιό αρχείο βρίσκεται έξω από τους τρέχοντες ριζικούς φακέλους πολυμέσων· κρατήστε τον παλιό ριζικό φάκελο ρυθμισμένο μέχρι να μετακινηθούν, να αντικατασταθούν ή να διαγραφούν τα υπάρχοντα αρχεία.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Η κυριότητα του καταλόγου περιεχομένου δεν έχει επαληθευτεί· η διαγραφή κοινόχρηστου καταλόγου απορρίπτεται.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Ο κοινόχρηστος φάκελος δικτύου από τον οποίο εισήχθη αυτή η λήψη δεν οδηγεί πλέον στην αποθηκευμένη θέση· τα αρχεία της διατηρήθηκαν.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Το περιεχόμενο επικαλύπτεται με ριζικό φάκελο ανακύκλωσης.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

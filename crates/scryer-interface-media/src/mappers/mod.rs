@@ -74,9 +74,9 @@ mod tests {
     };
     use crate::types::{
         BoolConfigValuePayload, DiscoveryHomeFiltersInput, DiscoveryHomeInput,
-        DiscoverySurfaceValue, FloatConfigValuePayload, IntConfigValuePayload, MediaFacetValue,
-        PluginConfigFieldTypeValue, ProviderConfigFieldValue, ProviderConfigValueInput,
-        SecretConfigValuePayload,
+        DiscoverySurfaceValue, FloatConfigValuePayload, ImportSourceFaultValue,
+        IntConfigValuePayload, MediaFacetValue, PluginConfigFieldTypeValue,
+        ProviderConfigFieldValue, ProviderConfigValueInput, SecretConfigValuePayload,
     };
     use crate::types::{
         DiscoveryNumberConditionInput, DiscoveryNumberFieldValue, DiscoveryTextConditionInput,
@@ -177,6 +177,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn title_history_carries_the_import_source_fault() {
+        let mut record = title_history_record_fixture();
+        assert_eq!(
+            from_title_history_record(record.clone())
+                .expect("mapped")
+                .import_source_fault,
+            None
+        );
+        record.import_source_fault = Some(scryer_domain::ImportSourceFault::TimedOut);
+        assert_eq!(
+            from_title_history_record(record)
+                .expect("mapped")
+                .import_source_fault,
+            Some(ImportSourceFaultValue::TimedOut)
+        );
+    }
+
     fn title_history_record_fixture() -> TitleHistoryRecord {
         TitleHistoryRecord {
             id: "history-1".to_string(),
@@ -207,6 +225,7 @@ mod tests {
             retry_requires_password: false,
             failure_reason: None,
             failure_reason_code: None,
+            import_source_fault: None,
             blocklist_reason: None,
             source_path: None,
             dest_path: None,
@@ -518,6 +537,58 @@ mod tests {
         assert!(matches!(mapped.facet, Some(MediaFacetValue::Anime)));
     }
 
+    /// A failed import's record names why its source could not be read, and a
+    /// result without that field, or with a code this build does not know,
+    /// still reads.
+    #[test]
+    fn from_import_record_carries_the_source_fault() {
+        let record = |extra: &str| ImportRecord {
+            id: "import-1".to_string(),
+            source_client_id: None,
+            source_system: "weaver".to_string(),
+            source_ref: "10495".to_string(),
+            download_id: None,
+            import_transfer_phase: None,
+            import_transfer_bytes: None,
+            import_transfer_total_bytes: None,
+            import_transfer_started_at: None,
+            import_transfer_updated_at: None,
+            import_type: ImportType::SeriesDownload,
+            status: ImportStatus::Failed,
+            payload_json: "{}".to_string(),
+            result_json: Some(format!(
+                r#"{{"import_id":"import-1","decision":"failed","source_path":"/downloads/synthetic","episode_ids":[],"error_message":"unreadable"{extra},"started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+            )),
+            started_at: None,
+            finished_at: None,
+            created_at: "2026-04-27T20:17:00Z".to_string(),
+            updated_at: "2026-04-27T20:17:00Z".to_string(),
+        };
+        for fault in scryer_domain::ImportSourceFault::ALL {
+            let mapped =
+                from_import_record(record(&format!(r#","source_fault":"{}""#, fault.code())));
+            assert_eq!(
+                mapped.source_fault,
+                Some(ImportSourceFaultValue::from_domain(fault))
+            );
+            // The GraphQL value is the stored code itself.
+            assert_eq!(
+                async_graphql::Name::new(fault.code()),
+                match async_graphql::InputType::to_value(&ImportSourceFaultValue::from_domain(
+                    fault
+                )) {
+                    async_graphql::Value::Enum(name) => name,
+                    other => panic!("not an enum value: {other:?}"),
+                }
+            );
+        }
+        for extra in ["", r#","source_fault":"IMPORT_SOURCE_FROM_LATER""#] {
+            let mapped = from_import_record(record(extra));
+            assert_eq!(mapped.source_fault, None, "{extra}");
+            assert_eq!(mapped.error_message.as_deref(), Some("unreadable"));
+        }
+    }
+
     #[test]
     fn discovery_home_filters_require_valid_ranges() {
         let invalid_rating = discovery_home_query_from_input(Some(DiscoveryHomeInput {
@@ -782,6 +853,7 @@ mod tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         }
     }
 

@@ -225,7 +225,7 @@ impl ShareCleanupRefusal {
                 "how the payload's location was found is unknown; retaining the files"
             }
         };
-        AppError::validation_refused(reasons::PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED, message)
+        AppError::validation_refused(reasons::PAYLOAD_SHARE_LOCATION_UNRESOLVED, message)
     }
 }
 

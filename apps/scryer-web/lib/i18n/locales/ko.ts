@@ -643,6 +643,16 @@ const ko: LocaleDictionary = {
     "구성된 미디어 루트를 사용할 수 없습니다.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "구성된 미디어 루트를 읽을 수 없습니다.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "네트워크 공유에서 이 경로에 대한 접근을 허용하지 않습니다.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "이 파일은 네트워크 공유에 있으며, 공유에서는 다른 하드 링크가 있는지 알 수 없어 파일을 그대로 두었습니다.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "네트워크 공유가 연결되어 있지 않습니다.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "네트워크 공유가 응답하지 않았습니다.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "네트워크 공유의 이 경로를 읽을 수 없습니다.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "API 탐색기가 비활성화되어 있습니다.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1077,6 +1087,8 @@ const ko: LocaleDictionary = {
     "이전 파일이 현재 미디어 루트 밖에 있어 업그레이드를 거부합니다. 기존 파일을 이동, 교체 또는 삭제할 때까지 이전 루트를 구성된 상태로 두세요.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "데이터 디렉터리의 소유를 확인하지 못해 공유 디렉터리 삭제를 거부합니다.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "이 다운로드를 가져온 네트워크 공유 폴더가 더 이상 저장된 위치로 연결되지 않습니다. 파일은 유지되었습니다.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "데이터가 휴지통 루트와 겹칩니다.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3753,6 +3765,26 @@ const ko: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
     "다시 시도할 때까지 압축 해제가 차단됨",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT": "타이틀 폴더 확인 필요",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "완료된 다운로드가 해당 위치에 없습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "완료된 다운로드에 대한 접근이 거부되었습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "완료된 다운로드가 있는 네트워크 공유가 연결되어 있지 않습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "완료된 다운로드가 있는 서버에 연결할 수 없습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "완료된 다운로드가 있는 서버가 연결을 거부했습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "완료된 다운로드를 읽는 시간이 초과되었습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "완료된 다운로드를 읽는 중 서버와의 연결이 끊어졌습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "서버가 네트워크 공유 로그인을 거부했습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "서버에 해당 이름의 네트워크 공유가 없습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "완료된 다운로드를 읽을 수 없습니다.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "목록 제공자가 요청 횟수를 줄여 달라고 했습니다.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "목록 제공자에 연결할 수 없습니다.",

@@ -1,8 +1,231 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::disk::{Disk, EntryKind, FreeNameMove, Link, LinkOutcome, Removal, Remove};
+use crate::disk::{
+    Disk, DiskError, EntryKind, FreeNameMove, Link, LinkOutcome, NameRead, PathFault,
+    PathFaultCause, PathReading, Removal, Remove,
+};
 use crate::{AppError, AppResult};
+
+/// Why something on a network share is left as it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ShareRefusal {
+    NotConnected,
+    AccessDenied,
+    Unreachable,
+    Unreadable,
+    /// The removal has to know how many hard links the file has, and a share
+    /// does not say.
+    LinkCountUnknown,
+}
+
+impl ShareRefusal {
+    fn of(cause: PathFaultCause) -> Self {
+        match cause {
+            PathFaultCause::ShareNotConnected => Self::NotConnected,
+            PathFaultCause::AccessDenied | PathFaultCause::SignInRefused => Self::AccessDenied,
+            PathFaultCause::HostUnreachable
+            | PathFaultCause::ConnectionRefused
+            | PathFaultCause::TimedOut
+            | PathFaultCause::ConnectionLost
+            | PathFaultCause::ShareNotFound => Self::Unreachable,
+            PathFaultCause::Missing | PathFaultCause::Other => Self::Unreadable,
+        }
+    }
+
+    /// The code a client sees. It is never stored, nor read back.
+    pub(crate) fn reason(self) -> &'static str {
+        use crate::error_reasons::fs_safety as reasons;
+        match self {
+            Self::NotConnected => reasons::NETWORK_SHARE_NOT_CONNECTED,
+            Self::AccessDenied => reasons::NETWORK_SHARE_ACCESS_DENIED,
+            Self::Unreachable => reasons::NETWORK_SHARE_UNREACHABLE,
+            Self::Unreadable => reasons::NETWORK_SHARE_UNREADABLE,
+            Self::LinkCountUnknown => reasons::NETWORK_SHARE_LINK_COUNT_UNKNOWN,
+        }
+    }
+}
+
+/// A path on a network share that gave no usable answer. It is never a path
+/// where nothing is.
+#[derive(Debug)]
+pub(crate) struct ShareUnread {
+    path: PathBuf,
+    fault: PathFault,
+}
+
+impl ShareUnread {
+    pub(crate) fn new(path: &Path, fault: PathFault) -> Self {
+        Self {
+            path: path.to_path_buf(),
+            fault,
+        }
+    }
+
+    pub(crate) fn cause(&self) -> PathFaultCause {
+        self.fault.cause()
+    }
+}
+
+impl std::fmt::Display for ShareUnread {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} could not be read on its network share, so it was left alone: {}",
+            self.path.display(),
+            self.fault
+        )
+    }
+}
+
+impl From<ShareUnread> for AppError {
+    fn from(unread: ShareUnread) -> Self {
+        Self::validation_refused(
+            ShareRefusal::of(unread.cause()).reason(),
+            unread.to_string(),
+        )
+    }
+}
+
+/// The typed refusal of a disk failure on a connected share; a failure on a
+/// local path comes back for the caller's own words. Reads the mounts alone.
+pub(crate) fn share_failure(path: &Path, error: DiskError) -> Result<ShareUnread, DiskError> {
+    if !Disk::process().is_on_network_share(path) {
+        return Err(error);
+    }
+    Ok(ShareUnread::new(
+        path,
+        PathFault::of(io::Error::from(error)),
+    ))
+}
+
+/// Refuse a removal that has to know how many hard links the file at `path`
+/// has when a network share, connected or not, holds it. A local path costs
+/// no call; nor does one on a connected share.
+pub(crate) async fn refuse_uncounted_links(path: &Path) -> AppResult<()> {
+    if let Some(unread) = share_not_connected(path).await {
+        return Err(unread.into());
+    }
+    if !Disk::process().is_on_network_share(path) {
+        return Ok(());
+    }
+    Err(AppError::validation_refused(
+        ShareRefusal::LinkCountUnknown.reason(),
+        format!(
+            "{} is on a network share, which does not say whether the file has other hard links; it was kept",
+            path.display()
+        ),
+    ))
+}
+
+/// Why nothing is known about `path`, when it names a network share that is
+/// not connected. `None` costs no call for a local path or one on a
+/// connected share.
+pub(crate) async fn share_not_connected(path: &Path) -> Option<ShareUnread> {
+    let disk = Disk::process();
+    if !path.starts_with(scryer_disk::NETWORK_ROOT) || disk.is_on_network_share(path) {
+        return None;
+    }
+    let fault = disk.read_name(path).await.err()?;
+    (fault.cause() == PathFaultCause::ShareNotConnected).then(|| ShareUnread::new(path, fault))
+}
+
+/// [`Disk::uncached`], except that a path on a network share that gives no
+/// usable answer is a typed refusal. `Missing` is then always the disk's or
+/// the server's own answer, never a share that is not connected. A local
+/// path takes the one read it always took; a path on a share takes one.
+pub(crate) async fn settled_reading(path: &Path) -> Result<PathReading, ShareUnread> {
+    let disk = Disk::process();
+    if !path.starts_with(scryer_disk::NETWORK_ROOT) {
+        return Ok(disk.uncached(path).await);
+    }
+    match settled(&disk, path, disk.read_name(path).await)? {
+        Some(reading) => Ok(reading),
+        None => Ok(disk.uncached(path).await),
+    }
+}
+
+/// [`settled_reading`] for a blocking thread.
+pub(crate) fn settled_reading_blocking(path: &Path) -> Result<PathReading, ShareUnread> {
+    let disk = Disk::process();
+    if !path.starts_with(scryer_disk::NETWORK_ROOT) {
+        return Ok(disk.uncached_blocking(path));
+    }
+    match settled(&disk, path, disk.read_name_blocking(path))? {
+        Some(reading) => Ok(reading),
+        None => Ok(disk.uncached_blocking(path)),
+    }
+}
+
+/// Refuse a link at any component of `path` below `above`, `path` included,
+/// on a network share. A local caller resolves both paths and compares them;
+/// a share gives no resolved path, so there a link is refused wherever it
+/// leads. A component that is not there ends the walk. Round trips: one per
+/// component; none for a local path.
+pub(crate) fn refuse_share_links_below_blocking(above: &Path, path: &Path) -> AppResult<()> {
+    if !Disk::process().is_on_network_share(path) {
+        return Ok(());
+    }
+    let Ok(below) = path.strip_prefix(above) else {
+        return Ok(());
+    };
+    let mut current = above.to_path_buf();
+    for component in below.components() {
+        current.push(component);
+        let reading = settled_reading_blocking(&current)?;
+        if reading.is(EntryKind::Symlink) {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::SYMLINK_REFUSED,
+                format!(
+                    "refusing to delete below {} because it is a link on a network share",
+                    current.display()
+                ),
+            ));
+        }
+        if reading.exists() == Some(false) {
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
+/// `None` for a local folder that stands where shares appear and did not
+/// read: it is asked as any local path is.
+fn settled(
+    disk: &Disk,
+    path: &Path,
+    read: Result<NameRead, PathFault>,
+) -> Result<Option<PathReading>, ShareUnread> {
+    let observed_at = chrono::Utc::now();
+    match read {
+        Ok(read) => Ok(Some(PathReading::Known {
+            kind: read.kind,
+            len: Some(read.size),
+            modified: read.modified,
+            identity: read.identity,
+            links: None,
+            observed_at,
+        })),
+        Err(fault) => match fault.cause() {
+            PathFaultCause::Missing => Ok(Some(PathReading::Missing { observed_at })),
+            PathFaultCause::ShareNotConnected => Err(ShareUnread::new(path, fault)),
+            PathFaultCause::AccessDenied
+            | PathFaultCause::HostUnreachable
+            | PathFaultCause::ConnectionRefused
+            | PathFaultCause::TimedOut
+            | PathFaultCause::ConnectionLost
+            | PathFaultCause::SignInRefused
+            | PathFaultCause::ShareNotFound
+            | PathFaultCause::Other => {
+                if disk.is_on_network_share(path) {
+                    Err(ShareUnread::new(path, fault))
+                } else {
+                    Ok(None)
+                }
+            }
+        },
+    }
+}
 
 pub(crate) fn most_specific_containing_root(path: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
     roots
@@ -124,7 +347,98 @@ pub(crate) async fn promote_recovery_staged_file(staged: &Path, dest: &Path) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::disk::test_support::{CallRefusal, ConnectRefusal, ShareCall, TestShare};
     use std::assert_matches;
+
+    const ABSENT_SHARE: &str = "/smb/fixture-absent.invalid/media/Fixture/file.mkv";
+
+    #[tokio::test]
+    async fn a_share_that_gives_no_answer_is_never_read_as_missing() {
+        use crate::error_reasons::fs_safety as reasons;
+        let reason = |error: ShareUnread| AppError::from(error).reason();
+
+        let unread = settled_reading(Path::new(ABSENT_SHARE)).await.unwrap_err();
+        assert_eq!(unread.cause(), PathFaultCause::ShareNotConnected);
+        assert_eq!(reason(unread), Some(reasons::NETWORK_SHARE_NOT_CONNECTED));
+
+        for (refusal, code) in [
+            (
+                CallRefusal::AccessDenied,
+                reasons::NETWORK_SHARE_ACCESS_DENIED,
+            ),
+            (CallRefusal::TimedOut, reasons::NETWORK_SHARE_UNREACHABLE),
+        ] {
+            let share = TestShare::mount();
+            share.refuse(ShareCall::Stat, Some(refusal));
+            let unread = settled_reading(&share.path("file.mkv")).await.unwrap_err();
+            assert_eq!(reason(unread), Some(code), "{refusal:?}");
+        }
+        for (refusal, code) in [
+            (
+                ConnectRefusal::HostUnreachable,
+                reasons::NETWORK_SHARE_UNREACHABLE,
+            ),
+            (
+                ConnectRefusal::ConnectionRefused,
+                reasons::NETWORK_SHARE_UNREACHABLE,
+            ),
+            (ConnectRefusal::TimedOut, reasons::NETWORK_SHARE_UNREACHABLE),
+            (
+                ConnectRefusal::SignInRefused,
+                reasons::NETWORK_SHARE_ACCESS_DENIED,
+            ),
+        ] {
+            let share = TestShare::mount();
+            share.refuse_connections(Some(refusal));
+            let unread = settled_reading(&share.path("file.mkv")).await.unwrap_err();
+            assert_eq!(reason(unread), Some(code), "{refusal:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_connected_share_and_a_local_disk_answer_for_a_missing_name() {
+        let share = TestShare::mount();
+        share.put_file("file.mkv", b"media");
+        share.reset_calls();
+        let found = settled_reading(&share.path("file.mkv")).await.unwrap();
+        assert!(found.is(EntryKind::File));
+        assert_eq!(found.size(), Some(5));
+        assert_eq!(share.total_calls(), 1);
+        let gone = settled_reading(&share.path("gone.mkv")).await.unwrap();
+        assert_eq!(gone.exists(), Some(false));
+        assert_eq!(share.total_calls(), 2);
+
+        let temp = tempfile::tempdir().unwrap();
+        let gone = settled_reading(&temp.path().join("gone.mkv"))
+            .await
+            .unwrap();
+        assert_eq!(gone.exists(), Some(false));
+    }
+
+    #[tokio::test]
+    async fn a_removal_that_counts_hard_links_is_refused_on_a_share() {
+        use crate::error_reasons::fs_safety as reasons;
+        let share = TestShare::mount();
+        share.put_file("file.mkv", b"media");
+        share.reset_calls();
+        let refused = refuse_uncounted_links(&share.path("file.mkv")).await;
+        assert_eq!(
+            refused.unwrap_err().reason(),
+            Some(reasons::NETWORK_SHARE_LINK_COUNT_UNKNOWN)
+        );
+        assert_eq!(share.total_calls(), 0);
+        assert_eq!(
+            refuse_uncounted_links(Path::new(ABSENT_SHARE))
+                .await
+                .unwrap_err()
+                .reason(),
+            Some(reasons::NETWORK_SHARE_NOT_CONNECTED)
+        );
+        let temp = tempfile::tempdir().unwrap();
+        refuse_uncounted_links(&temp.path().join("file.mkv"))
+            .await
+            .unwrap();
+    }
 
     #[test]
     fn root_availability_requires_content_for_user_disk_delete_policy() {

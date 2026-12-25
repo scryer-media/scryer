@@ -294,6 +294,26 @@ const tr: LocaleDictionary = {
     "Arşiv çıkarma, yeniden deneyene kadar engellendi",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Yapım klasörü ilgi gerektiriyor",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Tamamlanan indirme konumunda değil.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Tamamlanan indirmeye erişim reddedildi.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Tamamlanan indirmenin bulunduğu ağ paylaşımı bağlı değil.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Tamamlanan indirmenin bulunduğu sunucuya ulaşılamıyor.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Tamamlanan indirmenin bulunduğu sunucu bağlantıyı reddetti.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Tamamlanan indirmenin okunması zaman aşımına uğradı.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Tamamlanan indirme okunurken sunucuyla bağlantı kesildi.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Sunucu ağ paylaşımında oturum açmayı reddetti.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Sunucuda bu adda bir ağ paylaşımı yok.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Tamamlanan indirme okunamadı.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Liste sağlayıcısı daha az istek istedi.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "Liste sağlayıcısına ulaşılamadı.",
@@ -1160,6 +1180,16 @@ const tr: LocaleDictionary = {
     "Yapılandırılmış bir medya kökü kullanılamıyor.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Yapılandırılmış bir medya kökü okunamıyor.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Ağ paylaşımı bu yola erişime izin vermiyor.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Bu dosya bir ağ paylaşımında ve paylaşım, dosyanın başka sabit bağlantıları olup olmadığını bildirmiyor; bu yüzden dosya tutuldu.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Ağ paylaşımı bağlı değil.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Ağ paylaşımı yanıt vermedi.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Ağ paylaşımındaki bu yol okunamadı.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API gezgini devre dışı.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Yinelenen API gezgini erişim modu.",
@@ -1586,6 +1616,8 @@ const tr: LocaleDictionary = {
     "Eski dosya geçerli medya köklerinin dışında olduğu için yükseltme reddediliyor; mevcut dosyalar taşınana, değiştirilene veya silinene kadar eski kökü yapılandırılmış tutun.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "İçerik dizini sahipliği doğrulanmadı; paylaşılan dizinin silinmesi reddediliyor.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Bu indirmenin içe aktarıldığı ağ paylaşımı klasörü artık kaydedilen konuma götürmüyor; dosyaları korundu.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "İçerik bir geri dönüşüm köküyle çakışıyor.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

@@ -581,6 +581,16 @@ const zh_CN: LocaleDictionary = {
     "某个已设置的媒体根目录无法使用。",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "某个已设置的媒体根目录无法读取。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "网络共享不允许访问此路径。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "此文件位于网络共享上，而网络共享不会说明文件是否还有其他硬链接，因此已保留该文件。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "网络共享未连接。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "网络共享未响应。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "无法读取网络共享上的此路径。",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API 浏览器已禁用。",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE": "API 浏览器访问模式重复。",
   "error.reason.HTTP_API_EXPLORER_MODE_INVALID": "API 浏览器访问模式无效。",
@@ -981,6 +991,8 @@ const zh_CN: LocaleDictionary = {
     "拒绝升级，因为旧文件位于当前的媒体根目录之外；在现有文件被移动、取代或删除之前，请保留旧的根目录设置。",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "内容目录的归属未经验证；拒绝删除共享目录。",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "导入此下载时使用的网络共享文件夹不再指向已保存的位置；其文件已保留。",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "内容与资源回收根目录重叠。",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3370,6 +3382,26 @@ const zh_CN: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
     "解压缩已被阻止，需重试才能继续",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT": "作品文件夹需要处理",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "已完成的下载不在其位置。",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "对已完成下载的访问遭拒。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "已完成下载所在的网络共享未连接。",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "无法连接到已完成下载所在的服务器。",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "已完成下载所在的服务器拒绝了连接。",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "读取已完成的下载超时。",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "读取已完成的下载时，与服务器的连接已断开。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "服务器拒绝了网络共享的登录。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "服务器上没有该名称的网络共享。",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "无法读取已完成的下载。",
   "error.reason.LIST_SOURCE_RATE_LIMITED": "列表提供方要求减少请求次数。",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "无法连接到列表提供方。",
   "error.reason.LIST_SOURCE_FAILED": "提供方没有返回可读取的列表。",

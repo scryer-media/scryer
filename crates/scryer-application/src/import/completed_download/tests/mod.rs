@@ -2100,6 +2100,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
         completed_source: None,
         state: TrackedDownloadState::Downloading,

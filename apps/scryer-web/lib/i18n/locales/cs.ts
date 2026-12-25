@@ -1299,6 +1299,26 @@ const cs: LocaleDictionary = {
     "Rozbalení archivu je zablokováno, dokud import nezopakujete",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Složka titulu vyžaduje pozornost",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Dokončené stahování není na svém místě.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Přístup k dokončenému stahování byl odepřen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Síťová sdílená složka s dokončeným stahováním není připojena.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Server s dokončeným stahováním není dostupný.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Server s dokončeným stahováním odmítl připojení.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Čtení dokončeného stahování překročilo časový limit.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Spojení se serverem bylo při čtení dokončeného stahování ztraceno.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Server odmítl přihlášení k síťové sdílené složce.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Server nemá síťovou sdílenou složku s tímto názvem.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Dokončené stahování se nepodařilo přečíst.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Poskytovatel seznamu požádal o méně požadavků.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -11882,6 +11902,16 @@ const cs: LocaleDictionary = {
     "Nastavená kořenová složka médií není dostupná.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Nastavenou kořenovou složku médií nelze číst.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Síťová sdílená složka neumožňuje přístup k této cestě.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Tento soubor je v síťové sdílené složce, která neuvádí, zda má soubor další pevné odkazy, proto byl ponechán.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Síťová sdílená složka není připojena.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Síťová sdílená složka neodpověděla.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Tuto cestu v síťové sdílené složce nelze přečíst.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "Průzkumník API je vypnutý.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Duplicitní režim přístupu průzkumníka API.",
@@ -12315,6 +12345,8 @@ const cs: LocaleDictionary = {
     "Upgrade byl odmítnut, protože starý soubor je mimo aktuální kořenové složky médií; ponechte starou kořenovou složku nastavenou, dokud nebudou existující soubory přesunuty, nahrazeny nebo smazány.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Vlastnictví složky obsahu není ověřeno; smazání sdílené složky bylo odmítnuto.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Síťová sdílená složka, ze které bylo toto stahování importováno, už nevede na uložené umístění; jeho soubory byly ponechány.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Obsah se překrývá s kořenovou složkou koše.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

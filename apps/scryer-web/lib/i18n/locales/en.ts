@@ -294,6 +294,26 @@ const en: LocaleDictionary = {
     "Archive extraction is blocked until you retry",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Title folder needs attention",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "The finished download is not at its location.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Access to the finished download was denied.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "The network share with the finished download is not connected.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "The server with the finished download cannot be reached.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "The server with the finished download refused the connection.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Reading the finished download timed out.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "The connection to the server was lost while reading the finished download.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "The server refused the sign-in to the network share.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "The server has no network share with that name.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "The finished download could not be read.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "The list provider asked for fewer requests.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -1165,6 +1185,16 @@ const en: LocaleDictionary = {
     "A configured media root is unavailable.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "A configured media root is unreadable.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "The network share does not allow access to this path.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "This file is on a network share, which does not say whether the file has other hard links, so it was kept.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "The network share is not connected.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "The network share did not answer.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "This path on the network share could not be read.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API explorer is disabled.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Duplicate API explorer access mode.",
@@ -1596,6 +1626,8 @@ const en: LocaleDictionary = {
     "Refusing to upgrade because the old file is outside the current media roots; keep the old root configured until existing files are moved, replaced, or deleted.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Payload directory ownership is unverified; refusing shared-directory deletion.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "The network share folder this download was imported from no longer leads to the saved location; its files were kept.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Payload overlaps a recycle root.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

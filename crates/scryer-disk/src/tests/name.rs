@@ -152,6 +152,36 @@ mod on_a_share {
         assert!(!file.mark.names_volume());
     }
 
+    /// A read that follows the name keeps the same causes, in one call.
+    #[test]
+    fn a_followed_read_keeps_its_cause() {
+        let (disk, share) = mounted();
+        share.put_file("synthetic.mkv", b"synthetic");
+        let path = share.path("synthetic.mkv");
+        assert_eq!(disk.read_target_blocking(&path).expect("a file").size, 9);
+        assert_eq!((share.calls(ShareCall::Stat), share.total_calls()), (1, 1));
+        assert_eq!(
+            cause(disk.read_target_blocking(&share.path("absent.mkv"))),
+            PathFaultCause::Missing
+        );
+        share.refuse_connections(Some(ConnectRefusal::SignInRefused));
+        assert_eq!(
+            cause(disk.read_target_blocking(&path)),
+            PathFaultCause::SignInRefused
+        );
+        share.refuse_connections(None);
+        share.refuse(ShareCall::Stat, Some(CallRefusal::AccessDenied));
+        assert_eq!(
+            cause(disk.read_target_blocking(&path)),
+            PathFaultCause::AccessDenied
+        );
+        drop(share);
+        assert_eq!(
+            cause(disk.read_target_blocking(&path)),
+            PathFaultCause::ShareNotConnected
+        );
+    }
+
     #[test]
     fn every_trouble_of_a_share_keeps_its_cause() {
         let (disk, share) = mounted();

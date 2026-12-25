@@ -696,6 +696,7 @@ async fn verified_retry_clears_failed_state_durably() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
     crate::import_workflow::reconcile_history_retry_result(
         &app, &mut td, &completed, &evidence, &result,

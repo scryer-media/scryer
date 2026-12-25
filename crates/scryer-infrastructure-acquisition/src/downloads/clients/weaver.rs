@@ -2504,6 +2504,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
         seeding: weaver_seeding_snapshot(job),
         client_job_protocol: weaver_client_job_protocol(job),
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 

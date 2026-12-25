@@ -120,6 +120,7 @@ async fn apply_result_marks_verified_already_present_skip_imported() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(apply_import_result(&app, &mut td, result, 0).await);
@@ -191,6 +192,7 @@ async fn unavailable_artifact_evidence_keeps_already_present_import_retryable() 
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -242,6 +244,7 @@ async fn apply_result_backs_off_unverified_import_until_progress() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     // First pass imported one file: pending, behind the first backoff step.
@@ -344,6 +347,7 @@ fn pass_result(
         upgrade: false,
         upgrade_previous_path: None,
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -655,6 +659,53 @@ async fn transient_failed_execution_never_counts_toward_the_retry_limit() {
     }
 }
 
+/// A source that refused the read for a cause only the operator can change
+/// blocks the download on the first pass; every other fault keeps the
+/// backoff and never counts toward the limit.
+#[tokio::test]
+async fn a_source_fault_decides_whether_a_failed_import_is_retried() {
+    for fault in scryer_domain::ImportSourceFault::ALL {
+        let app = build_app(
+            vec![build_title("title-1", "Lantern Cove", MediaFacet::Series)],
+            vec![build_collection("season-1", "title-1", "1")],
+            vec![build_episode("ep-1", "title-1", "season-1", "1", "1", None)],
+            Vec::new(),
+        );
+        let mut td =
+            build_tracked_download("title-1", "series", "Lantern.Cove.S01E01.1080p.WEB-DL");
+        let mut result = failed_execution_result("the source could not be read");
+        result.skip_reason = Some(ImportSkipReason::SourceUnavailable);
+        result.source_fault = Some(fault);
+
+        assert!(!apply_import_result(&app, &mut td, result.clone(), 0).await);
+        assert_eq!(td.stalled_import_passes, 0, "{fault:?}");
+        let reason = crate::tracked_downloads::ImportBlockedReason::after_import(&td);
+        if fault.needs_operator() {
+            assert_eq!(td.state, TrackedDownloadState::ImportBlocked, "{fault:?}");
+            assert_eq!(td.import_retry_at(), None, "{fault:?}");
+            assert_eq!(td.source_fault(), Some(fault));
+            assert_eq!(
+                reason,
+                crate::tracked_downloads::ImportBlockedReason::SourceUnreadable(fault)
+            );
+            continue;
+        }
+        for attempt in 2..=8u32 {
+            assert_eq!(td.state, TrackedDownloadState::ImportPending, "{fault:?}");
+            assert_eq!(
+                td.import_execution_retry
+                    .as_ref()
+                    .map(|retry| retry.attempts),
+                Some(attempt - 1),
+                "{fault:?}"
+            );
+            assert!(!apply_import_result(&app, &mut td, result.clone(), 0).await);
+        }
+        assert_eq!(td.state, TrackedDownloadState::ImportPending, "{fault:?}");
+        assert_eq!(td.stalled_import_passes, 0, "{fault:?}");
+    }
+}
+
 /// A pack that can never verify (two of its three monitored episodes are not
 /// in the download) writes another success row for the one episode it holds
 /// on every pass. Each pass imports nothing new, so the download stops at the
@@ -808,6 +859,7 @@ async fn verified_import_mark_retries_without_rolling_back_import() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(apply_import_result(&app, &mut td, result, 0).await);
@@ -860,6 +912,7 @@ async fn verified_import_mark_stops_after_bounded_permanent_failures() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     schedule_non_destructive_import_mark(&app, &td, &result, None);
@@ -936,6 +989,7 @@ async fn verified_import_mark_uses_completed_client_identity() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(
@@ -1083,6 +1137,7 @@ async fn apply_result_keeps_rejected_already_imported_result_blocked() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1527,6 +1582,7 @@ async fn apply_result_does_not_verify_unresolved_identity_rejection_as_imported(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1564,6 +1620,7 @@ async fn apply_result_blocks_cancelled_import_for_manual_review() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1619,6 +1676,7 @@ async fn apply_result_blocks_post_download_rule_error_hold_for_operator_review()
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         assert!(
@@ -1669,6 +1727,7 @@ async fn apply_result_keeps_ambiguous_obfuscated_episode_blocked_with_actionable
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result, 0).await);
@@ -1711,6 +1770,7 @@ async fn apply_result_keeps_retrying_no_video_import_after_unchanged_checks() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result.clone(), 0).await);
@@ -1776,6 +1836,7 @@ async fn apply_result_blocks_no_video_import_once_slow_retries_reach_the_ceiling
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     // The first check records the unchanged source signature; then jump the
@@ -1833,6 +1894,7 @@ async fn apply_result_resets_no_video_retry_when_source_signature_changes() {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
 
     assert!(!apply_import_result(&app, &mut td, result.clone(), 0).await);
@@ -1871,6 +1933,7 @@ fn failed_execution_result(error_message: &str) -> ImportResult {
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     }
 }
 

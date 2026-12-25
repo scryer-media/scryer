@@ -100,6 +100,7 @@ async fn notification_broadcast_wakes_once_for_notification_batches() {
                     skip_reason: None,
                     episode_ids: Vec::new(),
                     reason_code: None,
+                    source_fault: None,
                 }),
             ),
             crate::domain_events::new_global_domain_event(
@@ -967,6 +968,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }];
 
     for _ in 0..2 {
@@ -4757,6 +4759,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }];
 
     app.run_background_acquisition_cycle_once().await;
@@ -5004,6 +5007,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }];
 
     app.run_background_acquisition_cycle_once().await;
@@ -12959,6 +12963,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }];
 
     app.run_background_acquisition_cycle_once().await;
@@ -21335,6 +21340,7 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }];
     let standby_id = save_season_standby(&app, &title, better_pack, 1_000).await;
     pending_releases.reset_status_writes();

@@ -3928,6 +3928,14 @@ pub struct DownloadQueueItem {
     /// file's length; `None` otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attention_declared_extent: Option<scryer_media_types::DeclaredExtent>,
+    /// Why the source could not be read, when that is what stopped the
+    /// import; `None` otherwise.
+    #[serde(
+        default,
+        with = "import_source_fault_code",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub attention_source_fault: Option<ImportSourceFault>,
     pub download_client_item_id: String,
     #[serde(default)]
     pub download_id: Option<String>,
@@ -4519,6 +4527,108 @@ impl ImportSkipReason {
     }
 }
 
+/// Why the source of an import could not be read: the narrower condition
+/// beside the reason the import itself failed with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ImportSourceFault {
+    /// Nothing is at the source path.
+    Missing,
+    /// The disk, or the server for the share's account, denied access.
+    AccessDenied,
+    /// The source is on a network share that is not connected.
+    ShareNotConnected,
+    /// The server that holds the share cannot be reached.
+    HostUnreachable,
+    /// The server that holds the share refused the connection.
+    ConnectionRefused,
+    /// The disk or the server did not answer in time.
+    TimedOut,
+    /// The connection to the server was lost during the read.
+    ConnectionLost,
+    /// The server refused the share's account.
+    SignInRefused,
+    /// The server has no share of that name.
+    ShareNotFound,
+    /// The source could not be read, for a cause with no code of its own.
+    Unreadable,
+}
+
+impl ImportSourceFault {
+    /// Every fault, for the tests that keep the codes distinct and worded.
+    pub const ALL: [Self; 10] = [
+        Self::Missing,
+        Self::AccessDenied,
+        Self::ShareNotConnected,
+        Self::HostUnreachable,
+        Self::ConnectionRefused,
+        Self::TimedOut,
+        Self::ConnectionLost,
+        Self::SignInRefused,
+        Self::ShareNotFound,
+        Self::Unreadable,
+    ];
+
+    /// The stable code: what is stored, and what a client reads.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Missing => "IMPORT_SOURCE_MISSING",
+            Self::AccessDenied => "IMPORT_SOURCE_ACCESS_DENIED",
+            Self::ShareNotConnected => "IMPORT_SOURCE_SHARE_NOT_CONNECTED",
+            Self::HostUnreachable => "IMPORT_SOURCE_HOST_UNREACHABLE",
+            Self::ConnectionRefused => "IMPORT_SOURCE_CONNECTION_REFUSED",
+            Self::TimedOut => "IMPORT_SOURCE_TIMED_OUT",
+            Self::ConnectionLost => "IMPORT_SOURCE_CONNECTION_LOST",
+            Self::SignInRefused => "IMPORT_SOURCE_SIGN_IN_REFUSED",
+            Self::ShareNotFound => "IMPORT_SOURCE_SHARE_NOT_FOUND",
+            Self::Unreadable => "IMPORT_SOURCE_UNREADABLE",
+        }
+    }
+
+    /// The fault `code` names; `None` for a code this build does not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|fault| fault.code() == code)
+    }
+
+    /// Whether only the operator can clear the fault, so the import stops and
+    /// waits for them. Any other fault can clear by itself and is retried.
+    pub const fn needs_operator(self) -> bool {
+        match self {
+            Self::AccessDenied | Self::SignInRefused | Self::ShareNotFound => true,
+            Self::Missing
+            | Self::ShareNotConnected
+            | Self::HostUnreachable
+            | Self::ConnectionRefused
+            | Self::TimedOut
+            | Self::ConnectionLost
+            | Self::Unreadable => false,
+        }
+    }
+}
+
+/// An optional [`ImportSourceFault`] as its code. A stored code this build
+/// does not know reads as none, so the record around it still reads.
+pub mod import_source_fault_code {
+    use super::ImportSourceFault;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(
+        fault: &Option<ImportSourceFault>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match fault {
+            Some(fault) => serializer.serialize_some(fault.code()),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<ImportSourceFault>, D::Error> {
+        Ok(Option::<String>::deserialize(deserializer)?
+            .and_then(|code| ImportSourceFault::parse(&code)))
+    }
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ImportMode {
@@ -4618,6 +4728,14 @@ pub struct ImportResult {
     /// length; `None` otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
+    /// Why the source could not be read, when that is what stopped the
+    /// import; `None` otherwise.
+    #[serde(
+        default,
+        with = "import_source_fault_code",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub source_fault: Option<ImportSourceFault>,
     /// The attempt stopped where only the operator can settle what is on
     /// disk: the download must stay blocked, and is never taken as imported
     /// whatever the attempt recorded before it stopped.
@@ -5333,6 +5451,14 @@ pub struct TitleHistoryRecord {
     /// Stable failure condition beside the explanation.
     #[serde(default)]
     pub failure_reason_code: Option<String>,
+    /// Why a failed import could not read its source, when that is what
+    /// failed.
+    #[serde(
+        default,
+        with = "import_source_fault_code",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub import_source_fault: Option<ImportSourceFault>,
     pub blocklist_reason: Option<String>,
     #[serde(default)]
     pub source_path: Option<String>,
@@ -6386,6 +6512,13 @@ pub struct ImportRejectedEventData {
     /// Stable condition beside `reason`, for a refusal a client translates.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason_code: Option<String>,
+    /// Why the import could not read its source, when that is what failed.
+    #[serde(
+        default,
+        with = "import_source_fault_code",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub source_fault: Option<ImportSourceFault>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

@@ -293,6 +293,26 @@ const fi: LocaleDictionary = {
     "Arkiston purku on estetty, kunnes yrität uudelleen",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Nimikkeen kansio vaatii huomiota",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Valmis lataus ei ole sijainnissaan.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Pääsy valmiiseen lataukseen evättiin.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Verkkojako, jossa valmis lataus on, ei ole yhdistetty.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Palvelimeen, jossa valmis lataus on, ei saada yhteyttä.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Palvelin, jossa valmis lataus on, hylkäsi yhteyden.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Valmiin latauksen lukeminen aikakatkaistiin.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Yhteys palvelimeen katkesi valmista latausta luettaessa.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Palvelin hylkäsi kirjautumisen verkkojakoon.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Palvelimella ei ole sen nimistä verkkojakoa.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Valmista latausta ei voitu lukea.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Listan tarjoaja pyysi vähemmän pyyntöjä.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "Listan tarjoajaa ei tavoitettu.",
@@ -1173,6 +1193,16 @@ const fi: LocaleDictionary = {
     "Määritetty mediajuuri ei ole käytettävissä.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Määritettyä mediajuurta ei voi lukea.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Verkkojako ei salli pääsyä tähän polkuun.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Tämä tiedosto on verkkojaossa, joka ei kerro, onko tiedostolla muita kovia linkkejä, joten se säilytettiin.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Verkkojako ei ole yhdistetty.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Verkkojako ei vastannut.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Tätä verkkojaon polkua ei voitu lukea.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API-selain on pois käytöstä.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "API-selaimen käyttötila on annettu kahdesti.",
@@ -1607,6 +1637,8 @@ const fi: LocaleDictionary = {
     "Päivitystä ei tehdä, koska vanha tiedosto on nykyisten mediajuurten ulkopuolella; pidä vanha juuri määritettynä, kunnes olemassa olevat tiedostot on siirretty, korvattu tai poistettu.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Sisältökansion omistajuutta ei ole varmistettu; jaettua kansiota ei poisteta.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Verkkojaon kansio, josta tämä lataus tuotiin, ei enää johda tallennettuun sijaintiin; sen tiedostot säilytettiin.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Sisältö menee päällekkäin roskakorin juuren kanssa.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":

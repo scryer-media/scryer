@@ -122,6 +122,7 @@ pub(crate) async fn complete_disc_import(
                 skip_reason: super::completed_import_error_skip_reason(&error),
                 error_message: Some(error.to_string()),
                 reason_code: error.reason().map(str::to_string),
+                source_fault: error.import_source_fault(),
                 title_id: Some(title.id.clone()),
                 ..base_completed_import_result(
                     import_id,

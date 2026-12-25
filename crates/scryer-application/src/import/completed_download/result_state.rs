@@ -238,6 +238,15 @@ async fn schedule_partial_import_retry(
     result: &ImportResult,
     progress: ImportPassProgress,
 ) {
+    // A file left out because its source refused the read stays out until the
+    // operator settles that; the files already placed are kept.
+    if let Some(fault) = result.source_fault.filter(|fault| fault.needs_operator()) {
+        td.block_import_for_source_fault(
+            fault,
+            import_result_message(result, ImportStatus::Skipped),
+        );
+        return;
+    }
     if progress.new_units_this_pass > 0 {
         td.stalled_import_passes = 0;
     } else if td.record_stalled_import_pass() {
@@ -544,6 +553,10 @@ fn import_refusal_settles_torrent(
         && result.reason_code.as_deref() == Some(crate::error_reasons::archive_extraction::BLOCKED);
     result.decision != ImportDecision::Imported
         && !result.needs_reconciliation
+        // A file nobody could read was not refused by the library.
+        && !result
+            .source_fault
+            .is_some_and(scryer_domain::ImportSourceFault::needs_operator)
         && (result.release_refused || archives_failed)
         && td.client_item.is_scryer_origin
         && crate::seeding_gate::download_job_is_torrent(app, &td.client_type, td.job_protocol)
@@ -927,7 +940,10 @@ pub(super) async fn apply_import_pass_result(
                     text,
                 )
                 } else {
-                    crate::tracked_downloads::TrackedStatusMessage::from(text)
+                    crate::tracked_downloads::TrackedStatusMessage::of_source_fault(
+                        result.source_fault,
+                        text,
+                    )
                 };
             td.status_messages = vec![message];
             false
@@ -935,9 +951,12 @@ pub(super) async fn apply_import_pass_result(
         _ => {
             td.state = TrackedDownloadState::ImportBlocked;
             td.status = TrackedDownloadStatus::Warning;
-            td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
-                import_result_message(&result, ImportStatus::Skipped),
-            )];
+            td.status_messages = vec![
+                crate::tracked_downloads::TrackedStatusMessage::of_source_fault(
+                    result.source_fault,
+                    import_result_message(&result, ImportStatus::Skipped),
+                ),
+            ];
             false
         }
     }

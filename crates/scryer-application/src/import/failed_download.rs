@@ -151,8 +151,9 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
             | Kind::WarningTimeout
             | Kind::PasswordRetryReconciliation
             | Kind::TitleUnmatched
-            | Kind::PathWaiting
-            | Kind::PathUnavailable
+            | Kind::PathWaiting(_)
+            | Kind::PathUnavailable(_)
+            | Kind::SourceUnreadable(_)
             | Kind::PathUnsupported
             | Kind::SceneSubtitlePending
             | Kind::SeedingHold

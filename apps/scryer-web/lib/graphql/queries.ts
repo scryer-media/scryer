@@ -565,6 +565,7 @@ const DOWNLOAD_QUEUE_ITEM_FIELDS = `
       fileLength
       missingBytes
     }
+    attentionSourceFault
     passwordFailureCode
     passwordRetryImportId
     heldImportSources {
@@ -889,6 +890,7 @@ const TITLE_EVENT_FIELDS = `
     clientName
     failureReason
     failureReasonCode
+    importSourceFault
     blocklistReason
     dataJson
     occurredAt
@@ -4864,7 +4866,8 @@ export const recycledItemHistoryQuery = `query RecycledItemHistory($id: ID!) {
       eventType actorKind actorUserId actorDisplayName
       sourceTitle displayTitle sourceSystem sourceRef sourceProvider sourceHint
       quality downloadId clientId clientName importId skipReason
-      retryRequiresPassword failureReasonCode failureReason blocklistReason
+      retryRequiresPassword failureReasonCode importSourceFault failureReason
+      blocklistReason
       sourcePath destPath dataJson occurredAt createdAt
     }
     truncated
@@ -6002,6 +6005,7 @@ export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilter
       retryRequiresPassword
       failureReason
     failureReasonCode
+      importSourceFault
       blocklistReason
       sourcePath
       destPath
