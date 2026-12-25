@@ -123,6 +123,30 @@ pub(super) fn with_orientation(jpeg: &[u8], orientation: u16) -> Vec<u8> {
     out
 }
 
+/// An AVIF of `pattern`, with an Exif item stating `orientation`.
+fn avif_with_orientation(
+    (width, height): (u32, u32),
+    translucent: bool,
+    orientation: u16,
+) -> Vec<u8> {
+    let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+    tiff.extend_from_slice(&orientation.to_le_bytes());
+    tiff.extend_from_slice(&[0; 6]);
+    let source = pattern(width, height, translucent);
+    artwork_pool(1)
+        .install(|| {
+            scryer_image_processing::codec::avif::encode_rgba8(
+                source.as_raw(),
+                width,
+                height,
+                10,
+                85,
+                Some(&tiff),
+            )
+        })
+        .unwrap()
+}
+
 fn jpeg_claiming(width: u16, height: u16) -> Vec<u8> {
     let mut bytes = jpeg(&DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
         8,
@@ -487,9 +511,9 @@ fn width_specs(widths: &[(&str, u32)]) -> Vec<TitleImageVariantSpec> {
         .collect()
 }
 
-/// A JPEG's rows go into the resize, turned upright first when its EXIF says
-/// so; every other source is decoded whole. Either way
-/// the variants are byte for byte those of the whole picture, and a refusal
+/// The rows of a JPEG or an AVIF go into the resize, turned upright first when
+/// its EXIF says so; every other source is decoded whole. Either way the
+/// variants are byte for byte those of the whole picture, and a refusal
 /// is the whole decode's.
 #[test]
 fn variants_straight_from_the_bytes_are_the_whole_picture_variants() {
@@ -499,6 +523,10 @@ fn variants_straight_from_the_bytes_are_the_whole_picture_variants() {
     let mixed = width_specs(&[("w48", 48), ("w500", 500)]);
     let repeated = width_specs(&[("w500", 500), ("w48", 48), ("w900", 900), ("other", 48)]);
     let cut = plain[..plain.len() / 2].to_vec();
+    let avif =
+        |translucent, orientation| avif_with_orientation((96, 144), translucent, orientation);
+    let mut cut_avif = avif(false, 1);
+    cut_avif.truncate(cut_avif.len() - 8);
     let cases = [
         ("jpeg without exif", plain.clone(), &narrower),
         (
@@ -549,6 +577,28 @@ fn variants_straight_from_the_bytes_are_the_whole_picture_variants() {
             &narrower,
         ),
         ("jpeg cut short", cut, &narrower),
+        ("avif", avif(false, 1), &narrower),
+        ("avif, orientation 2", avif(false, 2), &mixed),
+        ("avif, orientation 6", avif(false, 6), &narrower),
+        (
+            "avif, repeated full-width variants",
+            avif(false, 1),
+            &repeated,
+        ),
+        (
+            "avif, turned by its container",
+            with_container_rotation(&avif(false, 8), 1),
+            &mixed,
+        ),
+        ("translucent avif", avif(true, 1), &narrower),
+        ("translucent avif, orientation 6", avif(true, 6), &narrower),
+        (
+            "translucent avif, a full-width variant",
+            avif(true, 1),
+            &mixed,
+        ),
+        ("translucent avif, repeated", avif(true, 1), &repeated),
+        ("avif cut short", cut_avif, &narrower),
     ];
     for (case, bytes, specs) in &cases {
         assert_loaded_variants_match_the_whole_picture(case, bytes, LIMIT, specs);
@@ -724,24 +774,7 @@ fn with_container_rotation(avif: &[u8], turns: u8) -> Vec<u8> {
 /// rotation the EXIF orientation is what turns it.
 #[test]
 fn an_avif_is_turned_by_its_container_or_else_by_its_exif() {
-    let source = pattern(40, 60, false);
-    let encode = |orientation: u16| {
-        let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
-        tiff.extend_from_slice(&orientation.to_le_bytes());
-        tiff.extend_from_slice(&[0; 6]);
-        artwork_pool(1)
-            .install(|| {
-                scryer_image_processing::codec::avif::encode_rgba8(
-                    source.as_raw(),
-                    40,
-                    60,
-                    10,
-                    85,
-                    Some(&tiff),
-                )
-            })
-            .unwrap()
-    };
+    let encode = |orientation| avif_with_orientation((40, 60), false, orientation);
     let load = |bytes: &[u8]| load_within(bytes, LIMIT).expect("load reads AVIF").1;
     let stored = load(&encode(1));
     assert_eq!((stored.width(), stored.height()), (40, 60));
@@ -912,10 +945,10 @@ fn jpegs_cut_short_are_refused_as_truncated_by_artwork_and_the_proxy() {
 
 /// A poster master, an episode master and its small copy are byte for byte
 /// those of the source decoded whole, turned upright and then resized, from
-/// a baseline and a progressive JPEG, in each EXIF orientation, larger than
-/// the masters and within them.
+/// a baseline and a progressive JPEG and an AVIF with and without alpha, in
+/// each EXIF orientation, larger than the masters and within them.
 #[test]
-fn masters_from_jpeg_rows_are_the_whole_picture_masters() {
+fn masters_from_source_rows_are_the_whole_picture_masters() {
     use scryer_application::overlays::{
         EPISODE_MASTER_MAX_HEIGHT, EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_SMALL_WIDTH, fit_within,
     };
@@ -937,17 +970,35 @@ fn masters_from_jpeg_rows_are_the_whole_picture_masters() {
         ))
     };
     let pool = artwork_pool(2);
-    for (coding, large, small) in [
-        ("baseline", baseline(1400, 210), baseline(77, 50)),
+    let turned = |stored: Vec<u8>| move |at| with_orientation(&stored, at);
+    let avif = |size, translucent| move |at| avif_with_orientation(size, translucent, at);
+    type Stored = Box<dyn Fn(u16) -> Vec<u8>>;
+    let codings: [(&str, Stored, Stored); 4] = [
+        (
+            "baseline",
+            Box::new(turned(baseline(1400, 210))),
+            Box::new(turned(baseline(77, 50))),
+        ),
         (
             "progressive",
-            progressive_blocks(1400, 210),
-            progressive_blocks(77, 50),
+            Box::new(turned(progressive_blocks(1400, 210))),
+            Box::new(turned(progressive_blocks(77, 50))),
         ),
-    ] {
-        for (stored, orientation) in (1..=8).map(|at| (&large, at)).chain([(&small, 1)]) {
+        (
+            "avif",
+            Box::new(avif((1400, 210), false)),
+            Box::new(avif((77, 50), false)),
+        ),
+        (
+            "translucent avif",
+            Box::new(avif((1400, 210), true)),
+            Box::new(avif((77, 50), true)),
+        ),
+    ];
+    for (coding, large, small) in &codings {
+        for (stored, orientation) in (1..=8).map(|at| (large, at)).chain([(small, 1)]) {
             let case = format!("{coding} orientation {orientation}");
-            let bytes = with_orientation(stored, orientation);
+            let bytes = stored(orientation);
             let (_, picture) = load_within(&bytes, LIMIT).unwrap();
             let within = |bounds| {
                 let (width, height) = fit_within(picture.width(), picture.height(), bounds);

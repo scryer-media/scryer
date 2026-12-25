@@ -51,7 +51,7 @@ pub use lanczos_fixed::{
 #[cfg(not(feature = "harness"))]
 use lanczos_fixed::{Kernel, resize_opaque, resize_translucent};
 #[cfg(all(feature = "codecs", not(feature = "harness")))]
-use lanczos_fixed::{Lanes, OpaqueResize};
+use lanczos_fixed::{Lanes, OpaqueResize, TranslucentResize};
 
 /// An owned RGBA8 picture, rows packed with no padding.
 #[derive(Clone)]

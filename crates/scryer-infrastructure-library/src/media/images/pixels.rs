@@ -13,7 +13,7 @@ use scryer_application::{
 
 use scryer_image_processing::artwork::{self, read_exif_orientation, resize_many, scaled_height};
 use scryer_image_processing::codec::avif::AvifRows;
-use scryer_image_processing::codec::avif_decode::{self, AlphaOutput, DecodeLimits};
+use scryer_image_processing::codec::avif_decode::{self, AlphaOutput, AvifStill, DecodeLimits};
 use scryer_image_processing::codec::webp;
 use scryer_image_processing::{
     ImageError, Rgba8, Rgba8View, RowSink, alpha, jpeg, orient, png, proxy,
@@ -129,20 +129,24 @@ pub(crate) fn load_within(bytes: &[u8], max_pixels: u64) -> AppResult<(ImageForm
 
 /// Source artwork as [`load`] decodes it, at the size `fitted` gives for its
 /// upright size: resized to it, or as decoded when that is its size already.
-/// A JPEG goes by its rows, as [`resize_jpeg_rows`](jpeg::resize_jpeg_rows)
-/// takes them.
+/// A JPEG or an AVIF goes by its rows, as
+/// [`resize_jpeg_rows`](jpeg::resize_jpeg_rows) and
+/// [`resize_avif_rows`](avif_decode::resize_avif_rows) take them.
 pub(crate) fn load_fitted(
     bytes: &[u8],
     fitted: impl FnOnce((u32, u32)) -> (u32, u32),
 ) -> AppResult<Rgba8> {
     let max_pixels = source_pixel_limit();
-    if sniff(bytes) == Some(ImageFormat::Jpeg) {
-        let orientation = read_exif_orientation(bytes).unwrap_or(1);
-        let stored = jpeg::jpeg_dimensions(bytes, max_pixels).map_err(artwork_error)?;
-        let size = fitted(orient::upright_size(stored, orientation));
-        return jpeg::resize_jpeg_rows(bytes, max_pixels, PROGRESSIVE_ROWS, orientation, &[size])
-            .and_then(|mut pictures| pictures.pop().ok_or(ImageError::NoPixels))
-            .map_err(artwork_error);
+    if let Some(rows) = SourceRows::read(bytes, max_pixels, PROGRESSIVE_ROWS)? {
+        let source = rows.upright_size();
+        let size = fitted(source);
+        if size != source || rows.is_opaque() {
+            return rows
+                .resize(&[size])
+                .and_then(|mut pictures| pictures.pop().ok_or(ImageError::NoPixels))
+                .map_err(artwork_error);
+        }
+        return Ok(load_within(bytes, max_pixels)?.1);
     }
     let (_, picture) = load_within(bytes, max_pixels)?;
     let source = (picture.width(), picture.height());
@@ -154,32 +158,131 @@ pub(crate) fn load_fitted(
     }
 }
 
-/// A JPEG's upright size, and an encoder for each of the sizes that `sizes`
-/// names for it that has taken all of its rows: the decoder's rows go
-/// through the resize into the encoders, so neither the source nor a resized
-/// picture is held. Each is encoded by [`finish_avif`].
-fn jpeg_to_avif(
-    bytes: &[u8],
-    max_pixels: u64,
-    progressive: jpeg::ProgressiveRows,
-    speed: u8,
-    quality: u8,
-    sizes: impl FnOnce((u32, u32)) -> Vec<(u32, u32)>,
-) -> AppResult<((u32, u32), Vec<AvifRows>)> {
-    let orientation = read_exif_orientation(bytes).unwrap_or(1);
-    let stored = jpeg::jpeg_dimensions(bytes, max_pixels).map_err(artwork_error)?;
-    let upright = orient::upright_size(stored, orientation);
-    let mut encoders: Vec<AvifRows> = sizes(upright)
-        .into_iter()
-        .map(|(width, height)| AvifRows::new(width, height, speed, quality, encoder_threads))
-        .collect();
-    let targets = encoders
-        .iter_mut()
-        .map(|encoder| (encoder.size(), encoder as &mut dyn RowSink))
-        .collect();
-    jpeg::resize_jpeg_rows_into(bytes, max_pixels, progressive, orientation, targets)
-        .map_err(artwork_error)?;
-    Ok((upright, encoders))
+/// Source artwork whose decoder hands over rows, its headers read and within
+/// the limits, and nothing decoded yet.
+enum SourceRows<'a> {
+    Jpeg {
+        bytes: &'a [u8],
+        max_pixels: u64,
+        progressive: jpeg::ProgressiveRows,
+        stored: (u32, u32),
+        orientation: u16,
+    },
+    Avif {
+        still: Box<AvifStill<'a>>,
+        orientation: u16,
+    },
+}
+
+impl<'a> SourceRows<'a> {
+    /// `None` for a format that is decoded whole. `progressive` chooses how a
+    /// progressive JPEG's rows are decoded.
+    fn read(
+        bytes: &'a [u8],
+        max_pixels: u64,
+        progressive: jpeg::ProgressiveRows,
+    ) -> AppResult<Option<Self>> {
+        let rows = match sniff(bytes) {
+            Some(ImageFormat::Jpeg) => Self::Jpeg {
+                bytes,
+                max_pixels,
+                progressive,
+                stored: jpeg::jpeg_dimensions(bytes, max_pixels).map_err(artwork_error)?,
+                orientation: read_exif_orientation(bytes).unwrap_or(1),
+            },
+            Some(ImageFormat::Avif) => {
+                let still = Box::new(read_avif(bytes, max_pixels).map_err(artwork_error)?);
+                // As in `load_within`: a container that turns the picture
+                // says what its EXIF orientation says.
+                let orientation = if still.is_turned() {
+                    1
+                } else {
+                    read_exif_orientation(bytes).unwrap_or(1)
+                };
+                Self::Avif { still, orientation }
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(rows))
+    }
+
+    fn format(&self) -> ImageFormat {
+        match self {
+            Self::Jpeg { .. } => ImageFormat::Jpeg,
+            Self::Avif { .. } => ImageFormat::Avif,
+        }
+    }
+
+    fn upright_size(&self) -> (u32, u32) {
+        match self {
+            Self::Jpeg {
+                stored,
+                orientation,
+                ..
+            } => orient::upright_size(*stored, *orientation),
+            Self::Avif { still, orientation } => {
+                orient::upright_size((still.width(), still.height()), *orientation)
+            }
+        }
+    }
+
+    /// Whether the format says that there is no alpha. Such a picture resized
+    /// to its own size keeps its pixels, and its rows may go to an encoder.
+    fn is_opaque(&self) -> bool {
+        match self {
+            Self::Jpeg { .. } => true,
+            Self::Avif { still, .. } => !still.has_alpha(),
+        }
+    }
+
+    /// The upright picture resized to each of `sizes` in one decode.
+    fn resize(&self, sizes: &[(u32, u32)]) -> Result<Vec<Rgba8>, ImageError> {
+        match self {
+            &Self::Jpeg {
+                bytes,
+                max_pixels,
+                progressive,
+                orientation,
+                ..
+            } => jpeg::resize_jpeg_rows(bytes, max_pixels, progressive, orientation, sizes),
+            Self::Avif { still, orientation } => {
+                avif_decode::resize_avif_rows(still, *orientation, sizes)
+            }
+        }
+    }
+
+    /// An encoder for each of `sizes` that has taken all of its rows: the
+    /// decoder's rows go through the resize into the encoders, so neither the
+    /// source nor a resized picture is held. Each is encoded by
+    /// [`finish_avif`]. Only for an opaque source.
+    fn to_avif(
+        &self,
+        sizes: &[(u32, u32)],
+        speed: u8,
+        quality: u8,
+    ) -> Result<Vec<AvifRows>, ImageError> {
+        let mut encoders: Vec<AvifRows> = sizes
+            .iter()
+            .map(|&(width, height)| AvifRows::new(width, height, speed, quality, encoder_threads))
+            .collect();
+        let targets = encoders
+            .iter_mut()
+            .map(|encoder| (encoder.size(), encoder as &mut dyn RowSink))
+            .collect();
+        match self {
+            &Self::Jpeg {
+                bytes,
+                max_pixels,
+                progressive,
+                orientation,
+                ..
+            } => jpeg::resize_jpeg_rows_into(bytes, max_pixels, progressive, orientation, targets),
+            Self::Avif { still, orientation } => {
+                avif_decode::resize_avif_rows_into(still, *orientation, targets)
+            }
+        }?;
+        Ok(encoders)
+    }
 }
 
 /// The AVIF of the rows `encoder` has taken. Refused off an artwork worker.
@@ -200,15 +303,12 @@ pub(crate) fn encode_fitted_avif(
     quality: u8,
 ) -> AppResult<Vec<u8>> {
     let source_bytes = bytes.as_ref();
-    if sniff(source_bytes) == Some(ImageFormat::Jpeg) {
-        let (_, mut encoders) = jpeg_to_avif(
-            source_bytes,
-            source_pixel_limit(),
-            PROGRESSIVE_ROWS,
-            speed,
-            quality,
-            |source| vec![fitted(source)],
-        )?;
+    let rows = SourceRows::read(source_bytes, source_pixel_limit(), PROGRESSIVE_ROWS)?;
+    if let Some(rows) = rows.filter(SourceRows::is_opaque) {
+        let mut encoders = rows
+            .to_avif(&[fitted(rows.upright_size())], speed, quality)
+            .map_err(artwork_error)?;
+        drop(rows);
         drop(bytes);
         let encoder = encoders
             .pop()
@@ -238,6 +338,18 @@ pub(super) fn avif_decode_memory(tier: HostTier) -> u64 {
     }
 }
 
+/// The headers of an AVIF within `max_pixels` and this host's memory for a
+/// decode, which each decode of the still is held to by what it takes itself:
+/// a few rows, or the working memory of a whole picture.
+fn read_avif(bytes: &[u8], max_pixels: u64) -> Result<AvifStill<'_>, ImageError> {
+    let limits = DecodeLimits::from(max_pixels).with_max_memory(avif_decode_memory(host_tier()));
+    let still = avif_decode::read_avif(bytes, limits)?;
+    if still.width() == 0 || still.height() == 0 {
+        return Err(ImageError::DimensionsEmpty);
+    }
+    Ok(still)
+}
+
 /// An AVIF with its alpha as `alpha` asks, and whether its container turned
 /// it upright.
 fn decode_avif(
@@ -245,11 +357,7 @@ fn decode_avif(
     max_pixels: u64,
     alpha: AlphaOutput,
 ) -> Result<(Rgba8, bool), ImageError> {
-    let limits = DecodeLimits::from(max_pixels).with_max_memory(avif_decode_memory(host_tier()));
-    let picture = avif_decode::read_avif(bytes, limits)?;
-    if picture.width() == 0 || picture.height() == 0 {
-        return Err(ImageError::DimensionsEmpty);
-    }
+    let picture = read_avif(bytes, max_pixels)?;
     Ok((picture.to_rgba(alpha)?, picture.is_turned()))
 }
 
@@ -405,11 +513,13 @@ pub(crate) fn load_width_variants(
 /// `max_pixels`. Runs on an artwork worker only. Owned `bytes` are freed
 /// once they are decoded, before any encode.
 ///
-/// A JPEG goes by its rows through one resize for every variant, a variant as
-/// wide as the source among them, into the encoders, and each size is
-/// encoded once. Any other format may carry alpha: it is [`load`]ed whole and
-/// goes through [`build_width_variants`]. `progressive` chooses how a
-/// progressive JPEG's rows are decoded.
+/// A JPEG, and an AVIF without alpha, goes by its rows through one resize for
+/// every variant, a variant as wide as the source among them, into the
+/// encoders, and each size is encoded once. An AVIF with alpha goes by its
+/// rows into the resized pictures when every variant is narrower than it.
+/// Anything else is [`load`]ed whole and goes through
+/// [`build_width_variants`]. `progressive` chooses how a progressive JPEG's
+/// rows are decoded.
 pub(crate) fn load_width_variants_within(
     bytes: impl AsRef<[u8]>,
     max_pixels: u64,
@@ -419,29 +529,36 @@ pub(crate) fn load_width_variants_within(
     quality: u8,
 ) -> AppResult<(ImageFormat, (u32, u32), Vec<TitleImageVariantRecord>)> {
     let source_bytes = bytes.as_ref();
-    if sniff(source_bytes) == Some(ImageFormat::Jpeg) {
-        let mut sizes = Vec::new();
-        let mut distinct = Vec::new();
-        let (source, encoders) = jpeg_to_avif(
-            source_bytes,
-            max_pixels,
-            progressive,
-            speed,
-            quality,
-            |source| {
-                sizes = variant_sizes(source, specs);
-                distinct = distinct_sizes(&sizes);
-                distinct.clone()
-            },
-        )?;
-        drop(bytes);
-        let encoded = encoders
-            .into_iter()
-            .map(finish_avif)
-            .collect::<AppResult<Vec<_>>>()?;
-        let encoded = for_each_size(&sizes, &distinct, encoded);
-        let variants = variant_records(specs, sizes, encoded)?;
-        return Ok((ImageFormat::Jpeg, source, variants));
+    if let Some(rows) = SourceRows::read(source_bytes, max_pixels, progressive)? {
+        let (format, source) = (rows.format(), rows.upright_size());
+        let sizes = variant_sizes(source, specs);
+        let distinct = distinct_sizes(&sizes);
+        // A translucent picture as large as the source is the source itself,
+        // which is then needed whole.
+        if rows.is_opaque() || !distinct.contains(&source) {
+            let encoded = if rows.is_opaque() {
+                let encoders = rows
+                    .to_avif(&distinct, speed, quality)
+                    .map_err(artwork_error)?;
+                drop(rows);
+                drop(bytes);
+                encoders
+                    .into_iter()
+                    .map(finish_avif)
+                    .collect::<AppResult<Vec<_>>>()?
+            } else {
+                let pictures = rows.resize(&distinct).map_err(artwork_error)?;
+                drop(rows);
+                drop(bytes);
+                pictures
+                    .into_iter()
+                    .map(|picture| encode_avif_owned(picture, speed, quality))
+                    .collect::<AppResult<Vec<_>>>()?
+            };
+            let encoded = for_each_size(&sizes, &distinct, encoded);
+            let variants = variant_records(specs, sizes, encoded)?;
+            return Ok((format, source, variants));
+        }
     }
     let (format, picture) = load_within(source_bytes, max_pixels)?;
     drop(bytes);

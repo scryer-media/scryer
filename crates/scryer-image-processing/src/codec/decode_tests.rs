@@ -294,8 +294,9 @@ fn an_avif_with_a_matrix_the_decoder_cannot_undo_is_refused() {
 }
 
 /// `avif`, an opaque file with an Exif item as this crate's encoder writes
-/// it, with an `irot` property of `turns` quarter turns anticlockwise.
-fn with_container_rotation(avif: &[u8], turns: u8) -> Vec<u8> {
+/// it, with a property that turns it: `irot` and the quarter turns anticlockwise,
+/// or `imir` and the axis it is mirrored in.
+fn with_container_turn(avif: &[u8], kind: &[u8; 4], value: u8) -> Vec<u8> {
     let at = |kind: &[u8; 4]| {
         avif.windows(4)
             .position(|window| window == kind)
@@ -326,8 +327,8 @@ fn with_container_rotation(avif: &[u8], turns: u8) -> Vec<u8> {
     // One entry: version and flags, a count, the item, its property count.
     out[ipma + 18] += 1;
     out.insert(mdat, 0x80 | 4);
-    let irot = [&9u32.to_be_bytes()[..], b"irot", &[turns]].concat();
-    out.splice(ipma..ipma, irot);
+    let turn = [&9u32.to_be_bytes()[..], kind, &[value]].concat();
+    out.splice(ipma..ipma, turn);
     out
 }
 
@@ -351,7 +352,132 @@ fn an_avif_turned_by_its_container_says_so() {
     };
     let upright = image::imageops::rotate270(&pixels(&stored, false));
     assert_eq!(upright.dimensions(), (60, 40));
-    assert!(pixels(&with_container_rotation(&stored, 1), true) == upright);
+    assert!(pixels(&with_container_turn(&stored, b"irot", 1), true) == upright);
+}
+
+/// `source` as an AVIF with an alpha plane, whatever its alphas are; the
+/// crate's own encoder leaves out one that is all 255.
+fn with_alpha_plane(source: &RgbaImage) -> Vec<u8> {
+    use avif_turbo::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
+    let (width, height) = source.dimensions();
+    let plane = |channel: usize| -> Vec<u8> { source.pixels().map(|p| p[channel]).collect() };
+    let planes = [1, 2, 0, 3].map(plane);
+    let [g, b, r, alpha] = planes
+        .each_ref()
+        .map(|plane| InputPlane::new(Samples::U8(plane), width as usize));
+    let colour = [g, b, r];
+    // The identity matrix stores green, blue and red.
+    let cicp = Cicp::new(1, 13, 0, true);
+    let image = PlanarImage::new(width, height, Layout::I444, 8, cicp, &colour).with_alpha(alpha);
+    avif_turbo::encode_planes(&image, &EncodeOptions::new(10, 85)).expect("encodes")
+}
+
+/// An AVIF resized by its rows is the picture decoded whole, turned upright
+/// and then resized, byte for byte: with and without alpha, with an alpha
+/// plane that turns out opaque, in every EXIF orientation, and turned or
+/// mirrored by its container.
+#[test]
+fn an_avif_resized_by_its_rows_is_the_whole_picture_resized() {
+    use super::avif_decode::{resize_avif_rows, resize_avif_rows_into};
+    use crate::{ImageResult, RowSink, artwork::resize_many, orient};
+    struct Collected(Vec<u8>);
+    impl RowSink for Collected {
+        fn push_row(&mut self, rgb: &[u8]) -> ImageResult<()> {
+            self.0.extend_from_slice(rgb);
+            Ok(())
+        }
+    }
+
+    let (width, height) = (91, 70);
+    let tiff = [&b"II*\0\x08"[..], &[0; 5]].concat();
+    let opaque = gradient(width, height, |_, _| 255);
+    let stored = encode_rgba8(opaque.as_raw(), width, height, 10, 85, Some(&tiff)).unwrap();
+    let late = gradient(width, height, |x, y| if y < 40 { 255 } else { x as u8 });
+    let fading = gradient(width, height, |x, y| (x * 2 + y) as u8);
+    let files = [
+        ("opaque", stored.clone(), false),
+        ("translucent", with_alpha_plane(&fading), true),
+        ("translucent below", with_alpha_plane(&late), true),
+        ("opaque alpha plane", with_alpha_plane(&opaque), true),
+        (
+            "turned once",
+            with_container_turn(&stored, b"irot", 1),
+            false,
+        ),
+        (
+            "turned over",
+            with_container_turn(&stored, b"irot", 2),
+            false,
+        ),
+        (
+            "mirrored one way",
+            with_container_turn(&stored, b"imir", 0),
+            false,
+        ),
+        (
+            "mirrored the other",
+            with_container_turn(&stored, b"imir", 1),
+            false,
+        ),
+    ];
+    for (what, file, has_alpha) in &files {
+        let still = read_avif(file, u64::MAX).unwrap();
+        assert_eq!(still.has_alpha(), *has_alpha, "{what}");
+        let whole = still.to_rgba(AlphaOutput::Straight).unwrap();
+        for orientation in 1..=8 {
+            let whole = orient::orient(whole.clone(), orientation);
+            let mut sizes = vec![(40, 33), (17, 5), (120, 90)];
+            if !has_alpha {
+                sizes.push((whole.width(), whole.height()));
+            }
+            let expected = resize_many(whole.view(), &sizes).unwrap();
+            let made = resize_avif_rows(&still, orientation, &sizes).unwrap();
+            assert!(made == expected, "{what}, orientation {orientation}");
+            let mut sinks: Vec<Collected> = sizes.iter().map(|_| Collected(Vec::new())).collect();
+            let targets = sizes.iter().copied();
+            let targets = targets
+                .zip(sinks.iter_mut().map(|sink| sink as &mut dyn RowSink))
+                .collect();
+            let rows = resize_avif_rows_into(&still, orientation, targets);
+            assert_eq!(rows.is_err(), *has_alpha, "{what}");
+            if rows.is_ok() {
+                for (sink, expected) in sinks.iter().zip(&expected) {
+                    let rgb = expected.as_bytes().as_chunks::<4>().0.iter();
+                    let rgb: Vec<u8> = rgb.flat_map(|&[r, g, b, _]| [r, g, b]).collect();
+                    assert!(sink.0 == rgb, "{what}, orientation {orientation}, rows");
+                }
+            }
+        }
+    }
+}
+
+/// A resize by rows is held to the memory limit by what the rows take, and
+/// refuses damaged picture data as the whole decode does.
+#[test]
+fn an_avif_resized_by_its_rows_is_refused_like_the_whole_picture() {
+    use super::avif_decode::{DecodeLimits, resize_avif_rows};
+    let file = encode(&gradient(256, 256, |_, _| 255));
+    let resized = |file: &[u8], max_memory| {
+        let limits = DecodeLimits::from(u64::MAX).with_max_memory(max_memory);
+        resize_avif_rows(&read_avif(file, limits)?, 1, &[(64, 64)])
+    };
+    let estimate = avif_turbo::read(&file, u64::MAX)
+        .unwrap()
+        .memory_estimate(avif_turbo::DecodeOutput::PixelRows)
+        .unwrap();
+    assert!(resized(&file, estimate).is_ok());
+    assert_eq!(
+        resized(&file, estimate - 1).err(),
+        Some(ImageError::DecodeTooMuchMemory {
+            estimate,
+            max_memory: estimate - 1
+        })
+    );
+    let cut = &file[..file.len() - 8];
+    let whole = read_avif(cut, u64::MAX).and_then(|still| still.to_rgba(AlphaOutput::Straight));
+    let refused = resized(cut, u64::MAX).err().unwrap();
+    assert!(matches!(refused, ImageError::DecodeFailed(_)), "{refused}");
+    assert_eq!(Some(refused), whole.err());
 }
 
 /// PSNR over RGB, in dB.

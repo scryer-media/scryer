@@ -609,7 +609,7 @@ mod x86;
 
 #[path = "lanczos_fixed_alpha.rs"]
 pub(super) mod alpha;
-#[cfg(feature = "harness")]
+#[cfg(any(feature = "codecs", feature = "harness"))]
 pub use alpha::TranslucentResize;
 pub use alpha::resize_translucent;
 

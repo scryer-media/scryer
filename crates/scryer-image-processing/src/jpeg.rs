@@ -128,11 +128,9 @@ pub(crate) fn decode_jpeg_rows(
 /// [`resize_many`](crate::artwork::resize_many). Refused as
 /// [`jpeg_dimensions`] refuses, before anything is held.
 ///
-/// Upright rows are the stored rows, mirrored for orientation 2: they go
-/// from the decoder straight into the resize, and no whole source exists.
-/// Orientations 3 to 8 need the last stored row first, so those are held as
-/// RGB, without an upright copy; the resize is made after that decode, so
-/// its buffers are never beside the decoder's.
+/// For orientations 1 and 2 the rows go from the decoder straight into the
+/// resize, and no whole source exists. Orientations 3 to 8 need the last
+/// stored row first, so those are held as RGB, without an upright copy.
 pub fn resize_jpeg_rows(
     bytes: &[u8],
     max_pixels: u64,
@@ -172,29 +170,14 @@ fn feed_jpeg_rows<'s>(
     resize: impl FnOnce((u32, u32)) -> ImageResult<OpaqueResize<'s>>,
 ) -> ImageResult<OpaqueResize<'s>> {
     let (decoder, width, height) = row_decoder(bytes, max_pixels)?;
-    let stored = (width as usize, height as usize);
-    let upright = orient::upright_size((width, height), orientation);
-    if (3..=8).contains(&orientation) {
-        let mut rgb = Vec::with_capacity(stored.0 * stored.1 * 3);
-        push_rows(decoder, progressive, |row| {
-            rgb.extend_from_slice(row);
-            Ok(())
-        })?;
-        let mut resize = resize(upright)?;
-        orient::for_each_upright_row(&rgb, stored, 3, orientation, |row| resize.push(row))?;
-        return Ok(resize);
-    }
-    let mut resize = resize(upright)?;
-    let mut flipped = Vec::new();
-    push_rows(decoder, progressive, |row| {
-        if orientation != 2 {
-            return resize.push(row);
-        }
-        flipped.clear();
-        flipped.extend(row.as_chunks::<3>().0.iter().rev().flatten());
-        resize.push(&flipped)
-    })?;
-    Ok(resize)
+    orient::feed_upright_rows(
+        (width, height),
+        3,
+        orientation,
+        |push| push_rows(decoder, progressive, push),
+        resize,
+        OpaqueResize::push,
+    )
 }
 
 /// Hands every row `decoder` produces to `push`, stopping at the first

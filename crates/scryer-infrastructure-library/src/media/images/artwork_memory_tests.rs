@@ -1,4 +1,4 @@
-//! Peak heap of every path that turns a source JPEG into stored artwork,
+//! Peak heap of every path that turns a source JPEG or AVIF into stored artwork,
 //! one image alone and four at once on a standard host's artwork pool.
 //! Ignored: a measurement, not a check. The peaks do not depend on the
 //! build profile, and the times are only as steady as the host.
@@ -8,6 +8,7 @@ use scryer_application::{AppResult, TitleImageKind, TitleImageProcessor, TitleIm
 
 use super::artwork_tests::{photo_jpeg, progressive_jpeg, with_orientation};
 use super::processor::HttpTitleImageProcessor;
+use super::sniff::{ImageFormat, sniff};
 use crate::media::overlays::{encode_episode_master, encode_master};
 
 /// One path from a source's bytes to its encoded artwork.
@@ -31,6 +32,30 @@ fn specs(widths: &[u32]) -> Vec<TitleImageVariantSpec> {
             width,
         })
         .collect()
+}
+
+/// `width` by `height` pixels of a photo-like picture as an AVIF original,
+/// opaque or fading out towards its right edge.
+async fn photo_avif(
+    processor: &HttpTitleImageProcessor,
+    (width, height): (u32, u32),
+    translucent: bool,
+) -> Vec<u8> {
+    let source = photo_jpeg(width, height);
+    processor
+        .run_on_artwork_pool("measured AVIF original", move || {
+            let (_, mut picture) = super::pixels::load(&source)?;
+            if translucent {
+                for row in picture.as_bytes_mut().chunks_exact_mut(width as usize * 4) {
+                    for (x, pixel) in row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                        pixel[3] = 255 - (x * 200 / width as usize) as u8;
+                    }
+                }
+            }
+            super::pixels::encode_avif(picture.view(), 10, 80)
+        })
+        .await
+        .unwrap()
 }
 
 async fn run(processor: HttpTitleImageProcessor, path: Path, body: Vec<u8>) -> AppResult<usize> {
@@ -75,8 +100,9 @@ async fn run(processor: HttpTitleImageProcessor, path: Path, body: Vec<u8>) -> A
 
 /// Peak heap and wall time of each path, the source's own bytes counted:
 /// synthetic posters and backdrops, baseline and progressive, a poster its
-/// EXIF turns, and the JPEGs listed, colon separated, in
-/// `SCRYER_ARTWORK_CORPUS`.
+/// EXIF turns, AVIF originals with and without alpha, and the JPEGs listed,
+/// colon separated, in `SCRYER_ARTWORK_CORPUS`. `SCRYER_ARTWORK_INPUTS` keeps
+/// only the inputs whose label contains it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "measurement"]
 async fn artwork_path_peaks() {
@@ -99,6 +125,14 @@ async fn artwork_path_peaks() {
         small = progressive;
         inputs.push(("synthetic master-size poster progressive".into(), small));
     }
+    let processor = HttpTitleImageProcessor::with_workers(4);
+    processor.start_encoding_workers().await.unwrap();
+    for (size, what) in [((2000, 3000), "poster"), ((3840, 2160), "backdrop")] {
+        for (alpha, translucent) in [("opaque", false), ("translucent", true)] {
+            let avif = photo_avif(&processor, size, translucent).await;
+            inputs.push((format!("synthetic {what} AVIF {alpha}"), avif));
+        }
+    }
     for path in std::env::var("SCRYER_ARTWORK_CORPUS")
         .unwrap_or_default()
         .split(':')
@@ -109,9 +143,10 @@ async fn artwork_path_peaks() {
         let name = path.file_stem().unwrap().to_string_lossy().into_owned();
         inputs.push((format!("corpus {name}"), bytes));
     }
+    if let Ok(only) = std::env::var("SCRYER_ARTWORK_INPUTS") {
+        inputs.retain(|(label, _)| label.contains(&only));
+    }
 
-    let processor = HttpTitleImageProcessor::with_workers(4);
-    processor.start_encoding_workers().await.unwrap();
     println!("| input | body | path | in flight | peak heap | least ms |");
     println!("|---|---|---|---|---|---|");
     for (label, bytes) in inputs {
@@ -132,6 +167,10 @@ async fn artwork_path_peaks() {
             ]
         };
         for &path in paths {
+            // The proxy takes a cached JPEG alone.
+            if matches!(path, Path::Proxy) && sniff(&bytes) != Some(ImageFormat::Jpeg) {
+                continue;
+            }
             for in_flight in [1, 4] {
                 // Tables and pools made on first use are not the image's.
                 run(processor.clone(), path, bytes.clone()).await.unwrap();
