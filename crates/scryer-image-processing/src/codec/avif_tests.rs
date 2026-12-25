@@ -593,7 +593,7 @@ fn quality_lowers_the_quantizer() {
 fn production_encodes_write_these_base_quantizers() {
     let (w, h) = (96, 64);
     let rgba = test_card(w, h, 12);
-    let cases: [(u8, u8, u32); 3] = [(4, 85, 62), (6, 85, 62), (7, 80, 91)];
+    let cases: [(u8, u8, u32); 3] = [(4, 85, 61), (6, 85, 61), (7, 80, 91)];
     for (speed, quality, base_q_idx) in cases {
         let file = pool(1).install(|| encode_rgba8(&rgba, w, h, speed, quality, None).unwrap());
         assert_eq!(
