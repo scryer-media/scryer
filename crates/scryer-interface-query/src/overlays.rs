@@ -375,8 +375,10 @@ mod episode_master_selection_tests {
     }
 
     async fn parts_for(selection: &str) -> (bool, bool) {
-        let schema =
-            Schema::new(Query, EmptyMutation, EmptySubscription).expect("the schema is valid");
+        let schema = Schema::build(Query, EmptyMutation, EmptySubscription)
+            .int_width(graphql_turbo::IntWidth::Bits64)
+            .finish()
+            .expect("the schema is valid");
         let response = schema
             .execute(format!("{{ counts {{ {selection} }} }}"))
             .await;

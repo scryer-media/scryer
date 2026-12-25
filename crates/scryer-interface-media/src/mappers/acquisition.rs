@@ -104,7 +104,7 @@ pub fn from_delete_titles_preview(
                 title_name: other.title_name,
                 other_visible: other.visible,
                 file_count: other.file_count,
-                size_bytes: other.size_bytes.map(Long),
+                size_bytes: other.size_bytes,
                 preview_fingerprint: other.preview_fingerprint,
                 file_id: other.file_id.map(Into::into),
             })
@@ -1016,6 +1016,7 @@ mod release_decision_tests {
             graphql_turbo::EmptyMutation,
             graphql_turbo::EmptySubscription,
         )
+        .int_width(graphql_turbo::IntWidth::Bits64)
         .data(Seen::clone(&seen))
         .finish()
         .expect("the schema is valid");
@@ -1094,6 +1095,7 @@ mod stereo_tests {
             graphql_turbo::EmptyMutation,
             graphql_turbo::EmptySubscription,
         )
+        .int_width(graphql_turbo::IntWidth::Bits64)
         .finish()
         .expect("the schema is valid")
         .sdl();

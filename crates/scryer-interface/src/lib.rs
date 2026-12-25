@@ -27,4 +27,4 @@ pub use scryer_interface_media::types;
 pub use scryer_interface_query as query;
 pub use scryer_interface_subscription as subscription;
 
-pub use context::{ApiSchema, GRAPHQL_RECURSIVE_DEPTH_LIMIT, export_schema_sdl};
+pub use context::{ApiSchema, GRAPHQL_INT_WIDTH, GRAPHQL_RECURSIVE_DEPTH_LIMIT, export_schema_sdl};

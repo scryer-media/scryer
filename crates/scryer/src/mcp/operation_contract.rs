@@ -122,6 +122,7 @@ fn validating_schema() -> Schema<QueryRoot, MutationRoot, SubscriptionRoot> {
         SubscriptionRoot,
     )
     .limit_recursive_depth(scryer_interface::GRAPHQL_RECURSIVE_DEPTH_LIMIT)
+    .int_width(scryer_interface::GRAPHQL_INT_WIDTH)
     .extension(ValidateOnly)
     .finish()
     .expect("the schema is valid")
@@ -203,5 +204,17 @@ async fn a_document_the_schema_does_not_serve_fails_validation() {
     }
     let served = "query Fixture($limit: Int!) { importHistory(limit: $limit) { __typename } }";
     let errors = validate(&schema, served).await;
+    assert!(errors.is_empty(), "{errors:?}");
+}
+
+#[tokio::test]
+async fn the_served_schema_reads_an_int_past_32_bits() {
+    let document = r#"mutation Fixture {
+        submitExternalRelease(input: {
+            name: "Title.2020.1080p", downloadUrl: "https://indexer.invalid/1",
+            protocol: USENET, source: "Indexer", sizeBytes: 3000000000
+        }) { __typename }
+    }"#;
+    let errors = validate(&validating_schema(), document).await;
     assert!(errors.is_empty(), "{errors:?}");
 }

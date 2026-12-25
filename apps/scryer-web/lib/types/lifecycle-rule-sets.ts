@@ -1,5 +1,3 @@
-import type { LongValue } from "@/lib/location-operations";
-
 /// Lifecycle rules are authored and operated here. What actually happens to
 /// a matching title is decided by two controls: the two instance-wide switches
 /// and each rule's own state. A rule only acts when both allow it.
@@ -190,7 +188,7 @@ export type LifecyclePreviewTitle = {
   dueAtIsEstimate: boolean;
   subjectLabel: string;
   fileCount: number;
-  totalSizeBytes: LongValue;
+  totalSizeBytes: number;
   subjectKind: string;
   subjectId: string;
   titleId: string;
@@ -260,7 +258,7 @@ export type LifecycleActionStepProgress = {
 /// grace period is left.
 export type LifecycleCandidate = {
   fileCount: number | null;
-  totalSizeBytes: LongValue | null;
+  totalSizeBytes: number | null;
   subjectLabel: string;
   subjectKind: string;
   subjectId: string;

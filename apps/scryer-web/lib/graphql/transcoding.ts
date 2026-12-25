@@ -1,4 +1,3 @@
-import type { LongValue } from "@/lib/location-operations";
 import type { ScheduleWeekdayValue } from "../types/scripts.ts";
 
 /** How many of a profile's settings the editor offers. */
@@ -174,8 +173,8 @@ export type TranscodeManagedFfmpeg = {
   progress: {
     version: string;
     phase: TranscodeManagedFfmpegPhase;
-    downloadedBytes: LongValue;
-    totalBytes: LongValue;
+    downloadedBytes: number;
+    totalBytes: number;
   } | null;
   lastCheckedAt: string | null;
   lastFailure: TranscodeManagedFfmpegFailure | null;

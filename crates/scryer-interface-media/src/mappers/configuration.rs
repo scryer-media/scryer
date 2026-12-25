@@ -54,7 +54,7 @@ fn provider_config_value_payload(
                 });
                 match int_value {
                     Some(value) => Some(ProviderConfigFieldValue::Int(IntConfigValuePayload {
-                        value: Long(value),
+                        value,
                     })),
                     None => value.as_f64().map(|value| {
                         ProviderConfigFieldValue::Float(FloatConfigValuePayload { value })
@@ -171,7 +171,7 @@ pub fn provider_config_values_to_json(
         } else if let Some(raw) = value.bool_value {
             Value::Bool(raw)
         } else if let Some(raw) = value.int_value {
-            Value::Number(raw.0.into())
+            Value::Number(raw.into())
         } else {
             serde_json::Number::from_f64(value.float_value.unwrap_or_default())
                 .map(Value::Number)

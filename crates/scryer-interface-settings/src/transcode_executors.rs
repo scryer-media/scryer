@@ -5,7 +5,6 @@ use chrono::{DateTime, Utc};
 use graphql_turbo::{
     ComplexObject, Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject,
 };
-use scryer_interface_media::types::Long;
 
 /// Which kind of transcode executor.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -207,9 +206,9 @@ pub struct TranscodeManagedFfmpegProgressPayload {
     /// What the install is doing.
     pub(crate) phase: TranscodeManagedFfmpegPhaseValue,
     /// Bytes of the archive downloaded so far.
-    pub(crate) downloaded_bytes: Long,
+    pub(crate) downloaded_bytes: i64,
     /// The archive's size; 0 until the manifest is read.
-    pub(crate) total_bytes: Long,
+    pub(crate) total_bytes: i64,
 }
 
 /// The last install, update or check of the managed ffmpeg that failed.

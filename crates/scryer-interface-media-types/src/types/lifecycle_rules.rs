@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use graphql_turbo::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 
-use super::{Long, ScriptScheduleInput, ScriptSchedulePayload};
+use super::{ScriptScheduleInput, ScriptSchedulePayload};
 
 // ── Enums ──────────────────────────────────────────────────────────────────
 
@@ -414,7 +414,7 @@ pub struct LifecyclePreviewTitle {
     /// Number of current files associated with this subject.
     pub file_count: i32,
     /// Combined size in bytes of this subject's current files.
-    pub total_size_bytes: Long,
+    pub total_size_bytes: i64,
     /// Subject scope: title, season, or episode.
     pub subject_kind: String,
     /// Scryer title, collection, or episode ID for the selected scope.
@@ -487,7 +487,7 @@ pub struct LifecycleCandidate {
     /// Number of current subject files, or null if the subject is unavailable.
     pub file_count: Option<i32>,
     /// Current subject file size in bytes, or null if the subject is unavailable.
-    pub total_size_bytes: Option<Long>,
+    pub total_size_bytes: Option<i64>,
     /// Exact subject display label, falling back to its ID if unavailable.
     pub subject_label: String,
     /// Subject scope: title, season, or episode.

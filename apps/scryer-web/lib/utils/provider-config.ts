@@ -1,9 +1,7 @@
-import type { LongValue } from "@/lib/location-operations";
-
 export type ProviderConfigFieldValue =
   | { __typename: "StringConfigValuePayload"; stringValue: string }
   | { __typename: "BoolConfigValuePayload"; boolValue: boolean }
-  | { __typename: "IntConfigValuePayload"; intValue: LongValue }
+  | { __typename: "IntConfigValuePayload"; intValue: number }
   | { __typename: "FloatConfigValuePayload"; floatValue: number }
   | { __typename: "SecretConfigValuePayload"; stored: boolean };
 

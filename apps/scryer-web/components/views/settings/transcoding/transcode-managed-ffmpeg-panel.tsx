@@ -24,7 +24,6 @@ import {
   type TranscodeManagedFfmpeg,
 } from "@/lib/graphql/transcoding";
 import { cn } from "@/lib/utils";
-import { toCount } from "@/lib/location-operations";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
@@ -203,9 +202,7 @@ export function TranscodeManagedFfmpegPanel() {
           version: progress.version,
           downloaded: formatBytes(progress.downloadedBytes),
           total:
-            toCount(progress.totalBytes) > 0
-              ? formatBytes(progress.totalBytes)
-              : "?",
+            progress.totalBytes > 0 ? formatBytes(progress.totalBytes) : "?",
         })
       : progress.phase === "UNPACKING"
         ? t("transcoding.managedFfmpeg.phase.unpacking", {

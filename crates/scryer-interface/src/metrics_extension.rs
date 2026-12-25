@@ -427,6 +427,7 @@ mod tests {
 
     fn test_schema() -> TestSchema {
         Schema::build(Query, EmptyMutation, SubscriptionRoot)
+            .int_width(crate::context::GRAPHQL_INT_WIDTH)
             .extension(GraphqlMetricsExtension)
             .finish()
             .expect("the schema is valid")

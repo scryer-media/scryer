@@ -408,7 +408,7 @@ pub fn from_lifecycle_preview_result(result: AppPreviewResult) -> LifecyclePrevi
                 subject_id: ID::from(title.subject_id),
                 subject_label: title.subject_label,
                 file_count: to_graphql_int(title.file_count),
-                total_size_bytes: Long(title.total_size_bytes),
+                total_size_bytes: title.total_size_bytes,
                 title_id: ID::from(title.title_id),
                 title_name: title.title_name,
                 facet: title.facet.as_str().to_string(),
@@ -482,7 +482,7 @@ pub fn from_lifecycle_candidate(
         .map(from_lifecycle_decided_actions);
     LifecycleCandidate {
         file_count: file_count.map(to_graphql_int),
-        total_size_bytes: total_size_bytes.map(Long),
+        total_size_bytes,
         subject_label,
         subject_kind: candidate.subject_kind,
         subject_id: ID::from(candidate.subject_id),

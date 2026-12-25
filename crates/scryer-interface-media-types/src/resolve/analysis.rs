@@ -132,6 +132,7 @@ pub(crate) fn analysis_attempt_projection_keeps_failure_separate_and_exposes_typ
         graphql_turbo::EmptyMutation,
         graphql_turbo::EmptySubscription,
     )
+    .int_width(graphql_turbo::IntWidth::Bits64)
     .finish()
     .expect("the schema is valid")
     .sdl();
@@ -207,6 +208,7 @@ pub(crate) fn a_probe_warning_names_its_dvd_navigation_cause() {
         graphql_turbo::EmptyMutation,
         graphql_turbo::EmptySubscription,
     )
+    .int_width(graphql_turbo::IntWidth::Bits64)
     .finish()
     .expect("the schema is valid")
     .sdl();

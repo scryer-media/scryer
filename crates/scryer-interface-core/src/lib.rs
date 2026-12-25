@@ -578,6 +578,7 @@ mod request_list_account_origin_tests {
     #[tokio::test]
     async fn account_link_origin_requires_transport_context_and_exact_approved_origin() {
         let schema = Schema::build(Query, EmptyMutation, EmptySubscription)
+            .int_width(graphql_turbo::IntWidth::Bits64)
             .finish()
             .expect("the schema is valid");
         let policy = RequestListAccountLinkOrigins::new(Arc::new(FixedOrigins(

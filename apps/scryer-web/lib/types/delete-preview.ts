@@ -1,5 +1,3 @@
-import type { LongValue } from "@/lib/location-operations";
-
 export type DeletePreview = {
   fingerprint: string;
   totalFileCount: number;
@@ -155,7 +153,7 @@ export type LinkedFilmOtherTitlePreview = {
   titleName: string | null;
   otherVisible: boolean;
   fileCount: number | null;
-  sizeBytes: LongValue | null;
+  sizeBytes: number | null;
   previewFingerprint: string | null;
   /**
    * The other title's film file. A bulk delete can reach several film files
