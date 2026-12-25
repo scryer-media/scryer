@@ -1053,7 +1053,7 @@ fn graphql_errors_become_tool_errors_built_from_extensions() {
     extensions.set("reason", "FIXTURE_REASON");
     extensions.set("retryAfterSeconds", 7);
     let mut coded = async_graphql::ServerError::new("slow down: code NOT_THIS", None);
-    coded.extensions = Some(extensions);
+    *coded.extensions_mut() = extensions;
     let uncoded = async_graphql::ServerError::new("Unknown field \"nope\"", None);
     let response = async_graphql::Response::from_errors(vec![coded, uncoded]);
 
@@ -1080,11 +1080,10 @@ fn a_partial_graphql_result_keeps_its_data_and_error_paths() {
         "settings": null
     }))
     .expect("data");
-    let mut failed = async_graphql::ServerError::new("fixture failure", None);
-    failed.path = vec![
+    let failed = async_graphql::ServerError::new("fixture failure", None).with_path(vec![
         async_graphql::PathSegment::Field("settings".into()),
         async_graphql::PathSegment::Index(0),
-    ];
+    ]);
     let mut response = async_graphql::Response::new(data);
     response.errors.push(failed);
 

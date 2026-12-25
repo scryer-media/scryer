@@ -1,21 +1,21 @@
 mod application_upgrade;
 mod collections;
-mod config;
+pub(crate) mod config;
 mod discovery;
 mod filesystem;
 mod interactive_search;
-mod library;
-mod lifecycle_rules;
+pub(crate) mod library;
+pub(crate) mod lifecycle_rules;
 mod lists;
-mod location;
-mod notifications;
+pub(crate) mod location;
+pub(crate) mod notifications;
 mod overlays;
-mod quality_profiles;
+pub(crate) mod quality_profiles;
 mod recycle_bin;
-mod request_rules;
-mod rules;
-mod subtitle;
-mod titles;
+pub(crate) mod request_rules;
+pub(crate) mod rules;
+pub(crate) mod subtitle;
+pub(crate) mod titles;
 mod toast_history;
 
 use scryer_interface_acquisition::{

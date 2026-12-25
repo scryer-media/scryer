@@ -529,7 +529,7 @@ pub fn from_pending_release(pr: PendingRelease) -> PendingReleasePayload {
         seeders: pr.seeders,
         added_at: parse_required_datetime(&pr.added_at, "pending release added_at"),
         delay_until: parse_required_datetime(&pr.delay_until, "pending release delay_until"),
-        last_decision: crate::conversions::release_decision_from_recorded(
+        last_decision: crate::resolve::release_decision_from_recorded(
             pr.last_decision_code.as_deref(),
         ),
         last_decision_code: pr.last_decision_code,
@@ -625,7 +625,7 @@ fn history_scoring(json: Option<&str>) -> Option<HistoryScoringPayload> {
         })
     })?;
     Some(HistoryScoringPayload {
-        decided_by: crate::conversions::deciding_step_from_recorded(snapshot.decided_by.as_deref()),
+        decided_by: crate::resolve::deciding_step_from_recorded(snapshot.decided_by.as_deref()),
         candidate_score: snapshot.candidate_score,
         previous_score: snapshot.previous_score,
         delta: snapshot.delta.map(Into::into),

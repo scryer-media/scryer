@@ -1844,7 +1844,8 @@ async fn graphql_instance_features_report_transcoding_turned_off_by_the_environm
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_transcoding_disabled_by_environment(true));
-    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let admin = app.find_or_create_default_user().await.expect("operator");
     let disabled = serde_json::to_value(
         schema

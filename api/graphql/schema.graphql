@@ -3786,11 +3786,9 @@ Calendar date scalar serialized as an ISO-8601 `YYYY-MM-DD` string without a tim
 scalar Date
 
 """
-Implement the DateTime<Utc> scalar
-
-The input/output is a string in RFC3339 format.
+A date and time with its offset from UTC, in the format of RFC 3339, such as `2024-02-29T12:30:00Z`.
 """
-scalar DateTime
+scalar DateTime @specifiedBy(url: "https://scalars.graphql.org/chillicream/date-time.html")
 
 """
 Count of wanted items grouped by decision code.
@@ -54072,7 +54070,7 @@ input UpdateVerificationSettingsInput {
 """
 A multipart file upload
 """
-scalar Upload
+scalar Upload @specifiedBy(url: "https://github.com/jaydenseric/graphql-multipart-request-spec")
 
 """
 A subtitle to save beside a media file. The file goes in the `file`
@@ -54793,26 +54791,6 @@ input WebauthnRegisterCompleteInput {
 	friendlyName: String
 }
 
-"""
-Marks an element of a GraphQL schema as no longer supported.
-"""
-directive @deprecated(reason: String = "No longer supported") on FIELD_DEFINITION | ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE
-"""
-Directs the executor to include this field or fragment only when the `if` argument is true.
-"""
-directive @include(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
-"""
-Indicates that an Input Object is a OneOf Input Object (and thus requires exactly one of its field be provided)
-"""
-directive @oneOf on INPUT_OBJECT
-"""
-Directs the executor to skip this field or fragment when the `if` argument is true.
-"""
-directive @skip(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
-"""
-Provides a scalar specification URL for specifying the behavior of custom scalar types.
-"""
-directive @specifiedBy(url: String!) on SCALAR
 schema {
 	query: QueryRoot
 	mutation: MutationRoot

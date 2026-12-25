@@ -1,67 +1,11 @@
+use crate::resolve::*;
 use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 use chrono::Utc;
-use scryer_application::app_usecase_post_processing::apply_submitted_script_reach;
-use scryer_application::{AppError, UpdateScriptInterpreterSettings};
-use scryer_domain::{
-    AppPermission, ExecutionMode, Id, PostProcessingScript, ScriptLanguage, ScriptSchedule,
-    ScriptTrigger, ScriptType, StoredFacets,
-};
-use std::path::Path;
 
-use scryer_interface_core::{app_from_ctx, require_config_app_permission, to_gql_error};
-use scryer_interface_media::{mappers, types::*};
+use scryer_interface_media::types::*;
 
 #[derive(Default)]
 pub struct PostProcessingMutations;
-
-fn parse_script_type(value: &str) -> GqlResult<ScriptType> {
-    ScriptType::parse(value).ok_or_else(|| {
-        to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_SCRIPT_TYPE_INVALID,
-            format!("invalid post-processing script type: {value}"),
-        ))
-    })
-}
-
-fn parse_execution_mode(value: Option<ExecutionModeValue>) -> ExecutionMode {
-    value.map_or_default(ExecutionMode::from)
-}
-
-fn parse_schedule(input: ScriptScheduleInput) -> GqlResult<ScriptSchedule> {
-    input.into_domain().map_err(|field| {
-        to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_SCRIPT_SCHEDULE_INCOMPLETE,
-            format!("schedule is missing {field} for its kind"),
-        ))
-    })
-}
-
-fn require_inline_shell_acknowledgement(acknowledged: Option<bool>) -> GqlResult<()> {
-    if acknowledged == Some(true) {
-        return Ok(());
-    }
-    Err(to_gql_error(AppError::validation_refused(
-        scryer_interface_core::refusal::INTERFACE_SCRIPT_ACKNOWLEDGEMENT_REQUIRED,
-        "inline shell scripts require explicit acknowledgement",
-    )))
-}
-
-fn validate_file_script_content(script_content: &str) -> GqlResult<()> {
-    let path = script_content.trim();
-    if path.is_empty() {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_SCRIPT_PATH_REQUIRED,
-            "file post-processing script path is required",
-        )));
-    }
-    if !Path::new(path).is_absolute() {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_SCRIPT_PATH_NOT_ABSOLUTE,
-            "file post-processing script path must be absolute",
-        )));
-    }
-    Ok(())
-}
 
 #[Object]
 impl PostProcessingMutations {

@@ -7,7 +7,7 @@
 //! texts differ has one entry per text, each listing its own skills; a call
 //! names the skill to pick one, and [`Catalog::varied`] lists such names.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::sync::LazyLock;
 
 use async_graphql::parser::parse_query;
@@ -337,7 +337,7 @@ fn parse(file: &SkillOperationFile) -> Option<Operation> {
 /// spreads; `None` for a spread of an unknown fragment or a fragment cycle.
 fn collect_root_fields(
     selection: &SelectionSet,
-    fragments: &HashMap<Name, Positioned<FragmentDefinition>>,
+    fragments: &async_graphql::hash::IndexMap<Name, Positioned<FragmentDefinition>>,
     visiting: &mut Vec<Name>,
     fields: &mut Vec<String>,
 ) -> Option<()> {

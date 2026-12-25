@@ -3,42 +3,19 @@
 //! authenticated route that serves it.
 
 use async_graphql::{Enum, InputObject, OneofObject, SimpleObject};
-use scryer_application::optical::{
-    OpticalDiscMenu, OpticalMenuButton, OpticalMenuButtonRef, OpticalMenuButtonState,
-    OpticalMenuFetch, OpticalMenuOrigin, OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect,
-    OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTitleButtons,
-    OpticalPreview, OpticalPreviewAvailability, OpticalPreviewRequest, OpticalPreviewState,
-    OpticalTitlePreviewAvailability, ResolvedMenuTarget,
-};
+
 use scryer_interface_media::types::Long;
 
 /// Where an import's menu pictures and preview files are served, from the
 /// server's root.
 pub const OPTICAL_IMPORTS_PATH: &str = "/api/optical/imports";
 
-fn long(value: u64) -> Long {
+pub(crate) fn long(value: u64) -> Long {
     Long(i64::try_from(value).unwrap_or(i64::MAX))
 }
 
-fn int(value: impl TryInto<i32>) -> i32 {
+pub(crate) fn int(value: impl TryInto<i32>) -> i32 {
     value.try_into().unwrap_or(i32::MAX)
-}
-
-/// The route of one menu picture: a page's composite when `button` is
-/// `None`, else that button's picture.
-pub fn optical_menu_picture_path(
-    import_id: &str,
-    page: u32,
-    button: Option<u32>,
-    state: OpticalMenuButtonState,
-) -> String {
-    let state = state.as_str();
-    match button {
-        Some(button) => {
-            format!("{OPTICAL_IMPORTS_PATH}/{import_id}/menu/{page}/buttons/{button}/{state}")
-        }
-        None => format!("{OPTICAL_IMPORTS_PATH}/{import_id}/menu/{page}/{state}"),
-    }
 }
 
 /// Whether a title of an import's disc can be previewed, and why not.
@@ -62,19 +39,6 @@ pub enum OpticalPreviewAvailabilityValue {
     ImportEnded,
 }
 
-impl From<OpticalPreviewAvailability> for OpticalPreviewAvailabilityValue {
-    fn from(value: OpticalPreviewAvailability) -> Self {
-        match value {
-            OpticalPreviewAvailability::Available => Self::Available,
-            OpticalPreviewAvailability::NotCopiedYet => Self::NotCopiedYet,
-            OpticalPreviewAvailability::ReadFailed => Self::ReadFailed,
-            OpticalPreviewAvailability::SelectedTitlesOnly => Self::SelectedTitlesOnly,
-            OpticalPreviewAvailability::DiscOnWorker => Self::DiscOnWorker,
-            OpticalPreviewAvailability::ImportEnded => Self::ImportEnded,
-        }
-    }
-}
-
 /// Whether one title of an import's disc can be previewed.
 #[derive(SimpleObject, Clone, Debug)]
 #[graphql(name = "OpticalTitlePreviewAvailability")]
@@ -83,15 +47,6 @@ pub struct OpticalTitlePreviewAvailabilityPayload {
     pub title_id: String,
     /// Whether it can be previewed now, or why not.
     pub availability: OpticalPreviewAvailabilityValue,
-}
-
-impl From<OpticalTitlePreviewAvailability> for OpticalTitlePreviewAvailabilityPayload {
-    fn from(title: OpticalTitlePreviewAvailability) -> Self {
-        Self {
-            title_id: title.title_id,
-            availability: title.availability.into(),
-        }
-    }
 }
 
 /// The route of one file of a finished preview.
@@ -115,18 +70,6 @@ pub enum OpticalMenuStatusValue {
     NotReady,
 }
 
-impl From<OpticalMenuStatus> for OpticalMenuStatusValue {
-    fn from(value: OpticalMenuStatus) -> Self {
-        match value {
-            OpticalMenuStatus::Available => Self::Available,
-            OpticalMenuStatus::Java => Self::Java,
-            OpticalMenuStatus::None => Self::None,
-            OpticalMenuStatus::Unreadable => Self::Unreadable,
-            OpticalMenuStatus::NotReady => Self::NotReady,
-        }
-    }
-}
-
 /// A button's state, as its pictures are drawn.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalMenuButtonState")]
@@ -137,16 +80,6 @@ pub enum OpticalMenuButtonStateValue {
     Selected,
     /// While it is pressed.
     Activated,
-}
-
-impl From<OpticalMenuButtonState> for OpticalMenuButtonStateValue {
-    fn from(value: OpticalMenuButtonState) -> Self {
-        match value {
-            OpticalMenuButtonState::Normal => Self::Normal,
-            OpticalMenuButtonState::Selected => Self::Selected,
-            OpticalMenuButtonState::Activated => Self::Activated,
-        }
-    }
 }
 
 /// What the disc's menu calls a target, as it reads it.
@@ -165,19 +98,6 @@ pub enum OpticalMenuTargetKindValue {
     Chapter,
     /// A menu that is not a page.
     Menu,
-}
-
-impl From<OpticalMenuTargetKind> for OpticalMenuTargetKindValue {
-    fn from(value: OpticalMenuTargetKind) -> Self {
-        match value {
-            OpticalMenuTargetKind::Playlist => Self::Playlist,
-            OpticalMenuTargetKind::Title => Self::Title,
-            OpticalMenuTargetKind::Page => Self::Page,
-            OpticalMenuTargetKind::Object => Self::Object,
-            OpticalMenuTargetKind::Chapter => Self::Chapter,
-            OpticalMenuTargetKind::Menu => Self::Menu,
-        }
-    }
 }
 
 /// What a button's target resolves to.
@@ -200,24 +120,13 @@ pub enum OpticalMenuResolvedKindValue {
 #[graphql(name = "OpticalMenuRect")]
 pub struct OpticalMenuRectPayload {
     /// From the page's left edge.
-    x: i32,
+    pub(crate) x: i32,
     /// From the page's top edge.
-    y: i32,
+    pub(crate) y: i32,
     /// Its width.
-    width: i32,
+    pub(crate) width: i32,
     /// Its height.
-    height: i32,
-}
-
-impl From<OpticalMenuRect> for OpticalMenuRectPayload {
-    fn from(rect: OpticalMenuRect) -> Self {
-        Self {
-            x: rect.x.into(),
-            y: rect.y.into(),
-            width: rect.width.into(),
-            height: rect.height.into(),
-        }
-    }
+    pub(crate) height: i32,
 }
 
 /// One PNG of the menu and where it is drawn on its page.
@@ -225,34 +134,13 @@ impl From<OpticalMenuRect> for OpticalMenuRectPayload {
 #[graphql(name = "OpticalMenuPicture")]
 pub struct OpticalMenuPicturePayload {
     /// The button state it shows.
-    state: OpticalMenuButtonStateValue,
+    pub(crate) state: OpticalMenuButtonStateValue,
     /// Where it is drawn on the page.
-    rect: OpticalMenuRectPayload,
+    pub(crate) rect: OpticalMenuRectPayload,
     /// Where it is served, from the server's root: a same-origin route that
     /// needs the caller's session in the `Authorization` header. It changes
     /// when the menu is drawn again from other clips.
-    url: String,
-}
-
-impl OpticalMenuPicturePayload {
-    fn new(import_id: &str, version: Option<&str>, picture: OpticalMenuPicture) -> Self {
-        Self {
-            state: picture.state.into(),
-            rect: picture.at.into(),
-            url: {
-                let path = optical_menu_picture_path(
-                    import_id,
-                    picture.page,
-                    picture.button,
-                    picture.state,
-                );
-                match version {
-                    Some(version) => format!("{path}?v={version}"),
-                    None => path,
-                }
-            },
-        }
-    }
+    pub(crate) url: String,
 }
 
 /// What one target of a button resolves to.
@@ -260,49 +148,18 @@ impl OpticalMenuPicturePayload {
 #[graphql(name = "OpticalMenuResolvedTarget")]
 pub struct OpticalMenuResolvedTargetPayload {
     /// What it resolves to.
-    kind: OpticalMenuResolvedKindValue,
+    pub(crate) kind: OpticalMenuResolvedKindValue,
     /// For `TITLES`, the disc titles it plays, by the ids
     /// `opticalDiscTitles` gives them, in the order the disc names them.
-    title_ids: Vec<String>,
+    pub(crate) title_ids: Vec<String>,
     /// For `TITLES` on a chapter target, the chapter, from 1, it starts at,
     /// counted within the title in `titleIds`.
-    chapter: Option<i32>,
+    pub(crate) chapter: Option<i32>,
     /// For `PAGE`, the page's number in the menu's pages.
-    page: Option<i32>,
+    pub(crate) page: Option<i32>,
     /// For `TITLES`, whether the titles play one after another as a "play
     /// all": the button stands for none of them alone.
-    play_all: bool,
-}
-
-impl From<ResolvedMenuTarget> for OpticalMenuResolvedTargetPayload {
-    fn from(value: ResolvedMenuTarget) -> Self {
-        let empty = |kind| Self {
-            kind,
-            title_ids: Vec::new(),
-            chapter: None,
-            page: None,
-            play_all: false,
-        };
-        match value {
-            ResolvedMenuTarget::Titles {
-                title_ids,
-                chapter,
-                play_all,
-            } => Self {
-                kind: OpticalMenuResolvedKindValue::Titles,
-                title_ids,
-                chapter: chapter.map(int),
-                page: None,
-                play_all,
-            },
-            ResolvedMenuTarget::Page { page } => Self {
-                page: Some(int(page)),
-                ..empty(OpticalMenuResolvedKindValue::Page)
-            },
-            ResolvedMenuTarget::Menu => empty(OpticalMenuResolvedKindValue::Menu),
-            ResolvedMenuTarget::Unresolved => empty(OpticalMenuResolvedKindValue::Unresolved),
-        }
-    }
+    pub(crate) play_all: bool,
 }
 
 /// One target of a button: what the menu names, and what it resolves to.
@@ -310,31 +167,18 @@ impl From<ResolvedMenuTarget> for OpticalMenuResolvedTargetPayload {
 #[graphql(name = "OpticalMenuTarget")]
 pub struct OpticalMenuTargetPayload {
     /// What the menu names.
-    kind: OpticalMenuTargetKindValue,
+    pub(crate) kind: OpticalMenuTargetKindValue,
     /// The playlist, title, page, object or chapter's title number the menu
     /// names; null when it names none.
-    number: Option<i32>,
+    pub(crate) number: Option<i32>,
     /// The chapter a chapter target names.
-    chapter: Option<i32>,
+    pub(crate) chapter: Option<i32>,
     /// The DVD title set a menu target names.
-    title_set: Option<i32>,
+    pub(crate) title_set: Option<i32>,
     /// Whether the disc computes the target while it plays.
-    computed: bool,
+    pub(crate) computed: bool,
     /// What it resolves to.
-    resolved: OpticalMenuResolvedTargetPayload,
-}
-
-impl From<OpticalMenuTarget> for OpticalMenuTargetPayload {
-    fn from(target: OpticalMenuTarget) -> Self {
-        Self {
-            kind: target.kind.into(),
-            number: target.number.map(int),
-            chapter: target.chapter.map(int),
-            title_set: target.title_set.map(i32::from),
-            computed: target.computed,
-            resolved: target.resolved.into(),
-        }
-    }
+    pub(crate) resolved: OpticalMenuResolvedTargetPayload,
 }
 
 /// One button of a menu page.
@@ -342,45 +186,23 @@ impl From<OpticalMenuTarget> for OpticalMenuTargetPayload {
 #[graphql(name = "OpticalMenuButton")]
 pub struct OpticalMenuButtonPayload {
     /// The button's number in its page's buttons, from 0.
-    number: i32,
+    pub(crate) number: i32,
     /// Whether the button acts as soon as it is selected: a page whose
     /// buttons all do only passes on.
-    auto_action: bool,
+    pub(crate) auto_action: bool,
     /// Its hot zone on the page.
-    rect: OpticalMenuRectPayload,
+    pub(crate) rect: OpticalMenuRectPayload,
     /// The part of the page that shows the button once it is cut from the
     /// page's `BACKGROUND` preview: where its words were read, else its own
     /// place. Null when a picture of its own shows it. The disc painted such
     /// a button's words into the page, and its pictures are only a
     /// highlight.
-    background_area: Option<OpticalMenuRectPayload>,
+    pub(crate) background_area: Option<OpticalMenuRectPayload>,
     /// Its pictures, one per state it has one in. A picture may be fully
     /// transparent when the disc draws the button into the video.
-    pictures: Vec<OpticalMenuPicturePayload>,
+    pub(crate) pictures: Vec<OpticalMenuPicturePayload>,
     /// What it leads to, in the order the disc names them.
-    targets: Vec<OpticalMenuTargetPayload>,
-}
-
-impl OpticalMenuButtonPayload {
-    fn new(
-        import_id: &str,
-        version: Option<&str>,
-        button: OpticalMenuButton,
-        painted_area: Option<OpticalMenuRect>,
-    ) -> Self {
-        Self {
-            number: int(button.number),
-            auto_action: button.auto_action,
-            rect: button.rect.into(),
-            background_area: painted_area.map(Into::into),
-            pictures: button
-                .pictures
-                .into_iter()
-                .map(|picture| OpticalMenuPicturePayload::new(import_id, version, picture))
-                .collect(),
-            targets: button.targets.into_iter().map(Into::into).collect(),
-        }
-    }
+    pub(crate) targets: Vec<OpticalMenuTargetPayload>,
 }
 
 /// One page of a disc menu.
@@ -388,48 +210,22 @@ impl OpticalMenuButtonPayload {
 #[graphql(name = "OpticalMenuPage")]
 pub struct OpticalMenuPagePayload {
     /// The page's number in the menu's pages, from 0.
-    number: i32,
+    pub(crate) number: i32,
     /// Whether the page only passes on to another: it has buttons and every
     /// one acts as soon as it is selected. It is never shown for a choice.
-    passes_on: bool,
+    pub(crate) passes_on: bool,
     /// The page's width in pixels.
-    width: i32,
+    pub(crate) width: i32,
     /// The page's height in pixels.
-    height: i32,
+    pub(crate) height: i32,
     /// Whether the disc names a frame the page is drawn over, which a
     /// `BACKGROUND` preview makes.
-    has_background: bool,
+    pub(crate) has_background: bool,
     /// Every button drawn at page size over a transparent page, one per
     /// state.
-    composites: Vec<OpticalMenuPicturePayload>,
+    pub(crate) composites: Vec<OpticalMenuPicturePayload>,
     /// The page's buttons.
-    buttons: Vec<OpticalMenuButtonPayload>,
-}
-
-impl OpticalMenuPagePayload {
-    fn new(import_id: &str, version: Option<&str>, page: OpticalMenuPage) -> Self {
-        let painted_areas = page.painted_areas();
-        Self {
-            number: int(page.number),
-            passes_on: page.passes_on,
-            width: page.width.into(),
-            height: page.height.into(),
-            has_background: page.background.is_some(),
-            composites: page
-                .composites
-                .into_iter()
-                .map(|picture| OpticalMenuPicturePayload::new(import_id, version, picture))
-                .collect(),
-            buttons: page
-                .buttons
-                .into_iter()
-                .zip(painted_areas)
-                .map(|(button, area)| {
-                    OpticalMenuButtonPayload::new(import_id, version, button, area)
-                })
-                .collect(),
-        }
-    }
+    pub(crate) buttons: Vec<OpticalMenuButtonPayload>,
 }
 
 /// A button, by its page's number and its own.
@@ -437,18 +233,9 @@ impl OpticalMenuPagePayload {
 #[graphql(name = "OpticalMenuButtonRef")]
 pub struct OpticalMenuButtonRefPayload {
     /// The page's number.
-    page: i32,
+    pub(crate) page: i32,
     /// The button's number in the page.
-    button: i32,
-}
-
-impl From<OpticalMenuButtonRef> for OpticalMenuButtonRefPayload {
-    fn from(value: OpticalMenuButtonRef) -> Self {
-        Self {
-            page: int(value.page),
-            button: int(value.button),
-        }
-    }
+    pub(crate) button: i32,
 }
 
 /// The buttons that lead to one disc title.
@@ -456,18 +243,9 @@ impl From<OpticalMenuButtonRef> for OpticalMenuButtonRefPayload {
 #[graphql(name = "OpticalMenuTitleButtons")]
 pub struct OpticalMenuTitleButtonsPayload {
     /// The disc title, as `opticalDiscTitles` names it.
-    title_id: String,
+    pub(crate) title_id: String,
     /// The buttons that play it.
-    buttons: Vec<OpticalMenuButtonRefPayload>,
-}
-
-impl From<OpticalMenuTitleButtons> for OpticalMenuTitleButtonsPayload {
-    fn from(value: OpticalMenuTitleButtons) -> Self {
-        Self {
-            title_id: value.title_id,
-            buttons: value.buttons.into_iter().map(Into::into).collect(),
-        }
-    }
+    pub(crate) buttons: Vec<OpticalMenuButtonRefPayload>,
 }
 
 /// What the menu shown was drawn from.
@@ -481,16 +259,6 @@ pub enum OpticalMenuOriginValue {
     PartialRead,
     /// The whole read.
     FullRead,
-}
-
-impl From<OpticalMenuOrigin> for OpticalMenuOriginValue {
-    fn from(value: OpticalMenuOrigin) -> Self {
-        match value {
-            OpticalMenuOrigin::LibraryFetch => Self::LibraryFetch,
-            OpticalMenuOrigin::PartialRead => Self::PartialRead,
-            OpticalMenuOrigin::FullRead => Self::FullRead,
-        }
-    }
 }
 
 /// How fetching a disc's menu ahead of its read ended. After every end but
@@ -534,78 +302,28 @@ pub enum OpticalMenuFetchValue {
     Failed,
 }
 
-impl From<OpticalMenuFetch> for OpticalMenuFetchValue {
-    fn from(value: OpticalMenuFetch) -> Self {
-        match value {
-            OpticalMenuFetch::Fetched => Self::Fetched,
-            OpticalMenuFetch::NoRegistration => Self::NoRegistration,
-            OpticalMenuFetch::NotSupported => Self::NotSupported,
-            OpticalMenuFetch::LibraryMissing => Self::LibraryMissing,
-            OpticalMenuFetch::OpenFailed => Self::OpenFailed,
-            OpticalMenuFetch::TimedOut => Self::TimedOut,
-            OpticalMenuFetch::ClipNotFound => Self::ClipNotFound,
-            OpticalMenuFetch::DecryptFailed => Self::DecryptFailed,
-            OpticalMenuFetch::Scrambled => Self::Scrambled,
-            OpticalMenuFetch::DiscUnreadable => Self::DiscUnreadable,
-            OpticalMenuFetch::TooLarge => Self::TooLarge,
-            OpticalMenuFetch::NoMenu => Self::NoMenu,
-            OpticalMenuFetch::DriveBusy => Self::DriveBusy,
-            OpticalMenuFetch::HelperFailed => Self::HelperFailed,
-            OpticalMenuFetch::DriveNeeded => Self::DriveNeeded,
-            OpticalMenuFetch::Undrawable => Self::Undrawable,
-            OpticalMenuFetch::Failed => Self::Failed,
-        }
-    }
-}
-
 /// An import's disc menu.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalDiscMenu")]
 pub struct OpticalDiscMenuPayload {
     /// What Scryer knows of the menu.
-    status: OpticalMenuStatusValue,
+    pub(crate) status: OpticalMenuStatusValue,
     /// The menu's pages, in order; empty unless `AVAILABLE`.
-    pages: Vec<OpticalMenuPagePayload>,
+    pub(crate) pages: Vec<OpticalMenuPagePayload>,
     /// For each disc title a button leads to, those buttons.
-    titles: Vec<OpticalMenuTitleButtonsPayload>,
+    pub(crate) titles: Vec<OpticalMenuTitleButtonsPayload>,
     /// The menu language it was read and drawn in, a two-letter code: the
     /// instance's metadata language where the disc has it, else the disc's
     /// first. Null when the disc names none.
-    language: Option<String>,
+    pub(crate) language: Option<String>,
     /// What the menu was drawn from. Null before it is drawn, and for one
     /// drawn before Scryer kept this.
-    origin: Option<OpticalMenuOriginValue>,
+    pub(crate) origin: Option<OpticalMenuOriginValue>,
     /// Whether the menu is being fetched from the disc ahead of its read
     /// now.
-    fetching_ahead: bool,
+    pub(crate) fetching_ahead: bool,
     /// How the last fetch ahead of the read ended. Null when none ended.
-    ahead_fetch: Option<OpticalMenuFetchValue>,
-}
-
-impl OpticalDiscMenuPayload {
-    /// `menu` of the import, with whether it is fetched ahead of the read
-    /// now and how the last such fetch ended.
-    pub fn new(
-        import_id: &str,
-        menu: OpticalDiscMenu,
-        (fetching_ahead, ahead_fetch): (bool, Option<OpticalMenuFetch>),
-    ) -> Self {
-        // A menu drawn again has pictures of its own at the same places.
-        let version = menu.read_hash.as_deref().and_then(|hash| hash.get(..16));
-        Self {
-            origin: menu.origin.map(Into::into),
-            fetching_ahead,
-            ahead_fetch: ahead_fetch.map(Into::into),
-            status: menu.status.into(),
-            pages: menu
-                .pages
-                .into_iter()
-                .map(|page| OpticalMenuPagePayload::new(import_id, version, page))
-                .collect(),
-            titles: menu.titles.into_iter().map(Into::into).collect(),
-            language: menu.language,
-        }
-    }
+    pub(crate) ahead_fetch: Option<OpticalMenuFetchValue>,
 }
 
 /// What a preview shows.
@@ -637,30 +355,19 @@ pub enum OpticalPreviewStateValue {
     Failed,
 }
 
-impl From<OpticalPreviewState> for OpticalPreviewStateValue {
-    fn from(value: OpticalPreviewState) -> Self {
-        match value {
-            OpticalPreviewState::Waiting => Self::Waiting,
-            OpticalPreviewState::Running => Self::Running,
-            OpticalPreviewState::Ready => Self::Ready,
-            OpticalPreviewState::Failed => Self::Failed,
-        }
-    }
-}
-
 /// One file of a finished preview.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalPreviewFile")]
 pub struct OpticalPreviewFilePayload {
     /// The file's index in its preview: a sheet or frame in order, or 0 for
     /// a clip.
-    index: i32,
+    pub(crate) index: i32,
     /// Its size in bytes.
-    size_bytes: Long,
+    pub(crate) size_bytes: Long,
     /// Where it is served, from the server's root: a same-origin route that
     /// needs the caller's session in the `Authorization` header and answers
     /// byte ranges.
-    url: String,
+    pub(crate) url: String,
 }
 
 /// One preview of an import.
@@ -668,84 +375,25 @@ pub struct OpticalPreviewFilePayload {
 #[graphql(name = "OpticalPreview")]
 pub struct OpticalPreviewPayload {
     /// The preview's number in its import.
-    number: i32,
+    pub(crate) number: i32,
     /// What it shows.
-    kind: OpticalPreviewKindValue,
+    pub(crate) kind: OpticalPreviewKindValue,
     /// For `BACKGROUND`, the menu page's number.
-    page: Option<i32>,
+    pub(crate) page: Option<i32>,
     /// For a title's preview, the disc title, as `opticalDiscTitles` names
     /// it.
-    title_id: Option<String>,
+    pub(crate) title_id: Option<String>,
     /// For `CLIP`, where it starts in the title, in milliseconds.
-    start_ms: Option<Long>,
+    pub(crate) start_ms: Option<Long>,
     /// Where it is.
-    state: OpticalPreviewStateValue,
+    pub(crate) state: OpticalPreviewStateValue,
     /// The `OPTICAL_*` code a failed preview ended with.
-    reason_code: Option<String>,
+    pub(crate) reason_code: Option<String>,
     /// The media type of its files: `image/avif` for stills, `video/mp4`
     /// for a clip.
-    media_type: String,
+    pub(crate) media_type: String,
     /// Its files once `READY`, by index; empty before.
-    files: Vec<OpticalPreviewFilePayload>,
-}
-
-impl OpticalPreviewPayload {
-    pub fn new(import_id: &str, preview: OpticalPreview) -> Self {
-        let media_type = preview.request.media_type().to_owned();
-        let (kind, page, title_id, start_ms) = match preview.request {
-            OpticalPreviewRequest::Background { page } => (
-                OpticalPreviewKindValue::Background,
-                Some(int(page)),
-                None,
-                None,
-            ),
-            OpticalPreviewRequest::ChapterFrames { title_id } => (
-                OpticalPreviewKindValue::ChapterFrames,
-                None,
-                Some(title_id),
-                None,
-            ),
-            OpticalPreviewRequest::ScrubStrip { title_id } => (
-                OpticalPreviewKindValue::ScrubStrip,
-                None,
-                Some(title_id),
-                None,
-            ),
-            OpticalPreviewRequest::Clip { title_id, start_ms } => (
-                OpticalPreviewKindValue::Clip,
-                None,
-                Some(title_id),
-                Some(long(start_ms)),
-            ),
-        };
-        let files = preview
-            .files
-            .iter()
-            .enumerate()
-            .map(|(index, size)| {
-                let index = u32::try_from(index).unwrap_or(u32::MAX);
-                OpticalPreviewFilePayload {
-                    index: int(index),
-                    size_bytes: long(*size),
-                    url: optical_preview_file_path(import_id, preview.number, index),
-                }
-            })
-            .collect();
-        Self {
-            number: int(preview.number),
-            kind,
-            page,
-            title_id,
-            start_ms,
-            state: preview.state.into(),
-            reason_code: preview
-                .reason
-                .as_ref()
-                .map(|reason| reason.code().to_owned()),
-            media_type,
-            files,
-        }
-    }
+    pub(crate) files: Vec<OpticalPreviewFilePayload>,
 }
 
 /// The frame a menu page is drawn over.
@@ -753,7 +401,7 @@ impl OpticalPreviewPayload {
 #[graphql(name = "OpticalBackgroundPreviewInput")]
 pub struct OpticalBackgroundPreviewInput {
     /// The page's number in the menu's pages.
-    page: u32,
+    pub(crate) page: u32,
 }
 
 /// A preview of one disc title.
@@ -761,7 +409,7 @@ pub struct OpticalBackgroundPreviewInput {
 #[graphql(name = "OpticalTitlePreviewInput")]
 pub struct OpticalTitlePreviewInput {
     /// The disc title, as `opticalDiscTitles` names it.
-    title_id: String,
+    pub(crate) title_id: String,
 }
 
 /// A clip of one disc title.
@@ -769,9 +417,9 @@ pub struct OpticalTitlePreviewInput {
 #[graphql(name = "OpticalClipPreviewInput")]
 pub struct OpticalClipPreviewInput {
     /// The disc title, as `opticalDiscTitles` names it.
-    title_id: String,
+    pub(crate) title_id: String,
     /// Where the clip starts in the title, in milliseconds.
-    start_ms: Long,
+    pub(crate) start_ms: Long,
 }
 
 /// Which preview to make: exactly one.
@@ -788,40 +436,13 @@ pub enum OpticalPreviewRequestInput {
     Clip(OpticalClipPreviewInput),
 }
 
-impl From<OpticalPreviewRequestInput> for OpticalPreviewRequest {
-    fn from(value: OpticalPreviewRequestInput) -> Self {
-        match value {
-            OpticalPreviewRequestInput::Background(input) => Self::Background { page: input.page },
-            OpticalPreviewRequestInput::ChapterFrames(input) => Self::ChapterFrames {
-                title_id: input.title_id,
-            },
-            OpticalPreviewRequestInput::ScrubStrip(input) => Self::ScrubStrip {
-                title_id: input.title_id,
-            },
-            OpticalPreviewRequestInput::Clip(input) => Self::Clip {
-                title_id: input.title_id,
-                start_ms: u64::try_from(input.start_ms.0).unwrap_or(0),
-            },
-        }
-    }
-}
-
 /// A ticket that opens one preview file for a player that cannot send the
 /// session, until it lapses.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalPreviewTicket")]
 pub struct OpticalPreviewTicketPayload {
     /// The ticket, sent as the file route's `ticket` query parameter.
-    ticket: String,
+    pub(crate) ticket: String,
     /// When it lapses; a new one is asked for then.
-    expires_at: chrono::DateTime<chrono::Utc>,
-}
-
-impl From<scryer_application::optical::OpticalPreviewTicket> for OpticalPreviewTicketPayload {
-    fn from(value: scryer_application::optical::OpticalPreviewTicket) -> Self {
-        Self {
-            ticket: value.ticket,
-            expires_at: value.expires_at,
-        }
-    }
+    pub(crate) expires_at: chrono::DateTime<chrono::Utc>,
 }

@@ -1,14 +1,14 @@
 //! What a transcode worker's ffmpeg and hardware can do, as GraphQL types
 //! that mirror the worker's report.
 
+use crate::resolve::*;
 use async_graphql::{Enum, SimpleObject};
-use scryer_application::transcoding::workers::capabilities as domain;
 
 /// What kind of stream a codec handles.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
     name = "TranscodeWorkerMediaKind",
-    remote = "domain::WorkerMediaKind",
+    remote = "app_capabilities::WorkerMediaKind",
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerMediaKindValue {
@@ -30,7 +30,7 @@ pub enum TranscodeWorkerMediaKindValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
     name = "TranscodeWorkerHardwareFamily",
-    remote = "domain::WorkerHardwareFamily",
+    remote = "app_capabilities::WorkerHardwareFamily",
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerHardwareFamilyValue {
@@ -54,7 +54,7 @@ pub enum TranscodeWorkerHardwareFamilyValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
     name = "TranscodeWorkerVideoEncoder",
-    remote = "domain::WorkerVideoEncoder",
+    remote = "app_capabilities::WorkerVideoEncoder",
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerVideoEncoderValue {
@@ -122,7 +122,7 @@ pub enum TranscodeWorkerVideoEncoderValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
     name = "TranscodeWorkerFfmpegLicence",
-    remote = "domain::WorkerFfmpegLicence",
+    remote = "app_capabilities::WorkerFfmpegLicence",
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerFfmpegLicenceValue {
@@ -148,7 +148,7 @@ pub enum TranscodeWorkerFfmpegLicenceValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
     name = "TranscodeWorkerFfmpegListing",
-    remote = "domain::WorkerFfmpegListing",
+    remote = "app_capabilities::WorkerFfmpegListing",
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerFfmpegListingValue {
@@ -180,7 +180,7 @@ pub enum TranscodeWorkerFfmpegListingValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
     name = "TranscodeWorkerGpuVendor",
-    remote = "domain::WorkerGpuVendor",
+    remote = "app_capabilities::WorkerGpuVendor",
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerGpuVendorValue {
@@ -206,7 +206,7 @@ pub enum TranscodeWorkerGpuVendorValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
     name = "TranscodeWorkerProbeKind",
-    remote = "domain::WorkerProbeKind",
+    remote = "app_capabilities::WorkerProbeKind",
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerProbeKindValue {
@@ -222,7 +222,7 @@ pub enum TranscodeWorkerProbeKindValue {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
     name = "TranscodeWorkerProbeFailure",
-    remote = "domain::WorkerProbeFailure",
+    remote = "app_capabilities::WorkerProbeFailure",
     rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TranscodeWorkerProbeFailureValue {
@@ -245,39 +245,23 @@ pub enum TranscodeWorkerProbeFailureValue {
 #[graphql(name = "TranscodeWorkerCodec")]
 pub struct TranscodeWorkerCodecPayload {
     /// ffmpeg's name for it.
-    name: String,
+    pub(crate) name: String,
     /// The kind of stream it handles.
-    kind: TranscodeWorkerMediaKindValue,
+    pub(crate) kind: TranscodeWorkerMediaKindValue,
     /// Whether it supports frame threading.
-    frame_threads: bool,
+    pub(crate) frame_threads: bool,
     /// Whether it supports slice threading.
-    slice_threads: bool,
+    pub(crate) slice_threads: bool,
     /// Whether ffmpeg marks it experimental.
-    experimental: bool,
+    pub(crate) experimental: bool,
     /// Whether it runs on hardware.
-    hardware: bool,
+    pub(crate) hardware: bool,
     /// Its hardware family, when it has one.
-    family: Option<TranscodeWorkerHardwareFamilyValue>,
+    pub(crate) family: Option<TranscodeWorkerHardwareFamilyValue>,
     /// The codec it handles, when ffmpeg names one.
-    codec: Option<String>,
+    pub(crate) codec: Option<String>,
     /// ffmpeg's description of it.
-    description: String,
-}
-
-impl From<domain::WorkerCodec> for TranscodeWorkerCodecPayload {
-    fn from(value: domain::WorkerCodec) -> Self {
-        Self {
-            name: value.name,
-            kind: value.kind.into(),
-            frame_threads: value.frame_threads,
-            slice_threads: value.slice_threads,
-            experimental: value.experimental,
-            hardware: value.hardware,
-            family: value.family.map(Into::into),
-            codec: value.codec,
-            description: value.description,
-        }
-    }
+    pub(crate) description: String,
 }
 
 /// What one of the video encoders a pass may name supports.
@@ -285,33 +269,19 @@ impl From<domain::WorkerCodec> for TranscodeWorkerCodecPayload {
 #[graphql(name = "TranscodeWorkerVideoEncoderDetail")]
 pub struct TranscodeWorkerVideoEncoderDetailPayload {
     /// ffmpeg's name for it.
-    name: String,
+    pub(crate) name: String,
     /// The encoder this is.
-    encoder: TranscodeWorkerVideoEncoderValue,
+    pub(crate) encoder: TranscodeWorkerVideoEncoderValue,
     /// Whether it runs on hardware.
-    hardware: bool,
+    pub(crate) hardware: bool,
     /// The hardware device types it takes.
-    hardware_devices: Vec<String>,
+    pub(crate) hardware_devices: Vec<String>,
     /// The pixel formats it accepts.
-    pixel_formats: Vec<String>,
+    pub(crate) pixel_formats: Vec<String>,
     /// The bit depths it can encode.
-    bit_depths: Vec<i32>,
+    pub(crate) bit_depths: Vec<i32>,
     /// The profiles it offers.
-    profiles: Vec<String>,
-}
-
-impl From<domain::WorkerVideoEncoderDetail> for TranscodeWorkerVideoEncoderDetailPayload {
-    fn from(value: domain::WorkerVideoEncoderDetail) -> Self {
-        Self {
-            name: value.name,
-            encoder: value.encoder.into(),
-            hardware: value.hardware,
-            hardware_devices: value.hardware_devices,
-            pixel_formats: value.pixel_formats,
-            bit_depths: value.bit_depths.into_iter().map(i32::from).collect(),
-            profiles: value.profiles,
-        }
-    }
+    pub(crate) profiles: Vec<String>,
 }
 
 /// A library version.
@@ -319,21 +289,11 @@ impl From<domain::WorkerVideoEncoderDetail> for TranscodeWorkerVideoEncoderDetai
 #[graphql(name = "TranscodeWorkerLibVersion")]
 pub struct TranscodeWorkerLibVersionPayload {
     /// The major version.
-    major: i64,
+    pub(crate) major: i64,
     /// The minor version.
-    minor: i64,
+    pub(crate) minor: i64,
     /// The micro version.
-    micro: i64,
-}
-
-impl From<domain::WorkerLibVersion> for TranscodeWorkerLibVersionPayload {
-    fn from(value: domain::WorkerLibVersion) -> Self {
-        Self {
-            major: i64::from(value.major),
-            minor: i64::from(value.minor),
-            micro: i64::from(value.micro),
-        }
-    }
+    pub(crate) micro: i64,
 }
 
 /// One of ffmpeg's libraries.
@@ -341,21 +301,11 @@ impl From<domain::WorkerLibVersion> for TranscodeWorkerLibVersionPayload {
 #[graphql(name = "TranscodeWorkerLibraryVersion")]
 pub struct TranscodeWorkerLibraryVersionPayload {
     /// The library's name, such as `libavcodec`.
-    name: String,
+    pub(crate) name: String,
     /// The version ffmpeg was built against.
-    built: Option<TranscodeWorkerLibVersionPayload>,
+    pub(crate) built: Option<TranscodeWorkerLibVersionPayload>,
     /// The version it runs with.
-    linked: Option<TranscodeWorkerLibVersionPayload>,
-}
-
-impl From<domain::WorkerLibraryVersion> for TranscodeWorkerLibraryVersionPayload {
-    fn from(value: domain::WorkerLibraryVersion) -> Self {
-        Self {
-            name: value.name,
-            built: value.built.map(Into::into),
-            linked: value.linked.map(Into::into),
-        }
-    }
+    pub(crate) linked: Option<TranscodeWorkerLibVersionPayload>,
 }
 
 /// How the worker's ffmpeg was built.
@@ -363,24 +313,13 @@ impl From<domain::WorkerLibraryVersion> for TranscodeWorkerLibraryVersionPayload
 #[graphql(name = "TranscodeWorkerFfmpegBuild")]
 pub struct TranscodeWorkerFfmpegBuildPayload {
     /// Its configure flags.
-    configuration: Vec<String>,
+    pub(crate) configuration: Vec<String>,
     /// The versions of ffmpeg's libraries.
-    libraries: Vec<TranscodeWorkerLibraryVersionPayload>,
+    pub(crate) libraries: Vec<TranscodeWorkerLibraryVersionPayload>,
     /// The licence the build is under.
-    licence: TranscodeWorkerFfmpegLicenceValue,
+    pub(crate) licence: TranscodeWorkerFfmpegLicenceValue,
     /// The compiler it was built with, when ffmpeg names it.
-    compiler: Option<String>,
-}
-
-impl From<domain::WorkerFfmpegBuild> for TranscodeWorkerFfmpegBuildPayload {
-    fn from(value: domain::WorkerFfmpegBuild) -> Self {
-        Self {
-            configuration: value.configuration,
-            libraries: value.libraries.into_iter().map(Into::into).collect(),
-            licence: value.licence.into(),
-            compiler: value.compiler,
-        }
-    }
+    pub(crate) compiler: Option<String>,
 }
 
 /// Everything the worker's ffmpeg lists.
@@ -388,46 +327,27 @@ impl From<domain::WorkerFfmpegBuild> for TranscodeWorkerFfmpegBuildPayload {
 #[graphql(name = "TranscodeWorkerFfmpegCapabilities")]
 pub struct TranscodeWorkerFfmpegCapabilitiesPayload {
     /// Every decoder ffmpeg lists.
-    decoders: Vec<TranscodeWorkerCodecPayload>,
+    pub(crate) decoders: Vec<TranscodeWorkerCodecPayload>,
     /// Every encoder ffmpeg lists.
-    encoders: Vec<TranscodeWorkerCodecPayload>,
+    pub(crate) encoders: Vec<TranscodeWorkerCodecPayload>,
     /// The video encoders a pass may name that this ffmpeg has.
-    video_encoders: Vec<TranscodeWorkerVideoEncoderDetailPayload>,
+    pub(crate) video_encoders: Vec<TranscodeWorkerVideoEncoderDetailPayload>,
     /// The demuxers ffmpeg lists.
-    demuxers: Vec<String>,
+    pub(crate) demuxers: Vec<String>,
     /// The muxers ffmpeg lists.
-    muxers: Vec<String>,
+    pub(crate) muxers: Vec<String>,
     /// The filters ffmpeg lists.
-    filters: Vec<String>,
+    pub(crate) filters: Vec<String>,
     /// The bitstream filters ffmpeg lists.
-    bitstream_filters: Vec<String>,
+    pub(crate) bitstream_filters: Vec<String>,
     /// The protocols ffmpeg can read from.
-    input_protocols: Vec<String>,
+    pub(crate) input_protocols: Vec<String>,
     /// The protocols ffmpeg can write to.
-    output_protocols: Vec<String>,
+    pub(crate) output_protocols: Vec<String>,
     /// How ffmpeg was built.
-    build: TranscodeWorkerFfmpegBuildPayload,
+    pub(crate) build: TranscodeWorkerFfmpegBuildPayload,
     /// Listings the worker could not read.
-    unavailable: Vec<TranscodeWorkerFfmpegListingValue>,
-}
-
-impl From<domain::WorkerFfmpegCapabilities> for TranscodeWorkerFfmpegCapabilitiesPayload {
-    fn from(value: domain::WorkerFfmpegCapabilities) -> Self {
-        let codecs = |list: Vec<domain::WorkerCodec>| list.into_iter().map(Into::into).collect();
-        Self {
-            decoders: codecs(value.decoders),
-            encoders: codecs(value.encoders),
-            video_encoders: value.video_encoders.into_iter().map(Into::into).collect(),
-            demuxers: value.demuxers,
-            muxers: value.muxers,
-            filters: value.filters,
-            bitstream_filters: value.bitstream_filters,
-            input_protocols: value.input_protocols,
-            output_protocols: value.output_protocols,
-            build: value.build.into(),
-            unavailable: value.unavailable.into_iter().map(Into::into).collect(),
-        }
-    }
+    pub(crate) unavailable: Vec<TranscodeWorkerFfmpegListingValue>,
 }
 
 /// A GPU the worker found.
@@ -435,36 +355,21 @@ impl From<domain::WorkerFfmpegCapabilities> for TranscodeWorkerFfmpegCapabilitie
 #[graphql(name = "TranscodeWorkerGpuDevice")]
 pub struct TranscodeWorkerGpuDevicePayload {
     /// The id the worker gave it, such as `gpu0`.
-    id: String,
+    pub(crate) id: String,
     /// Families whose probes ran on it.
-    families: Vec<TranscodeWorkerHardwareFamilyValue>,
+    pub(crate) families: Vec<TranscodeWorkerHardwareFamilyValue>,
     /// Its maker.
-    vendor: TranscodeWorkerGpuVendorValue,
+    pub(crate) vendor: TranscodeWorkerGpuVendorValue,
     /// Its PCI vendor id, when the system shows it.
-    vendor_id: Option<i32>,
+    pub(crate) vendor_id: Option<i32>,
     /// Its PCI device id, when the system shows it.
-    device_id: Option<i32>,
+    pub(crate) device_id: Option<i32>,
     /// The kernel driver bound to it.
-    driver: Option<String>,
+    pub(crate) driver: Option<String>,
     /// Hardware encoders whose encode probe passed on it.
-    encoders: Vec<String>,
+    pub(crate) encoders: Vec<String>,
     /// Codecs whose hardware decode probe passed on it.
-    decoders: Vec<String>,
-}
-
-impl From<domain::WorkerGpuDevice> for TranscodeWorkerGpuDevicePayload {
-    fn from(value: domain::WorkerGpuDevice) -> Self {
-        Self {
-            id: value.id,
-            families: value.families.into_iter().map(Into::into).collect(),
-            vendor: value.vendor.into(),
-            vendor_id: value.vendor_id.map(i32::from),
-            device_id: value.device_id.map(i32::from),
-            driver: value.driver,
-            encoders: value.encoders,
-            decoders: value.decoders,
-        }
-    }
+    pub(crate) decoders: Vec<String>,
 }
 
 /// One probe encode or decode on hardware.
@@ -472,28 +377,16 @@ impl From<domain::WorkerGpuDevice> for TranscodeWorkerGpuDevicePayload {
 #[graphql(name = "TranscodeWorkerHardwareProbe")]
 pub struct TranscodeWorkerHardwareProbePayload {
     /// Whether it encoded or decoded.
-    kind: TranscodeWorkerProbeKindValue,
+    pub(crate) kind: TranscodeWorkerProbeKindValue,
     /// The encoder (`hevc_vaapi`) or decoded codec.
-    name: String,
+    pub(crate) name: String,
     /// The hardware family it ran on.
-    family: TranscodeWorkerHardwareFamilyValue,
+    pub(crate) family: TranscodeWorkerHardwareFamilyValue,
     /// The GPU it ran on; null for families that need no device (NVENC,
     /// VideoToolbox, Vulkan).
-    device: Option<String>,
+    pub(crate) device: Option<String>,
     /// Why it failed; null when it passed.
-    failure: Option<TranscodeWorkerProbeFailureValue>,
-}
-
-impl From<domain::WorkerHardwareProbe> for TranscodeWorkerHardwareProbePayload {
-    fn from(value: domain::WorkerHardwareProbe) -> Self {
-        Self {
-            kind: value.kind.into(),
-            name: value.name,
-            family: value.family.into(),
-            device: value.device,
-            failure: value.failure.map(Into::into),
-        }
-    }
+    pub(crate) failure: Option<TranscodeWorkerProbeFailureValue>,
 }
 
 /// What a worker's ffmpeg and hardware can do, as it reported at its last
@@ -502,22 +395,11 @@ impl From<domain::WorkerHardwareProbe> for TranscodeWorkerHardwareProbePayload {
 #[graphql(name = "TranscodeWorkerCapabilities")]
 pub struct TranscodeWorkerCapabilitiesPayload {
     /// What the worker's ffmpeg lists and how it was built.
-    ffmpeg: TranscodeWorkerFfmpegCapabilitiesPayload,
+    pub(crate) ffmpeg: TranscodeWorkerFfmpegCapabilitiesPayload,
     /// The hardware decode methods ffmpeg was built with.
-    hwaccels: Vec<String>,
+    pub(crate) hwaccels: Vec<String>,
     /// The GPUs the worker found.
-    devices: Vec<TranscodeWorkerGpuDevicePayload>,
+    pub(crate) devices: Vec<TranscodeWorkerGpuDevicePayload>,
     /// Every hardware probe, passed or not.
-    probes: Vec<TranscodeWorkerHardwareProbePayload>,
-}
-
-impl From<domain::WorkerCapabilities> for TranscodeWorkerCapabilitiesPayload {
-    fn from(value: domain::WorkerCapabilities) -> Self {
-        Self {
-            ffmpeg: value.ffmpeg.into(),
-            hwaccels: value.hwaccels,
-            devices: value.devices.into_iter().map(Into::into).collect(),
-            probes: value.probes.into_iter().map(Into::into).collect(),
-        }
-    }
+    pub(crate) probes: Vec<TranscodeWorkerHardwareProbePayload>,
 }

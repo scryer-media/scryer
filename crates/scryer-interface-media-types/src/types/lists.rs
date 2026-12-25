@@ -6,12 +6,6 @@ use super::{
 };
 use async_graphql::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
-use scryer_application::lists::accounts::ListAccountPollStatus;
-use scryer_application::lists::catalog::{ListAuthBadge, ListNoteTone, ListSourceParamType};
-use scryer_domain::{
-    ListExclusionScope, ListMembershipState, ListMode, ListOnLeave, ListPolicy, ListScope,
-    ListSyncRunOutcome, ListSyncState, UserListAccountStatus,
-};
 
 /// Which side of the privacy boundary a list sits on.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -21,15 +15,6 @@ pub enum ListScopeValue {
     Public,
     /// One member's own list.
     Personal,
-}
-
-impl ListScopeValue {
-    pub fn from_domain(value: ListScope) -> Self {
-        match value {
-            ListScope::Public => Self::Public,
-            ListScope::Personal => Self::Personal,
-        }
-    }
 }
 
 /// What a sync does with a list title the library does not have.
@@ -47,26 +32,6 @@ pub enum ListModeValue {
     Discover,
 }
 
-impl ListModeValue {
-    pub fn from_domain(value: ListMode) -> Self {
-        match value {
-            ListMode::Add => Self::Add,
-            ListMode::Hold => Self::Hold,
-            ListMode::Request => Self::Request,
-            ListMode::Discover => Self::Discover,
-        }
-    }
-
-    pub fn into_domain(self) -> ListMode {
-        match self {
-            Self::Add => ListMode::Add,
-            Self::Hold => ListMode::Hold,
-            Self::Request => ListMode::Request,
-            Self::Discover => ListMode::Discover,
-        }
-    }
-}
-
 /// What happens to a title the list added when it leaves the list. Lists
 /// never remove a title.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -80,26 +45,6 @@ pub enum ListOnLeaveValue {
     Unmonitor,
     /// Tag the title.
     Tag,
-}
-
-impl ListOnLeaveValue {
-    pub fn from_domain(value: ListOnLeave) -> Self {
-        match value {
-            ListOnLeave::Keep => Self::Keep,
-            ListOnLeave::Log => Self::Log,
-            ListOnLeave::Unmonitor => Self::Unmonitor,
-            ListOnLeave::Tag => Self::Tag,
-        }
-    }
-
-    pub fn into_domain(self) -> ListOnLeave {
-        match self {
-            Self::Keep => ListOnLeave::Keep,
-            Self::Log => ListOnLeave::Log,
-            Self::Unmonitor => ListOnLeave::Unmonitor,
-            Self::Tag => ListOnLeave::Tag,
-        }
-    }
 }
 
 /// A list's health as of its last sync.
@@ -116,17 +61,6 @@ pub enum ListSyncStateValue {
     Off,
 }
 
-impl ListSyncStateValue {
-    pub fn from_domain(value: ListSyncState) -> Self {
-        match value {
-            ListSyncState::Ok => Self::Ok,
-            ListSyncState::New => Self::New,
-            ListSyncState::Fail => Self::Fail,
-            ListSyncState::Off => Self::Off,
-        }
-    }
-}
-
 /// How a member's personal-list requests are admitted.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "ListPolicy", rename_items = "SCREAMING_SNAKE_CASE")]
@@ -139,24 +73,6 @@ pub enum ListPolicyValue {
     None,
 }
 
-impl ListPolicyValue {
-    pub fn from_domain(value: ListPolicy) -> Self {
-        match value {
-            ListPolicy::Auto => Self::Auto,
-            ListPolicy::Approval => Self::Approval,
-            ListPolicy::None => Self::None,
-        }
-    }
-
-    pub fn into_domain(self) -> ListPolicy {
-        match self {
-            Self::Auto => ListPolicy::Auto,
-            Self::Approval => ListPolicy::Approval,
-            Self::None => ListPolicy::None,
-        }
-    }
-}
-
 /// Which lists an exclusion applies to.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "ListExclusionScope", rename_items = "SCREAMING_SNAKE_CASE")]
@@ -165,15 +81,6 @@ pub enum ListExclusionScopeValue {
     AllLists,
     /// One public list.
     List,
-}
-
-impl ListExclusionScopeValue {
-    pub fn from_domain(value: &ListExclusionScope) -> Self {
-        match value {
-            ListExclusionScope::AllLists => Self::AllLists,
-            ListExclusionScope::List { .. } => Self::List,
-        }
-    }
 }
 
 /// How one sync of one list ended.
@@ -186,16 +93,6 @@ pub enum ListSyncRunOutcomeValue {
     Failed,
     /// Nothing was read.
     Skipped,
-}
-
-impl ListSyncRunOutcomeValue {
-    pub fn from_domain(value: ListSyncRunOutcome) -> Self {
-        match value {
-            ListSyncRunOutcome::Succeeded => Self::Succeeded,
-            ListSyncRunOutcome::Failed => Self::Failed,
-            ListSyncRunOutcome::Skipped => Self::Skipped,
-        }
-    }
 }
 
 /// What the last sync decided about one list title.
@@ -224,24 +121,6 @@ pub enum ListMembershipStateValue {
     Discover,
     /// Waiting for a later sync.
     Pending,
-}
-
-impl ListMembershipStateValue {
-    pub fn from_domain(value: ListMembershipState) -> Self {
-        match value {
-            ListMembershipState::InLibrary => Self::InLibrary,
-            ListMembershipState::Added => Self::Added,
-            ListMembershipState::Requested => Self::Requested,
-            ListMembershipState::Held => Self::Held,
-            ListMembershipState::Rejected => Self::Rejected,
-            ListMembershipState::Filtered => Self::Filtered,
-            ListMembershipState::Excluded => Self::Excluded,
-            ListMembershipState::Unresolved => Self::Unresolved,
-            ListMembershipState::BlockedPermission => Self::BlockedPermission,
-            ListMembershipState::Discover => Self::Discover,
-            ListMembershipState::Pending => Self::Pending,
-        }
-    }
 }
 
 /// The kind of one list filter.
@@ -294,17 +173,6 @@ pub enum ListAuthBadgeValue {
     ServerApiKey,
 }
 
-impl ListAuthBadgeValue {
-    pub fn from_domain(value: ListAuthBadge) -> Self {
-        match value {
-            ListAuthBadge::NoAccount => Self::NoAccount,
-            ListAuthBadge::NoAccountNeedsValue => Self::NoAccountNeedsValue,
-            ListAuthBadge::MemberAccount => Self::MemberAccount,
-            ListAuthBadge::ServerApiKey => Self::ServerApiKey,
-        }
-    }
-}
-
 /// How a list parameter is entered.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "ListSourceParamType", rename_items = "SCREAMING_SNAKE_CASE")]
@@ -319,17 +187,6 @@ pub enum ListSourceParamTypeValue {
     Season,
 }
 
-impl ListSourceParamTypeValue {
-    pub fn from_domain(value: ListSourceParamType) -> Self {
-        match value {
-            ListSourceParamType::Text => Self::Text,
-            ListSourceParamType::Url => Self::Url,
-            ListSourceParamType::Enum => Self::Enum,
-            ListSourceParamType::Season => Self::Season,
-        }
-    }
-}
-
 /// How prominent a provider note is.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "ListNoteTone", rename_items = "SCREAMING_SNAKE_CASE")]
@@ -340,16 +197,6 @@ pub enum ListNoteToneValue {
     Warn,
     /// A limitation that stops something working.
     Bad,
-}
-
-impl ListNoteToneValue {
-    pub fn from_domain(value: ListNoteTone) -> Self {
-        match value {
-            ListNoteTone::Info => Self::Info,
-            ListNoteTone::Warn => Self::Warn,
-            ListNoteTone::Bad => Self::Bad,
-        }
-    }
 }
 
 /// Where a media request came from.
@@ -1109,16 +956,6 @@ pub enum UserListAccountStatusValue {
     Revoked,
 }
 
-impl UserListAccountStatusValue {
-    pub fn from_domain(value: UserListAccountStatus) -> Self {
-        match value {
-            UserListAccountStatus::Active => Self::Active,
-            UserListAccountStatus::Expired => Self::Expired,
-            UserListAccountStatus::Revoked => Self::Revoked,
-        }
-    }
-}
-
 /// The answer to one poll of an account-link session.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -1133,18 +970,6 @@ pub enum ListAccountPollStatusValue {
     Unavailable,
     /// The provider asked for fewer requests; poll again later.
     RateLimited,
-}
-
-impl ListAccountPollStatusValue {
-    pub fn from_application(value: ListAccountPollStatus) -> Self {
-        match value {
-            ListAccountPollStatus::Pending => Self::Pending,
-            ListAccountPollStatus::Linked => Self::Linked,
-            ListAccountPollStatus::Busy => Self::Busy,
-            ListAccountPollStatus::Unavailable => Self::Unavailable,
-            ListAccountPollStatus::RateLimited => Self::RateLimited,
-        }
-    }
 }
 
 /// A linked account visible only to its owner, without credentials.
@@ -1173,98 +998,7 @@ pub struct ListAccountPayload {
     /// Personal status collections, populated by the account detail query.
     pub statuses: Vec<ListAccountStatusPayload>,
 }
-impl ListAccountPayload {
-    pub fn from_view(view: scryer_application::lists::accounts::ListAccountView) -> Self {
-        let account = view.account;
-        let provider = account.provider.as_str();
-        let source = match provider {
-            "trakt" => "my_list",
-            "anilist" => "custom_list",
-            "tmdb" => "account_list",
-            "mdblist" => "my_list",
-            "plex" => "watchlist",
-            _ => "list",
-        };
-        let param = if matches!(provider, "anilist" | "trakt") {
-            "list"
-        } else {
-            "list_id"
-        };
-        let owned_lists = view
-            .sources
-            .owned_lists
-            .into_iter()
-            .map(|list| ListAccountSourcePayload {
-                params: if provider == "plex" {
-                    Vec::new()
-                } else {
-                    vec![ListParamPayload {
-                        key: param.into(),
-                        value: list.id.clone(),
-                    }]
-                },
-                id: list.id,
-                name: list.name,
-                kinds: list
-                    .kinds
-                    .into_iter()
-                    .map(|kind| {
-                        MediaFacetValue::from_domain(scryer_application::lists::catalog::facet_of(
-                            kind,
-                        ))
-                    })
-                    .collect(),
-                source_type: source.into(),
-            })
-            .collect();
-        let statuses = view
-            .sources
-            .statuses
-            .into_iter()
-            .map(|status| {
-                let (source_type, params) = if provider == "anilist" {
-                    (
-                        "status".into(),
-                        vec![ListParamPayload {
-                            key: "status".into(),
-                            value: status.key.clone(),
-                        }],
-                    )
-                } else {
-                    (status.key.clone(), Vec::new())
-                };
-                ListAccountStatusPayload {
-                    key: status.key,
-                    label: status.label,
-                    kinds: status
-                        .kinds
-                        .into_iter()
-                        .map(|kind| {
-                            MediaFacetValue::from_domain(
-                                scryer_application::lists::catalog::facet_of(kind),
-                            )
-                        })
-                        .collect(),
-                    source_type,
-                    params,
-                }
-            })
-            .collect();
-        Self {
-            id: account.id.into(),
-            provider: account.provider,
-            external_user_id: account.external_user_id,
-            username: account.username,
-            display_name: account.display_name,
-            status: UserListAccountStatusValue::from_domain(account.status),
-            error_message: account.error_message,
-            linked_at: account.linked_at,
-            last_used_at: account.last_used_at,
-            owned_lists,
-            statuses,
-        }
-    }
-}
+
 /// A short-lived account-link session bound to the current member.
 #[derive(SimpleObject)]
 pub struct ListAccountLinkPayload {
@@ -1281,18 +1015,7 @@ pub struct ListAccountLinkPayload {
     /// Whether this provider completes by polling.
     pub poll_required: bool,
 }
-impl From<scryer_application::lists::accounts::ListAccountLink> for ListAccountLinkPayload {
-    fn from(link: scryer_application::lists::accounts::ListAccountLink) -> Self {
-        Self {
-            session_id: link.session_id.into(),
-            state: link.state,
-            authorize_url: link.authorize_url,
-            authorization_origin: link.authorization_origin,
-            expires_at: link.expires_at,
-            poll_required: link.poll_required,
-        }
-    }
-}
+
 /// The result of polling a personal account-link session.
 #[derive(SimpleObject)]
 pub struct ListAccountPollPayload {
@@ -1323,19 +1046,6 @@ pub struct ListProviderAppPayload {
     pub client_secret_set: bool,
     /// Whether the operator's application overrides the default linking flow.
     pub enabled: bool,
-}
-impl From<scryer_application::lists::provider_apps::ListProviderAppView>
-    for ListProviderAppPayload
-{
-    fn from(app: scryer_application::lists::provider_apps::ListProviderAppView) -> Self {
-        Self {
-            provider: app.provider,
-            client_id: app.client_id,
-            redirect_uri: app.redirect_uri,
-            client_secret_set: app.client_secret_set,
-            enabled: app.enabled,
-        }
-    }
 }
 
 #[cfg(test)]

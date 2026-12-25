@@ -1415,7 +1415,7 @@ pub(crate) async fn graphql_ws_handler(
             });
             let connection = GraphQLWebSocket::new(stream, executor, protocol)
                 .with_data(initial_data)
-                .on_connection_init(move |value: serde_json::Value| {
+                .on_connection_init(move |value: async_graphql::Value| {
                     let connection_span = connection_span_for_init.clone();
                     let connection_context = connection_context_for_init.clone();
                     let oauth_session = oauth_session_for_init.clone();
@@ -1428,6 +1428,7 @@ pub(crate) async fn graphql_ws_handler(
                     let user_revocation_sender = user_revocation_sender.clone();
                     let auth_runtime = auth_runtime_for_init.clone();
                     async move {
+                        let value = value.into_json()?;
                         let auth_value = value.get("Authorization").and_then(|v| v.as_str());
                         let proof_value = value
                             .get("authlessWebClientProof")
@@ -1803,7 +1804,7 @@ fn oauth_access_revoked_response() -> GraphQLResponse {
     let mut extensions = ErrorExtensionValues::default();
     extensions.set("code", AUTHENTICATION_REQUIRED_CODE);
     let mut error = ServerError::new("OAuth access is no longer authorized", None);
-    error.extensions = Some(extensions);
+    *error.extensions_mut() = extensions;
     GraphQLResponse::from_errors(vec![error])
 }
 
@@ -1821,7 +1822,7 @@ fn api_key_unauthorized_graphql_response() -> Response {
     let mut extensions = ErrorExtensionValues::default();
     extensions.set("code", AUTHENTICATION_REQUIRED_CODE);
     let mut error = ServerError::new("API key is invalid or no longer authorized", None);
-    error.extensions = Some(extensions);
+    *error.extensions_mut() = extensions;
     let batch = async_graphql::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]));
     let body = scryer_codec::json::to_vec(&batch).unwrap_or_else(|_| b"{}".to_vec());
     Response::builder()
@@ -1848,7 +1849,7 @@ fn authentication_mutation_single_field_response() -> GraphQLResponse {
         "authentication-sensitive mutations must contain exactly one top-level field",
         None,
     );
-    error.extensions = Some(extensions);
+    *error.extensions_mut() = extensions;
     GraphQLResponse::from_errors(vec![error])
 }
 
@@ -2829,10 +2830,7 @@ fn authless_web_client_forbidden_response(message: &str) -> Response {
 /// Transport-level failures have no document position, but keep the same
 /// extension and source information as errors raised during execution.
 fn unpositioned_graphql_error(error: async_graphql::Error) -> ServerError {
-    let mut server_error = ServerError::new(error.message, None);
-    server_error.source = error.source;
-    server_error.extensions = error.extensions;
-    server_error
+    error.into_server_error_without_position()
 }
 
 fn graphql_response_has_error_code(response: &async_graphql::BatchResponse, code: &str) -> bool {
@@ -2845,12 +2843,10 @@ fn graphql_response_has_error_code(response: &async_graphql::BatchResponse, code
 }
 
 fn response_has_error_code(response: &GraphQLResponse, code: &str) -> bool {
-    response.errors.iter().any(|error| {
-        let Some(extensions) = &error.extensions else {
-            return false;
-        };
-        matches!(extensions.get("code"), Some(async_graphql::Value::String(value)) if value == code)
-    })
+    response
+        .errors
+        .iter()
+        .any(|error| error.sent_code() == Some(code))
 }
 
 fn graphql_execution_timeout_response() -> async_graphql::BatchResponse {
@@ -2870,7 +2866,7 @@ fn graphql_execution_timeout_single_response() -> GraphQLResponse {
         ),
         None,
     );
-    error.extensions = Some(extensions);
+    *error.extensions_mut() = extensions;
     GraphQLResponse::from_errors(vec![error])
 }
 
@@ -2882,7 +2878,7 @@ fn graphql_batch_limit_response(max_operations: usize) -> Response {
         format!("GraphQL batches may contain at most {max_operations} operations"),
         None,
     );
-    error.extensions = Some(extensions);
+    *error.extensions_mut() = extensions;
     let batch_response =
         async_graphql::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]));
     let body = scryer_codec::json::to_vec(&batch_response).unwrap_or_else(|_| b"{}".to_vec());
@@ -5300,7 +5296,7 @@ mod tests {
         let mut extensions = ErrorExtensionValues::default();
         extensions.set("code", code);
         let mut error = ServerError::new("graphQL error", None);
-        error.extensions = Some(extensions);
+        *error.extensions_mut() = extensions;
         async_graphql::BatchResponse::Single(GraphQLResponse::from_errors(vec![error]))
     }
 
@@ -5333,7 +5329,7 @@ mod tests {
         let mut extensions = ErrorExtensionValues::default();
         extensions.set("code", MFA_STEP_UP_REQUIRED_CODE);
         let mut error = ServerError::new("MFA step-up required", None);
-        error.extensions = Some(extensions);
+        *error.extensions_mut() = extensions;
         let response = async_graphql::BatchResponse::Batch(vec![
             GraphQLResponse::new(async_graphql::Value::Null),
             GraphQLResponse::from_errors(vec![error]),
@@ -5350,12 +5346,12 @@ mod tests {
         let mut auth_extensions = ErrorExtensionValues::default();
         auth_extensions.set("code", AUTHENTICATION_REQUIRED_CODE);
         let mut auth_error = ServerError::new("authentication required", None);
-        auth_error.extensions = Some(auth_extensions);
+        *auth_error.extensions_mut() = auth_extensions;
 
         let mut mfa_extensions = ErrorExtensionValues::default();
         mfa_extensions.set("code", MFA_STEP_UP_REQUIRED_CODE);
         let mut mfa_error = ServerError::new("MFA step-up required", None);
-        mfa_error.extensions = Some(mfa_extensions);
+        *mfa_error.extensions_mut() = mfa_extensions;
 
         let response = async_graphql::BatchResponse::Batch(vec![
             GraphQLResponse::from_errors(vec![mfa_error]),

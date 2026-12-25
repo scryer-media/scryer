@@ -851,12 +851,7 @@ pub fn request_rule_sample_into_application(
     })
 }
 
-/// The Rules Context Reference document, as the `JSON` scalar.
-///
-/// Aliased so resolver crates can name the return type without taking a
-/// `serde_json` dependency of their own.
-// async-graphql's JSON scalar is built on serde_json::Value.
-pub type RequestRuleInputReference = async_graphql::Json<serde_json::Value>;
+pub use crate::types::RequestRuleInputReference;
 
 /// The request family's Rules Context Reference, served from the crate's own
 /// copy of the contract.
@@ -1033,14 +1028,10 @@ mod tests {
         use async_graphql::resolver_utils::EnumType;
         for head in RequestActionHead::ALL {
             let value = request_action_head_value(head);
-            let item = RequestActionHeadValue::items()
-                .iter()
-                .find(|item| item.value == value)
-                .expect("every head has an API value");
-            assert_eq!(item.name, head.spec().id, "{head:?}");
+            assert_eq!(EnumType::name(value), head.spec().id, "{head:?}");
         }
         assert_eq!(
-            RequestActionHeadValue::items().len(),
+            RequestActionHeadValue::VALUES.len(),
             RequestActionHead::ALL.len()
         );
     }

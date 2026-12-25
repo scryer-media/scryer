@@ -3,20 +3,6 @@
 
 use async_graphql::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
-use scryer_application::AppError;
-use scryer_application::overlays::reasons;
-use scryer_application::overlays::{
-    CHANNEL_LAYOUTS, DEFAULT_COUNTDOWN_STYLE, EpisodeMasterLibraryCounts, ItemArtworkKind,
-    ItemBadgeCounts, LogoChoice, MAX_COLLECTION_LOGO_BYTES, MAX_COLLECTION_POSTER_TEXT,
-    OverlayAspectRatio, OverlayAudio, OverlayDiskEstimate, OverlayDiskUsage, OverlayFrameRate,
-    OverlayHdr, OverlayResolution, OverlaySampleValues, OverlaySeriesStatus, OverlaySource,
-    OverlayStreamingOriginal, OverlayTemplateShape, OverlayVideoCodec, PlexCollectionListStatus,
-    PosterCountdownStyle, PosterOverlayLibraryConfig, PosterOverlayOverview,
-    PosterOverlayPassProgress, PosterOverlayPreviewChoice, PosterOverlaySettings,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS,
-    TEMPLATE_SPEC_VERSION, episode_overlays_offered,
-};
-use scryer_domain::MediaServerProvider;
 
 use super::{Long, MediaServerProviderValue};
 
@@ -44,16 +30,6 @@ pub struct OverlayLimitsPayload {
     pub collection_logo_max_bytes: i32,
 }
 
-impl OverlayLimitsPayload {
-    pub fn current() -> Self {
-        Self {
-            collection_poster_text_max_chars: i32::try_from(MAX_COLLECTION_POSTER_TEXT)
-                .unwrap_or(i32::MAX),
-            collection_logo_max_bytes: i32::try_from(MAX_COLLECTION_LOGO_BYTES).unwrap_or(i32::MAX),
-        }
-    }
-}
-
 /// A built-in "leaving in N days" countdown.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "PosterCountdownStyle", rename_items = "SCREAMING_SNAKE_CASE")]
@@ -70,30 +46,6 @@ pub enum PosterCountdownStyleValue {
     Badge,
 }
 
-impl From<PosterCountdownStyle> for PosterCountdownStyleValue {
-    fn from(value: PosterCountdownStyle) -> Self {
-        match value {
-            PosterCountdownStyle::CornerRibbon => Self::CornerRibbon,
-            PosterCountdownStyle::CornerRibbonLeft => Self::CornerRibbonLeft,
-            PosterCountdownStyle::Flag => Self::Flag,
-            PosterCountdownStyle::Bookmark => Self::Bookmark,
-            PosterCountdownStyle::Badge => Self::Badge,
-        }
-    }
-}
-
-impl From<PosterCountdownStyleValue> for PosterCountdownStyle {
-    fn from(value: PosterCountdownStyleValue) -> Self {
-        match value {
-            PosterCountdownStyleValue::CornerRibbon => Self::CornerRibbon,
-            PosterCountdownStyleValue::CornerRibbonLeft => Self::CornerRibbonLeft,
-            PosterCountdownStyleValue::Flag => Self::Flag,
-            PosterCountdownStyleValue::Bookmark => Self::Bookmark,
-            PosterCountdownStyleValue::Badge => Self::Badge,
-        }
-    }
-}
-
 /// A built-in countdown style and its SVG.
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "PosterCountdownStyleOption")]
@@ -102,16 +54,6 @@ pub struct PosterCountdownStyleOptionPayload {
     pub style: PosterCountdownStyleValue,
     /// Its SVG.
     pub svg: String,
-}
-
-impl From<PosterOverlaySettings> for OverlaySettingsPayload {
-    fn from(value: PosterOverlaySettings) -> Self {
-        Self {
-            reconcile_interval_seconds: i64::try_from(value.reconcile_interval_seconds)
-                .unwrap_or(i64::MAX),
-            show_deletion_dates: value.show_deletion_dates,
-        }
-    }
 }
 
 /// Whether a library's posters carry overlays, and with which template.
@@ -138,24 +80,6 @@ pub struct OverlayLibraryPayload {
     pub episode_template_id: Option<ID>,
 }
 
-impl OverlayLibraryPayload {
-    /// `None` for a library whose facet cannot be read, which no list of
-    /// libraries shows.
-    fn of(value: PosterOverlayLibraryConfig) -> Option<Self> {
-        let facet = value.facet.ok()?;
-        Some(Self {
-            library_id: ID(value.library_id),
-            episodes_offered: episode_overlays_offered(&facet),
-            library_name: value.library_name,
-            facet: facet.as_str().to_string(),
-            enabled: value.enabled,
-            episodes_enabled: value.episodes_enabled,
-            template_id: value.template_id.map(ID),
-            episode_template_id: value.episode_template_id.map(ID),
-        })
-    }
-}
-
 /// What a template is drawn on.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "OverlayTemplateShape")]
@@ -164,24 +88,6 @@ pub enum OverlayTemplateShapeValue {
     Poster,
     /// A landscape episode image, on a 1280x720 canvas.
     Episode,
-}
-
-impl From<OverlayTemplateShape> for OverlayTemplateShapeValue {
-    fn from(value: OverlayTemplateShape) -> Self {
-        match value {
-            OverlayTemplateShape::Poster => Self::Poster,
-            OverlayTemplateShape::Episode => Self::Episode,
-        }
-    }
-}
-
-impl From<OverlayTemplateShapeValue> for OverlayTemplateShape {
-    fn from(value: OverlayTemplateShapeValue) -> Self {
-        match value {
-            OverlayTemplateShapeValue::Poster => Self::Poster,
-            OverlayTemplateShapeValue::Episode => Self::Episode,
-        }
-    }
 }
 
 /// A custom overlay template: an SVG document with `{{field}}` placeholders
@@ -213,23 +119,6 @@ pub struct OverlayTemplatePayload {
     pub updated_at: DateTime<Utc>,
 }
 
-impl From<PosterOverlayTemplate> for OverlayTemplatePayload {
-    fn from(value: PosterOverlayTemplate) -> Self {
-        let is_default = value.is_default();
-        Self {
-            id: ID(value.id),
-            name: value.name,
-            svg: value.svg,
-            content_hash: value.content_hash,
-            shape: value.shape.into(),
-            countdown_style: value.countdown_style.into(),
-            is_default,
-            created_at: value.created_at,
-            updated_at: value.updated_at,
-        }
-    }
-}
-
 /// Progress across overlay-enabled libraries.
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "OverlayCounts")]
@@ -242,17 +131,6 @@ pub struct OverlayCountsPayload {
     pub failed: i64,
     /// Of those, titles with no poster artwork to draw on yet.
     pub no_artwork: i64,
-}
-
-impl From<PosterOverlayStatusCounts> for OverlayCountsPayload {
-    fn from(value: PosterOverlayStatusCounts) -> Self {
-        Self {
-            enabled_titles: value.enabled_titles,
-            rendered: value.rendered,
-            failed: value.failed,
-            no_artwork: value.no_artwork,
-        }
-    }
 }
 
 /// A media-server connection rendered posters can be pushed to.
@@ -313,43 +191,6 @@ pub struct PosterItemBadgeCountsPayload {
     pub failed: i64,
 }
 
-impl From<ItemBadgeCounts> for PosterItemBadgeCountsPayload {
-    fn from(value: ItemBadgeCounts) -> Self {
-        Self {
-            kind: match value.kind {
-                ItemArtworkKind::Season => PosterItemKindValue::Season,
-                ItemArtworkKind::Episode => PosterItemKindValue::Episode,
-            },
-            badged: value.badged,
-            unsupported: value.unsupported,
-            skipped: value.skipped,
-            changed: value.changed,
-            failed: value.failed,
-        }
-    }
-}
-
-impl From<PosterPushTarget> for PosterPushTargetPayload {
-    fn from(value: PosterPushTarget) -> Self {
-        Self {
-            connection_id: ID(value.connection_id),
-            display_name: value.display_name,
-            provider: match value.provider {
-                MediaServerProvider::Plex => MediaServerProviderValue::Plex,
-                MediaServerProvider::Jellyfin => MediaServerProviderValue::Jellyfin,
-                MediaServerProvider::Emby => MediaServerProviderValue::Emby,
-            },
-            silo: value.silo,
-            enabled: value.enabled,
-            available: value.available,
-            pushed: value.counts.pushed,
-            changed: value.counts.changed,
-            failed: value.counts.failed,
-            item_badges: value.items.into_iter().map(Into::into).collect(),
-        }
-    }
-}
-
 /// A library-wide overlay pass, such as a requested rebuild.
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "OverlayPass")]
@@ -368,20 +209,6 @@ pub struct OverlayPassPayload {
     pub failed: i64,
 }
 
-impl From<PosterOverlayPassProgress> for OverlayPassPayload {
-    fn from(value: PosterOverlayPassProgress) -> Self {
-        let count = |value: usize| i64::try_from(value).unwrap_or(i64::MAX);
-        Self {
-            queued: value.queued,
-            running: value.running,
-            total: count(value.total),
-            processed: count(value.processed),
-            rendered: count(value.rendered),
-            failed: count(value.failed),
-        }
-    }
-}
-
 /// Items overlays are kept for in one library and the disk space they are
 /// estimated to take.
 #[derive(SimpleObject, Clone)]
@@ -392,16 +219,6 @@ pub struct OverlayDiskUsagePayload {
     /// The estimated disk space in bytes: a fixed average per item built
     /// into Scryer, times `items`. Nothing on the instance is measured.
     pub bytes: Long,
-}
-
-impl From<OverlayDiskUsage> for OverlayDiskUsagePayload {
-    fn from(value: OverlayDiskUsage) -> Self {
-        let long = |value: u64| Long(i64::try_from(value).unwrap_or(i64::MAX));
-        Self {
-            items: long(value.items),
-            bytes: long(value.bytes),
-        }
-    }
 }
 
 /// The disk space overlays are estimated to take in one library, shown
@@ -416,16 +233,6 @@ pub struct OverlayDiskEstimatePayload {
     /// Episode overlays, one per episode with a file. Null for a library
     /// that does not take episode overlays.
     pub episodes: Option<OverlayDiskUsagePayload>,
-}
-
-impl From<OverlayDiskEstimate> for OverlayDiskEstimatePayload {
-    fn from(value: OverlayDiskEstimate) -> Self {
-        Self {
-            library_id: ID(value.library_id),
-            posters: value.posters.into(),
-            episodes: value.episodes.map(Into::into),
-        }
-    }
 }
 
 /// Episode master progress in one library with episode overlays on: the
@@ -448,19 +255,6 @@ pub struct OverlayEpisodeMastersPayload {
     pub top_failure_reason: Option<String>,
 }
 
-impl From<EpisodeMasterLibraryCounts> for OverlayEpisodeMastersPayload {
-    fn from(value: EpisodeMasterLibraryCounts) -> Self {
-        Self {
-            library_id: ID(value.library_id),
-            with_file: Long(value.with_file),
-            ready: Long(value.ready),
-            failed: Long(value.failed),
-            pending: Long(value.pending),
-            top_failure_reason: value.top_failure_reason,
-        }
-    }
-}
-
 /// A default template as Scryer ships it, which starting it again
 /// restores.
 #[derive(SimpleObject, Clone)]
@@ -470,15 +264,6 @@ pub struct OverlayShippedTemplatePayload {
     pub svg: String,
     /// The countdown it ships with.
     pub countdown_style: PosterCountdownStyleValue,
-}
-
-impl OverlayShippedTemplatePayload {
-    pub fn shipped(svg: &str) -> Self {
-        Self {
-            svg: svg.to_string(),
-            countdown_style: DEFAULT_COUNTDOWN_STYLE.into(),
-        }
-    }
 }
 
 /// Everything the overlay settings page shows.
@@ -541,89 +326,6 @@ pub struct OverlaySampleOptionsPayload {
     pub aspect_ratio: Vec<OverlaySampleOptionPayload>,
     /// Values of `streaming_original` and `streaming_original_label`.
     pub streaming_original: Vec<OverlaySampleOptionPayload>,
-}
-
-impl OverlaySampleOptionsPayload {
-    fn current() -> Self {
-        fn option(token: &str, label: &str) -> OverlaySampleOptionPayload {
-            OverlaySampleOptionPayload {
-                token: token.to_string(),
-                label: label.to_string(),
-            }
-        }
-        Self {
-            resolutions: OverlayResolution::ALL
-                .iter()
-                .map(|value| option(value.token(), value.label()))
-                .collect(),
-            hdr: OverlayHdr::ALL
-                .iter()
-                .map(|value| option(value.token(), value.label()))
-                .collect(),
-            audio: OverlayAudio::ALL
-                .iter()
-                .map(|value| option(value.token(), value.label()))
-                .collect(),
-            source: OverlaySource::ALL
-                .iter()
-                .map(|value| option(value.token(), value.label()))
-                .collect(),
-            video_codec: OverlayVideoCodec::ALL
-                .iter()
-                .map(|value| option(value.token(), value.label()))
-                .collect(),
-            series_status: OverlaySeriesStatus::ALL
-                .iter()
-                .map(|value| option(value.token(), value.label()))
-                .collect(),
-            audio_channels: CHANNEL_LAYOUTS
-                .iter()
-                .map(|layout| layout.to_string())
-                .collect(),
-            frame_rate: OverlayFrameRate::ALL
-                .iter()
-                .map(|value| option(value.token(), value.token()))
-                .collect(),
-            aspect_ratio: OverlayAspectRatio::ALL
-                .iter()
-                .map(|value| option(value.token(), value.label()))
-                .collect(),
-            streaming_original: OverlayStreamingOriginal::ALL
-                .iter()
-                .map(|value| option(value.token(), value.label()))
-                .collect(),
-        }
-    }
-}
-
-impl From<PosterOverlayOverview> for OverlayOverviewPayload {
-    fn from(value: PosterOverlayOverview) -> Self {
-        Self {
-            settings: value.settings.into(),
-            libraries: value
-                .libraries
-                .into_iter()
-                .filter_map(OverlayLibraryPayload::of)
-                .collect(),
-            templates: value.templates.into_iter().map(Into::into).collect(),
-            counts: value.counts.into(),
-            countdown_styles: value
-                .countdown_styles
-                .into_iter()
-                .map(|(style, svg)| PosterCountdownStyleOptionPayload {
-                    style: style.into(),
-                    svg: svg.to_string(),
-                })
-                .collect(),
-            template_spec_version: i32::try_from(TEMPLATE_SPEC_VERSION).unwrap_or(i32::MAX),
-            template_fields: TEMPLATE_FIELDS
-                .iter()
-                .map(|field| field.to_string())
-                .collect(),
-            sample_options: OverlaySampleOptionsPayload::current(),
-            pass: value.pass.into(),
-        }
-    }
 }
 
 /// Result of checking a template without saving it.
@@ -743,33 +445,6 @@ pub struct PreviewOverlayTemplateInput {
     pub still_shown: Option<bool>,
 }
 
-impl PreviewOverlayTemplateInput {
-    pub fn poster_choice(&self) -> PosterOverlayPreviewChoice {
-        PosterOverlayPreviewChoice {
-            facet: self.poster_facet.clone(),
-            title_id: self.poster_title_id.as_ref().map(|id| id.to_string()),
-            shape: self.shape.map(Into::into).unwrap_or_default(),
-            countdown_style: self.countdown_style.map(Into::into),
-            still_shown: self.still_shown.unwrap_or(false),
-        }
-    }
-
-    pub fn sample(&self) -> OverlaySampleValues {
-        OverlaySampleValues {
-            resolution: self.resolution.clone(),
-            hdr: self.hdr.clone(),
-            audio: self.audio.clone(),
-            audio_channels: self.audio_channels.clone(),
-            edition: self.edition.clone(),
-            series_status: self.series_status.clone(),
-            video_codec: self.video_codec.clone(),
-            source: self.source.clone(),
-            genre: self.genre.clone(),
-            lifecycle_days_left: self.lifecycle_days_left,
-        }
-    }
-}
-
 /// The sample values to draw the saved templates' list thumbnails with.
 /// Empty or absent values leave that field unset.
 #[derive(InputObject, Default)]
@@ -793,23 +468,6 @@ pub struct OverlayTemplateThumbnailsInput {
     pub source: Option<String>,
     /// Genre names, comma separated, primary first.
     pub genre: Option<String>,
-}
-
-impl OverlayTemplateThumbnailsInput {
-    pub fn sample(&self) -> OverlaySampleValues {
-        OverlaySampleValues {
-            resolution: self.resolution.clone(),
-            hdr: self.hdr.clone(),
-            audio: self.audio.clone(),
-            audio_channels: self.audio_channels.clone(),
-            edition: self.edition.clone(),
-            series_status: self.series_status.clone(),
-            video_codec: self.video_codec.clone(),
-            source: self.source.clone(),
-            genre: self.genre.clone(),
-            lifecycle_days_left: None,
-        }
-    }
 }
 
 /// A saved template drawn small for the template lists, or why it could
@@ -919,19 +577,6 @@ pub struct PlexCollectionPosterInput {
     pub logo_source: String,
 }
 
-impl PlexCollectionPosterInput {
-    /// The logo to draw, or why `logoSource` was refused.
-    pub fn logo_choice(&self) -> Result<LogoChoice, AppError> {
-        let value = self.logo_source.as_str();
-        LogoChoice::parse(value).ok_or_else(|| {
-            AppError::validation_refused(
-                reasons::COLLECTION_LOGO_SOURCE_UNKNOWN,
-                format!("\"{value}\" is not a logo source; use provider, custom or none"),
-            )
-        })
-    }
-}
-
 /// A collection poster drawn for the editor.
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "PlexCollectionPosterPreview")]
@@ -942,31 +587,4 @@ pub struct PlexCollectionPosterPreviewPayload {
     pub error: Option<String>,
     /// The rejection's reason code, when it has one.
     pub error_reason: Option<String>,
-}
-
-impl From<PlexCollectionListStatus> for PlexCollectionListPayload {
-    fn from(value: PlexCollectionListStatus) -> Self {
-        let count = |value: usize| i64::try_from(value).unwrap_or(i64::MAX);
-        Self {
-            subscription_id: ID(value.subscription_id),
-            name: value.name,
-            enabled: value.enabled,
-            titles: count(value.titles),
-            pushed_items: count(value.pushed_items),
-            failed_items: count(value.failed_items),
-            last_error: value.last_error,
-            provider: value.provider,
-            slot: value.slot.and_then(|slot| i32::try_from(slot).ok()),
-            position: value
-                .position
-                .and_then(|position| i32::try_from(position).ok()),
-            sort_title: value.sort_title,
-            poster_enabled: value.poster_enabled,
-            poster_background: value.poster_background,
-            poster_text: value.poster_text,
-            poster_logo_available: value.poster_logo_available,
-            poster_logo_source: value.poster_logo_source.as_str().to_string(),
-            poster_custom_logo: value.poster_custom_logo,
-        }
-    }
 }

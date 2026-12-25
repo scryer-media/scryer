@@ -363,7 +363,8 @@ async fn schema_exec(
     _ctx: &TestContext,
     query: &str,
 ) -> Value {
-    let schema = build_schema(app.clone(), disabled_auth_runtime_handle());
+    let schema =
+        build_schema(app.clone(), disabled_auth_runtime_handle()).expect("the schema is valid");
     let user = default_user(app).await;
     let response = schema.execute(Request::new(query).data(user)).await;
     serde_json::to_value(&response).expect("serialize GraphQL response")

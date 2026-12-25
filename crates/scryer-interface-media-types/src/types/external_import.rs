@@ -1,4 +1,5 @@
 use super::{JobRunStatusValue, LibraryScanPhaseProgressPayload, MediaFacetValue};
+use crate::resolve::*;
 use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 
@@ -725,7 +726,7 @@ pub struct ExternalRuleImportFactPayload {
     /// The server's sentence: the fallback for an unrecognized code.
     pub message: String,
     /// Values the code refers to, such as a settings id or a limit, or null.
-    pub details: Option<Json<scryer_application::rule_import::RuleImportFactDetails>>,
+    pub details: Option<Json<RuleImportFactDetails>>,
 }
 
 #[derive(SimpleObject)]

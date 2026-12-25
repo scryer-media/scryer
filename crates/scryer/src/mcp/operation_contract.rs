@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_graphql::extensions::{Extension, ExtensionContext, ExtensionFactory, NextExecute};
-use async_graphql::{Request, Response, Schema};
+use async_graphql::{BoxFuture, Request, Response, Schema};
 use scryer_interface::mutation::MutationRoot;
 use scryer_interface::query::QueryRoot;
 use scryer_interface::subscription::SubscriptionRoot;
@@ -24,15 +24,14 @@ impl ExtensionFactory for ValidateOnly {
 
 struct ValidateOnlyExtension;
 
-#[async_trait::async_trait]
 impl Extension for ValidateOnlyExtension {
-    async fn execute(
-        &self,
-        _ctx: &ExtensionContext<'_>,
-        _operation_name: Option<&str>,
-        _next: NextExecute<'_>,
-    ) -> Response {
-        Response::default()
+    fn execute<'a>(
+        &'a self,
+        _ctx: &'a ExtensionContext<'_>,
+        _operation_name: Option<&'a str>,
+        _next: NextExecute<'a>,
+    ) -> BoxFuture<'a, Response> {
+        Box::pin(async { Response::default() })
     }
 }
 
@@ -66,14 +65,7 @@ fn operation_files(root: &Path) -> Vec<PathBuf> {
 
 #[tokio::test]
 async fn every_skill_operation_file_validates_against_the_served_schema() {
-    let schema = Schema::build(
-        QueryRoot::default(),
-        MutationRoot::default(),
-        SubscriptionRoot,
-    )
-    .limit_recursive_depth(scryer_interface::GRAPHQL_RECURSIVE_DEPTH_LIMIT)
-    .extension(ValidateOnly)
-    .finish();
+    let schema = validating_schema();
 
     let root = repository_root();
     let files = operation_files(&root);
@@ -117,6 +109,7 @@ fn validating_schema() -> Schema<QueryRoot, MutationRoot, SubscriptionRoot> {
     .limit_recursive_depth(scryer_interface::GRAPHQL_RECURSIVE_DEPTH_LIMIT)
     .extension(ValidateOnly)
     .finish()
+    .expect("the schema is valid")
 }
 
 /// Every catalog document, each variant of a name with differing texts

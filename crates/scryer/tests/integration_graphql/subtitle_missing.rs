@@ -808,14 +808,17 @@ async fn subtitle_tool_exec(
         .variables(async_graphql::Variables::from_json(variables))
         .data(user.clone());
     if let Some((filename, content)) = file {
-        request.set_upload(
+        let mut stored = tempfile::tempfile().expect("create the upload");
+        std::io::Write::write_all(&mut stored, content).expect("write the upload");
+        let placed = request.set_upload(
             "variables.file",
             async_graphql::UploadValue {
                 filename: filename.to_string(),
                 content_type: None,
-                content: content.to_vec().into(),
+                content: async_graphql::UploadFile::new(stored).expect("open the upload"),
             },
         );
+        assert!(placed, "the variable takes the upload");
     }
     serde_json::to_value(ctx.schema.execute(request).await).expect("serialize gql response")
 }

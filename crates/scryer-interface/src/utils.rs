@@ -386,11 +386,7 @@ mod tests {
             let mut input = add_input(MediaFacetValue::Series, Vec::new());
             input.tags = vec![tag.to_string()];
             let error = map_add_input(input, None).expect_err(tag);
-            let code = error
-                .extensions
-                .as_ref()
-                .and_then(|extensions| extensions.get("reason"))
-                .cloned();
+            let code = error.extensions().get("reason").cloned();
             assert_eq!(
                 code,
                 Some(async_graphql::Value::from(
@@ -421,11 +417,7 @@ mod tests {
         input.tags = bag(51);
         let error = map_add_input(input, None).expect_err("fifty-one labels should be refused");
         assert_eq!(
-            error
-                .extensions
-                .as_ref()
-                .and_then(|extensions| extensions.get("reason"))
-                .cloned(),
+            error.extensions().get("reason").cloned(),
             Some(async_graphql::Value::from("CATALOG_TITLE_CARRY_MOST_TAGS"))
         );
     }

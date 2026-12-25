@@ -1,40 +1,11 @@
+use crate::resolve::*;
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::mappers::{
-    from_media_request, monitor_selection_from_input, submit_media_request_input_into_application,
-};
 use scryer_interface_media::types::{
     ApproveMediaRequestInput, ApproveMediaRequestPayload, MediaRequestActionPayload,
     MediaRequestPayload, StageMediaRequestMetadataInput, StageMediaRequestMetadataPayload,
     SubmitMediaRequestInput, SubmitMediaRequestPayload, UpdateMediaRequestInput,
 };
-
-/// Resolve an approver's lease override into the application layer's
-/// `Option<Option<i64>>`.
-///
-/// The double option is the honest shape and GraphQL has no way to spell it, so
-/// two fields carry it: `None` means "grant what the requester asked for",
-/// `Some(None)` is an explicit forever, and `Some(Some(n))` is a finite
-/// override. Supplying both at once is refused rather than resolved by
-/// precedence — an approver who typed a number *and* ticked forever has not
-/// said what they want.
-fn lease_override(
-    lease_days: Option<i32>,
-    lease_forever: Option<bool>,
-) -> GqlResult<Option<Option<i64>>> {
-    match (lease_days, lease_forever.unwrap_or(false)) {
-        (Some(_), true) => Err(to_gql_error(
-            scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_REQUEST_LEASE_CONFLICT,
-                "approve accepts either 'leaseDays' or 'leaseForever', not both",
-            ),
-        )),
-        (Some(days), false) => Ok(Some(Some(i64::from(days)))),
-        (None, true) => Ok(Some(None)),
-        (None, false) => Ok(None),
-    }
-}
 
 #[derive(Default)]
 pub struct MediaRequestMutations;
@@ -132,7 +103,7 @@ impl MediaRequestMutations {
             title_id: outcome.title_id.into(),
             wanted_search: outcome
                 .wanted_search
-                .map(super::wanted::wanted_search_payload),
+                .map(crate::resolve::wanted_search_payload),
             search_error: outcome.search_error,
             claim_error: outcome.claim_error,
         })

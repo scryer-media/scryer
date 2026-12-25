@@ -407,7 +407,10 @@ async fn private_account_schema_has_owner_queries_and_never_exposes_credentials(
 async fn graphql_introspection_schema_census_matches_contract_baseline() {
     let ctx = TestContext::new().await;
     let sdl = schema_sdl(&ctx);
-    assert_eq!(scryer_interface::export_schema_sdl(), sdl);
+    assert_eq!(
+        scryer_interface::export_schema_sdl().expect("the schema is valid"),
+        sdl
+    );
     assert!(sdl.contains("type QueryRoot"));
     assert!(sdl.contains("type MutationRoot"));
     assert!(sdl.contains("type SubscriptionRoot"));

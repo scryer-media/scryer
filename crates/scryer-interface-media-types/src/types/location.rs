@@ -121,8 +121,8 @@ pub struct LocationTransferSnapshotPayload {
 /// Which location workflow an operation belongs to.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::model::LocationOperationType"
+    remote = "scryer_application::location::model::LocationOperationType",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationOperationTypeValue {
     /// Correct which folder a title owns; file content is never touched.
@@ -146,8 +146,8 @@ pub enum LocationOperationTypeValue {
 /// How the filesystem side of an operation is performed.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::model::LocationExecutionMode"
+    remote = "scryer_application::location::model::LocationExecutionMode",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationExecutionModeValue {
     /// Scryer performs and verifies the filesystem operation.
@@ -181,8 +181,8 @@ pub enum LocationExecutionModeInput {
 /// Lifecycle state of a confirmed location operation, as shown in Activity.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::model::LocationOperationState"
+    remote = "scryer_application::location::model::LocationOperationState",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationOperationStateValue {
     /// Accepted and persisted; not yet started.
@@ -210,8 +210,8 @@ pub enum LocationOperationStateValue {
 /// The single class a selected title falls into for a requested destination.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::classify::TitleLocationClass"
+    remote = "scryer_application::location::classify::TitleLocationClass",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum TitleLocationClassValue {
     /// Destination is in another library and the transfer is supported.
@@ -232,8 +232,8 @@ pub enum TitleLocationClassValue {
 /// library. Matching is by stable metadata identity, never by title text.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::merge::DestinationIdentityMatch"
+    remote = "scryer_application::location::merge::DestinationIdentityMatch",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationDestinationIdentityMatchValue {
     /// Exactly one destination title shares the identity, so this is a merge.
@@ -250,8 +250,8 @@ pub enum LocationDestinationIdentityMatchValue {
 /// Every kind of change a location plan can contain.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::preview::PlanItemKind"
+    remote = "scryer_application::location::preview::PlanItemKind",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationPlanItemKindValue {
     /// Content moves from a source path to a destination path.
@@ -279,8 +279,8 @@ pub enum LocationPlanItemKindValue {
 /// Progress of one title inside an operation.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::model::TitleCheckpointState"
+    remote = "scryer_application::location::model::TitleCheckpointState",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationTitleCheckpointStateValue {
     /// Planned but not started.
@@ -308,8 +308,8 @@ pub enum LocationTitleCheckpointStateValue {
 /// How much consent an operation demands before it may start.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::preview::ConfirmationRequirement"
+    remote = "scryer_application::location::preview::ConfirmationRequirement",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationConfirmationRequirementValue {
     /// Confirming the fingerprinted plan is enough.
@@ -445,8 +445,8 @@ pub struct LocationAmbiguousDestinationCandidatePayload {
 /// What a facet conversion does to one title-level setting (FR-057).
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::transfer_effects::SettingDisposition"
+    remote = "scryer_application::location::transfer_effects::SettingDisposition",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationFacetSettingDispositionValue {
     /// The value stays on the title, but nothing reads it under the new facet.
@@ -626,8 +626,8 @@ pub struct LocationTitleFoldersPayload {
 /// Why one record stops a merge from running (FR-066).
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::merge::map::MergeBlockReason"
+    remote = "scryer_application::location::merge::map::MergeBlockReason",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationMergeBlockReasonValue {
     /// No destination episode carries the source episode's identity.
@@ -662,8 +662,8 @@ pub enum LocationMergeBlockReasonValue {
 /// The role a media file holds for one logical slot after a merge (FR-068).
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::merge::MergedMediaRole"
+    remote = "scryer_application::location::merge::MergedMediaRole",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationMergeMediaRoleValue {
     /// The file that represents the slot.
@@ -675,8 +675,8 @@ pub enum LocationMergeMediaRoleValue {
 /// Why a media file's role changed in a merge (FR-070).
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::merge::roles::RoleChangeReason"
+    remote = "scryer_application::location::merge::roles::RoleChangeReason",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationMergeRoleChangeReasonValue {
     /// The destination already had a primary for the slot, and a move never
@@ -1186,8 +1186,8 @@ pub struct LocationRootScopeTargetInput {
 /// What the catalog can say about one entry found beneath a root (FR-027).
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(
-    rename_items = "SCREAMING_SNAKE_CASE",
-    remote = "scryer_application::location::root_scope::RootContentClass"
+    remote = "scryer_application::location::root_scope::RootContentClass",
+    rename_items = "SCREAMING_SNAKE_CASE"
 )]
 pub enum LocationRootContentClassValue {
     /// A file the catalog tracks as media for a title assigned to this root.

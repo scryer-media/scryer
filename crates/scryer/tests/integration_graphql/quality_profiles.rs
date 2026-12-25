@@ -134,7 +134,8 @@ impl ProfilesFixture {
         let app = ctx
             .app
             .with_test_overrides(move |builder| builder.with_quality_profile_slot_store(store));
-        let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+        let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+            .expect("the schema is valid");
         let admin = app
             .find_or_create_default_user()
             .await

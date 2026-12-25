@@ -3,15 +3,34 @@ name = "scryer-interface-media"
 version = "0.24.1"
 edition.workspace = true
 
+[features]
+default = ["resolvers"]
+# The bodies of the resolvers and what only they use. A build without it is the
+# one that exports the SDL.
+resolvers = [
+    "chrono/clock",
+    "chrono/serde",
+    "dep:serde",
+    "async-graphql/serde_json",
+    "async-graphql/resolvers",
+    "dep:scryer-codec",
+    "dep:scryer-application",
+    "dep:scryer-domain",
+    "dep:scryer-interface-core",
+    "dep:scryer-rules",
+    "dep:tracing",
+    "scryer-interface-media-types/resolvers",
+]
+
 [dependencies]
-scryer-codec = { path = "../scryer-codec" }
+scryer-codec = { path = "../scryer-codec", optional = true }
 async-graphql = { workspace = true }
-chrono = { workspace = true }
-scryer-application = { path = "../scryer-application" }
-scryer-domain = { path = "../scryer-domain" }
-scryer-interface-core = { path = "../scryer-interface-core" }
-scryer-interface-media-types = { path = "../scryer-interface-media-types" }
-scryer-rules = { path = "../scryer-rules" }
-serde = { workspace = true }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+scryer-application = { path = "../scryer-application", optional = true }
+scryer-domain = { path = "../scryer-domain", optional = true }
+scryer-interface-core = { path = "../scryer-interface-core", optional = true }
+scryer-interface-media-types = { path = "../scryer-interface-media-types", default-features = false }
+scryer-rules = { path = "../scryer-rules", optional = true }
+serde = { workspace = true, optional = true }
 serde_json = { workspace = true }
-tracing = { workspace = true }
+tracing = { workspace = true, optional = true }

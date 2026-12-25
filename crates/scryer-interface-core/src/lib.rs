@@ -577,7 +577,9 @@ mod request_list_account_origin_tests {
 
     #[tokio::test]
     async fn account_link_origin_requires_transport_context_and_exact_approved_origin() {
-        let schema = Schema::build(Query, EmptyMutation, EmptySubscription).finish();
+        let schema = Schema::build(Query, EmptyMutation, EmptySubscription)
+            .finish()
+            .expect("the schema is valid");
         let policy = RequestListAccountLinkOrigins::new(Arc::new(FixedOrigins(
             vec!["https://media.home".to_string()].into(),
         )));
@@ -615,13 +617,8 @@ mod request_list_account_origin_tests {
             } else {
                 assert_eq!(response.errors.len(), 1);
                 assert_eq!(
-                    response.errors[0]
-                        .extensions
-                        .as_ref()
-                        .and_then(|value| value.get("code")),
-                    Some(&async_graphql::Value::from(
-                        "LIST_ACCOUNT_ORIGIN_NOT_ALLOWED"
-                    ))
+                    response.errors[0].sent_code(),
+                    Some("LIST_ACCOUNT_ORIGIN_NOT_ALLOWED")
                 );
             }
         }
@@ -1573,9 +1570,8 @@ mod tests {
             Some("RULE_VALIDATION_FAILED")
         );
         let diagnostics = error
-            .extensions
-            .as_ref()
-            .and_then(|e| e.get("diagnostics"))
+            .extensions()
+            .get("diagnostics")
             .expect("diagnostics extension");
         let async_graphql::Value::List(items) = diagnostics else {
             panic!("structured list expected")
@@ -1617,7 +1613,7 @@ mod tests {
             assert_eq!(graphql_error_extension_string(&gql, "reason"), Some(reason));
             if reason == "LIFECYCLE_ARM_COUNT_MISMATCH" {
                 assert_matches!(
-                    gql.extensions.as_ref().and_then(|e| e.get("currentCount")), Some(async_graphql::Value::Number(value)) if value.as_i64() == Some(17)
+                    gql.extensions().get("currentCount"), Some(async_graphql::Value::Number(value)) if value.as_i64() == Some(17)
                 );
             }
         }
@@ -1655,14 +1651,10 @@ mod tests {
     }
 
     fn graphql_error_extension_string<'a>(error: &'a Error, key: &str) -> Option<&'a str> {
-        error
-            .extensions
-            .as_ref()
-            .and_then(|extensions| extensions.get(key))
-            .and_then(|value| match value {
-                async_graphql::Value::String(value) => Some(value.as_str()),
-                _ => None,
-            })
+        error.extensions().get(key).and_then(|value| match value {
+            async_graphql::Value::String(value) => Some(value.as_str()),
+            _ => None,
+        })
     }
 
     fn graphql_error_code(error: &Error) -> Option<&str> {
@@ -1856,9 +1848,8 @@ mod tests {
         );
         assert_eq!(
             limited
-                .extensions
-                .as_ref()
-                .and_then(|extensions| extensions.get("retryAfterSeconds"))
+                .extensions()
+                .get("retryAfterSeconds")
                 .map(ToString::to_string)
                 .as_deref(),
             Some("45")
@@ -2044,9 +2035,8 @@ mod tests {
         assert_eq!(error.message, "subtitle provider is temporarily deferred");
         assert_eq!(graphql_error_code(&error), Some("TEMPORARY_UNAVAILABLE"));
         let retry_after = error
-            .extensions
-            .as_ref()
-            .and_then(|extensions| extensions.get("retryAfterSeconds"))
+            .extensions()
+            .get("retryAfterSeconds")
             .expect("retryAfterSeconds extension should be present");
         assert_eq!(retry_after.to_string(), "120");
     }
@@ -2060,13 +2050,7 @@ mod tests {
         ));
 
         assert_eq!(graphql_error_code(&error), Some("TEMPORARY_UNAVAILABLE"));
-        let extension = |name: &str| {
-            error
-                .extensions
-                .as_ref()
-                .and_then(|extensions| extensions.get(name))
-                .map(ToString::to_string)
-        };
+        let extension = |name: &str| error.extensions().get(name).map(ToString::to_string);
         assert_eq!(
             extension("reason").as_deref(),
             Some("\"INDEXER_SEARCH_DEFERRED\"")
@@ -2096,7 +2080,7 @@ mod tests {
 
         assert_eq!(error.message, "validation: no auto-eligible release found");
         assert_eq!(graphql_error_code(&error), Some("VALIDATION_ERROR"));
-        let extensions = error.extensions.as_ref().expect("extensions are present");
+        let extensions = error.extensions();
         assert_eq!(
             extensions
                 .get("autoCandidateCount")

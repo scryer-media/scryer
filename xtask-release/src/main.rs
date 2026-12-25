@@ -3033,17 +3033,7 @@ fn run_scryer_graphql_api_compat_validation(
         .with_context(|| format!("failed to create {}", export_dir.display()))?;
     let current_schema_path = export_dir.join("schema.graphql");
     let previous_schema_path = export_dir.join("previous-schema.graphql");
-    let mut export = ctx.command_in("cargo", &ctx.repo_root);
-    export.args([
-        "run",
-        "--locked",
-        "--quiet",
-        "-p",
-        "scryer-interface",
-        "--bin",
-        "export-graphql-schema",
-    ]);
-    let current_sdl = run_capture(&mut export).context("failed to export GraphQL schema")?;
+    let current_sdl = export_graphql_schema_sdl(ctx).context("failed to export GraphQL schema")?;
     fs::write(&current_schema_path, current_sdl).with_context(|| {
         format!(
             "failed to write current GraphQL schema to {}",
@@ -3243,14 +3233,111 @@ const RELEASE_TEST_EXCLUDED_PACKAGES: &[&str] = &[
     "xtask-trust-root",
 ];
 
-/// Matches CI's nextest coverage: every workspace test target with all features enabled.
-fn nextest_release_args() -> Vec<&'static str> {
-    let mut args = vec!["nextest", "run", "--workspace"];
+/// The packages and features of the Rust test sweep.
+fn release_test_selection_args() -> Vec<&'static str> {
+    let mut args = vec!["--workspace"];
     for package in RELEASE_TEST_EXCLUDED_PACKAGES {
         args.extend(["--exclude", package]);
     }
-    args.extend(["--all-features", "--locked", "--no-fail-fast"]);
+    args.extend(["--all-features", "--locked"]);
     args
+}
+
+/// Matches CI's nextest coverage: every workspace test target with all features enabled.
+fn nextest_release_args() -> Vec<&'static str> {
+    let mut args = vec!["nextest", "run"];
+    args.extend(release_test_selection_args());
+    args.push("--no-fail-fast");
+    args
+}
+
+/// Fails a build on any warning, as CI does.
+fn deny_build_warnings(command: &mut Command) {
+    command.env("CARGO_BUILD_WARNINGS", "deny");
+}
+
+/// The environment the Rust test sweep compiles with.
+fn apply_release_test_build_env(command: &mut Command) {
+    // CI's nextest lanes deny warnings, including ones only test code triggers.
+    deny_build_warnings(command);
+    if cfg!(target_os = "macos") {
+        // ld64 reports "__eh_frame section too large" for the largest test binaries as a
+        // linker message; CI links with mold on Linux and never sees it.
+        let mut rustflags = std::env::var("RUSTFLAGS").unwrap_or_default();
+        if !rustflags.is_empty() {
+            rustflags.push(' ');
+        }
+        rustflags.push_str("-A linker-messages");
+        command.env("RUSTFLAGS", rustflags);
+    }
+}
+
+const GRAPHQL_SCHEMA_EXPORT_BIN: &str = "export-graphql-schema";
+
+/// One line of `cargo build --message-format=json`.
+#[derive(Deserialize)]
+#[serde(tag = "reason", rename_all = "kebab-case")]
+enum CargoBuildMessage {
+    CompilerArtifact {
+        target: CargoBuildTarget,
+        executable: Option<PathBuf>,
+    },
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Deserialize)]
+struct CargoBuildTarget {
+    name: String,
+}
+
+/// The path of the built schema export program, from Cargo's build messages.
+fn graphql_schema_export_executable(build_messages: &str) -> Option<PathBuf> {
+    build_messages
+        .lines()
+        .filter_map(|line| serde_json::from_str::<CargoBuildMessage>(line).ok())
+        .find_map(|message| match message {
+            CargoBuildMessage::CompilerArtifact { target, executable }
+                if target.name == GRAPHQL_SCHEMA_EXPORT_BIN =>
+            {
+                executable
+            }
+            CargoBuildMessage::CompilerArtifact { .. } | CargoBuildMessage::Other => None,
+        })
+}
+
+/// The Cargo arguments that build the schema export program.
+///
+/// Without the default features the interface crates hold only what describes
+/// the schema: no resolver bodies, and none of the application behind them. A
+/// binary, unlike an example, leaves the test dependencies out as well.
+fn graphql_schema_export_args() -> [&'static str; 8] {
+    [
+        "build",
+        "-p",
+        "scryer-interface",
+        "--bin",
+        GRAPHQL_SCHEMA_EXPORT_BIN,
+        "--no-default-features",
+        "--locked",
+        "--message-format=json",
+    ]
+}
+
+/// Builds the schema export program and returns the SDL it prints.
+///
+/// The build shares no crate with the Rust test sweep, whose features differ,
+/// so it needs none of the sweep's compiler flags. It denies warnings too:
+/// nothing else in the release compiles the interface without its resolvers.
+fn export_graphql_schema_sdl(ctx: &TaskContext) -> Result<String> {
+    let mut build = ctx.command_in("cargo", &ctx.repo_root);
+    build.args(graphql_schema_export_args());
+    deny_build_warnings(&mut build);
+    build.stderr(Stdio::inherit());
+    let build_messages = run_capture(&mut build)?;
+    let executable = graphql_schema_export_executable(&build_messages)
+        .ok_or_else(|| anyhow!("cargo did not report the {GRAPHQL_SCHEMA_EXPORT_BIN} program"))?;
+    run_capture(&mut ctx.command_in(&executable, &ctx.repo_root))
 }
 
 fn run_scryer_nextest_validation(ctx: &TaskContext, prefix: &'static str) -> Result<()> {
@@ -3266,18 +3353,7 @@ fn run_scryer_nextest_validation(ctx: &TaskContext, prefix: &'static str) -> Res
     );
     let mut nextest = ctx.release_command_in("cargo", &ctx.repo_root);
     nextest.args(nextest_release_args());
-    // CI's nextest lanes deny warnings, including ones only test code triggers.
-    nextest.env("CARGO_BUILD_WARNINGS", "deny");
-    if cfg!(target_os = "macos") {
-        // ld64 reports "__eh_frame section too large" for the largest test binaries as a
-        // linker message; CI links with mold on Linux and never sees it.
-        let mut rustflags = std::env::var("RUSTFLAGS").unwrap_or_default();
-        if !rustflags.is_empty() {
-            rustflags.push(' ');
-        }
-        rustflags.push_str("-A linker-messages");
-        nextest.env("RUSTFLAGS", rustflags);
-    }
+    apply_release_test_build_env(&mut nextest);
     run_streaming(&mut nextest, prefix)?;
     prefixed_ok(prefix, "Rust tests passed");
     Ok(())
@@ -3877,6 +3953,62 @@ opt-level = 1
         let args = nextest_release_args();
         assert!(args.contains(&"--workspace"));
         assert!(args.contains(&"--all-features"));
+    }
+
+    #[test]
+    fn schema_export_builds_the_interface_without_its_default_features() {
+        assert_eq!(
+            graphql_schema_export_args().join(" "),
+            "build -p scryer-interface --bin export-graphql-schema \
+             --no-default-features --locked --message-format=json"
+        );
+    }
+
+    #[test]
+    fn schema_export_never_builds_the_resolvers() {
+        for arg in graphql_schema_export_args() {
+            assert_ne!(arg, "--all-features");
+            assert_ne!(arg, "--workspace");
+            assert_ne!(arg, "--example", "an example builds the test dependencies");
+            assert!(!arg.contains("resolvers"), "{arg} turns the resolvers on");
+        }
+    }
+
+    /// Builds the export program, so it runs only when asked for:
+    /// `cargo nextest run -p xtask-release --run-ignored only schema_export_prints`.
+    /// The SDL is left where the release step writes it.
+    #[test]
+    #[ignore = "runs a Cargo build of the interface crates"]
+    fn schema_export_prints_the_schema() {
+        let ctx = TaskContext::new();
+        let sdl = export_graphql_schema_sdl(&ctx).unwrap();
+        assert!(sdl.contains("type QueryRoot"));
+        let export_dir = ctx.path(GRAPHQL_SCHEMA_EXPORT_DIR);
+        fs::create_dir_all(&export_dir).unwrap();
+        fs::write(export_dir.join("schema.graphql"), sdl).unwrap();
+    }
+
+    #[test]
+    fn schema_export_program_is_read_from_cargo_messages() {
+        let messages = concat!(
+            r#"{"reason":"compiler-artifact","target":{"name":"scryer-interface"},"executable":null}"#,
+            "\n",
+            r#"{"reason":"build-script-executed","package_id":"x"}"#,
+            "\n",
+            "not json\n",
+            r#"{"reason":"compiler-artifact","target":{"name":"export-graphql-schema"},"executable":"/t/debug/export-graphql-schema"}"#,
+            "\n",
+            r#"{"reason":"build-finished","success":true}"#,
+            "\n",
+        );
+        assert_eq!(
+            graphql_schema_export_executable(messages),
+            Some(PathBuf::from("/t/debug/export-graphql-schema"))
+        );
+        assert_eq!(
+            graphql_schema_export_executable(r#"{"reason":"build-finished","success":true}"#),
+            None
+        );
     }
 
     #[test]

@@ -1,6 +1,6 @@
+use crate::resolve::*;
 use async_graphql::{Context, Object, Result as GqlResult};
 
-use crate::context::{actor_from_ctx, app_from_ctx, to_gql_error};
 use crate::types::DirectoryEntryPayload;
 
 #[derive(Default)]

@@ -18,9 +18,8 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
 
-use async_graphql::dataloader::{DataLoader, Loader};
+use async_graphql::dataloader::{DataLoader, Loader, in_order};
 use async_graphql::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
@@ -70,9 +69,6 @@ fn per_library_outcomes<T>(
         .collect()
 }
 
-/// Coalescing window for batching key lookups within one request.
-const LOAD_DELAY: Duration = Duration::from_millis(1);
-
 macro_rules! loader {
     ($name:ident, $key:ty, $value:ty, |$ctx:ident, $keys:ident| $body:expr) => {
         pub struct $name(Arc<LoaderCtx>);
@@ -81,12 +77,10 @@ macro_rules! loader {
             type Value = $value;
             type Error = GqlError;
 
-            async fn load(
-                &self,
-                $keys: &[$key],
-            ) -> Result<HashMap<$key, Self::Value>, Self::Error> {
+            async fn load(&self, $keys: &[$key]) -> Result<Vec<Option<Self::Value>>, Self::Error> {
                 let $ctx = &*self.0;
-                $body
+                let values: Result<HashMap<$key, Self::Value>, Self::Error> = async { $body }.await;
+                Ok(in_order($keys, values?))
             }
         }
     };
@@ -827,7 +821,6 @@ impl RequestLoaders {
                     TokioSpawner::current(),
                     TokioTimer::default(),
                 )
-                .delay(LOAD_DELAY)
             };
         }
         Arc::new(Self {

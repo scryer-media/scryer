@@ -12,7 +12,8 @@ async fn media_issue_graphql_permissions_and_stale_identity() {
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_blocklist_repo(store));
-    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let admin = app.find_or_create_default_user().await.expect("operator");
     let mut requester = admin.clone();
     requester.authorization = scryer_domain::UserAuthorization {
@@ -601,7 +602,8 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_blocklist_repo(store));
-    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let operator = app.find_or_create_default_user().await.expect("operator");
     let member = |permissions: &[LibraryPermission]| {
         let mut actor = operator.clone();
@@ -743,7 +745,8 @@ async fn reporting_a_file_never_tells_an_existing_file_from_a_missing_one() {
     let fixture = reassign_fixture(&ctx, "Report Probe Fixture", "97111").await;
     let (file_id, _path) =
         seed_primary_file(&ctx, &fixture, "synthetic.mkv", &fixture.episodes[0]).await;
-    let schema = scryer_interface::build_schema(ctx.app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(ctx.app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let operator = ctx
         .app
         .find_or_create_default_user()

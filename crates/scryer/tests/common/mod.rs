@@ -1543,7 +1543,7 @@ impl TestContext {
 
         // Build the GraphQL schema with authentication disabled.
         let auth_runtime = disabled_auth_runtime_handle();
-        let schema = build_schema(app.clone(), auth_runtime.clone());
+        let schema = build_schema(app.clone(), auth_runtime.clone()).expect("the schema is valid");
 
         // Start axum server on a random port
         let listener = TcpListener::bind("127.0.0.1:0")

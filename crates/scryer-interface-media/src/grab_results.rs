@@ -147,7 +147,7 @@ mod tests {
         let Some(Err(error)) = grab_result_for(&id, "user-a") else {
             panic!("the refusal is held");
         };
-        let extensions = error.extensions.expect("extensions are kept");
+        let extensions = error.extensions();
         assert_eq!(
             extensions.get("reason"),
             Some(&async_graphql::Value::from("EXAMPLE_REASON"))

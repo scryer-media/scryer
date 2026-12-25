@@ -720,7 +720,7 @@ score_entry["preferred_release_group"] := 400 if {
                 serde_json::to_string(&rule.id).unwrap(),
                 serde_json::to_string(release).unwrap(),
             );
-            let schema = scryer_interface::build_schema(app.clone(), common::disabled_auth_runtime_handle());
+            let schema = scryer_interface::build_schema(app.clone(), common::disabled_auth_runtime_handle()).expect("the schema is valid");
             let response = schema.execute(async_graphql::Request::new(query).data(user.clone())).await;
             assert!(response.errors.is_empty(), "{:?}", response.errors);
             let value = response.data.into_json().unwrap();

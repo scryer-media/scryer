@@ -2550,7 +2550,7 @@ async fn bootstrap_application(
     );
     let log_buf_snapshot = log_ring_buffer.clone();
     let log_buf_subscribe = log_ring_buffer.clone();
-    let schema = build_schema_with_log_buffer_and_restore_and_application_upgrade(
+    let schema = match build_schema_with_log_buffer_and_restore_and_application_upgrade(
         app_use_case.clone(),
         auth_runtime.clone(),
         Some(LogBuffer::new(
@@ -2564,7 +2564,13 @@ async fn bootstrap_application(
             restart: restore_restart_controller.handle(app_use_case.restore_coordinator().clone()),
         }),
         application_upgrade_assessment,
-    );
+    ) {
+        Ok(schema) => schema,
+        Err(error) => {
+            tracing::error!(%error, "the GraphQL schema is not valid");
+            std::process::exit(1);
+        }
+    };
     let authless_access_allowlist_raw =
         normalize_env_option(UNAUTHENTICATED_PUBLIC_ACCESS_ALLOWLIST_ENV).unwrap_or_default();
     let authless_access_allowlist_env_configured =
@@ -2938,7 +2944,13 @@ async fn bootstrap_application(
             "/graphql",
             post(graphql_handler)
                 .with_state(auth_state.clone())
-                .layer(DefaultBodyLimit::max(middleware::GRAPHQL_MAX_MESSAGE_BYTES)),
+                .layer(DefaultBodyLimit::max(
+                    middleware::GRAPHQL_MAX_MESSAGE_BYTES,
+                ))
+                .layer(async_graphql_axum::GraphQLOptions(
+                    async_graphql::http::RequestOptions::default()
+                        .max_json_size(middleware::GRAPHQL_MAX_MESSAGE_BYTES),
+                )),
         )
         .route(
             mcp::MCP_PATH,
@@ -5191,7 +5203,7 @@ mod tests {
         blob: Option<TitleImageBlob>,
     }
 
-    #[async_graphql::async_trait::async_trait]
+    #[async_trait::async_trait]
     impl TitleImageRepository for MockTitleImageRepository {
         async fn list_title_image_refresh_work(
             &self,

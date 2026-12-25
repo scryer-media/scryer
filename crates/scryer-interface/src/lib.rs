@@ -8,22 +8,23 @@
 // disk-guard: test code may call the filesystem directly; the codec guard
 // exempts test code too.
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
+#![cfg_attr(not(feature = "resolvers"), allow(unused))]
 
+#[cfg(feature = "resolvers")]
+mod resolve;
+/// Stands in for the resolvers in the export.
+#[cfg(not(feature = "resolvers"))]
+mod resolve {}
 pub mod context;
+#[cfg(feature = "resolvers")]
 pub mod metrics_extension;
 pub mod mutation;
+#[cfg(feature = "resolvers")]
 pub mod utils;
 
-pub use metrics_extension::{GraphqlMetricsExtension, describe_graphql_metrics};
-pub use scryer_interface_core::InitialAuthenticationRequest;
-pub use scryer_interface_core::loaders::RequestLoaders;
-pub use scryer_interface_media::{mappers, types};
+pub use resolve::*;
+pub use scryer_interface_media::types;
 pub use scryer_interface_query as query;
 pub use scryer_interface_subscription as subscription;
 
-pub use context::{
-    ApiContext, ApiSchema, GRAPHQL_RECURSIVE_DEPTH_LIMIT, LogBuffer, LoginAttemptPrincipal,
-    RestoreContext, RestoreRestartHandle, build_schema, build_schema_with_log_buffer,
-    build_schema_with_log_buffer_and_restore,
-    build_schema_with_log_buffer_and_restore_and_application_upgrade, export_schema_sdl,
-};
+pub use context::{ApiSchema, GRAPHQL_RECURSIVE_DEPTH_LIMIT, export_schema_sdl};

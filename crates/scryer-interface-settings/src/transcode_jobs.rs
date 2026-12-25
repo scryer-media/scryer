@@ -1,15 +1,9 @@
+use crate::resolve::*;
 use async_graphql::{ComplexObject, Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
-use scryer_application::transcoding::jobs::{
-    RunningTranscodeJob, TranscodeExecutorKind, TranscodeJob, TranscodeJobCounts,
-    TranscodeJobQuery, TranscodeJobStage, TranscodeJobState, TranscodeWaitingFor,
-    WaitingTranscodeJob,
-};
-use scryer_application::transcoding::workers::TranscodeWorkerCounts;
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::mappers::from_job_run_progress;
+
 pub use scryer_interface_media::types::TranscodeJobFactPayload;
 use scryer_interface_media::types::{
-    FromApplication, JobRunProgressPayload, JobSubjectPayload, JobTriggerSourceValue, Long,
+    JobRunProgressPayload, JobSubjectPayload, JobTriggerSourceValue, Long,
 };
 
 use crate::transcode_records::TranscodeRecordPayload;
@@ -40,36 +34,6 @@ pub enum TranscodeJobStateValue {
     Cancelled,
 }
 
-impl From<TranscodeJobState> for TranscodeJobStateValue {
-    fn from(value: TranscodeJobState) -> Self {
-        match value {
-            TranscodeJobState::Queued => Self::Queued,
-            TranscodeJobState::Running => Self::Running,
-            TranscodeJobState::Paused => Self::Paused,
-            TranscodeJobState::Assembling => Self::Assembling,
-            TranscodeJobState::Placed => Self::Placed,
-            TranscodeJobState::Failed => Self::Failed,
-            TranscodeJobState::Refused => Self::Refused,
-            TranscodeJobState::Cancelled => Self::Cancelled,
-        }
-    }
-}
-
-impl From<TranscodeJobStateValue> for TranscodeJobState {
-    fn from(value: TranscodeJobStateValue) -> Self {
-        match value {
-            TranscodeJobStateValue::Queued => Self::Queued,
-            TranscodeJobStateValue::Running => Self::Running,
-            TranscodeJobStateValue::Paused => Self::Paused,
-            TranscodeJobStateValue::Assembling => Self::Assembling,
-            TranscodeJobStateValue::Placed => Self::Placed,
-            TranscodeJobStateValue::Failed => Self::Failed,
-            TranscodeJobStateValue::Refused => Self::Refused,
-            TranscodeJobStateValue::Cancelled => Self::Cancelled,
-        }
-    }
-}
-
 /// What runs a transcode job's ffmpeg.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "TranscodeExecutor")]
@@ -82,42 +46,15 @@ pub enum TranscodeExecutorValue {
     RemoteWorker,
 }
 
-impl From<TranscodeExecutorKind> for TranscodeExecutorValue {
-    fn from(value: TranscodeExecutorKind) -> Self {
-        match value {
-            TranscodeExecutorKind::ScryerFfmpeg => Self::ScryerFfmpeg,
-            TranscodeExecutorKind::SshHost => Self::SshHost,
-            TranscodeExecutorKind::RemoteWorker => Self::RemoteWorker,
-        }
-    }
-}
-
 /// Something a transcode job's output will not carry from its source. It
 /// does not stop the job.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeJobNotice")]
 pub struct TranscodeJobNoticePayload {
     /// Stable code, prefixed `TRANSCODE_PLAN_`.
-    code: String,
+    pub(crate) code: String,
     /// The facts behind it.
-    facts: Vec<TranscodeJobFactPayload>,
-}
-
-impl From<scryer_application::transcoding::jobs::notice::PlanNotice> for TranscodeJobNoticePayload {
-    fn from(notice: scryer_application::transcoding::jobs::notice::PlanNotice) -> Self {
-        Self {
-            code: notice.code.code().to_owned(),
-            facts: notice
-                .facts
-                .into_iter()
-                .map(|fact| TranscodeJobFactPayload {
-                    key: fact.key,
-                    value: fact.value,
-                    values: fact.values,
-                })
-                .collect(),
-        }
-    }
+    pub(crate) facts: Vec<TranscodeJobFactPayload>,
 }
 
 /// A transcode job: one media file encoded with one transcode profile.
@@ -125,124 +62,85 @@ impl From<scryer_application::transcoding::jobs::notice::PlanNotice> for Transco
 #[graphql(name = "TranscodeJob")]
 pub struct TranscodeJobPayload {
     /// The job's id.
-    id: ID,
+    pub(crate) id: ID,
     /// The media file being encoded; null for a job that copies a disc
     /// folder for an import.
-    media_file_id: Option<ID>,
+    pub(crate) media_file_id: Option<ID>,
     /// The held import whose disc folder the job copies into one file;
     /// null for a media file's job.
-    import_id: Option<ID>,
+    pub(crate) import_id: Option<ID>,
     /// The title the media file belongs to.
-    title_id: ID,
+    pub(crate) title_id: ID,
     /// The episode the media file belongs to; null for a movie.
-    episode_id: Option<ID>,
+    pub(crate) episode_id: Option<ID>,
     /// The transcode profile the job was planned from.
-    profile_id: ID,
+    pub(crate) profile_id: ID,
     /// The revision of the transcode profile the job was planned from.
-    profile_revision: Long,
+    pub(crate) profile_revision: Long,
     /// The kind of executor the job was last given to; null until it first
     /// starts.
-    executor: Option<TranscodeExecutorValue>,
+    pub(crate) executor: Option<TranscodeExecutorValue>,
     /// Where the job is.
-    state: TranscodeJobStateValue,
+    pub(crate) state: TranscodeJobStateValue,
     /// The worker the job is given to, while it has one.
-    worker_id: Option<ID>,
+    pub(crate) worker_id: Option<ID>,
     /// The current run; 0 until the job first starts.
-    run: Long,
+    pub(crate) run: Long,
     /// Runs that ended in a failure a new run may get past.
-    failed_runs: i32,
+    pub(crate) failed_runs: i32,
     /// Encoded video segments of the current run Scryer holds.
-    confirmed_segments: i32,
+    pub(crate) confirmed_segments: i32,
     /// The source file's size in bytes when the job was queued.
-    source_size: Long,
+    pub(crate) source_size: Long,
     /// The joined file's size in bytes, once assembled.
-    output_size: Option<Long>,
+    pub(crate) output_size: Option<Long>,
     /// BLAKE3 of the joined file, hex, once assembled.
-    output_blake3: Option<String>,
+    pub(crate) output_blake3: Option<String>,
     /// Stable code, prefixed `TRANSCODE_JOB_`: why the job failed, was
     /// refused, is paused or is waiting. A queued job whose last run an SSH
     /// host could not start or lost carries that run's code, prefixed
     /// `TRANSCODE_SSH_HOST_`, with its facts and detail, until its next run
     /// starts.
-    reason: Option<String>,
+    pub(crate) reason: Option<String>,
     /// The facts behind the reason.
-    reason_facts: Vec<TranscodeJobFactPayload>,
+    pub(crate) reason_facts: Vec<TranscodeJobFactPayload>,
     /// Runs lost in a row to their host or connection without new finished
     /// segments; the job fails with `TRANSCODE_JOB_RUNS_KEPT_BEING_LOST`
     /// when this reaches the limit.
-    lost_runs: i32,
+    pub(crate) lost_runs: i32,
     /// Times Scryer stopped without a clean shutdown while it ran part of
     /// this job itself. A few are let pass under each part; one more fails
     /// the job with `TRANSCODE_JOB_DIED_WITH_SCRYER`.
-    scryer_deaths: i32,
+    pub(crate) scryer_deaths: i32,
     /// What the output will not carry from the source.
-    notices: Vec<TranscodeJobNoticePayload>,
+    pub(crate) notices: Vec<TranscodeJobNoticePayload>,
     /// The last error as ffmpeg or the worker reported it, for people to read.
-    detail: Option<String>,
+    pub(crate) detail: Option<String>,
     /// How the pass that failed the job ended, when a pass did: the
     /// worker's end code (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest).
-    failure_pass_end: Option<String>,
+    pub(crate) failure_pass_end: Option<String>,
     /// ffmpeg's exit status in the pass that failed the job, when it exited
     /// with one.
-    failure_exit_code: Option<i32>,
+    pub(crate) failure_exit_code: Option<i32>,
     /// The job run Activity shows it under, from its first start; null
     /// before, while Activity lists it among the waiting transcode jobs.
-    job_run_id: Option<ID>,
+    pub(crate) job_run_id: Option<ID>,
     /// When the job was queued.
-    queued_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) queued_at: chrono::DateTime<chrono::Utc>,
     /// When the job first started; null until then.
-    started_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub(crate) started_at: Option<chrono::DateTime<chrono::Utc>>,
     /// When the job last changed.
-    updated_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) updated_at: chrono::DateTime<chrono::Utc>,
     /// When the job reached a final state; null until then.
-    finished_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub(crate) finished_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-fn count(value: u32) -> i32 {
+pub(crate) fn count(value: u32) -> i32 {
     i32::try_from(value).unwrap_or(i32::MAX)
 }
 
-fn long(value: u64) -> Long {
+pub(crate) fn long(value: u64) -> Long {
     Long(i64::try_from(value).unwrap_or(i64::MAX))
-}
-
-impl From<TranscodeJob> for TranscodeJobPayload {
-    fn from(job: TranscodeJob) -> Self {
-        Self {
-            id: ID(job.id),
-            media_file_id: job.subject.media_file_id().map(|id| ID(id.to_string())),
-            import_id: job.subject.import_id().map(|id| ID(id.to_string())),
-            title_id: ID(job.title_id),
-            episode_id: job.episode_id.map(ID),
-            profile_id: ID(job.profile_id),
-            profile_revision: Long(job.profile_revision),
-            executor: (job.run > 0).then(|| job.executor.into()),
-            state: job.state.into(),
-            worker_id: job.worker_id.map(ID),
-            run: Long(i64::from(job.run)),
-            failed_runs: count(job.failed_runs),
-            confirmed_segments: count(job.confirmed_segments),
-            source_size: long(job.source_size),
-            output_size: job.output_size.map(long),
-            output_blake3: job.output_blake3,
-            reason: job.reason.as_ref().map(|reason| reason.code().to_owned()),
-            reason_facts: job.reason_facts.into_iter().map(Into::into).collect(),
-            lost_runs: count(job.ledger.lost.as_ref().map_or(0, |lost| lost.count)),
-            scryer_deaths: count(job.ledger.scryer_deaths()),
-            notices: job.plan.notices.into_iter().map(Into::into).collect(),
-            detail: job.detail,
-            failure_pass_end: job
-                .failure
-                .as_ref()
-                .map(|failure| failure.pass_end.code().to_owned()),
-            failure_exit_code: job.failure.and_then(|failure| failure.exit_code),
-            job_run_id: job.job_run_id.map(ID),
-            queued_at: job.queued_at,
-            started_at: job.started_at,
-            updated_at: job.updated_at,
-            finished_at: job.finished_at,
-        }
-    }
 }
 
 /// A page of transcode jobs.
@@ -261,54 +159,35 @@ pub struct TranscodeJobPagePayload {
 #[graphql(name = "WaitingTranscodeJob", complex)]
 pub struct WaitingTranscodeJobPayload {
     /// The job's id.
-    id: ID,
+    pub(crate) id: ID,
     /// The media file to encode; null for a job that copies a disc folder
     /// for an import.
-    media_file_id: Option<ID>,
+    pub(crate) media_file_id: Option<ID>,
     /// The held import whose disc folder the job copies into one file;
     /// null for a media file's job.
-    import_id: Option<ID>,
+    pub(crate) import_id: Option<ID>,
     /// The title the media file belongs to.
-    title_id: ID,
+    pub(crate) title_id: ID,
     /// The episode the media file belongs to; null for a movie.
-    episode_id: Option<ID>,
+    pub(crate) episode_id: Option<ID>,
     /// `QUEUED` or `PAUSED`.
-    state: TranscodeJobStateValue,
+    pub(crate) state: TranscodeJobStateValue,
     /// Stable code, prefixed `TRANSCODE_JOB_`: why a paused job is paused,
     /// or why a queued one waits when its last try left one.
-    reason: Option<String>,
+    pub(crate) reason: Option<String>,
     /// The facts behind `reason`, such as `retryAt`; empty when it has
     /// none.
-    reason_facts: Vec<TranscodeJobFactPayload>,
+    pub(crate) reason_facts: Vec<TranscodeJobFactPayload>,
     /// Stable code, prefixed `TRANSCODE_JOB_WAITING_FOR_`: what a queued
     /// job waits for, as the dispatcher last found it; null before it has
     /// looked.
-    waiting_for: Option<String>,
+    pub(crate) waiting_for: Option<String>,
     /// The user who queued the job; null for a job a rule queued.
-    queued_by: Option<ID>,
+    pub(crate) queued_by: Option<ID>,
     /// When the job was queued.
-    queued_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) queued_at: chrono::DateTime<chrono::Utc>,
     /// What queued the job, as a job run's trigger.
-    started_by: JobTriggerSourceValue,
-}
-
-impl From<WaitingTranscodeJob> for WaitingTranscodeJobPayload {
-    fn from(job: WaitingTranscodeJob) -> Self {
-        Self {
-            id: ID(job.id),
-            media_file_id: job.subject.media_file_id().map(|id| ID(id.to_string())),
-            import_id: job.subject.import_id().map(|id| ID(id.to_string())),
-            title_id: ID(job.title_id),
-            episode_id: job.episode_id.map(ID),
-            state: job.state.into(),
-            reason: job.reason.as_ref().map(|reason| reason.code().to_owned()),
-            reason_facts: job.reason_facts.into_iter().map(Into::into).collect(),
-            waiting_for: job.waiting_for.map(|reason| reason.code().to_owned()),
-            queued_by: job.queued_by.map(ID),
-            queued_at: job.queued_at,
-            started_by: JobTriggerSourceValue::from_application(job.started_by),
-        }
-    }
+    pub(crate) started_by: JobTriggerSourceValue,
 }
 
 /// A page of the transcode jobs no run shows yet, in queue order.
@@ -367,19 +246,6 @@ pub enum TranscodeJobStageValue {
     Placing,
 }
 
-impl From<TranscodeJobStage> for TranscodeJobStageValue {
-    fn from(value: TranscodeJobStage) -> Self {
-        match value {
-            TranscodeJobStage::Queued => Self::Queued,
-            TranscodeJobStage::Paused => Self::Paused,
-            TranscodeJobStage::Copying => Self::Copying,
-            TranscodeJobStage::Encoding => Self::Encoding,
-            TranscodeJobStage::Joining => Self::Joining,
-            TranscodeJobStage::Placing => Self::Placing,
-        }
-    }
-}
-
 /// What a queued transcode job waits for.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "TranscodeWaitingFor")]
@@ -429,42 +295,14 @@ pub enum TranscodeWaitingForValue {
     Unknown,
 }
 
-impl From<TranscodeWaitingFor> for TranscodeWaitingForValue {
-    fn from(value: TranscodeWaitingFor) -> Self {
-        match value {
-            TranscodeWaitingFor::Schedule => Self::Schedule,
-            TranscodeWaitingFor::PauseSwitch => Self::PauseSwitch,
-            TranscodeWaitingFor::Worker => Self::Worker,
-            TranscodeWaitingFor::FreeWorker => Self::FreeWorker,
-            TranscodeWaitingFor::CapableWorker => Self::CapableWorker,
-            TranscodeWaitingFor::TenBitEncoder => Self::TenBitEncoder,
-            TranscodeWaitingFor::DolbyVisionEncoder => Self::DolbyVisionEncoder,
-            TranscodeWaitingFor::NewerWorker => Self::NewerWorker,
-            TranscodeWaitingFor::FfmpegFix => Self::FfmpegFix,
-            TranscodeWaitingFor::EarlierJobs => Self::EarlierJobs,
-            TranscodeWaitingFor::WorkerReturn => Self::WorkerReturn,
-            TranscodeWaitingFor::ScratchSpace => Self::ScratchSpace,
-            TranscodeWaitingFor::LostRunRetry => Self::LostRunRetry,
-            TranscodeWaitingFor::Disc => Self::Disc,
-            TranscodeWaitingFor::DiscReadRetry => Self::DiscReadRetry,
-            TranscodeWaitingFor::DiscCopyWorker => Self::DiscCopyWorker,
-            TranscodeWaitingFor::WorkerScratch => Self::WorkerScratch,
-            TranscodeWaitingFor::PlacementSpace => Self::PlacementSpace,
-            TranscodeWaitingFor::PlacementRetry => Self::PlacementRetry,
-            TranscodeWaitingFor::TranscodingDisabled => Self::TranscodingDisabled,
-            TranscodeWaitingFor::Unknown => Self::Unknown,
-        }
-    }
-}
-
 /// How many queued transcode jobs wait for the same thing.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeWaitingCount")]
 pub struct TranscodeWaitingCountPayload {
     /// What they wait for.
-    waiting_for: TranscodeWaitingForValue,
+    pub(crate) waiting_for: TranscodeWaitingForValue,
     /// The jobs that wait for it.
-    jobs: Long,
+    pub(crate) jobs: Long,
 }
 
 /// How many open transcode jobs are in each state.
@@ -472,32 +310,14 @@ pub struct TranscodeWaitingCountPayload {
 #[graphql(name = "TranscodeJobCounts")]
 pub struct TranscodeJobCountsPayload {
     /// Jobs being encoded, copied, joined or placed.
-    running: Long,
+    pub(crate) running: Long,
     /// Jobs in the queue.
-    queued: Long,
+    pub(crate) queued: Long,
     /// Jobs that wait to be resumed.
-    paused: Long,
+    pub(crate) paused: Long,
     /// What the queued jobs wait for, most jobs first. A job the dispatcher
     /// has not looked at yet is in no entry.
-    waiting: Vec<TranscodeWaitingCountPayload>,
-}
-
-impl From<TranscodeJobCounts> for TranscodeJobCountsPayload {
-    fn from(counts: TranscodeJobCounts) -> Self {
-        Self {
-            running: long(counts.running),
-            queued: long(counts.queued),
-            paused: long(counts.paused),
-            waiting: counts
-                .waiting
-                .into_iter()
-                .map(|entry| TranscodeWaitingCountPayload {
-                    waiting_for: entry.waiting_for.into(),
-                    jobs: long(entry.jobs),
-                })
-                .collect(),
-        }
-    }
+    pub(crate) waiting: Vec<TranscodeWaitingCountPayload>,
 }
 
 /// A transcode job that runs now.
@@ -505,30 +325,17 @@ impl From<TranscodeJobCounts> for TranscodeJobCountsPayload {
 #[graphql(name = "RunningTranscodeJob", complex)]
 pub struct RunningTranscodeJobPayload {
     /// The job's id.
-    id: ID,
+    pub(crate) id: ID,
     /// The job run Activity shows it under.
-    job_run_id: Option<ID>,
+    pub(crate) job_run_id: Option<ID>,
     /// What it does now.
-    stage: TranscodeJobStageValue,
+    pub(crate) stage: TranscodeJobStageValue,
     /// What its run last reported; null before the first report.
-    progress: Option<JobRunProgressPayload>,
+    pub(crate) progress: Option<JobRunProgressPayload>,
     #[graphql(skip)]
-    title_id: String,
+    pub(crate) title_id: String,
     #[graphql(skip)]
-    episode_id: Option<String>,
-}
-
-impl From<RunningTranscodeJob> for RunningTranscodeJobPayload {
-    fn from(job: RunningTranscodeJob) -> Self {
-        Self {
-            id: ID(job.id),
-            job_run_id: job.job_run_id.map(ID),
-            stage: job.stage.into(),
-            progress: job.progress.map(from_job_run_progress),
-            title_id: job.title_id,
-            episode_id: job.episode_id,
-        }
-    }
+    pub(crate) episode_id: Option<String>,
 }
 
 #[ComplexObject]
@@ -545,18 +352,9 @@ impl RunningTranscodeJobPayload {
 #[graphql(name = "TranscodeWorkerCounts")]
 pub struct TranscodeWorkerCountsPayload {
     /// Workers with a connection now.
-    online: Long,
+    pub(crate) online: Long,
     /// Enrolled workers with none.
-    offline: Long,
-}
-
-impl From<TranscodeWorkerCounts> for TranscodeWorkerCountsPayload {
-    fn from(counts: TranscodeWorkerCounts) -> Self {
-        Self {
-            online: long(counts.online),
-            offline: long(counts.offline),
-        }
-    }
+    pub(crate) offline: Long,
 }
 
 pub struct TranscodeSummaryPayload;

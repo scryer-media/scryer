@@ -756,7 +756,7 @@ pub(crate) fn rate_limited_graphql_single_response(decision: &RateLimitDecision)
     }
 
     let mut error = ServerError::new(decision.message.clone(), None);
-    error.extensions = Some(extensions);
+    *error.extensions_mut() = extensions;
     Response::from_errors(vec![error])
 }
 
@@ -1600,14 +1600,14 @@ mod tests {
                 retry_after: Some(duration),
             };
             let response = rate_limited_graphql_single_response(&decision);
-            let extensions = response.errors[0].extensions.as_ref().unwrap();
+            let extensions = response.errors[0].extensions();
             assert_eq!(
                 extensions.get("retryAfterSeconds"),
                 Some(&Value::from(seconds))
             );
             let error = rate_limited_graphql_error(&decision);
             assert_eq!(
-                error.extensions.unwrap().get("retryAfterSeconds"),
+                error.extensions().get("retryAfterSeconds"),
                 Some(&Value::from(seconds))
             );
         }

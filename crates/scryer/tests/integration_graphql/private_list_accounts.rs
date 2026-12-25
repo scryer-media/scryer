@@ -74,7 +74,8 @@ async fn fixture_with(provider: ListAccountFixtureProvider) -> MatrixFixture {
             .with_list_store(store.clone())
             .with_list_plugin_provider(provider.clone())
     });
-    let schema = scryer_interface::build_schema(app, ctx.auth_runtime.clone());
+    let schema =
+        scryer_interface::build_schema(app, ctx.auth_runtime.clone()).expect("the schema is valid");
     let now = Utc::now();
     UserListAccountRepository::create(
         store.as_ref(),

@@ -818,7 +818,8 @@ mod tests {
                 context.auth_runtime.clone(),
                 None,
                 None,
-            );
+            )
+            .expect("the schema is valid");
             let code = context
                 .auth_runtime
                 .initial_authentication
@@ -958,7 +959,8 @@ mod tests {
                     panic!("no restore was staged")
                 }),
             }),
-        );
+        )
+        .expect("the schema is valid");
         let router = http_router(&context);
         for query in [
             "query($code: String) { result: restoreStatus(setupCode: $code) { id } }",
@@ -1002,7 +1004,7 @@ mod tests {
             )
             .await;
         assert_eq!(
-            direct.errors[0].extensions.as_ref().unwrap().get("reason"),
+            direct.errors[0].extensions().get("reason"),
             Some(&async_graphql::Value::from(refusal::REQUIRED))
         );
         // Exercise the browser's multipart upload boundary as well as JSON controls.
@@ -1025,6 +1027,7 @@ mod tests {
                     "content-type",
                     "multipart/form-data; boundary=fixture-boundary",
                 )
+                .header("x-graphql-turbo-preflight", "1")
                 .body(Body::from(body))
                 .unwrap();
             request.extensions_mut().insert(axum::extract::ConnectInfo(

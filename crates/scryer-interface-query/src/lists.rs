@@ -1,13 +1,8 @@
 //! List reads with owner-only access to personal accounts and subscriptions.
 
+use crate::resolve::*;
 use async_graphql::{Context, ID, Object, Result as GqlResult};
-use scryer_application::lists::public::{LIST_MEMBERSHIP_PAGE_MAX, LIST_SYNC_RUNS_MAX};
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::mappers::{
-    from_list_exclusion, from_list_membership_page, from_list_preview, from_list_provider,
-    from_list_provider_settings, from_list_subscription, from_list_sync_run,
-    from_member_list_policy, list_source_draft_from_input,
-};
+
 use scryer_interface_media::types::{
     ListAccountPayload, ListExclusionPayload, ListMembershipPagePayload, ListPolicyValue,
     ListPreviewPayload, ListProviderAppPayload, ListProviderPayload, ListProviderSettingsPayload,
@@ -26,23 +21,11 @@ struct CanonicalTagVocabularyPayload {
 /// Registry category of a canonical tag.
 #[derive(async_graphql::Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
-enum CanonicalTagCategoryValue {
+pub(crate) enum CanonicalTagCategoryValue {
     /// A genre.
     Genre,
     /// A theme.
     Theme,
-}
-
-impl CanonicalTagCategoryValue {
-    fn from_application(
-        value: scryer_application::lists::vocabulary::CanonicalTagCategory,
-    ) -> Self {
-        use scryer_application::lists::vocabulary::CanonicalTagCategory;
-        match value {
-            CanonicalTagCategory::Genre => Self::Genre,
-            CanonicalTagCategory::Theme => Self::Theme,
-        }
-    }
 }
 
 /// A registered canonical genre or theme available to list filters.

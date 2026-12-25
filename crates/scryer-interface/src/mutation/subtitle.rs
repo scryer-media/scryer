@@ -1,9 +1,5 @@
+use crate::resolve::*;
 use async_graphql::{Context, Enum, ID, InputObject, Object, SimpleObject};
-use scryer_application::{
-    AppError, DownloadSubtitleForMediaFileRequest, SubtitleSearchStatus as AppSubtitleSearchStatus,
-};
-
-use crate::context::{actor_from_ctx, app_from_ctx, to_gql_error};
 
 #[derive(InputObject)]
 /// Identifies an external subtitle deletion and its optional destructive-action confirmation.
@@ -184,17 +180,6 @@ pub enum SubtitleSearchStatus {
     Disabled,
 }
 
-impl From<AppSubtitleSearchStatus> for SubtitleSearchStatus {
-    fn from(status: AppSubtitleSearchStatus) -> Self {
-        match status {
-            AppSubtitleSearchStatus::Ready => Self::Ready,
-            AppSubtitleSearchStatus::NoProviders => Self::NoProviders,
-            AppSubtitleSearchStatus::ProviderUnavailable => Self::ProviderUnavailable,
-            AppSubtitleSearchStatus::Disabled => Self::Disabled,
-        }
-    }
-}
-
 #[derive(SimpleObject)]
 /// Reports one subtitle search: what was searched, what the caller may search
 /// next, and the provider matches found.
@@ -210,27 +195,6 @@ pub struct SubtitleSearchPayload {
     /// Provider matches found for the searched language; empty unless the
     /// status is READY.
     pub results: Vec<SubtitleSearchResult>,
-}
-
-fn from_subtitle_match(
-    result: scryer_application::subtitles::SubtitleMatch,
-) -> SubtitleSearchResult {
-    SubtitleSearchResult {
-        provider: result.provider,
-        provider_file_id: result.provider_file_id,
-        language: result.language,
-        release_info: result.release_info,
-        score: result.score,
-        score_percent: result.score_percent,
-        hearing_impaired: result.hearing_impaired,
-        forced: result.forced,
-        ai_translated: result.ai_translated,
-        machine_translated: result.machine_translated,
-        uploader: result.uploader,
-        download_count: result.download_count,
-        hash_matched: result.hash_matched,
-        provider_config_id: result.provider_config_id.map(ID),
-    }
 }
 
 #[Object]
@@ -396,15 +360,28 @@ impl SubtitleMutations {
                 "the upload could not be read",
             ))
         })?;
-        // The request body, this file included, is already held in memory by
-        // the GraphQL layer (bounded by the route's body limit). Refuse an
-        // oversized file before copying it.
-        if upload.content.len() > scryer_application::subtitles::manual::MAX_MANUAL_SUBTITLE_BYTES {
+        // Refuse an oversized file before reading it into memory.
+        if upload.size() > scryer_application::subtitles::manual::MAX_MANUAL_SUBTITLE_BYTES as u64 {
             return Err(to_gql_error(AppError::validation_refused(
                 scryer_application::error_reasons::subtitles::UPLOAD_TOO_LARGE,
                 "the subtitle is larger than the upload limit",
             )));
         }
+        let file_name = upload.filename;
+        let mut reader = upload.content;
+        let content = tokio::task::spawn_blocking(move || {
+            let mut content = Vec::new();
+            std::io::Read::read_to_end(&mut reader, &mut content).map(|_| content)
+        })
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .ok_or_else(|| {
+            to_gql_error(AppError::validation_refused(
+                scryer_application::error_reasons::subtitles::UPLOAD_UNREADABLE,
+                "the upload could not be read",
+            ))
+        })?;
         let record = app
             .upload_subtitle(
                 &actor,
@@ -413,8 +390,8 @@ impl SubtitleMutations {
                     language: input.language,
                     forced: input.forced,
                     hearing_impaired: input.hearing_impaired,
-                    file_name: upload.filename,
-                    content: upload.content.to_vec(),
+                    file_name,
+                    content,
                 },
             )
             .await

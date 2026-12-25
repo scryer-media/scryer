@@ -54,7 +54,7 @@ use async_graphql::parser::types::{
     DocumentOperations, ExecutableDocument, OperationType, Selection,
 };
 use async_graphql::registry::Registry;
-use async_graphql::{Request, Response, ServerResult, Variables};
+use async_graphql::{BoxFuture, Request, Response, ServerResult, Variables};
 use metrics::{Unit, counter, describe_counter, describe_histogram, histogram};
 
 /// Label value used whenever the operation shape could not be established.
@@ -152,7 +152,7 @@ fn is_known_root_field(registry: &Registry, ty: OperationType, field: &str) -> b
         return true;
     }
     let root_type = match ty {
-        OperationType::Query => Some(registry.query_type.as_str()),
+        OperationType::Query => Some(&*registry.query_type),
         OperationType::Mutation => registry.mutation_type.as_deref(),
         OperationType::Subscription => registry.subscription_type.as_deref(),
     };
@@ -257,55 +257,62 @@ impl GraphqlMetricsInstance {
     }
 }
 
-#[async_graphql::async_trait::async_trait]
 impl Extension for GraphqlMetricsInstance {
     /// Captures the requested operation name before parsing, so a multi-operation document can be
     /// narrowed to the operation that actually runs.
-    async fn prepare_request(
-        &self,
-        ctx: &ExtensionContext<'_>,
+    fn prepare_request<'a>(
+        &'a self,
+        ctx: &'a ExtensionContext<'_>,
         request: Request,
-        next: NextPrepareRequest<'_>,
-    ) -> ServerResult<Request> {
+        next: NextPrepareRequest<'a>,
+    ) -> BoxFuture<'a, ServerResult<Request>> {
         *self
             .operation_name
             .lock()
             .expect("graphql metrics operation-name lock must not be poisoned") =
             request.operation_name.clone();
-        next.run(ctx, request).await
+        Box::pin(next.run(ctx, request))
     }
 
     /// Records the operation shape as soon as the document is available.
-    async fn parse_query(
-        &self,
-        ctx: &ExtensionContext<'_>,
-        query: &str,
-        variables: &Variables,
-        next: NextParseQuery<'_>,
-    ) -> ServerResult<ExecutableDocument> {
-        let result = next.run(ctx, query, variables).await;
-        let shape = match &result {
-            Ok(document) => derive_shape(
-                &ctx.schema_env.registry,
-                document,
-                self.operation_name().as_deref(),
-            ),
-            Err(_) => OperationShape::unknown(),
-        };
-        self.set_shape(shape);
-        result
+    fn parse_query<'a>(
+        &'a self,
+        ctx: &'a ExtensionContext<'_>,
+        query: &'a str,
+        variables: &'a Variables,
+        next: NextParseQuery<'a>,
+    ) -> BoxFuture<'a, ServerResult<Arc<ExecutableDocument>>> {
+        Box::pin(async move {
+            let result = next.run(ctx, query, variables).await;
+            let shape = match &result {
+                Ok(document) => derive_shape(
+                    &ctx.schema_env.registry,
+                    document,
+                    self.operation_name().as_deref(),
+                ),
+                Err(_) => OperationShape::unknown(),
+            };
+            self.set_shape(shape);
+            result
+        })
     }
 
     /// HTTP transport: one count per operation, covering parse, validation and execution.
-    async fn request(&self, ctx: &ExtensionContext<'_>, next: NextRequest<'_>) -> Response {
-        let started = Instant::now();
-        let response = next.run(ctx).await;
-        record_operation(
-            &self.shape(),
-            started.elapsed().as_secs_f64(),
-            response.errors.len(),
-        );
-        response
+    fn request<'a>(
+        &'a self,
+        ctx: &'a ExtensionContext<'_>,
+        next: NextRequest<'a>,
+    ) -> BoxFuture<'a, Response> {
+        Box::pin(async move {
+            let started = Instant::now();
+            let response = next.run(ctx).await;
+            record_operation(
+                &self.shape(),
+                started.elapsed().as_secs_f64(),
+                response.errors.len(),
+            );
+            response
+        })
     }
 
     /// WebSocket transport: one count per operation, taken from the response stream.
@@ -422,6 +429,7 @@ mod tests {
         Schema::build(Query, EmptyMutation, SubscriptionRoot)
             .extension(GraphqlMetricsExtension)
             .finish()
+            .expect("the schema is valid")
     }
 
     type SnapshotEntries = Vec<(

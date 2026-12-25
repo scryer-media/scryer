@@ -1,19 +1,10 @@
+use crate::resolve::*;
 use async_graphql::{
     ComplexObject, Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject,
 };
 use chrono::{DateTime, Utc};
-use scryer_application::AppUseCase;
-use scryer_application::optical::{
-    OpticalAnswersInput, OpticalImportProgress, OpticalImportViewer, OpticalKeyFileView,
-    OpticalReadChoice, OpticalWorkerReading, OpticalWorkerView, inventory::OpticalDrive,
-    makemkv_key::reader_registration, settings::OpticalSettings,
-};
-use scryer_domain::{OpticalImport, OpticalReaderRegistration, User};
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
+
 use scryer_interface_media::types::Long;
-use scryer_transcode_link::checkin::{DiscFormat, DriveState, Reader, ReaderMissing};
-use scryer_transcode_link::messages::ReaderKind;
-use std::collections::HashMap;
 
 use crate::optical_imports::{
     OpticalCopyChoicesPayload, OpticalCopyModeValue, OpticalDiscTitleConnectionPayload,
@@ -27,63 +18,6 @@ use crate::optical_menus::{
     OpticalPreviewTicketPayload, OpticalTitlePreviewAvailabilityPayload,
 };
 
-/// The caller as a viewer of optical imports, read once for the request and
-/// only when the query selects `viewerCanCancel`: on the import itself, or
-/// on each of a page's `items` when `in_items`.
-async fn import_viewer(
-    ctx: &Context<'_>,
-    app: &AppUseCase,
-    actor: &User,
-    in_items: bool,
-) -> GqlResult<Option<OpticalImportViewer>> {
-    let selection = ctx.look_ahead();
-    let selection = if in_items {
-        selection.field("items")
-    } else {
-        selection
-    };
-    if !selection.field("viewerCanCancel").exists() {
-        return Ok(None);
-    }
-    app.optical_import_viewer(actor)
-        .await
-        .map(Some)
-        .map_err(to_gql_error)
-}
-
-/// How far each of `rows` has come, read once for all, or nothing when the
-/// query does not select `progress`, as [`import_viewer`].
-async fn import_progress(
-    ctx: &Context<'_>,
-    app: &AppUseCase,
-    rows: &[OpticalImport],
-    in_items: bool,
-) -> GqlResult<HashMap<String, OpticalImportProgress>> {
-    let selection = ctx.look_ahead();
-    let selection = if in_items {
-        selection.field("items")
-    } else {
-        selection
-    };
-    if !selection.field("progress").exists() {
-        return Ok(HashMap::new());
-    }
-    app.optical_import_progress(rows)
-        .await
-        .map_err(to_gql_error)
-}
-
-/// The import a field answers with.
-async fn import_payload(
-    ctx: &Context<'_>,
-    app: &AppUseCase,
-    row: OpticalImport,
-    viewer: Option<&OpticalImportViewer>,
-) -> GqlResult<OpticalImportPayload> {
-    let mut progress = import_progress(ctx, app, std::slice::from_ref(&row), false).await?;
-    Ok(OpticalImportPayload::new(row, viewer, &mut progress))
-}
-
 /// Optical import settings. A reader's own files and paths are the
 /// worker's: each worker takes them from its command line, Scryer's own
 /// included.
@@ -92,15 +26,15 @@ async fn import_payload(
 pub struct OpticalSettingsPayload {
     /// Whether optical imports are on. Off by default; while off no disc is
     /// offered and no drive is listed.
-    enabled: bool,
+    pub(crate) enabled: bool,
     /// Whether a worker falls back to MakeMKV by itself when FreeMKV cannot
     /// read a disc and a MakeMKV registration is present.
-    auto_fallback: bool,
+    pub(crate) auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
-    eject_after_read: bool,
+    pub(crate) eject_after_read: bool,
     /// What a disc read copies unless its start says otherwise; the whole
     /// disc by default.
-    copy_mode: OpticalCopyModeValue,
+    pub(crate) copy_mode: OpticalCopyModeValue,
 }
 
 #[ComplexObject]
@@ -116,39 +50,17 @@ impl OpticalSettingsPayload {
     }
 }
 
-impl From<OpticalSettings> for OpticalSettingsPayload {
-    fn from(value: OpticalSettings) -> Self {
-        Self {
-            enabled: value.enabled,
-            auto_fallback: value.auto_fallback,
-            eject_after_read: value.eject_after_read,
-            copy_mode: value.copy_mode.into(),
-        }
-    }
-}
-
 /// The optical settings to save, all of them at once.
 #[derive(InputObject)]
 pub struct UpdateOpticalSettingsInput {
     /// Whether optical imports are on.
-    enabled: bool,
+    pub(crate) enabled: bool,
     /// Whether a worker falls back to MakeMKV by itself.
-    auto_fallback: bool,
+    pub(crate) auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
-    eject_after_read: bool,
+    pub(crate) eject_after_read: bool,
     /// What a disc read copies unless its start says otherwise.
-    copy_mode: OpticalCopyModeValue,
-}
-
-impl From<UpdateOpticalSettingsInput> for OpticalSettings {
-    fn from(value: UpdateOpticalSettingsInput) -> Self {
-        Self {
-            enabled: value.enabled,
-            auto_fallback: value.auto_fallback,
-            eject_after_read: value.eject_after_read,
-            copy_mode: value.copy_mode.into(),
-        }
-    }
+    pub(crate) copy_mode: OpticalCopyModeValue,
 }
 
 /// Whether Scryer has a record of a key file.
@@ -168,41 +80,17 @@ pub enum OpticalKeyFileStateValue {
 #[graphql(name = "OpticalKeyFile")]
 pub struct OpticalKeyFilePayload {
     /// The key file, for removing it.
-    id: ID,
+    pub(crate) id: ID,
     /// Whether Scryer has a record of it.
-    state: OpticalKeyFileStateValue,
+    pub(crate) state: OpticalKeyFileStateValue,
     /// What the operator named the file; null without a record.
-    name: Option<String>,
+    pub(crate) name: Option<String>,
     /// Its size in bytes; null when it could not be read.
-    size_bytes: Option<Long>,
+    pub(crate) size_bytes: Option<Long>,
     /// When it was added; null without a record.
-    created_at: Option<DateTime<Utc>>,
+    pub(crate) created_at: Option<DateTime<Utc>>,
     /// Connected workers that hold the file and use it.
-    held_by: i32,
-}
-
-impl From<OpticalKeyFileView> for OpticalKeyFilePayload {
-    fn from(value: OpticalKeyFileView) -> Self {
-        let long = |bytes: u64| Long(i64::try_from(bytes).unwrap_or(i64::MAX));
-        match value {
-            OpticalKeyFileView::Recorded { file, held_by } => Self {
-                id: ID(file.id),
-                state: OpticalKeyFileStateValue::Recorded,
-                name: Some(file.name),
-                size_bytes: Some(long(file.size_bytes)),
-                created_at: Some(file.created_at),
-                held_by: i32::try_from(held_by).unwrap_or(i32::MAX),
-            },
-            OpticalKeyFileView::Unrecorded(file) => Self {
-                id: ID(file.id),
-                state: OpticalKeyFileStateValue::Unrecorded,
-                name: None,
-                size_bytes: file.size_bytes.map(long),
-                created_at: None,
-                held_by: 0,
-            },
-        }
-    }
+    pub(crate) held_by: i32,
 }
 
 /// Whether a worker reads discs, as the worker reports it.
@@ -219,34 +107,14 @@ pub enum OpticalWorkerReadingValue {
     Disconnected,
 }
 
-impl From<OpticalWorkerReading> for OpticalWorkerReadingValue {
-    fn from(value: OpticalWorkerReading) -> Self {
-        match value {
-            OpticalWorkerReading::On => Self::On,
-            OpticalWorkerReading::Off => Self::Off,
-            OpticalWorkerReading::NotUnderstood => Self::NotUnderstood,
-            OpticalWorkerReading::Disconnected => Self::Disconnected,
-        }
-    }
-}
-
 /// One disc title chosen for the library.
 #[derive(InputObject)]
 pub struct OpticalSelectedTitleInput {
     /// The disc title, as `opticalDiscTitles` names it.
-    disc_title_id: ID,
+    pub(crate) disc_title_id: ID,
     /// The episodes it holds; none for a film.
     #[graphql(default)]
-    episode_ids: Vec<ID>,
-}
-
-impl From<OpticalSelectedTitleInput> for scryer_domain::OpticalSelectedTitle {
-    fn from(value: OpticalSelectedTitleInput) -> Self {
-        Self {
-            disc_title_id: value.disc_title_id.0,
-            episode_ids: value.episode_ids.into_iter().map(|id| id.0).collect(),
-        }
-    }
+    pub(crate) episode_ids: Vec<ID>,
 }
 
 /// What the operator answers ahead, so an import can be left alone.
@@ -255,35 +123,10 @@ pub struct OpticalImportAnswersInput {
     /// Use files a reader reports nothing wrong with and cannot vouch for,
     /// as every file MakeMKV reads. Damage a reader reports still holds the
     /// titles that play it.
-    accept_unvouched: bool,
+    pub(crate) accept_unvouched: bool,
     /// What becomes of a chosen episode or film that has a file already.
     /// Absent: not answered, which a selection with such a title refuses.
-    existing_files: Option<OpticalExistingFilesValue>,
-}
-
-impl From<OpticalImportAnswersInput> for OpticalAnswersInput {
-    fn from(value: OpticalImportAnswersInput) -> Self {
-        Self {
-            accept_unvouched: value.accept_unvouched,
-            existing_files: value.existing_files.map(Into::into),
-        }
-    }
-}
-
-fn read_choice(
-    copy_mode: Option<OpticalCopyModeValue>,
-    titles: Option<Vec<OpticalSelectedTitleInput>>,
-    answers: Option<OpticalImportAnswersInput>,
-) -> OpticalReadChoice {
-    OpticalReadChoice {
-        mode: copy_mode.map(Into::into),
-        titles: titles
-            .unwrap_or_default()
-            .into_iter()
-            .map(Into::into)
-            .collect(),
-        answers: answers.map(Into::into),
-    }
+    pub(crate) existing_files: Option<OpticalExistingFilesValue>,
 }
 
 /// One worker's disc reading.
@@ -291,36 +134,18 @@ fn read_choice(
 #[graphql(name = "OpticalWorker")]
 pub struct OpticalWorkerPayload {
     /// The worker.
-    worker_id: ID,
+    pub(crate) worker_id: ID,
     /// The worker's name, as it reports it or as its record keeps it while
     /// it is not connected; null for a worker Scryer has no record of.
-    name: Option<String>,
+    pub(crate) name: Option<String>,
     /// Whether it is Scryer's own worker.
-    own: bool,
+    pub(crate) own: bool,
     /// Scryer's own switch: whether it reads discs on this worker.
-    enabled: bool,
+    pub(crate) enabled: bool,
     /// Whether the worker reads discs, as it reports it.
-    reading: OpticalWorkerReadingValue,
+    pub(crate) reading: OpticalWorkerReadingValue,
     /// The worker's readers. Empty unless `reading` is `ON`.
-    readers: Vec<OpticalWorkerReaderPayload>,
-}
-
-impl From<OpticalWorkerView> for OpticalWorkerPayload {
-    fn from(value: OpticalWorkerView) -> Self {
-        Self {
-            worker_id: ID(value.worker_id),
-            name: value.name,
-            own: value.own,
-            enabled: value.enabled,
-            reading: value.reading.into(),
-            // A reader this build does not know is not listed.
-            readers: value
-                .readers
-                .into_iter()
-                .filter_map(OpticalWorkerReaderPayload::from_reader)
-                .collect(),
-        }
-    }
+    pub(crate) readers: Vec<OpticalWorkerReaderPayload>,
 }
 
 /// What a worker's reader misses before it can read.
@@ -358,55 +183,20 @@ pub enum OpticalReaderRegistrationValue {
     Unknown,
 }
 
-impl From<OpticalReaderRegistration> for OpticalReaderRegistrationValue {
-    fn from(value: OpticalReaderRegistration) -> Self {
-        match value {
-            OpticalReaderRegistration::Worker => Self::Worker,
-            OpticalReaderRegistration::Scryer => Self::Scryer,
-            OpticalReaderRegistration::Unregistered => Self::Unregistered,
-            OpticalReaderRegistration::Unsupported => Self::Unsupported,
-            OpticalReaderRegistration::Unknown => Self::Unknown,
-        }
-    }
-}
-
 /// One reader a worker has.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalWorkerReader")]
 pub struct OpticalWorkerReaderPayload {
     /// Which reader it is.
-    kind: OpticalReaderKindValue,
+    pub(crate) kind: OpticalReaderKindValue,
     /// The version the worker reports, when it reports one.
-    version: Option<String>,
+    pub(crate) version: Option<String>,
     /// Whether it can read a disc now.
-    ready: bool,
+    pub(crate) ready: bool,
     /// What it misses before it can, `NONE` when ready.
-    missing: OpticalReaderMissingValue,
+    pub(crate) missing: OpticalReaderMissingValue,
     /// Where its registration comes from; null for a reader that needs none.
-    registration: Option<OpticalReaderRegistrationValue>,
-}
-
-impl OpticalWorkerReaderPayload {
-    fn from_reader(reader: Reader) -> Option<Self> {
-        let kind = match reader.kind {
-            ReaderKind::FreeMkv => OpticalReaderKindValue::FreeMkv,
-            ReaderKind::MakeMkv => OpticalReaderKindValue::MakeMkv,
-            _ => return None,
-        };
-        Some(Self {
-            kind,
-            registration: reader_registration(&reader).map(Into::into),
-            version: reader.version,
-            ready: reader.ready,
-            missing: match reader.missing {
-                ReaderMissing::None => OpticalReaderMissingValue::None,
-                ReaderMissing::Keys => OpticalReaderMissingValue::Keys,
-                ReaderMissing::Registration => OpticalReaderMissingValue::Registration,
-                ReaderMissing::Executable => OpticalReaderMissingValue::Executable,
-                ReaderMissing::Unknown => OpticalReaderMissingValue::Unknown,
-            },
-        })
-    }
+    pub(crate) registration: Option<OpticalReaderRegistrationValue>,
 }
 
 /// What a drive reports about the disc in it.
@@ -431,21 +221,6 @@ pub enum OpticalDriveStateValue {
     Unknown,
 }
 
-impl From<DriveState> for OpticalDriveStateValue {
-    fn from(value: DriveState) -> Self {
-        match value {
-            DriveState::Empty => Self::Empty,
-            DriveState::Loading => Self::Loading,
-            DriveState::Ready => Self::Ready,
-            DriveState::Reading => Self::Reading,
-            DriveState::PermissionDenied => Self::PermissionDenied,
-            DriveState::Unavailable => Self::Unavailable,
-            DriveState::Faulted => Self::Faulted,
-            DriveState::Unknown => Self::Unknown,
-        }
-    }
-}
-
 /// A disc format a drive reads.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalDiscFormat", rename_items = "SCREAMING_SNAKE_CASE")]
@@ -460,46 +235,22 @@ pub enum OpticalDiscFormatValue {
     Unknown,
 }
 
-impl From<DiscFormat> for OpticalDiscFormatValue {
-    fn from(value: DiscFormat) -> Self {
-        match value {
-            DiscFormat::BluRay => Self::BluRay,
-            DiscFormat::Uhd => Self::Uhd,
-            DiscFormat::Dvd => Self::Dvd,
-            DiscFormat::Unknown => Self::Unknown,
-        }
-    }
-}
-
 /// An optical drive on a connected transcode worker. Holds no device path.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalDrive")]
 pub struct OpticalDrivePayload {
     /// Identifies the drive to the mutations; not for display.
-    id: ID,
+    pub(crate) id: ID,
     /// The worker the drive is attached to; not for display.
-    worker_id: ID,
+    pub(crate) worker_id: ID,
     /// The worker's name.
-    worker_name: String,
+    pub(crate) worker_name: String,
     /// What the drive reports.
-    state: OpticalDriveStateValue,
+    pub(crate) state: OpticalDriveStateValue,
     /// The disc formats the drive reads.
-    formats: Vec<OpticalDiscFormatValue>,
+    pub(crate) formats: Vec<OpticalDiscFormatValue>,
     /// The label of the disc in the drive, when it has one.
-    label: Option<String>,
-}
-
-impl From<OpticalDrive> for OpticalDrivePayload {
-    fn from(value: OpticalDrive) -> Self {
-        Self {
-            id: ID(value.id),
-            worker_id: ID(value.worker_id),
-            worker_name: value.worker_name,
-            state: value.drive.state.into(),
-            formats: value.drive.formats.into_iter().map(Into::into).collect(),
-            label: value.drive.label,
-        }
-    }
+    pub(crate) label: Option<String>,
 }
 
 #[derive(Default)]

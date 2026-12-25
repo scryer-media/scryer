@@ -305,7 +305,8 @@ async fn enrichment_size_summary_is_batched_across_titles_with_loaders() {
             size_summary_calls: calls,
         }))
     });
-    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let user = authorized_default_user(&ctx).await;
     let query = "{ titles { items { id sizeBytes } } }";
 
@@ -451,7 +452,8 @@ async fn catalog_tiered_overrides_batch_settings_reads_with_loader_parity() {
         });
         move |builder| builder.with_settings(settings)
     });
-    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let user = authorized_default_user(&ctx).await;
     let query = r#"{
         titles {
@@ -992,7 +994,8 @@ async fn library_request_default_fields_are_batched_with_loaders() {
         });
         move |builder| builder.with_libraries(libraries).with_settings(settings)
     });
-    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(counting_app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let query = "{ libraries { id defaultMonitorType qualityProfileId requestQualityProfileIds requestQualityProfileDefaultId } }";
     let counts = || {
         [

@@ -1,11 +1,6 @@
+use crate::resolve::*;
 use async_graphql::{Context, ID, Object, Result as GqlResult};
-use scryer_domain::AppPermission;
 
-use scryer_interface_core::{app_from_ctx, require_config_app_permission, to_gql_error};
-use scryer_interface_media::mappers::{
-    from_manual_plugin_preview, from_plugin_catalog_status, from_plugin_install_progress,
-    from_plugin_installation, from_registry_plugin,
-};
 use scryer_interface_media::types::*;
 
 #[derive(Default)]
@@ -22,7 +17,7 @@ impl PluginMutations {
             desc = "Object mapping declared setting keys to a new value, or null to clear the stored value; omitted keys are unchanged and unknown keys are rejected."
         )]
         changes: async_graphql::Json<std::collections::BTreeMap<String, Option<String>>>,
-    ) -> GqlResult<async_graphql::Json<scryer_application::PluginSettingsView>> {
+    ) -> GqlResult<async_graphql::Json<PluginSettingsView>> {
         let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         app_from_ctx(ctx)?
             .update_installed_plugin_settings(&actor, plugin_id.as_str(), changes.0)

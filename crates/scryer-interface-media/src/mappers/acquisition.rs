@@ -811,7 +811,7 @@ pub fn from_release_decision_selecting(
             decision.release_url,
         ),
         release_size_bytes: decision.release_size_bytes.map(Long::from),
-        decision: crate::conversions::release_decision_from_recorded(Some(&decision.decision_code)),
+        decision: crate::resolve::release_decision_from_recorded(Some(&decision.decision_code)),
         decision_code: decision.decision_code,
         candidate_score: decision.candidate_score,
         current_score: decision.current_score,
@@ -1017,7 +1017,8 @@ mod release_decision_tests {
             async_graphql::EmptySubscription,
         )
         .data(Seen::clone(&seen))
-        .finish();
+        .finish()
+        .expect("the schema is valid");
         let mut execution = std::pin::pin!(schema.execute(query));
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         let response = loop {
@@ -1094,6 +1095,7 @@ mod stereo_tests {
             async_graphql::EmptySubscription,
         )
         .finish()
+        .expect("the schema is valid")
         .sdl();
         assert!(schema.contains("stereoscopy: ParsedStereoscopyPayload\n"));
         assert!(schema.contains("layout: StereoLayoutValue\n"));

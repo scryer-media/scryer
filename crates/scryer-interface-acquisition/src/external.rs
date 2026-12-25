@@ -1,8 +1,4 @@
 use async_graphql::{Enum, InputObject, SimpleObject};
-use scryer_application::{
-    ExternalReleaseInput, ExternalReleaseOutcome, ExternalReleaseProtocol, ExternalReleaseStatus,
-    IndexerResponseAttributes,
-};
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 /// Download protocol advertised by an external release source.
@@ -39,30 +35,6 @@ pub struct SubmitExternalReleaseInput {
     pub flags: Vec<String>,
 }
 
-impl SubmitExternalReleaseInput {
-    pub fn into_application(self) -> async_graphql::Result<ExternalReleaseInput> {
-        Ok(ExternalReleaseInput {
-            name: self.name,
-            download_url: self.download_url,
-            protocol: match self.protocol {
-                ExternalReleaseProtocolValue::Usenet => ExternalReleaseProtocol::Usenet,
-                ExternalReleaseProtocolValue::Torrent => ExternalReleaseProtocol::Torrent,
-            },
-            source: self.source,
-            size_bytes: self.size_bytes,
-            published_at: self.published_at,
-            external_ids: IndexerResponseAttributes {
-                tvdb_id: self.tvdb_id,
-                tmdb_id: self.tmdb_id,
-                imdb_id: self.imdb_id,
-                categories: vec![],
-                ..Default::default()
-            },
-            flags: self.flags,
-        })
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 /// Result of evaluating an externally announced release.
 pub enum ExternalReleaseStatusValue {
@@ -89,21 +61,4 @@ pub struct ExternalReleasePayload {
     pub download_id: Option<async_graphql::ID>,
     /// Durable pending-release identity when acquisition is delayed.
     pub pending_id: Option<async_graphql::ID>,
-}
-
-impl From<ExternalReleaseOutcome> for ExternalReleasePayload {
-    fn from(value: ExternalReleaseOutcome) -> Self {
-        Self {
-            status: match value.status {
-                ExternalReleaseStatus::Queued => ExternalReleaseStatusValue::Queued,
-                ExternalReleaseStatus::Held => ExternalReleaseStatusValue::Held,
-                ExternalReleaseStatus::Rejected => ExternalReleaseStatusValue::Rejected,
-                ExternalReleaseStatus::Duplicate => ExternalReleaseStatusValue::Duplicate,
-            },
-            reasons: value.reasons,
-            title_id: value.title_id.map(Into::into),
-            download_id: value.download_id.map(Into::into),
-            pending_id: value.pending_id.map(Into::into),
-        }
-    }
 }

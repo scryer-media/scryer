@@ -1,52 +1,20 @@
+#![cfg_attr(not(feature = "resolvers"), allow(unused))]
+
+pub(crate) use resolve::*;
 use std::time::Instant;
 
-use async_graphql::{Context, Error, ErrorExtensions, ID, Object, Result as GqlResult};
-use chrono::Utc;
-use scryer_application::{
-    LoginFailureTimingClass, LoginVerificationMethod, LoginVerificationRequirement,
-};
-use scryer_domain::AppPermission;
+use async_graphql::{Context, ID, Object, Result as GqlResult};
 
-use scryer_interface_core::{
-    LoginAttemptPrincipal, LoginErrorClassification, actor_from_ctx, app_from_ctx,
-    auth_runtime_from_ctx, classify_login_error, default_persist_session_from_ctx,
-    login_attempt_limiter_from_ctx, login_verification_required_gql_error,
-    oauth_actor_session_from_ctx, persist_session_or_default, require_config_app_permission,
-    to_gql_error, to_login_gql_error_after_timing,
-};
-use scryer_interface_media::mappers::{
-    from_linked_account, from_permission_group, from_user_with_auth_factor_status,
-    group_draft_from_input,
-};
 use scryer_interface_media::types::*;
 
 #[derive(Default)]
 pub struct UserMutations;
 
-fn emby_connection_mode(value: EmbyConnectionModeValue) -> scryer_application::EmbyConnectionMode {
-    match value {
-        EmbyConnectionModeValue::Local => scryer_application::EmbyConnectionMode::Local,
-        EmbyConnectionModeValue::Connect => scryer_application::EmbyConnectionMode::Connect,
-    }
-}
-
-fn to_oauth_jellyfin_link_gql_error(error: scryer_application::AppError) -> Error {
-    if matches!(
-        error.validation_reason(),
-        Some(
-            "EXTERNAL_ACCOUNT_LINKED_ELSEWHERE"
-                | "EXTERNAL_ACCOUNT_IDENTITY_MISMATCH"
-                | "EXTERNAL_ACCOUNT_LINK_FAILED"
-        )
-    ) {
-        return Error::new("Jellyfin account could not be linked").extend_with(|_, extensions| {
-            extensions.set("code", "REQUEST_CONFLICT");
-            extensions.set("reason", "EXTERNAL_ACCOUNT_LINK_FAILED");
-        });
-    }
-    to_gql_error(error)
-}
-
+#[cfg(feature = "resolvers")]
+mod resolve;
+/// Stands in for the resolvers in the export.
+#[cfg(not(feature = "resolvers"))]
+mod resolve {}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,7 +33,7 @@ mod tests {
                     "private account relationship",
                 ));
             assert_eq!(error.message, "Jellyfin account could not be linked");
-            let extensions = error.extensions.as_ref().expect("public error extensions");
+            let extensions = error.extensions();
             assert_matches!(
                 extensions.get("code"), Some(async_graphql::Value::String(code)) if code == "REQUEST_CONFLICT"
             );
@@ -75,119 +43,6 @@ mod tests {
             assert_eq!(extensions.get("detail"), None);
         }
     }
-}
-
-async fn user_payload_from_user(
-    app: &scryer_application::AppUseCase,
-    user: scryer_domain::User,
-) -> GqlResult<UserPayload> {
-    let auth_factor_status = app
-        .user_auth_factor_status(&user.id)
-        .await
-        .map_err(to_gql_error)?;
-    Ok(from_user_with_auth_factor_status(user, auth_factor_status))
-}
-
-async fn login_payload_from_user(
-    app: &scryer_application::AppUseCase,
-    user: scryer_domain::User,
-    mfa_verified_until: Option<chrono::DateTime<Utc>>,
-    mfa_step_up_verified_until: Option<chrono::DateTime<Utc>>,
-    persist_session: bool,
-    expected_auth_session_version: Option<&Option<String>>,
-    password_change_required: bool,
-) -> GqlResult<LoginPayload> {
-    let user = app
-        .load_user_for_auth_payload(&user)
-        .await
-        .map_err(to_gql_error)?;
-    let token = if password_change_required {
-        app.issue_password_change_required_token(
-            &user,
-            mfa_verified_until,
-            persist_session,
-            expected_auth_session_version,
-        )
-        .await
-    } else {
-        match expected_auth_session_version {
-            Some(expected_auth_session_version) => {
-                app.issue_access_token_with_mfa_and_persistence_at_auth_session_version(
-                    &user,
-                    mfa_verified_until,
-                    mfa_step_up_verified_until,
-                    persist_session,
-                    expected_auth_session_version,
-                )
-                .await
-            }
-            None => {
-                app.issue_access_token_with_mfa_and_persistence(
-                    &user,
-                    mfa_verified_until,
-                    mfa_step_up_verified_until,
-                    persist_session,
-                )
-                .await
-            }
-        }
-    }
-    .map_err(to_gql_error)?;
-    if !password_change_required {
-        // Every caller is a media-server sign-in; a required password change
-        // stamps when it issues the full session.
-        app.record_interactive_sign_in(&user.id).await;
-    }
-    let expires_at = Utc::now()
-        + chrono::Duration::seconds(if password_change_required {
-            app.mfa_enrollment_token_lifetime()
-        } else {
-            app.token_lifetime().await.map_err(to_gql_error)?
-        });
-    Ok(LoginPayload {
-        token,
-        user: user_payload_from_user(app, user).await?,
-        expires_at,
-        mfa_verified_until,
-        security_action_verified_until: (!password_change_required)
-            .then(|| app.security_action_verified_until()),
-        mfa_enrollment_required: false,
-        password_change_required,
-        persist_session,
-    })
-}
-
-async fn login_mfa_enrollment_payload_from_user(
-    app: &scryer_application::AppUseCase,
-    user: scryer_domain::User,
-    persist_session: bool,
-    password_change_required_after_enrollment: bool,
-    expected_auth_session_version: &Option<String>,
-) -> GqlResult<LoginPayload> {
-    let user = app
-        .load_user_for_auth_payload(&user)
-        .await
-        .map_err(to_gql_error)?;
-    let token = app
-        .issue_mfa_enrollment_token(
-            &user,
-            persist_session,
-            password_change_required_after_enrollment,
-            Some(expected_auth_session_version),
-        )
-        .await
-        .map_err(to_gql_error)?;
-    let expires_at = Utc::now() + chrono::Duration::seconds(app.mfa_enrollment_token_lifetime());
-    Ok(LoginPayload {
-        token,
-        user: user_payload_from_user(app, user).await?,
-        expires_at,
-        mfa_verified_until: None,
-        security_action_verified_until: None,
-        mfa_enrollment_required: true,
-        password_change_required: false,
-        persist_session,
-    })
 }
 
 #[Object]
