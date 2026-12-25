@@ -2283,11 +2283,11 @@ impl AppUseCase {
             .await
         {
             Err(error)
-                if error.validation_reason()
-                    == Some(crate::error_reasons::film_link::DELETE_CHOICE_REQUIRED) =>
+                if error.validation_reason().and_then(crate::FilmLinkReason::parse)
+                    == Some(crate::FilmLinkReason::DeleteChoiceRequired) =>
             {
                 Err(AppError::validation_refused(
-                    crate::error_reasons::film_link::FILE_ONLY_DELETE_SHARED_FILE,
+                    crate::FilmLinkReason::FileOnlyDeleteSharedFile,
                     "this film file is shared with another title; delete it from the delete dialog, which asks which names go",
                 ))
             }

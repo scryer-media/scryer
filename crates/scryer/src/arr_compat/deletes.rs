@@ -9,8 +9,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use scryer_application::arr_compat::{ArrFileDeleteOutcome, refusal};
-use scryer_application::error_reasons::{film_link, library};
-use scryer_application::{AppError, CatalogReason};
+use scryer_application::error_reasons::library;
+use scryer_application::{AppError, CatalogReason, FilmLinkReason};
 use serde_json::{Value, json};
 
 use super::repair::{arr_error, not_found, path_id, read_scope};
@@ -18,7 +18,7 @@ use super::{CompatState, Flavor, LibraryPath, validation};
 
 /// Refusals the Arr reports as a conflict with the file's state.
 const CONFLICTS: &[&str] = &[
-    film_link::FILE_ONLY_DELETE_SHARED_FILE,
+    FilmLinkReason::FileOnlyDeleteSharedFile.code(),
     CatalogReason::MediaFileDeletionAlreadyRunning.code(),
     library::RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER,
 ];

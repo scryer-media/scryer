@@ -7725,52 +7725,54 @@ pub mod arr_custom_formats {
 /// same film.
 pub mod film_link {
     /// The movie title is not the film this series movie names.
-    pub const NOT_SAME_FILM: &str = "FILM_LINK_NOT_SAME_FILM";
+    pub const NOT_SAME_FILM: &str = crate::FilmLinkReason::NotSameFilm.code();
     /// The movie title or the series movie is already paired with another film entry.
-    pub const ALREADY_PAIRED: &str = "FILM_LINK_ALREADY_PAIRED";
+    pub const ALREADY_PAIRED: &str = crate::FilmLinkReason::AlreadyPaired.code();
     /// Both sides hold their own, different file, so there is nothing to link without replacing one.
-    pub const BOTH_SIDES_HAVE_FILES: &str = "FILM_LINK_BOTH_SIDES_HAVE_FILES";
+    pub const BOTH_SIDES_HAVE_FILES: &str = crate::FilmLinkReason::BothSidesHaveFiles.code();
     /// A side holds more than one file for the film, so the file to share is not clear.
-    pub const AMBIGUOUS_FILES: &str = "FILM_LINK_AMBIGUOUS_FILES";
+    pub const AMBIGUOUS_FILES: &str = crate::FilmLinkReason::AmbiguousFiles.code();
     /// The two titles live on different volumes, where a hard link cannot be made.
-    pub const CROSS_VOLUME: &str = "FILM_LINK_CROSS_VOLUME";
+    pub const CROSS_VOLUME: &str = crate::FilmLinkReason::CrossVolume.code();
     /// The filesystem holding the titles has no hard links.
-    pub const NOT_SUPPORTED: &str = "FILM_LINK_NOT_SUPPORTED";
+    pub const NOT_SUPPORTED: &str = crate::FilmLinkReason::NotSupported.code();
     /// A hard link was made but did not read back as the same file, and was removed.
-    pub const UNVERIFIABLE: &str = "FILM_LINK_UNVERIFIABLE";
+    pub const UNVERIFIABLE: &str = crate::FilmLinkReason::Unverifiable.code();
     /// Another file already holds the name the link would take.
-    pub const DESTINATION_OCCUPIED: &str = "FILM_LINK_DESTINATION_OCCUPIED";
+    pub const DESTINATION_OCCUPIED: &str = crate::FilmLinkReason::DestinationOccupied.code();
     /// The hard link could not be placed.
-    pub const PLACEMENT_FAILED: &str = "FILM_LINK_PLACEMENT_FAILED";
+    pub const PLACEMENT_FAILED: &str = crate::FilmLinkReason::PlacementFailed.code();
     /// The link was placed on disk but its file record could not be written.
-    pub const RECORD_FAILED: &str = "FILM_LINK_RECORD_FAILED";
+    pub const RECORD_FAILED: &str = crate::FilmLinkReason::RecordFailed.code();
     /// The other title's profile did not take the new file, so it kept its own.
-    pub const OTHER_SIDE_DECLINED: &str = "FILM_LINK_OTHER_SIDE_DECLINED";
+    pub const OTHER_SIDE_DECLINED: &str = crate::FilmLinkReason::OtherSideDeclined.code();
     /// The other title's facet is turned off, so its file was left as it was.
-    pub const FACET_DISABLED: &str = "FILM_LINK_FACET_DISABLED";
+    pub const FACET_DISABLED: &str = crate::FilmLinkReason::FacetDisabled.code();
     /// One title was moved to another volume, so the two no longer share a file.
-    pub const MOVED_ACROSS_VOLUMES: &str = "FILM_LINK_MOVED_ACROSS_VOLUMES";
+    pub const MOVED_ACROSS_VOLUMES: &str = crate::FilmLinkReason::MovedAcrossVolumes.code();
     /// The two names no longer hold the same file.
-    pub const NOT_SHARED: &str = "FILM_LINK_NOT_SHARED";
+    pub const NOT_SHARED: &str = crate::FilmLinkReason::NotShared.code();
     /// Deleting a linked file or title with its files needs a choice of which names go.
-    pub const DELETE_CHOICE_REQUIRED: &str = "FILM_LINK_DELETE_CHOICE_REQUIRED";
+    pub const DELETE_CHOICE_REQUIRED: &str = crate::FilmLinkReason::DeleteChoiceRequired.code();
     /// A file-only delete named a film file another title shares; which names
     /// go is a choice the caller has no way to make there.
-    pub const FILE_ONLY_DELETE_SHARED_FILE: &str = "FILM_LINK_FILE_ONLY_DELETE_SHARED_FILE";
+    pub const FILE_ONLY_DELETE_SHARED_FILE: &str =
+        crate::FilmLinkReason::FileOnlyDeleteSharedFile.code();
     /// Deleting both names needs the delete permission on the other title too.
-    pub const DELETE_OTHER_PERMISSION_DENIED: &str = "FILM_LINK_DELETE_OTHER_PERMISSION_DENIED";
+    pub const DELETE_OTHER_PERMISSION_DENIED: &str =
+        crate::FilmLinkReason::DeleteOtherPermissionDenied.code();
     /// The first removal was done, but the other title's file was kept.
-    pub const SECOND_DELETE_FAILED: &str = "FILM_LINK_SECOND_DELETE_FAILED";
+    pub const SECOND_DELETE_FAILED: &str = crate::FilmLinkReason::SecondDeleteFailed.code();
     /// The other title was being deleted, moved or changed, so the follow was skipped.
-    pub const OTHER_TITLE_BUSY: &str = "FILM_LINK_OTHER_TITLE_BUSY";
+    pub const OTHER_TITLE_BUSY: &str = crate::FilmLinkReason::OtherTitleBusy.code();
     /// Whether the two names hold one file could not be read.
-    pub const SHARING_UNKNOWN: &str = "FILM_LINK_SHARING_UNKNOWN";
+    pub const SHARING_UNKNOWN: &str = crate::FilmLinkReason::SharingUnknown.code();
     /// The actor lacks a permission the film link needs.
-    pub const PERMISSION_DENIED: &str = "FILM_LINK_PERMISSION_DENIED";
+    pub const PERMISSION_DENIED: &str = crate::FilmLinkReason::PermissionDenied.code();
     /// A title, file or series movie of the pair no longer exists.
-    pub const NOT_FOUND: &str = "FILM_LINK_NOT_FOUND";
+    pub const NOT_FOUND: &str = crate::FilmLinkReason::NotFound.code();
     /// The film link stopped on an unexpected failure, such as a database error.
-    pub const UNEXPECTED_FAILURE: &str = "FILM_LINK_UNEXPECTED_FAILURE";
+    pub const UNEXPECTED_FAILURE: &str = crate::FilmLinkReason::UnexpectedFailure.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         NOT_SAME_FILM,

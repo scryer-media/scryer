@@ -593,6 +593,7 @@ pub use import_workflow::disc_import::{
     disc_pick_refusal, ended_disc_copy_for_same_title, manual_pick_payload_is_disc,
 };
 pub(crate) use import_workflow::fail_active_manual_import_for_source;
+pub use import_workflow::film_link::reasons::FilmLinkReason;
 pub use import_workflow::film_link::{
     FilmLinkAddCandidate, LinkedFilmChoice, LinkedFilmDelete, LinkedFilmOther,
     LinkedFilmOtherPreview, LinkedFilmPreview, LinkedFilmRemoval, film_link_failure_code,
