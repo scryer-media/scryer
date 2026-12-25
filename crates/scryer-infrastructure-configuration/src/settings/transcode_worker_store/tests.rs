@@ -346,6 +346,34 @@ async fn a_token_enrols_one_key_and_the_same_key_may_present_it_again() {
 }
 
 #[tokio::test]
+async fn a_token_bound_to_a_key_enrols_that_key_only() {
+    let (store, _pool) = store().await;
+    store
+        .create_for_key(
+            worker("w1", "One"),
+            "hash-1".to_string(),
+            Some("fp-a".to_string()),
+        )
+        .await
+        .expect("created");
+    let now = at(2, 6);
+    assert_eq!(
+        store
+            .enrol("hash-1", "fp-b", "key-b", now)
+            .await
+            .expect("answered"),
+        WorkerEnrolOutcome::TokenUsed
+    );
+    assert_eq!(
+        store
+            .enrol("hash-1", "fp-a", "key-a", now)
+            .await
+            .expect("enrolled"),
+        WorkerEnrolOutcome::Enrolled("w1".to_string())
+    );
+}
+
+#[tokio::test]
 async fn expired_revoked_and_reused_keys_are_refused() {
     let (store, _pool) = store().await;
     store

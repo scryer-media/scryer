@@ -6541,7 +6541,10 @@ const it: LocaleDictionary = {
     "Invia un riepilogo della tua libreria al gateway dei metadati in modo che Scoperta possa consigliare titoli in base a ciò che possiedi. I dati di visione NON vengono inviati al gateway: ciò che guardate tu e i tuoi utenti resta sul tuo server. Disattivala per limitare Scoperta ai feed pubblici.",
   "settings.hiddenSubsystemsLabel": "Funzionalità",
   "settings.hiddenSubsystemsHelp":
-    "Disattiva una funzionalità che qui nessuno usa per rimuoverla dai menu e dalla ricerca per tutti. Cambia solo ciò che viene mostrato: quello che è già configurato continua a funzionare e nulla viene eliminato.",
+    "Disattiva una funzionalità che qui nessuno usa per rimuoverla dai menu e dalla ricerca per tutti. Cambia solo ciò che viene mostrato: quello che è già configurato continua a funzionare e nulla viene eliminato. La transcodifica fa eccezione: mentre è disattivata, i nuovi worker non possono chiedere di collegarsi e Scryer non si annuncia sulla rete locale.",
+  "settings.localNetworkAnnounceLabel": "Annuncia Scryer sulla rete locale",
+  "settings.localNetworkAnnounceHelp":
+    "L'app di transcodifica su un altro computer potrà trovare questo Scryer e proporne l'URL. Vale solo mentre la transcodifica è attiva. Uno Scryer in Docker di solito non si trova in questo modo: inserisci il suo URL nell'app.",
   "settings.adultContentAllowedLabel": "Consenti contenuti per adulti",
   "settings.adultContentAllowedHelp":
     "Permette a ogni persona di scegliere se vedere i titoli per adulti in Scopri e nella ricerca. Nessuno li vede finché non attiva l'opzione anche nel proprio profilo. I titoli che hai già non sono interessati.",
@@ -16921,6 +16924,12 @@ const it: LocaleDictionary = {
     "Scryer avvia questo worker da solo. Modificalo dal suo host SSH o dall’impostazione del worker locale.",
   "transcoding.refusal.workerNameTaken":
     "Esiste già un worker con questo nome.",
+  "transcoding.refusal.pairingNotFound":
+    "Questo worker non è più in attesa. Collegalo di nuovo dalla sua app.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Questo computer è già registrato come worker. Rimuovilo dall'elenco per collegarlo di nuovo.",
+  "transcoding.refusal.pairingDisabled":
+    "I worker non possono collegarsi in questo modo finché la transcodifica è disattivata o Scryer non è in ascolto dei worker.",
   "transcoding.refusal.workerNotFound": "Questo worker non esiste più.",
   "transcoding.health.scratchNotWritable":
     "La cartella di lavoro non ha superato il test di scrittura.",
@@ -16943,6 +16952,18 @@ const it: LocaleDictionary = {
     "L’ffmpeg {{release}} del worker è precedente a {{minimum}}, la versione più vecchia usata da Scryer, quindi non riceve lavori.",
   "transcoding.health.ffmpegReleaseUnknown":
     "L’ffmpeg del worker non riporta alcun numero di versione. Scryer richiede ffmpeg {{minimum}} o successivo, quindi non riceve lavori.",
+  "transcoding.pairing.title": "In attesa di collegarsi",
+  "transcoding.pairing.help":
+    "Apri l'app di transcodifica su un altro computer e inserisci l'URL di questo Scryer. L'app mostra un codice e attende qui per cinque minuti. Approvala solo se i codici coincidono.",
+  "transcoding.pairing.empty": "Nessun worker in attesa.",
+  "transcoding.pairing.loadFailed": "Impossibile caricare i worker in attesa.",
+  "transcoding.pairing.code": "Codice",
+  "transcoding.pairing.address": "Indirizzo",
+  "transcoding.pairing.timeLeft": "Tempo rimasto",
+  "transcoding.pairing.approveTitle": "Approvare questo worker?",
+  "transcoding.pairing.approveHelp":
+    "Approva solo se l'app mostra questo stesso codice. Il worker potrà poi collegarsi ed eseguire codifiche per Scryer.",
+  "transcoding.pairing.approved": "{{name}} è approvato e può collegarsi.",
   "transcoding.workers.title": "Worker",
   "transcoding.workers.help":
     "Un worker è una macchina che esegue codifiche ffmpeg per Scryer. Registralo qui, poi dagli il suo token.",

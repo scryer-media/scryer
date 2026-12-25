@@ -6619,7 +6619,10 @@ const tr: LocaleDictionary = {
     "Keşif'in sahip olduklarınıza göre yapım önerebilmesi için kitaplığınızın bir özetini üst veri ağ geçidine gönderir. İzleme verileri ağ geçidine GÖNDERİLMEZ: sizin ve kullanıcılarınızın izledikleri sunucunuzda kalır. Keşif'i yalnızca genel akışlarla sınırlı tutmak için kapatın.",
   "settings.hiddenSubsystemsLabel": "Özellikler",
   "settings.hiddenSubsystemsHelp":
-    "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez.",
+    "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez. Dönüştürme bunun dışındadır: kapalıyken yeni çalışanlar bağlanma isteğinde bulunamaz ve Scryer kendini yerel ağda duyurmaz.",
+  "settings.localNetworkAnnounceLabel": "Scryer'ı yerel ağda duyur",
+  "settings.localNetworkAnnounceHelp":
+    "Başka bir bilgisayardaki dönüştürme uygulaması bu Scryer'ı bulup URL'sini önerebilir. Yalnızca dönüştürme açıkken geçerlidir. Docker'daki bir Scryer genellikle bu yolla bulunamaz: URL'sini uygulamaya girin.",
   "settings.adultContentAllowedLabel": "Yetişkin içeriğine izin ver",
   "settings.adultContentAllowedHelp":
     "Herkesin keşifte ve aramada yetişkin yapımlarını görmeyi seçmesine olanak tanır. Kişi kendi profilinde de açana kadar bunlar kimseye gösterilmez. Zaten sahip olduğunuz yapımlar etkilenmez.",
@@ -16442,6 +16445,12 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "Bu çalışanı Scryer kendisi başlatır. Onu SSH ana bilgisayarı veya yerel çalışan ayarı üzerinden değiştirin.",
   "transcoding.refusal.workerNameTaken": "Bu adda bir çalışan zaten var.",
+  "transcoding.refusal.pairingNotFound":
+    "Bu çalışan artık beklemiyor. Uygulamasından yeniden bağlanın.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Bu bilgisayar zaten çalışan olarak kayıtlı. Yeniden bağlamak için listeden kaldırın.",
+  "transcoding.refusal.pairingDisabled":
+    "Dönüştürme kapalıyken veya Scryer çalışanları dinlemiyorken çalışanlar bu yolla bağlanamaz.",
   "transcoding.refusal.workerNotFound": "Bu çalışan artık yok.",
   "transcoding.health.scratchNotWritable":
     "Geçici klasör yazma testini geçemedi.",
@@ -16464,6 +16473,18 @@ const tr: LocaleDictionary = {
     "Çalışanın ffmpeg'i ({{release}}), Scryer'ın kullandığı en eski sürüm olan {{minimum}} sürümünden eski, bu yüzden ona iş verilmiyor.",
   "transcoding.health.ffmpegReleaseUnknown":
     "Çalışanın ffmpeg'i sürüm numarası bildirmiyor. Scryer ffmpeg {{minimum}} veya daha yenisini gerektirir, bu yüzden ona iş verilmiyor.",
+  "transcoding.pairing.title": "Bağlanmayı bekleyenler",
+  "transcoding.pairing.help":
+    "Başka bir bilgisayarda dönüştürme uygulamasını açın ve bu Scryer'ın URL'sini girin. Uygulama bir kod gösterir ve burada beş dakika bekler. Yalnızca kodlar aynıysa onaylayın.",
+  "transcoding.pairing.empty": "Bekleyen çalışan yok.",
+  "transcoding.pairing.loadFailed": "Bekleyen çalışanlar yüklenemedi.",
+  "transcoding.pairing.code": "Kod",
+  "transcoding.pairing.address": "Adres",
+  "transcoding.pairing.timeLeft": "Kalan süre",
+  "transcoding.pairing.approveTitle": "Bu çalışan onaylansın mı?",
+  "transcoding.pairing.approveHelp":
+    "Yalnızca uygulama aynı kodu gösteriyorsa onaylayın. Çalışan daha sonra bağlanıp Scryer için kodlama yapabilir.",
+  "transcoding.pairing.approved": "{{name}} onaylandı ve bağlanabilir.",
   "transcoding.workers.title": "Çalışanlar",
   "transcoding.workers.help":
     "Çalışan, Scryer için ffmpeg kodlamaları çalıştıran bir makinedir. Burada bir tane kaydedin, ardından ona belirtecini verin.",

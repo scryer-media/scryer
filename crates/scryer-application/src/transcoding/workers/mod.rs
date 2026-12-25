@@ -12,7 +12,8 @@
 //! Workers are kept until an administrator removes them. When the link uses
 //! an enrolment token it burns it rather than deleting it: the token is tied
 //! to the identity key that used it, so a worker whose welcome was lost can
-//! present the same key and token again. Tokens are deleted when their worker
+//! present the same key and token again. A token issued to a paired worker
+//! ([`pairing`]) is tied to its key from the start. Tokens are deleted when their worker
 //! is revoked or removed, and by housekeeping once they expire.
 
 pub mod capabilities;
@@ -20,6 +21,7 @@ pub mod capabilities_from_link;
 pub mod check_in;
 pub mod ffmpeg;
 pub mod metrics;
+pub mod pairing;
 pub mod parked;
 pub mod refusal;
 pub mod release;
@@ -282,7 +284,17 @@ pub trait TranscodeWorkerRepository: Send + Sync {
     async fn get(&self, id: &str) -> AppResult<Option<TranscodeWorker>>;
     /// Store a worker with its enrolment token's hash. Refuses a taken name
     /// and a full instance.
-    async fn create(&self, worker: TranscodeWorker, token_hash: String) -> AppResult<()>;
+    async fn create(&self, worker: TranscodeWorker, token_hash: String) -> AppResult<()> {
+        self.create_for_key(worker, token_hash, None).await
+    }
+    /// [`Self::create`], with a token only the identity key of fingerprint
+    /// `bound_key` can use, when one is given.
+    async fn create_for_key(
+        &self,
+        worker: TranscodeWorker,
+        token_hash: String,
+        bound_key: Option<String>,
+    ) -> AppResult<()>;
     async fn rename(&self, id: &str, name: &str) -> AppResult<()>;
     /// Set the worker's thread setting. Refuses an unknown id.
     async fn set_cpu_threads(
@@ -576,6 +588,12 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     /// the job's lease.
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
         let _ = (worker_id, job_id);
+    }
+
+    /// The fingerprint an enrolment string carries, while the link listens for
+    /// workers that connect to it.
+    fn enrolment_fingerprint(&self) -> Option<String> {
+        None
     }
 
     /// The fingerprint of Scryer's link key, while the link is up. A worker
@@ -1072,6 +1090,17 @@ impl AppUseCase {
         name: &str,
     ) -> AppResult<RegisteredTranscodeWorker> {
         self.require_transcode_worker_admin(actor).await?;
+        self.register_worker_awaiting_key(name, None).await
+    }
+
+    /// Register a worker and issue its token, for a caller already allowed
+    /// to. With `bound_key`, the fingerprint of the one identity key the
+    /// worker will present, any other key that presents the token is refused.
+    async fn register_worker_awaiting_key(
+        &self,
+        name: &str,
+        bound_key: Option<String>,
+    ) -> AppResult<RegisteredTranscodeWorker> {
         self.ensure_transcoding_allowed()?;
         let name = checked_name(name)?;
         let token = new_enrolment_token()?;
@@ -1097,7 +1126,7 @@ impl AppUseCase {
         self.services
             .config
             .transcode_workers
-            .create(worker.clone(), enrolment_token_hash(&token))
+            .create_for_key(worker.clone(), enrolment_token_hash(&token), bound_key)
             .await?;
         info!(worker_id = %worker.id, "registered a transcode worker");
         let latest = self.services.config.transcode_worker_releases.latest();
@@ -1572,7 +1601,12 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
             .cloned())
     }
 
-    async fn create(&self, worker: TranscodeWorker, token_hash: String) -> AppResult<()> {
+    async fn create_for_key(
+        &self,
+        worker: TranscodeWorker,
+        token_hash: String,
+        bound_key: Option<String>,
+    ) -> AppResult<()> {
         let mut state = self.state.lock().await;
         if state.workers.len() >= MAX_WORKERS {
             return Err(limit_reached());
@@ -1589,7 +1623,7 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
             .unwrap_or_else(|| worker.created_at + ENROLMENT_TOKEN_LIFETIME);
         state
             .tokens
-            .insert(token_hash, (worker.id.clone(), expires, None));
+            .insert(token_hash, (worker.id.clone(), expires, bound_key));
         state.workers.push(worker);
         Ok(())
     }

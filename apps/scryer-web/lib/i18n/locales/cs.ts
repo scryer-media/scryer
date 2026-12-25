@@ -3548,7 +3548,10 @@ const cs: LocaleDictionary = {
     "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Data o sledování se do brány NEODESÍLAJÍ: co sledujete vy a vaši uživatelé, zůstává na vašem serveru. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
   "settings.hiddenSubsystemsLabel": "Funkce",
   "settings.hiddenSubsystemsHelp":
-    "Vypněte funkci, kterou tu nikdo nepoužívá, a zmizí všem z nabídek a z vyhledávání. Mění se jen to, co se zobrazuje: vše, co je už nastavené, běží dál a nic se nesmaže.",
+    "Vypněte funkci, kterou tu nikdo nepoužívá, a zmizí všem z nabídek a z vyhledávání. Mění se jen to, co se zobrazuje: vše, co je už nastavené, běží dál a nic se nesmaže. Výjimkou je překódování: když je vypnuté, nové workery nemohou požádat o připojení a Scryer se neoznamuje v místní síti.",
+  "settings.localNetworkAnnounceLabel": "Oznamovat Scryer v místní síti",
+  "settings.localNetworkAnnounceHelp":
+    "Aplikace pro překódování na jiném počítači pak tento Scryer najde a nabídne jeho URL. Platí jen tehdy, když je překódování zapnuté. Scryer v Dockeru takto obvykle najít nelze: zadejte v aplikaci jeho URL.",
   "settings.adultContentAllowedLabel": "Povolit obsah pro dospělé",
   "settings.adultContentAllowedHelp":
     "Každému umožní zvolit si, zda chce v objevování a vyhledávání vidět tituly pro dospělé. Nikomu se nezobrazí, dokud si to nezapne i ve svém profilu. Titulů, které už máte, se to netýká.",
@@ -16502,6 +16505,12 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "Tento worker spouští Scryer sám. Změňte ho přes jeho SSH hostitele nebo nastavení místního workeru.",
   "transcoding.refusal.workerNameTaken": "Worker s tímto názvem již existuje.",
+  "transcoding.refusal.pairingNotFound":
+    "Tento worker už nečeká. Připojte ho znovu z jeho aplikace.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Tento počítač je už zaregistrován jako worker. Chcete-li ho připojit znovu, odeberte ho ze seznamu.",
+  "transcoding.refusal.pairingDisabled":
+    "Workery se takto nemohou připojit, když je překódování vypnuté nebo když Scryer workery nepřijímá.",
   "transcoding.refusal.workerNotFound": "Tento worker již neexistuje.",
   "transcoding.health.scratchNotWritable":
     "Pracovní složka neprošla testem zápisu.",
@@ -16524,6 +16533,18 @@ const cs: LocaleDictionary = {
     "ffmpeg {{release}} na workeru je starší než {{minimum}}, nejstarší verze, kterou Scryer používá, proto nedostává žádné úlohy.",
   "transcoding.health.ffmpegReleaseUnknown":
     "ffmpeg na workeru neuvádí číslo verze. Scryer potřebuje ffmpeg {{minimum}} nebo novější, proto worker nedostává žádné úlohy.",
+  "transcoding.pairing.title": "Čeká na připojení",
+  "transcoding.pairing.help":
+    "Otevřete na jiném počítači aplikaci pro překódování a zadejte URL tohoto Scryeru. Aplikace zobrazí kód a pět minut zde čeká. Schvalte ji jen tehdy, když se kódy shodují.",
+  "transcoding.pairing.empty": "Žádný worker nečeká.",
+  "transcoding.pairing.loadFailed": "Čekající workery se nepodařilo načíst.",
+  "transcoding.pairing.code": "Kód",
+  "transcoding.pairing.address": "Adresa",
+  "transcoding.pairing.timeLeft": "Zbývající čas",
+  "transcoding.pairing.approveTitle": "Schválit tento worker?",
+  "transcoding.pairing.approveHelp":
+    "Schvalte jen tehdy, když aplikace zobrazuje stejný kód. Worker se pak může připojit a kódovat pro Scryer.",
+  "transcoding.pairing.approved": "{{name}} je schválen a může se připojit.",
   "transcoding.workers.title": "Workery",
   "transcoding.workers.help":
     "Worker je počítač, který pro Scryer provádí kódování pomocí ffmpeg. Zaregistrujte ho zde a pak mu předejte jeho token.",

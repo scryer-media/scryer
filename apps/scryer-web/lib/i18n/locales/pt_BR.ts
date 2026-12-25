@@ -6552,7 +6552,10 @@ const pt_BR: LocaleDictionary = {
     "Envia um resumo da sua biblioteca para o gateway de metadados para que a Descoberta possa recomendar títulos com base no que você tem. Os dados de exibição NÃO são enviados ao gateway: o que você e seus usuários assistem fica no seu servidor. Desative para limitar a Descoberta aos feeds públicos.",
   "settings.hiddenSubsystemsLabel": "Recursos",
   "settings.hiddenSubsystemsHelp":
-    "Desative um recurso que ninguém usa aqui para removê-lo dos menus e da busca para todos. Isso só muda o que é exibido: o que já está configurado continua funcionando e nada é excluído.",
+    "Desative um recurso que ninguém usa aqui para removê-lo dos menus e da busca para todos. Isso só muda o que é exibido: o que já está configurado continua funcionando e nada é excluído. A transcodificação é a exceção: enquanto ela está desativada, novos workers não podem pedir conexão e o Scryer não se anuncia na rede local.",
+  "settings.localNetworkAnnounceLabel": "Anunciar o Scryer na rede local",
+  "settings.localNetworkAnnounceHelp":
+    "O aplicativo de transcodificação em outro computador poderá encontrar este Scryer e oferecer a URL dele. Isso só vale enquanto a transcodificação estiver ativada. Um Scryer no Docker normalmente não é encontrado assim: informe a URL dele no aplicativo.",
   "settings.adultContentAllowedLabel": "Permitir conteúdo adulto",
   "settings.adultContentAllowedHelp":
     "Permite que cada pessoa escolha ver títulos adultos na Descoberta e na busca. Eles não aparecem para ninguém até que a pessoa também ative a opção no próprio perfil. Os títulos que você já tem não são afetados.",
@@ -16877,6 +16880,12 @@ const pt_BR: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "O Scryer inicia este worker por conta própria. Altere-o pelo host SSH dele ou pela configuração do worker local.",
   "transcoding.refusal.workerNameTaken": "Já existe um worker com este nome.",
+  "transcoding.refusal.pairingNotFound":
+    "Este worker não está mais aguardando. Conecte novamente pelo aplicativo dele.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Este computador já está registrado como worker. Remova-o da lista para conectá-lo novamente.",
+  "transcoding.refusal.pairingDisabled":
+    "Os workers não podem se conectar assim enquanto a transcodificação estiver desativada ou o Scryer não estiver escutando workers.",
   "transcoding.refusal.workerNotFound": "Este worker não existe mais.",
   "transcoding.health.scratchNotWritable":
     "A pasta de trabalho falhou no teste de gravação.",
@@ -16899,6 +16908,19 @@ const pt_BR: LocaleDictionary = {
     "O ffmpeg {{release}} do worker é anterior a {{minimum}}, a versão mais antiga que o Scryer usa, por isso ele não recebe tarefas.",
   "transcoding.health.ffmpegReleaseUnknown":
     "O ffmpeg do worker não informa número de versão. O Scryer precisa do ffmpeg {{minimum}} ou posterior, por isso ele não recebe tarefas.",
+  "transcoding.pairing.title": "Aguardando conexão",
+  "transcoding.pairing.help":
+    "Abra o aplicativo de transcodificação em outro computador e informe a URL deste Scryer. Ele mostra um código e aguarda aqui por cinco minutos. Aprove somente se os códigos forem iguais.",
+  "transcoding.pairing.empty": "Nenhum worker está aguardando.",
+  "transcoding.pairing.loadFailed":
+    "Não foi possível carregar os workers em espera.",
+  "transcoding.pairing.code": "Código",
+  "transcoding.pairing.address": "Endereço",
+  "transcoding.pairing.timeLeft": "Tempo restante",
+  "transcoding.pairing.approveTitle": "Aprovar este worker?",
+  "transcoding.pairing.approveHelp":
+    "Aprove somente se o aplicativo mostrar este mesmo código. O worker poderá então se conectar e executar codificações para o Scryer.",
+  "transcoding.pairing.approved": "{{name}} foi aprovado e pode se conectar.",
   "transcoding.workers.title": "Workers",
   "transcoding.workers.help":
     "Um worker é uma máquina que executa codificações ffmpeg para o Scryer. Registre-o aqui e depois entregue o token a ele.",

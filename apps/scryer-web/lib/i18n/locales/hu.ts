@@ -6760,7 +6760,10 @@ const hu: LocaleDictionary = {
     "A könyvtára összefoglalóját elküldi a metaadat-átjárónak, hogy a Felfedezés a meglévő tartalmai alapján ajánlhasson címeket. A megtekintési adatok NEM kerülnek el az átjáróhoz: amit Ön és a felhasználói néznek, az a saját kiszolgálóján marad. Kapcsolja ki, ha a Felfedezés csak nyilvános hírfolyamokat használjon.",
   "settings.hiddenSubsystemsLabel": "Funkciók",
   "settings.hiddenSubsystemsHelp":
-    "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik.",
+    "Kapcsolj ki egy funkciót, amelyet itt senki sem használ, és mindenkinél eltűnik a menükből és a keresésből. Ez csak a megjelenítést változtatja meg: ami már be van állítva, tovább működik, és semmi sem törlődik. Kivétel az átkódolás: amíg ki van kapcsolva, új feldolgozók nem kérhetnek csatlakozást, és a Scryer nem hirdeti magát a helyi hálózaton.",
+  "settings.localNetworkAnnounceLabel": "A Scryer hirdetése a helyi hálózaton",
+  "settings.localNetworkAnnounceHelp":
+    "Így a másik gépen futó átkódoló alkalmazás megtalálhatja ezt a Scryert, és felajánlhatja az URL-jét. Csak akkor érvényes, ha az átkódolás be van kapcsolva. A Dockerben futó Scryer így általában nem található meg: add meg az URL-jét az alkalmazásban.",
   "settings.adultContentAllowedLabel": "Felnőtt tartalom engedélyezése",
   "settings.adultContentAllowedHelp":
     "Mindenki maga döntheti el, hogy lát-e felnőtt tartalmú címeket a felfedezésben és a keresésben. Senkinek sem jelennek meg, amíg a saját profiljában is be nem kapcsolja. A már meglévő címeket ez nem érinti.",
@@ -16731,6 +16734,12 @@ const hu: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "Ezt a feldolgozót maga a Scryer indítja. Az SSH-gazdagépén vagy a helyi feldolgozó beállításán keresztül módosíthatja.",
   "transcoding.refusal.workerNameTaken": "Már létezik ilyen nevű feldolgozó.",
+  "transcoding.refusal.pairingNotFound":
+    "Ez a feldolgozó már nem vár. Csatlakoztassa újra az alkalmazásából.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Ez a gép már regisztrált feldolgozó. Az újbóli csatlakoztatáshoz távolítsa el a listából.",
+  "transcoding.refusal.pairingDisabled":
+    "A feldolgozók így nem csatlakozhatnak, amíg az átkódolás ki van kapcsolva, vagy a Scryer nem fogad feldolgozókat.",
   "transcoding.refusal.workerNotFound": "Ez a feldolgozó már nem létezik.",
   "transcoding.health.scratchNotWritable":
     "A munkamappa nem felelt meg az írási tesztnek.",
@@ -16753,6 +16762,19 @@ const hu: LocaleDictionary = {
     "A feldolgozó ffmpeg {{release}} verziója régebbi, mint a(z) {{minimum}}, a Scryer által használt legrégebbi kiadás, ezért nem kap feladatot.",
   "transcoding.health.ffmpegReleaseUnknown":
     "A feldolgozó ffmpeg-je nem jelent kiadási számot. A Scryernek ffmpeg {{minimum}} vagy újabb kell, ezért nem kap feladatot.",
+  "transcoding.pairing.title": "Csatlakozásra vár",
+  "transcoding.pairing.help":
+    "Nyissa meg az átkódoló alkalmazást egy másik gépen, és adja meg ennek a Scryernek az URL-jét. Az alkalmazás egy kódot mutat, és öt percig itt vár. Csak akkor hagyja jóvá, ha a kódok megegyeznek.",
+  "transcoding.pairing.empty": "Egy feldolgozó sem vár.",
+  "transcoding.pairing.loadFailed":
+    "A várakozó feldolgozókat nem sikerült betölteni.",
+  "transcoding.pairing.code": "Kód",
+  "transcoding.pairing.address": "Cím",
+  "transcoding.pairing.timeLeft": "Hátralévő idő",
+  "transcoding.pairing.approveTitle": "Jóváhagyja ezt a feldolgozót?",
+  "transcoding.pairing.approveHelp":
+    "Csak akkor hagyja jóvá, ha az alkalmazás ugyanezt a kódot mutatja. A feldolgozó ezután csatlakozhat, és kódolásokat futtathat a Scryer számára.",
+  "transcoding.pairing.approved": "{{name}} jóváhagyva, csatlakozhat.",
   "transcoding.workers.title": "Feldolgozók",
   "transcoding.workers.help":
     "A feldolgozó olyan gép, amely ffmpeg-kódolásokat futtat a Scryer számára. Regisztráljon egyet itt, majd adja meg neki a tokenjét.",

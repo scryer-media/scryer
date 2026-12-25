@@ -6573,7 +6573,10 @@ const es: LocaleDictionary = {
     "Envía un resumen de tu biblioteca a la pasarela de metadatos para que Descubrimiento pueda recomendar títulos según lo que tienes. Los datos de visionado NO se envían a la pasarela: lo que ves tú y lo que ven tus usuarios se queda en tu servidor. Desactívalo para limitar Descubrimiento a los feeds públicos.",
   "settings.hiddenSubsystemsLabel": "Funciones",
   "settings.hiddenSubsystemsHelp":
-    "Desactiva una función que nadie usa aquí para quitarla de los menús y de la búsqueda para todos. Solo cambia lo que se muestra: lo que ya esté configurado sigue funcionando y no se elimina nada.",
+    "Desactiva una función que nadie usa aquí para quitarla de los menús y de la búsqueda para todos. Solo cambia lo que se muestra: lo que ya esté configurado sigue funcionando y no se elimina nada. La transcodificación es la excepción: mientras está desactivada, los workers nuevos no pueden solicitar conexión y Scryer no se anuncia en la red local.",
+  "settings.localNetworkAnnounceLabel": "Anunciar Scryer en la red local",
+  "settings.localNetworkAnnounceHelp":
+    "La aplicación de transcodificación de otro equipo podrá encontrar este Scryer y ofrecer su URL. Solo se aplica mientras la transcodificación está activada. Un Scryer en Docker normalmente no se puede encontrar así: introduce su URL en la aplicación.",
   "settings.adultContentAllowedLabel": "Permitir contenido para adultos",
   "settings.adultContentAllowedHelp":
     "Permite que cada persona elija ver títulos para adultos en Descubrir y en la búsqueda. No se muestran a nadie hasta que también lo active en su propio perfil. Los títulos que ya tienes no se ven afectados.",
@@ -16975,6 +16978,12 @@ const es: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "Scryer inicia este worker por sí mismo. Cámbialo desde su host SSH o desde el ajuste del worker local.",
   "transcoding.refusal.workerNameTaken": "Ya existe un worker con este nombre.",
+  "transcoding.refusal.pairingNotFound":
+    "Este worker ya no está esperando. Vuelve a conectarlo desde su aplicación.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Este equipo ya está registrado como worker. Quítalo de la lista para volver a conectarlo.",
+  "transcoding.refusal.pairingDisabled":
+    "Los workers no pueden conectarse así mientras la transcodificación esté desactivada o Scryer no esté a la escucha de workers.",
   "transcoding.refusal.workerNotFound": "Este worker ya no existe.",
   "transcoding.health.scratchNotWritable":
     "La carpeta temporal no superó la prueba de escritura.",
@@ -16997,6 +17006,19 @@ const es: LocaleDictionary = {
     "El ffmpeg {{release}} del worker es anterior a {{minimum}}, la versión más antigua que usa Scryer, así que no recibe trabajos.",
   "transcoding.health.ffmpegReleaseUnknown":
     "El ffmpeg del worker no indica número de versión. Scryer necesita ffmpeg {{minimum}} o posterior, así que no recibe trabajos.",
+  "transcoding.pairing.title": "Esperando para conectarse",
+  "transcoding.pairing.help":
+    "Abre la aplicación de transcodificación en otro equipo e introduce la URL de este Scryer. Muestra un código y espera aquí cinco minutos. Apruébala solo si los códigos coinciden.",
+  "transcoding.pairing.empty": "No hay ningún worker esperando.",
+  "transcoding.pairing.loadFailed":
+    "No se pudieron cargar los workers en espera.",
+  "transcoding.pairing.code": "Código",
+  "transcoding.pairing.address": "Dirección",
+  "transcoding.pairing.timeLeft": "Tiempo restante",
+  "transcoding.pairing.approveTitle": "¿Aprobar este worker?",
+  "transcoding.pairing.approveHelp":
+    "Apruébalo solo si la aplicación muestra este mismo código. Después, el worker podrá conectarse y ejecutar codificaciones para Scryer.",
+  "transcoding.pairing.approved": "{{name}} está aprobado y puede conectarse.",
   "transcoding.workers.title": "Workers",
   "transcoding.workers.help":
     "Un worker es una máquina que ejecuta codificaciones de ffmpeg para Scryer. Regístralo aquí y luego dale su token.",

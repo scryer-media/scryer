@@ -243,6 +243,10 @@ impl TranscodeWorkerConnections for TranscodeLink {
         )
     }
 
+    fn enrolment_fingerprint(&self) -> Option<String> {
+        self.fingerprint().map(str::to_string)
+    }
+
     fn live(&self) -> std::collections::HashMap<String, LiveTranscodeWorker> {
         self.registry.live()
     }

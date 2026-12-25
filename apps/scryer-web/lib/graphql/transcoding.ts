@@ -918,6 +918,52 @@ export const transcodeWorkersQuery = `query TranscodeWorkers {
   }
 }`;
 
+/** What kind of machine a waiting worker says it runs on. */
+export type TranscodeWorkerPlatform = "WINDOWS" | "MACOS" | "LINUX";
+
+/** A worker that asked to connect and waits for an administrator. */
+export type TranscodeWorkerPairing = {
+  id: string;
+  /** Null when the person at the worker gave it no name. */
+  name: string | null;
+  platform: TranscodeWorkerPlatform;
+  version: string;
+  /** The address the request came from, for display only. */
+  address: string | null;
+  /** The six digits its app shows too. */
+  code: string;
+  expiresAt: string;
+};
+
+export const transcodeWorkerPairingsQuery = `query TranscodeWorkerPairings {
+  transcodeWorkerPairings {
+    id
+    name
+    platform
+    version
+    address
+    code
+    expiresAt
+  }
+}`;
+
+/** Rings when the list of waiting workers may read differently. */
+export const transcodeWorkerPairingsChangedSubscription = `subscription TranscodeWorkerPairingsChanged {
+  transcodeWorkerPairingsChanged
+}`;
+
+/** The workers list rings for the new worker, so its name is enough here. */
+export const approveTranscodeWorkerPairingMutation = `mutation ApproveTranscodeWorkerPairing($id: ID!, $name: String) {
+  approveTranscodeWorkerPairing(id: $id, name: $name) {
+    id
+    name
+  }
+}`;
+
+export const denyTranscodeWorkerPairingMutation = `mutation DenyTranscodeWorkerPairing($id: ID!) {
+  denyTranscodeWorkerPairing(id: $id)
+}`;
+
 /** One page of a worker's parked jobs, newest first. */
 export const transcodeWorkerParkedJobsQuery = `query TranscodeWorkerParkedJobs($workerId: ID!, $limit: Int, $offset: Int!) {
   transcodeWorkerParkedJobs(workerId: $workerId, limit: $limit, offset: $offset) {

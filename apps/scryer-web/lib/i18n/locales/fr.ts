@@ -6578,7 +6578,10 @@ const fr: LocaleDictionary = {
     "Envoie un résumé de votre bibliothèque à la passerelle de métadonnées afin que la Découverte puisse recommander des titres en fonction de ce que vous possédez. Les données de visionnage ne sont PAS envoyées à la passerelle : ce que vous et vos utilisateurs regardez reste sur votre serveur. Désactivez cette option pour limiter la Découverte aux flux publics.",
   "settings.hiddenSubsystemsLabel": "Fonctionnalités",
   "settings.hiddenSubsystemsHelp":
-    "Désactivez une fonctionnalité que personne n'utilise ici pour la retirer des menus et de la recherche pour tout le monde. Cela ne change que l'affichage : ce qui est déjà configuré continue de fonctionner et rien n'est supprimé.",
+    "Désactivez une fonctionnalité que personne n'utilise ici pour la retirer des menus et de la recherche pour tout le monde. Cela ne change que l'affichage : ce qui est déjà configuré continue de fonctionner et rien n'est supprimé. Le transcodage fait exception : tant qu'il est désactivé, les nouveaux workers ne peuvent pas demander à se connecter et Scryer ne s'annonce pas sur le réseau local.",
+  "settings.localNetworkAnnounceLabel": "Annoncer Scryer sur le réseau local",
+  "settings.localNetworkAnnounceHelp":
+    "L'application de transcodage d'un autre ordinateur peut alors trouver ce Scryer et proposer son URL. Cela ne s'applique que lorsque le transcodage est activé. Un Scryer dans Docker est généralement introuvable de cette façon : saisissez son URL dans l'application.",
   "settings.adultContentAllowedLabel": "Autoriser le contenu pour adultes",
   "settings.adultContentAllowedHelp":
     "Permet à chacun de choisir de voir les titres pour adultes dans Découverte et la recherche. Personne ne les voit avant d'avoir aussi activé cette option dans son propre profil. Les titres que vous avez déjà ne sont pas concernés.",
@@ -17050,6 +17053,12 @@ const fr: LocaleDictionary = {
     "Scryer démarre ce worker lui-même. Modifiez-le depuis son hôte SSH ou le réglage du worker local.",
   "transcoding.refusal.workerNameTaken":
     "Un worker portant ce nom existe déjà.",
+  "transcoding.refusal.pairingNotFound":
+    "Ce worker n'attend plus. Reconnectez-le depuis son application.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Cet ordinateur est déjà enregistré comme worker. Retirez-le de la liste pour le connecter à nouveau.",
+  "transcoding.refusal.pairingDisabled":
+    "Les workers ne peuvent pas se connecter ainsi tant que le transcodage est désactivé ou que Scryer n'est pas à l'écoute des workers.",
   "transcoding.refusal.workerNotFound": "Ce worker n’existe plus.",
   "transcoding.health.scratchNotWritable":
     "Le dossier de travail a échoué au test d’écriture.",
@@ -17072,6 +17081,19 @@ const fr: LocaleDictionary = {
     "Le ffmpeg {{release}} du worker est antérieur à {{minimum}}, la plus ancienne version utilisée par Scryer ; il ne reçoit donc aucune tâche.",
   "transcoding.health.ffmpegReleaseUnknown":
     "Le ffmpeg du worker n’indique aucun numéro de version. Scryer exige ffmpeg {{minimum}} ou plus récent ; il ne reçoit donc aucune tâche.",
+  "transcoding.pairing.title": "En attente de connexion",
+  "transcoding.pairing.help":
+    "Ouvrez l'application de transcodage sur un autre ordinateur et saisissez l'URL de ce Scryer. Elle affiche un code et attend ici pendant cinq minutes. Ne l'approuvez que si les codes correspondent.",
+  "transcoding.pairing.empty": "Aucun worker en attente.",
+  "transcoding.pairing.loadFailed":
+    "Impossible de charger les workers en attente.",
+  "transcoding.pairing.code": "Code",
+  "transcoding.pairing.address": "Adresse",
+  "transcoding.pairing.timeLeft": "Temps restant",
+  "transcoding.pairing.approveTitle": "Approuver ce worker ?",
+  "transcoding.pairing.approveHelp":
+    "N'approuvez que si l'application affiche ce même code. Le worker pourra ensuite se connecter et exécuter des encodages pour Scryer.",
+  "transcoding.pairing.approved": "{{name}} est approuvé et peut se connecter.",
   "transcoding.workers.title": "Workers",
   "transcoding.workers.help":
     "Un worker est une machine qui exécute des encodages ffmpeg pour Scryer. Enregistrez-le ici, puis donnez-lui son jeton.",

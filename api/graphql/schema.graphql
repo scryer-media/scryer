@@ -10061,7 +10061,7 @@ type GeneralSettingsPayload {
 	"""
 	disabledFacets: [MediaFacetValue!]!
 	"""
-	Subsystems hidden in the web app for the whole instance. Hiding changes what the web app offers and nothing else.
+	Subsystems hidden in the web app for the whole instance. What is set up keeps running. While TRANSCODING is hidden, no new worker can pair with Scryer and Scryer does not announce itself on the local network.
 	"""
 	hiddenSubsystems: [SubsystemValue!]!
 	"""
@@ -10084,6 +10084,10 @@ type GeneralSettingsPayload {
 	Whether adult content is allowed on this instance. Allowing it shows nobody an adult title by itself: each user still opts in for themselves.
 	"""
 	adultContentAllowed: Boolean!
+	"""
+	Whether Scryer announces its web address on the local network, so that the desktop transcode app can offer it. It does so only while transcoding is on.
+	"""
+	localNetworkAnnounceEnabled: Boolean!
 	"""
 	Whether import history is retained indefinitely.
 	"""
@@ -27259,6 +27263,29 @@ type MutationRoot {
 		name: String!
 	): RegisterTranscodeWorkerPayload!
 	"""
+	Approve a waiting desktop worker whose code matches: it is registered
+	and can enrol, with the key the code was computed for and no other.
+	"""
+	approveTranscodeWorkerPairing(
+		"""
+		The pairing to approve.
+		"""
+		id: ID!,
+		"""
+		The worker's name, at most 64 characters and unique ignoring case. Omit to use the name the worker sent; required when it sent none.
+		"""
+		name: String
+	): TranscodeWorker!
+	"""
+	Turn a waiting desktop worker away.
+	"""
+	denyTranscodeWorkerPairing(
+		"""
+		The pairing to deny.
+		"""
+		id: ID!
+	): Boolean!
+	"""
 	Rename a transcode worker.
 	"""
 	renameTranscodeWorker(
@@ -37525,6 +37552,12 @@ type QueryRoot {
 	"""
 	transcodeWorkers: TranscodeWorkers!
 	"""
+	The desktop workers waiting for an administrator to compare their code,
+	oldest first; never more than eight. Needs the transcode worker admin
+	permission. Changes ride on `transcodeWorkerPairingsChanged`.
+	"""
+	transcodeWorkerPairings: [TranscodeWorkerPairing!]!
+	"""
 	What one transcode worker's ffmpeg and hardware can do, as it
 	reported at its last check-in. Null before its first check-in that
 	carried them, and for a worker that is not registered.
@@ -44978,6 +45011,14 @@ type SubscriptionRoot {
 	"""
 	transcodeWorkersChanged: Long!
 	"""
+	A count that goes up whenever `transcodeWorkerPairings` may answer
+	differently: a worker waits to be approved, or one was approved,
+	denied or dropped. One that expires does not count: each says when it
+	does. Needs the transcode worker admin permission. Carries nothing
+	else.
+	"""
+	transcodeWorkerPairingsChanged: Long!
+	"""
 	The id of an optical import each time it or one of its chosen titles
 	changes: inspection, read, a title's copy, cancel or expiry. Read the
 	import again to see what changed. Needs the import resolving
@@ -52316,6 +52357,42 @@ enum TranscodeWorkerMediaKind {
 }
 
 """
+A desktop transcode worker that asked to connect and waits for an
+administrator to compare its code. Everything but the code is what the
+worker says about itself.
+"""
+type TranscodeWorkerPairing {
+	"""
+	The pairing to approve or deny.
+	"""
+	id: ID!
+	"""
+	What the worker calls itself; null when it sent no name.
+	"""
+	name: String
+	"""
+	What it runs on.
+	"""
+	platform: TranscodeWorkerPlatformValue!
+	"""
+	Its version.
+	"""
+	version: String!
+	"""
+	The network address the request came from.
+	"""
+	address: String
+	"""
+	The six digits the worker shows as well. Approve only when they match.
+	"""
+	code: String!
+	"""
+	When it stops waiting.
+	"""
+	expiresAt: DateTime!
+}
+
+"""
 A job a worker parked: its passes kept failing in a way retrying does
 not fix, so the worker stopped working on it. It stays until an
 administrator releases it or the worker is removed.
@@ -52358,6 +52435,24 @@ type TranscodeWorkerParkedJob {
 	What the job transcodes; null when the job or its title is gone.
 	"""
 	subject: TranscodeJobSubject
+}
+
+"""
+What kind of machine a waiting worker says it runs on.
+"""
+enum TranscodeWorkerPlatformValue {
+	"""
+	Windows.
+	"""
+	WINDOWS
+	"""
+	macOS.
+	"""
+	MACOS
+	"""
+	Linux.
+	"""
+	LINUX
 }
 
 """
@@ -53701,6 +53796,10 @@ input UpdateGeneralSettingsInput {
 	Whether adult content is allowed on this instance. While it is not, no user is shown adult titles and no user can opt in; choices saved earlier are kept and apply again once it is allowed. Omission preserves the saved setting.
 	"""
 	adultContentAllowed: Boolean
+	"""
+	Whether Scryer announces its web address on the local network, so that the desktop transcode app can offer it. It does so only while transcoding is on. Omission preserves the saved setting.
+	"""
+	localNetworkAnnounceEnabled: Boolean
 	"""
 	Whether history is retained without expiry.
 	"""

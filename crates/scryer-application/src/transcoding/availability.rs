@@ -33,6 +33,20 @@ impl AppUseCase {
         self.runtime.environment.transcoding_disabled_by_environment
     }
 
+    /// Whether transcoding is on: the host did not turn it off, and it is
+    /// not among the subsystems an administrator turned off in Settings →
+    /// General. That switch otherwise changes only what the web app offers;
+    /// what reads it here is the server work that exists only to let new
+    /// workers in, which is pairing and announcing Scryer on the local
+    /// network. Workers, jobs and everything already set up do not.
+    pub async fn transcoding_turned_on(&self) -> AppResult<bool> {
+        Ok(!self.transcoding_disabled_by_environment()
+            && !self
+                .hidden_subsystems()
+                .await?
+                .contains(&crate::Subsystem::Transcoding))
+    }
+
     /// Refuse when the host turned transcoding off. Every entry point that
     /// starts, resumes or sets up transcoding calls this after its own
     /// permission check, so a caller without permission still gets that

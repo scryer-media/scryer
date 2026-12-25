@@ -49,6 +49,7 @@ import {
 import { TranscodeWorkerCapabilitiesDialog } from "@/components/views/settings/transcoding/transcode-worker-capabilities-dialog";
 import { TranscodeStorageMappingsDialog } from "@/components/views/settings/transcoding/transcode-storage-mappings-dialog";
 import { TranscodeThreadsDialog } from "@/components/views/settings/transcoding/transcode-threads-dialog";
+import { TranscodeWorkerPairings } from "@/components/views/settings/transcoding/transcode-worker-pairings";
 import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
 import {
   TranscodeWorkerScheduleDialog,
@@ -96,6 +97,7 @@ import {
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 import { nextScheduleChange } from "@/lib/utils/transcode-schedule-week";
+import { WORKER_NAME_MAX_CHARS } from "@/lib/utils/transcode-worker-pairing";
 import { workerIsProbing } from "@/lib/utils/transcode-worker-state";
 
 type WorkersResult = { transcodeWorkers?: TranscodeWorkers | null };
@@ -112,8 +114,6 @@ type PendingAction =
   | { kind: "revoke"; worker: TranscodeWorker }
   | { kind: "remove"; worker: TranscodeWorker };
 
-/** The longest worker name the server keeps. */
-const WORKER_NAME_MAX_CHARS = 64;
 const TOKEN_FIELD_ID = "settings-transcoding-worker-token";
 const WORKER_COLUMNS = 6;
 
@@ -563,6 +563,9 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
 
   return (
     <div className="space-y-4">
+      {canManage ? (
+        <TranscodeWorkerPairings workers={workers?.workers ?? NO_WORKERS} />
+      ) : null}
       <TranscodeSectionCard
         id="settings-transcoding-workers"
         title={t("transcoding.workers.title")}

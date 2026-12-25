@@ -6706,7 +6706,10 @@ const da: LocaleDictionary = {
     "Sender et resumé af dit bibliotek til metadatagatewayen, så Opdagelse kan anbefale titler ud fra det, du har. Visningsdata sendes IKKE til gatewayen: Det, du og dine brugere ser, bliver på din server. Slå fra for kun at bruge offentlige feeds i Opdagelse.",
   "settings.hiddenSubsystemsLabel": "Funktioner",
   "settings.hiddenSubsystemsHelp":
-    "Slå en funktion fra, som ingen her bruger, for at fjerne den fra menuerne og søgningen for alle. Det ændrer kun, hvad der vises: alt, der allerede er sat op, kører videre, og intet slettes.",
+    "Slå en funktion fra, som ingen her bruger, for at fjerne den fra menuerne og søgningen for alle. Det ændrer kun, hvad der vises: alt, der allerede er sat op, kører videre, og intet slettes. Transkodning er undtagelsen: mens den er slået fra, kan nye workers ikke bede om at oprette forbindelse, og Scryer annoncerer sig ikke på det lokale netværk.",
+  "settings.localNetworkAnnounceLabel": "Annoncer Scryer på det lokale netværk",
+  "settings.localNetworkAnnounceHelp":
+    "Transkodningsappen på en anden computer kan så finde denne Scryer og foreslå dens URL. Det gælder kun, mens transkodning er slået til. En Scryer i Docker kan normalt ikke findes på denne måde: angiv dens URL i appen i stedet.",
   "settings.adultContentAllowedLabel": "Tillad voksenindhold",
   "settings.adultContentAllowedHelp":
     "Lader hver person vælge at se voksentitler i opdagelse og søgning. Ingen får dem vist, før de også slår det til i deres egen profil. Titler, du allerede har, påvirkes ikke.",
@@ -16684,6 +16687,12 @@ const da: LocaleDictionary = {
     "Scryer starter selv denne worker. Ændr den via dens SSH-vært eller indstillingen for den lokale worker.",
   "transcoding.refusal.workerNameTaken":
     "Der findes allerede en worker med dette navn.",
+  "transcoding.refusal.pairingNotFound":
+    "Denne worker venter ikke længere. Opret forbindelse igen fra dens app.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Denne computer er allerede registreret som worker. Fjern den fra listen for at tilslutte den igen.",
+  "transcoding.refusal.pairingDisabled":
+    "Workers kan ikke oprette forbindelse på denne måde, mens transkodning er slået fra, eller Scryer ikke lytter efter workers.",
   "transcoding.refusal.workerNotFound": "Denne worker findes ikke længere.",
   "transcoding.health.scratchNotWritable":
     "Arbejdsmappen bestod ikke sin skrivetest.",
@@ -16706,6 +16715,19 @@ const da: LocaleDictionary = {
     "Workerens ffmpeg {{release}} er ældre end {{minimum}}, den ældste udgivelse Scryer bruger, så den får ingen jobs.",
   "transcoding.health.ffmpegReleaseUnknown":
     "Workerens ffmpeg oplyser intet udgivelsesnummer. Scryer kræver ffmpeg {{minimum}} eller nyere, så den får ingen jobs.",
+  "transcoding.pairing.title": "Venter på at oprette forbindelse",
+  "transcoding.pairing.help":
+    "Åbn transkodningsappen på en anden computer, og angiv URL'en til denne Scryer. Den viser en kode og venter her i fem minutter. Godkend den kun, når koderne stemmer overens.",
+  "transcoding.pairing.empty": "Ingen worker venter.",
+  "transcoding.pairing.loadFailed": "De ventende workers kunne ikke indlæses.",
+  "transcoding.pairing.code": "Kode",
+  "transcoding.pairing.address": "Adresse",
+  "transcoding.pairing.timeLeft": "Tid tilbage",
+  "transcoding.pairing.approveTitle": "Godkend denne worker?",
+  "transcoding.pairing.approveHelp":
+    "Godkend kun, hvis appen viser den samme kode. Workeren kan derefter oprette forbindelse og køre kodninger for Scryer.",
+  "transcoding.pairing.approved":
+    "{{name}} er godkendt og kan oprette forbindelse.",
   "transcoding.workers.title": "Workers",
   "transcoding.workers.help":
     "En worker er en maskine, der kører ffmpeg-kodninger for Scryer. Registrer en her, og giv den derefter dens token.",

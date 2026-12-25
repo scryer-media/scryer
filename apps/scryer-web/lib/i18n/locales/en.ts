@@ -6633,7 +6633,10 @@ const en: LocaleDictionary = {
     "Sends a summary of your library to the metadata gateway so Discovery can recommend titles based on what you own. Watch data is NOT sent to the gateway: what you and your users watch stays on your server. Turn off to keep Discovery to public feeds only.",
   "settings.hiddenSubsystemsLabel": "Features",
   "settings.hiddenSubsystemsHelp":
-    "Turn off a feature nobody here uses to remove it from the menus and search for everyone. This only changes what is shown: anything already set up keeps running, and nothing is deleted.",
+    "Turn off a feature nobody here uses to remove it from the menus and search for everyone. This only changes what is shown: anything already set up keeps running, and nothing is deleted. Transcoding is the exception: while it is off, new workers cannot ask to connect and Scryer does not announce itself on the local network.",
+  "settings.localNetworkAnnounceLabel": "Announce Scryer on the local network",
+  "settings.localNetworkAnnounceHelp":
+    "The transcode app on another computer can then find this Scryer and offer its URL. This only applies while transcoding is on. A Scryer in Docker usually cannot be found this way: enter its URL in the app instead.",
   "settings.adultContentAllowedLabel": "Allow adult content",
   "settings.adultContentAllowedHelp":
     "Lets each person choose to see adult titles in Discovery and search. Nobody is shown them until they also turn it on in their own profile. Titles you already have are not affected.",
@@ -16378,6 +16381,12 @@ const en: LocaleDictionary = {
     "Scryer starts this worker itself. Change it through its SSH host or the local worker setting.",
   "transcoding.refusal.workerNameTaken":
     "A worker with this name already exists.",
+  "transcoding.refusal.pairingNotFound":
+    "This worker is no longer waiting. Connect again from its app.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "This computer is already registered as a worker. Remove it from the list to connect it again.",
+  "transcoding.refusal.pairingDisabled":
+    "Workers cannot connect this way while transcoding is off or Scryer is not listening for workers.",
   "transcoding.refusal.workerNotFound": "This worker no longer exists.",
   "transcoding.health.scratchNotWritable":
     "The scratch folder failed its write test.",
@@ -16400,6 +16409,18 @@ const en: LocaleDictionary = {
     "The worker's ffmpeg {{release}} is older than {{minimum}}, the oldest release Scryer uses, so it is given no jobs.",
   "transcoding.health.ffmpegReleaseUnknown":
     "The worker's ffmpeg reports no release number. Scryer needs ffmpeg {{minimum}} or later, so it is given no jobs.",
+  "transcoding.pairing.title": "Waiting to connect",
+  "transcoding.pairing.help":
+    "Open the transcode app on another computer and enter this Scryer's URL. It shows a code and waits here for five minutes. Approve it only when the codes match.",
+  "transcoding.pairing.empty": "No worker is waiting.",
+  "transcoding.pairing.loadFailed": "The waiting workers could not be loaded.",
+  "transcoding.pairing.code": "Code",
+  "transcoding.pairing.address": "Address",
+  "transcoding.pairing.timeLeft": "Time left",
+  "transcoding.pairing.approveTitle": "Approve this worker?",
+  "transcoding.pairing.approveHelp":
+    "Approve only if the app shows this same code. The worker can then connect and run encodes for Scryer.",
+  "transcoding.pairing.approved": "{{name}} is approved and can connect.",
   "transcoding.workers.title": "Workers",
   "transcoding.workers.help":
     "A worker is a machine that runs ffmpeg encodes for Scryer. Register one here, then give it its token.",

@@ -6723,7 +6723,10 @@ const fi: LocaleDictionary = {
     "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Katselutietoja EI lähetetä yhdyskäytävään: se, mitä sinä ja käyttäjäsi katsotte, pysyy omalla palvelimellasi. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
   "settings.hiddenSubsystemsLabel": "Ominaisuudet",
   "settings.hiddenSubsystemsHelp":
-    "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta.",
+    "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta. Transkoodaus on poikkeus: kun se on pois käytöstä, uudet työntekijät eivät voi pyytää yhteyttä eikä Scryer ilmoita itsestään lähiverkossa.",
+  "settings.localNetworkAnnounceLabel": "Ilmoita Scryeristä lähiverkossa",
+  "settings.localNetworkAnnounceHelp":
+    "Toisen koneen transkoodaussovellus voi silloin löytää tämän Scryerin ja tarjota sen URL-osoitetta. Koskee vain aikaa, jolloin transkoodaus on käytössä. Dockerissa toimivaa Scryeriä ei yleensä löydy näin: anna sen URL-osoite sovelluksessa.",
   "settings.adultContentAllowedLabel": "Salli aikuisille tarkoitettu sisältö",
   "settings.adultContentAllowedHelp":
     "Antaa jokaisen valita, näkeekö hän aikuisille tarkoitettuja nimikkeitä löydöissä ja haussa. Niitä ei näytetä kenellekään, ennen kuin hän ottaa asetuksen käyttöön myös omassa profiilissaan. Tämä ei vaikuta jo olemassa oleviin nimikkeisiin.",
@@ -16659,6 +16662,12 @@ const fi: LocaleDictionary = {
     "Scryer käynnistää tämän työntekijän itse. Muuta sitä sen SSH-isännän tai paikallisen työntekijän asetuksen kautta.",
   "transcoding.refusal.workerNameTaken":
     "Tämänniminen työntekijä on jo olemassa.",
+  "transcoding.refusal.pairingNotFound":
+    "Tämä työntekijä ei enää odota. Yhdistä uudelleen sen sovelluksesta.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Tämä kone on jo rekisteröity työntekijäksi. Poista se luettelosta, jos haluat yhdistää sen uudelleen.",
+  "transcoding.refusal.pairingDisabled":
+    "Työntekijät eivät voi yhdistää näin, kun transkoodaus on pois käytöstä tai Scryer ei kuuntele työntekijöitä.",
   "transcoding.refusal.workerNotFound":
     "Tätä työntekijää ei ole enää olemassa.",
   "transcoding.health.scratchNotWritable":
@@ -16682,6 +16691,18 @@ const fi: LocaleDictionary = {
     "Työntekijän ffmpeg {{release}} on vanhempi kuin {{minimum}}, vanhin Scryerin käyttämä julkaisu, joten sille ei anneta tehtäviä.",
   "transcoding.health.ffmpegReleaseUnknown":
     "Työntekijän ffmpeg ei ilmoita julkaisunumeroa. Scryer vaatii ffmpegin {{minimum}} tai uudemman, joten sille ei anneta tehtäviä.",
+  "transcoding.pairing.title": "Odottaa yhteyttä",
+  "transcoding.pairing.help":
+    "Avaa transkoodaussovellus toisella koneella ja anna tämän Scryerin URL-osoite. Sovellus näyttää koodin ja odottaa tässä viisi minuuttia. Hyväksy se vain, kun koodit täsmäävät.",
+  "transcoding.pairing.empty": "Yksikään työntekijä ei odota.",
+  "transcoding.pairing.loadFailed": "Odottavia työntekijöitä ei voitu ladata.",
+  "transcoding.pairing.code": "Koodi",
+  "transcoding.pairing.address": "Osoite",
+  "transcoding.pairing.timeLeft": "Aikaa jäljellä",
+  "transcoding.pairing.approveTitle": "Hyväksytäänkö tämä työntekijä?",
+  "transcoding.pairing.approveHelp":
+    "Hyväksy vain, jos sovellus näyttää saman koodin. Työntekijä voi sen jälkeen yhdistää ja ajaa koodauksia Scryerille.",
+  "transcoding.pairing.approved": "{{name}} on hyväksytty ja voi yhdistää.",
   "transcoding.workers.title": "Työntekijät",
   "transcoding.workers.help":
     "Työntekijä on kone, joka ajaa ffmpeg-koodauksia Scryerille. Rekisteröi työntekijä täällä ja anna sille sen tunnus.",

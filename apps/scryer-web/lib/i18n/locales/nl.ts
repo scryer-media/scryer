@@ -6433,7 +6433,11 @@ const nl: LocaleDictionary = {
     "Stuurt een samenvatting van je bibliotheek naar de metadatagateway, zodat Ontdekken titels kan aanbevelen op basis van wat je hebt. Kijkgegevens worden NIET naar de gateway gestuurd: wat jij en je gebruikers kijken, blijft op je eigen server. Schakel uit om Ontdekken te beperken tot openbare feeds.",
   "settings.hiddenSubsystemsLabel": "Functies",
   "settings.hiddenSubsystemsHelp":
-    "Schakel een functie uit die niemand hier gebruikt om die voor iedereen uit de menu's en de zoekfunctie te halen. Dit verandert alleen wat wordt getoond: alles wat al is ingesteld blijft werken en er wordt niets verwijderd.",
+    "Schakel een functie uit die niemand hier gebruikt om die voor iedereen uit de menu's en de zoekfunctie te halen. Dit verandert alleen wat wordt getoond: alles wat al is ingesteld blijft werken en er wordt niets verwijderd. Transcoderen is de uitzondering: zolang het uit staat, kunnen nieuwe workers geen verbinding aanvragen en kondigt Scryer zich niet aan op het lokale netwerk.",
+  "settings.localNetworkAnnounceLabel":
+    "Scryer aankondigen op het lokale netwerk",
+  "settings.localNetworkAnnounceHelp":
+    "De transcodeerapp op een andere computer kan deze Scryer dan vinden en de URL voorstellen. Dit geldt alleen zolang transcoderen aan staat. Een Scryer in Docker is op deze manier meestal niet te vinden: voer dan de URL in de app in.",
   "settings.adultContentAllowedLabel": "Inhoud voor volwassenen toestaan",
   "settings.adultContentAllowedHelp":
     "Laat iedereen zelf kiezen of titels voor volwassenen te zien zijn in Ontdekken en zoekresultaten. Niemand krijgt ze te zien totdat dit ook in het eigen profiel is ingeschakeld. Dit heeft geen invloed op titels die je al hebt.",
@@ -16771,6 +16775,12 @@ const nl: LocaleDictionary = {
     "Scryer start deze worker zelf. Wijzig hem via zijn SSH-host of de instelling voor de lokale worker.",
   "transcoding.refusal.workerNameTaken":
     "Er bestaat al een worker met deze naam.",
+  "transcoding.refusal.pairingNotFound":
+    "Deze worker wacht niet meer. Maak opnieuw verbinding vanuit de app.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Deze computer is al als worker geregistreerd. Verwijder hem uit de lijst om hem opnieuw te verbinden.",
+  "transcoding.refusal.pairingDisabled":
+    "Workers kunnen niet op deze manier verbinden zolang transcoderen uit staat of Scryer niet naar workers luistert.",
   "transcoding.refusal.workerNotFound": "Deze worker bestaat niet meer.",
   "transcoding.health.scratchNotWritable":
     "De werkmap is niet door de schrijftest gekomen.",
@@ -16793,6 +16803,19 @@ const nl: LocaleDictionary = {
     "De ffmpeg {{release}} van de worker is ouder dan {{minimum}}, de oudste versie die Scryer gebruikt, dus krijgt hij geen taken.",
   "transcoding.health.ffmpegReleaseUnknown":
     "De ffmpeg van de worker meldt geen versienummer. Scryer heeft ffmpeg {{minimum}} of nieuwer nodig, dus krijgt hij geen taken.",
+  "transcoding.pairing.title": "Wacht op verbinding",
+  "transcoding.pairing.help":
+    "Open de transcodeerapp op een andere computer en voer de URL van deze Scryer in. De app toont een code en wacht hier vijf minuten. Keur hem alleen goed als de codes overeenkomen.",
+  "transcoding.pairing.empty": "Er wacht geen worker.",
+  "transcoding.pairing.loadFailed":
+    "De wachtende workers konden niet worden geladen.",
+  "transcoding.pairing.code": "Code",
+  "transcoding.pairing.address": "Adres",
+  "transcoding.pairing.timeLeft": "Resterende tijd",
+  "transcoding.pairing.approveTitle": "Deze worker goedkeuren?",
+  "transcoding.pairing.approveHelp":
+    "Keur alleen goed als de app dezelfde code toont. De worker kan daarna verbinden en encodes voor Scryer uitvoeren.",
+  "transcoding.pairing.approved": "{{name}} is goedgekeurd en kan verbinden.",
   "transcoding.workers.title": "Workers",
   "transcoding.workers.help":
     "Een worker is een machine die ffmpeg-encodes voor Scryer uitvoert. Registreer hem hier en geef hem daarna zijn token.",

@@ -877,6 +877,46 @@ impl SubscriptionRoot {
         guard_subscription_stream(ctx, Box::pin(stream))
     }
 
+    /// A count that goes up whenever `transcodeWorkerPairings` may answer
+    /// differently: a worker waits to be approved, or one was approved,
+    /// denied or dropped. One that expires does not count: each says when it
+    /// does. Needs the transcode worker admin permission. Carries nothing
+    /// else.
+    async fn transcode_worker_pairings_changed(
+        &self,
+        ctx: &Context<'_>,
+    ) -> BoxStream<'static, Long> {
+        let app = match app_from_ctx(ctx) {
+            Ok(app) => app,
+            Err(error) => {
+                tracing::warn!("transcode_worker_pairings_changed: app_from_ctx failed: {error:?}");
+                return empty_box_stream();
+            }
+        };
+        let actor = match actor_from_ctx(ctx) {
+            Ok(actor) => actor,
+            Err(error) => {
+                tracing::warn!(
+                    "transcode_worker_pairings_changed: actor_from_ctx failed: {error:?}"
+                );
+                return empty_box_stream();
+            }
+        };
+        let receiver = match app.subscribe_transcode_worker_pairings(&actor).await {
+            Ok(receiver) => receiver,
+            Err(error) => {
+                tracing::warn!("transcode_worker_pairings_changed: subscribe failed: {error}");
+                return empty_box_stream();
+            }
+        };
+        let stream = unfold(receiver, |mut receiver| async move {
+            receiver.changed().await.ok()?;
+            let version = *receiver.borrow_and_update();
+            Some((Long(i64::try_from(version).unwrap_or(i64::MAX)), receiver))
+        });
+        guard_subscription_stream(ctx, Box::pin(stream))
+    }
+
     /// The id of an optical import each time it or one of its chosen titles
     /// changes: inspection, read, a title's copy, cancel or expiry. Read the
     /// import again to see what changed. Needs the import resolving

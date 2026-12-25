@@ -3976,6 +3976,7 @@ export const generalSettingsQuery = `query GeneralSettings {
   generalSettings {
     disabledFacets
     adultContentAllowed
+    localNetworkAnnounceEnabled
     hiddenSubsystems
     apiExplorerEnabled
     experimentalFeaturesEnabled

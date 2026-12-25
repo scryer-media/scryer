@@ -406,6 +406,16 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "false",
             is_sensitive: false,
         },
+        // Whether Scryer announces itself on the local network while
+        // transcoding is on.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY,
+            data_type: "boolean",
+            default_value_json: "true",
+            is_sensitive: false,
+        },
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_GENERAL,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -3616,6 +3626,15 @@ mod tests {
                 && seed.data_type == "string"
                 && seed.default_value_json == default_json
                 && !seed.is_sensitive
+        }));
+    }
+
+    #[test]
+    fn service_setting_seeds_announce_scryer_on_the_local_network() {
+        assert!(service_setting_seeds().iter().any(|seed| {
+            seed.key_name == scryer_application::LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY
+                && seed.data_type == "boolean"
+                && seed.default_value_json == "true"
         }));
     }
 

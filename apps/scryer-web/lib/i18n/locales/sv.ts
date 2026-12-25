@@ -6724,7 +6724,11 @@ const sv: LocaleDictionary = {
     "Skickar en sammanfattning av ditt bibliotek till metadatagatewayen så att Upptäck kan rekommendera titlar utifrån vad du äger. Visningsdata skickas INTE till gatewayen: det du och dina användare tittar på stannar på din server. Stäng av för att begränsa Upptäck till offentliga flöden.",
   "settings.hiddenSubsystemsLabel": "Funktioner",
   "settings.hiddenSubsystemsHelp":
-    "Stäng av en funktion som ingen här använder för att ta bort den från menyerna och sökningen för alla. Det ändrar bara vad som visas: allt som redan är inställt fortsätter att köras och inget tas bort.",
+    "Stäng av en funktion som ingen här använder för att ta bort den från menyerna och sökningen för alla. Det ändrar bara vad som visas: allt som redan är inställt fortsätter att köras och inget tas bort. Omkodning är undantaget: medan den är avstängd kan nya arbetare inte be om att ansluta och Scryer annonserar sig inte på det lokala nätverket.",
+  "settings.localNetworkAnnounceLabel":
+    "Annonsera Scryer på det lokala nätverket",
+  "settings.localNetworkAnnounceHelp":
+    "Omkodningsappen på en annan dator kan då hitta den här Scryer och föreslå dess URL. Det gäller bara medan omkodning är på. En Scryer i Docker går oftast inte att hitta så här: ange dess URL i appen i stället.",
   "settings.adultContentAllowedLabel": "Tillåt vuxeninnehåll",
   "settings.adultContentAllowedHelp":
     "Låter varje person välja att se vuxentitlar i Upptäck och sökning. Ingen får se dem förrän de också slår på det i sin egen profil. Titlar som du redan har påverkas inte.",
@@ -16746,6 +16750,12 @@ const sv: LocaleDictionary = {
     "Scryer startar den här arbetaren själv. Ändra den via dess SSH-värd eller inställningen för den lokala arbetaren.",
   "transcoding.refusal.workerNameTaken":
     "Det finns redan en arbetare med det här namnet.",
+  "transcoding.refusal.pairingNotFound":
+    "Arbetaren väntar inte längre. Anslut igen från dess app.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Den här datorn är redan registrerad som arbetare. Ta bort den från listan för att ansluta den igen.",
+  "transcoding.refusal.pairingDisabled":
+    "Arbetare kan inte ansluta så här medan omkodning är avstängd eller Scryer inte lyssnar efter arbetare.",
   "transcoding.refusal.workerNotFound": "Arbetaren finns inte längre.",
   "transcoding.health.scratchNotWritable":
     "Arbetsmappen klarade inte skrivtestet.",
@@ -16768,6 +16778,19 @@ const sv: LocaleDictionary = {
     "Arbetarens ffmpeg {{release}} är äldre än {{minimum}}, den äldsta utgåva Scryer använder, så den får inga jobb.",
   "transcoding.health.ffmpegReleaseUnknown":
     "Arbetarens ffmpeg rapporterar inget utgåvenummer. Scryer behöver ffmpeg {{minimum}} eller senare, så den får inga jobb.",
+  "transcoding.pairing.title": "Väntar på att ansluta",
+  "transcoding.pairing.help":
+    "Öppna omkodningsappen på en annan dator och ange den här Scryers URL. Appen visar en kod och väntar här i fem minuter. Godkänn den bara när koderna stämmer överens.",
+  "transcoding.pairing.empty": "Ingen arbetare väntar.",
+  "transcoding.pairing.loadFailed":
+    "Det gick inte att läsa in arbetarna som väntar.",
+  "transcoding.pairing.code": "Kod",
+  "transcoding.pairing.address": "Adress",
+  "transcoding.pairing.timeLeft": "Tid kvar",
+  "transcoding.pairing.approveTitle": "Godkänna den här arbetaren?",
+  "transcoding.pairing.approveHelp":
+    "Godkänn bara om appen visar samma kod. Arbetaren kan sedan ansluta och köra kodningar åt Scryer.",
+  "transcoding.pairing.approved": "{{name}} är godkänd och kan ansluta.",
   "transcoding.workers.title": "Arbetare",
   "transcoding.workers.help":
     "En arbetare är en dator som kör ffmpeg-kodningar åt Scryer. Registrera en här och ge den sedan dess token.",

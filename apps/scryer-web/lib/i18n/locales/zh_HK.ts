@@ -3073,7 +3073,10 @@ const zh_HK: LocaleDictionary = {
     "將你的媒體庫摘要發送到元數據網關，讓發現頁可以根據你擁有的內容推薦條目。觀看數據絕不會發送到網關：你和你的用戶觀看的內容只保留在你的伺服器上。關閉後，發現頁僅使用公共資訊流。",
   "settings.hiddenSubsystemsLabel": "功能",
   "settings.hiddenSubsystemsHelp":
-    "關閉這裡沒有人使用的功能，它會從所有人的選單和搜尋中移除。這只改變顯示的內容：已設定的一切會繼續運作，不會刪除任何內容。",
+    "關閉這裡沒有人使用的功能，它會從所有人的選單和搜尋中移除。這只改變顯示的內容：已設定的一切會繼續運作，不會刪除任何內容。轉碼是例外：關閉後，新的工作節點無法要求連接，Scryer 亦不會在本地網絡上公佈自己。",
+  "settings.localNetworkAnnounceLabel": "在本地網絡上公佈 Scryer",
+  "settings.localNetworkAnnounceHelp":
+    "另一部電腦上的轉碼應用程式便可找到此 Scryer 並提供其 URL。只在轉碼開啟時適用。Docker 中的 Scryer 通常無法以這種方式找到，請改為在應用程式中輸入其 URL。",
   "settings.adultContentAllowedLabel": "允許成人內容",
   "settings.adultContentAllowedHelp":
     "讓每位使用者自行選擇是否在探索與搜尋中顯示成人作品。使用者亦須在自己的個人檔案中開啟，否則不會向任何人顯示。已擁有的作品不受影響。",
@@ -15038,6 +15041,12 @@ const zh_HK: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "此工作節點由 Scryer 自行啟動。請透過其 SSH 主機或本機工作節點設定進行更改。",
   "transcoding.refusal.workerNameTaken": "已存在同名的工作節點。",
+  "transcoding.refusal.pairingNotFound":
+    "此工作節點已不再等待。請從其應用程式重新連接。",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "這部電腦已登記為工作節點。如要重新連接，請先將它從清單中移除。",
+  "transcoding.refusal.pairingDisabled":
+    "轉碼已關閉或 Scryer 沒有監聽工作節點時，工作節點無法以這種方式連接。",
   "transcoding.refusal.workerNotFound": "此工作節點已不存在。",
   "transcoding.health.scratchNotWritable": "臨時工作資料夾未通過寫入測試。",
   "transcoding.health.scratchBelowFloor":
@@ -15059,6 +15068,18 @@ const zh_HK: LocaleDictionary = {
     "工作節點的 ffmpeg {{release}} 早於 Scryer 使用的最低版本 {{minimum}}，因此不會分配任務。",
   "transcoding.health.ffmpegReleaseUnknown":
     "工作節點的 ffmpeg 未報告版本號。Scryer 需要 ffmpeg {{minimum}} 或更新版本，因此不會分配任務。",
+  "transcoding.pairing.title": "等待連接",
+  "transcoding.pairing.help":
+    "在另一部電腦上開啟轉碼應用程式，並輸入此 Scryer 的 URL。應用程式會顯示一個代碼，並在此等待五分鐘。只有代碼相同時才批准。",
+  "transcoding.pairing.empty": "沒有正在等待的工作節點。",
+  "transcoding.pairing.loadFailed": "無法載入正在等待的工作節點。",
+  "transcoding.pairing.code": "代碼",
+  "transcoding.pairing.address": "位址",
+  "transcoding.pairing.timeLeft": "剩餘時間",
+  "transcoding.pairing.approveTitle": "批准此工作節點？",
+  "transcoding.pairing.approveHelp":
+    "只有應用程式顯示相同代碼時才批准。之後該工作節點便可連接，並為 Scryer 執行編碼。",
+  "transcoding.pairing.approved": "{{name}} 已獲批准，可以連接。",
   "transcoding.workers.title": "工作節點",
   "transcoding.workers.help":
     "工作節點是為 Scryer 執行 ffmpeg 編碼的機器。請在此登記，然後把權杖交給它。",
