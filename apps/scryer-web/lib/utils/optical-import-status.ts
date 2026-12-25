@@ -197,10 +197,10 @@ export function opticalImportPresentation(
 /**
  * The stage a running read is in: the worker's reader opening the disc,
  * going on with an earlier read whose files Scryer still holds, the reader
- * reading the disc, or Scryer receiving what it read.
+ * reading the disc, the worker checking what it read, or Scryer receiving it.
  */
 export type OpticalReadStage =
-  "STARTING" | "RESUMING" | "WORKER_READ" | "COPY_TO_SCRYER";
+  "STARTING" | "RESUMING" | "WORKER_READ" | "WORKER_CHECK" | "COPY_TO_SCRYER";
 
 /** A stage's progress as the bar shows it, a whole percentage. */
 export function opticalProgressPercent(fraction: number): number {
@@ -220,8 +220,9 @@ export type OpticalReadProgress = {
  * How far the read has come, while it runs. Null when no read is running.
  * Until the worker's reader says how far it is, what an earlier read left,
  * or that the read is starting; then the reader's stage until it has
- * finished, however far it read; then the copy to Scryer: one stage at a
- * time, never their sum.
+ * finished, however far it read; then the worker's check of what it read,
+ * when it makes one; then the copy to Scryer: one stage at a time, never
+ * their sum.
  */
 export function opticalReadProgress(
   facts: Pick<
@@ -245,6 +246,16 @@ export function opticalReadProgress(
       stage: "WORKER_READ",
       fraction: Math.min(read / reader.totalBytes, 1),
       doneBytes: read,
+      totalBytes: reader.totalBytes,
+    };
+  }
+  if (reader?.phase === "CHECKING") {
+    const checked = Math.max(reader.readBytes, 0);
+    return {
+      stage: "WORKER_CHECK",
+      fraction:
+        reader.totalBytes > 0 ? Math.min(checked / reader.totalBytes, 1) : null,
+      doneBytes: checked,
       totalBytes: reader.totalBytes,
     };
   }
@@ -301,6 +312,11 @@ export function opticalReadProgressLabel(
     case "WORKER_READ":
       return t("optical.progress.workerReadOf", {
         read: done,
+        total: formatByteCount(progress.totalBytes ?? 0),
+      });
+    case "WORKER_CHECK":
+      return t("optical.progress.checkingOf", {
+        checked: done,
         total: formatByteCount(progress.totalBytes ?? 0),
       });
     case "COPY_TO_SCRYER":

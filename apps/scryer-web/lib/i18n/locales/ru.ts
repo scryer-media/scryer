@@ -16173,6 +16173,12 @@ const ru: LocaleDictionary = {
     "Он остановился: не удалось использовать его рабочую папку.",
   "transcoding.localWorker.exit.scratchLocked":
     "Он остановился: его рабочую папку использует другой процесс обработчика.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Он остановился: он не зарегистрирован в Scryer.",
+  "transcoding.localWorker.exit.refused":
+    "Он остановился: Scryer отклонил его.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Он остановился: ответил не тот Scryer, в котором он зарегистрирован.",
   "transcoding.localWorker.exit.failed":
     "Он остановился после ошибки. Подробности в журнале Scryer.",
   "transcoding.localWorker.exit.killed":
@@ -16530,6 +16536,27 @@ const ru: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Смешанное или неясное, устранено с частотой полей",
   "transcoding.record.fields.UNKNOWN": "Неизвестно этой версии",
+  "transcoding.record.filmRate.APPLIED":
+    "Фильм с флагами pulldown, приведён к частоте кадров фильма",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Фильм с флагами pulldown, результат неизвестен этой версии",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Фильм с флагами pulldown, сохранены временные метки источника: у первого кадра нет временной метки",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Фильм с флагами pulldown, сохранены временные метки источника: у одного из кадров нет временной метки",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Фильм с флагами pulldown, сохранены временные метки источника: один из кадров показывается не 2 и не 3 поля",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Фильм с флагами pulldown, сохранены временные метки источника: один из кадров не соответствует частоте кадров фильма",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Фильм с флагами pulldown, сохранены временные метки источника: не удалось прочитать временные метки кадров",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Фильм с флагами pulldown, сохранены временные метки источника: чтение всех кадров заняло слишком много времени",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Фильм с флагами pulldown, сохранены временные метки источника: сравнения сохраняют временные метки источника",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Фильм с флагами pulldown, сохранены временные метки источника: причина неизвестна этой версии",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (кадр {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Как у источника",
   "transcoding.record.sourceBitDepth": "Разрядность источника",
   "transcoding.record.bits": "{{count}} бит",
@@ -16813,6 +16840,8 @@ const ru: LocaleDictionary = {
     "Обработчик не смог защитить чтение исходных файлов через ffmpeg, поэтому не принимает задания.",
   "transcoding.health.probing":
     "Обработчик запускается и ещё проверяет рабочую папку и ffmpeg. Он получит задания, когда проверки завершатся.",
+  "transcoding.health.paused":
+    "Обработчик приостановлен на своём компьютере. Он не получит новых заданий, пока его там не возобновят.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} обработчика старше {{minimum}} — самой старой версии, которую использует Scryer, поэтому он не получает заданий.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -17082,6 +17111,11 @@ const ru: LocaleDictionary = {
     "Обработчик не смог использовать рабочую папку.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Рабочую папку использует другой обработчик.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Обработчик не зарегистрирован в Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer отклонил обработчик.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Ответил не тот Scryer, в котором зарегистрирован обработчик.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Что-то на хосте вывело текст до запуска обработчика, обычно файл запуска оболочки. Сделайте так, чтобы без терминала он ничего не выводил.",
   "transcoding.refusal.sshWorkerFailed": "Обработчик завершился с ошибкой.",
@@ -17694,6 +17728,8 @@ const ru: LocaleDictionary = {
     "Чтение дисков для этого воркера выключено.",
   "optical.refusal.workerFfmpegUnsupported":
     "Этот воркер не может читать диски, показывать меню и создавать предпросмотры, потому что не использует достаточно новую сборку ffmpeg от Scryer. Обновите воркер и его ffmpeg и не задавайте ему другой ffmpeg.",
+  "optical.refusal.workerPaused":
+    "Воркер этого привода приостановлен на своём компьютере. Возобновите его там и повторите попытку.",
   "optical.refusal.keyFileNameInvalid":
     "Назовите файл ключей простым именем файла.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17840,6 +17876,8 @@ const ru: LocaleDictionary = {
   "optical.progress.starting": "Запускается чтение диска на воркере",
   "optical.progress.workerReadOf":
     "Чтение диска на воркере: {{read}} из {{total}}",
+  "optical.progress.checkingOf":
+    "Проверка прочитанного на воркере: {{checked}} из {{total}}",
   "optical.progress.copyOf": "Копирование в Scryer: {{received}} из {{total}}",
   "optical.progress.copySoFar": "Копирование в Scryer: пока {{received}}",
   "optical.progress.resuming":
@@ -17967,6 +18005,8 @@ const ru: LocaleDictionary = {
   "optical.registration.unsupported":
     "Регистрация MakeMKV: только на самом воркере, он не принимает ключ от Scryer",
   "optical.registration.unknown": "Регистрация MakeMKV: источник неизвестен",
+  "optical.registration.keyUnused":
+    "MakeMKV использует регистрацию, которая уже есть на хосте обработчика. Ключ, который есть у обработчика, не используется.",
   "optical.registration.enter": "Ввести ключ",
   "optical.keyFiles.title": "Ваши файлы ключей",
   "optical.keyFiles.help":
@@ -18158,6 +18198,8 @@ const ru: LocaleDictionary = {
     "Обработчик всё ещё использовал файлы, сохранённые от предыдущей попытки этого чтения.",
   "optical.cause.damaged":
     "В некоторых файлах есть участки, которые программа чтения не смогла прочитать.",
+  "optical.cause.unvouched":
+    "Все файлы скопированы, но программа чтения не может подтвердить, что они верны.",
   "optical.cause.readsDisagree":
     "Два чтения диска дали разные данные для некоторых файлов.",
   "optical.cause.notHeld": "Читаемого диска больше не было в приводе.",
@@ -18236,6 +18278,24 @@ const ru: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Этот заголовок не удался, и Scryer не записал причину. Попробуйте ещё раз.",
   "optical.status.titleHeld": "Один заголовок требует внимания",
+  "optical.refusal.readNotDescrambled":
+    "Часть прочитанного с этого диска всё ещё зашифрована и не воспроизведётся. Очистите диск и прочитайте его снова.",
+  "optical.refusal.readIncompleteTitle":
+    "Прочитанное с этого диска обрывается раньше конца этого заголовка. Очистите диск и прочитайте его снова.",
+  "optical.import.notDescrambledHeld":
+    "Часть этого заголовка всё ещё зашифрована и не воспроизведётся: {{files}}. Очистите диск и прочитайте его снова или используйте это чтение как есть.",
+  "optical.import.incompleteHeld":
+    "Это чтение обрывается раньше конца этого заголовка: {{files}}. Очистите диск и прочитайте его снова или используйте это чтение как есть.",
+  "optical.evidence.vouched": "Проверено: этот заголовок прочитан целиком.",
+  "optical.evidence.damaged": "Проверено: часть этого заголовка повреждена.",
+  "optical.evidence.notDescrambled":
+    "Проверено: часть этого заголовка всё ещё зашифрована.",
+  "optical.evidence.incomplete":
+    "Проверено: конец этого заголовка отсутствует.",
+  "optical.evidence.inconclusive":
+    "Проверено, но нет уверенности, что этот заголовок прочитан целиком.",
+  "optical.evidence.badAt":
+    "Повреждено {{size}}, первое место: {{file}}, сектор {{sector}}.",
   "optical.import.unvouchedHeld":
     "Программа чтения не сообщила о проблемах, но не может подтвердить, что прочитала этот заголовок целиком: {{files}}. Используйте это чтение как есть или прочитайте диск снова.",
   "optical.film.inspectingNoTitle":

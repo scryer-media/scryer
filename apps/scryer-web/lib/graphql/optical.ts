@@ -299,9 +299,11 @@ export type OpticalSelectionPhase = "AWAITING" | "CONFIRMED";
 
 /**
  * What the worker's reader does in a running read: `PREPARING` while it opens
- * the disc and has read none of it.
+ * the disc and has read none of it, `CHECKING` while its worker checks what
+ * it read before sending it.
  */
-export type OpticalReaderPhase = "PREPARING" | "READING" | "FINISHED";
+export type OpticalReaderPhase =
+  "PREPARING" | "READING" | "CHECKING" | "FINISHED";
 
 export type OpticalReaderKind = "FREE_MKV" | "MAKE_MKV";
 
@@ -355,6 +357,7 @@ export type OpticalReadCauseKind =
   | "READ_FILE_KEPT"
   | "READ_KEPT_IN_USE"
   | "READ_DAMAGED"
+  | "READ_UNVOUCHED"
   | "READ_READS_DISAGREE"
   | "READ_DISC_NOT_HELD"
   | "READ_TITLE_NOT_SENT"
@@ -716,6 +719,8 @@ export type OpticalWorker = {
     missing: "NONE" | "KEYS" | "REGISTRATION" | "EXECUTABLE" | "UNKNOWN";
     /** Null for a reader that needs no registration. */
     registration: OpticalReaderRegistration | null;
+    /** The host's own registration is used; the worker's key is not. */
+    keyUnused: boolean;
   }[];
 };
 
@@ -732,6 +737,7 @@ export const opticalWorkersQuery = `query OpticalWorkers {
       kind
       missing
       registration
+      keyUnused
     }
   }
 }`;
@@ -846,6 +852,10 @@ export const requestOpticalPreviewTicketMutation = `mutation RequestOpticalPrevi
 export type OpticalImportTitleState =
   "PENDING" | "RUNNING" | "PLACED" | "HELD" | "FAILED" | "CANCELLED";
 
+/** What the checks of a disc read make of one title. */
+export type OpticalTitleVerdict =
+  "VOUCHED" | "DAMAGED" | "NOT_DESCRAMBLED" | "INCOMPLETE" | "INCONCLUSIVE";
+
 /** One title chosen from a read disc. Its ids are not for display. */
 export type OpticalImportTitle = {
   discTitleId: string;
@@ -854,6 +864,16 @@ export type OpticalImportTitle = {
   reasonCode: string | null;
   /** The facts beside `reasonCode`: fact name to a string or a list. */
   reasonFacts: Record<string, unknown> | null;
+  /** What was found of its bytes; null when nobody looked at them. */
+  evidence: {
+    verdict: OpticalTitleVerdict;
+    /** Long scalars, as the API sends them. */
+    badSectors: number | string;
+    firstFault: {
+      firstFile: string | null;
+      firstSector: number | string;
+    } | null;
+  } | null;
   /** Where it stands, and how far its copy has come while one runs. */
   progress: {
     stage: OpticalTitleStage;
@@ -872,6 +892,7 @@ export const opticalImportTitlesQuery = `query OpticalImportTitles($importId: ID
     state
     reasonCode
     reasonFacts
+    evidence { verdict badSectors firstFault { firstFile firstSector } }
     progress { stage copy { done total } }
   }
 }`;

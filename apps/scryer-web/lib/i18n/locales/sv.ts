@@ -16058,6 +16058,11 @@ const sv: LocaleDictionary = {
     "Den stoppades: dess arbetsmapp kunde inte användas.",
   "transcoding.localWorker.exit.scratchLocked":
     "Den stoppades: en annan arbetarprocess använder dess arbetsmapp.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Den stoppades: den är inte registrerad hos Scryer.",
+  "transcoding.localWorker.exit.refused": "Den stoppades: Scryer avvisade den.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Den stoppades: den Scryer som svarade är inte den som den registrerades hos.",
   "transcoding.localWorker.exit.failed":
     "Den stoppades efter ett fel. Scryers logg har detaljerna.",
   "transcoding.localWorker.exit.killed":
@@ -16411,6 +16416,27 @@ const sv: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Blandad eller oklar, avflätad med fälthastighet",
   "transcoding.record.fields.UNKNOWN": "Okänd för den här versionen",
+  "transcoding.record.filmRate.APPLIED":
+    "Film med pulldown-flaggor, satt till filmens bildfrekvens",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film med pulldown-flaggor, resultatet är okänt för den här versionen",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film med pulldown-flaggor, källans tidpunkter behölls: den första bildrutan saknar tidsstämpel",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film med pulldown-flaggor, källans tidpunkter behölls: en bildruta saknar tidsstämpel",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film med pulldown-flaggor, källans tidpunkter behölls: en bildruta visas inte i 2 eller 3 fält",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film med pulldown-flaggor, källans tidpunkter behölls: en bildruta passar inte filmens bildfrekvens",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film med pulldown-flaggor, källans tidpunkter behölls: bildrutornas tidsstämplar kunde inte läsas",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film med pulldown-flaggor, källans tidpunkter behölls: det tog för lång tid att läsa alla bildrutor",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film med pulldown-flaggor, källans tidpunkter behölls: jämförelser behåller källans tidpunkter",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film med pulldown-flaggor, källans tidpunkter behölls: orsaken är okänd för den här versionen",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (bildruta {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Samma som källan",
   "transcoding.record.sourceBitDepth": "Källans bitdjup",
   "transcoding.record.bits": "{{count}} bitar",
@@ -16692,6 +16718,8 @@ const sv: LocaleDictionary = {
     "Arbetaren kunde inte säkra hur ffmpeg läser källfiler, så den tar inga jobb.",
   "transcoding.health.probing":
     "Arbetaren startar och testar fortfarande sin arbetsmapp och ffmpeg. Den får jobb när testerna är klara.",
+  "transcoding.health.paused":
+    "Arbetaren är pausad på sin dator. Den får inga nya jobb förrän den återupptas där.",
   "transcoding.health.ffmpegTooOld":
     "Arbetarens ffmpeg {{release}} är äldre än {{minimum}}, den äldsta utgåva Scryer använder, så den får inga jobb.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16957,6 +16985,11 @@ const sv: LocaleDictionary = {
     "Arbetaren kunde inte använda arbetsmappen.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "En annan arbetare använder arbetsmappen.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Arbetaren är inte registrerad hos Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer avvisade arbetaren.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Den Scryer som svarade är inte den som arbetaren registrerades hos.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Något på värden skrev ut text innan arbetaren startade, oftast en startfil för skalet. Se till att den inte skriver ut något när det inte finns någon terminal.",
   "transcoding.refusal.sshWorkerFailed": "Arbetaren avslutades med ett fel.",
@@ -17568,6 +17601,8 @@ const sv: LocaleDictionary = {
   "optical.refusal.workerDisabled": "Skivläsning är avstängd för denna worker.",
   "optical.refusal.workerFfmpegUnsupported":
     "Den här workern kan inte läsa skivor, visa menyer eller göra förhandsvisningar, eftersom den inte kör en tillräckligt ny version av Scryers ffmpeg. Uppdatera workern och dess ffmpeg, och ange ingen annan ffmpeg för den.",
+  "optical.refusal.workerPaused":
+    "Den här enhetens worker är pausad på sin dator. Återuppta den där och försök igen.",
   "optical.refusal.keyFileNameInvalid": "Ge nyckelfilen ett vanligt filnamn.",
   "optical.refusal.makemkvKeyInvalid":
     "Det är inte en MakeMKV-registreringsnyckel. Kontrollera att hela nyckeln har kopierats.",
@@ -17712,6 +17747,8 @@ const sv: LocaleDictionary = {
   "optical.progress.starting": "Startar läsning av skivan på arbetaren",
   "optical.progress.workerReadOf":
     "Läser skivan på arbetaren: {{read}} av {{total}}",
+  "optical.progress.checkingOf":
+    "Kontrollerar det som lästes på arbetaren: {{checked}} av {{total}}",
   "optical.progress.copyOf": "Kopierar till Scryer: {{received}} av {{total}}",
   "optical.progress.copySoFar": "Kopierar till Scryer: {{received}} hittills",
   "optical.progress.resuming":
@@ -17838,6 +17875,8 @@ const sv: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV-registrering: bara på själva workern, som inte tar emot någon nyckel från Scryer",
   "optical.registration.unknown": "MakeMKV-registrering: okänd källa",
+  "optical.registration.keyUnused":
+    "MakeMKV använder registreringen som redan finns på arbetarens värd. Nyckeln som arbetaren har används inte.",
   "optical.registration.enter": "Ange en nyckel",
   "optical.keyFiles.title": "Dina nyckelfiler",
   "optical.keyFiles.help":
@@ -18026,6 +18065,8 @@ const sv: LocaleDictionary = {
     "Arbetaren använde fortfarande filerna den hade behållit från ett tidigare försök till denna läsning.",
   "optical.cause.damaged":
     "Vissa filer innehåller delar som läsaren inte kunde läsa.",
+  "optical.cause.unvouched":
+    "Alla filer kopierades, men läsaren kan inte bekräfta att de är rätt.",
   "optical.cause.readsDisagree":
     "Två läsningar av skivan gav olika data för vissa filer.",
   "optical.cause.notHeld": "Skivan som lästes fanns inte längre i enheten.",
@@ -18104,6 +18145,25 @@ const sv: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Den här titeln misslyckades, och Scryer registrerade ingen orsak. Försök igen.",
   "optical.status.titleHeld": "En titel behöver uppmärksamhet",
+  "optical.refusal.readNotDescrambled":
+    "En del av det som lästes från den här skivan är fortfarande krypterad och går inte att spela upp. Rengör skivan och läs den igen.",
+  "optical.refusal.readIncompleteTitle":
+    "Det som lästes från den här skivan slutar före den här titeln. Rengör skivan och läs den igen.",
+  "optical.import.notDescrambledHeld":
+    "En del av den här titeln är fortfarande krypterad och går inte att spela upp: {{files}}. Rengör skivan och läs den igen, eller använd den här läsningen som den är.",
+  "optical.import.incompleteHeld":
+    "Den här läsningen slutar före den här titeln: {{files}}. Rengör skivan och läs den igen, eller använd den här läsningen som den är.",
+  "optical.evidence.vouched": "Kontrollerad: hela den här titeln lästes.",
+  "optical.evidence.damaged":
+    "Kontrollerad: en del av den här titeln är skadad.",
+  "optical.evidence.notDescrambled":
+    "Kontrollerad: en del av den här titeln är fortfarande krypterad.",
+  "optical.evidence.incomplete":
+    "Kontrollerad: slutet av den här titeln saknas.",
+  "optical.evidence.inconclusive":
+    "Kontrollerad, men det är inte säkert att hela den här titeln lästes.",
+  "optical.evidence.badAt":
+    "{{size}} är skadat, först i {{file}} vid sektor {{sector}}.",
   "optical.import.unvouchedHeld":
     "Läsaren rapporterade inget problem, men kan inte bekräfta att den läste hela den här titeln: {{files}}. Använd den här läsningen som den är, eller läs skivan igen.",
   "optical.film.inspectingNoTitle":

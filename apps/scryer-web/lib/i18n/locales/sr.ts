@@ -16024,6 +16024,11 @@ const sr: LocaleDictionary = {
     "Зауставио се: његов радни простор није могао да се користи.",
   "transcoding.localWorker.exit.scratchLocked":
     "Зауставио се: други процес радника користи његов радни простор.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Зауставио се: није уписан у Scryer.",
+  "transcoding.localWorker.exit.refused": "Зауставио се: Scryer га је одбио.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Зауставио се: одговорио је други Scryer, а не онај у који је уписан.",
   "transcoding.localWorker.exit.failed":
     "Зауставио се после грешке. Детаљи су у Scryer дневнику.",
   "transcoding.localWorker.exit.killed":
@@ -16379,6 +16384,27 @@ const sr: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Мешовито или нејасно, проплитање уклоњено брзином поља",
   "transcoding.record.fields.UNKNOWN": "Непознато овој верзији",
+  "transcoding.record.filmRate.APPLIED":
+    "Филм са pulldown ознакама, постављен на брзину филма",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Филм са pulldown ознакама, исход непознат овој верзији",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Филм са pulldown ознакама, задржана времена извора: први кадар нема временску ознаку",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Филм са pulldown ознакама, задржана времена извора: један кадар нема временску ознаку",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Филм са pulldown ознакама, задржана времена извора: један кадар се не приказује 2 или 3 поља",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Филм са pulldown ознакама, задржана времена извора: један кадар се не уклапа у брзину филма",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Филм са pulldown ознакама, задржана времена извора: временске ознаке кадрова нису могле да се прочитају",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Филм са pulldown ознакама, задржана времена извора: читање свих кадрова је трајало предуго",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Филм са pulldown ознакама, задржана времена извора: поређења задржавају времена извора",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Филм са pulldown ознакама, задржана времена извора: разлог је непознат овој верзији",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (кадар {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Исто као извор",
   "transcoding.record.sourceBitDepth": "Битска дубина извора",
   "transcoding.record.bits": "{{count}} бита",
@@ -16656,6 +16682,8 @@ const sr: LocaleDictionary = {
     "Радник није могао да обезбеди начин на који ffmpeg чита изворне датотеке, па не прима послове.",
   "transcoding.health.probing":
     "Радник се покреће и још тестира радну фасциклу и ffmpeg. Добиће послове кад се тестови заврше.",
+  "transcoding.health.paused":
+    "Радник је паузиран на свом рачунару. Неће добијати нове послове док се тамо не настави.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} радника је старији од {{minimum}}, најстаријег издања које Scryer користи, па не добија послове.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16922,6 +16950,10 @@ const sr: LocaleDictionary = {
     "Радник није могао да користи радну фасциклу.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Други радник користи радну фасциклу.",
+  "transcoding.refusal.sshWorkerNotEnrolled": "Радник није уписан у Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer је одбио радника.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Одговорио је други Scryer, а не онај у који је радник уписан.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Нешто на хосту је исписало текст пре него што је радник покренут, обично датотека за покретање љуске. Подесите је да ништа не исписује када нема терминала.",
   "transcoding.refusal.sshWorkerFailed": "Радник је завршио са грешком.",
@@ -17528,6 +17560,8 @@ const sr: LocaleDictionary = {
     "Читање дискова је искључено за овај worker.",
   "optical.refusal.workerFfmpegUnsupported":
     "Овај воркер не може да чита дискове, приказује меније нити прави прегледе, јер не користи довољно нову верзију Scryer-овог ffmpeg-а. Ажурирајте воркер и његов ffmpeg и не подешавајте му други ffmpeg.",
+  "optical.refusal.workerPaused":
+    "Воркер овог уређаја је паузиран на свом рачунару. Наставите га тамо, па покушајте поново.",
   "optical.refusal.keyFileNameInvalid":
     "Дајте датотеци кључева обичан назив датотеке.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17669,6 +17703,8 @@ const sr: LocaleDictionary = {
   "optical.progress.starting": "Покреће се читање диска на воркеру",
   "optical.progress.workerReadOf":
     "Читање диска на воркеру: {{read}} од {{total}}",
+  "optical.progress.checkingOf":
+    "Провера прочитаног на воркеру: {{checked}} од {{total}}",
   "optical.progress.copyOf": "Копирање у Scryer: {{received}} од {{total}}",
   "optical.progress.copySoFar": "Копирање у Scryer: до сада {{received}}",
   "optical.progress.resuming":
@@ -17794,6 +17830,8 @@ const sr: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV регистрација: само на самом воркеру, који не прима кључ од Scryer-а",
   "optical.registration.unknown": "MakeMKV регистрација: непознат извор",
+  "optical.registration.keyUnused":
+    "MakeMKV користи регистрацију која већ постоји на домаћину радника. Кључ који радник има се не користи.",
   "optical.registration.enter": "Унеси кључ",
   "optical.keyFiles.title": "Ваше датотеке кључева",
   "optical.keyFiles.help":
@@ -17981,6 +18019,8 @@ const sr: LocaleDictionary = {
     "Радник је још користио датотеке које је задржао из ранијег покушаја овог читања.",
   "optical.cause.damaged":
     "Неке датотеке садрже делове које читач није могао да прочита.",
+  "optical.cause.unvouched":
+    "Све датотеке су копиране, али читач не може да потврди да су исправне.",
   "optical.cause.readsDisagree":
     "Два читања диска дала су различите податке за неке датотеке.",
   "optical.cause.notHeld": "Диск који се читао више није био у уређају.",
@@ -18058,6 +18098,23 @@ const sr: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Овај наслов није успео, а Scryer није забележио узрок. Покушајте поново.",
   "optical.status.titleHeld": "Један наслов тражи пажњу",
+  "optical.refusal.readNotDescrambled":
+    "Део онога што је прочитано са овог диска је и даље шифрован и неће се репродуковати. Очистите диск и прочитајте га поново.",
+  "optical.refusal.readIncompleteTitle":
+    "Оно што је прочитано са овог диска завршава се пре краја овог наслова. Очистите диск и прочитајте га поново.",
+  "optical.import.notDescrambledHeld":
+    "Део овог наслова је и даље шифрован и неће се репродуковати: {{files}}. Очистите диск и прочитајте га поново или користите ово читање какво јесте.",
+  "optical.import.incompleteHeld":
+    "Ово читање се завршава пре краја овог наслова: {{files}}. Очистите диск и прочитајте га поново или користите ово читање какво јесте.",
+  "optical.evidence.vouched": "Проверено: овај наслов је прочитан у целини.",
+  "optical.evidence.damaged": "Проверено: део овог наслова је оштећен.",
+  "optical.evidence.notDescrambled":
+    "Проверено: део овог наслова је и даље шифрован.",
+  "optical.evidence.incomplete": "Проверено: недостаје крај овог наслова.",
+  "optical.evidence.inconclusive":
+    "Проверено, али није сигурно да је овај наслов прочитан у целини.",
+  "optical.evidence.badAt":
+    "Неисправно: {{size}}, прво у {{file}} у сектору {{sector}}.",
   "optical.import.unvouchedHeld":
     "Читач није пријавио проблем, али не може да потврди да је овај наслов прочитао у целини: {{files}}. Користите ово читање какво јесте или поново прочитајте диск.",
   "optical.film.inspectingNoTitle":

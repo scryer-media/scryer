@@ -16180,6 +16180,11 @@ const pt_BR: LocaleDictionary = {
     "Ele parou: a pasta de trabalho dele não pôde ser usada.",
   "transcoding.localWorker.exit.scratchLocked":
     "Ele parou: outro processo de worker está usando a pasta de trabalho dele.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Ele parou: não está registrado no Scryer.",
+  "transcoding.localWorker.exit.refused": "Ele parou: o Scryer o recusou.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Ele parou: o Scryer que respondeu não é aquele em que ele foi registrado.",
   "transcoding.localWorker.exit.failed":
     "Ele parou após um erro. O log do Scryer tem os detalhes.",
   "transcoding.localWorker.exit.killed":
@@ -16542,6 +16547,27 @@ const pt_BR: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Misto ou incerto, desentrelaçado na taxa de campos",
   "transcoding.record.fields.UNKNOWN": "Desconhecido para esta versão",
+  "transcoding.record.filmRate.APPLIED":
+    "Filme com sinalizadores de pulldown, ajustado para a taxa do filme",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Filme com sinalizadores de pulldown, resultado desconhecido para esta versão",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: o primeiro quadro não tem marca de tempo",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: um quadro não tem marca de tempo",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: um quadro não é exibido por 2 ou 3 campos",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: um quadro não se encaixa na taxa do filme",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: não foi possível ler as marcas de tempo dos quadros",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: a leitura de todos os quadros demorou demais",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: comparações mantêm os tempos da origem",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Filme com sinalizadores de pulldown, tempos da origem mantidos: motivo desconhecido para esta versão",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (quadro {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Igual à origem",
   "transcoding.record.sourceBitDepth": "Profundidade de bits da origem",
   "transcoding.record.bits": "{{count}} bits",
@@ -16823,6 +16849,8 @@ const pt_BR: LocaleDictionary = {
     "O worker não conseguiu proteger a forma como o ffmpeg lê os arquivos de origem, por isso não aceita tarefas.",
   "transcoding.health.probing":
     "O worker está iniciando e ainda testa a pasta de trabalho e o ffmpeg. Ele receberá tarefas quando os testes terminarem.",
+  "transcoding.health.paused":
+    "O worker está pausado na máquina dele. Ele não receberá novas tarefas até ser retomado lá.",
   "transcoding.health.ffmpegTooOld":
     "O ffmpeg {{release}} do worker é anterior a {{minimum}}, a versão mais antiga que o Scryer usa, por isso ele não recebe tarefas.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -17095,6 +17123,11 @@ const pt_BR: LocaleDictionary = {
     "O worker não conseguiu usar a pasta de trabalho.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Outro worker está usando a pasta de trabalho.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "O worker não está registrado no Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "O Scryer recusou o worker.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "O Scryer que respondeu não é aquele em que o worker foi registrado.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Algo no host exibiu texto antes de o worker iniciar, geralmente um arquivo de inicialização do shell. Faça com que ele não exiba nada quando não houver terminal.",
   "transcoding.refusal.sshWorkerFailed": "O worker terminou com uma falha.",
@@ -17716,6 +17749,8 @@ const pt_BR: LocaleDictionary = {
     "A leitura de discos está desativada para este worker.",
   "optical.refusal.workerFfmpegUnsupported":
     "Este worker não pode ler discos, exibir menus nem gerar prévias, porque não usa uma compilação recente o bastante do ffmpeg do Scryer. Atualize o worker e o ffmpeg dele e não configure outro ffmpeg para ele.",
+  "optical.refusal.workerPaused":
+    "O worker desta unidade está pausado na máquina dele. Retome-o lá e tente novamente.",
   "optical.refusal.keyFileNameInvalid":
     "Dê ao arquivo de chaves um nome de arquivo simples.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17864,6 +17899,8 @@ const pt_BR: LocaleDictionary = {
   "optical.progress.starting": "Iniciando a leitura do disco no worker",
   "optical.progress.workerReadOf":
     "Lendo o disco no worker: {{read}} de {{total}}",
+  "optical.progress.checkingOf":
+    "Verificando o que foi lido no worker: {{checked}} de {{total}}",
   "optical.progress.copyOf":
     "Copiando para o Scryer: {{received}} de {{total}}",
   "optical.progress.copySoFar":
@@ -17992,6 +18029,8 @@ const pt_BR: LocaleDictionary = {
   "optical.registration.unsupported":
     "Registro do MakeMKV: só no próprio worker, que não aceita chave do Scryer",
   "optical.registration.unknown": "Registro do MakeMKV: origem desconhecida",
+  "optical.registration.keyUnused":
+    "O MakeMKV usa o registro que já existe no host do worker. A chave que o worker tem não é usada.",
   "optical.registration.enter": "Inserir uma chave",
   "optical.keyFiles.title": "Seus arquivos de chaves",
   "optical.keyFiles.help":
@@ -18181,6 +18220,8 @@ const pt_BR: LocaleDictionary = {
     "O worker ainda estava usando os arquivos que guardou de uma tentativa anterior desta leitura.",
   "optical.cause.damaged":
     "Alguns arquivos contêm partes que o leitor não conseguiu ler.",
+  "optical.cause.unvouched":
+    "Todos os arquivos foram copiados, mas o leitor não consegue confirmar que estão corretos.",
   "optical.cause.readsDisagree":
     "Duas leituras do disco retornaram dados diferentes para alguns arquivos.",
   "optical.cause.notHeld":
@@ -18263,6 +18304,23 @@ const pt_BR: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Este título falhou e o Scryer não registrou a causa. Tente novamente.",
   "optical.status.titleHeld": "Um título precisa de atenção",
+  "optical.refusal.readNotDescrambled":
+    "Parte do que foi lido deste disco ainda está criptografada e não será reproduzida. Limpe o disco e leia-o novamente.",
+  "optical.refusal.readIncompleteTitle":
+    "O que foi lido deste disco termina antes deste título. Limpe o disco e leia-o novamente.",
+  "optical.import.notDescrambledHeld":
+    "Parte deste título ainda está criptografada e não será reproduzida: {{files}}. Limpe o disco e leia-o novamente ou use esta leitura como está.",
+  "optical.import.incompleteHeld":
+    "Esta leitura termina antes deste título: {{files}}. Limpe o disco e leia-o novamente ou use esta leitura como está.",
+  "optical.evidence.vouched": "Verificado: este título foi lido por inteiro.",
+  "optical.evidence.damaged": "Verificado: parte deste título está danificada.",
+  "optical.evidence.notDescrambled":
+    "Verificado: parte deste título ainda está criptografada.",
+  "optical.evidence.incomplete": "Verificado: falta o final deste título.",
+  "optical.evidence.inconclusive":
+    "Verificado, mas não há certeza de que este título foi lido por inteiro.",
+  "optical.evidence.badAt":
+    "{{size}} com defeito, primeiro em {{file}} no setor {{sector}}.",
   "optical.import.unvouchedHeld":
     "O leitor não relatou problemas, mas não consegue confirmar que leu este título por inteiro: {{files}}. Use esta leitura como está ou leia o disco novamente.",
   "optical.film.inspectingNoTitle":

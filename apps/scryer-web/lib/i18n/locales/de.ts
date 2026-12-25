@@ -16218,6 +16218,12 @@ const de: LocaleDictionary = {
     "Er wurde beendet: Sein Arbeitsordner konnte nicht verwendet werden.",
   "transcoding.localWorker.exit.scratchLocked":
     "Er wurde beendet: Ein anderer Worker-Prozess verwendet seinen Arbeitsordner.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Er wurde beendet: Er ist nicht bei Scryer registriert.",
+  "transcoding.localWorker.exit.refused":
+    "Er wurde beendet: Scryer hat ihn abgelehnt.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Er wurde beendet: Geantwortet hat ein anderes Scryer als das, bei dem er registriert wurde.",
   "transcoding.localWorker.exit.failed":
     "Er wurde nach einem Fehler beendet. Details stehen im Scryer-Protokoll.",
   "transcoding.localWorker.exit.killed":
@@ -16579,6 +16585,27 @@ const de: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Gemischt oder unklar, Zeilensprung mit Halbbildrate entfernt",
   "transcoding.record.fields.UNKNOWN": "Dieser Version unbekannt",
+  "transcoding.record.filmRate.APPLIED":
+    "Film mit Pulldown-Flags, auf die Filmbildrate gesetzt",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film mit Pulldown-Flags, Ergebnis dieser Version unbekannt",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: das erste Bild hat keinen Zeitstempel",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: ein Bild hat keinen Zeitstempel",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: ein Bild wird nicht für 2 oder 3 Halbbilder gezeigt",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: ein Bild passt nicht zur Filmbildrate",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: die Zeitstempel der Bilder waren nicht lesbar",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: das Lesen aller Bilder dauerte zu lange",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: Vergleiche behalten die Zeiten der Quelle bei",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film mit Pulldown-Flags, Zeiten der Quelle beibehalten: der Grund ist dieser Version unbekannt",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (Bild {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Wie Quelle",
   "transcoding.record.sourceBitDepth": "Bittiefe der Quelle",
   "transcoding.record.bits": "{{count}} Bit",
@@ -16864,6 +16891,8 @@ const de: LocaleDictionary = {
     "Der Worker konnte nicht absichern, wie ffmpeg Quelldateien liest, und nimmt daher keine Aufträge an.",
   "transcoding.health.probing":
     "Der Worker startet und testet noch seinen Arbeitsordner und ffmpeg. Er erhält Aufträge, sobald die Tests beendet sind.",
+  "transcoding.health.paused":
+    "Der Worker ist auf seinem Rechner pausiert. Er erhält keine neuen Aufträge, bis er dort fortgesetzt wird.",
   "transcoding.health.ffmpegTooOld":
     "Das ffmpeg {{release}} des Workers ist älter als {{minimum}}, die älteste Version, die Scryer verwendet; er erhält daher keine Aufträge.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -17133,6 +17162,11 @@ const de: LocaleDictionary = {
     "Der Worker konnte den Arbeitsordner nicht nutzen.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Ein anderer Worker nutzt den Arbeitsordner.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Der Worker ist nicht bei Scryer registriert.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer hat den Worker abgelehnt.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Geantwortet hat ein anderes Scryer als das, bei dem der Worker registriert wurde.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Etwas auf dem Host hat Text ausgegeben, bevor der Worker gestartet ist, meist eine Startdatei der Shell. Sorge dafür, dass sie ohne Terminal nichts ausgibt.",
   "transcoding.refusal.sshWorkerFailed":
@@ -17770,6 +17804,8 @@ const de: LocaleDictionary = {
     "Das Lesen von Discs ist für diesen Worker ausgeschaltet.",
   "optical.refusal.workerFfmpegUnsupported":
     "Dieser Worker kann keine Discs lesen, keine Menüs anzeigen und keine Vorschauen erstellen, weil er keinen ausreichend neuen Build von Scryers ffmpeg verwendet. Aktualisieren Sie den Worker und sein ffmpeg und legen Sie kein anderes ffmpeg für ihn fest.",
+  "optical.refusal.workerPaused":
+    "Der Worker dieses Laufwerks ist auf seinem Rechner pausiert. Setzen Sie ihn dort fort und versuchen Sie es erneut.",
   "optical.refusal.keyFileNameInvalid":
     "Geben Sie der Schlüsseldatei einen einfachen Dateinamen.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17918,6 +17954,8 @@ const de: LocaleDictionary = {
   "optical.progress.starting": "Lesen der Disc auf dem Worker wird gestartet",
   "optical.progress.workerReadOf":
     "Disc wird auf dem Worker gelesen: {{read}} von {{total}}",
+  "optical.progress.checkingOf":
+    "Gelesenes wird auf dem Worker geprüft: {{checked}} von {{total}}",
   "optical.progress.copyOf": "Kopieren nach Scryer: {{received}} von {{total}}",
   "optical.progress.copySoFar": "Kopieren nach Scryer: bisher {{received}}",
   "optical.progress.resuming":
@@ -18048,6 +18086,8 @@ const de: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV-Registrierung: nur auf dem Worker selbst, der keinen Schlüssel von Scryer annimmt",
   "optical.registration.unknown": "MakeMKV-Registrierung: Quelle unbekannt",
+  "optical.registration.keyUnused":
+    "MakeMKV verwendet die Registrierung, die auf dem Host des Workers bereits vorhanden ist. Der Schlüssel des Workers wird nicht verwendet.",
   "optical.registration.enter": "Schlüssel eingeben",
   "optical.keyFiles.title": "Eigene Schlüsseldateien",
   "optical.keyFiles.help":
@@ -18244,6 +18284,8 @@ const de: LocaleDictionary = {
     "Der Worker verwendete noch die Dateien, die er von einem früheren Versuch dieses Lesevorgangs behalten hatte.",
   "optical.cause.damaged":
     "Einige Dateien enthalten Teile, die das Leseprogramm nicht lesen konnte.",
+  "optical.cause.unvouched":
+    "Alle Dateien wurden kopiert, aber das Leseprogramm kann nicht bestätigen, dass sie stimmen.",
   "optical.cause.readsDisagree":
     "Zwei Lesevorgänge der Disc haben für einige Dateien unterschiedliche Daten geliefert.",
   "optical.cause.notHeld": "Die gelesene Disc war nicht mehr im Laufwerk.",
@@ -18326,6 +18368,24 @@ const de: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Dieser Titel ist fehlgeschlagen, und Scryer hat keine Ursache aufgezeichnet. Versuche es erneut.",
   "optical.status.titleHeld": "Ein Titel braucht Aufmerksamkeit",
+  "optical.refusal.readNotDescrambled":
+    "Ein Teil dessen, was von dieser Disc gelesen wurde, ist noch verschlüsselt und lässt sich nicht abspielen. Reinige die Disc und lies sie noch einmal.",
+  "optical.refusal.readIncompleteTitle":
+    "Was von dieser Disc gelesen wurde, endet vor diesem Titel. Reinige die Disc und lies sie noch einmal.",
+  "optical.import.notDescrambledHeld":
+    "Ein Teil dieses Titels ist noch verschlüsselt und lässt sich nicht abspielen: {{files}}. Reinige die Disc und lies sie noch einmal, oder verwende diesen Lesevorgang so, wie er ist.",
+  "optical.import.incompleteHeld":
+    "Dieser Lesevorgang endet vor diesem Titel: {{files}}. Reinige die Disc und lies sie noch einmal, oder verwende diesen Lesevorgang so, wie er ist.",
+  "optical.evidence.vouched":
+    "Geprüft: Dieser Titel wurde vollständig gelesen.",
+  "optical.evidence.damaged": "Geprüft: Ein Teil dieses Titels ist beschädigt.",
+  "optical.evidence.notDescrambled":
+    "Geprüft: Ein Teil dieses Titels ist noch verschlüsselt.",
+  "optical.evidence.incomplete": "Geprüft: Das Ende dieses Titels fehlt.",
+  "optical.evidence.inconclusive":
+    "Geprüft, aber es ist nicht sicher, dass dieser Titel vollständig gelesen wurde.",
+  "optical.evidence.badAt":
+    "{{size}} fehlerhaft, zuerst in {{file}} bei Sektor {{sector}}.",
   "optical.import.unvouchedHeld":
     "Der Leser hat kein Problem gemeldet, kann aber nicht bestätigen, dass er diesen Titel vollständig gelesen hat: {{files}}. Verwende diesen Lesevorgang wie er ist, oder lies die Disc erneut.",
   "optical.film.inspectingNoTitle":

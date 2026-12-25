@@ -20,6 +20,8 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_DISC_UNREADABLE: "optical.refusal.discUnreadable",
   OPTICAL_DISC_COPY_PROTECTED: "optical.refusal.discCopyProtected",
   OPTICAL_READ_UNVOUCHED: "optical.refusal.readUnvouched",
+  OPTICAL_READ_NOT_DESCRAMBLED: "optical.refusal.readNotDescrambled",
+  OPTICAL_READ_INCOMPLETE_TITLE: "optical.refusal.readIncompleteTitle",
   OPTICAL_EXISTING_FILES_UNANSWERED: "optical.refusal.existingFilesUnanswered",
   OPTICAL_EXISTING_FILE_KEPT: "optical.refusal.existingFileKept",
   OPTICAL_DOLBY_VISION_LOST: "optical.refusal.dolbyVisionLost",
@@ -102,6 +104,7 @@ export const OPTICAL_REFUSAL_KEYS = {
   OPTICAL_EJECT_FAILED: "optical.refusal.ejectFailed",
   OPTICAL_WORKER_DISABLED: "optical.refusal.workerDisabled",
   OPTICAL_WORKER_FFMPEG_UNSUPPORTED: "optical.refusal.workerFfmpegUnsupported",
+  OPTICAL_WORKER_PAUSED: "optical.refusal.workerPaused",
   OPTICAL_KEY_FILE_NAME_INVALID: "optical.refusal.keyFileNameInvalid",
   // `OpticalPieceReason` in `crates/scryer-domain/src/optical.rs`.
   OPTICAL_PIECE_RANGE_INVALID: "optical.refusal.pieceRangeInvalid",

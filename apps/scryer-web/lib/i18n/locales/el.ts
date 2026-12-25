@@ -16362,6 +16362,11 @@ const el: LocaleDictionary = {
     "Σταμάτησε: ο φάκελος εργασίας του δεν μπορούσε να χρησιμοποιηθεί.",
   "transcoding.localWorker.exit.scratchLocked":
     "Σταμάτησε: άλλη διεργασία εργάτη χρησιμοποιεί τον φάκελο εργασίας του.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Σταμάτησε: δεν είναι εγγεγραμμένος στο Scryer.",
+  "transcoding.localWorker.exit.refused": "Σταμάτησε: το Scryer τον απέρριψε.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Σταμάτησε: απάντησε διαφορετικό Scryer από εκείνο στο οποίο είχε εγγραφεί.",
   "transcoding.localWorker.exit.failed":
     "Σταμάτησε μετά από σφάλμα. Λεπτομέρειες στο αρχείο καταγραφής του Scryer.",
   "transcoding.localWorker.exit.killed":
@@ -16730,6 +16735,27 @@ const el: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Μικτό ή ασαφές, αποπλέξη στον ρυθμό πεδίων",
   "transcoding.record.fields.UNKNOWN": "Άγνωστο σε αυτή την έκδοση",
+  "transcoding.record.filmRate.APPLIED":
+    "Ταινία με σημαίες pulldown, ορίστηκε στον ρυθμό της ταινίας",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Ταινία με σημαίες pulldown, αποτέλεσμα άγνωστο σε αυτή την έκδοση",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: το πρώτο καρέ δεν έχει χρονική σήμανση",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ένα καρέ δεν έχει χρονική σήμανση",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ένα καρέ δεν εμφανίζεται για 2 ή 3 πεδία",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ένα καρέ δεν ταιριάζει στον ρυθμό της ταινίας",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: δεν ήταν δυνατή η ανάγνωση των χρονικών σημάνσεων των καρέ",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: η ανάγνωση όλων των καρέ διήρκεσε πολύ",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: οι συγκρίσεις διατηρούν τον χρονισμό της πηγής",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Ταινία με σημαίες pulldown, διατηρήθηκε ο χρονισμός της πηγής: ο λόγος είναι άγνωστος σε αυτή την έκδοση",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (καρέ {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Ίδιο με την πηγή",
   "transcoding.record.sourceBitDepth": "Βάθος bit πηγής",
   "transcoding.record.bits": "{{count}} bit",
@@ -17016,6 +17042,8 @@ const el: LocaleDictionary = {
     "Ο εργάτης δεν μπόρεσε να ασφαλίσει τον τρόπο που το ffmpeg διαβάζει τα αρχεία πηγής, οπότε δεν αναλαμβάνει εργασίες.",
   "transcoding.health.probing":
     "Ο εργάτης ξεκινά και ελέγχει ακόμη τον προσωρινό φάκελο και το ffmpeg. Θα του ανατεθούν εργασίες μόλις τελειώσουν οι έλεγχοι.",
+  "transcoding.health.paused":
+    "Ο εργάτης είναι σε παύση στο μηχάνημά του. Δεν θα λάβει νέες εργασίες μέχρι να συνεχιστεί από εκεί.",
   "transcoding.health.ffmpegTooOld":
     "Το ffmpeg {{release}} του εργάτη είναι παλαιότερο από το {{minimum}}, την παλαιότερη έκδοση που χρησιμοποιεί το Scryer, οπότε δεν του ανατίθενται εργασίες.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -17290,6 +17318,11 @@ const el: LocaleDictionary = {
     "Ο εργάτης δεν μπόρεσε να χρησιμοποιήσει τον προσωρινό φάκελο.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Άλλος εργάτης χρησιμοποιεί τον προσωρινό φάκελο.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Ο εργάτης δεν είναι εγγεγραμμένος στο Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Το Scryer απέρριψε τον εργάτη.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Απάντησε διαφορετικό Scryer από εκείνο στο οποίο είχε εγγραφεί ο εργάτης.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Κάτι στον κεντρικό υπολογιστή εμφάνισε κείμενο πριν ξεκινήσει ο εργάτης, συνήθως ένα αρχείο εκκίνησης του shell. Φροντίστε να μην εμφανίζει τίποτα όταν δεν υπάρχει τερματικό.",
   "transcoding.refusal.sshWorkerFailed": "Ο εργάτης τερματίστηκε με σφάλμα.",
@@ -17918,6 +17951,8 @@ const el: LocaleDictionary = {
     "Η ανάγνωση δίσκων είναι απενεργοποιημένη για αυτόν τον worker.",
   "optical.refusal.workerFfmpegUnsupported":
     "Αυτός ο worker δεν μπορεί να διαβάσει δίσκους, να εμφανίσει μενού ή να δημιουργήσει προεπισκοπήσεις, επειδή δεν εκτελεί αρκετά πρόσφατη έκδοση του ffmpeg του Scryer. Ενημερώστε τον worker και το ffmpeg του και μην ορίσετε άλλο ffmpeg για αυτόν.",
+  "optical.refusal.workerPaused":
+    "Ο worker αυτής της μονάδας είναι σε παύση στο μηχάνημά του. Συνεχίστε τον από εκεί και δοκιμάστε ξανά.",
   "optical.refusal.keyFileNameInvalid":
     "Δώστε στο αρχείο κλειδιών ένα απλό όνομα αρχείου.",
   "optical.refusal.makemkvKeyInvalid":
@@ -18071,6 +18106,8 @@ const el: LocaleDictionary = {
   "optical.progress.starting": "Έναρξη ανάγνωσης του δίσκου στον worker",
   "optical.progress.workerReadOf":
     "Ανάγνωση του δίσκου στον worker: {{read}} από {{total}}",
+  "optical.progress.checkingOf":
+    "Έλεγχος των δεδομένων που διαβάστηκαν στον worker: {{checked}} από {{total}}",
   "optical.progress.copyOf": "Αντιγραφή στο Scryer: {{received}} από {{total}}",
   "optical.progress.copySoFar":
     "Αντιγραφή στο Scryer: {{received}} μέχρι στιγμής",
@@ -18202,6 +18239,8 @@ const el: LocaleDictionary = {
   "optical.registration.unsupported":
     "Καταχώριση MakeMKV: μόνο στον ίδιο τον worker, που δεν δέχεται κλειδί από το Scryer",
   "optical.registration.unknown": "Καταχώριση MakeMKV: άγνωστη προέλευση",
+  "optical.registration.keyUnused":
+    "Το MakeMKV χρησιμοποιεί την καταχώριση που υπάρχει ήδη στον κεντρικό υπολογιστή του εργάτη. Το κλειδί που έχει ο εργάτης δεν χρησιμοποιείται.",
   "optical.registration.enter": "Εισαγωγή κλειδιού",
   "optical.keyFiles.title": "Τα αρχεία κλειδιών σας",
   "optical.keyFiles.help":
@@ -18397,6 +18436,8 @@ const el: LocaleDictionary = {
     "Ο εργάτης χρησιμοποιούσε ακόμη τα αρχεία που είχε κρατήσει από προηγούμενη προσπάθεια αυτής της ανάγνωσης.",
   "optical.cause.damaged":
     "Ορισμένα αρχεία περιέχουν τμήματα που το πρόγραμμα ανάγνωσης δεν μπόρεσε να διαβάσει.",
+  "optical.cause.unvouched":
+    "Αντιγράφηκαν όλα τα αρχεία, αλλά το πρόγραμμα ανάγνωσης δεν μπορεί να επιβεβαιώσει ότι είναι σωστά.",
   "optical.cause.readsDisagree":
     "Δύο αναγνώσεις του δίσκου έδωσαν διαφορετικά δεδομένα για ορισμένα αρχεία.",
   "optical.cause.notHeld": "Ο δίσκος που διαβαζόταν δεν ήταν πια στη μονάδα.",
@@ -18479,6 +18520,24 @@ const el: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Αυτός ο τίτλος απέτυχε και το Scryer δεν κατέγραψε αιτία. Δοκιμάστε ξανά.",
   "optical.status.titleHeld": "Ένας τίτλος χρειάζεται προσοχή",
+  "optical.refusal.readNotDescrambled":
+    "Μέρος όσων διαβάστηκαν από αυτόν τον δίσκο είναι ακόμη κρυπτογραφημένο και δεν θα αναπαραχθεί. Καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.refusal.readIncompleteTitle":
+    "Όσα διαβάστηκαν από αυτόν τον δίσκο τελειώνουν πριν από αυτόν τον τίτλο. Καθαρίστε τον δίσκο και διαβάστε τον ξανά.",
+  "optical.import.notDescrambledHeld":
+    "Μέρος αυτού του τίτλου είναι ακόμη κρυπτογραφημένο και δεν θα αναπαραχθεί: {{files}}. Καθαρίστε τον δίσκο και διαβάστε τον ξανά ή χρησιμοποιήστε αυτήν την ανάγνωση όπως είναι.",
+  "optical.import.incompleteHeld":
+    "Αυτή η ανάγνωση τελειώνει πριν από αυτόν τον τίτλο: {{files}}. Καθαρίστε τον δίσκο και διαβάστε τον ξανά ή χρησιμοποιήστε αυτήν την ανάγνωση όπως είναι.",
+  "optical.evidence.vouched": "Ελέγχθηκε: αυτός ο τίτλος διαβάστηκε ολόκληρος.",
+  "optical.evidence.damaged":
+    "Ελέγχθηκε: μέρος αυτού του τίτλου είναι κατεστραμμένο.",
+  "optical.evidence.notDescrambled":
+    "Ελέγχθηκε: μέρος αυτού του τίτλου είναι ακόμη κρυπτογραφημένο.",
+  "optical.evidence.incomplete": "Ελέγχθηκε: λείπει το τέλος αυτού του τίτλου.",
+  "optical.evidence.inconclusive":
+    "Ελέγχθηκε, αλλά δεν είναι βέβαιο ότι αυτός ο τίτλος διαβάστηκε ολόκληρος.",
+  "optical.evidence.badAt":
+    "Ελαττωματικά: {{size}}, πρώτα στο {{file}}, στον τομέα {{sector}}.",
   "optical.import.unvouchedHeld":
     "Ο αναγνώστης δεν ανέφερε πρόβλημα, αλλά δεν μπορεί να επιβεβαιώσει ότι διάβασε ολόκληρο αυτόν τον τίτλο: {{files}}. Χρησιμοποιήστε αυτή την ανάγνωση ως έχει ή διαβάστε ξανά τον δίσκο.",
   "optical.film.inspectingNoTitle":

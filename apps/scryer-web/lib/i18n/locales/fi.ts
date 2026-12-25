@@ -15963,6 +15963,11 @@ const fi: LocaleDictionary = {
     "Se pysähtyi: sen työkansiota ei voitu käyttää.",
   "transcoding.localWorker.exit.scratchLocked":
     "Se pysähtyi: toinen työntekijäprosessi käyttää sen työkansiota.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Se pysähtyi: sitä ei ole rekisteröity Scryeriin.",
+  "transcoding.localWorker.exit.refused": "Se pysähtyi: Scryer hylkäsi sen.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Se pysähtyi: vastannut Scryer ei ole se, johon se on rekisteröity.",
   "transcoding.localWorker.exit.failed":
     "Se pysähtyi virheen jälkeen. Tiedot löytyvät Scryerin lokista.",
   "transcoding.localWorker.exit.killed":
@@ -16323,6 +16328,27 @@ const fi: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Sekalainen tai epäselvä, lomitus poistettu kenttänopeudella",
   "transcoding.record.fields.UNKNOWN": "Tälle versiolle tuntematon",
+  "transcoding.record.filmRate.APPLIED":
+    "Elokuva pulldown-merkinnöin, asetettu elokuvan kuvanopeuteen",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Elokuva pulldown-merkinnöin, tulos tälle versiolle tuntematon",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: ensimmäisellä kuvalla ei ole aikaleimaa",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: jollakin kuvalla ei ole aikaleimaa",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: jokin kuva ei näy 2 tai 3 kentän ajan",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: jokin kuva ei sovi elokuvan kuvanopeuteen",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: kuvien aikaleimoja ei voitu lukea",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: kaikkien kuvien lukeminen kesti liian kauan",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: vertailut säilyttävät lähteen ajoituksen",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: syy on tälle versiolle tuntematon",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (kuva {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Sama kuin lähde",
   "transcoding.record.sourceBitDepth": "Lähteen bittisyvyys",
   "transcoding.record.bits": "{{count}} bittiä",
@@ -16605,6 +16631,8 @@ const fi: LocaleDictionary = {
     "Työntekijä ei voinut suojata tapaa, jolla ffmpeg lukee lähdetiedostoja, joten se ei ota tehtäviä.",
   "transcoding.health.probing":
     "Työntekijä käynnistyy ja testaa vielä työkansiotaan ja ffmpegiä. Se saa tehtäviä, kun testit päättyvät.",
+  "transcoding.health.paused":
+    "Työntekijä on keskeytetty omalla koneellaan. Se ei saa uusia tehtäviä, ennen kuin sitä jatketaan siellä.",
   "transcoding.health.ffmpegTooOld":
     "Työntekijän ffmpeg {{release}} on vanhempi kuin {{minimum}}, vanhin Scryerin käyttämä julkaisu, joten sille ei anneta tehtäviä.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16875,6 +16903,11 @@ const fi: LocaleDictionary = {
     "Työntekijä ei voinut käyttää työkansiota.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Toinen työntekijä käyttää työkansiota.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Työntekijää ei ole rekisteröity Scryeriin.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer hylkäsi työntekijän.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Vastannut Scryer ei ole se, johon työntekijä on rekisteröity.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Jokin isännällä tulosti tekstiä ennen kuin työntekijä käynnistyi, yleensä komentotulkin käynnistystiedosto. Varmista, ettei se tulosta mitään ilman päätettä.",
   "transcoding.refusal.sshWorkerFailed": "Työntekijä päättyi virheeseen.",
@@ -17491,6 +17524,8 @@ const fi: LocaleDictionary = {
     "Levyjen lukeminen on poistettu käytöstä tältä workerilta.",
   "optical.refusal.workerFfmpegUnsupported":
     "Tämä worker ei voi lukea levyjä, näyttää valikoita eikä tehdä esikatseluja, koska sillä ei ole riittävän uutta Scryerin ffmpeg-versiota. Päivitä worker ja sen ffmpeg, äläkä aseta sille muuta ffmpegiä.",
+  "optical.refusal.workerPaused":
+    "Tämän aseman worker on keskeytetty omalla koneellaan. Jatka sitä siellä ja yritä uudelleen.",
   "optical.refusal.keyFileNameInvalid":
     "Anna avaintiedostolle tavallinen tiedostonimi.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17638,6 +17673,8 @@ const fi: LocaleDictionary = {
   "optical.progress.starting": "Aloitetaan levyn lukeminen työntekijällä",
   "optical.progress.workerReadOf":
     "Levyä luetaan työntekijällä: {{read}} / {{total}}",
+  "optical.progress.checkingOf":
+    "Tarkistetaan luettua työntekijällä: {{checked}} / {{total}}",
   "optical.progress.copyOf": "Kopioidaan Scryeriin: {{received}} / {{total}}",
   "optical.progress.copySoFar":
     "Kopioidaan Scryeriin: tähän mennessä {{received}}",
@@ -17763,6 +17800,8 @@ const fi: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV-rekisteröinti: vain workerissa itsessään, sillä se ei ota avainta Scryeriltä",
   "optical.registration.unknown": "MakeMKV-rekisteröinti: lähde tuntematon",
+  "optical.registration.keyUnused":
+    "MakeMKV käyttää rekisteröintiä, joka on jo työntekijän isäntäkoneella. Työntekijällä olevaa avainta ei käytetä.",
   "optical.registration.enter": "Anna avain",
   "optical.keyFiles.title": "Omat avaintiedostot",
   "optical.keyFiles.help":
@@ -17949,6 +17988,8 @@ const fi: LocaleDictionary = {
     "Työntekijä käytti yhä tiedostoja, jotka se oli säilyttänyt tämän luvun aiemmasta yrityksestä.",
   "optical.cause.damaged":
     "Joissakin tiedostoissa on osia, joita lukija ei voinut lukea.",
+  "optical.cause.unvouched":
+    "Kaikki tiedostot kopioitiin, mutta lukija ei voi vahvistaa niiden oikeellisuutta.",
   "optical.cause.readsDisagree":
     "Kaksi levyn lukua antoi joistakin tiedostoista eri tiedot.",
   "optical.cause.notHeld": "Luettava levy ei ollut enää asemassa.",
@@ -18026,6 +18067,24 @@ const fi: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Tämä nimike epäonnistui, eikä Scryer kirjannut syytä. Yritä uudelleen.",
   "optical.status.titleHeld": "Nimike vaatii huomiota",
+  "optical.refusal.readNotDescrambled":
+    "Osa tältä levyltä luetusta on yhä salattu, eikä sitä voi toistaa. Puhdista levy ja lue se uudelleen.",
+  "optical.refusal.readIncompleteTitle":
+    "Tältä levyltä luettu päättyy ennen tämän nimikkeen loppua. Puhdista levy ja lue se uudelleen.",
+  "optical.import.notDescrambledHeld":
+    "Osa tästä nimikkeestä on yhä salattu, eikä sitä voi toistaa: {{files}}. Puhdista levy ja lue se uudelleen tai käytä tätä lukua sellaisenaan.",
+  "optical.import.incompleteHeld":
+    "Tämä luku päättyy ennen tämän nimikkeen loppua: {{files}}. Puhdista levy ja lue se uudelleen tai käytä tätä lukua sellaisenaan.",
+  "optical.evidence.vouched": "Tarkistettu: tämä nimike luettiin kokonaan.",
+  "optical.evidence.damaged":
+    "Tarkistettu: osa tästä nimikkeestä on vioittunut.",
+  "optical.evidence.notDescrambled":
+    "Tarkistettu: osa tästä nimikkeestä on yhä salattu.",
+  "optical.evidence.incomplete": "Tarkistettu: tämän nimikkeen loppu puuttuu.",
+  "optical.evidence.inconclusive":
+    "Tarkistettu, mutta ei ole varmaa, että tämä nimike luettiin kokonaan.",
+  "optical.evidence.badAt":
+    "Viallista {{size}}, ensimmäisenä tiedostossa {{file}} sektorissa {{sector}}.",
   "optical.import.unvouchedHeld":
     "Lukija ei ilmoittanut ongelmista, mutta ei voi vahvistaa lukeneensa tätä nimikettä kokonaan: {{files}}. Käytä tätä lukua sellaisenaan tai lue levy uudelleen.",
   "optical.film.inspectingNoTitle":

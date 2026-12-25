@@ -24,7 +24,9 @@ import {
   transcodeWorkerProblemMessage,
 } from "@/lib/utils/transcode-error-message";
 import {
+  TRANSCODE_WORKER_PAUSED,
   TRANSCODE_WORKER_PROBING,
+  workerIsPaused,
   workerIsProbing,
   workerReportedProblems,
 } from "@/lib/utils/transcode-worker-state";
@@ -130,6 +132,8 @@ export function transcodeWorkerStatus(
         };
       if (workerIsProbing(worker))
         return { text: t("transcoding.workers.startingUp"), tone: "muted" };
+      if (worker.acceptsDispatch && workerIsPaused(worker))
+        return { text: t("jobs.status.paused"), tone: "muted" };
       if (!worker.takesJobs || !worker.acceptsDispatch)
         return { text: t("transcoding.workers.takesNoJobs"), tone: "warn" };
       return worker.busy
@@ -215,6 +219,19 @@ export function TranscodeWorkerDetail({
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {transcodeWorkerHealthMessage(TRANSCODE_WORKER_PROBING, t)}
+        </p>
+      ) : null}
+      {worker.connected && workerIsPaused(worker) ? (
+        <p
+          id={selectorId(idPrefix, "paused")}
+          data-code={TRANSCODE_WORKER_PAUSED}
+          className={cn(
+            "flex items-start gap-2 text-sm",
+            STATUS_TONE_CLASS.muted,
+          )}
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {transcodeWorkerHealthMessage(TRANSCODE_WORKER_PAUSED, t)}
         </p>
       ) : null}
       {workerHasProblems(worker) ? (

@@ -589,6 +589,24 @@ export type TranscodeRecordFields =
   | "INTERLACED"
   | "MIXED"
   | "UNKNOWN";
+/** What became of film flagged for pulldown when film's rate was asked for. */
+export type TranscodeRecordFilmRateKind = "APPLIED" | "KEPT" | "UNKNOWN";
+/** Why flagged film kept its own times. */
+export type TranscodeRecordFilmRateKept =
+  | "NO_FIRST_FRAME"
+  | "NO_TIME"
+  | "UNEVEN_STEP"
+  | "OFF_RATE"
+  | "UNREAD"
+  | "OUT_OF_TIME"
+  | "COMPARISON"
+  | "UNKNOWN";
+export type TranscodeRecordFilmRate = {
+  kind: TranscodeRecordFilmRateKind;
+  keptReason: TranscodeRecordFilmRateKept | null;
+  /** The frame that decided it, counted from 0. */
+  frame: number | null;
+};
 export type TranscodeRecordBitDepth = "SOURCE" | "EIGHT" | "TEN";
 export type TranscodeRecordArgumentsOrigin =
   "RUN_BY_SCRYER" | "AWAITING_REPORT" | "REPORTED_BY_WORKER" | "NOT_REPORTED";
@@ -627,6 +645,7 @@ export type TranscodeRecord = {
     presetSource: TranscodeRecordPresetSource | null;
     hdr: TranscodeRecordHdr | null;
     fields: TranscodeRecordFields | null;
+    filmRate: TranscodeRecordFilmRate | null;
     bitDepth: TranscodeRecordBitDepth | null;
     sourceBitDepth: number | null;
     notices: Array<{
@@ -693,6 +712,7 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
       presetSource
       hdr
       fields
+      filmRate { kind keptReason frame }
       bitDepth
       sourceBitDepth
       notices { code facts { key value values } }

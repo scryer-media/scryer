@@ -16071,6 +16071,12 @@ const nl: LocaleDictionary = {
     "Hij is gestopt: zijn werkmap kon niet worden gebruikt.",
   "transcoding.localWorker.exit.scratchLocked":
     "Hij is gestopt: een ander workerproces gebruikt zijn werkmap.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Hij is gestopt: hij is niet geregistreerd bij Scryer.",
+  "transcoding.localWorker.exit.refused":
+    "Hij is gestopt: Scryer heeft hem geweigerd.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Hij is gestopt: de Scryer die antwoordde is niet die waarbij hij is geregistreerd.",
   "transcoding.localWorker.exit.failed":
     "Hij is gestopt na een fout. Het logboek van Scryer bevat de details.",
   "transcoding.localWorker.exit.killed":
@@ -16432,6 +16438,27 @@ const nl: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Gemengd of onduidelijk, gedeïnterlinieerd op veldsnelheid",
   "transcoding.record.fields.UNKNOWN": "Onbekend voor deze versie",
+  "transcoding.record.filmRate.APPLIED":
+    "Film met pulldown-vlaggen, ingesteld op filmsnelheid",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film met pulldown-vlaggen, resultaat onbekend voor deze versie",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film met pulldown-vlaggen, timing van de bron behouden: het eerste frame heeft geen tijdstempel",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film met pulldown-vlaggen, timing van de bron behouden: een frame heeft geen tijdstempel",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film met pulldown-vlaggen, timing van de bron behouden: een frame wordt niet 2 of 3 velden lang getoond",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film met pulldown-vlaggen, timing van de bron behouden: een frame past niet bij de filmsnelheid",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film met pulldown-vlaggen, timing van de bron behouden: de tijdstempels van de frames konden niet worden gelezen",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film met pulldown-vlaggen, timing van de bron behouden: het lezen van alle frames duurde te lang",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film met pulldown-vlaggen, timing van de bron behouden: vergelijkingen behouden de timing van de bron",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film met pulldown-vlaggen, timing van de bron behouden: de reden is onbekend voor deze versie",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (frame {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Zelfde als bron",
   "transcoding.record.sourceBitDepth": "Bitdiepte van de bron",
   "transcoding.record.bits": "{{count}} bits",
@@ -16715,6 +16742,8 @@ const nl: LocaleDictionary = {
     "De worker kon niet beveiligen hoe ffmpeg bronbestanden leest en neemt daarom geen taken aan.",
   "transcoding.health.probing":
     "De worker start op en test zijn werkmap en ffmpeg nog. Hij krijgt taken zodra de tests klaar zijn.",
+  "transcoding.health.paused":
+    "De worker is gepauzeerd op zijn eigen machine. Hij krijgt geen nieuwe taken totdat hij daar wordt hervat.",
   "transcoding.health.ffmpegTooOld":
     "De ffmpeg {{release}} van de worker is ouder dan {{minimum}}, de oudste versie die Scryer gebruikt, dus krijgt hij geen taken.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16982,6 +17011,11 @@ const nl: LocaleDictionary = {
     "De worker kon de werkmap niet gebruiken.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Een andere worker gebruikt de werkmap.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "De worker is niet geregistreerd bij Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer heeft de worker geweigerd.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "De Scryer die antwoordde is niet die waarbij de worker is geregistreerd.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Iets op de host gaf tekst weer voordat de worker startte, meestal een opstartbestand van de shell. Zorg dat het niets weergeeft als er geen terminal is.",
   "transcoding.refusal.sshWorkerFailed": "De worker is met een fout gestopt.",
@@ -17610,6 +17644,8 @@ const nl: LocaleDictionary = {
     "Het lezen van schijven staat uit voor deze worker.",
   "optical.refusal.workerFfmpegUnsupported":
     "Deze worker kan geen schijven lezen, menu's tonen of voorbeelden maken, omdat hij geen recent genoeg build van Scryers ffmpeg gebruikt. Werk de worker en zijn ffmpeg bij en stel er geen andere ffmpeg voor in.",
+  "optical.refusal.workerPaused":
+    "De worker van dit station is gepauzeerd op zijn eigen machine. Hervat hem daar en probeer het opnieuw.",
   "optical.refusal.keyFileNameInvalid":
     "Geef het sleutelbestand een gewone bestandsnaam.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17758,6 +17794,8 @@ const nl: LocaleDictionary = {
   "optical.progress.starting": "Lezen van de schijf op de worker wordt gestart",
   "optical.progress.workerReadOf":
     "Schijf wordt gelezen op de worker: {{read}} van {{total}}",
+  "optical.progress.checkingOf":
+    "Gelezen gegevens worden gecontroleerd op de worker: {{checked}} van {{total}}",
   "optical.progress.copyOf": "Kopiëren naar Scryer: {{received}} van {{total}}",
   "optical.progress.copySoFar": "Kopiëren naar Scryer: tot nu toe {{received}}",
   "optical.progress.resuming":
@@ -17886,6 +17924,8 @@ const nl: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV-registratie: alleen op de worker zelf, die geen sleutel van Scryer aanneemt",
   "optical.registration.unknown": "MakeMKV-registratie: bron onbekend",
+  "optical.registration.keyUnused":
+    "MakeMKV gebruikt de registratie die al op de host van de worker staat. De sleutel die de worker heeft, wordt niet gebruikt.",
   "optical.registration.enter": "Sleutel invoeren",
   "optical.keyFiles.title": "Je sleutelbestanden",
   "optical.keyFiles.help":
@@ -18078,6 +18118,8 @@ const nl: LocaleDictionary = {
     "De worker gebruikte nog de bestanden die hij van een eerdere poging van deze leesbeurt had bewaard.",
   "optical.cause.damaged":
     "Sommige bestanden bevatten delen die de lezer niet kon lezen.",
+  "optical.cause.unvouched":
+    "Alle bestanden zijn gekopieerd, maar de lezer kan niet bevestigen dat ze kloppen.",
   "optical.cause.readsDisagree":
     "Twee leesbeurten van de schijf gaven verschillende gegevens voor sommige bestanden.",
   "optical.cause.notHeld":
@@ -18158,6 +18200,25 @@ const nl: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Deze titel is mislukt en Scryer heeft geen oorzaak vastgelegd. Probeer het opnieuw.",
   "optical.status.titleHeld": "Een titel vraagt aandacht",
+  "optical.refusal.readNotDescrambled":
+    "Een deel van wat van deze schijf is gelezen, is nog versleuteld en speelt niet af. Maak de schijf schoon en lees hem opnieuw.",
+  "optical.refusal.readIncompleteTitle":
+    "Wat van deze schijf is gelezen, eindigt vóór deze titel. Maak de schijf schoon en lees hem opnieuw.",
+  "optical.import.notDescrambledHeld":
+    "Een deel van deze titel is nog versleuteld en speelt niet af: {{files}}. Maak de schijf schoon en lees hem opnieuw, of gebruik deze leesbeurt zoals die is.",
+  "optical.import.incompleteHeld":
+    "Deze leesbeurt eindigt vóór deze titel: {{files}}. Maak de schijf schoon en lees hem opnieuw, of gebruik deze leesbeurt zoals die is.",
+  "optical.evidence.vouched": "Gecontroleerd: deze titel is volledig gelezen.",
+  "optical.evidence.damaged":
+    "Gecontroleerd: een deel van deze titel is beschadigd.",
+  "optical.evidence.notDescrambled":
+    "Gecontroleerd: een deel van deze titel is nog versleuteld.",
+  "optical.evidence.incomplete":
+    "Gecontroleerd: het einde van deze titel ontbreekt.",
+  "optical.evidence.inconclusive":
+    "Gecontroleerd, maar het is niet zeker dat deze titel volledig is gelezen.",
+  "optical.evidence.badAt":
+    "{{size}} is slecht, het eerst in {{file}} bij sector {{sector}}.",
   "optical.import.unvouchedHeld":
     "De lezer heeft geen probleem gemeld, maar kan niet bevestigen dat deze titel volledig is gelezen: {{files}}. Gebruik deze leesbeurt zoals hij is, of lees de schijf opnieuw.",
   "optical.film.inspectingNoTitle":

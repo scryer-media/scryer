@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { TranscodeWorkerCheckIn } from "@/lib/graphql/transcoding";
 import {
+  workerIsPaused,
   workerIsProbing,
   workerReportedProblems,
 } from "./transcode-worker-state.ts";
@@ -20,6 +21,18 @@ const checkIn = (healthProblems: string[]): TranscodeWorkerCheckIn => ({
   encodersOffered: [],
   hardwareEncodersPassed: [],
   healthProblems,
+});
+
+test("a worker paused on its machine is paused, with no problem of its own", () => {
+  const worker = {
+    checkIn: checkIn(["WORKER_PAUSED", "WORKER_CLOCK_SKEW"]),
+    problems: [],
+  };
+  assert.equal(workerIsPaused(worker), true);
+  assert.equal(workerIsProbing(worker), false);
+  assert.deepEqual(workerReportedProblems(worker), ["WORKER_CLOCK_SKEW"]);
+  assert.equal(workerIsPaused({ checkIn: checkIn([]) }), false);
+  assert.equal(workerIsPaused({ checkIn: null }), false);
 });
 
 test("a worker still testing is starting up, with no problem of its own", () => {

@@ -15603,6 +15603,12 @@ const ko: LocaleDictionary = {
     "중지되었습니다: 작업 폴더를 사용할 수 없습니다.",
   "transcoding.localWorker.exit.scratchLocked":
     "중지되었습니다: 다른 워커 프로세스가 작업 폴더를 사용 중입니다.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "중지되었습니다: Scryer에 등록되어 있지 않습니다.",
+  "transcoding.localWorker.exit.refused":
+    "중지되었습니다: Scryer가 거부했습니다.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "중지되었습니다: 응답한 Scryer가 등록된 Scryer가 아닙니다.",
   "transcoding.localWorker.exit.failed":
     "오류 후 중지되었습니다. 자세한 내용은 Scryer 로그에 있습니다.",
   "transcoding.localWorker.exit.killed":
@@ -15960,6 +15966,27 @@ const ko: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "혼합 또는 불확실, 필드 속도로 디인터레이스",
   "transcoding.record.fields.UNKNOWN": "이 버전에서 알 수 없음",
+  "transcoding.record.filmRate.APPLIED":
+    "풀다운 플래그가 있는 필름, 필름 프레임 속도로 설정",
+  "transcoding.record.filmRate.UNKNOWN":
+    "풀다운 플래그가 있는 필름, 결과를 이 버전에서 알 수 없음",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 첫 프레임에 타임스탬프가 없음",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 타임스탬프가 없는 프레임이 있음",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 2개 또는 3개 필드 동안 표시되지 않는 프레임이 있음",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 필름 프레임 속도에 맞지 않는 프레임이 있음",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 프레임 타임스탬프를 읽을 수 없음",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 모든 프레임을 읽는 데 너무 오래 걸림",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 비교는 원본 타이밍을 유지함",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "풀다운 플래그가 있는 필름, 원본 타이밍 유지: 이유를 이 버전에서 알 수 없음",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (프레임 {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "원본과 동일",
   "transcoding.record.sourceBitDepth": "원본 비트 심도",
   "transcoding.record.bits": "{{count}}비트",
@@ -16236,6 +16263,8 @@ const ko: LocaleDictionary = {
     "워커가 ffmpeg의 소스 파일 읽기를 보호할 수 없어 작업을 받지 않습니다.",
   "transcoding.health.probing":
     "워커가 시작 중이며 작업 폴더와 ffmpeg를 아직 테스트하고 있습니다. 테스트가 끝나면 작업을 받습니다.",
+  "transcoding.health.paused":
+    "워커가 해당 컴퓨터에서 일시 중지되었습니다. 그곳에서 다시 시작할 때까지 새 작업을 받지 않습니다.",
   "transcoding.health.ffmpegTooOld":
     "워커의 ffmpeg {{release}}은(는) Scryer가 사용하는 가장 오래된 버전인 {{minimum}}보다 오래되어 작업을 받지 않습니다.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16500,6 +16529,11 @@ const ko: LocaleDictionary = {
     "워커가 작업 폴더를 사용할 수 없었습니다.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "다른 워커가 작업 폴더를 사용하고 있습니다.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "워커가 Scryer에 등록되어 있지 않습니다.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer가 워커를 거부했습니다.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "응답한 Scryer가 워커가 등록된 Scryer가 아닙니다.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "워커가 시작되기 전에 호스트의 무언가가 텍스트를 출력했습니다. 보통 셸 시작 파일입니다. 터미널이 없을 때는 아무것도 출력하지 않도록 하세요.",
   "transcoding.refusal.sshWorkerFailed": "워커가 실패로 종료되었습니다.",
@@ -17105,6 +17139,8 @@ const ko: LocaleDictionary = {
     "이 워커에서는 디스크 읽기가 꺼져 있습니다.",
   "optical.refusal.workerFfmpegUnsupported":
     "이 워커는 Scryer의 충분히 최신인 ffmpeg 빌드를 사용하지 않아 디스크를 읽거나 메뉴를 표시하거나 미리 보기를 만들 수 없습니다. 워커와 ffmpeg를 업데이트하고 다른 ffmpeg를 지정하지 마세요.",
+  "optical.refusal.workerPaused":
+    "이 드라이브의 워커가 해당 컴퓨터에서 일시 중지되었습니다. 그곳에서 다시 시작한 후 다시 시도하세요.",
   "optical.refusal.keyFileNameInvalid":
     "키 파일에 일반 파일 이름을 지정하세요.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17252,6 +17288,8 @@ const ko: LocaleDictionary = {
   "optical.progress.starting": "워커에서 디스크 읽기를 시작하는 중",
   "optical.progress.workerReadOf":
     "워커에서 디스크 읽는 중: {{total}} 중 {{read}}",
+  "optical.progress.checkingOf":
+    "워커에서 읽은 내용 확인 중: {{total}} 중 {{checked}}",
   "optical.progress.copyOf": "Scryer로 복사 중: {{total}} 중 {{received}}",
   "optical.progress.copySoFar": "Scryer로 복사 중: 지금까지 {{received}}",
   "optical.progress.resuming":
@@ -17376,6 +17414,8 @@ const ko: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV 등록: 워커에서만 설정 가능하며 Scryer의 키를 받지 않음",
   "optical.registration.unknown": "MakeMKV 등록: 출처 알 수 없음",
+  "optical.registration.keyUnused":
+    "MakeMKV가 워커 호스트에 이미 있는 등록을 사용합니다. 워커가 가진 키는 사용되지 않습니다.",
   "optical.registration.enter": "키 입력",
   "optical.keyFiles.title": "내 키 파일",
   "optical.keyFiles.help":
@@ -17559,6 +17599,8 @@ const ko: LocaleDictionary = {
   "optical.cause.keptInUse":
     "워커가 이 읽기의 이전 시도에서 보관한 파일을 아직 사용하고 있었습니다.",
   "optical.cause.damaged": "일부 파일에 리더가 읽지 못한 부분이 있습니다.",
+  "optical.cause.unvouched":
+    "모든 파일을 복사했지만 리더가 올바른지 확인할 수 없습니다.",
   "optical.cause.readsDisagree":
     "디스크를 두 번 읽은 결과 일부 파일의 데이터가 서로 달랐습니다.",
   "optical.cause.notHeld": "읽고 있던 디스크가 더 이상 드라이브에 없었습니다.",
@@ -17635,6 +17677,23 @@ const ko: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "이 타이틀이 실패했지만 Scryer에 원인이 기록되지 않았습니다. 다시 시도하세요.",
   "optical.status.titleHeld": "확인이 필요한 타이틀이 있음",
+  "optical.refusal.readNotDescrambled":
+    "이 디스크에서 읽은 내용의 일부가 아직 암호화되어 있어 재생되지 않습니다. 디스크를 닦고 다시 읽으세요.",
+  "optical.refusal.readIncompleteTitle":
+    "이 디스크에서 읽은 내용이 이 타이틀이 끝나기 전에 끊깁니다. 디스크를 닦고 다시 읽으세요.",
+  "optical.import.notDescrambledHeld":
+    "이 타이틀의 일부가 아직 암호화되어 있어 재생되지 않습니다: {{files}}. 디스크를 닦고 다시 읽거나 이 읽기를 그대로 사용하세요.",
+  "optical.import.incompleteHeld":
+    "이 읽기는 이 타이틀이 끝나기 전에 끊깁니다: {{files}}. 디스크를 닦고 다시 읽거나 이 읽기를 그대로 사용하세요.",
+  "optical.evidence.vouched": "확인됨: 이 타이틀을 모두 읽었습니다.",
+  "optical.evidence.damaged": "확인됨: 이 타이틀의 일부가 손상되었습니다.",
+  "optical.evidence.notDescrambled":
+    "확인됨: 이 타이틀의 일부가 아직 암호화되어 있습니다.",
+  "optical.evidence.incomplete": "확인됨: 이 타이틀의 끝부분이 없습니다.",
+  "optical.evidence.inconclusive":
+    "확인했지만 이 타이틀을 모두 읽었는지는 확실하지 않습니다.",
+  "optical.evidence.badAt":
+    "{{size}}가 불량이며, 첫 위치는 {{file}}의 섹터 {{sector}}입니다.",
   "optical.import.unvouchedHeld":
     "리더가 문제를 보고하지 않았지만 이 타이틀을 전부 읽었는지 확인할 수 없습니다: {{files}}. 이 읽기를 그대로 사용하거나 디스크를 다시 읽으세요.",
   "optical.film.inspectingNoTitle":

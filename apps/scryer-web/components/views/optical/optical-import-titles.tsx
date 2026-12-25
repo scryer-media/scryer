@@ -16,6 +16,8 @@ import { importHoldReasonKey } from "@/lib/utils/download-queue";
 import {
   OPTICAL_READ_DOUBT_KEYS,
   OPTICAL_TITLE_STAGE_KEYS,
+  OPTICAL_VERDICT_KEYS,
+  opticalTitleBadAt,
   opticalTitleBar,
   opticalTitleReadDoubt,
   opticalTitleReasonKey,
@@ -50,7 +52,8 @@ const STAGE_TONE: Record<
 /**
  * The titles confirmed for an import: the stage each is at, why one is
  * held or failed, and trying one again, or all of them, once it ended
- * without its file. A title held because it plays a file its read could
+ * without its file. What the worker's look at a title's bytes found is said
+ * with it. A title held because it plays a file its read could
  * not read whole names those files, and its read can be accepted as it is.
  */
 export function OpticalImportTitles({
@@ -152,6 +155,7 @@ export function OpticalImportTitles({
             : null;
           const { stage } = title.progress;
           const bar = opticalTitleBar(title.progress);
+          const badAt = opticalTitleBadAt(title);
           return (
             <li
               key={title.discTitleId}
@@ -175,6 +179,23 @@ export function OpticalImportTitles({
                 ) : reasonKey ? (
                   <p className="text-xs text-muted-foreground">
                     {t(reasonKey)}
+                  </p>
+                ) : null}
+                {title.evidence && !(doubt && unreadable) ? (
+                  <p
+                    id={selectorId(rowId, "verdict")}
+                    data-verdict={title.evidence.verdict}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {t(OPTICAL_VERDICT_KEYS[title.evidence.verdict])}
+                  </p>
+                ) : null}
+                {badAt ? (
+                  <p
+                    id={selectorId(rowId, "bad-at")}
+                    className="break-words text-xs text-muted-foreground"
+                  >
+                    {t("optical.evidence.badAt", badAt)}
                   </p>
                 ) : null}
               </div>

@@ -14428,6 +14428,10 @@ const zh_TW: LocaleDictionary = {
     "已停止：無法使用其暫存資料夾。",
   "transcoding.localWorker.exit.scratchLocked":
     "已停止：另一個工作節點程序正在使用其暫存資料夾。",
+  "transcoding.localWorker.exit.notEnrolled": "已停止：它未在 Scryer 註冊。",
+  "transcoding.localWorker.exit.refused": "已停止：Scryer 拒絕了它。",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "已停止：回應的 Scryer 不是它所註冊的那一個。",
   "transcoding.localWorker.exit.failed":
     "發生錯誤後已停止。詳細資訊請見 Scryer 日誌。",
   "transcoding.localWorker.exit.killed":
@@ -14752,6 +14756,25 @@ const zh_TW: LocaleDictionary = {
   "transcoding.record.fields.INTERLACED": "交錯，依圖場速率去交錯",
   "transcoding.record.fields.MIXED": "混合或不確定，依圖場速率去交錯",
   "transcoding.record.fields.UNKNOWN": "此版本未知",
+  "transcoding.record.filmRate.APPLIED": "帶下拉標記的電影，已設為電影影格率",
+  "transcoding.record.filmRate.UNKNOWN": "帶下拉標記的電影，此版本未知其結果",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "帶下拉標記的電影，保留來源時間：第一個影格沒有時間戳記",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "帶下拉標記的電影，保留來源時間：有一個影格沒有時間戳記",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "帶下拉標記的電影，保留來源時間：有一個影格的顯示時間不是 2 或 3 個圖場",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "帶下拉標記的電影，保留來源時間：有一個影格不符合電影影格率",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "帶下拉標記的電影，保留來源時間：無法讀取影格的時間戳記",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "帶下拉標記的電影，保留來源時間：讀取所有影格耗時過長",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "帶下拉標記的電影，保留來源時間：比較會保留來源時間",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "帶下拉標記的電影，保留來源時間：此版本未知其原因",
+  "transcoding.record.filmRate.atFrame": "{{reason}}（影格 {{frame}}）",
   "transcoding.record.bitDepth.SOURCE": "與來源相同",
   "transcoding.record.sourceBitDepth": "來源位元深度",
   "transcoding.record.bits": "{{count}} 位元",
@@ -15007,6 +15030,8 @@ const zh_TW: LocaleDictionary = {
     "工作節點無法保護 ffmpeg 讀取來源檔案的方式，因此不接受任務。",
   "transcoding.health.probing":
     "工作節點正在啟動，仍在測試暫存資料夾和 ffmpeg。測試結束後會分派工作。",
+  "transcoding.health.paused":
+    "工作節點已在其所在電腦上暫停。在該處繼續執行之前，不會分派新工作。",
   "transcoding.health.ffmpegTooOld":
     "工作節點的 ffmpeg {{release}} 早於 Scryer 使用的最低版本 {{minimum}}，因此不會分派工作。",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -15258,6 +15283,10 @@ const zh_TW: LocaleDictionary = {
     "工作節點無法使用暫存資料夾。",
   "transcoding.refusal.sshWorkerScratchLocked":
     "另一個工作節點正在使用暫存資料夾。",
+  "transcoding.refusal.sshWorkerNotEnrolled": "此工作節點未在 Scryer 註冊。",
+  "transcoding.refusal.sshWorkerRefused": "Scryer 拒絕了此工作節點。",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "回應的 Scryer 不是此工作節點所註冊的那一個。",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "工作節點啟動前，主機上的某些內容輸出了文字，通常是 shell 啟動檔。請讓它在沒有終端機時不輸出任何內容。",
   "transcoding.refusal.sshWorkerFailed": "工作節點因失敗而結束。",
@@ -15801,6 +15830,8 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.workerDisabled": "此工作節點已關閉光碟讀取。",
   "optical.refusal.workerFfmpegUnsupported":
     "此工作節點未使用夠新的 Scryer ffmpeg 建置版，因此無法讀取光碟、顯示選單或產生預覽。請更新該工作節點及其 ffmpeg，並且不要為它設定其他 ffmpeg。",
+  "optical.refusal.workerPaused":
+    "此光碟機的工作節點已在其所在電腦上暫停。請在該處繼續執行它，然後再試一次。",
   "optical.refusal.keyFileNameInvalid": "請為金鑰檔案使用一般檔案名稱。",
   "optical.refusal.makemkvKeyInvalid":
     "這不是 MakeMKV 註冊金鑰。請檢查是否已完整複製。",
@@ -15923,6 +15954,8 @@ const zh_TW: LocaleDictionary = {
   "optical.progress.starting": "正在工作節點上開始讀取光碟",
   "optical.progress.workerReadOf":
     "正在工作節點上讀取光碟：{{read}} / {{total}}",
+  "optical.progress.checkingOf":
+    "正在工作節點上檢查已讀取的內容：{{checked}} / {{total}}",
   "optical.progress.copyOf": "正在複製到 Scryer：{{received}} / {{total}}",
   "optical.progress.copySoFar": "正在複製到 Scryer：已複製 {{received}}",
   "optical.progress.resuming":
@@ -16040,6 +16073,8 @@ const zh_TW: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV 註冊：只能在工作節點上設定，它不接受來自 Scryer 的金鑰",
   "optical.registration.unknown": "MakeMKV 註冊：來源不明",
+  "optical.registration.keyUnused":
+    "MakeMKV 使用工作節點主機上已有的註冊。工作節點持有的金鑰未被使用。",
   "optical.registration.enter": "輸入金鑰",
   "optical.keyFiles.title": "你的金鑰檔案",
   "optical.keyFiles.help":
@@ -16201,6 +16236,8 @@ const zh_TW: LocaleDictionary = {
   "optical.cause.fileKept": "工作節點無法移除其已傳送檔案的副本。",
   "optical.cause.keptInUse": "工作節點仍在使用此次讀取先前嘗試所保留的檔案。",
   "optical.cause.damaged": "部分檔案包含讀取程式無法讀取的內容。",
+  "optical.cause.unvouched":
+    "所有檔案都已複製，但讀取程式無法確認它們是否正確。",
   "optical.cause.readsDisagree": "兩次讀取光碟時，部分檔案的資料不同。",
   "optical.cause.notHeld": "正在讀取的光碟已不在光碟機中。",
   "optical.cause.titleNotSent": "部分所選標題未複製。",
@@ -16268,6 +16305,21 @@ const zh_TW: LocaleDictionary = {
     "沒有已連線的工作節點能使用此品質設定檔編碼。請連接能夠編碼的工作節點，或選擇其他設定檔。",
   "optical.refusal.titleFailed": "此標題失敗，且 Scryer 未記錄原因。請重試。",
   "optical.status.titleHeld": "有一個標題需要處理",
+  "optical.refusal.readNotDescrambled":
+    "從此光碟讀取的部分內容仍為加密狀態，無法播放。請清潔光碟後重新讀取。",
+  "optical.refusal.readIncompleteTitle":
+    "從此光碟讀取的內容在此標題結束之前就中斷了。請清潔光碟後重新讀取。",
+  "optical.import.notDescrambledHeld":
+    "此標題的一部分仍為加密狀態，無法播放：{{files}}。請清潔光碟後重新讀取，或直接使用這次讀取的結果。",
+  "optical.import.incompleteHeld":
+    "這次讀取在此標題結束之前就中斷了：{{files}}。請清潔光碟後重新讀取，或直接使用這次讀取的結果。",
+  "optical.evidence.vouched": "已檢查：此標題已完整讀取。",
+  "optical.evidence.damaged": "已檢查：此標題的一部分已損毀。",
+  "optical.evidence.notDescrambled": "已檢查：此標題的一部分仍為加密狀態。",
+  "optical.evidence.incomplete": "已檢查：此標題缺少結尾部分。",
+  "optical.evidence.inconclusive": "已檢查，但無法確定此標題是否已完整讀取。",
+  "optical.evidence.badAt":
+    "{{size}} 已損毀，第一處位於 {{file}} 的磁區 {{sector}}。",
   "optical.import.unvouchedHeld":
     "讀取器未回報問題，但無法確認已完整讀取此標題：{{files}}。依原樣使用這次讀取，或重新讀取光碟。",
   "optical.film.inspectingNoTitle":

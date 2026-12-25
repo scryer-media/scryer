@@ -17,6 +17,7 @@ import {
   mediaFileTranscodeRecordQuery,
   type TranscodeRecord,
   type TranscodeRecordArgumentsOrigin,
+  type TranscodeRecordFilmRate,
 } from "@/lib/graphql/transcoding";
 import { useSessionUser } from "@/lib/hooks/use-auth";
 import { copyText } from "@/lib/utils/clipboard";
@@ -425,7 +426,10 @@ function choiceRows(choices: TranscodeRecord["choices"], t: Translate): Row[] {
   if (choices.fields) {
     rows.push({
       label: t("transcoding.record.fields"),
-      value: t(`transcoding.record.fields.${choices.fields}`),
+      value:
+        choices.fields === "SOFT_TELECINE" && choices.filmRate
+          ? filmRateText(t, choices.filmRate)
+          : t(`transcoding.record.fields.${choices.fields}`),
     });
   }
   if (choices.bitDepth) {
@@ -558,6 +562,22 @@ const TUNING_SKIP_KEYS: Record<string, string> = {
   TRANSCODE_TUNING_FIELD_NOT_READ:
     "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ",
 };
+
+/** What became of film flagged for pulldown, and why it kept its timing. */
+function filmRateText(t: Translate, filmRate: TranscodeRecordFilmRate): string {
+  if (filmRate.kind !== "KEPT") {
+    return t(`transcoding.record.filmRate.${filmRate.kind}`);
+  }
+  const reason = t(
+    `transcoding.record.filmRate.KEPT.${filmRate.keptReason ?? "UNKNOWN"}`,
+  );
+  return filmRate.frame === null
+    ? reason
+    : t("transcoding.record.filmRate.atFrame", {
+        reason,
+        frame: String(filmRate.frame),
+      });
+}
 
 /** A code in the viewer's language; one this client does not know as sent. */
 function codeMessage(

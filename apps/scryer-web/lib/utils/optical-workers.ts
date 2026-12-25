@@ -16,6 +16,9 @@ export const OPTICAL_REGISTRATION_KEYS = {
   UNKNOWN: "optical.registration.unknown",
 } as const satisfies Record<OpticalReaderRegistration, string>;
 
+/** Said beside the registration when a key the worker holds is not used. */
+export const OPTICAL_KEY_UNUSED_KEY = "optical.registration.keyUnused";
+
 /** One row of the disc reading list. */
 export type OpticalWorkerRow = {
   /** Not for display. */
@@ -32,6 +35,8 @@ export type OpticalWorkerRow = {
   readers: { kind: OpticalReaderKind; missing: OpticalReaderMissing | null }[];
   /** Where its MakeMKV registration comes from; null without MakeMKV. */
   registration: OpticalReaderRegistration | null;
+  /** The host's own registration is used, not the key the worker holds. */
+  keyUnused: boolean;
   /** MakeMKV lacks a registration here and takes the key kept in Scryer. */
   takesKey: boolean;
 };
@@ -63,6 +68,7 @@ export function opticalWorkerRows(
       registration:
         worker.readers.find((reader) => reader.registration !== null)
           ?.registration ?? null,
+      keyUnused: worker.readers.some((reader) => reader.keyUnused),
       takesKey: worker.readers.some(
         (reader) =>
           reader.missing === "REGISTRATION" &&

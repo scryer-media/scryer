@@ -16031,6 +16031,11 @@ const hu: LocaleDictionary = {
     "Leállt: a munkamappája nem használható.",
   "transcoding.localWorker.exit.scratchLocked":
     "Leállt: egy másik feldolgozófolyamat használja a munkamappáját.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Leállt: nincs regisztrálva a Scryernél.",
+  "transcoding.localWorker.exit.refused": "Leállt: a Scryer elutasította.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Leállt: nem az a Scryer válaszolt, amelynél regisztrálták.",
   "transcoding.localWorker.exit.failed":
     "Hiba után leállt. A részletek a Scryer naplójában vannak.",
   "transcoding.localWorker.exit.killed":
@@ -16391,6 +16396,27 @@ const hu: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Vegyes vagy bizonytalan, félképsebességgel megszüntetve",
   "transcoding.record.fields.UNKNOWN": "Ez a verzió nem ismeri",
+  "transcoding.record.filmRate.APPLIED":
+    "Film pulldown-jelzőkkel, a film képkockasebességére állítva",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film pulldown-jelzőkkel, az eredményt ez a verzió nem ismeri",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: az első képkockának nincs időbélyege",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: egy képkockának nincs időbélyege",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: egy képkocka nem 2 vagy 3 félképig látszik",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: egy képkocka nem illeszkedik a film képkockasebességéhez",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: a képkockák időbélyegei nem olvashatók",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: az összes képkocka beolvasása túl sokáig tartott",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: az összehasonlítások megtartják a forrás időzítését",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film pulldown-jelzőkkel, a forrás időzítése megtartva: az okot ez a verzió nem ismeri",
+  "transcoding.record.filmRate.atFrame": "{{reason}} ({{frame}}. képkocka)",
   "transcoding.record.bitDepth.SOURCE": "Ugyanaz, mint a forrás",
   "transcoding.record.sourceBitDepth": "Forrás bitmélysége",
   "transcoding.record.bits": "{{count}} bit",
@@ -16675,6 +16701,8 @@ const hu: LocaleDictionary = {
     "A feldolgozó nem tudta biztonságossá tenni, hogyan olvassa az ffmpeg a forrásfájlokat, ezért nem vállal feladatot.",
   "transcoding.health.probing":
     "A feldolgozó indul, és még teszteli a munkamappáját és az ffmpeget. A tesztek végeztével kap feladatot.",
+  "transcoding.health.paused":
+    "A feldolgozó a saját gépén szünetel. Nem kap új feladatot, amíg ott nem folytatják.",
   "transcoding.health.ffmpegTooOld":
     "A feldolgozó ffmpeg {{release}} verziója régebbi, mint a(z) {{minimum}}, a Scryer által használt legrégebbi kiadás, ezért nem kap feladatot.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16945,6 +16973,12 @@ const hu: LocaleDictionary = {
     "A feldolgozó nem tudta használni a munkamappát.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Egy másik feldolgozó használja a munkamappát.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "A feldolgozó nincs regisztrálva a Scryernél.",
+  "transcoding.refusal.sshWorkerRefused":
+    "A Scryer elutasította a feldolgozót.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Nem az a Scryer válaszolt, amelynél a feldolgozót regisztrálták.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Valami a gazdagépen szöveget írt ki, mielőtt a feldolgozó elindult, általában egy shell indítófájl. Gondoskodjon róla, hogy terminál nélkül ne írjon ki semmit.",
   "transcoding.refusal.sshWorkerFailed": "A feldolgozó hibával leállt.",
@@ -17566,6 +17600,8 @@ const hu: LocaleDictionary = {
     "A lemezolvasás ki van kapcsolva ennél a workernél.",
   "optical.refusal.workerFfmpegUnsupported":
     "Ez a worker nem tud lemezeket olvasni, menüket megjeleníteni vagy előnézeteket készíteni, mert nem a Scryer ffmpegjének elég friss változatát futtatja. Frissítse a workert és az ffmpegjét, és ne állítson be neki másik ffmpeget.",
+  "optical.refusal.workerPaused":
+    "Ennek a meghajtónak a workere a saját gépén szünetel. Folytassa ott, majd próbálja újra.",
   "optical.refusal.keyFileNameInvalid":
     "Adjon a kulcsfájlnak egyszerű fájlnevet.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17712,6 +17748,8 @@ const hu: LocaleDictionary = {
   "optical.progress.starting": "A lemez olvasásának indítása a workeren",
   "optical.progress.workerReadOf":
     "A lemez olvasása a workeren: {{read}} / {{total}}",
+  "optical.progress.checkingOf":
+    "A beolvasott adatok ellenőrzése a workeren: {{checked}} / {{total}}",
   "optical.progress.copyOf": "Másolás a Scryerbe: {{received}} / {{total}}",
   "optical.progress.copySoFar": "Másolás a Scryerbe: eddig {{received}}",
   "optical.progress.resuming":
@@ -17838,6 +17876,8 @@ const hu: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV-regisztráció: csak magán a workeren, amely nem fogad kulcsot a Scryertől",
   "optical.registration.unknown": "MakeMKV-regisztráció: ismeretlen forrás",
+  "optical.registration.keyUnused":
+    "A MakeMKV a feldolgozó gépén már meglévő regisztrációt használja. A feldolgozónál lévő kulcs nincs használatban.",
   "optical.registration.enter": "Kulcs megadása",
   "optical.keyFiles.title": "Saját kulcsfájlok",
   "optical.keyFiles.help":
@@ -18030,6 +18070,8 @@ const hu: LocaleDictionary = {
     "A feldolgozó még használta az olvasás egy korábbi kísérletéből megtartott fájlokat.",
   "optical.cause.damaged":
     "Néhány fájlban olyan részek vannak, amelyeket az olvasó nem tudott beolvasni.",
+  "optical.cause.unvouched":
+    "Minden fájl átmásolódott, de az olvasó nem tudja megerősíteni, hogy helyesek.",
   "optical.cause.readsDisagree":
     "A lemez két beolvasása néhány fájlnál eltérő adatokat adott.",
   "optical.cause.notHeld": "Az olvasott lemez már nem volt a meghajtóban.",
@@ -18106,6 +18148,24 @@ const hu: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Ez a cím sikertelen volt, és a Scryer nem rögzített okot. Próbálja újra.",
   "optical.status.titleHeld": "Egy cím figyelmet igényel",
+  "optical.refusal.readNotDescrambled":
+    "A lemezről beolvasottak egy része még titkosított, és nem játszható le. Tisztítsd meg a lemezt, és olvasd be újra.",
+  "optical.refusal.readIncompleteTitle":
+    "A lemezről beolvasottak a cím vége előtt véget érnek. Tisztítsd meg a lemezt, és olvasd be újra.",
+  "optical.import.notDescrambledHeld":
+    "A cím egy része még titkosított, és nem játszható le: {{files}}. Tisztítsd meg a lemezt, és olvasd be újra, vagy használd ezt a beolvasást úgy, ahogy van.",
+  "optical.import.incompleteHeld":
+    "Ez a beolvasás a cím vége előtt véget ér: {{files}}. Tisztítsd meg a lemezt, és olvasd be újra, vagy használd ezt a beolvasást úgy, ahogy van.",
+  "optical.evidence.vouched":
+    "Ellenőrizve: a cím teljes egészében be lett olvasva.",
+  "optical.evidence.damaged": "Ellenőrizve: a cím egy része sérült.",
+  "optical.evidence.notDescrambled":
+    "Ellenőrizve: a cím egy része még titkosított.",
+  "optical.evidence.incomplete": "Ellenőrizve: a cím vége hiányzik.",
+  "optical.evidence.inconclusive":
+    "Ellenőrizve, de nem biztos, hogy a cím teljes egészében be lett olvasva.",
+  "optical.evidence.badAt":
+    "{{size}} hibás, először itt: {{file}}, {{sector}}. szektor.",
   "optical.import.unvouchedHeld":
     "Az olvasó nem jelzett hibát, de nem tudja megerősíteni, hogy ezt a címet teljes egészében beolvasta: {{files}}. Használja ezt a beolvasást így, vagy olvassa be újra a lemezt.",
   "optical.film.inspectingNoTitle":

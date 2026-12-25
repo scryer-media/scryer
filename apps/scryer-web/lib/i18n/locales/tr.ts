@@ -15756,6 +15756,10 @@ const tr: LocaleDictionary = {
     "Durdu: çalışma klasörü kullanılamadı.",
   "transcoding.localWorker.exit.scratchLocked":
     "Durdu: başka bir çalışan işlemi çalışma klasörünü kullanıyor.",
+  "transcoding.localWorker.exit.notEnrolled": "Durdu: Scryer'a kayıtlı değil.",
+  "transcoding.localWorker.exit.refused": "Durdu: Scryer onu reddetti.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Durdu: yanıt veren Scryer, kayıtlı olduğu Scryer değil.",
   "transcoding.localWorker.exit.failed":
     "Bir hatadan sonra durdu. Ayrıntılar Scryer günlüğünde.",
   "transcoding.localWorker.exit.killed":
@@ -16112,6 +16116,27 @@ const tr: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Karışık veya belirsiz, alan hızında taramasızlaştırıldı",
   "transcoding.record.fields.UNKNOWN": "Bu sürüm tarafından bilinmiyor",
+  "transcoding.record.filmRate.APPLIED":
+    "Pulldown bayraklı film, film kare hızına ayarlandı",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Pulldown bayraklı film, sonuç bu sürüm tarafından bilinmiyor",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Pulldown bayraklı film, kaynağın zamanlaması korundu: ilk karenin zaman damgası yok",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Pulldown bayraklı film, kaynağın zamanlaması korundu: bir karenin zaman damgası yok",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Pulldown bayraklı film, kaynağın zamanlaması korundu: bir kare 2 veya 3 alan boyunca gösterilmiyor",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Pulldown bayraklı film, kaynağın zamanlaması korundu: bir kare film kare hızına uymuyor",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Pulldown bayraklı film, kaynağın zamanlaması korundu: karelerin zaman damgaları okunamadı",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Pulldown bayraklı film, kaynağın zamanlaması korundu: tüm kareleri okumak çok uzun sürdü",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Pulldown bayraklı film, kaynağın zamanlaması korundu: karşılaştırmalar kaynağın zamanlamasını korur",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Pulldown bayraklı film, kaynağın zamanlaması korundu: neden bu sürüm tarafından bilinmiyor",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (kare {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Kaynakla aynı",
   "transcoding.record.sourceBitDepth": "Kaynak bit derinliği",
   "transcoding.record.bits": "{{count}} bit",
@@ -16388,6 +16413,8 @@ const tr: LocaleDictionary = {
     "Çalışan ffmpeg'in kaynak dosyaları okuma biçimini güvenceye alamadı, bu yüzden iş almıyor.",
   "transcoding.health.probing":
     "Çalışan başlatılıyor ve geçici klasörünü ve ffmpeg'i hâlâ test ediyor. Testler bitince iş verilir.",
+  "transcoding.health.paused":
+    "Çalışan kendi makinesinde duraklatıldı. Orada sürdürülene kadar yeni iş verilmez.",
   "transcoding.health.ffmpegTooOld":
     "Çalışanın ffmpeg'i ({{release}}), Scryer'ın kullandığı en eski sürüm olan {{minimum}} sürümünden eski, bu yüzden ona iş verilmiyor.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16652,6 +16679,10 @@ const tr: LocaleDictionary = {
     "Çalışan geçici klasörü kullanamadı.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Geçici klasörü başka bir çalışan kullanıyor.",
+  "transcoding.refusal.sshWorkerNotEnrolled": "Çalışan Scryer'a kayıtlı değil.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer çalışanı reddetti.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Yanıt veren Scryer, çalışanın kayıtlı olduğu Scryer değil.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Çalışan başlamadan önce ana bilgisayardaki bir şey metin yazdırdı, genellikle bir kabuk başlangıç dosyası. Terminal yokken hiçbir şey yazdırmamasını sağlayın.",
   "transcoding.refusal.sshWorkerFailed": "Çalışan bir hatayla sona erdi.",
@@ -17257,6 +17288,8 @@ const tr: LocaleDictionary = {
   "optical.refusal.workerDisabled": "Bu worker için disk okuma kapalı.",
   "optical.refusal.workerFfmpegUnsupported":
     "Bu worker, Scryer'ın yeterince yeni bir ffmpeg derlemesini çalıştırmadığı için disk okuyamaz, menü gösteremez veya önizleme yapamaz. Worker'ı ve ffmpeg'ini güncelleyin ve ona başka bir ffmpeg ayarlamayın.",
+  "optical.refusal.workerPaused":
+    "Bu sürücünün worker'ı kendi makinesinde duraklatıldı. Orada sürdürün, sonra yeniden deneyin.",
   "optical.refusal.keyFileNameInvalid":
     "Anahtar dosyasına düz bir dosya adı verin.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17402,6 +17435,8 @@ const tr: LocaleDictionary = {
   "optical.progress.starting": "Diskin worker üzerinde okunması başlatılıyor",
   "optical.progress.workerReadOf":
     "Disk worker üzerinde okunuyor: {{read}} / {{total}}",
+  "optical.progress.checkingOf":
+    "Okunanlar worker üzerinde denetleniyor: {{checked}} / {{total}}",
   "optical.progress.copyOf": "Scryer'a kopyalanıyor: {{received}} / {{total}}",
   "optical.progress.copySoFar":
     "Scryer'a kopyalanıyor: şu ana kadar {{received}}",
@@ -17527,6 +17562,8 @@ const tr: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV kaydı: yalnızca worker'ın kendisinde, Scryer'dan anahtar almaz",
   "optical.registration.unknown": "MakeMKV kaydı: kaynağı bilinmiyor",
+  "optical.registration.keyUnused":
+    "MakeMKV, çalışanın ana makinesinde zaten bulunan kaydı kullanıyor. Çalışandaki anahtar kullanılmıyor.",
   "optical.registration.enter": "Anahtar gir",
   "optical.keyFiles.title": "Anahtar dosyalarınız",
   "optical.keyFiles.help":
@@ -17711,6 +17748,8 @@ const tr: LocaleDictionary = {
     "Çalışan, bu okumanın önceki bir denemesinden sakladığı dosyaları hâlâ kullanıyordu.",
   "optical.cause.damaged":
     "Bazı dosyalarda okuyucunun okuyamadığı bölümler var.",
+  "optical.cause.unvouched":
+    "Tüm dosyalar kopyalandı, ancak okuyucu doğru olduklarını onaylayamıyor.",
   "optical.cause.readsDisagree":
     "Diskin iki okuması bazı dosyalar için farklı veri verdi.",
   "optical.cause.notHeld": "Okunan disk artık sürücüde değildi.",
@@ -17784,6 +17823,23 @@ const tr: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Bu başlık başarısız oldu ve Scryer bir neden kaydetmedi. Yeniden deneyin.",
   "optical.status.titleHeld": "Bir başlık ilginizi bekliyor",
+  "optical.refusal.readNotDescrambled":
+    "Bu diskten okunanların bir kısmı hâlâ şifreli ve oynatılamaz. Diski temizleyip yeniden okuyun.",
+  "optical.refusal.readIncompleteTitle":
+    "Bu diskten okunanlar bu başlık bitmeden sona eriyor. Diski temizleyip yeniden okuyun.",
+  "optical.import.notDescrambledHeld":
+    "Bu başlığın bir kısmı hâlâ şifreli ve oynatılamaz: {{files}}. Diski temizleyip yeniden okuyun veya bu okumayı olduğu gibi kullanın.",
+  "optical.import.incompleteHeld":
+    "Bu okuma, bu başlık bitmeden sona eriyor: {{files}}. Diski temizleyip yeniden okuyun veya bu okumayı olduğu gibi kullanın.",
+  "optical.evidence.vouched": "Denetlendi: bu başlığın tamamı okundu.",
+  "optical.evidence.damaged": "Denetlendi: bu başlığın bir kısmı hasarlı.",
+  "optical.evidence.notDescrambled":
+    "Denetlendi: bu başlığın bir kısmı hâlâ şifreli.",
+  "optical.evidence.incomplete": "Denetlendi: bu başlığın sonu eksik.",
+  "optical.evidence.inconclusive":
+    "Denetlendi, ancak bu başlığın tamamının okunduğu kesin değil.",
+  "optical.evidence.badAt":
+    "{{size}} bozuk; ilki {{file}} dosyasında, {{sector}} numaralı sektörde.",
   "optical.import.unvouchedHeld":
     "Okuyucu sorun bildirmedi, ancak bu başlığın tamamını okuduğunu doğrulayamıyor: {{files}}. Bu okumayı olduğu gibi kullanın ya da diski yeniden okuyun.",
   "optical.film.inspectingNoTitle":

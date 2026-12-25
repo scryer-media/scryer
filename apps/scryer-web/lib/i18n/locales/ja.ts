@@ -16005,6 +16005,12 @@ const ja: LocaleDictionary = {
     "停止しました: 作業フォルダーを使用できませんでした。",
   "transcoding.localWorker.exit.scratchLocked":
     "停止しました: 別のワーカープロセスが作業フォルダーを使用しています。",
+  "transcoding.localWorker.exit.notEnrolled":
+    "停止しました: Scryer に登録されていません。",
+  "transcoding.localWorker.exit.refused":
+    "停止しました: Scryer に拒否されました。",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "停止しました: 応答した Scryer は、登録先の Scryer ではありません。",
   "transcoding.localWorker.exit.failed":
     "エラーの後に停止しました。詳細は Scryer のログにあります。",
   "transcoding.localWorker.exit.killed":
@@ -16362,6 +16368,27 @@ const ja: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "混在または不明、フィールドレートでインターレース解除",
   "transcoding.record.fields.UNKNOWN": "このバージョンでは不明",
+  "transcoding.record.filmRate.APPLIED":
+    "プルダウンフラグ付きのフィルム、フィルムのフレームレートに設定",
+  "transcoding.record.filmRate.UNKNOWN":
+    "プルダウンフラグ付きのフィルム、結果はこのバージョンでは不明",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 最初のフレームにタイムスタンプがありません",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: タイムスタンプのないフレームがあります",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 2 または 3 フィールド分表示されないフレームがあります",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: フィルムのフレームレートに合わないフレームがあります",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: フレームのタイムスタンプを読み取れませんでした",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 全フレームの読み取りに時間がかかりすぎました",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 比較ではソースのタイミングを維持します",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 理由はこのバージョンでは不明です",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (フレーム {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "ソースと同じ",
   "transcoding.record.sourceBitDepth": "ソースのビット深度",
   "transcoding.record.bits": "{{count}} ビット",
@@ -16643,6 +16670,8 @@ const ja: LocaleDictionary = {
     "ワーカーは ffmpeg によるソースファイルの読み取りを保護できなかったため、ジョブを受け付けません。",
   "transcoding.health.probing":
     "ワーカーは起動中で、作業フォルダーと ffmpeg をテストしています。テストが終わるとジョブが割り当てられます。",
+  "transcoding.health.paused":
+    "ワーカーはそのマシン上で一時停止されています。そこで再開されるまで新しいジョブは割り当てられません。",
   "transcoding.health.ffmpegTooOld":
     "ワーカーの ffmpeg {{release}} は、Scryer が使う最も古いバージョン {{minimum}} より古いため、ジョブは割り当てられません。",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16911,6 +16940,11 @@ const ja: LocaleDictionary = {
     "ワーカーは作業フォルダーを使えませんでした。",
   "transcoding.refusal.sshWorkerScratchLocked":
     "別のワーカーが作業フォルダーを使っています。",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "ワーカーは Scryer に登録されていません。",
+  "transcoding.refusal.sshWorkerRefused": "Scryer がワーカーを拒否しました。",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "応答した Scryer は、ワーカーの登録先の Scryer ではありません。",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "ワーカーの起動前にホスト上の何かがテキストを出力しました。通常はシェルの起動ファイルです。端末がないときは何も出力しないようにしてください。",
   "transcoding.refusal.sshWorkerFailed": "ワーカーは失敗して終了しました。",
@@ -17531,6 +17565,8 @@ const ja: LocaleDictionary = {
     "このワーカーではディスクの読み取りがオフになっています。",
   "optical.refusal.workerFfmpegUnsupported":
     "このワーカーは、Scryer の十分に新しい ffmpeg ビルドを使っていないため、ディスクの読み取り、メニューの表示、プレビューの作成ができません。ワーカーとその ffmpeg を更新し、別の ffmpeg を設定しないでください。",
+  "optical.refusal.workerPaused":
+    "このドライブのワーカーは、そのマシン上で一時停止されています。そこで再開してから、もう一度お試しください。",
   "optical.refusal.keyFileNameInvalid":
     "キーファイルには通常のファイル名を付けてください。",
   "optical.refusal.makemkvKeyInvalid":
@@ -17680,6 +17716,8 @@ const ja: LocaleDictionary = {
   "optical.progress.starting": "ワーカーでディスクの読み取りを開始しています",
   "optical.progress.workerReadOf":
     "ワーカーでディスクを読み取り中: {{total}} 中 {{read}}",
+  "optical.progress.checkingOf":
+    "ワーカーで読み取った内容を確認中: {{total}} 中 {{checked}}",
   "optical.progress.copyOf": "Scryer へコピー中: {{total}} 中 {{received}}",
   "optical.progress.copySoFar": "Scryer へコピー中: これまでに {{received}}",
   "optical.progress.resuming":
@@ -17804,6 +17842,8 @@ const ja: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV の登録: ワーカー本体でのみ設定可能（Scryer からのキーは受け取りません）",
   "optical.registration.unknown": "MakeMKV の登録: 出所不明",
+  "optical.registration.keyUnused":
+    "MakeMKV はワーカーのホストにすでにある登録を使っています。ワーカーが持つキーは使われていません。",
   "optical.registration.enter": "キーを入力",
   "optical.keyFiles.title": "自分のキーファイル",
   "optical.keyFiles.help":
@@ -17998,6 +18038,8 @@ const ja: LocaleDictionary = {
     "ワーカーが、この読み取りの以前の試行から残していたファイルをまだ使用していました。",
   "optical.cause.damaged":
     "一部のファイルに、リーダーが読み取れなかった部分があります。",
+  "optical.cause.unvouched":
+    "すべてのファイルがコピーされましたが、リーダーは内容が正しいことを確認できません。",
   "optical.cause.readsDisagree":
     "ディスクを 2 回読み取った結果、一部のファイルのデータが異なりました。",
   "optical.cause.notHeld":
@@ -18080,6 +18122,25 @@ const ja: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "このタイトルは失敗しましたが、Scryer は原因を記録していません。もう一度お試しください。",
   "optical.status.titleHeld": "対応が必要なタイトルがあります",
+  "optical.refusal.readNotDescrambled":
+    "このディスクから読み取った内容の一部は暗号化されたままで、再生できません。ディスクをきれいにして、もう一度読み取ってください。",
+  "optical.refusal.readIncompleteTitle":
+    "このディスクから読み取った内容は、このタイトルの終わりより前で途切れています。ディスクをきれいにして、もう一度読み取ってください。",
+  "optical.import.notDescrambledHeld":
+    "このタイトルの一部は暗号化されたままで、再生できません: {{files}}。ディスクをきれいにしてもう一度読み取るか、この読み取りをそのまま使ってください。",
+  "optical.import.incompleteHeld":
+    "この読み取りは、このタイトルの終わりより前で途切れています: {{files}}。ディスクをきれいにしてもう一度読み取るか、この読み取りをそのまま使ってください。",
+  "optical.evidence.vouched":
+    "確認済み: このタイトルは最後まで読み取られています。",
+  "optical.evidence.damaged": "確認済み: このタイトルの一部が破損しています。",
+  "optical.evidence.notDescrambled":
+    "確認済み: このタイトルの一部は暗号化されたままです。",
+  "optical.evidence.incomplete":
+    "確認済み: このタイトルの終わりの部分がありません。",
+  "optical.evidence.inconclusive":
+    "確認しましたが、このタイトルがすべて読み取られたかどうかは確かではありません。",
+  "optical.evidence.badAt":
+    "{{size}} が不良です。最初の箇所は {{file}} のセクター {{sector}} です。",
   "optical.import.unvouchedHeld":
     "読み取りツールは問題を報告していませんが、このタイトル全体を読み取れたことを確認できません: {{files}}。この読み取りをそのまま使うか、ディスクを再度読み取ってください。",
   "optical.film.inspectingNoTitle":

@@ -16030,6 +16030,11 @@ const nb: LocaleDictionary = {
     "Den stoppet: arbeidsmappen kunne ikke brukes.",
   "transcoding.localWorker.exit.scratchLocked":
     "Den stoppet: en annen arbeiderprosess bruker arbeidsmappen.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Den stoppet: den er ikke registrert hos Scryer.",
+  "transcoding.localWorker.exit.refused": "Den stoppet: Scryer avviste den.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Den stoppet: Scryer-instansen som svarte, er ikke den den ble registrert hos.",
   "transcoding.localWorker.exit.failed":
     "Den stoppet etter en feil. Scryers logg har detaljene.",
   "transcoding.localWorker.exit.killed":
@@ -16385,6 +16390,27 @@ const nb: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Blandet eller uklart, avflettet med felthastighet",
   "transcoding.record.fields.UNKNOWN": "Ukjent for denne versjonen",
+  "transcoding.record.filmRate.APPLIED":
+    "Film med pulldown-flagg, satt til filmhastighet",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film med pulldown-flagg, resultatet er ukjent for denne versjonen",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film med pulldown-flagg, kildens timing er beholdt: det første bildet har ikke tidsstempel",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film med pulldown-flagg, kildens timing er beholdt: et bilde har ikke tidsstempel",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film med pulldown-flagg, kildens timing er beholdt: et bilde vises ikke i 2 eller 3 felt",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film med pulldown-flagg, kildens timing er beholdt: et bilde passer ikke til filmhastigheten",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film med pulldown-flagg, kildens timing er beholdt: tidsstemplene til bildene kunne ikke leses",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film med pulldown-flagg, kildens timing er beholdt: det tok for lang tid å lese alle bildene",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film med pulldown-flagg, kildens timing er beholdt: sammenligninger beholder kildens timing",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film med pulldown-flagg, kildens timing er beholdt: årsaken er ukjent for denne versjonen",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (bilde {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Samme som kilden",
   "transcoding.record.sourceBitDepth": "Kildens bitdybde",
   "transcoding.record.bits": "{{count}} bit",
@@ -16664,6 +16690,8 @@ const nb: LocaleDictionary = {
     "Arbeideren kunne ikke sikre hvordan ffmpeg leser kildefiler, så den tar ingen jobber.",
   "transcoding.health.probing":
     "Arbeideren starter og tester fortsatt den midlertidige mappen og ffmpeg. Den får jobber når testene er ferdige.",
+  "transcoding.health.paused":
+    "Arbeideren er satt på pause på maskinen sin. Den får ingen nye jobber før den gjenopptas der.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} hos arbeideren er eldre enn {{minimum}}, den eldste utgivelsen Scryer bruker, så den får ingen jobber.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -16932,6 +16960,11 @@ const nb: LocaleDictionary = {
     "Arbeideren kunne ikke bruke den midlertidige mappen.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "En annen arbeider bruker den midlertidige mappen.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Arbeideren er ikke registrert hos Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer avviste arbeideren.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Scryer-instansen som svarte, er ikke den arbeideren ble registrert hos.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Noe på verten skrev ut tekst før arbeideren startet, vanligvis en oppstartsfil for skallet. Sørg for at den ikke skriver ut noe når det ikke finnes en terminal.",
   "transcoding.refusal.sshWorkerFailed": "Arbeideren avsluttet med en feil.",
@@ -17547,6 +17580,8 @@ const nb: LocaleDictionary = {
     "Platelesing er slått av for denne workeren.",
   "optical.refusal.workerFfmpegUnsupported":
     "Denne workeren kan ikke lese plater, vise menyer eller lage forhåndsvisninger, fordi den ikke kjører en ny nok utgave av Scryers ffmpeg. Oppdater workeren og dens ffmpeg, og angi ingen annen ffmpeg for den.",
+  "optical.refusal.workerPaused":
+    "Workeren til denne stasjonen er satt på pause på maskinen sin. Gjenoppta den der, og prøv igjen.",
   "optical.refusal.keyFileNameInvalid": "Gi nøkkelfilen et vanlig filnavn.",
   "optical.refusal.makemkvKeyInvalid":
     "Dette er ikke en MakeMKV-registreringsnøkkel. Kontroller at hele nøkkelen er kopiert.",
@@ -17690,6 +17725,8 @@ const nb: LocaleDictionary = {
   "optical.progress.starting": "Starter lesing av disken på arbeideren",
   "optical.progress.workerReadOf":
     "Leser disken på arbeideren: {{read}} av {{total}}",
+  "optical.progress.checkingOf":
+    "Kontrollerer det som ble lest på arbeideren: {{checked}} av {{total}}",
   "optical.progress.copyOf": "Kopierer til Scryer: {{received}} av {{total}}",
   "optical.progress.copySoFar": "Kopierer til Scryer: {{received}} så langt",
   "optical.progress.resuming":
@@ -17816,6 +17853,8 @@ const nb: LocaleDictionary = {
   "optical.registration.unsupported":
     "MakeMKV-registrering: bare på selve workeren, som ikke tar imot nøkkel fra Scryer",
   "optical.registration.unknown": "MakeMKV-registrering: ukjent kilde",
+  "optical.registration.keyUnused":
+    "MakeMKV bruker registreringen som allerede finnes på arbeiderens vert. Nøkkelen arbeideren har, brukes ikke.",
   "optical.registration.enter": "Skriv inn en nøkkel",
   "optical.keyFiles.title": "Dine nøkkelfiler",
   "optical.keyFiles.help":
@@ -18002,6 +18041,8 @@ const nb: LocaleDictionary = {
     "Arbeideren brukte fortsatt filene den hadde beholdt fra et tidligere forsøk på denne lesingen.",
   "optical.cause.damaged":
     "Noen filer inneholder deler leseren ikke kunne lese.",
+  "optical.cause.unvouched":
+    "Alle filene ble kopiert, men leseren kan ikke bekrefte at de er riktige.",
   "optical.cause.readsDisagree":
     "To lesinger av platen ga forskjellige data for noen filer.",
   "optical.cause.notHeld": "Platen som ble lest, var ikke lenger i stasjonen.",
@@ -18080,6 +18121,25 @@ const nb: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Denne tittelen mislyktes, og Scryer registrerte ingen årsak. Prøv igjen.",
   "optical.status.titleHeld": "En tittel trenger oppmerksomhet",
+  "optical.refusal.readNotDescrambled":
+    "En del av det som ble lest fra denne platen, er fortsatt kryptert og kan ikke spilles av. Rengjør platen og les den på nytt.",
+  "optical.refusal.readIncompleteTitle":
+    "Det som ble lest fra denne platen, slutter før denne tittelen. Rengjør platen og les den på nytt.",
+  "optical.import.notDescrambledHeld":
+    "En del av denne tittelen er fortsatt kryptert og kan ikke spilles av: {{files}}. Rengjør platen og les den på nytt, eller bruk denne lesingen som den er.",
+  "optical.import.incompleteHeld":
+    "Denne lesingen slutter før denne tittelen: {{files}}. Rengjør platen og les den på nytt, eller bruk denne lesingen som den er.",
+  "optical.evidence.vouched": "Kontrollert: Hele denne tittelen ble lest.",
+  "optical.evidence.damaged":
+    "Kontrollert: En del av denne tittelen er skadet.",
+  "optical.evidence.notDescrambled":
+    "Kontrollert: En del av denne tittelen er fortsatt kryptert.",
+  "optical.evidence.incomplete":
+    "Kontrollert: Slutten av denne tittelen mangler.",
+  "optical.evidence.inconclusive":
+    "Kontrollert, men det er ikke sikkert at hele denne tittelen ble lest.",
+  "optical.evidence.badAt":
+    "{{size}} er skadet, først i {{file}} ved sektor {{sector}}.",
   "optical.import.unvouchedHeld":
     "Leseren meldte ikke om problemer, men kan ikke bekrefte at den leste hele denne tittelen: {{files}}. Bruk denne lesingen som den er, eller les platen på nytt.",
   "optical.film.inspectingNoTitle":

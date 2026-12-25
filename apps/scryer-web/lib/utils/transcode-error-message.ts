@@ -197,6 +197,10 @@ export const TRANSCODE_REFUSAL_KEYS = {
     "transcoding.refusal.sshWorkerScratchUnusable",
   TRANSCODE_SSH_WORKER_SCRATCH_LOCKED:
     "transcoding.refusal.sshWorkerScratchLocked",
+  TRANSCODE_SSH_WORKER_NOT_ENROLLED: "transcoding.refusal.sshWorkerNotEnrolled",
+  TRANSCODE_SSH_WORKER_REFUSED: "transcoding.refusal.sshWorkerRefused",
+  TRANSCODE_SSH_WORKER_CORE_NOT_TRUSTED:
+    "transcoding.refusal.sshWorkerCoreNotTrusted",
   TRANSCODE_SSH_WORKER_STREAM_NOT_CLEAN:
     "transcoding.refusal.sshWorkerStreamNotClean",
   TRANSCODE_SSH_WORKER_FAILED: "transcoding.refusal.sshWorkerFailed",
@@ -577,6 +581,7 @@ export const TRANSCODE_WORKER_HEALTH_KEYS = {
   WORKER_HARDWARE_ONLY_WITHOUT_HARDWARE:
     "transcoding.health.hardwareOnlyWithoutHardwareEncoder",
   WORKER_NO_USABLE_ENCODER: "transcoding.health.noUsableEncoder",
+  WORKER_PAUSED: "transcoding.health.paused",
   WORKER_PROBING: "transcoding.health.probing",
   WORKER_SCRATCH_BELOW_FLOOR: "transcoding.health.scratchBelowFloor",
   WORKER_SCRATCH_NOT_WRITABLE: "transcoding.health.scratchNotWritable",
@@ -627,6 +632,11 @@ export const TRANSCODE_LOCAL_WORKER_EXIT_KEYS = {
     "transcoding.localWorker.exit.scratchUnusable",
   TRANSCODE_LOCAL_WORKER_EXIT_SCRATCH_LOCKED:
     "transcoding.localWorker.exit.scratchLocked",
+  TRANSCODE_LOCAL_WORKER_EXIT_NOT_ENROLLED:
+    "transcoding.localWorker.exit.notEnrolled",
+  TRANSCODE_LOCAL_WORKER_EXIT_REFUSED: "transcoding.localWorker.exit.refused",
+  TRANSCODE_LOCAL_WORKER_EXIT_CORE_NOT_TRUSTED:
+    "transcoding.localWorker.exit.coreNotTrusted",
   TRANSCODE_LOCAL_WORKER_EXIT_FAILED: "transcoding.localWorker.exit.failed",
   TRANSCODE_LOCAL_WORKER_EXIT_KILLED: "transcoding.localWorker.exit.killed",
   TRANSCODE_LOCAL_WORKER_EXIT_LINK_TIMEOUT:

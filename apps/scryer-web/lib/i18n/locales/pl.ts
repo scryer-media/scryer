@@ -16142,6 +16142,11 @@ const pl: LocaleDictionary = {
     "Zatrzymał się: nie można użyć jego folderu roboczego.",
   "transcoding.localWorker.exit.scratchLocked":
     "Zatrzymał się: inny proces roboczy używa jego folderu roboczego.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Zatrzymał się: nie jest zarejestrowany w Scryerze.",
+  "transcoding.localWorker.exit.refused": "Zatrzymał się: Scryer go odrzucił.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Zatrzymał się: odpowiedział inny Scryer niż ten, w którym go zarejestrowano.",
   "transcoding.localWorker.exit.failed":
     "Zatrzymał się po błędzie. Szczegóły są w dzienniku Scryera.",
   "transcoding.localWorker.exit.killed":
@@ -16503,6 +16508,27 @@ const pl: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Mieszane lub niejasne, przeplot usunięty z częstotliwością półobrazów",
   "transcoding.record.fields.UNKNOWN": "Nieznane tej wersji",
+  "transcoding.record.filmRate.APPLIED":
+    "Film z flagami pulldown, ustawiony na liczbę klatek filmu",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film z flagami pulldown, wynik nieznany tej wersji",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film z flagami pulldown, zachowano czasy źródła: pierwsza klatka nie ma znacznika czasu",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film z flagami pulldown, zachowano czasy źródła: jedna z klatek nie ma znacznika czasu",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film z flagami pulldown, zachowano czasy źródła: jedna z klatek nie jest wyświetlana przez 2 lub 3 półobrazy",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film z flagami pulldown, zachowano czasy źródła: jedna z klatek nie pasuje do liczby klatek filmu",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film z flagami pulldown, zachowano czasy źródła: nie udało się odczytać znaczników czasu klatek",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film z flagami pulldown, zachowano czasy źródła: odczyt wszystkich klatek trwał zbyt długo",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film z flagami pulldown, zachowano czasy źródła: porównania zachowują czasy źródła",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film z flagami pulldown, zachowano czasy źródła: powód nieznany tej wersji",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (klatka {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Jak w źródle",
   "transcoding.record.sourceBitDepth": "Głębia bitowa źródła",
   "transcoding.record.bits": "{{count}} bitów",
@@ -16786,6 +16812,8 @@ const pl: LocaleDictionary = {
     "Proces roboczy nie mógł zabezpieczyć sposobu, w jaki ffmpeg odczytuje pliki źródłowe, więc nie przyjmuje zadań.",
   "transcoding.health.probing":
     "Proces roboczy uruchamia się i nadal testuje swój folder roboczy oraz ffmpeg. Dostanie zadania po zakończeniu testów.",
+  "transcoding.health.paused":
+    "Proces roboczy jest wstrzymany na swoim komputerze. Nie dostanie nowych zadań, dopóki nie zostanie tam wznowiony.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg {{release}} procesu roboczego jest starszy niż {{minimum}}, najstarsze wydanie używane przez Scryera, więc proces roboczy nie dostaje zadań.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -17053,6 +17081,11 @@ const pl: LocaleDictionary = {
     "Proces roboczy nie mógł użyć folderu roboczego.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Inny proces roboczy używa folderu roboczego.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Proces roboczy nie jest zarejestrowany w Scryerze.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer odrzucił proces roboczy.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Odpowiedział inny Scryer niż ten, w którym zarejestrowano proces roboczy.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Coś na hoście wypisało tekst, zanim proces roboczy się uruchomił, zwykle plik startowy powłoki. Spraw, aby bez terminala niczego nie wypisywał.",
   "transcoding.refusal.sshWorkerFailed": "Proces roboczy zakończył się błędem.",
@@ -17669,6 +17702,8 @@ const pl: LocaleDictionary = {
     "Odczyt płyt jest wyłączony dla tego workera.",
   "optical.refusal.workerFfmpegUnsupported":
     "Ten worker nie może odczytywać płyt, pokazywać menu ani tworzyć podglądów, ponieważ nie używa wystarczająco nowej kompilacji ffmpeg Scryera. Zaktualizuj workera i jego ffmpeg i nie ustawiaj mu innego ffmpeg.",
+  "optical.refusal.workerPaused":
+    "Worker tego napędu jest wstrzymany na swoim komputerze. Wznów go tam i spróbuj ponownie.",
   "optical.refusal.keyFileNameInvalid":
     "Nadaj plikowi kluczy zwykłą nazwę pliku.",
   "optical.refusal.makemkvKeyInvalid":
@@ -17814,6 +17849,8 @@ const pl: LocaleDictionary = {
   "optical.progress.starting": "Rozpoczynanie odczytu płyty na workerze",
   "optical.progress.workerReadOf":
     "Odczyt płyty na workerze: {{read}} z {{total}}",
+  "optical.progress.checkingOf":
+    "Sprawdzanie odczytanych danych na workerze: {{checked}} z {{total}}",
   "optical.progress.copyOf": "Kopiowanie do Scryera: {{received}} z {{total}}",
   "optical.progress.copySoFar": "Kopiowanie do Scryera: dotąd {{received}}",
   "optical.progress.resuming":
@@ -17940,6 +17977,8 @@ const pl: LocaleDictionary = {
   "optical.registration.unsupported":
     "Rejestracja MakeMKV: tylko na samym workerze, który nie przyjmuje klucza ze Scryera",
   "optical.registration.unknown": "Rejestracja MakeMKV: źródło nieznane",
+  "optical.registration.keyUnused":
+    "MakeMKV używa rejestracji, która już jest na hoście procesu roboczego. Klucz, który ma proces roboczy, nie jest używany.",
   "optical.registration.enter": "Wprowadź klucz",
   "optical.keyFiles.title": "Twoje pliki kluczy",
   "optical.keyFiles.help":
@@ -18133,6 +18172,8 @@ const pl: LocaleDictionary = {
     "Proces roboczy nadal używał plików zachowanych z wcześniejszej próby tego odczytu.",
   "optical.cause.damaged":
     "Niektóre pliki zawierają fragmenty, których program nie mógł odczytać.",
+  "optical.cause.unvouched":
+    "Skopiowano wszystkie pliki, ale czytnik nie może potwierdzić, że są poprawne.",
   "optical.cause.readsDisagree":
     "Dwa odczyty płyty dały różne dane dla niektórych plików.",
   "optical.cause.notHeld": "Odczytywanej płyty nie było już w napędzie.",
@@ -18213,6 +18254,23 @@ const pl: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Ten tytuł nie powiódł się, a Scryer nie zapisał przyczyny. Spróbuj ponownie.",
   "optical.status.titleHeld": "Jeden tytuł wymaga uwagi",
+  "optical.refusal.readNotDescrambled":
+    "Część tego, co odczytano z tej płyty, jest nadal zaszyfrowana i nie da się jej odtworzyć. Wyczyść płytę i odczytaj ją ponownie.",
+  "optical.refusal.readIncompleteTitle":
+    "To, co odczytano z tej płyty, kończy się przed końcem tego tytułu. Wyczyść płytę i odczytaj ją ponownie.",
+  "optical.import.notDescrambledHeld":
+    "Część tego tytułu jest nadal zaszyfrowana i nie da się jej odtworzyć: {{files}}. Wyczyść płytę i odczytaj ją ponownie albo użyj tego odczytu bez zmian.",
+  "optical.import.incompleteHeld":
+    "Ten odczyt kończy się przed końcem tego tytułu: {{files}}. Wyczyść płytę i odczytaj ją ponownie albo użyj tego odczytu bez zmian.",
+  "optical.evidence.vouched": "Sprawdzono: ten tytuł odczytano w całości.",
+  "optical.evidence.damaged": "Sprawdzono: część tego tytułu jest uszkodzona.",
+  "optical.evidence.notDescrambled":
+    "Sprawdzono: część tego tytułu jest nadal zaszyfrowana.",
+  "optical.evidence.incomplete": "Sprawdzono: brakuje końca tego tytułu.",
+  "optical.evidence.inconclusive":
+    "Sprawdzono, ale nie ma pewności, że ten tytuł odczytano w całości.",
+  "optical.evidence.badAt":
+    "Wadliwe: {{size}}, najpierw w {{file}} w sektorze {{sector}}.",
   "optical.import.unvouchedHeld":
     "Czytnik nie zgłosił problemu, ale nie może potwierdzić, że odczytał ten tytuł w całości: {{files}}. Użyj tego odczytu takim, jaki jest, albo odczytaj płytę ponownie.",
   "optical.film.inspectingNoTitle":

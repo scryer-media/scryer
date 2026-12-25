@@ -44,6 +44,7 @@ export const OPTICAL_READ_CAUSE_KEYS: Readonly<
   READ_FILE_KEPT: "optical.cause.fileKept",
   READ_KEPT_IN_USE: "optical.cause.keptInUse",
   READ_DAMAGED: "optical.cause.damaged",
+  READ_UNVOUCHED: "optical.cause.unvouched",
   READ_READS_DISAGREE: "optical.cause.readsDisagree",
   READ_DISC_NOT_HELD: "optical.cause.notHeld",
   READ_TITLE_NOT_SENT: "optical.cause.titleNotSent",
@@ -120,9 +121,9 @@ export function opticalReadCauseText(
       }),
     );
   }
-  // A damaged read counts its files without how many it looked at.
+  // Such a read counts its files without how many it looked at.
   if (
-    cause.kind === "READ_DAMAGED" &&
+    (cause.kind === "READ_DAMAGED" || cause.kind === "READ_UNVOUCHED") &&
     cause.of === null &&
     Number(cause.count) > 0
   ) {

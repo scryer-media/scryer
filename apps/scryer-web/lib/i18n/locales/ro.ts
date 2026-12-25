@@ -16326,6 +16326,11 @@ const ro: LocaleDictionary = {
     "S-a oprit: folderul său de lucru nu a putut fi folosit.",
   "transcoding.localWorker.exit.scratchLocked":
     "S-a oprit: alt proces de lucrător folosește folderul său de lucru.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "S-a oprit: nu este înrolat la Scryer.",
+  "transcoding.localWorker.exit.refused": "S-a oprit: Scryer l-a refuzat.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "S-a oprit: a răspuns alt Scryer decât cel la care a fost înrolat.",
   "transcoding.localWorker.exit.failed":
     "S-a oprit după o eroare. Jurnalul Scryer conține detaliile.",
   "transcoding.localWorker.exit.killed":
@@ -16684,6 +16689,27 @@ const ro: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Mixt sau neclar, deîntrețesut la cadența câmpurilor",
   "transcoding.record.fields.UNKNOWN": "Necunoscut acestei versiuni",
+  "transcoding.record.filmRate.APPLIED":
+    "Film cu indicatori pulldown, setat la cadența filmului",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film cu indicatori pulldown, rezultat necunoscut acestei versiuni",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: primul cadru nu are marcaj de timp",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: un cadru nu are marcaj de timp",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: un cadru nu este afișat timp de 2 sau 3 câmpuri",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: un cadru nu se potrivește cu cadența filmului",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: marcajele de timp ale cadrelor nu au putut fi citite",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: citirea tuturor cadrelor a durat prea mult",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: comparațiile păstrează sincronizarea sursei",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film cu indicatori pulldown, sincronizarea sursei păstrată: motiv necunoscut acestei versiuni",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (cadrul {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "La fel ca sursa",
   "transcoding.record.sourceBitDepth": "Adâncimea de biți a sursei",
   "transcoding.record.bits": "{{count}} de biți",
@@ -16970,6 +16996,8 @@ const ro: LocaleDictionary = {
     "Lucrătorul nu a putut securiza modul în care ffmpeg citește fișierele sursă, așa că nu acceptă sarcini.",
   "transcoding.health.probing":
     "Lucrătorul pornește și încă își testează dosarul de lucru și ffmpeg. Va primi sarcini după încheierea testelor.",
+  "transcoding.health.paused":
+    "Lucrătorul este în pauză pe mașina lui. Nu va primi sarcini noi până când nu este reluat acolo.",
   "transcoding.health.ffmpegTooOld":
     "ffmpeg-ul lucrătorului {{release}} este mai vechi decât {{minimum}}, cea mai veche versiune folosită de Scryer, așa că nu primește sarcini.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -17242,6 +17270,11 @@ const ro: LocaleDictionary = {
     "Lucrătorul nu a putut folosi folderul de lucru.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Alt lucrător folosește folderul de lucru.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Lucrătorul nu este înrolat la Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer a refuzat lucrătorul.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "A răspuns alt Scryer decât cel la care a fost înrolat lucrătorul.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Ceva de pe gazdă a afișat text înainte de pornirea lucrătorului, de obicei un fișier de pornire al shell-ului. Faceți-l să nu afișeze nimic când nu există un terminal.",
   "transcoding.refusal.sshWorkerFailed": "Lucrătorul s-a încheiat cu o eroare.",
@@ -17867,6 +17900,8 @@ const ro: LocaleDictionary = {
     "Citirea discurilor este oprită pentru acest worker.",
   "optical.refusal.workerFfmpegUnsupported":
     "Acest worker nu poate citi discuri, afișa meniuri sau face previzualizări, deoarece nu rulează o versiune suficient de recentă a ffmpeg-ului Scryer. Actualizează workerul și ffmpeg-ul lui și nu îi seta alt ffmpeg.",
+  "optical.refusal.workerPaused":
+    "Workerul acestei unități este în pauză pe mașina lui. Reluați-l acolo, apoi încercați din nou.",
   "optical.refusal.keyFileNameInvalid":
     "Dați fișierului de chei un nume simplu de fișier.",
   "optical.refusal.makemkvKeyInvalid":
@@ -18015,6 +18050,8 @@ const ro: LocaleDictionary = {
   "optical.progress.starting": "Se pornește citirea discului pe worker",
   "optical.progress.workerReadOf":
     "Se citește discul pe worker: {{read}} din {{total}}",
+  "optical.progress.checkingOf":
+    "Se verifică datele citite pe worker: {{checked}} din {{total}}",
   "optical.progress.copyOf": "Se copiază în Scryer: {{received}} din {{total}}",
   "optical.progress.copySoFar": "Se copiază în Scryer: {{received}} până acum",
   "optical.progress.resuming":
@@ -18144,6 +18181,8 @@ const ro: LocaleDictionary = {
   "optical.registration.unsupported":
     "Înregistrare MakeMKV: doar pe worker, care nu acceptă o cheie de la Scryer",
   "optical.registration.unknown": "Înregistrare MakeMKV: sursă necunoscută",
+  "optical.registration.keyUnused":
+    "MakeMKV folosește înregistrarea existentă deja pe gazda lucrătorului. Cheia pe care o are lucrătorul nu este folosită.",
   "optical.registration.enter": "Introdu o cheie",
   "optical.keyFiles.title": "Fișierele tale de chei",
   "optical.keyFiles.help":
@@ -18335,6 +18374,8 @@ const ro: LocaleDictionary = {
     "Lucrătorul încă folosea fișierele păstrate de la o încercare anterioară a acestei citiri.",
   "optical.cause.damaged":
     "Unele fișiere conțin părți pe care cititorul nu le-a putut citi.",
+  "optical.cause.unvouched":
+    "Toate fișierele au fost copiate, dar cititorul nu poate confirma că sunt corecte.",
   "optical.cause.readsDisagree":
     "Două citiri ale discului au dat date diferite pentru unele fișiere.",
   "optical.cause.notHeld": "Discul citit nu mai era în unitate.",
@@ -18415,6 +18456,25 @@ const ro: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Acest titlu a eșuat, iar Scryer nu a înregistrat nicio cauză. Încearcă din nou.",
   "optical.status.titleHeld": "Un titlu necesită atenție",
+  "optical.refusal.readNotDescrambled":
+    "O parte din ce s-a citit de pe acest disc este încă criptată și nu se va reda. Curăță discul și citește-l din nou.",
+  "optical.refusal.readIncompleteTitle":
+    "Ce s-a citit de pe acest disc se termină înaintea acestui titlu. Curăță discul și citește-l din nou.",
+  "optical.import.notDescrambledHeld":
+    "O parte din acest titlu este încă criptată și nu se va reda: {{files}}. Curăță discul și citește-l din nou sau folosește această citire așa cum este.",
+  "optical.import.incompleteHeld":
+    "Această citire se termină înaintea acestui titlu: {{files}}. Curăță discul și citește-l din nou sau folosește această citire așa cum este.",
+  "optical.evidence.vouched":
+    "Verificat: acest titlu a fost citit în întregime.",
+  "optical.evidence.damaged":
+    "Verificat: o parte din acest titlu este deteriorată.",
+  "optical.evidence.notDescrambled":
+    "Verificat: o parte din acest titlu este încă criptată.",
+  "optical.evidence.incomplete": "Verificat: lipsește sfârșitul acestui titlu.",
+  "optical.evidence.inconclusive":
+    "Verificat, dar nu este sigur că acest titlu a fost citit în întregime.",
+  "optical.evidence.badAt":
+    "{{size}} cu defecte, mai întâi în {{file}} la sectorul {{sector}}.",
   "optical.import.unvouchedHeld":
     "Cititorul nu a raportat nicio problemă, dar nu poate confirma că a citit acest titlu în întregime: {{files}}. Folosește această citire așa cum este sau citește discul din nou.",
   "optical.film.inspectingNoTitle":

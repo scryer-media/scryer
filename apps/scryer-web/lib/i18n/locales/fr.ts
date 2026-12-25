@@ -16347,6 +16347,12 @@ const fr: LocaleDictionary = {
     "Il s'est arrêté : son dossier de travail n'a pas pu être utilisé.",
   "transcoding.localWorker.exit.scratchLocked":
     "Il s'est arrêté : un autre processus worker utilise son dossier de travail.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Il s'est arrêté : il n'est pas inscrit auprès de Scryer.",
+  "transcoding.localWorker.exit.refused":
+    "Il s'est arrêté : Scryer l'a refusé.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Il s'est arrêté : le Scryer qui a répondu n'est pas celui auprès duquel il a été inscrit.",
   "transcoding.localWorker.exit.failed":
     "Il s'est arrêté après une erreur. Le journal de Scryer contient les détails.",
   "transcoding.localWorker.exit.killed":
@@ -16709,6 +16715,27 @@ const fr: LocaleDictionary = {
   "transcoding.record.fields.MIXED":
     "Mixte ou incertain, désentrelacé à la cadence des trames",
   "transcoding.record.fields.UNKNOWN": "Inconnu de cette version",
+  "transcoding.record.filmRate.APPLIED":
+    "Film avec indicateurs de pulldown, réglé à la cadence du film",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film avec indicateurs de pulldown, résultat inconnu de cette version",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film avec indicateurs de pulldown, minutage de la source conservé : la première image n'a pas d'horodatage",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film avec indicateurs de pulldown, minutage de la source conservé : une image n'a pas d'horodatage",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film avec indicateurs de pulldown, minutage de la source conservé : une image n'est pas affichée pendant 2 ou 3 trames",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film avec indicateurs de pulldown, minutage de la source conservé : une image ne correspond pas à la cadence du film",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film avec indicateurs de pulldown, minutage de la source conservé : les horodatages des images n'ont pas pu être lus",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film avec indicateurs de pulldown, minutage de la source conservé : la lecture de toutes les images a pris trop de temps",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film avec indicateurs de pulldown, minutage de la source conservé : les comparaisons conservent le minutage de la source",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film avec indicateurs de pulldown, minutage de la source conservé : raison inconnue de cette version",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (image {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Identique à la source",
   "transcoding.record.sourceBitDepth": "Profondeur de bits de la source",
   "transcoding.record.bits": "{{count}} bits",
@@ -16994,6 +17021,8 @@ const fr: LocaleDictionary = {
     "Le worker n’a pas pu sécuriser la lecture des fichiers source par ffmpeg ; il ne prend donc aucune tâche.",
   "transcoding.health.probing":
     "Le worker démarre et teste encore son dossier de travail et ffmpeg. Il recevra des tâches une fois les tests terminés.",
+  "transcoding.health.paused":
+    "Le worker est en pause sur sa machine. Il ne recevra aucune nouvelle tâche tant qu’il n’y sera pas relancé.",
   "transcoding.health.ffmpegTooOld":
     "Le ffmpeg {{release}} du worker est antérieur à {{minimum}}, la plus ancienne version utilisée par Scryer ; il ne reçoit donc aucune tâche.",
   "transcoding.health.ffmpegReleaseUnknown":
@@ -17265,6 +17294,11 @@ const fr: LocaleDictionary = {
     "Le worker n'a pas pu utiliser le dossier de travail.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Un autre worker utilise le dossier de travail.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Le worker n'est pas inscrit auprès de Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer a refusé le worker.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Le Scryer qui a répondu n'est pas celui auprès duquel le worker a été inscrit.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Quelque chose sur l’hôte a affiché du texte avant le démarrage du worker, généralement un fichier de démarrage du shell. Faites en sorte qu’il n’affiche rien sans terminal.",
   "transcoding.refusal.sshWorkerFailed": "Le worker s'est arrêté sur un échec.",
@@ -17902,6 +17936,8 @@ const fr: LocaleDictionary = {
     "La lecture des disques est désactivée pour ce worker.",
   "optical.refusal.workerFfmpegUnsupported":
     "Ce worker ne peut ni lire de disques, ni afficher de menus, ni créer d’aperçus, car il n’utilise pas une version assez récente du ffmpeg de Scryer. Mettez à jour le worker et son ffmpeg, et ne lui indiquez aucun autre ffmpeg.",
+  "optical.refusal.workerPaused":
+    "Le worker de ce lecteur est en pause sur sa machine. Relancez-le sur celle-ci, puis réessayez.",
   "optical.refusal.keyFileNameInvalid":
     "Donnez au fichier de clés un simple nom de fichier.",
   "optical.refusal.makemkvKeyInvalid":
@@ -18053,6 +18089,8 @@ const fr: LocaleDictionary = {
     "Démarrage de la lecture du disque sur le worker",
   "optical.progress.workerReadOf":
     "Lecture du disque sur le worker : {{read}} sur {{total}}",
+  "optical.progress.checkingOf":
+    "Vérification des données lues sur le worker : {{checked}} sur {{total}}",
   "optical.progress.copyOf": "Copie vers Scryer : {{received}} sur {{total}}",
   "optical.progress.copySoFar":
     "Copie vers Scryer : {{received}} pour l'instant",
@@ -18181,6 +18219,8 @@ const fr: LocaleDictionary = {
   "optical.registration.unsupported":
     "Enregistrement MakeMKV : uniquement sur le worker lui-même, qui n'accepte pas de clé de Scryer",
   "optical.registration.unknown": "Enregistrement MakeMKV : origine inconnue",
+  "optical.registration.keyUnused":
+    "MakeMKV utilise l'enregistrement déjà présent sur l'hôte du worker. La clé que détient le worker n'est pas utilisée.",
   "optical.registration.enter": "Saisir une clé",
   "optical.keyFiles.title": "Vos fichiers de clés",
   "optical.keyFiles.help":
@@ -18377,6 +18417,8 @@ const fr: LocaleDictionary = {
     "Le worker utilisait encore les fichiers conservés d'une tentative précédente de cette lecture.",
   "optical.cause.damaged":
     "Certains fichiers contiennent des parties que le programme de lecture n'a pas pu lire.",
+  "optical.cause.unvouched":
+    "Tous les fichiers ont été copiés, mais le programme de lecture ne peut pas confirmer qu'ils sont corrects.",
   "optical.cause.readsDisagree":
     "Deux lectures du disque ont donné des données différentes pour certains fichiers.",
   "optical.cause.notHeld":
@@ -18459,6 +18501,24 @@ const fr: LocaleDictionary = {
   "optical.refusal.titleFailed":
     "Ce titre a échoué et Scryer n'a enregistré aucune cause. Réessayez.",
   "optical.status.titleHeld": "Un titre demande votre attention",
+  "optical.refusal.readNotDescrambled":
+    "Une partie de ce qui a été lu sur ce disque est encore chiffrée et ne pourra pas être lue par un lecteur. Nettoyez le disque et relancez la lecture.",
+  "optical.refusal.readIncompleteTitle":
+    "Ce qui a été lu sur ce disque s’arrête avant la fin de ce titre. Nettoyez le disque et relancez la lecture.",
+  "optical.import.notDescrambledHeld":
+    "Une partie de ce titre est encore chiffrée et inutilisable : {{files}}. Nettoyez le disque et relancez la lecture, ou utilisez cette lecture telle quelle.",
+  "optical.import.incompleteHeld":
+    "Cette lecture s’arrête avant la fin de ce titre : {{files}}. Nettoyez le disque et relancez la lecture, ou utilisez cette lecture telle quelle.",
+  "optical.evidence.vouched": "Vérifié : ce titre a été lu en entier.",
+  "optical.evidence.damaged":
+    "Vérifié : une partie de ce titre est endommagée.",
+  "optical.evidence.notDescrambled":
+    "Vérifié : une partie de ce titre est encore chiffrée.",
+  "optical.evidence.incomplete": "Vérifié : la fin de ce titre manque.",
+  "optical.evidence.inconclusive":
+    "Vérifié, mais il n’est pas certain que ce titre ait été lu en entier.",
+  "optical.evidence.badAt":
+    "{{size}} en erreur, d’abord dans {{file}} au secteur {{sector}}.",
   "optical.import.unvouchedHeld":
     "Le logiciel de lecture n'a signalé aucun problème, mais ne peut pas confirmer qu'il a lu ce titre en entier : {{files}}. Utilisez cette lecture telle quelle, ou relisez le disque.",
   "optical.film.inspectingNoTitle":
