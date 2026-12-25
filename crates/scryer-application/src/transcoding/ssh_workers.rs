@@ -580,24 +580,58 @@ impl SshWorkerRunner {
         match served {
             None => Ok(false),
             Some(Ok(())) => Ok(true),
-            // A start-up exit code says more than the link did, and output
-            // that never was a link says more than the handshake's failure.
-            // A plain failure exit says less than a link refusal with a
-            // code, such as a key that does not match.
-            Some(Err(error)) => {
-                let exited = exit.as_ref().and_then(exit_refusal);
-                let plain = exited.as_ref().is_some_and(|e| {
-                    e.validation_reason() == Some(refusal::SshWorkerReason::Failed.code())
-                });
-                Err(match exited {
-                    Some(exited) if !plain => exited,
-                    _ if clean.get() == Some(&false) => stream_not_clean(),
-                    _ if error.validation_reason().is_some() => error,
-                    Some(exited) => exited,
-                    None => error,
-                })
-            }
+            Some(Err(error)) => Err(why_not_linked(exit.as_ref(), clean.get().copied(), error)),
         }
+    }
+}
+
+/// Why a worker whose link failed with `link` is not connected: `exit` is how
+/// the host said it ended, `clean` whether its output began as a link does.
+///
+/// A start-up exit code says more than the link did, and output that never
+/// was a link says more than the handshake's failure. A plain failure exit
+/// says less than a link refusal with a code, and an exit that says Scryer
+/// refused the worker says less than the link's own word for why, such as a
+/// key that does not match.
+fn why_not_linked(exit: Option<&RemoteExit>, clean: Option<bool>, link: AppError) -> AppError {
+    use crate::transcoding::started_workers::refusal::StartedWorkerReason;
+    use refusal::SshWorkerReason;
+    let exited = exit.and_then(exit_refusal);
+    let exit_says_more = match exited.as_ref().and_then(SshWorkerReason::of) {
+        None | Some(SshWorkerReason::Failed) => false,
+        Some(SshWorkerReason::Refused) => match StartedWorkerReason::of(&link) {
+            Some(
+                StartedWorkerReason::KeyMismatch
+                | StartedWorkerReason::Revoked
+                | StartedWorkerReason::ProtocolMismatch,
+            ) => false,
+            Some(
+                StartedWorkerReason::HandshakeFailed
+                | StartedWorkerReason::LinkTimeout
+                | StartedWorkerReason::LinkDown
+                | StartedWorkerReason::NotFound,
+            )
+            | None => true,
+        },
+        Some(
+            SshWorkerReason::StreamsMissing
+            | SshWorkerReason::NotFound
+            | SshWorkerReason::NotExecutable
+            | SshWorkerReason::Usage
+            | SshWorkerReason::StateUnusable
+            | SshWorkerReason::ScratchUnusable
+            | SshWorkerReason::ScratchLocked
+            | SshWorkerReason::NotEnrolled
+            | SshWorkerReason::CoreNotTrusted
+            | SshWorkerReason::StreamNotClean,
+        ) => true,
+    };
+    match exited {
+        Some(exited) if exit_says_more => exited,
+        _ if clean == Some(false) => stream_not_clean(),
+        _ if link.validation_reason().is_some() => link,
+        Some(exited) => exited,
+        None => link,
     }
 }
 
