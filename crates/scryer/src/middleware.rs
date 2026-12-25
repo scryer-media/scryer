@@ -1427,6 +1427,8 @@ pub(crate) async fn graphql_ws_handler(
                 rate_limiter,
                 rate_limit_provenance,
             });
+            let sign_in_failed = tokio_util::sync::CancellationToken::new();
+            let sign_in_failed_for_init = sign_in_failed.clone();
             let connection = GraphQLWebSocket::new(stream, executor, protocol)
                 .with_data(initial_data)
                 .on_connection_init(move |value: async_graphql::Value| {
@@ -1441,6 +1443,7 @@ pub(crate) async fn graphql_ws_handler(
                     let explorer_sender = explorer_sender.clone();
                     let user_revocation_sender = user_revocation_sender.clone();
                     let auth_runtime = auth_runtime_for_init.clone();
+                    let sign_in_failed = sign_in_failed_for_init.clone();
                     async move {
                         let value = value.into_json()?;
                         let auth_value = value.get("Authorization").and_then(|v| v.as_str());
@@ -1461,8 +1464,13 @@ pub(crate) async fn graphql_ws_handler(
                                 proof_value,
                             },
                         )
-                        .await?;
-                        let mut actor = actor;
+                        .await;
+                        let mut actor = match actor {
+                            Ok(actor) => actor,
+                            Err(error) => {
+                                return Err(refuse_ws_sign_in(error, &sign_in_failed).await);
+                            }
+                        };
                         if let Some(value) = value.get(api_explorer::HEADER) {
                             let mode =
                                 api_explorer::AccessMode::parse(value.as_str().unwrap_or(""))
@@ -1531,6 +1539,9 @@ pub(crate) async fn graphql_ws_handler(
                 // A permission change or deletion of this connection's user
                 // closes only that user's connections the same way.
                 _ = until_connection_user_revoked(user_revocation) => {}
+                // Not a refusal: the socket ends without a close code and the
+                // client connects again.
+                _ = sign_in_failed.cancelled() => {}
             }
         })
 }
@@ -3181,10 +3192,29 @@ struct WsConnectionInitActorRequest<'a> {
     proof_value: Option<&'a str>,
 }
 
+/// The error that refuses a WebSocket's sign-in. Refusing closes the socket
+/// with 4403, which tells the client to sign in again, so only a refused
+/// credential may do it. On any other failure, such as a database that does
+/// not answer, this cancels `failed` and never returns: whoever waits for
+/// `failed` ends the connection.
+async fn refuse_ws_sign_in(
+    error: AppError,
+    failed: &tokio_util::sync::CancellationToken,
+) -> async_graphql::Error {
+    match error {
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => to_gql_error(error),
+        error => {
+            tracing::error!(%error, "failed to sign in a GraphQL WebSocket");
+            failed.cancel();
+            std::future::pending().await
+        }
+    }
+}
+
 async fn resolve_ws_connection_init_actor(
     app: &AppUseCase,
     request: WsConnectionInitActorRequest<'_>,
-) -> Result<Option<ResolvedActor>, async_graphql::Error> {
+) -> AppResult<Option<ResolvedActor>> {
     let WsConnectionInitActorRequest {
         auth_enabled,
         local_bypass_active,
@@ -3198,12 +3228,10 @@ async fn resolve_ws_connection_init_actor(
 
     if let Some(raw) = auth_value {
         return match parse_bearer_token(raw) {
-            Some(token) if is_api_key_credential(token) => {
-                Err(to_gql_error(AppError::unauthorized_reason(
-                    crate::error_reasons::HTTP_WEBSOCKET_API_KEY_UNSUPPORTED,
-                    "API keys are not supported for WebSocket connections",
-                )))
-            }
+            Some(token) if is_api_key_credential(token) => Err(AppError::unauthorized_reason(
+                crate::error_reasons::HTTP_WEBSOCKET_API_KEY_UNSUPPORTED,
+                "API keys are not supported for WebSocket connections",
+            )),
             Some(token) => app
                 .identify_websocket_token_caller(token)
                 .await
@@ -3211,12 +3239,11 @@ async fn resolve_ws_connection_init_actor(
                     let actor = ResolvedActor::from(caller);
                     touch_oauth_grant_last_used_background(app, &actor);
                     Some(actor)
-                })
-                .map_err(to_gql_error),
-            None => Err(to_gql_error(AppError::unauthorized_reason(
+                }),
+            None => Err(AppError::unauthorized_reason(
                 crate::error_reasons::HTTP_AUTHORIZATION_HEADER_INVALID,
                 "invalid authorization header",
-            ))),
+            )),
         };
     }
 
@@ -3229,10 +3256,10 @@ async fn resolve_ws_connection_init_actor(
     }
 
     if authless_proof_required && !proof_state.validate_headers(headers, proof_value) {
-        return Err(to_gql_error(AppError::unauthorized_reason(
+        return Err(AppError::unauthorized_reason(
             crate::error_reasons::HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED,
             "Scryer web client proof is required for unauthenticated websocket access",
-        )));
+        ));
     }
 
     if !auth_enabled || local_bypass_active {
@@ -4951,7 +4978,7 @@ mod tests {
             Ok(_) => panic!("invalid WebSocket credentials must not fall back to authless access"),
             Err(error) => error,
         };
-        let wire = serde_json::to_value(unpositioned_graphql_error(error)).unwrap();
+        let wire = serde_json::to_value(unpositioned_graphql_error(to_gql_error(error))).unwrap();
         assert_eq!(wire["extensions"]["code"], "UNAUTHORIZED");
     }
 
@@ -5024,11 +5051,38 @@ mod tests {
                 }
                 Err(error) => error,
             };
-            let wire = serde_json::to_value(unpositioned_graphql_error(error)).unwrap();
+            let wire =
+                serde_json::to_value(unpositioned_graphql_error(to_gql_error(error))).unwrap();
             assert_eq!(wire["extensions"]["code"], "UNAUTHORIZED");
             assert_eq!(wire["extensions"]["reason"], reason);
             assert!(wire.get("locations").is_none());
         }
+    }
+
+    #[tokio::test]
+    async fn only_a_refused_credential_refuses_a_websocket_sign_in() {
+        let failed = tokio_util::sync::CancellationToken::new();
+        let refused = tokio::time::timeout(
+            Duration::from_mins(1),
+            refuse_ws_sign_in(AppError::Unauthorized("invalid token".into()), &failed),
+        )
+        .await
+        .expect("a refused credential is answered");
+        assert_eq!(refused.sent_code(), Some("UNAUTHORIZED"));
+        assert!(!failed.is_cancelled());
+
+        tokio::time::timeout(Duration::from_mins(1), async {
+            tokio::select! {
+                biased;
+                _ = refuse_ws_sign_in(
+                    AppError::Repository("database is locked".into()),
+                    &failed,
+                ) => panic!("a failed lookup must not refuse the sign-in"),
+                () = failed.cancelled() => {}
+            }
+        })
+        .await
+        .expect("a failed lookup ends the connection");
     }
 
     /// The options are those of the `/graphql` route.
@@ -5499,8 +5553,8 @@ mod tests {
 
     #[test]
     fn unpositioned_graphql_error_keeps_masking_and_extensions_without_a_location() {
-        let error = to_gql_error(AppError::Repository("private durability detail".into()));
-        let wire = serde_json::to_value(unpositioned_graphql_error(error)).unwrap();
+        let error = AppError::Repository("private durability detail".into());
+        let wire = serde_json::to_value(unpositioned_graphql_error(to_gql_error(error))).unwrap();
         assert_eq!(wire["message"], INTERNAL_SERVER_ERROR_MESSAGE);
         assert_eq!(wire["extensions"]["code"], "INTERNAL_ERROR");
         assert!(

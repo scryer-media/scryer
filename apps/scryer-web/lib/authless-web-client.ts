@@ -29,6 +29,11 @@ export async function getAuthlessWebClientProof(): Promise<string | null> {
   return inFlightProof;
 }
 
+/** Forgets a proof the server refused; the next use fetches another. */
+export function dropAuthlessWebClientProof() {
+  cachedProof = null;
+}
+
 async function fetchAuthlessWebClientProof(): Promise<string | null> {
   try {
     const response = await fetch(authlessClientUrl(), {
