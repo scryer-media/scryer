@@ -1769,9 +1769,9 @@ fn library_id_tag<'a>(captures: &Captures<'a>) -> Option<(ExternalIdProvider, &'
 
 /// An id tag in a folder or file name.
 ///
-/// `mal`, `kitsu` and the like are also words a title can end in ("... du Mal
-/// - 01"), so outside brackets those read as a tag only when they start a word
-/// and sit against their number with no space.
+/// `mal`, `kitsu` and the like are also words a title can end in
+/// ("... du Mal - 01"), so outside brackets those read as a tag only when they
+/// start a word and sit against their number with no space.
 fn library_id_token_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {

@@ -4790,6 +4790,9 @@ mod tests {
         assert_eq!(selected.year, Some(2019));
     }
 
+    /// Each resolve the gateway was asked for: the metadata type and its refs.
+    type ResolvedRefs = Arc<Mutex<Vec<(String, Vec<TitleExternalRef>)>>>;
+
     /// Answers a search by the AniDB or TVDB id it carries, and resolves Trakt
     /// id 77 to a series with TVDB id 900031.
     #[derive(Clone, Default)]
@@ -4797,7 +4800,7 @@ mod tests {
         searches: Arc<Mutex<Vec<MetadataSearchQuery>>>,
         /// The adult choice of every search, in order.
         adult_choices: Arc<Mutex<Vec<AdultTitles>>>,
-        resolved_refs: Arc<Mutex<Vec<(String, Vec<TitleExternalRef>)>>>,
+        resolved_refs: ResolvedRefs,
     }
 
     #[async_trait]
