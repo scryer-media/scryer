@@ -45,7 +45,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "cronstrue": "3.70.0",
+    "cronstrue": "3.71.0",
     "graphiql": "^6.1.1",
     "graphology": "0.26.0",
     "graphql": "^17.1.0",
@@ -57,9 +57,9 @@
     "react": "^19.3.1",
     "react-colorful": "^5.9.0",
     "react-dom": "^19.3.1",
-    "react-grid-layout": "2.3.0",
+    "react-grid-layout": "2.4.0",
     "react-router": "^8.5.5",
-    "sigma": "4.1.2",
+    "sigma": "4.1.4",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
@@ -87,9 +87,9 @@
     "vite-plugin-compression2": "^2.5.4"
   },
   "overrides": {
-    "@hono/node-server": "2.1.13",
+    "@hono/node-server": "2.2.0",
     "immutable": "5.2.1",
-    "minimatch": "11.0.18",
-    "dompurify": "3.5.1"
+    "minimatch": "11.0.27",
+    "dompurify": "3.5.2"
   }
 }
