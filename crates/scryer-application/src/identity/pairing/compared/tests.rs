@@ -1,5 +1,7 @@
 //! The engine on its own, with a made-up kind whose grant is a number.
 
+use scryer_transcode_link::pairing::Kind;
+
 use super::*;
 
 struct Kiosk;
@@ -10,7 +12,8 @@ struct Kiosk;
 struct Seat(u32);
 
 impl ComparedKind for Kiosk {
-    // The label logs use; the made-up kind has none of its own.
+    // What logs name and codes are worked out under; the made-up kind has
+    // none of its own.
     const KIND: PairingKind = PairingKind::TranscodeWorker;
     const LIMITS: RoomLimits = RoomLimits {
         most: 3,
@@ -40,7 +43,7 @@ fn nonce(key: u8) -> PairingBytes {
 fn start(room: &Room, key: u8, now: Instant) -> Result<StartedPairing, PairingCondition> {
     let application = Application {
         key: PairingBytes([key; 32]),
-        commitment: PairingBytes(commitment(&[key; 32], &nonce(key).0)),
+        commitment: PairingBytes(commitment(Kind::TranscodeWorker, &[key; 32], &nonce(key).0)),
         applicant: "lobby",
     };
     room.start(application, CORE_KEY, now, DateTime::UNIX_EPOCH)
@@ -99,6 +102,7 @@ fn no_code_is_shown_or_decided_before_the_reveal() {
             id: started.id.clone(),
             applicant: "lobby",
             code: digits(code(
+                Kind::TranscodeWorker,
                 &[1; 32],
                 &CORE_KEY.0,
                 &nonce(1).0,

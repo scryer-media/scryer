@@ -32,6 +32,7 @@ use std::fmt;
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use scryer_codec::base64::URL_SAFE_NO_PAD;
+use scryer_transcode_link::pairing::Kind;
 
 pub use compared::{Outcome, StartedPairing};
 
@@ -48,6 +49,15 @@ impl fmt::Display for PairingKind {
         f.write_str(match self {
             Self::TranscodeWorker => "transcode_worker",
         })
+    }
+}
+
+impl From<PairingKind> for Kind {
+    /// The kind whose labels its commitments and codes are hashed under.
+    fn from(kind: PairingKind) -> Self {
+        match kind {
+            PairingKind::TranscodeWorker => Self::TranscodeWorker,
+        }
     }
 }
 

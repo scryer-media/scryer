@@ -24,7 +24,7 @@ use super::{PairingBytes, PairingCondition, PairingKind, random_token};
 
 /// A kind of app that pairs by comparing a code.
 pub(crate) trait ComparedKind {
-    /// Which kind this is.
+    /// Which kind this is. Its commitments and codes are worked out under it.
     const KIND: PairingKind;
     /// The limits of its waiting room.
     const LIMITS: RoomLimits;
@@ -285,7 +285,8 @@ impl<K: ComparedKind> WaitingRoom<K> {
         }
         let application = &pairing.application;
         // `blake3::Hash` compares in constant time.
-        let shown = blake3::Hash::from_bytes(commitment(&application.key.0, &nonce.0));
+        let shown =
+            blake3::Hash::from_bytes(commitment(K::KIND.into(), &application.key.0, &nonce.0));
         if shown != application.commitment.0 {
             held.remove(at);
             drop(held);
@@ -296,6 +297,7 @@ impl<K: ComparedKind> WaitingRoom<K> {
         match pairing.stage {
             Stage::Committed => {
                 let code = code(
+                    K::KIND.into(),
                     &application.key.0,
                     &pairing.core_key.0,
                     &nonce.0,
