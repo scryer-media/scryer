@@ -119,14 +119,14 @@ pub(crate) struct DownloadFailureContext {
     pub blocklist_reason: Option<String>,
     /// The typed kind of failure, from [`crate::error_reasons::download_failure`],
     /// when Scryer classified it. `None` is a failure the client reported.
-    pub failure_code: Option<&'static str>,
+    pub failure_code: Option<crate::DownloadFailureReason>,
 }
 impl DownloadFailureContext {
     /// A release whose payload is itself bad is bad on every indexer that
     /// carries it, so its block names no indexer. Every other failure stays
     /// with the indexer that served it.
     fn blocks_every_indexer(&self) -> bool {
-        self.failure_code == Some(crate::error_reasons::download_failure::UNWANTED_EXECUTABLES)
+        self.failure_code == Some(crate::DownloadFailureReason::UnwantedExecutables)
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -285,7 +285,7 @@ async fn record_failed_release_outcome(
     failure_reason: Option<String>,
     blocklist_reason: Option<String>,
     source_password: Option<String>,
-    failure_code: Option<&'static str>,
+    failure_code: Option<crate::DownloadFailureReason>,
 ) {
     let title_id = title_id.map(str::trim).filter(|id| !id.is_empty());
     let normalized_source_title = normalize_release_name(source_title.as_deref());
@@ -357,7 +357,7 @@ async fn record_failed_release_outcome(
         client_name: normalized_client_name.clone(),
         client_type: normalized_client_type.clone(),
         quality: quality.clone(),
-        reason_code: failure_code.map(str::to_string),
+        reason_code: failure_code.map(|reason| reason.code().to_string()),
         reason: failure_reason,
         episode_ids: attribution.episode_ids.clone(),
         collection_id: attribution.collection_id.clone(),

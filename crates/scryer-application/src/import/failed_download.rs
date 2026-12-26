@@ -9,6 +9,31 @@ use crate::acquisition_workflow::{DownloadFailureContext, FailureHandlingOutcome
 use crate::tracked_downloads::TrackedDownload;
 use crate::{AppUseCase, ClientJobLocator};
 
+crate::reason_codes! {
+    /// The kinds of download failure Scryer classifies itself, rather than
+    /// relaying the download client's report.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum DownloadFailureReason {
+        /// The download holds nothing but executables. The release itself is bad,
+        /// so it is blocked on every indexer rather than only the one that
+        /// served it.
+        UnwantedExecutables => "DOWNLOAD_FAILURE_UNWANTED_EXECUTABLES",
+        /// A torrent of Scryer's own grab completed, and import took nothing from
+        /// it: every file lost to the library, or its archives could not be
+        /// extracted. It is failed so it seeds to its goal and is removed, and its
+        /// scope is searched again.
+        ImportRefused => "DOWNLOAD_FAILURE_IMPORT_REFUSED",
+        /// A torrent of Scryer's own grab made no download progress for the
+        /// configured time.
+        Stalled => "DOWNLOAD_FAILURE_STALLED",
+        /// A torrent that stalled before it finished stays in the download client
+        /// with its data: its seeding profile never removes, or the client reports
+        /// it as private. Scryer does nothing more with it.
+        StalledEntryKept => "DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
+    }
+}
+
 /// Detect failed downloads during the poll cycle.
 ///
 /// Called for downloads that have not reached a terminal tracked state. If the
@@ -96,7 +121,7 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
             // where it was and the next poll asks again.
             tracing::warn!(
                 %error,
-                reason_code = crate::error_reasons::download_origin::LOOKUP_FAILED,
+                reason_code = crate::DownloadOriginReason::LookupFailed.code(),
                 id = %td.id,
                 "could not read whether Scryer grabbed this failed download; keeping its state"
             );
@@ -134,17 +159,11 @@ pub async fn process_failed(app: &AppUseCase, td: &mut TrackedDownload) {
         .status_messages
         .iter()
         .find_map(|message| match message.kind {
-            Kind::UnwantedExecutables => Some((
-                message,
-                crate::error_reasons::download_failure::UNWANTED_EXECUTABLES,
-            )),
-            Kind::ImportRefused => Some((
-                message,
-                crate::error_reasons::download_failure::IMPORT_REFUSED,
-            )),
-            Kind::DownloadStalled => {
-                Some((message, crate::error_reasons::download_failure::STALLED))
+            Kind::UnwantedExecutables => {
+                Some((message, DownloadFailureReason::UnwantedExecutables))
             }
+            Kind::ImportRefused => Some((message, DownloadFailureReason::ImportRefused)),
+            Kind::DownloadStalled => Some((message, DownloadFailureReason::Stalled)),
             Kind::Informational
             | Kind::IdOnlyConfirmation
             | Kind::IdOnlyConflict

@@ -2112,7 +2112,7 @@ mod pack_blocklist_ledger_tests {
     /// in an imported member still blocks it.
     #[test]
     fn losing_to_the_library_blocks_a_pack_only_when_nothing_imported() {
-        let not_an_upgrade = crate::error_reasons::blocklist::IMPORT_NOT_AN_UPGRADE;
+        let not_an_upgrade = crate::BlocklistReason::ImportNotAnUpgrade.code();
 
         let mut nothing_imported = DownloadBlocklistLedger::default();
         nothing_imported.record_lost_to_library(

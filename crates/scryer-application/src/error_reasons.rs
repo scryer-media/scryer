@@ -3671,31 +3671,34 @@ pub mod indexer_category {
 pub mod download_client_path_mappings {
     /// Each remote path mapping line must use the REMOTE => LOCAL format.
     pub const REMOTE_PATH_MAPPINGS_LINE_INVALID: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineInvalid.code();
     /// A remote path mapping line is missing its local path.
     pub const REMOTE_PATH_MAPPINGS_LINE_REQUIRES_LOCAL_PATH: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_LOCAL_PATH";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineRequiresLocalPath.code();
     /// A remote path mapping's local path must be absolute.
     pub const REMOTE_PATH_MAPPINGS_LINE_LOCAL_PATH_INVALID: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_LOCAL_PATH_INVALID";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineLocalPathInvalid.code();
     /// A remote path mapping line repeats a remote path that is already mapped.
     pub const REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineDuplicatesExistingRemotePathRoot
+            .code();
     /// Invalid download client config JSON.
     pub const DOWNLOAD_CLIENT_CONFIG_JSON_INVALID: &str =
-        "DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID";
+        crate::DownloadPathMappingReason::DownloadClientConfigJsonInvalid.code();
     /// Remote_path_mappings must be a string.
     pub const REMOTE_PATH_MAPPINGS_INVALID: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID";
+        crate::DownloadPathMappingReason::RemotePathMappingsInvalid.code();
     /// A remote path mapping line is missing its remote path.
     pub const REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineRequiresRemotePath.code();
     /// A remote path mapping's remote path cannot start with whitespace.
     pub const REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_START_WHITESPACE: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_START_WHITESPACE";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineRemotePathCannotStartWhitespace
+            .code();
     /// A remote path mapping's remote path cannot end with whitespace.
     pub const REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_END_WHITESPACE: &str =
-        "DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_END_WHITESPACE";
+        crate::DownloadPathMappingReason::RemotePathMappingsLineRemotePathCannotEndWhitespace
+            .code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         REMOTE_PATH_MAPPINGS_LINE_INVALID,
@@ -4001,7 +4004,7 @@ pub mod authorization {
 
 pub mod download_client_config {
     /// Invalid download client config JSON.
-    pub const JSON_INVALID: &str = "DOWNLOAD_CLIENT_CONFIG_JSON_INVALID";
+    pub const JSON_INVALID: &str = crate::DownloadClientConfigReason::JsonInvalid.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[JSON_INVALID];
 }
@@ -6430,19 +6433,19 @@ pub mod download_failure {
     /// The download holds nothing but executables. The release itself is bad,
     /// so it is blocked on every indexer rather than only the one that
     /// served it.
-    pub const UNWANTED_EXECUTABLES: &str = "DOWNLOAD_FAILURE_UNWANTED_EXECUTABLES";
+    pub const UNWANTED_EXECUTABLES: &str = crate::DownloadFailureReason::UnwantedExecutables.code();
     /// A torrent of Scryer's own grab completed, and import took nothing from
     /// it: every file lost to the library, or its archives could not be
     /// extracted. It is failed so it seeds to its goal and is removed, and its
     /// scope is searched again.
-    pub const IMPORT_REFUSED: &str = "DOWNLOAD_FAILURE_IMPORT_REFUSED";
+    pub const IMPORT_REFUSED: &str = crate::DownloadFailureReason::ImportRefused.code();
     /// A torrent of Scryer's own grab made no download progress for the
     /// configured time.
-    pub const STALLED: &str = "DOWNLOAD_FAILURE_STALLED";
+    pub const STALLED: &str = crate::DownloadFailureReason::Stalled.code();
     /// A torrent that stalled before it finished stays in the download client
     /// with its data: its seeding profile never removes, or the client reports
     /// it as private. Scryer does nothing more with it.
-    pub const STALLED_ENTRY_KEPT: &str = "DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT";
+    pub const STALLED_ENTRY_KEPT: &str = crate::DownloadFailureReason::StalledEntryKept.code();
     pub const ALL: &[&str] = &[
         UNWANTED_EXECUTABLES,
         IMPORT_REFUSED,
@@ -6456,7 +6459,7 @@ pub mod blocklist {
     /// The grab finished, but import refused its file as no better than the
     /// one the title already has, so grabbing it again would only repeat the
     /// download. The entry names no indexer.
-    pub const IMPORT_NOT_AN_UPGRADE: &str = "BLOCKLIST_IMPORT_NOT_AN_UPGRADE";
+    pub const IMPORT_NOT_AN_UPGRADE: &str = crate::BlocklistReason::ImportNotAnUpgrade.code();
     pub const ALL: &[&str] = &[IMPORT_NOT_AN_UPGRADE];
 }
 
@@ -7704,7 +7707,7 @@ pub mod scripts {
 pub mod download_origin {
     /// The read that says whether Scryer submitted a download failed, so the
     /// download keeps the origin it was last known to have.
-    pub const LOOKUP_FAILED: &str = "DOWNLOAD_ORIGIN_LOOKUP_FAILED";
+    pub const LOOKUP_FAILED: &str = crate::DownloadOriginReason::LookupFailed.code();
     /// Every reason owned by this area.
     pub const ALL: &[&str] = &[LOOKUP_FAILED];
 }

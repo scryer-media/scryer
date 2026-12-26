@@ -7565,7 +7565,7 @@ async fn assert_lost_release_blocked_on_every_indexer(
     assert_eq!(entries[0].indexer_id, "", "{entries:?}");
     assert_eq!(
         entries[0].reason.as_deref(),
-        Some(crate::error_reasons::blocklist::IMPORT_NOT_AN_UPGRADE)
+        Some(crate::BlocklistReason::ImportNotAnUpgrade.code())
     );
     let signatures = app
         .load_title_release_blocklist_signatures(title_id, [(release, None)])

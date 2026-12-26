@@ -572,6 +572,8 @@ pub use discovery::DiscoveryReason;
 pub use discovery::LibraryGraphReason;
 pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
+pub use download_client_config::DownloadClientConfigReason;
+pub use download_client_path_mappings::DownloadPathMappingReason;
 pub use download_client_path_mappings::{
     DownloadClientRemotePathMapping, apply_remote_path_mappings_to_completed_download,
     apply_remote_path_mappings_to_status, has_download_client_remote_path_mappings,
@@ -590,10 +592,12 @@ pub use events::activity_api::{
 };
 pub use external_import::ExternalImportReason;
 pub use folder_create::FolderCreateReason;
+pub use import::decide::BlocklistReason;
 pub use import::disc_folder_pick::{
     DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,
     DiscFolderTitle, DiscFolderTitlePart, DiscFolderTitles,
 };
+pub use import::failed_download::DownloadFailureReason;
 pub use import_workflow::IMPORT_STALE_RECOVERY_SECONDS;
 pub use import_workflow::disc_import::{
     disc_pick_refusal, ended_disc_copy_for_same_title, manual_pick_payload_is_disc,
@@ -623,6 +627,7 @@ pub use integration::download_queue_commands::start_background_download_delete_p
 pub use integration::indexer_caps_cache::IndexerCapsReason;
 pub(crate) use integration::integration::ManualImportSourceResolution;
 pub use integration::refusal::IntegrationReason;
+pub use integration::tracked_downloads::DownloadOriginReason;
 pub use integration::workflow::{
     ImportRecordResultOverlay, import_record_result_overlay, start_navigation_badge_facts_refresh,
 };
