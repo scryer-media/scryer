@@ -5990,6 +5990,12 @@ const sv: LocaleDictionary = {
     "Nedladdningar som inte kunde packas upp vid något försök: {{blocked}}; gör om deras import för att försöka igen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Objekt i biblioteksrötternas .scry-ex-mappar som inte skapats av Scryer och lämnas kvar: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-nedladdningsklienter vars anslutning Weaver avslutade: {{clients}}. Anslut dem igen i inställningarna för nedladdningsklienter.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-nedladdningsklienter vars Weaver inte längre känner igen Scryer: {{clients}}. Anslut dem igen i inställningarna för nedladdningsklienter.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-nedladdningsklienter som nu leder till en annan Weaver än den de anslöts till: {{clients}}. Anslut dem igen i inställningarna för nedladdningsklienter.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titlar: {{titles}}, bibliotek: {{libraries}} med en medietyp som den här versionen av Scryer inte kan läsa. Inget görs för dem och deras filer lämnas kvar.",
   "jobs.triggerSource.manual": "Manuell",
@@ -14833,6 +14839,20 @@ const sv: LocaleDictionary = {
     "öppna säkerhetsinställningarna i Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "fyll i Weaver-URL:en ovan för att skapa länken.",
+  "settings.weaverLinkTitle": "Anslutning till Weaver",
+  "settings.weaverLinkConnect": "Anslut till Weaver",
+  "settings.weaverLinkConnectAgain": "Anslut igen",
+  "settings.weaverLinkDisconnect": "Koppla från",
+  "settings.weaverLinkLinkedAt": "Ansluten {{date}}",
+  "settings.weaverLinkScopeRead": "Endast läsning",
+  "settings.weaverLinkScopeControl": "Hantera nedladdningar",
+  "settings.weaverLinkScopeAdmin": "Full åtkomst",
+  "settings.weaverLinkSaveFirst": "Spara klienten innan du ansluter.",
+  "settings.weaverLinkConnected": "Ansluten till Weaver.",
+  "settings.weaverLinkDisconnected": "Frånkopplad från Weaver.",
+  "settings.downloadClientWeaverBrowserUrl": "Weavers adress i din webbläsare",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Ange den när din webbläsare når Weaver på en annan adress än Scryer gör. Lämna tomt för att använda adressen ovan.",
   "uiText.discoveringProwlarrIndexers": "Söker efter Prowlarr-indexerare…",
   "uiText.sponsor": "Sponsra",
   "uiText.social": "Sociala medier",
@@ -17471,6 +17491,39 @@ const sv: LocaleDictionary = {
     "Bekräfta hellre med din autentiseringsapp eller lösenordsnyckel.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Slutför inloggningen i webbläsaren där du började.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Denna Weaver har inte stöd för anslutning. Använd en API-nyckel.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver kunde inte nås.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Endast en Weaver-nedladdningsklient kan anslutas så här.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Nedladdningsklientens adress är inte giltig.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Weaver-adressen för din webbläsare är inte giltig. Ange en fullständig http- eller https-adress.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Öppna Scryer på dess publika URL för att ansluta, eller rätta den publika URL:en i inställningarna.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Anslutningen gick ut eller startades i en annan webbläsare. Anslut igen.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "För många anslutningar väntar på svar. Försök igen om en stund.",
+  "error.reason.WEAVER_LINK_DENIED": "Åtkomsten nekades i Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver avvisade begäran om att ansluta.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Du får inte längre ändra nedladdningsklienter.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver ville inte registrera Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver skickade ett svar som Scryer inte kan använda.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver avslutade den här anslutningen. Anslut igen.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver känner inte längre igen Scryer. Anslut igen.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adressen leder nu till en annan Weaver än den som anslöts. Anslut igen.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver låter inte en ansluten app göra detta. Uppdatera Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer kunde inte slutföra anslutningen.",
   "sso.issuerChangeTitle": "Byta utfärdare?",
   "sso.issuerChangeConfirm":
     "En ny utfärdare är en annan grupp personer. Alla kopplingar för enkel inloggning och alla gruppmedlemskap som leverantören gett tas bort.",
@@ -18393,6 +18446,60 @@ const sv: LocaleDictionary = {
     "De föreslagna avsnitten är kopplade till titlarna som saknade avsnitt.",
   "optical.suggestions.undone":
     "Ångrat: de föreslagna kopplingarna är borttagna.",
+  "networkShares.title": "Nätverksresurser",
+  "networkShares.help": "Scryer ansluter själv till en delad resurs på en NAS eller en annan dator. När den har lagts till kan du använda mappar under dess sökväg för bibliotek och nedladdningar.",
+  "networkShares.empty": "Inga nätverksresurser ännu.",
+  "networkShares.share": "Delad resurs",
+  "networkShares.passwordKeep": "Lämna tomt för att behålla nuvarande lösenord",
+  "networkShares.domain": "Domän (valfritt)",
+  "networkShares.requireEncryption": "Kräv krypterad anslutning",
+  "networkShares.add": "Lägg till delad resurs",
+  "networkShares.changeAccount": "Byt konto",
+  "networkShares.checking": "Kontrollerar…",
+  "networkShares.space": "{{available}} ledigt av {{total}}",
+  "networkShares.failed": "Begäran om nätverksresursen misslyckades.",
+  "networkShares.noSharesFound": "Servern erbjuder inga delade resurser för det här kontot.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Servern måste vara ett värdnamn eller en IP-adress.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Ange ett namn på en delad resurs, utan snedstreck.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Porten måste vara från 1 till 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Användarnamnet, lösenordet eller domänen är för långt.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Den här delade resursen är redan tillagd.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Det går inte att lägga till fler nätverksresurser. Ta bort en först.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Den här nätverksresursen finns inte längre.",
+  "error.reason.NETWORK_SHARE_IN_USE": "En biblioteksmapp eller papperskorgen ligger på den här delade resursen. Flytta den först.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Serverns namn hittades inte.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Servern kan inte nås.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Servern nekade anslutningen. Kontrollera att fildelning är på och att porten stämmer.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Servern svarade inte i tid.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Anslutningen till servern bröts.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Servern nekade användarnamnet eller lösenordet.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Servern loggade in det här kontot som gäst. Kontrollera användarnamn och lösenord.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Servern kan inte kryptera anslutningen.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Servern har ingen delad resurs med det namnet.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Det här kontot får inte öppna den delade resursen.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Serverns svar kunde inte läsas eller litas på.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Den här versionen av Scryer kan inte ansluta till nätverksresurser.",
+  "error.reason.NETWORK_SHARE_FAILED": "Den delade resursen kunde inte användas.",
+  "networkShares.stepServer": "Server",
+  "networkShares.stepAccount": "Konto",
+  "networkShares.chooseServer": "Välj en server",
+  "networkShares.searchAgain": "Sök igen",
+  "networkShares.searching": "Söker efter filservrar i ditt nätverk…",
+  "networkShares.searchFailed": "Nätverket kunde inte genomsökas. Skriv serverns namn eller adress nedan.",
+  "networkShares.noServersFound": "Inga filservrar svarade. Skriv serverns namn eller adress nedan.",
+  "networkShares.unnamedServer": "Namnlös server",
+  "networkShares.foundNote": "De här servrarna svarade i ditt nätverk. Scryer ansluter bara till den du väljer.",
+  "networkShares.typeAddress": "Skriv ett servernamn eller en adress",
+  "networkShares.connect": "Anslut",
+  "networkShares.connecting": "Ansluter…",
+  "networkShares.addressUnreadable": "Det anger ingen server.",
+  "networkShares.signInTo": "Logga in på {{server}}",
+  "networkShares.guest": "Gäst",
+  "networkShares.chooseShare": "Välj en delad resurs på {{server}}",
+  "networkShares.connectedAsGuest": "Ansluten som gäst.",
+  "networkShares.connectedAs": "Ansluten som {{username}}.",
+  "networkShares.useAccount": "Använd ett konto",
+  "networkShares.typeShare": "Skriv namnet på den delade resursen",
 };
 
 export default sv;

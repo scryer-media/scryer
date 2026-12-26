@@ -388,7 +388,7 @@ pub mod library {
     /// Converting a linked title folder failed and was undone.
     pub const LINKED_FOLDER_CONVERSION_FAILED: &str =
         crate::LinkedFolderReason::ConversionFailed.code();
-    /// Automatic title discovery depth limit reached.
+    /// The code of [`LibraryReason::AutomaticTitleDiscoveryDepthLimitReached`].
     pub const AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED: &str =
         crate::LibraryReason::AutomaticTitleDiscoveryDepthLimitReached.code();
     /// Destination folder contains an independent or unresolved title boundary.
@@ -467,7 +467,6 @@ pub mod library {
                 .find(|reason| reason.as_str() == value)
         }
     }
-
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         HeldLibraryReason::UnreadableTitles.as_str(),
@@ -3763,52 +3762,160 @@ pub mod ports {
 }
 
 pub mod folder_ownership {
-    /// Title folder must be an absolute path without parent traversal.
-    pub const TITLE_FOLDER_INVALID: &str = "FOLDER_OWNERSHIP_TITLE_FOLDER_INVALID";
-    /// Cannot resolve the title folder.
-    pub const CANNOT_RESOLVE_TITLE_FOLDER: &str = "FOLDER_OWNERSHIP_CANNOT_RESOLVE_TITLE_FOLDER";
-    /// The drive or volume of the title folder is missing.
+    /// A condition folder ownership refuses on: one variant per condition, each with its stable wire code.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub enum FolderOwnershipReason {
+        /// Title folder must be an absolute path without parent traversal.
+        TitleFolderInvalid,
+        /// Cannot resolve the title folder.
+        CannotResolveTitleFolder,
+        /// The drive or volume of the title folder is missing.
+        TitleFolderNoExistingAncestor,
+        /// Cannot inspect the title folder.
+        CannotInspectTitleFolder,
+        /// Cannot claim a title folder outside its library roots.
+        PathOutsideLibraryRoot,
+        /// The title's recorded folder is a library root, not a title folder; correct the title's folder first.
+        FolderNotTitleBoundary,
+        /// Cannot inspect a folder owned by another title.
+        CannotInspectFolderOwnedAnotherTitle,
+        /// Title folder path is required.
+        TitleFolderPathRequired,
+        /// Cannot compare the folder with a folder owned by another title.
+        CannotCompareFolderFolderOwnedTitle,
+        /// The folder overlaps a folder owned by another title.
+        FolderOverlapsFolderOwnedTitle,
+        /// Recycle restore path is outside the title's current owned folder; resolve the folder change before restoring.
+        RecycleRestorePathOutsideTitleSCurrentOwnedFolder,
+        /// Recycle restore destination overlaps another title's owned folder; recycled files were preserved.
+        RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder,
+        /// The folder is already owned by another title.
+        FolderAlreadyOwnedTitle,
+        /// This title already owns another folder.
+        TitleAlreadyOwnsAnotherFolder,
+        /// Cannot claim a library root as a title folder.
+        CannotClaimLibraryRootTitleFolder,
+        /// The title's recorded folder changed between reading it and writing a new one.
+        TitleFolderChanged,
+    }
+
+    impl FolderOwnershipReason {
+        /// Every variant, in the order the codes are listed.
+        pub const ALL: [Self; 16] = [
+            Self::TitleFolderInvalid,
+            Self::CannotResolveTitleFolder,
+            Self::TitleFolderNoExistingAncestor,
+            Self::CannotInspectTitleFolder,
+            Self::PathOutsideLibraryRoot,
+            Self::FolderNotTitleBoundary,
+            Self::CannotInspectFolderOwnedAnotherTitle,
+            Self::TitleFolderPathRequired,
+            Self::CannotCompareFolderFolderOwnedTitle,
+            Self::FolderOverlapsFolderOwnedTitle,
+            Self::RecycleRestorePathOutsideTitleSCurrentOwnedFolder,
+            Self::RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder,
+            Self::FolderAlreadyOwnedTitle,
+            Self::TitleAlreadyOwnsAnotherFolder,
+            Self::CannotClaimLibraryRootTitleFolder,
+            Self::TitleFolderChanged,
+        ];
+
+        /// The stable wire code.
+        pub const fn code(self) -> &'static str {
+            match self {
+                Self::TitleFolderInvalid => "FOLDER_OWNERSHIP_TITLE_FOLDER_INVALID",
+                Self::CannotResolveTitleFolder => "FOLDER_OWNERSHIP_CANNOT_RESOLVE_TITLE_FOLDER",
+                Self::TitleFolderNoExistingAncestor => {
+                    "FOLDER_OWNERSHIP_TITLE_FOLDER_NO_EXISTING_ANCESTOR"
+                }
+                Self::CannotInspectTitleFolder => "FOLDER_OWNERSHIP_CANNOT_INSPECT_TITLE_FOLDER",
+                Self::PathOutsideLibraryRoot => "FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT",
+                Self::FolderNotTitleBoundary => "FOLDER_OWNERSHIP_FOLDER_NOT_TITLE_BOUNDARY",
+                Self::CannotInspectFolderOwnedAnotherTitle => {
+                    "FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE"
+                }
+                Self::TitleFolderPathRequired => "FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED",
+                Self::CannotCompareFolderFolderOwnedTitle => {
+                    "FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE"
+                }
+                Self::FolderOverlapsFolderOwnedTitle => {
+                    "FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE"
+                }
+                Self::RecycleRestorePathOutsideTitleSCurrentOwnedFolder => {
+                    "FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER"
+                }
+                Self::RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder => {
+                    "FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER"
+                }
+                Self::FolderAlreadyOwnedTitle => "FOLDER_OWNERSHIP_FOLDER_ALREADY_OWNED_TITLE",
+                Self::TitleAlreadyOwnsAnotherFolder => {
+                    "FOLDER_OWNERSHIP_TITLE_ALREADY_OWNS_ANOTHER_FOLDER"
+                }
+                Self::CannotClaimLibraryRootTitleFolder => {
+                    "FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER"
+                }
+                Self::TitleFolderChanged => "FOLDER_OWNERSHIP_TITLE_FOLDER_CHANGED",
+            }
+        }
+
+        /// The variant a code names; `None` for a code this build does not know.
+        pub fn from_code(code: &str) -> Option<Self> {
+            Self::ALL.into_iter().find(|variant| variant.code() == code)
+        }
+    }
+
+    /// The code of [`FolderOwnershipReason::TitleFolderInvalid`].
+    pub const TITLE_FOLDER_INVALID: &str = FolderOwnershipReason::TitleFolderInvalid.code();
+    /// The code of [`FolderOwnershipReason::CannotResolveTitleFolder`].
+    pub const CANNOT_RESOLVE_TITLE_FOLDER: &str =
+        FolderOwnershipReason::CannotResolveTitleFolder.code();
+    /// The code of [`FolderOwnershipReason::TitleFolderNoExistingAncestor`].
     pub const TITLE_FOLDER_NO_EXISTING_ANCESTOR: &str =
-        "FOLDER_OWNERSHIP_TITLE_FOLDER_NO_EXISTING_ANCESTOR";
+        FolderOwnershipReason::TitleFolderNoExistingAncestor.code();
     /// The extension naming the title folder on a
     /// [`TITLE_FOLDER_NO_EXISTING_ANCESTOR`] refusal.
     pub const MISSING_DRIVE_TITLE_FOLDER_FACT: &str = "titleFolder";
     /// The extension naming the missing drive or volume on a
     /// [`TITLE_FOLDER_NO_EXISTING_ANCESTOR`] refusal.
     pub const MISSING_DRIVE_FACT: &str = "missingDrive";
-    /// Cannot inspect the title folder.
-    pub const CANNOT_INSPECT_TITLE_FOLDER: &str = "FOLDER_OWNERSHIP_CANNOT_INSPECT_TITLE_FOLDER";
-    /// Cannot claim a title folder outside its library roots.
-    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str = "FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT";
-    /// The title's recorded folder is a library root, not a title folder; correct the title's folder first.
-    pub const FOLDER_NOT_TITLE_BOUNDARY: &str = "FOLDER_OWNERSHIP_FOLDER_NOT_TITLE_BOUNDARY";
-    /// Cannot inspect a folder owned by another title.
+    /// The code of [`FolderOwnershipReason::CannotInspectTitleFolder`].
+    pub const CANNOT_INSPECT_TITLE_FOLDER: &str =
+        FolderOwnershipReason::CannotInspectTitleFolder.code();
+    /// The code of [`FolderOwnershipReason::PathOutsideLibraryRoot`].
+    pub const PATH_OUTSIDE_LIBRARY_ROOT: &str =
+        FolderOwnershipReason::PathOutsideLibraryRoot.code();
+    /// The code of [`FolderOwnershipReason::FolderNotTitleBoundary`].
+    pub const FOLDER_NOT_TITLE_BOUNDARY: &str =
+        FolderOwnershipReason::FolderNotTitleBoundary.code();
+    /// The code of [`FolderOwnershipReason::CannotInspectFolderOwnedAnotherTitle`].
     pub const CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE: &str =
-        "FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE";
-    /// Title folder path is required.
-    pub const TITLE_FOLDER_PATH_REQUIRED: &str = "FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED";
-    /// Cannot compare the folder with a folder owned by another title.
+        FolderOwnershipReason::CannotInspectFolderOwnedAnotherTitle.code();
+    /// The code of [`FolderOwnershipReason::TitleFolderPathRequired`].
+    pub const TITLE_FOLDER_PATH_REQUIRED: &str =
+        FolderOwnershipReason::TitleFolderPathRequired.code();
+    /// The code of [`FolderOwnershipReason::CannotCompareFolderFolderOwnedTitle`].
     pub const CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE: &str =
-        "FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE";
-    /// The folder overlaps a folder owned by another title.
+        FolderOwnershipReason::CannotCompareFolderFolderOwnedTitle.code();
+    /// The code of [`FolderOwnershipReason::FolderOverlapsFolderOwnedTitle`].
     pub const FOLDER_OVERLAPS_FOLDER_OWNED_TITLE: &str =
-        "FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE";
-    /// Recycle restore path is outside the title's current owned folder; resolve the folder change before restoring.
+        FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code();
+    /// The code of [`FolderOwnershipReason::RecycleRestorePathOutsideTitleSCurrentOwnedFolder`].
     pub const RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER: &str =
-        "FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER";
-    /// Recycle restore destination overlaps another title's owned folder; recycled files were preserved.
+        FolderOwnershipReason::RecycleRestorePathOutsideTitleSCurrentOwnedFolder.code();
+    /// The code of [`FolderOwnershipReason::RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder`].
     pub const RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER: &str =
-        "FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER";
-    /// The folder is already owned by another title.
-    pub const FOLDER_ALREADY_OWNED_TITLE: &str = "FOLDER_OWNERSHIP_FOLDER_ALREADY_OWNED_TITLE";
-    /// This title already owns another folder.
+        FolderOwnershipReason::RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder.code();
+    /// The code of [`FolderOwnershipReason::FolderAlreadyOwnedTitle`].
+    pub const FOLDER_ALREADY_OWNED_TITLE: &str =
+        FolderOwnershipReason::FolderAlreadyOwnedTitle.code();
+    /// The code of [`FolderOwnershipReason::TitleAlreadyOwnsAnotherFolder`].
     pub const TITLE_ALREADY_OWNS_ANOTHER_FOLDER: &str =
-        "FOLDER_OWNERSHIP_TITLE_ALREADY_OWNS_ANOTHER_FOLDER";
-    /// Cannot claim a library root as a title folder.
+        FolderOwnershipReason::TitleAlreadyOwnsAnotherFolder.code();
+    /// The code of [`FolderOwnershipReason::CannotClaimLibraryRootTitleFolder`].
     pub const CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER: &str =
-        "FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER";
-    /// The title's recorded folder changed between reading it and writing a new one.
-    pub const TITLE_FOLDER_CHANGED: &str = "FOLDER_OWNERSHIP_TITLE_FOLDER_CHANGED";
+        FolderOwnershipReason::CannotClaimLibraryRootTitleFolder.code();
+    /// The code of [`FolderOwnershipReason::TitleFolderChanged`].
+    pub const TITLE_FOLDER_CHANGED: &str = FolderOwnershipReason::TitleFolderChanged.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         TITLE_FOLDER_INVALID,
@@ -8119,6 +8226,238 @@ pub mod maintainerr_import {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profile_slots_reasons_read_back_and_keep_their_released_codes() {
+        assert_eq!(
+            profile_slots::ProfileSlotsReason::ALL.len(),
+            profile_slots::ALL.len()
+        );
+        for (reason, code) in profile_slots::ProfileSlotsReason::ALL
+            .into_iter()
+            .zip(profile_slots::ALL)
+        {
+            assert_eq!(reason.code(), *code);
+            assert_eq!(
+                profile_slots::ProfileSlotsReason::from_code(code),
+                Some(reason)
+            );
+        }
+        assert_eq!(
+            profile_slots::ProfileSlotsReason::from_code("SYNTHETIC_UNKNOWN_REASON"),
+            None
+        );
+        let codes: Vec<&str> = profile_slots::ProfileSlotsReason::ALL
+            .into_iter()
+            .map(profile_slots::ProfileSlotsReason::code)
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                "PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY",
+                "PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE",
+                "PROFILE_SLOTS_BULK_TOO_MANY_TITLES",
+                "PROFILE_SLOTS_KEY_MISMATCH",
+                "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE",
+                "PROFILE_SLOTS_SAME_AS_MAIN_PROFILE",
+                "PROFILE_SLOTS_DUPLICATE_PROFILE",
+                "PROFILE_SLOTS_UNKNOWN_PROFILE",
+                "PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE",
+                "PROFILE_SLOTS_INVALID_KEY",
+                "PROFILE_SLOTS_UNKNOWN_KEY",
+                "PROFILE_SLOTS_LIBRARY_NOT_FOUND",
+                "PROFILE_SLOTS_TITLE_NOT_FOUND",
+                "PROFILE_SLOTS_MAIN_KEY_NOT_ADDED",
+                "PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE",
+            ]
+        );
+    }
+
+    #[test]
+    fn folder_ownership_reasons_read_back_and_keep_their_released_codes() {
+        assert_eq!(
+            folder_ownership::FolderOwnershipReason::ALL.len(),
+            folder_ownership::ALL.len()
+        );
+        for (reason, code) in folder_ownership::FolderOwnershipReason::ALL
+            .into_iter()
+            .zip(folder_ownership::ALL)
+        {
+            assert_eq!(reason.code(), *code);
+            assert_eq!(
+                folder_ownership::FolderOwnershipReason::from_code(code),
+                Some(reason)
+            );
+        }
+        assert_eq!(
+            folder_ownership::FolderOwnershipReason::from_code("SYNTHETIC_UNKNOWN_REASON"),
+            None
+        );
+        let codes: Vec<&str> = folder_ownership::FolderOwnershipReason::ALL
+            .into_iter()
+            .map(folder_ownership::FolderOwnershipReason::code)
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                "FOLDER_OWNERSHIP_TITLE_FOLDER_INVALID",
+                "FOLDER_OWNERSHIP_CANNOT_RESOLVE_TITLE_FOLDER",
+                "FOLDER_OWNERSHIP_TITLE_FOLDER_NO_EXISTING_ANCESTOR",
+                "FOLDER_OWNERSHIP_CANNOT_INSPECT_TITLE_FOLDER",
+                "FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT",
+                "FOLDER_OWNERSHIP_FOLDER_NOT_TITLE_BOUNDARY",
+                "FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE",
+                "FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED",
+                "FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE",
+                "FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE",
+                "FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER",
+                "FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER",
+                "FOLDER_OWNERSHIP_FOLDER_ALREADY_OWNED_TITLE",
+                "FOLDER_OWNERSHIP_TITLE_ALREADY_OWNS_ANOTHER_FOLDER",
+                "FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER",
+                "FOLDER_OWNERSHIP_TITLE_FOLDER_CHANGED",
+            ]
+        );
+    }
+
+    #[test]
+    fn library_reasons_read_back_and_keep_their_released_codes() {
+        for reason in crate::LibraryReason::ALL.iter().copied() {
+            assert!(library::ALL.contains(&reason.code()));
+            assert_eq!(crate::LibraryReason::parse(reason.code()), Some(reason));
+        }
+        // Every code of the area belongs to an enum.
+        for code in library::ALL {
+            let owners = [
+                crate::LibraryReason::parse(code).is_some(),
+                library::HeldLibraryReason::parse(code).is_some(),
+                crate::LinkedFolderReason::parse(code).is_some(),
+                crate::RenameReason::parse(code).is_some(),
+            ];
+            assert!(owners.into_iter().any(|owns| owns), "{code}");
+        }
+        assert_eq!(
+            crate::LibraryReason::parse("SYNTHETIC_UNKNOWN_REASON"),
+            None
+        );
+        let mut codes: Vec<&str> = crate::LibraryReason::ALL
+            .iter()
+            .map(|reason| reason.code())
+            .collect();
+        codes.sort_unstable();
+        let mut released = [
+            "LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED",
+            "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED",
+            "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT",
+            "LIBRARY_SCAN_ALREADY_RUNNING",
+            "LIBRARY_ROOT_DUPLICATED",
+            "LIBRARY_ROOT_ALREADY_ASSIGNED",
+            "LIBRARY_ROOT_CANNOT_USED",
+            "LIBRARY_RESOURCE_NOT_FOUND",
+            "LIBRARY_NAME_REQUIRED",
+            "LIBRARY_ROOT_REQUIRED",
+            "LIBRARY_ROOT_TITLES_BUSY",
+            "LIBRARY_ROOT_ID_REQUIRED",
+            "LIBRARY_ROOT_REMOVAL_NOT_ACKNOWLEDGED",
+            "LIBRARY_ROOT_REMOVAL_MISMATCH",
+            "LIBRARY_ROOT_ID_DUPLICATED",
+            "LIBRARY_NAME_TAKEN",
+            "LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED",
+            "LIBRARY_DELETION_ALREADY_RUNNING",
+            "LIBRARY_SCAN_SESSION_NOT_FOUND",
+            "LIBRARY_SCAN_CANCEL_UNAVAILABLE",
+            "LIBRARY_ROOTS_NOT_CONFIGURED",
+            "LIBRARY_PATH_NOT_DIRECTORY",
+            "LIBRARY_DEFAULT_LIBRARY_NOT_FOUND",
+            "LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET",
+            "LIBRARY_RENAMER_DISABLED",
+            "LIBRARY_RENAME_STALE_PLAN",
+            "LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME",
+            "LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED",
+            "LIBRARY_LAYOUT_NOT_WRITTEN",
+            "LIBRARY_NUMBERING_RESTORE_FAILED",
+            "LIBRARY_NUMBERING_CHOICE_NOT_PENDING",
+            "LIBRARY_FOLDER_NOT_TITLE_BOUNDARY",
+            "LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT",
+            "LIBRARY_PATH_COMPONENT_INVALID",
+            "LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED",
+            "LIBRARY_EPISODE_FOLDER_OPTIONAL_GROUP_INVALID",
+            "LIBRARY_UNCLOSED_EPISODE_FOLDER_TOKEN",
+            "LIBRARY_EPISODE_FOLDER_PATTERN_INVALID",
+            "LIBRARY_TEMPLATE_BRACES_UNBALANCED",
+            "LIBRARY_TEMPLATE_TOKEN_UNSUPPORTED",
+            "LIBRARY_TEMPLATE_REQUIRED",
+            "LIBRARY_PENDING_IMPORT_PATH_INVALID",
+            "LIBRARY_PENDING_IMPORT_FILE_UNAVAILABLE",
+            "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE",
+            "LIBRARY_FOLDER_OWNERSHIP_CONFLICT",
+            "LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED",
+            "LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES",
+            "LIBRARY_PENDING_IMPORT_ID_REQUIRED",
+            "LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE",
+            "LIBRARY_PENDING_IMPORT_NOT_FOUND",
+            "LIBRARY_PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING",
+            "LIBRARY_TITLE_IDENTITY_REQUIRED",
+            "LIBRARY_TITLE_ALREADY_EXISTS_LIBRARY",
+            "LIBRARY_PENDING_IMPORT_PATH_UNAVAILABLE",
+            "LIBRARY_PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY",
+            "LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH",
+            "LIBRARY_PENDING_IMPORT_PATH_NO_PARENT_FOLDER",
+            "LIBRARY_FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE",
+            "LIBRARY_PENDING_IMPORT_DOES_NOT_KNOWN_TITLE",
+            "LIBRARY_COLLECTION_DOES_NOT_BELONG_TITLE",
+            "LIBRARY_EPISODE_SELECTION_REQUIRED",
+            "LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE",
+            "LIBRARY_FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES",
+            "LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID",
+            "LIBRARY_SYMLINK_REFUSED",
+            "LIBRARY_REGULAR_FILE_REQUIRED",
+            "LIBRARY_RECYCLE_BIN_PATH_UNSAFE",
+            "LIBRARY_MEDIA_ROOT_REQUIRED",
+            "LIBRARY_DESTINATION_OCCUPIED",
+            "LIBRARY_EPISODE_ID_REQUIRED",
+            "LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES",
+            "LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED",
+            "LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED",
+            "LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED",
+            "LIBRARY_EXTERNAL_SUBTITLE_NOT_FOUND",
+            "LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED",
+            "LIBRARY_MEDIA_FILE_NOT_FOUND",
+            "LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER",
+            "LIBRARY_TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE",
+            "LIBRARY_RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER",
+            "LIBRARY_RECORDED_MEDIA_PATH_NO_FOLDER",
+            "LIBRARY_TITLE_NO_RECORDED_MEDIA",
+            "LIBRARY_BATCH_SIZE_OUT_OF_RANGE",
+            "LIBRARY_TITLE_DIRECTORY_NOT_DIRECTORY",
+            "LIBRARY_TITLE_NO_OWNED_FOLDER",
+            "LIBRARY_OWNED_FOLDER_UNAVAILABLE",
+            "LIBRARY_SCAN_UNSUPPORTED",
+            "LIBRARY_TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES",
+            "LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT",
+            "LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER",
+            "LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING",
+            "LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED",
+            "LIBRARY_DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY",
+            "LIBRARY_TITLE_REQUIRED",
+            "LIBRARY_TITLE_ID_RENAME_REQUEST_DUPLICATED",
+            "LIBRARY_RENAME_ALREADY_RUNNING",
+            "LIBRARY_DELETE_TARGET_PARENT_REQUIRED",
+            "LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS",
+            "LIBRARY_CONFIGURED_ROOT_FOLDER_INVALID",
+            "LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE",
+            "LIBRARY_PATH_INVALID",
+            "LIBRARY_PATH_CANNOT_ESCAPE_ROOT",
+            "LIBRARY_DELETE_TARGET_NOT_FILE",
+            "LIBRARY_RENAME_PATH_OUTSIDE_ROOT",
+            "LIBRARY_RENAME_FOLDERS_OVERLAP",
+            "LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID",
+            "LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID",
+            "LIBRARY_DEFAULT_MONITOR_TYPE_INVALID",
+        ];
+        released.sort_unstable();
+        assert_eq!(codes, released);
+    }
     #[test]
     fn every_area_reason_is_distinct_and_screaming_snake() {
         let areas: &[(&str, &[&str])] = &[
@@ -8258,43 +8597,127 @@ mod tests {
 /// Why a library's added quality profile, or a title's choice for one, was
 /// refused.
 pub mod profile_slots {
-    /// The added quality profile is the library's main quality profile.
-    pub const SAME_AS_MAIN_PROFILE: &str = "PROFILE_SLOTS_SAME_AS_MAIN_PROFILE";
-    /// The library already adds this quality profile under another key.
-    pub const DUPLICATE_PROFILE: &str = "PROFILE_SLOTS_DUPLICATE_PROFILE";
-    /// No quality profile has the given id.
-    pub const UNKNOWN_PROFILE: &str = "PROFILE_SLOTS_UNKNOWN_PROFILE";
-    /// Files under a second root folder are not available yet.
-    pub const SECOND_ROOT_UNAVAILABLE: &str = "PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE";
-    /// The key is not one an added quality profile was given.
-    pub const INVALID_KEY: &str = "PROFILE_SLOTS_INVALID_KEY";
-    /// The library does not add a quality profile under this key.
-    pub const UNKNOWN_KEY: &str = "PROFILE_SLOTS_UNKNOWN_KEY";
-    /// The library was not found.
-    pub const LIBRARY_NOT_FOUND: &str = "PROFILE_SLOTS_LIBRARY_NOT_FOUND";
-    /// The title was not found.
-    pub const TITLE_NOT_FOUND: &str = "PROFILE_SLOTS_TITLE_NOT_FOUND";
-    /// The main quality profile's key was given where only an added
-    /// quality profile's key is stored.
-    pub const MAIN_KEY_NOT_ADDED: &str = "PROFILE_SLOTS_MAIN_KEY_NOT_ADDED";
-    /// An upgrade's replacement file is kept for another quality profile
-    /// than the file it would replace.
-    pub const REPLACEMENT_OTHER_PROFILE: &str = "PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE";
-    /// The facet's file name template cannot tell an added quality profile's
-    /// files from the main profile's in the same folder.
+    /// A condition an added quality profile request is refused on or a title is left alone for: one variant per condition, each with its stable wire code.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub enum ProfileSlotsReason {
+        /// The title's library does not add the quality profile a bulk change
+        /// switches on or off.
+        NotAddedByLibrary,
+        /// The title chose another quality profile for the key under which its
+        /// library adds the quality profile a bulk change switches on or off.
+        TitleChoseOtherProfile,
+        /// A bulk change names more titles than one request may change.
+        BulkTooManyTitles,
+        /// The request names another quality profile than the one the wanted
+        /// item or search result it acts on belongs to.
+        KeyMismatch,
+        /// The facet's file name template cannot tell an added quality profile's
+        /// files from the main profile's in the same folder.
+        SameFolderTemplateLacksQualityProfile,
+        /// The added quality profile is the library's main quality profile.
+        SameAsMainProfile,
+        /// The library already adds this quality profile under another key.
+        DuplicateProfile,
+        /// No quality profile has the given id.
+        UnknownProfile,
+        /// Files under a second root folder are not available yet.
+        SecondRootUnavailable,
+        /// The key is not one an added quality profile was given.
+        InvalidKey,
+        /// The library does not add a quality profile under this key.
+        UnknownKey,
+        /// The library was not found.
+        LibraryNotFound,
+        /// The title was not found.
+        TitleNotFound,
+        /// The main quality profile's key was given where only an added
+        /// quality profile's key is stored.
+        MainKeyNotAdded,
+        /// An upgrade's replacement file is kept for another quality profile
+        /// than the file it would replace.
+        ReplacementOtherProfile,
+    }
+
+    impl ProfileSlotsReason {
+        /// Every variant, in the order the codes are listed.
+        pub const ALL: [Self; 15] = [
+            Self::NotAddedByLibrary,
+            Self::TitleChoseOtherProfile,
+            Self::BulkTooManyTitles,
+            Self::KeyMismatch,
+            Self::SameFolderTemplateLacksQualityProfile,
+            Self::SameAsMainProfile,
+            Self::DuplicateProfile,
+            Self::UnknownProfile,
+            Self::SecondRootUnavailable,
+            Self::InvalidKey,
+            Self::UnknownKey,
+            Self::LibraryNotFound,
+            Self::TitleNotFound,
+            Self::MainKeyNotAdded,
+            Self::ReplacementOtherProfile,
+        ];
+
+        /// The stable wire code.
+        pub const fn code(self) -> &'static str {
+            match self {
+                Self::NotAddedByLibrary => "PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY",
+                Self::TitleChoseOtherProfile => "PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE",
+                Self::BulkTooManyTitles => "PROFILE_SLOTS_BULK_TOO_MANY_TITLES",
+                Self::KeyMismatch => "PROFILE_SLOTS_KEY_MISMATCH",
+                Self::SameFolderTemplateLacksQualityProfile => {
+                    "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE"
+                }
+                Self::SameAsMainProfile => "PROFILE_SLOTS_SAME_AS_MAIN_PROFILE",
+                Self::DuplicateProfile => "PROFILE_SLOTS_DUPLICATE_PROFILE",
+                Self::UnknownProfile => "PROFILE_SLOTS_UNKNOWN_PROFILE",
+                Self::SecondRootUnavailable => "PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE",
+                Self::InvalidKey => "PROFILE_SLOTS_INVALID_KEY",
+                Self::UnknownKey => "PROFILE_SLOTS_UNKNOWN_KEY",
+                Self::LibraryNotFound => "PROFILE_SLOTS_LIBRARY_NOT_FOUND",
+                Self::TitleNotFound => "PROFILE_SLOTS_TITLE_NOT_FOUND",
+                Self::MainKeyNotAdded => "PROFILE_SLOTS_MAIN_KEY_NOT_ADDED",
+                Self::ReplacementOtherProfile => "PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE",
+            }
+        }
+
+        /// The variant a code names; `None` for a code this build does not know.
+        pub fn from_code(code: &str) -> Option<Self> {
+            Self::ALL.into_iter().find(|variant| variant.code() == code)
+        }
+    }
+
+    /// The code of [`ProfileSlotsReason::SameAsMainProfile`].
+    pub const SAME_AS_MAIN_PROFILE: &str = ProfileSlotsReason::SameAsMainProfile.code();
+    /// The code of [`ProfileSlotsReason::DuplicateProfile`].
+    pub const DUPLICATE_PROFILE: &str = ProfileSlotsReason::DuplicateProfile.code();
+    /// The code of [`ProfileSlotsReason::UnknownProfile`].
+    pub const UNKNOWN_PROFILE: &str = ProfileSlotsReason::UnknownProfile.code();
+    /// The code of [`ProfileSlotsReason::SecondRootUnavailable`].
+    pub const SECOND_ROOT_UNAVAILABLE: &str = ProfileSlotsReason::SecondRootUnavailable.code();
+    /// The code of [`ProfileSlotsReason::InvalidKey`].
+    pub const INVALID_KEY: &str = ProfileSlotsReason::InvalidKey.code();
+    /// The code of [`ProfileSlotsReason::UnknownKey`].
+    pub const UNKNOWN_KEY: &str = ProfileSlotsReason::UnknownKey.code();
+    /// The code of [`ProfileSlotsReason::LibraryNotFound`].
+    pub const LIBRARY_NOT_FOUND: &str = ProfileSlotsReason::LibraryNotFound.code();
+    /// The code of [`ProfileSlotsReason::TitleNotFound`].
+    pub const TITLE_NOT_FOUND: &str = ProfileSlotsReason::TitleNotFound.code();
+    /// The code of [`ProfileSlotsReason::MainKeyNotAdded`].
+    pub const MAIN_KEY_NOT_ADDED: &str = ProfileSlotsReason::MainKeyNotAdded.code();
+    /// The code of [`ProfileSlotsReason::ReplacementOtherProfile`].
+    pub const REPLACEMENT_OTHER_PROFILE: &str = ProfileSlotsReason::ReplacementOtherProfile.code();
+    /// The code of [`ProfileSlotsReason::SameFolderTemplateLacksQualityProfile`].
     pub const SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE: &str =
-        "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE";
-    /// The request names another quality profile than the one the wanted
-    /// item or search result it acts on belongs to.
-    pub const KEY_MISMATCH: &str = "PROFILE_SLOTS_KEY_MISMATCH";
-    /// The title's library does not add the quality profile a bulk change
-    /// switches on or off.
-    pub const NOT_ADDED_BY_LIBRARY: &str = "PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY";
-    /// The title chose another quality profile for the key under which its
-    /// library adds the quality profile a bulk change switches on or off.
-    pub const TITLE_CHOSE_OTHER_PROFILE: &str = "PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE";
-    /// A bulk change names more titles than one request may change.
-    pub const BULK_TOO_MANY_TITLES: &str = "PROFILE_SLOTS_BULK_TOO_MANY_TITLES";
+        ProfileSlotsReason::SameFolderTemplateLacksQualityProfile.code();
+    /// The code of [`ProfileSlotsReason::KeyMismatch`].
+    pub const KEY_MISMATCH: &str = ProfileSlotsReason::KeyMismatch.code();
+    /// The code of [`ProfileSlotsReason::NotAddedByLibrary`].
+    pub const NOT_ADDED_BY_LIBRARY: &str = ProfileSlotsReason::NotAddedByLibrary.code();
+    /// The code of [`ProfileSlotsReason::TitleChoseOtherProfile`].
+    pub const TITLE_CHOSE_OTHER_PROFILE: &str = ProfileSlotsReason::TitleChoseOtherProfile.code();
+    /// The code of [`ProfileSlotsReason::BulkTooManyTitles`].
+    pub const BULK_TOO_MANY_TITLES: &str = ProfileSlotsReason::BulkTooManyTitles.code();
     /// Every reason owned by added quality profiles.
     pub const ALL: &[&str] = &[
         NOT_ADDED_BY_LIBRARY,

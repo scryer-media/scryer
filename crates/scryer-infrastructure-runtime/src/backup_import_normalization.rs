@@ -583,7 +583,9 @@ const RESTORE_ROW_BATCH: usize = 256;
 pub(crate) type RestoreRow = AppResult<(usize, JsonMap<String, JsonValue>)>;
 
 type RestoreLines = std::iter::Enumerate<
-    std::io::Lines<BufReader<scryer_application::RestoreReader<std::fs::File>>>,
+    std::io::Lines<
+        BufReader<scryer_application::RestoreReader<scryer_application::disk::DiskFile>>,
+    >,
 >;
 
 /// Reads a backup table part in bounded batches on the blocking pool, so the
@@ -622,7 +624,12 @@ impl RestoreRowReader {
                 )
             })?
             .into_std()
-            .await;
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "backup table payload could not be read for {table}: {error}"
+                ))
+            })?;
         let lines = BufReader::new(scryer_application::RestoreReader::new(file))
             .lines()
             .enumerate();
@@ -1038,19 +1045,29 @@ mod tests {
         };
         let fetched = JsonValue::String("2026-05-14T00:00:00Z".to_string());
 
-        let anime = title("anime", fetched.clone());
-        assert_eq!(anime.get("metadata_fetched_at"), Some(&fetched));
-        assert_eq!(
-            anime.get("metadata_hydration_next_attempt_at"),
-            Some(&JsonValue::String(now.to_rfc3339()))
-        );
-        assert_eq!(
-            anime.get("metadata_hydration_attempt_count"),
-            Some(&json!(0))
-        );
+        // Every facet's artwork catalog is reset, and anime's numbering
+        // bridge too.
+        for facet in ["movie", "series", "anime"] {
+            let hydrated = title(facet, fetched.clone());
+            assert_eq!(
+                hydrated.get("metadata_fetched_at"),
+                Some(&fetched),
+                "{facet}"
+            );
+            assert_eq!(
+                hydrated.get("metadata_hydration_next_attempt_at"),
+                Some(&JsonValue::String(now.to_rfc3339())),
+                "{facet}"
+            );
+            assert_eq!(
+                hydrated.get("metadata_hydration_attempt_count"),
+                Some(&json!(0)),
+                "{facet}"
+            );
+        }
 
         for untouched in [
-            title("series", fetched.clone()),
+            title("series", JsonValue::Null),
             title("anime", JsonValue::Null),
         ] {
             assert_eq!(

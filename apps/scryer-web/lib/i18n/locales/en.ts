@@ -5922,6 +5922,12 @@ const en: LocaleDictionary = {
     "{{blocked}} download(s) failed to extract on every attempt; retry their import to try again",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(s) in the .scry-ex folders of library roots were not made by Scryer and are left in place",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver download clients whose connection Weaver ended: {{clients}}. Connect them again in the download client settings.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver download clients whose Weaver no longer knows Scryer: {{clients}}. Connect them again in the download client settings.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver download clients that now point at another Weaver than the one they were connected to: {{clients}}. Connect them again in the download client settings.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titles: {{titles}}, libraries: {{libraries}} with a media type this version of Scryer cannot read. Nothing is done for them, and their files are left in place.",
   "jobs.triggerSource.manual": "Manual",
@@ -14474,6 +14480,20 @@ const en: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "open Weaver security settings",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "finish the Weaver URL above to generate the link.",
+  "settings.weaverLinkTitle": "Connection to Weaver",
+  "settings.weaverLinkConnect": "Connect to Weaver",
+  "settings.weaverLinkConnectAgain": "Connect again",
+  "settings.weaverLinkDisconnect": "Disconnect",
+  "settings.weaverLinkLinkedAt": "Connected {{date}}",
+  "settings.weaverLinkScopeRead": "Read only",
+  "settings.weaverLinkScopeControl": "Manage downloads",
+  "settings.weaverLinkScopeAdmin": "Full access",
+  "settings.weaverLinkSaveFirst": "Save the client before connecting.",
+  "settings.weaverLinkConnected": "Connected to Weaver.",
+  "settings.weaverLinkDisconnected": "Disconnected from Weaver.",
+  "settings.downloadClientWeaverBrowserUrl": "Weaver address in your browser",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Set this when your browser reaches Weaver at a different address than Scryer does. Leave it empty to use the address above.",
   "uiText.discoveringProwlarrIndexers": "Discovering Prowlarr indexers…",
   "uiText.sponsor": "Sponsor",
   "uiText.social": "Social",
@@ -17099,6 +17119,39 @@ const en: LocaleDictionary = {
     "Confirm with your authenticator app or passkey instead.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Finish signing in in the browser where you started.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "This Weaver does not support connecting. Use an API key.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver could not be reached.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Only a Weaver download client can be connected this way.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "The download client's address is not valid.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "The Weaver address for your browser is not valid. Enter a full http or https address.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Open Scryer at its public URL to connect, or correct the public URL in the settings.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "The connection expired or was started in another browser. Connect again.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Too many connections are waiting for an answer. Try again shortly.",
+  "error.reason.WEAVER_LINK_DENIED": "Access was declined at Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver refused the request to connect.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "You may no longer change download clients.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver would not register Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver sent an answer Scryer cannot use.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver ended this connection. Connect again.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver no longer knows Scryer. Connect again.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "The address now points at another Weaver than the one that was connected. Connect again.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver does not let a connected app do this. Update Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer could not finish the connection.",
   "sso.issuerChangeTitle": "Change the issuer?",
   "sso.issuerChangeConfirm":
     "A new issuer is a different set of people. Every single sign-on link and every group membership the provider gave are removed.",
@@ -18006,6 +18059,60 @@ const en: LocaleDictionary = {
   "optical.suggestions.used":
     "The suggested episodes are linked to the titles that had none.",
   "optical.suggestions.undone": "Undone: the suggested links are removed.",
+  "networkShares.title": "Network shares",
+  "networkShares.help": "Scryer connects to a share on a NAS or another computer itself. After adding one, use folders under its path for libraries and downloads.",
+  "networkShares.empty": "No network shares yet.",
+  "networkShares.share": "Share",
+  "networkShares.passwordKeep": "Leave empty to keep the current password",
+  "networkShares.domain": "Domain (optional)",
+  "networkShares.requireEncryption": "Require an encrypted connection",
+  "networkShares.add": "Add share",
+  "networkShares.changeAccount": "Change account",
+  "networkShares.checking": "Checking…",
+  "networkShares.space": "{{available}} free of {{total}}",
+  "networkShares.failed": "The network share request failed.",
+  "networkShares.noSharesFound": "The server offers this account no shares.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "The server must be a host name or an IP address.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Enter one share name, without slashes.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "The port must be from 1 to 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "The user name, password or domain is too long.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "This share is already added.",
+  "error.reason.NETWORK_SHARE_LIMIT": "No more network shares can be added. Remove one first.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "This network share no longer exists.",
+  "error.reason.NETWORK_SHARE_IN_USE": "A library folder or the recycle bin is on this share. Move it first.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "The server's name was not found.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "The server cannot be reached.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "The server refused the connection. Check that file sharing is on and the port is right.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "The server did not answer in time.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "The connection to the server was lost.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "The server refused the user name or password.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "The server signed this account in as a guest. Check the user name and password.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "The server cannot encrypt the connection.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "The server has no share with that name.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "This account may not open the share.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "The server's answer could not be read or trusted.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "This build of Scryer cannot connect to network shares.",
+  "error.reason.NETWORK_SHARE_FAILED": "The share could not be used.",
+  "networkShares.stepServer": "Server",
+  "networkShares.stepAccount": "Account",
+  "networkShares.chooseServer": "Choose a server",
+  "networkShares.searchAgain": "Search again",
+  "networkShares.searching": "Looking for file servers on your network…",
+  "networkShares.searchFailed": "The network could not be searched. Type the server's name or address below.",
+  "networkShares.noServersFound": "No file servers answered. Type the server's name or address below.",
+  "networkShares.unnamedServer": "Unnamed server",
+  "networkShares.foundNote": "These servers answered on your network. Scryer connects only to the one you choose.",
+  "networkShares.typeAddress": "Type a server name or address",
+  "networkShares.connect": "Connect",
+  "networkShares.connecting": "Connecting…",
+  "networkShares.addressUnreadable": "That does not name a server.",
+  "networkShares.signInTo": "Sign in to {{server}}",
+  "networkShares.guest": "Guest",
+  "networkShares.chooseShare": "Choose a share on {{server}}",
+  "networkShares.connectedAsGuest": "Connected as a guest.",
+  "networkShares.connectedAs": "Connected as {{username}}.",
+  "networkShares.useAccount": "Use an account",
+  "networkShares.typeShare": "Type the share's name",
 };
 
 export default en;

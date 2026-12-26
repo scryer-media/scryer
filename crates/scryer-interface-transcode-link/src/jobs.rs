@@ -33,7 +33,6 @@
 //! checked, once per job.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -42,7 +41,7 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
+use scryer_application::disk::{Disk, DiskFile, Open, Parents, ReadAt, Remove};
 use scryer_application::optical::OpticalPreviewStart;
 use scryer_application::optical::previews::{PREVIEW_RESOURCE, PREVIEW_RUN, is_preview_job};
 use scryer_application::optical::refusal::CopyLost;
@@ -58,9 +57,9 @@ use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::worker_title::PassTitle;
 use scryer_application::transcoding::jobs::{
     DiscAppendFault, KeptDiscSource, OpticalReadKept, OpticalReadStart, TranscodePassEnd,
-    TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource, TranscodeSourceMode,
-    TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal, decode_link_json, encode_link_json,
-    inside_transcode_scratch, refusal,
+    TranscodePassGuard, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource,
+    TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
+    decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
 use scryer_application::transcoding::record::{
     FieldsOutcome, FilmRateKept, FilmRateOutcome, ReportedFfmpeg, ReportedRun,
@@ -418,14 +417,14 @@ struct Part {
 /// The open file of an upload. The last of its holders closes it, which may
 /// wait for the disk: off the runtime, unless it is closed where it may wait.
 #[derive(Clone)]
-struct PartFile(Option<Arc<File>>);
+struct PartFile(Option<Arc<DiskFile>>);
 
 impl PartFile {
-    fn new(file: File) -> Self {
+    fn new(file: DiskFile) -> Self {
         Self(Some(Arc::new(file)))
     }
 
-    fn file(&self) -> io::Result<&File> {
+    fn file(&self) -> io::Result<&DiskFile> {
         self.0
             .as_deref()
             .ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected))
@@ -550,7 +549,7 @@ impl Lease {
     /// Create the job's folder and open the upload file `path` in it, once
     /// no other work on that name goes on. A `kept` file outlives the lease.
     /// Blocking file work.
-    fn open_part(&self, folder: &Path, path: &Path, kept: bool) -> Result<File, LinkError> {
+    fn open_part(&self, folder: &Path, path: &Path, kept: bool) -> Result<DiskFile, LinkError> {
         let table = self.files.rested(|table| table.working.contains_key(path));
         self.still()?;
         // An earlier lease's, about to be deleted for it. Its writers may
@@ -837,7 +836,7 @@ struct Served {
     /// A task is giving the run to the worker.
     starting: bool,
     /// The source's files, each opened once and its length checked.
-    files: HashMap<PathBuf, Arc<File>>,
+    files: HashMap<PathBuf, Arc<DiskFile>>,
     units: ServedUnits,
     parts: HashMap<Target, Part>,
     unchecked: HashMap<Target, Unchecked>,
@@ -1374,7 +1373,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         facts,
         title: title.map(Box::new),
         phases: report.phases,
-        guard: report.guard,
+        guard: report.guard.map(TranscodePassGuard::of),
         guard_filter: report.guard_filter,
         guard_stream: report.guard_stream,
         attachments: report.attachments,
@@ -2300,7 +2299,7 @@ impl LinkJobs {
         &self,
         worker_id: &str,
         source: &SourceLease,
-    ) -> Result<(TranscodeSource, HashMap<PathBuf, Arc<File>>), LinkError> {
+    ) -> Result<(TranscodeSource, HashMap<PathBuf, Arc<DiskFile>>), LinkError> {
         let inner = self.lock();
         let served = inner
             .jobs
@@ -2322,7 +2321,7 @@ impl LinkJobs {
         source: &SourceLease,
         served: &TranscodeSource,
         path: &Path,
-    ) -> Result<Arc<File>, LinkError> {
+    ) -> Result<Arc<DiskFile>, LinkError> {
         let (exact, need) = match served {
             TranscodeSource::File { size, .. } => (true, *size),
             TranscodeSource::Extents(_) => (
@@ -2340,9 +2339,8 @@ impl LinkJobs {
                     .map_err(|error| io_error("open the source", &error.into()))?;
                 // The size is read from the file already open, not by path.
                 let len = file
-                    .metadata()
-                    .map_err(|error| io_error("read the source's size", &error))?
-                    .len();
+                    .len()
+                    .map_err(|error| io_error("read the source's size", &error))?;
                 let holds = if exact { len == need } else { len >= need };
                 Ok(if holds { Ok(Arc::new(file)) } else { Err(len) })
             })

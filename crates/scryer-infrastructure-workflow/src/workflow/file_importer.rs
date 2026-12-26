@@ -742,13 +742,18 @@ fn read_import_source_with(
 /// proves a link itself: the link lane reads the source again through the
 /// disk service.
 fn name_mark(path: &Path, link_meta: &std::fs::Metadata) -> Mark {
+    name_mark_of(path, Mark::of(link_meta))
+}
+
+/// [`name_mark`] for a file whose mark was read from its open handle.
+fn name_mark_of(path: &Path, opened: Mark) -> Mark {
     #[cfg(windows)]
     if let Ok(mark) = Disk::process().fingerprint_blocking(path) {
         return mark;
     }
     #[cfg(not(windows))]
     let _ = path;
-    Mark::of(link_meta)
+    opened
 }
 
 fn fingerprint_from_metadata(metadata: &std::fs::Metadata) -> AppResult<FileFingerprint> {
@@ -3596,9 +3601,9 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
     // another file by the time it is read again.
     let reservation = match Disk::process().open_blocking(&prepared.dest, Open::create_new()) {
         Ok(file) => file
-            .metadata()
+            .mark()
             .ok()
-            .map(|metadata| name_mark(&prepared.dest, &metadata)),
+            .map(|opened| name_mark_of(&prepared.dest, opened)),
         Err(error) => {
             tracing::debug!(
                 error = %error,

@@ -1325,6 +1325,55 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
     }
 }
 
+/// Where a media file stands in local scanning, stored as its code.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum MediaFileScanStatus {
+    /// Waiting for its first local scan.
+    #[default]
+    Pending,
+    /// Scanned locally.
+    Scanned,
+    /// Imported; its local scan has not run yet.
+    Imported,
+    /// The local scan failed.
+    ScanFailed,
+    /// Held for the operator to review before it counts as the title's file.
+    ReviewRequired,
+    /// A stored status this version does not name, kept as written.
+    Other(String),
+}
+
+impl MediaFileScanStatus {
+    /// The named statuses.
+    pub const NAMED: [Self; 5] = [
+        Self::Pending,
+        Self::Scanned,
+        Self::Imported,
+        Self::ScanFailed,
+        Self::ReviewRequired,
+    ];
+
+    /// The stored and sent spelling.
+    pub fn code(&self) -> &str {
+        match self {
+            Self::Pending => "pending",
+            Self::Scanned => "scanned",
+            Self::Imported => "imported",
+            Self::ScanFailed => "scan_failed",
+            Self::ReviewRequired => "review_required",
+            Self::Other(code) => code,
+        }
+    }
+
+    /// The status a stored code names; an unnamed code is kept as written.
+    pub fn from_stored(code: String) -> Self {
+        Self::NAMED
+            .into_iter()
+            .find(|status| status.code() == code)
+            .unwrap_or(Self::Other(code))
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct TitleMediaFile {
     pub analysis_details: scryer_media_types::AnalysisDetails,
@@ -1355,7 +1404,7 @@ pub struct TitleMediaFile {
     /// file end to end yet, or when a scan invalidated the stored values.
     pub content_hashes: Option<crate::location::model::PersistedContentHashes>,
     pub quality_label: Option<String>,
-    pub scan_status: String,
+    pub scan_status: MediaFileScanStatus,
     pub created_at: String,
     // Media analysis fields (populated after media scan; None until scan_status='scanned')
     pub video_codec: Option<VideoCodec>,
@@ -1452,7 +1501,7 @@ impl TitleMediaFile {
     }
 
     pub(crate) fn has_published_local_analysis(&self) -> bool {
-        self.analysis_details.revision > 0 || self.scan_status == "scanned"
+        self.analysis_details.revision > 0 || self.scan_status == MediaFileScanStatus::Scanned
     }
 
     /// Project imported MediaInfo into the file summary while local analysis
@@ -1527,6 +1576,38 @@ impl TitleMediaFile {
 /// separator, or an empty one, yields an empty name.
 pub(crate) fn file_name_only(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or("")
+}
+
+#[cfg(test)]
+mod scan_status_tests {
+    use super::MediaFileScanStatus;
+
+    #[test]
+    fn a_scan_status_keeps_its_stored_code() {
+        let codes: Vec<&str> = MediaFileScanStatus::NAMED
+            .iter()
+            .map(MediaFileScanStatus::code)
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                "pending",
+                "scanned",
+                "imported",
+                "scan_failed",
+                "review_required"
+            ]
+        );
+        for status in MediaFileScanStatus::NAMED {
+            assert_eq!(
+                MediaFileScanStatus::from_stored(status.code().to_string()),
+                status
+            );
+        }
+        let unnamed = MediaFileScanStatus::from_stored("analyzing".to_string());
+        assert_eq!(unnamed, MediaFileScanStatus::Other("analyzing".to_string()));
+        assert_eq!(unnamed.code(), "analyzing");
+    }
 }
 
 #[cfg(test)]
@@ -1652,7 +1733,7 @@ pub struct MediaFileSummary {
     pub source_signature_value: Option<String>,
     pub content_hashes: Option<crate::location::model::PersistedContentHashes>,
     pub quality_label: Option<String>,
-    pub scan_status: String,
+    pub scan_status: MediaFileScanStatus,
     pub created_at: String,
     pub scene_name: Option<String>,
     pub release_group: Option<String>,
@@ -6813,7 +6894,7 @@ mod tests {
             hearing_impaired: false,
         };
         let file = |audios: usize, subtitles: usize| TitleMediaFile {
-            scan_status: "scanned".into(),
+            scan_status: super::MediaFileScanStatus::Scanned,
             audio_streams: vec![audio.clone(); audios],
             subtitle_streams: vec![subtitle.clone(); subtitles],
             ..Default::default()

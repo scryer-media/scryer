@@ -73,9 +73,13 @@ fn every_waiting_code_has_its_own_variant() {
         })
         .collect();
     assert!(codes.len() >= 18, "{codes:?}");
+    let read = |code: &str| {
+        refusal::TranscodeReason::parse(code)
+            .map_or(TranscodeWaitingFor::Unknown, TranscodeWaitingFor::of)
+    };
     let mut seen = HashSet::new();
     for code in codes {
-        let waiting_for = TranscodeWaitingFor::from_code(code);
+        let waiting_for = read(code);
         assert_ne!(waiting_for, TranscodeWaitingFor::Unknown, "{code}");
         assert!(seen.insert(waiting_for), "{code} shares {waiting_for:?}");
     }
@@ -84,10 +88,7 @@ fn every_waiting_code_has_its_own_variant() {
         "TRANSCODE_JOB_SOMETHING_NEW",
         refusal::JobReason::PausedByOperator.code(),
     ] {
-        assert_eq!(
-            TranscodeWaitingFor::from_code(other),
-            TranscodeWaitingFor::Unknown
-        );
+        assert_eq!(read(other), TranscodeWaitingFor::Unknown);
     }
 }
 

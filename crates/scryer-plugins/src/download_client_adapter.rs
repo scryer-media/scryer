@@ -1214,7 +1214,10 @@ async fn load_staged_nzb(
             AppError::Repository(format!("failed to open staged nzb artifact: {error}"))
         })?
         .into_std()
-        .await;
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("failed to open staged nzb artifact: {error}"))
+        })?;
     let staged_nzb = staged_nzb.clone();
     tokio::task::spawn_blocking(move || read_staged_nzb(file, &staged_nzb, placement))
         .await

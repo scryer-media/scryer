@@ -1422,7 +1422,7 @@ async fn stream_body(
 async fn open_fresh_part(
     context: &TransferContext<'_>,
     file: &mut HttpJobFile,
-) -> Result<tokio::fs::File, StreamError> {
+) -> Result<scryer_application::disk::DiskFileAsync, StreamError> {
     for _ in 0..MAX_PART_NAME_PROBES {
         let part_path = file.part_path();
         match Disk::process().open(&part_path, Open::create_new()).await {
@@ -1457,7 +1457,7 @@ async fn open_fresh_part(
 async fn checkpoint_written(
     context: &TransferContext<'_>,
     file: &mut HttpJobFile,
-    output: &mut BufWriter<tokio::fs::File>,
+    output: &mut BufWriter<scryer_application::disk::DiskFileAsync>,
     part_path: &Path,
     written: u64,
 ) -> Result<(), StreamError> {
@@ -1466,7 +1466,7 @@ async fn checkpoint_written(
         .await
         .map_err(|error| disk_error(part_path, &error))?;
     output
-        .get_ref()
+        .get_mut()
         .sync_data()
         .await
         .map_err(|error| disk_error(part_path, &error))?;

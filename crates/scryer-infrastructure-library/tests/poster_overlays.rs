@@ -6407,3 +6407,130 @@ async fn overlays_are_served_only_for_the_poster_they_were_drawn_on() {
     assert!(served_for(Some(adopted)).await);
     assert!(!served_for(Some(drawn_on)).await);
 }
+
+/// Many titles' states and presented posters are saved in statements of many
+/// rows: a title deleted in the meantime gets no row, a title saved twice
+/// keeps its last state and poster, and a first row in a library with
+/// overlays on is not marked for housekeeping while one in a library with
+/// them off is.
+#[tokio::test]
+async fn many_overlay_states_save_together_and_keep_their_guards() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let store = PosterOverlayStore::new(datastore.clone());
+    store
+        .set_library_config(&library_switches(LIBRARY, true, false))
+        .await
+        .unwrap();
+    let now = Utc::now();
+    let ids: Vec<String> = (0..100)
+        .map(|index| format!("title-b-{index:03}"))
+        .collect();
+    for id in &ids {
+        exec(
+            &datastore,
+            "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id)
+             VALUES ({}, 'Fixture', 'movie', {}, {}, 'root-1')",
+            vec![
+                SqlArg::Text(id.clone()),
+                SqlArg::Timestamp(now),
+                SqlArg::Text(LIBRARY.into()),
+            ],
+        )
+        .await;
+    }
+    let state = |id: &str, output: &str| scryer_application::overlays::PosterOverlayState {
+        title_id: id.to_string(),
+        output_hash: Some(output.to_string()),
+        ..Default::default()
+    };
+    let mut states: Vec<_> = ids.iter().map(|id| state(id, "first")).collect();
+    states.push(state("title-gone", "first"));
+    states.push(state("title-b-005", "second"));
+    let mut presented: Vec<(String, String)> = ids
+        .iter()
+        .map(|id| (id.clone(), "00000000000000a1".to_string()))
+        .collect();
+    presented.push(("title-b-005".to_string(), "00000000000000b2".to_string()));
+    store.save_states(&states, &presented).await.unwrap();
+
+    assert_eq!(
+        text(
+            &datastore,
+            "SELECT CAST(COUNT(*) AS TEXT) AS value FROM poster_overlay_state"
+        )
+        .await
+        .as_deref(),
+        Some("100")
+    );
+    assert_eq!(
+        text(
+            &datastore,
+            "SELECT CAST(COUNT(*) AS TEXT) AS value FROM poster_overlay_state
+              WHERE purge_marked_at IS NOT NULL"
+        )
+        .await
+        .as_deref(),
+        Some("0")
+    );
+    assert_eq!(
+        text(
+            &datastore,
+            "SELECT output_hash AS value FROM poster_overlay_state WHERE title_id = 'title-b-005'"
+        )
+        .await
+        .as_deref(),
+        Some("second")
+    );
+    let presented_path = |id: &str| {
+        let datastore = datastore.clone();
+        let sql = format!("SELECT poster_local_path AS value FROM titles WHERE id = '{id}'");
+        async move { text(&datastore, &sql).await.unwrap_or_default() }
+    };
+    assert!(
+        presented_path("title-b-005")
+            .await
+            .contains("00000000000000b2")
+    );
+    assert!(
+        presented_path("title-b-099")
+            .await
+            .contains("00000000000000a1")
+    );
+    assert_eq!(presented_path(TITLE).await, ORIGINAL_POSTER_PATH);
+
+    // A first row while the library has overlays off is marked; a row that
+    // exists keeps its mark.
+    store
+        .set_library_config(&library_switches(LIBRARY, false, false))
+        .await
+        .unwrap();
+    store
+        .save_states(&[state(TITLE, "first"), state("title-b-001", "third")], &[])
+        .await
+        .unwrap();
+    assert!(
+        text(
+            &datastore,
+            &format!(
+                "SELECT CAST(purge_marked_at AS TEXT) AS value FROM poster_overlay_state
+                  WHERE title_id = '{TITLE}'"
+            ),
+        )
+        .await
+        .is_some()
+    );
+    assert_eq!(
+        text(
+            &datastore,
+            "SELECT output_hash AS value FROM poster_overlay_state WHERE title_id = 'title-b-001'"
+        )
+        .await
+        .as_deref(),
+        Some("third")
+    );
+}

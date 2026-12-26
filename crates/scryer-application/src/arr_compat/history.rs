@@ -347,11 +347,12 @@ impl AppUseCase {
             .arr_compat()
             .arr_ids(ArrIdKind::MediaFile, &distinct(|row| row.file_id.as_ref()))
             .await?;
+        let no_ids = HashMap::new();
         rows.into_iter()
             .map(|row| {
-                let ids = history_ids.get(&row.event).cloned().unwrap_or_default();
+                let ids = history_ids.get(&row.event).unwrap_or(&no_ids);
                 Ok(ArrHistoryView {
-                    arr_id: arr_id_of(&ids, &row.source_id)?,
+                    arr_id: arr_id_of(ids, &row.source_id)?,
                     event: row.event,
                     download_id: row.download_id,
                     episode_arr_id: row

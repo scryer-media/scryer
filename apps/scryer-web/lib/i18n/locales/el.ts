@@ -6111,6 +6111,12 @@ const el: LocaleDictionary = {
     "Λήψεις που απέτυχαν να εξαχθούν σε κάθε προσπάθεια: {{blocked}}· επαναλάβετε την εισαγωγή τους για νέα δοκιμή",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Στοιχεία στους φακέλους .scry-ex των ριζικών φακέλων βιβλιοθήκης που δεν δημιουργήθηκαν από το Scryer και παραμένουν στη θέση τους: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Προγράμματα λήψης Weaver των οποίων τη σύνδεση τερμάτισε το Weaver: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Προγράμματα λήψης Weaver των οποίων το Weaver δεν αναγνωρίζει πλέον το Scryer: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Προγράμματα λήψης Weaver που οδηγούν πλέον σε άλλο Weaver από αυτό με το οποίο είχαν συνδεθεί: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Τίτλοι: {{titles}}, βιβλιοθήκες: {{libraries}} με τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει. Δεν γίνεται καμία ενέργεια για αυτά και τα αρχεία τους παραμένουν στη θέση τους.",
   "jobs.triggerSource.manual": "Χειροκίνητα",
@@ -15111,6 +15117,22 @@ const el: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "άνοιγμα ρυθμίσεων ασφαλείας του Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "συμπληρώστε το URL του Weaver παραπάνω για να δημιουργηθεί ο σύνδεσμος.",
+  "settings.weaverLinkTitle": "Σύνδεση με το Weaver",
+  "settings.weaverLinkConnect": "Σύνδεση με το Weaver",
+  "settings.weaverLinkConnectAgain": "Σύνδεση ξανά",
+  "settings.weaverLinkDisconnect": "Αποσύνδεση",
+  "settings.weaverLinkLinkedAt": "Συνδέθηκε {{date}}",
+  "settings.weaverLinkScopeRead": "Μόνο ανάγνωση",
+  "settings.weaverLinkScopeControl": "Διαχείριση λήψεων",
+  "settings.weaverLinkScopeAdmin": "Πλήρης πρόσβαση",
+  "settings.weaverLinkSaveFirst":
+    "Αποθηκεύστε το πρόγραμμα λήψης πριν από τη σύνδεση.",
+  "settings.weaverLinkConnected": "Συνδέθηκε με το Weaver.",
+  "settings.weaverLinkDisconnected": "Αποσυνδέθηκε από το Weaver.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Διεύθυνση του Weaver στο πρόγραμμα περιήγησής σας",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Ορίστε την όταν το πρόγραμμα περιήγησής σας ανοίγει το Weaver σε διαφορετική διεύθυνση από το Scryer. Αφήστε το κενό για να χρησιμοποιηθεί η παραπάνω διεύθυνση.",
   "uiText.discoveringProwlarrIndexers": "Εντοπισμός indexer του Prowlarr…",
   "uiText.sponsor": "Χορηγία",
   "uiText.social": "Κοινωνικά δίκτυα",
@@ -17822,6 +17844,41 @@ const el: LocaleDictionary = {
     "Επιβεβαιώστε καλύτερα με την εφαρμογή ελέγχου ταυτότητας ή το κλειδί πρόσβασής σας.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Ολοκληρώστε τη σύνδεση στο πρόγραμμα περιήγησης όπου την ξεκινήσατε.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Αυτό το Weaver δεν υποστηρίζει σύνδεση. Χρησιμοποιήστε κλειδί API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE":
+    "Δεν ήταν δυνατή η πρόσβαση στο Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Μόνο ένα πρόγραμμα λήψης Weaver μπορεί να συνδεθεί με αυτόν τον τρόπο.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Η διεύθυνση του προγράμματος λήψης δεν είναι έγκυρη.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Η διεύθυνση του Weaver για το πρόγραμμα περιήγησής σας δεν είναι έγκυρη. Εισαγάγετε πλήρη διεύθυνση http ή https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Ανοίξτε το Scryer στη δημόσια διεύθυνση URL του για να συνδεθείτε ή διορθώστε τη δημόσια διεύθυνση URL στις ρυθμίσεις.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Η σύνδεση έληξε ή ξεκίνησε σε άλλο πρόγραμμα περιήγησης. Συνδεθείτε ξανά.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Πάρα πολλές συνδέσεις περιμένουν απάντηση. Δοκιμάστε ξανά σε λίγο.",
+  "error.reason.WEAVER_LINK_DENIED": "Η πρόσβαση απορρίφθηκε στο Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Το Weaver αρνήθηκε το αίτημα σύνδεσης.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Δεν επιτρέπεται πλέον να αλλάζετε προγράμματα λήψης.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Το Weaver δεν δέχτηκε να καταχωρίσει το Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Το Weaver έστειλε απάντηση που το Scryer δεν μπορεί να χρησιμοποιήσει.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Το Weaver τερμάτισε αυτή τη σύνδεση. Συνδεθείτε ξανά.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Το Weaver δεν αναγνωρίζει πλέον το Scryer. Συνδεθείτε ξανά.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Η διεύθυνση οδηγεί πλέον σε άλλο Weaver από αυτό που είχε συνδεθεί. Συνδεθείτε ξανά.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Το Weaver δεν το επιτρέπει σε συνδεδεμένη εφαρμογή. Ενημερώστε το Weaver.",
+  "error.reason.WEAVER_LINK_FAILED":
+    "Το Scryer δεν μπόρεσε να ολοκληρώσει τη σύνδεση.",
   "sso.issuerChangeTitle": "Αλλαγή εκδότη;",
   "sso.issuerChangeConfirm":
     "Ένας νέος εκδότης σημαίνει διαφορετικά άτομα. Όλες οι συνδέσεις ενιαίας σύνδεσης και όλες οι συμμετοχές σε ομάδες που έδωσε ο πάροχος αφαιρούνται.",
@@ -18777,6 +18834,60 @@ const el: LocaleDictionary = {
     "Τα προτεινόμενα επεισόδια συνδέθηκαν με τους τίτλους που δεν είχαν κανένα.",
   "optical.suggestions.undone":
     "Αναιρέθηκε: οι προτεινόμενες συνδέσεις αφαιρέθηκαν.",
+  "networkShares.title": "Κοινόχρηστοι φάκελοι δικτύου",
+  "networkShares.help": "Το Scryer συνδέεται το ίδιο σε έναν κοινόχρηστο φάκελο σε NAS ή άλλον υπολογιστή. Μετά την προσθήκη, χρησιμοποιήστε φακέλους κάτω από τη διαδρομή του για βιβλιοθήκες και λήψεις.",
+  "networkShares.empty": "Δεν υπάρχουν ακόμη κοινόχρηστοι φάκελοι δικτύου.",
+  "networkShares.share": "Κοινόχρηστος φάκελος",
+  "networkShares.passwordKeep": "Αφήστε το κενό για να διατηρηθεί ο τρέχων κωδικός",
+  "networkShares.domain": "Τομέας (προαιρετικό)",
+  "networkShares.requireEncryption": "Απαίτηση κρυπτογραφημένης σύνδεσης",
+  "networkShares.add": "Προσθήκη κοινόχρηστου φακέλου",
+  "networkShares.changeAccount": "Αλλαγή λογαριασμού",
+  "networkShares.checking": "Έλεγχος…",
+  "networkShares.space": "{{available}} ελεύθερα από {{total}}",
+  "networkShares.failed": "Το αίτημα για τον κοινόχρηστο φάκελο δικτύου απέτυχε.",
+  "networkShares.noSharesFound": "Ο διακομιστής δεν προσφέρει κοινόχρηστους φακέλους σε αυτόν τον λογαριασμό.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Ο διακομιστής πρέπει να είναι όνομα κεντρικού υπολογιστή ή διεύθυνση IP.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Εισαγάγετε ένα όνομα κοινόχρηστου φακέλου, χωρίς καθέτους.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Η θύρα πρέπει να είναι από 1 έως 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Το όνομα χρήστη, ο κωδικός ή ο τομέας είναι πολύ μεγάλα.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Αυτός ο κοινόχρηστος φάκελος έχει ήδη προστεθεί.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Δεν μπορούν να προστεθούν άλλοι κοινόχρηστοι φάκελοι δικτύου. Αφαιρέστε πρώτα έναν.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Αυτός ο κοινόχρηστος φάκελος δικτύου δεν υπάρχει πλέον.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Ένας φάκελος βιβλιοθήκης ή ο κάδος ανακύκλωσης βρίσκεται σε αυτόν τον κοινόχρηστο φάκελο. Μετακινήστε τον πρώτα.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Το όνομα του διακομιστή δεν βρέθηκε.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Δεν είναι δυνατή η πρόσβαση στον διακομιστή.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Ο διακομιστής αρνήθηκε τη σύνδεση. Ελέγξτε ότι η κοινή χρήση αρχείων είναι ενεργή και ότι η θύρα είναι σωστή.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Ο διακομιστής δεν απάντησε εγκαίρως.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Η σύνδεση με τον διακομιστή χάθηκε.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Ο διακομιστής απέρριψε το όνομα χρήστη ή τον κωδικό.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Ο διακομιστής συνέδεσε αυτόν τον λογαριασμό ως επισκέπτη. Ελέγξτε το όνομα χρήστη και τον κωδικό.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Ο διακομιστής δεν μπορεί να κρυπτογραφήσει τη σύνδεση.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Ο διακομιστής δεν έχει κοινόχρηστο φάκελο με αυτό το όνομα.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Αυτός ο λογαριασμός δεν επιτρέπεται να ανοίξει τον κοινόχρηστο φάκελο.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Η απάντηση του διακομιστή δεν ήταν δυνατό να διαβαστεί ή να θεωρηθεί αξιόπιστη.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Αυτή η έκδοση του Scryer δεν μπορεί να συνδεθεί σε κοινόχρηστους φακέλους δικτύου.",
+  "error.reason.NETWORK_SHARE_FAILED": "Ο κοινόχρηστος φάκελος δεν ήταν δυνατό να χρησιμοποιηθεί.",
+  "networkShares.stepServer": "Διακομιστής",
+  "networkShares.stepAccount": "Λογαριασμός",
+  "networkShares.chooseServer": "Επιλέξτε διακομιστή",
+  "networkShares.searchAgain": "Νέα αναζήτηση",
+  "networkShares.searching": "Αναζήτηση διακομιστών αρχείων στο δίκτυό σας…",
+  "networkShares.searchFailed": "Δεν ήταν δυνατή η αναζήτηση στο δίκτυο. Πληκτρολογήστε παρακάτω το όνομα ή τη διεύθυνση του διακομιστή.",
+  "networkShares.noServersFound": "Δεν απάντησε κανένας διακομιστής αρχείων. Πληκτρολογήστε παρακάτω το όνομα ή τη διεύθυνση του διακομιστή.",
+  "networkShares.unnamedServer": "Διακομιστής χωρίς όνομα",
+  "networkShares.foundNote": "Αυτοί οι διακομιστές απάντησαν στο δίκτυό σας. Το Scryer συνδέεται μόνο σε αυτόν που θα επιλέξετε.",
+  "networkShares.typeAddress": "Πληκτρολογήστε όνομα ή διεύθυνση διακομιστή",
+  "networkShares.connect": "Σύνδεση",
+  "networkShares.connecting": "Γίνεται σύνδεση…",
+  "networkShares.addressUnreadable": "Αυτό δεν αντιστοιχεί σε διακομιστή.",
+  "networkShares.signInTo": "Σύνδεση στον {{server}}",
+  "networkShares.guest": "Επισκέπτης",
+  "networkShares.chooseShare": "Επιλέξτε κοινόχρηστο φάκελο στον {{server}}",
+  "networkShares.connectedAsGuest": "Συνδεθήκατε ως επισκέπτης.",
+  "networkShares.connectedAs": "Συνδεθήκατε ως {{username}}.",
+  "networkShares.useAccount": "Χρήση λογαριασμού",
+  "networkShares.typeShare": "Πληκτρολογήστε το όνομα του κοινόχρηστου φακέλου",
 };
 
 export default el;

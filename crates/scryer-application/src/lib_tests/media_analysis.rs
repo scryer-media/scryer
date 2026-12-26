@@ -125,7 +125,7 @@ async fn deferred_analysis_failures_preserve_successful_metadata_and_reject_stal
             {
                 let mut rows = files.store.lock().await;
                 let file = rows.iter_mut().find(|row| row.id == id).unwrap();
-                file.scan_status = "scanned".into();
+                file.scan_status = crate::MediaFileScanStatus::Scanned;
                 file.analysis_details.revision = scryer_media_types::ANALYSIS_REVISION - 1;
                 file.duration_seconds = Some(7200);
                 file.video_width = Some(1920);
@@ -155,7 +155,7 @@ async fn deferred_analysis_failures_preserve_successful_metadata_and_reject_stal
             assert_eq!(saved.analysis_details, expected.analysis_details);
             assert_eq!(saved.video_width, expected.video_width);
             assert_eq!(saved.duration_seconds, Some(7200));
-            assert_eq!(saved.scan_status, "scanned");
+            assert_eq!(saved.scan_status, crate::MediaFileScanStatus::Scanned);
             let attempts = files.analysis_attempts.lock().await;
             assert_eq!(attempts.len(), usize::from(!changed));
             if let Some((_, attempt)) = attempts.first() {
@@ -207,7 +207,7 @@ async fn disc_review_is_the_grab_incumbent_and_landed_score_but_not_an_import_in
             .iter_mut()
             .find(|row| row.id == id)
             .unwrap()
-            .scan_status = status.into();
+            .scan_status = crate::MediaFileScanStatus::from_stored(status.to_string());
         let import = app
             .admission_subject_for_scope(
                 &title,
@@ -261,7 +261,7 @@ async fn grab_compares_an_incoming_release_against_a_file_awaiting_review() {
         .iter_mut()
         .find(|row| row.id == id)
         .unwrap()
-        .scan_status = "review_required".into();
+        .scan_status = crate::MediaFileScanStatus::ReviewRequired;
     let file = files.get_media_file_by_id(&id).await.unwrap().unwrap();
     let title = app
         .services
@@ -1005,7 +1005,7 @@ async fn import_probe_results_are_written_onto_the_file_record() {
     .expect("hand-off succeeds");
 
     let stored = files.get_media_file_by_id(&id).await.unwrap().unwrap();
-    assert_eq!(stored.scan_status, "scanned");
+    assert_eq!(stored.scan_status, crate::MediaFileScanStatus::Scanned);
     assert_eq!(
         stored.analysis_details.revision,
         scryer_media_types::ANALYSIS_REVISION
@@ -1032,7 +1032,7 @@ async fn a_failed_import_probe_marks_the_file_record_failed() {
     .expect("a probe failure is recorded, not raised");
 
     let stored = files.get_media_file_by_id(&id).await.unwrap().unwrap();
-    assert_eq!(stored.scan_status, "failed");
+    assert_eq!(stored.scan_status, crate::MediaFileScanStatus::ScanFailed);
     assert_eq!(stored.analysis_details.revision, 0);
 }
 
@@ -1049,7 +1049,7 @@ async fn a_disc_probe_publishes_only_onto_the_selection_it_was_made_for() {
     .await
     .expect("first disc hand-off succeeds");
     let stored = files.get_media_file_by_id(&id).await.unwrap().unwrap();
-    assert_eq!(stored.scan_status, "scanned");
+    assert_eq!(stored.scan_status, crate::MediaFileScanStatus::Scanned);
     assert_eq!(stored.duration_seconds, Some(5_400));
 
     // The operator picked another title in the meantime: the stale probe must
@@ -1063,7 +1063,7 @@ async fn a_disc_probe_publishes_only_onto_the_selection_it_was_made_for() {
     .expect_err("a changed disc selection stops the import");
     assert_matches!(error, AppError::ManualReconciliationRequired(_));
     let stored = files.get_media_file_by_id(&id).await.unwrap().unwrap();
-    assert_eq!(stored.scan_status, "failed");
+    assert_eq!(stored.scan_status, crate::MediaFileScanStatus::ScanFailed);
     assert_eq!(
         stored
             .analysis_details

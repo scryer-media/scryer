@@ -521,11 +521,10 @@ fn prepare_subtitle_sync_job(
                 .read_to_end(&mut content)
                 .map_err(|error| cannot_read(&error))?;
             // Taken from the open file, so it costs no second lookup of the path.
-            let access = subtitle_file
-                .metadata()
-                .map_or(Access::Default, |metadata| {
-                    Access::like(&metadata.permissions())
-                });
+            let access = match subtitle_file.permissions() {
+                Ok(Some(permissions)) => Access::like(&permissions),
+                Ok(None) | Err(_) => Access::Default,
+            };
             (content, access)
         }
     };

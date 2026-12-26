@@ -28,6 +28,7 @@ use crate::disk::{
     Disk, DiskError, EntryKind, LinkFolderPlan, LinkRead, LinkResolution, LinkSwap, LinkSwapNames,
     LinkSwapSettle, Offloaded, offload,
 };
+use crate::error_reasons::folder_ownership::FolderOwnershipReason;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::{AppError, AppResult, AppUseCase};
 
@@ -476,10 +477,12 @@ async fn overlaps_a_title_folder(app: &AppUseCase, folders: &[&Path]) -> AppResu
         Ok(()) => Ok(false),
         Err(error)
             if matches!(
-                error.validation_reason(),
+                error
+                    .validation_reason()
+                    .and_then(FolderOwnershipReason::from_code),
                 Some(
-                    crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE
-                        | crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE
+                    FolderOwnershipReason::FolderAlreadyOwnedTitle
+                        | FolderOwnershipReason::FolderOverlapsFolderOwnedTitle
                 )
             ) =>
         {
@@ -1300,7 +1303,11 @@ mod tests {
             std::fs::read_to_string(staging.join("Season 01/notes.txt")).unwrap(),
             "operator notes"
         );
-        assert!(std::fs::symlink_metadata(staging.join("tvshow.nfo")).is_err());
+        // Not the shape a fill leaves: the links in it are kept too.
+        assert_eq!(
+            std::fs::read_link(staging.join("tvshow.nfo")).unwrap(),
+            show.join("tvshow.nfo")
+        );
         assert_eq!(std::fs::read_link(&link).unwrap(), show);
         // A staging folder already there is left for the next scan, and the
         // conversion does not start over it.

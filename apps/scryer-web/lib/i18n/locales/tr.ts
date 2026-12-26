@@ -5902,6 +5902,12 @@ const tr: LocaleDictionary = {
     "{{blocked}} indirme her denemede çıkarılamadı; yeniden denemek için içe aktarmalarını tekrarlayın",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kitaplık köklerinin .scry-ex klasörlerindeki {{unmarked}} öğe Scryer tarafından oluşturulmadı ve yerinde bırakıldı",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Bağlantısını Weaver'ın sonlandırdığı Weaver indirme istemcileri: {{clients}}. İndirme istemcisi ayarlarından yeniden bağlayın.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver'ı artık Scryer'ı tanımayan Weaver indirme istemcileri: {{clients}}. İndirme istemcisi ayarlarından yeniden bağlayın.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Artık bağlandıklarından farklı bir Weaver'a giden Weaver indirme istemcileri: {{clients}}. İndirme istemcisi ayarlarından yeniden bağlayın.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Bu Scryer sürümünün okuyamadığı medya türüne sahip {{titles}} yapım ve {{libraries}} kitaplık var. Bunlar için hiçbir işlem yapılmaz ve dosyaları yerinde bırakılır.",
   "jobs.triggerSource.manual": "Elle",
@@ -14534,6 +14540,20 @@ const tr: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "Weaver güvenlik ayarlarını açın",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "bağlantıyı oluşturmak için yukarıdaki Weaver URL'sini tamamlayın.",
+  "settings.weaverLinkTitle": "Weaver bağlantısı",
+  "settings.weaverLinkConnect": "Weaver'a bağlan",
+  "settings.weaverLinkConnectAgain": "Yeniden bağlan",
+  "settings.weaverLinkDisconnect": "Bağlantıyı kes",
+  "settings.weaverLinkLinkedAt": "Bağlandı: {{date}}",
+  "settings.weaverLinkScopeRead": "Yalnızca okuma",
+  "settings.weaverLinkScopeControl": "İndirmeleri yönetme",
+  "settings.weaverLinkScopeAdmin": "Tam erişim",
+  "settings.weaverLinkSaveFirst": "Bağlanmadan önce istemciyi kaydedin.",
+  "settings.weaverLinkConnected": "Weaver'a bağlanıldı.",
+  "settings.weaverLinkDisconnected": "Weaver bağlantısı kesildi.",
+  "settings.downloadClientWeaverBrowserUrl": "Tarayıcınızdaki Weaver adresi",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Tarayıcınız Weaver'a Scryer'dan farklı bir adresten erişiyorsa ayarlayın. Yukarıdaki adresi kullanmak için boş bırakın.",
   "uiText.discoveringProwlarrIndexers":
     "Prowlarr indeksleyicileri keşfediliyor…",
   "uiText.sponsor": "Sponsor ol",
@@ -17165,6 +17185,39 @@ const tr: LocaleDictionary = {
     "Bunun yerine kimlik doğrulama uygulamanızla veya geçiş anahtarınızla onaylayın.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Oturum açmayı başlattığınız tarayıcıda tamamlayın.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Bu Weaver bağlanmayı desteklemiyor. Bir API anahtarı kullanın.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver'a ulaşılamadı.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Bu şekilde yalnızca bir Weaver indirme istemcisi bağlanabilir.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "İndirme istemcisinin adresi geçerli değil.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Tarayıcınız için Weaver adresi geçerli değil. Tam bir http veya https adresi girin.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Bağlanmak için Scryer'ı genel URL'sinden açın veya genel URL'yi ayarlardan düzeltin.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Bağlantının süresi doldu veya başka bir tarayıcıda başlatıldı. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Çok fazla bağlantı yanıt bekliyor. Kısa süre sonra tekrar deneyin.",
+  "error.reason.WEAVER_LINK_DENIED": "Erişim Weaver'da reddedildi.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver bağlanma isteğini geri çevirdi.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Artık indirme istemcilerini değiştiremezsiniz.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver, Scryer'ı kaydetmedi.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver, Scryer'ın kullanamayacağı bir yanıt gönderdi.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver bu bağlantıyı sonlandırdı. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver artık Scryer'ı tanımıyor. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adres artık bağlanılandan farklı bir Weaver'a gidiyor. Yeniden bağlanın.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver, bağlı bir uygulamanın bunu yapmasına izin vermiyor. Weaver'ı güncelleyin.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer bağlantıyı tamamlayamadı.",
   "sso.issuerChangeTitle": "Yayıncı değiştirilsin mi?",
   "sso.issuerChangeConfirm":
     "Yeni bir yayıncı farklı bir kişi grubudur. Tüm çoklu oturum açma bağlantıları ve sağlayıcının verdiği tüm grup üyelikleri kaldırılır.",
@@ -18065,6 +18118,60 @@ const tr: LocaleDictionary = {
   "optical.suggestions.used":
     "Önerilen bölümler, bölümü olmayan başlıklara bağlandı.",
   "optical.suggestions.undone": "Geri alındı: önerilen bağlantılar kaldırıldı.",
+  "networkShares.title": "Ağ paylaşımları",
+  "networkShares.help": "Scryer, bir NAS veya başka bir bilgisayardaki paylaşıma kendisi bağlanır. Ekledikten sonra kitaplıklar ve indirmeler için yolunun altındaki klasörleri kullanın.",
+  "networkShares.empty": "Henüz ağ paylaşımı yok.",
+  "networkShares.share": "Paylaşım",
+  "networkShares.passwordKeep": "Geçerli parolayı korumak için boş bırakın",
+  "networkShares.domain": "Etki alanı (isteğe bağlı)",
+  "networkShares.requireEncryption": "Şifreli bağlantı gerektir",
+  "networkShares.add": "Paylaşım ekle",
+  "networkShares.changeAccount": "Hesabı değiştir",
+  "networkShares.checking": "Denetleniyor…",
+  "networkShares.space": "{{total}} içinden {{available}} boş",
+  "networkShares.failed": "Ağ paylaşımı isteği başarısız oldu.",
+  "networkShares.noSharesFound": "Sunucu bu hesaba hiçbir paylaşım sunmuyor.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Sunucu bir ana bilgisayar adı veya IP adresi olmalıdır.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Eğik çizgi içermeyen tek bir paylaşım adı girin.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Bağlantı noktası 1 ile 65535 arasında olmalıdır.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Kullanıcı adı, parola veya etki alanı çok uzun.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Bu paylaşım zaten eklenmiş.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Daha fazla ağ paylaşımı eklenemez. Önce birini kaldırın.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Bu ağ paylaşımı artık yok.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Bu paylaşımda bir kitaplık klasörü veya geri dönüşüm kutusu var. Önce onu taşıyın.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Sunucunun adı bulunamadı.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Sunucuya ulaşılamıyor.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Sunucu bağlantıyı reddetti. Dosya paylaşımının açık ve bağlantı noktasının doğru olduğunu denetleyin.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Sunucu zamanında yanıt vermedi.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Sunucuyla bağlantı kesildi.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Sunucu kullanıcı adını veya parolayı reddetti.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Sunucu bu hesabı konuk olarak oturum açtırdı. Kullanıcı adını ve parolayı denetleyin.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Sunucu bağlantıyı şifreleyemiyor.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Sunucuda bu adda bir paylaşım yok.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Bu hesabın paylaşımı açma izni yok.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Sunucunun yanıtı okunamadı veya güvenilemedi.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Scryer'ın bu derlemesi ağ paylaşımlarına bağlanamaz.",
+  "error.reason.NETWORK_SHARE_FAILED": "Paylaşım kullanılamadı.",
+  "networkShares.stepServer": "Sunucu",
+  "networkShares.stepAccount": "Hesap",
+  "networkShares.chooseServer": "Bir sunucu seçin",
+  "networkShares.searchAgain": "Yeniden ara",
+  "networkShares.searching": "Ağınızdaki dosya sunucuları aranıyor…",
+  "networkShares.searchFailed": "Ağda arama yapılamadı. Sunucunun adını veya adresini aşağıya yazın.",
+  "networkShares.noServersFound": "Hiçbir dosya sunucusu yanıt vermedi. Sunucunun adını veya adresini aşağıya yazın.",
+  "networkShares.unnamedServer": "Adsız sunucu",
+  "networkShares.foundNote": "Bu sunucular ağınızda yanıt verdi. Scryer yalnızca seçtiğiniz sunucuya bağlanır.",
+  "networkShares.typeAddress": "Bir sunucu adı veya adresi yazın",
+  "networkShares.connect": "Bağlan",
+  "networkShares.connecting": "Bağlanıyor…",
+  "networkShares.addressUnreadable": "Bu bir sunucuyu belirtmiyor.",
+  "networkShares.signInTo": "{{server}} sunucusunda oturum aç",
+  "networkShares.guest": "Konuk",
+  "networkShares.chooseShare": "{{server}} üzerinde bir paylaşım seçin",
+  "networkShares.connectedAsGuest": "Konuk olarak bağlanıldı.",
+  "networkShares.connectedAs": "{{username}} olarak bağlanıldı.",
+  "networkShares.useAccount": "Hesap kullan",
+  "networkShares.typeShare": "Paylaşımın adını yazın",
 };
 
 export default tr;

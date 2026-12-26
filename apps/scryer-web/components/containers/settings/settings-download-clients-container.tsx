@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { FilteredPluginList } from "@/components/views/settings/filtered-plugin-list";
 import { SETTINGS_REFERENCE_SLOT_ID } from "@/components/containers/settings/settings-container";
+import { WeaverLinkPanel } from "@/components/containers/settings/weaver-link-panel";
 import { SettingsDownloadClientsSection } from "@/components/views/settings/settings-download-clients-section";
 import {
   createDownloadClientMutation,
@@ -72,6 +73,10 @@ import {
   buildDownloadClientRoutingState,
   serializeDownloadClientRoutingEntries,
 } from "@/lib/utils/download-client-routing";
+import {
+  readWeaverLinkReturn,
+  weaverLinkRefusalKey,
+} from "@/lib/utils/weaver-link";
 
 type SettingsDownloadClientsSectionProps = ComponentProps<
   typeof SettingsDownloadClientsSection
@@ -857,6 +862,31 @@ export function SettingsDownloadClientsContainer({
     [editDownloadClient],
   );
 
+  // Weaver sent the browser back: say how it went and reopen the client. The
+  // address is read once the client is loaded, and cleaned so a reload does
+  // not say it again.
+  useEffect(() => {
+    if (settingsDownloadClients.length === 0) return;
+    const outcome = readWeaverLinkReturn(window.location.search);
+    if (!outcome) return;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${outcome.search}`,
+    );
+    const linked = settingsDownloadClients.find(
+      (downloadClient) => downloadClient.id === outcome.clientId,
+    );
+    if (linked) openEditEditor(linked);
+    if (outcome.refusal) {
+      setGlobalStatus(t(weaverLinkRefusalKey(outcome.refusal)), {
+        level: "ERROR",
+      });
+    } else {
+      setGlobalStatus(t("settings.weaverLinkConnected"), { level: "SUCCESS" });
+    }
+  }, [openEditEditor, setGlobalStatus, settingsDownloadClients, t]);
+
   const requestCreateEditor = useCallback(() => {
     if (!isEditorOpen || !isDraftDirty) {
       openCreateEditor();
@@ -1057,6 +1087,15 @@ export function SettingsDownloadClientsContainer({
         editorMode={editorMode}
         localPathStyle={localPathStyle}
         startCreateDownloadClient={requestCreateEditor}
+        weaverLink={
+          editingDownloadClientId ? (
+            <WeaverLinkPanel
+              key={editingDownloadClientId}
+              clientId={editingDownloadClientId}
+              hasUnsavedChanges={isDraftDirty}
+            />
+          ) : null
+        }
       />
       <ConfirmDialog
         open={pendingEditorAction !== null}

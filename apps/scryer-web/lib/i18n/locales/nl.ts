@@ -5711,6 +5711,12 @@ const nl: LocaleDictionary = {
     "{{blocked}} download(s) konden bij elke poging niet worden uitgepakt; probeer hun import opnieuw om het nog eens te proberen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} item(s) in de .scry-ex-mappen van bibliotheekhoofdmappen zijn niet door Scryer gemaakt en blijven staan",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-downloadclients waarvan Weaver de verbinding heeft beëindigd: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-downloadclients waarvan Weaver Scryer niet meer kent: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-downloadclients die nu naar een andere Weaver wijzen dan waarmee ze verbonden waren: {{clients}}. Verbind ze opnieuw in de instellingen voor downloadclients.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titels: {{titles}}, bibliotheken: {{libraries}} met een mediatype dat deze versie van Scryer niet kan lezen. Er wordt niets voor gedaan en de bestanden blijven staan.",
   "jobs.triggerSource.manual": "Handmatig",
@@ -14414,6 +14420,20 @@ const nl: LocaleDictionary = {
     "open de beveiligingsinstellingen van Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "vul de Weaver-URL hierboven aan om de link te genereren.",
+  "settings.weaverLinkTitle": "Verbinding met Weaver",
+  "settings.weaverLinkConnect": "Verbinden met Weaver",
+  "settings.weaverLinkConnectAgain": "Opnieuw verbinden",
+  "settings.weaverLinkDisconnect": "Verbinding verbreken",
+  "settings.weaverLinkLinkedAt": "Verbonden op {{date}}",
+  "settings.weaverLinkScopeRead": "Alleen lezen",
+  "settings.weaverLinkScopeControl": "Downloads beheren",
+  "settings.weaverLinkScopeAdmin": "Volledige toegang",
+  "settings.weaverLinkSaveFirst": "Sla de client op voordat je verbindt.",
+  "settings.weaverLinkConnected": "Verbonden met Weaver.",
+  "settings.weaverLinkDisconnected": "Verbinding met Weaver verbroken.",
+  "settings.downloadClientWeaverBrowserUrl": "Weaver-adres in je browser",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Stel dit in als je browser Weaver op een ander adres bereikt dan Scryer. Laat leeg om het adres hierboven te gebruiken.",
   "uiText.discoveringProwlarrIndexers": "Prowlarr-indexers ontdekken…",
   "uiText.sponsor": "Sponsor",
   "uiText.social": "Sociaal",
@@ -17512,6 +17532,39 @@ const nl: LocaleDictionary = {
     "Bevestig liever met je authenticator-app of passkey.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Rond het aanmelden af in de browser waarin je bent begonnen.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Deze Weaver ondersteunt verbinden niet. Gebruik een API-sleutel.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver is niet bereikbaar.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Alleen een Weaver-downloadclient kan zo worden verbonden.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Het adres van de downloadclient is niet geldig.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Het Weaver-adres voor je browser is niet geldig. Voer een volledig http- of https-adres in.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Open Scryer op de openbare URL om te verbinden, of corrigeer de openbare URL in de instellingen.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "De verbinding is verlopen of in een andere browser gestart. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Er wachten te veel verbindingen op antwoord. Probeer het zo opnieuw.",
+  "error.reason.WEAVER_LINK_DENIED": "De toegang is in Weaver geweigerd.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver heeft het verzoek om te verbinden afgewezen.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Je mag downloadclients niet meer wijzigen.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver wilde Scryer niet registreren.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver stuurde een antwoord dat Scryer niet kan gebruiken.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver heeft deze verbinding beëindigd. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver kent Scryer niet meer. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Het adres wijst nu naar een andere Weaver dan de verbonden Weaver. Verbind opnieuw.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver staat dit niet toe aan een verbonden app. Werk Weaver bij.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer kon de verbinding niet voltooien.",
   "sso.issuerChangeTitle": "Issuer wijzigen?",
   "sso.issuerChangeConfirm":
     "Een nieuwe issuer is een andere groep mensen. Alle single-sign-on-koppelingen en alle groepslidmaatschappen die de provider gaf, worden verwijderd.",
@@ -18454,6 +18507,60 @@ const nl: LocaleDictionary = {
     "De voorgestelde afleveringen zijn gekoppeld aan de titels die er nog geen hadden.",
   "optical.suggestions.undone":
     "Ongedaan gemaakt: de voorgestelde koppelingen zijn verwijderd.",
+  "networkShares.title": "Netwerkshares",
+  "networkShares.help": "Scryer maakt zelf verbinding met een share op een NAS of een andere computer. Na het toevoegen gebruik je mappen onder het pad ervan voor bibliotheken en downloads.",
+  "networkShares.empty": "Nog geen netwerkshares.",
+  "networkShares.share": "Share",
+  "networkShares.passwordKeep": "Laat leeg om het huidige wachtwoord te behouden",
+  "networkShares.domain": "Domein (optioneel)",
+  "networkShares.requireEncryption": "Versleutelde verbinding vereisen",
+  "networkShares.add": "Share toevoegen",
+  "networkShares.changeAccount": "Account wijzigen",
+  "networkShares.checking": "Controleren…",
+  "networkShares.space": "{{available}} vrij van {{total}}",
+  "networkShares.failed": "Het verzoek voor de netwerkshare is mislukt.",
+  "networkShares.noSharesFound": "De server biedt dit account geen shares aan.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "De server moet een hostnaam of een IP-adres zijn.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Voer één sharenaam in, zonder schuine strepen.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "De poort moet tussen 1 en 65535 liggen.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "De gebruikersnaam, het wachtwoord of het domein is te lang.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Deze share is al toegevoegd.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Er kunnen geen netwerkshares meer worden toegevoegd. Verwijder er eerst een.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Deze netwerkshare bestaat niet meer.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Er staat een bibliotheekmap of de prullenbak op deze share. Verplaats die eerst.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "De naam van de server is niet gevonden.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "De server is niet bereikbaar.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "De server heeft de verbinding geweigerd. Controleer of bestandsdeling aanstaat en of de poort klopt.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "De server heeft niet op tijd geantwoord.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "De verbinding met de server is verbroken.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "De server heeft de gebruikersnaam of het wachtwoord geweigerd.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "De server heeft dit account als gast aangemeld. Controleer de gebruikersnaam en het wachtwoord.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "De server kan de verbinding niet versleutelen.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "De server heeft geen share met die naam.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Dit account mag de share niet openen.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Het antwoord van de server kon niet worden gelezen of vertrouwd.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Deze build van Scryer kan geen verbinding maken met netwerkshares.",
+  "error.reason.NETWORK_SHARE_FAILED": "De share kon niet worden gebruikt.",
+  "networkShares.stepServer": "Server",
+  "networkShares.stepAccount": "Account",
+  "networkShares.chooseServer": "Kies een server",
+  "networkShares.searchAgain": "Opnieuw zoeken",
+  "networkShares.searching": "Zoeken naar bestandsservers in je netwerk…",
+  "networkShares.searchFailed": "Het netwerk kon niet worden doorzocht. Typ hieronder de naam of het adres van de server.",
+  "networkShares.noServersFound": "Geen enkele bestandsserver antwoordde. Typ hieronder de naam of het adres van de server.",
+  "networkShares.unnamedServer": "Naamloze server",
+  "networkShares.foundNote": "Deze servers antwoordden in je netwerk. Scryer maakt alleen verbinding met de server die je kiest.",
+  "networkShares.typeAddress": "Typ een servernaam of adres",
+  "networkShares.connect": "Verbinden",
+  "networkShares.connecting": "Verbinden…",
+  "networkShares.addressUnreadable": "Dat duidt geen server aan.",
+  "networkShares.signInTo": "Aanmelden bij {{server}}",
+  "networkShares.guest": "Gast",
+  "networkShares.chooseShare": "Kies een share op {{server}}",
+  "networkShares.connectedAsGuest": "Verbonden als gast.",
+  "networkShares.connectedAs": "Verbonden als {{username}}.",
+  "networkShares.useAccount": "Een account gebruiken",
+  "networkShares.typeShare": "Typ de naam van de share",
 };
 
 export default nl;

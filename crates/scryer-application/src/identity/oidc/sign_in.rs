@@ -13,9 +13,11 @@ use scryer_domain::{
     ActorCapability, AppPermission, CallerAuthentication, ExternalAccountProvider,
     ExternalAccountStatus, Id, User, UserAccountKind, UserExternalAccount,
 };
-use scryer_oauth::oidc::claims::{GroupsClaim, VerifiedIdentity};
-use scryer_oauth::oidc::{LogoutRequest, Prompt, SignInOptions};
-use scryer_oauth::{OAuthError, Secret};
+use scryer_media_auth::oidc::claims::{GroupsClaim, VerifiedIdentity};
+use scryer_media_auth::oidc::{
+    GroupsUse, IdentityNeeds, LogoutRequest, ProfileUse, Prompt, SignInOptions,
+};
+use scryer_media_auth::{Error as OAuthError, OsRandom, Secret};
 
 use super::flows::{CodeOutcome, KeepRefusal, OidcFlowPurpose, PendingFlow};
 use super::{CLAIM_LINK_TTL_HOURS, OidcClaimLink, OidcProviderRecord, protocol_refusal, refusal};
@@ -100,7 +102,7 @@ pub struct OidcSignedIn {
     pub confirmed_until: Option<chrono::DateTime<Utc>>,
 }
 
-fn random_token() -> AppResult<String> {
+pub(crate) fn random_token() -> AppResult<String> {
     let mut bytes = [0_u8; RANDOM_BYTES];
     SystemRandom::new()
         .fill(&mut bytes)
@@ -231,7 +233,14 @@ impl AppUseCase {
             _ => SignInOptions::default(),
         };
         let start = protocol
-            .start_sign_in(options, SystemTime::now())
+            .provider
+            .start_sign_in(
+                &protocol.http,
+                &provider.callback_url,
+                options,
+                &OsRandom,
+                SystemTime::now(),
+            )
             .await
             .map_err(|error| protocol_refusal(&error))?;
         let browser_binding = random_token()?;
@@ -305,7 +314,17 @@ impl AppUseCase {
             ));
         }
         let signed_in = client
-            .finish_sign_in(query, &flow.pending, SystemTime::now())
+            .provider
+            .finish_sign_in(
+                &client.http,
+                query,
+                &flow.pending,
+                IdentityNeeds {
+                    groups: GroupsUse::Needed,
+                    profile: ProfileUse::Needed,
+                },
+                SystemTime::now(),
+            )
             .await
             .map_err(|error| protocol_refusal(&error))?;
         let identity = signed_in.identity;
@@ -1073,7 +1092,9 @@ impl AppUseCase {
         let (_, client) = self.oidc_client().await.ok()?;
         let after = format!("{}{SIGN_IN_PATH}", self.oidc_app_base_url().ok()?);
         match client
+            .provider
             .logout_url(
+                &client.http,
                 &LogoutRequest {
                     id_token_hint: None,
                     post_logout_redirect_uri: Some(&after),
@@ -1087,7 +1108,7 @@ impl AppUseCase {
             Err(OAuthError::LogoutNotSupported) => None,
             Err(error) => {
                 tracing::warn!(
-                    reason = error.reason(),
+                    reason = error.reason().code(),
                     "provider sign-out address unavailable"
                 );
                 None
@@ -1101,7 +1122,8 @@ impl AppUseCase {
     pub async fn oidc_back_channel_logout(&self, logout_token: &str) -> AppResult<()> {
         let (provider, client) = self.oidc_client().await?;
         let logout = client
-            .verify_logout_token(logout_token, SystemTime::now())
+            .provider
+            .verify_logout_token(&client.http, logout_token, SystemTime::now())
             .await
             .map_err(|error| protocol_refusal(&error))?;
         let subject = logout
@@ -1288,7 +1310,7 @@ mod tests {
         );
         assert_eq!(
             reason(GroupsClaim::Malformed(
-                scryer_oauth::oidc::claims::GroupsClaimProblem::NotAList
+                scryer_media_auth::oidc::claims::GroupsClaimProblem::NotAList
             )),
             None
         );
@@ -1307,7 +1329,7 @@ mod tests {
             present(&["Scryer-Users"]),
             present(&[]),
             GroupsClaim::Absent,
-            GroupsClaim::Malformed(scryer_oauth::oidc::claims::GroupsClaimProblem::NotAList),
+            GroupsClaim::Malformed(scryer_media_auth::oidc::claims::GroupsClaimProblem::NotAList),
         ] {
             assert_eq!(
                 check_groups_claim(&required, &identity(groups))

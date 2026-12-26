@@ -5931,3 +5931,37 @@ kind = "sql"
 file = "postgres/migrations/0446_optical_reader_running.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 447
+description = "network shares"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0447_network_shares.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0447_network_shares.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 448
+description = "weaver links"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0448_weaver_links.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0448_weaver_links.sql"
+engine = "postgres"
+scope = "all"

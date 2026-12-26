@@ -6027,6 +6027,12 @@ const hu: LocaleDictionary = {
     "{{blocked}} letöltést egyik próbálkozásra sem sikerült kibontani; az újrapróbáláshoz indítsa újra az importálásukat",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "A könyvtárgyökerek .scry-ex mappáiban {{unmarked}} elemet nem a Scryer hozott létre; ezek a helyükön maradnak",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver letöltőkliensek, amelyek kapcsolatát a Weaver megszüntette: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver letöltőkliensek, amelyek Weavere már nem ismeri a Scryert: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver letöltőkliensek, amelyek most másik Weaverre mutatnak, mint amelyhez csatlakoztak: {{clients}}. Csatlakoztassa őket újra a letöltőkliensek beállításaiban.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Címek: {{titles}}, könyvtárak: {{libraries}}, amelyek médiatípusát a Scryer ezen verziója nem tudja beolvasni. Ezekkel semmi sem történik, és a fájljaik a helyükön maradnak.",
   "jobs.triggerSource.manual": "Kézi",
@@ -14793,6 +14799,21 @@ const hu: LocaleDictionary = {
     "Weaver biztonsági beállításainak megnyitása",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "a link létrehozásához töltse ki fent a Weaver URL-jét.",
+  "settings.weaverLinkTitle": "Kapcsolat a Weaverrel",
+  "settings.weaverLinkConnect": "Csatlakozás a Weaverhez",
+  "settings.weaverLinkConnectAgain": "Újracsatlakozás",
+  "settings.weaverLinkDisconnect": "Leválasztás",
+  "settings.weaverLinkLinkedAt": "Csatlakoztatva: {{date}}",
+  "settings.weaverLinkScopeRead": "Csak olvasás",
+  "settings.weaverLinkScopeControl": "Letöltések kezelése",
+  "settings.weaverLinkScopeAdmin": "Teljes hozzáférés",
+  "settings.weaverLinkSaveFirst": "Csatlakozás előtt mentse a klienst.",
+  "settings.weaverLinkConnected": "Csatlakoztatva a Weaverhez.",
+  "settings.weaverLinkDisconnected": "Leválasztva a Weaverről.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "A Weaver címe az Ön böngészőjében",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Akkor adja meg, ha a böngészője más címen éri el a Weavert, mint a Scryer. Hagyja üresen a fenti cím használatához.",
   "uiText.discoveringProwlarrIndexers": "Prowlarr-indexelők felderítése…",
   "uiText.sponsor": "Támogatás",
   "uiText.social": "Közösségi",
@@ -17468,6 +17489,40 @@ const hu: LocaleDictionary = {
     "Inkább a hitelesítő alkalmazással vagy jelkulccsal erősítse meg.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Fejezze be a bejelentkezést abban a böngészőben, amelyben elkezdte.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Ez a Weaver nem támogatja a csatlakozást. Használjon API-kulcsot.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "A Weaver nem érhető el.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Csak Weaver letöltőkliens csatlakoztatható így.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "A letöltőkliens címe érvénytelen.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "A Weaver böngészőben használt címe érvénytelen. Adjon meg egy teljes http- vagy https-címet.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "A csatlakozáshoz nyissa meg a Scryert a nyilvános URL-jén, vagy javítsa a nyilvános URL-t a beállításokban.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "A csatlakozás lejárt, vagy másik böngészőben indult. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Túl sok csatlakozás vár válaszra. Próbálja újra kis idő múlva.",
+  "error.reason.WEAVER_LINK_DENIED": "A hozzáférést a Weaverben elutasították.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "A Weaver elutasította a csatlakozási kérést.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Már nem módosíthatja a letöltőklienseket.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "A Weaver nem regisztrálta a Scryert.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "A Weaver olyan választ küldött, amelyet a Scryer nem tud használni.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "A Weaver megszüntette ezt a kapcsolatot. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "A Weaver már nem ismeri a Scryert. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "A cím most egy másik Weaverre mutat, mint amelyhez csatlakozott. Csatlakozzon újra.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "A Weaver ezt nem engedi egy csatlakoztatott alkalmazásnak. Frissítse a Weavert.",
+  "error.reason.WEAVER_LINK_FAILED":
+    "A Scryer nem tudta befejezni a csatlakozást.",
   "sso.issuerChangeTitle": "Módosítja a kibocsátót?",
   "sso.issuerChangeConfirm":
     "Az új kibocsátó más személyeket jelent. Az összes egyszeri bejelentkezési összekapcsolás és a szolgáltató által adott összes csoporttagság törlődik.",
@@ -18399,6 +18454,60 @@ const hu: LocaleDictionary = {
     "A javasolt epizódok összekapcsolva azokkal a címekkel, amelyeknek nem volt epizódjuk.",
   "optical.suggestions.undone":
     "Visszavonva: a javasolt kapcsolatok eltávolítva.",
+  "networkShares.title": "Hálózati megosztások",
+  "networkShares.help": "A Scryer maga csatlakozik egy NAS-on vagy másik számítógépen lévő megosztáshoz. Hozzáadás után az elérési útja alatti mappákat használhatja könyvtárakhoz és letöltésekhez.",
+  "networkShares.empty": "Még nincs hálózati megosztás.",
+  "networkShares.share": "Megosztás",
+  "networkShares.passwordKeep": "Hagyja üresen a jelenlegi jelszó megtartásához",
+  "networkShares.domain": "Tartomány (nem kötelező)",
+  "networkShares.requireEncryption": "Titkosított kapcsolat megkövetelése",
+  "networkShares.add": "Megosztás hozzáadása",
+  "networkShares.changeAccount": "Fiók módosítása",
+  "networkShares.checking": "Ellenőrzés…",
+  "networkShares.space": "{{available}} szabad ennyiből: {{total}}",
+  "networkShares.failed": "A hálózati megosztásra vonatkozó kérés sikertelen.",
+  "networkShares.noSharesFound": "A kiszolgáló ennek a fióknak nem kínál megosztásokat.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "A kiszolgálónak gazdagépnévnek vagy IP-címnek kell lennie.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Egyetlen megosztásnevet adjon meg, perjelek nélkül.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "A portnak 1 és 65535 között kell lennie.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "A felhasználónév, a jelszó vagy a tartomány túl hosszú.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Ez a megosztás már hozzá van adva.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Nem adható hozzá több hálózati megosztás. Előbb távolítson el egyet.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Ez a hálózati megosztás már nem létezik.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Egy könyvtármappa vagy a lomtár ezen a megosztáson van. Előbb helyezze át.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "A kiszolgáló neve nem található.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "A kiszolgáló nem érhető el.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "A kiszolgáló elutasította a kapcsolatot. Ellenőrizze, hogy a fájlmegosztás be van-e kapcsolva, és helyes-e a port.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "A kiszolgáló nem válaszolt időben.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Megszakadt a kapcsolat a kiszolgálóval.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "A kiszolgáló elutasította a felhasználónevet vagy a jelszót.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "A kiszolgáló vendégként jelentkeztette be ezt a fiókot. Ellenőrizze a felhasználónevet és a jelszót.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "A kiszolgáló nem tudja titkosítani a kapcsolatot.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "A kiszolgálón nincs ilyen nevű megosztás.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Ez a fiók nem nyithatja meg a megosztást.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "A kiszolgáló válaszát nem lehetett beolvasni vagy megbízhatónak tekinteni.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "A Scryer ezen buildje nem tud hálózati megosztásokhoz csatlakozni.",
+  "error.reason.NETWORK_SHARE_FAILED": "A megosztást nem lehetett használni.",
+  "networkShares.stepServer": "Kiszolgáló",
+  "networkShares.stepAccount": "Fiók",
+  "networkShares.chooseServer": "Válasszon kiszolgálót",
+  "networkShares.searchAgain": "Keresés újra",
+  "networkShares.searching": "Fájlkiszolgálók keresése a hálózaton…",
+  "networkShares.searchFailed": "A hálózatot nem sikerült átkutatni. Írja be alább a kiszolgáló nevét vagy címét.",
+  "networkShares.noServersFound": "Egyetlen fájlkiszolgáló sem válaszolt. Írja be alább a kiszolgáló nevét vagy címét.",
+  "networkShares.unnamedServer": "Névtelen kiszolgáló",
+  "networkShares.foundNote": "Ezek a kiszolgálók válaszoltak a hálózaton. A Scryer csak ahhoz csatlakozik, amelyiket kiválasztja.",
+  "networkShares.typeAddress": "Írja be a kiszolgáló nevét vagy címét",
+  "networkShares.connect": "Csatlakozás",
+  "networkShares.connecting": "Csatlakozás…",
+  "networkShares.addressUnreadable": "Ez nem nevez meg kiszolgálót.",
+  "networkShares.signInTo": "Bejelentkezés ide: {{server}}",
+  "networkShares.guest": "Vendég",
+  "networkShares.chooseShare": "Válasszon megosztást itt: {{server}}",
+  "networkShares.connectedAsGuest": "Vendégként csatlakozva.",
+  "networkShares.connectedAs": "Csatlakozva mint {{username}}.",
+  "networkShares.useAccount": "Fiók használata",
+  "networkShares.typeShare": "Írja be a megosztás nevét",
 };
 
 export default hu;

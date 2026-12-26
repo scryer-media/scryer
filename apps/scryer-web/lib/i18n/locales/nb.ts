@@ -5998,6 +5998,12 @@ const nb: LocaleDictionary = {
     "Nedlastinger som ikke kunne pakkes ut i noe forsøk: {{blocked}}; prøv importen på nytt for å forsøke igjen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mappene i bibliotekrøttene som ikke ble laget av Scryer og blir liggende: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-nedlastingsklienter der Weaver avsluttet tilkoblingen: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-nedlastingsklienter der Weaver ikke lenger kjenner Scryer: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-nedlastingsklienter som nå peker på en annen Weaver enn den de ble koblet til: {{clients}}. Koble dem til på nytt i innstillingene for nedlastingsklienter.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titler: {{titles}}, biblioteker: {{libraries}} med en medietype denne versjonen av Scryer ikke kan lese. Ingenting gjøres for dem, og filene deres blir liggende.",
   "jobs.triggerSource.manual": "Manuell",
@@ -14798,6 +14804,21 @@ const nb: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "åpne sikkerhetsinnstillingene i Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "fullfør Weaver-URL-en ovenfor for å lage lenken.",
+  "settings.weaverLinkTitle": "Tilkobling til Weaver",
+  "settings.weaverLinkConnect": "Koble til Weaver",
+  "settings.weaverLinkConnectAgain": "Koble til på nytt",
+  "settings.weaverLinkDisconnect": "Koble fra",
+  "settings.weaverLinkLinkedAt": "Koblet til {{date}}",
+  "settings.weaverLinkScopeRead": "Bare lesing",
+  "settings.weaverLinkScopeControl": "Administrere nedlastinger",
+  "settings.weaverLinkScopeAdmin": "Full tilgang",
+  "settings.weaverLinkSaveFirst": "Lagre klienten før du kobler til.",
+  "settings.weaverLinkConnected": "Koblet til Weaver.",
+  "settings.weaverLinkDisconnected": "Koblet fra Weaver.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Weavers adresse i nettleseren din",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Angi denne når nettleseren din når Weaver på en annen adresse enn Scryer gjør. La feltet stå tomt for å bruke adressen ovenfor.",
   "uiText.discoveringProwlarrIndexers": "Finner Prowlarr-indeksere…",
   "uiText.sponsor": "Sponsor",
   "uiText.social": "Sosiale medier",
@@ -17449,6 +17470,39 @@ const nb: LocaleDictionary = {
     "Bekreft heller med autentiseringsappen eller tilgangsnøkkelen din.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Fullfør påloggingen i nettleseren der du startet.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Denne Weaver støtter ikke tilkobling. Bruk en API-nøkkel.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Fikk ikke kontakt med Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Bare en Weaver-nedlastingsklient kan kobles til på denne måten.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Nedlastingsklientens adresse er ikke gyldig.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Weaver-adressen for nettleseren din er ikke gyldig. Oppgi en fullstendig http- eller https-adresse.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Åpne Scryer på den offentlige URL-en for å koble til, eller rett den offentlige URL-en i innstillingene.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Tilkoblingen utløp eller ble startet i en annen nettleser. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "For mange tilkoblinger venter på svar. Prøv igjen om litt.",
+  "error.reason.WEAVER_LINK_DENIED": "Tilgangen ble avslått i Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver avviste forespørselen om å koble til.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Du kan ikke lenger endre nedlastingsklienter.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver ville ikke registrere Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver sendte et svar Scryer ikke kan bruke.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver avsluttet denne tilkoblingen. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver kjenner ikke lenger Scryer. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adressen peker nå på en annen Weaver enn den som ble koblet til. Koble til på nytt.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver lar ikke en tilkoblet app gjøre dette. Oppdater Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer kunne ikke fullføre tilkoblingen.",
   "sso.issuerChangeTitle": "Endre utsteder?",
   "sso.issuerChangeConfirm":
     "En ny utsteder er en annen gruppe personer. Alle koblinger for enkel pålogging og alle gruppemedlemskap leverandøren har gitt, fjernes.",
@@ -18368,6 +18422,60 @@ const nb: LocaleDictionary = {
   "optical.suggestions.used":
     "De foreslåtte episodene er koblet til titlene som ikke hadde noen.",
   "optical.suggestions.undone": "Angret: de foreslåtte koblingene er fjernet.",
+  "networkShares.title": "Nettverksressurser",
+  "networkShares.help": "Scryer kobler selv til en delt ressurs på en NAS eller en annen datamaskin. Når den er lagt til, kan du bruke mapper under banen dens til biblioteker og nedlastinger.",
+  "networkShares.empty": "Ingen nettverksressurser ennå.",
+  "networkShares.share": "Delt ressurs",
+  "networkShares.passwordKeep": "La stå tomt for å beholde gjeldende passord",
+  "networkShares.domain": "Domene (valgfritt)",
+  "networkShares.requireEncryption": "Krev kryptert tilkobling",
+  "networkShares.add": "Legg til delt ressurs",
+  "networkShares.changeAccount": "Endre konto",
+  "networkShares.checking": "Kontrollerer…",
+  "networkShares.space": "{{available}} ledig av {{total}}",
+  "networkShares.failed": "Forespørselen om nettverksressursen mislyktes.",
+  "networkShares.noSharesFound": "Serveren tilbyr ingen delte ressurser til denne kontoen.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Serveren må være et vertsnavn eller en IP-adresse.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Angi ett navn på en delt ressurs, uten skråstreker.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Porten må være fra 1 til 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Brukernavnet, passordet eller domenet er for langt.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Denne delte ressursen er allerede lagt til.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Det kan ikke legges til flere nettverksressurser. Fjern én først.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Denne nettverksressursen finnes ikke lenger.",
+  "error.reason.NETWORK_SHARE_IN_USE": "En bibliotekmappe eller papirkurven ligger på denne delte ressursen. Flytt den først.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Navnet på serveren ble ikke funnet.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Serveren kan ikke nås.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serveren avviste tilkoblingen. Kontroller at fildeling er slått på og at porten er riktig.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Serveren svarte ikke i tide.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Tilkoblingen til serveren ble brutt.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Serveren avviste brukernavnet eller passordet.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serveren logget denne kontoen på som gjest. Kontroller brukernavn og passord.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Serveren kan ikke kryptere tilkoblingen.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Serveren har ingen delt ressurs med det navnet.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Denne kontoen har ikke lov til å åpne den delte ressursen.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Svaret fra serveren kunne ikke leses eller stoles på.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Denne versjonen av Scryer kan ikke koble til nettverksressurser.",
+  "error.reason.NETWORK_SHARE_FAILED": "Den delte ressursen kunne ikke brukes.",
+  "networkShares.stepServer": "Server",
+  "networkShares.stepAccount": "Konto",
+  "networkShares.chooseServer": "Velg en server",
+  "networkShares.searchAgain": "Søk på nytt",
+  "networkShares.searching": "Ser etter filservere på nettverket ditt…",
+  "networkShares.searchFailed": "Nettverket kunne ikke gjennomsøkes. Skriv inn serverens navn eller adresse nedenfor.",
+  "networkShares.noServersFound": "Ingen filservere svarte. Skriv inn serverens navn eller adresse nedenfor.",
+  "networkShares.unnamedServer": "Server uten navn",
+  "networkShares.foundNote": "Disse serverne svarte på nettverket ditt. Scryer kobler bare til den du velger.",
+  "networkShares.typeAddress": "Skriv inn et servernavn eller en adresse",
+  "networkShares.connect": "Koble til",
+  "networkShares.connecting": "Kobler til…",
+  "networkShares.addressUnreadable": "Det angir ingen server.",
+  "networkShares.signInTo": "Logg på {{server}}",
+  "networkShares.guest": "Gjest",
+  "networkShares.chooseShare": "Velg en delt ressurs på {{server}}",
+  "networkShares.connectedAsGuest": "Tilkoblet som gjest.",
+  "networkShares.connectedAs": "Tilkoblet som {{username}}.",
+  "networkShares.useAccount": "Bruk en konto",
+  "networkShares.typeShare": "Skriv inn navnet på den delte ressursen",
 };
 
 export default nb;

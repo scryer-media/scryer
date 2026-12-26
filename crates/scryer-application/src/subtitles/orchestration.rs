@@ -4508,7 +4508,7 @@ mod tests {
             source_signature_value: None,
             content_hashes: None,
             quality_label: None,
-            scan_status: "scanned".into(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: Utc::now().to_rfc3339(),
             video_codec: None,
             video_width: None,

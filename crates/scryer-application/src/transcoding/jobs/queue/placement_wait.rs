@@ -257,9 +257,10 @@ impl AppUseCase {
             .reason
             .as_ref()
             .filter(|reason| is_placement_wait(Some(reason)))
+            .and_then(|reason| reason.known())
             .map(|reason| crate::JobRunQueueSlot {
                 position: None,
-                waiting_for: reason.code().to_string(),
+                waiting_for: reason,
                 reason_facts: job.reason_facts.clone(),
             });
         let status = if slot.is_some() {

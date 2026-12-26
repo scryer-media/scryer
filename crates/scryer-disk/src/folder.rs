@@ -109,7 +109,7 @@ impl Disk {
 
     fn folder_read(&self, folder: &Path) -> Result<Mark, DiskError> {
         let stat = self
-            .call("stat", || self.inner.backend.stat(folder))
+            .call("stat", || self.backend(folder).stat(folder))
             .map_err(|error| DiskError::new(DiskVerb::Read, folder, error))?;
         let read = Mark::of_stat(&stat);
         if read.kind() != Some(EntryKind::Directory) {

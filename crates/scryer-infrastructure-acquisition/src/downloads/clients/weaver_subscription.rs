@@ -19,6 +19,7 @@ use scryer_application::{
         TrackedDownloadSnapshotIngestHandle, TrackedDownloadSnapshotScope,
         TrackedDownloadSnapshotUpdate,
     },
+    weaver_link::WeaverLinks,
 };
 use scryer_domain::{CompletedDownload, DownloadClientConfig, DownloadQueueItem};
 use serde_json::{Value, json};
@@ -27,8 +28,9 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 use super::weaver::{
-    WeaverDownloadClient, WeaverErrorCode, WeaverProtocol, WeaverQueueItem, WeaverQueueState,
-    WeaverTorrent, weaver_item_to_queue_item, weaver_torrent_to_completed_download,
+    WeaverCredential, WeaverDownloadClient, WeaverErrorCode, WeaverProtocol, WeaverQueueItem,
+    WeaverQueueState, WeaverTorrent, weaver_item_to_queue_item,
+    weaver_torrent_to_completed_download,
 };
 use crate::graphql::weaver as graphql_docs;
 
@@ -226,7 +228,6 @@ pub struct WeaverSubscriptionBridgeClient {
     client_name: String,
     client_type: String,
     ws_url: String,
-    api_key: Option<String>,
     download_client: WeaverDownloadClient,
     remote_path_mappings: Option<Vec<DownloadClientRemotePathMapping>>,
 }
@@ -269,10 +270,21 @@ impl WeaverSubscriptionBridgeClient {
             client_name: config.name.clone(),
             client_type: config.client_type.clone(),
             ws_url: download_client.ws_url(),
-            api_key: download_client.api_key().map(str::to_string),
             download_client,
             remote_path_mappings,
         })
+    }
+
+    /// Use the link this client has among `links`, if any.
+    pub fn linked_through(
+        mut self,
+        links: &WeaverLinks,
+        proxy_config: Option<&scryer_domain::ProxyConfig>,
+    ) -> AppResult<Self> {
+        self.download_client =
+            self.download_client
+                .linked_through(links, &self.client_id, proxy_config)?;
+        Ok(self)
     }
 
     fn stamp_queue_item(&self, item: &mut DownloadQueueItem) {
@@ -384,6 +396,13 @@ pub async fn start_weaver_subscription_bridge(
                 backoff_secs = 5;
                 consecutive_failures = 0;
                 stop_fallback_poller(&mut poll_cancel);
+            }
+            SubscriptionOutcome::TokenExpired => {
+                info!("weaver closed the subscription at its token's end; reconnecting");
+                backoff_secs = 5;
+                consecutive_failures = 0;
+                stop_fallback_poller(&mut poll_cancel);
+                continue;
             }
         }
 
@@ -578,6 +597,9 @@ enum SubscriptionOutcome {
     /// Was active but later disconnected. Backoff should be reset since the
     /// connection *did* work, but we still need to reconnect.
     Disconnected(String),
+    /// Was active until the link's access token ended, which is when Weaver
+    /// closes the socket. The next connect takes a fresh token.
+    TokenExpired,
 }
 
 /// What the bridge keeps across reconnects.
@@ -758,13 +780,38 @@ async fn run_subscription(
             ));
         }
     };
+    let credential = match bridge_client.download_client.credential().await {
+        Ok(credential) => credential,
+        Err(error) => return SubscriptionOutcome::ConnectError(error.to_string()),
+    };
+    // A token that was spent from the start would reconnect without a pause.
+    let spent_before = bridge_client.download_client.is_spent(&credential);
+    match run_authenticated_subscription(bridge_client, ingest, token, stream_state, &credential)
+        .await
+    {
+        SubscriptionOutcome::Disconnected(_)
+            if !spent_before && bridge_client.download_client.is_spent(&credential) =>
+        {
+            SubscriptionOutcome::TokenExpired
+        }
+        outcome => outcome,
+    }
+}
+
+async fn run_authenticated_subscription(
+    bridge_client: &WeaverSubscriptionBridgeClient,
+    ingest: &TrackedDownloadSnapshotIngestHandle,
+    token: &CancellationToken,
+    stream_state: &mut BridgeStreamState,
+    credential: &WeaverCredential,
+) -> SubscriptionOutcome {
     let uri: tokio_tungstenite::tungstenite::http::Uri = match bridge_client.ws_url.parse() {
         Ok(uri) => uri,
         Err(e) => return SubscriptionOutcome::ConnectError(format!("invalid WebSocket URL: {e}")),
     };
     let mut request = ClientRequestBuilder::new(uri).with_sub_protocol("graphql-transport-ws");
-    if let Some(api_key) = bridge_client.api_key.as_deref() {
-        request = request.with_header("Authorization", format!("Bearer {api_key}"));
+    if let Some(bearer) = credential.bearer() {
+        request = request.with_header("Authorization", format!("Bearer {bearer}"));
     }
 
     let (ws_stream, _response) = match tokio_tungstenite::connect_async_with_config(
@@ -785,11 +832,11 @@ async fn run_subscription(
     // --- graphql-ws handshake: connection_init ---
     if let Err(e) = write
         .send(Message::Text(
-            match bridge_client.api_key.as_deref() {
-                Some(api_key) => json!({
+            match credential.bearer() {
+                Some(bearer) => json!({
                     "type": "connection_init",
                     "payload": {
-                        "authorization": format!("Bearer {api_key}"),
+                        "authorization": format!("Bearer {bearer}"),
                     }
                 }),
                 None => json!({
@@ -2254,5 +2301,86 @@ mod tests {
             Some(scryer_domain::ClientJobProtocol::Usenet)
         );
         assert!(socket.sent().is_empty(), "no torrent row subscription");
+    }
+
+    /// One Weaver socket: acknowledges the client, and returns the
+    /// credentials it was opened with once both subscriptions are asked for.
+    async fn accept_socket(
+        listener: &tokio::net::TcpListener,
+    ) -> (
+        String,
+        tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>,
+    ) {
+        use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
+
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut authorization = String::new();
+        #[allow(clippy::result_large_err)]
+        let mut socket = tokio_tungstenite::accept_hdr_async(
+            stream,
+            |request: &Request, mut response: Response| {
+                authorization = request.headers()["authorization"].to_str().unwrap().into();
+                response.headers_mut().insert(
+                    "sec-websocket-protocol",
+                    "graphql-transport-ws".parse().unwrap(),
+                );
+                Ok(response)
+            },
+        )
+        .await
+        .unwrap();
+        let init = socket.next().await.unwrap().unwrap().into_text().unwrap();
+        assert!(init.contains(&authorization));
+        socket
+            .send(Message::Text(r#"{"type":"connection_ack"}"#.into()))
+            .await
+            .unwrap();
+        for _ in 0..2 {
+            socket.next().await.unwrap().unwrap();
+        }
+        (authorization, socket)
+    }
+
+    #[tokio::test]
+    async fn a_socket_closed_at_its_tokens_end_is_opened_again_with_a_fresh_one() {
+        use super::super::weaver_link_tests::{CLIENT, LinkedWeaver};
+
+        let weaver = LinkedWeaver::start().await;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut bridge =
+            WeaverSubscriptionBridgeClient::from_config(&test_config_for_server(&weaver.server))
+                .unwrap();
+        assert_eq!(bridge.client_id, CLIENT);
+        bridge = bridge.linked_through(&weaver.links, None).unwrap();
+        bridge.ws_url = format!("ws://{}/graphql/ws", listener.local_addr().unwrap());
+        let (tx, _rx) = tokio::sync::mpsc::channel(1);
+        let ingest = TrackedDownloadSnapshotIngestHandle::new(tx);
+        let token = CancellationToken::new();
+        let mut stream = BridgeStreamState::default();
+
+        // Weaver ends the socket together with the token.
+        let (outcome, sent) = tokio::join!(
+            run_subscription(&bridge, &ingest, &token, &mut stream),
+            async {
+                let (sent, mut socket) = accept_socket(&listener).await;
+                weaver.pass(900);
+                socket.close(None).await.unwrap();
+                sent
+            }
+        );
+        assert!(matches!(outcome, SubscriptionOutcome::TokenExpired));
+        assert_eq!(sent, "Bearer access-1");
+
+        // Closed earlier than that, it is a lost connection like any other.
+        let (outcome, sent) = tokio::join!(
+            run_subscription(&bridge, &ingest, &token, &mut stream),
+            async {
+                let (sent, mut socket) = accept_socket(&listener).await;
+                socket.close(None).await.unwrap();
+                sent
+            }
+        );
+        assert!(matches!(outcome, SubscriptionOutcome::Disconnected(_)));
+        assert_eq!(sent, "Bearer access-2");
     }
 }

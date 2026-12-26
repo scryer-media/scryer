@@ -10,7 +10,7 @@ pub struct AppUseCase {
     pub(crate) jwt_signing_keys: Arc<RwLock<HashMap<String, Vec<u8>>>>,
     pub(crate) jwt_signing_keys_loaded: Arc<OnceCell<()>>,
     pub(crate) jwt_signing_keys_seed_lock: Arc<Mutex<()>>,
-    pub webauthn: RuntimeFeature<Arc<webauthn_rs::Webauthn>>,
+    pub webauthn: RuntimeFeature<Arc<scryer_media_auth::passkey::Webauthn>>,
 }
 
 impl AppUseCase {

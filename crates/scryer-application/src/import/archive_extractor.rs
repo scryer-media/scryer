@@ -203,7 +203,10 @@ fn load_or_create_archive_workspace_key(state_dir: &Path) -> std::io::Result<[u8
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
-                if file.metadata()?.permissions().mode() & 0o077 != 0 {
+                if file
+                    .permissions()?
+                    .is_some_and(|permissions| permissions.mode() & 0o077 != 0)
+                {
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::PermissionDenied,
                         "workspace authority key must be private to the service",

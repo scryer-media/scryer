@@ -6009,6 +6009,12 @@ const sr: LocaleDictionary = {
     "Преузимања чије распакивање није успело ни у једном покушају: {{blocked}}; поново покрените њихов увоз да бисте покушали опет",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Ставке у .scry-ex фасциклама коренских фасцикли библиотеке које није направио Scryer, па остају на месту: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver клијенти за преузимање чију је везу Weaver прекинуо: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver клијенти за преузимање чији Weaver више не препознаје Scryer: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver клијенти за преузимање који сада воде до другог Weaver-а, а не до повезаног: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Наслови: {{titles}}, библиотеке: {{libraries}} са врстом медија коју ова верзија Scryer-а не може да прочита. За њих се ништа не ради, а њихове датотеке остају на месту.",
   "jobs.triggerSource.manual": "Ручно",
@@ -14797,6 +14803,21 @@ const sr: LocaleDictionary = {
     "отворите безбедносна подешавања Weaver-а",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "довршите Weaver URL изнад да бисте генерисали везу.",
+  "settings.weaverLinkTitle": "Веза са Weaver-ом",
+  "settings.weaverLinkConnect": "Повежи са Weaver-ом",
+  "settings.weaverLinkConnectAgain": "Повежи поново",
+  "settings.weaverLinkDisconnect": "Прекини везу",
+  "settings.weaverLinkLinkedAt": "Повезано {{date}}",
+  "settings.weaverLinkScopeRead": "Само читање",
+  "settings.weaverLinkScopeControl": "Управљање преузимањима",
+  "settings.weaverLinkScopeAdmin": "Потпун приступ",
+  "settings.weaverLinkSaveFirst": "Сачувајте клијент пре повезивања.",
+  "settings.weaverLinkConnected": "Повезано са Weaver-ом.",
+  "settings.weaverLinkDisconnected": "Веза са Weaver-ом је прекинута.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Адреса Weaver-а у вашем прегледачу",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Подесите ако ваш прегледач отвара Weaver на другој адреси него Scryer. Оставите празно да бисте користили адресу изнад.",
   "uiText.discoveringProwlarrIndexers": "Откривање Prowlarr индексера…",
   "uiText.sponsor": "Спонзор",
   "uiText.social": "Друштвене мреже",
@@ -17429,6 +17450,39 @@ const sr: LocaleDictionary = {
     "Потврдите радије апликацијом за потврду идентитета или приступним кључем.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Завршите пријаву у прегледачу у којем сте је започели.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Овај Weaver не подржава повезивање. Користите API кључ.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver није доступан.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Само Weaver клијент за преузимање може да се повеже на овај начин.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Адреса клијента за преузимање није исправна.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Адреса Weaver-а за ваш прегледач није исправна. Унесите пуну http или https адресу.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Отворите Scryer на његовој јавној URL адреси да бисте се повезали или исправите јавну URL адресу у подешавањима.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Повезивање је истекло или је започето у другом прегледачу. Повежите поново.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Превише повезивања чека одговор. Покушајте поново ускоро.",
+  "error.reason.WEAVER_LINK_DENIED": "Приступ је одбијен у Weaver-у.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver је одбио захтев за повезивање.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Више не можете да мењате клијенте за преузимање.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver није регистровао Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver је послао одговор који Scryer не може да користи.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver је прекинуо ову везу. Повежите поново.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver више не препознаје Scryer. Повежите поново.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Адреса сада води до другог Weaver-а, а не до повезаног. Повежите поново.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver не дозвољава ово повезаној апликацији. Ажурирајте Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer није могао да доврши повезивање.",
   "sso.issuerChangeTitle": "Променити издаваоца?",
   "sso.issuerChangeConfirm":
     "Нови издавалац значи друге особе. Све везе јединствене пријаве и сва чланства у групама која је дао добављач биће уклоњени.",
@@ -18339,6 +18393,60 @@ const sr: LocaleDictionary = {
   "optical.suggestions.used":
     "Предложене епизоде су повезане са насловима који их нису имали.",
   "optical.suggestions.undone": "Опозвано: предложене везе су уклоњене.",
+  "networkShares.title": "Мрежна дељења",
+  "networkShares.help": "Scryer се сам повезује са дељењем на NAS-у или другом рачунару. Након додавања користите фасцикле испод његове путање за библиотеке и преузимања.",
+  "networkShares.empty": "Још нема мрежних дељења.",
+  "networkShares.share": "Дељење",
+  "networkShares.passwordKeep": "Оставите празно да задржите тренутну лозинку",
+  "networkShares.domain": "Домен (опционо)",
+  "networkShares.requireEncryption": "Захтевај шифровану везу",
+  "networkShares.add": "Додај дељење",
+  "networkShares.changeAccount": "Промени налог",
+  "networkShares.checking": "Провера…",
+  "networkShares.space": "Слободно {{available}} од {{total}}",
+  "networkShares.failed": "Захтев за мрежно дељење није успео.",
+  "networkShares.noSharesFound": "Сервер овом налогу не нуди ниједно дељење.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Сервер мора бити назив хоста или IP адреса.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Унесите један назив дељења, без косих црта.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Порт мора бити од 1 до 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Корисничко име, лозинка или домен су предугачки.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Ово дељење је већ додато.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Није могуће додати још мрежних дељења. Прво уклоните једно.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Ово мрежно дељење више не постоји.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Фасцикла библиотеке или корпа за отпатке налази се на овом дељењу. Прво је преместите.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Назив сервера није пронађен.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Сервер није доступан.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Сервер је одбио везу. Проверите да ли је дељење датотека укључено и да ли је порт исправан.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Сервер није одговорио на време.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Веза са сервером је прекинута.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Сервер је одбио корисничко име или лозинку.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Сервер је пријавио овај налог као госта. Проверите корисничко име и лозинку.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Сервер не може да шифрује везу.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Сервер нема дељење са тим називом.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Овај налог не сме да отвори дељење.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Одговор сервера није могао да се прочита или му се не може веровати.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Ово издање Scryer-а не може да се повеже са мрежним дељењима.",
+  "error.reason.NETWORK_SHARE_FAILED": "Дељење није могло да се користи.",
+  "networkShares.stepServer": "Сервер",
+  "networkShares.stepAccount": "Налог",
+  "networkShares.chooseServer": "Изаберите сервер",
+  "networkShares.searchAgain": "Претражи поново",
+  "networkShares.searching": "Тражење сервера датотека у вашој мрежи…",
+  "networkShares.searchFailed": "Мрежу није било могуће претражити. Унесите испод име или адресу сервера.",
+  "networkShares.noServersFound": "Ниједан сервер датотека није одговорио. Унесите испод име или адресу сервера.",
+  "networkShares.unnamedServer": "Сервер без имена",
+  "networkShares.foundNote": "Ови сервери су одговорили у вашој мрежи. Scryer се повезује само са оним који изаберете.",
+  "networkShares.typeAddress": "Унесите име или адресу сервера",
+  "networkShares.connect": "Повежи се",
+  "networkShares.connecting": "Повезивање…",
+  "networkShares.addressUnreadable": "То не означава ниједан сервер.",
+  "networkShares.signInTo": "Пријава на {{server}}",
+  "networkShares.guest": "Гост",
+  "networkShares.chooseShare": "Изаберите дељење на {{server}}",
+  "networkShares.connectedAsGuest": "Повезано као гост.",
+  "networkShares.connectedAs": "Повезано као {{username}}.",
+  "networkShares.useAccount": "Користи налог",
+  "networkShares.typeShare": "Унесите име дељења",
 };
 
 export default sr;

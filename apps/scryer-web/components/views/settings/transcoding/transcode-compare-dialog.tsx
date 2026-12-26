@@ -52,6 +52,7 @@ import {
 } from "@/lib/utils/transcode-profile-form";
 import {
   clampFraction,
+  comparisonAfterPoll,
   fetchTranscodeComparisonFile,
   fileNameOf,
   parseStartSeconds,
@@ -148,10 +149,9 @@ export function TranscodeCompareDialog({
     // A failed read is retried; only an answer says the comparison ended.
     if (error) throw error;
     const found = data?.transcodeComparison ?? null;
-    setComparison((last) =>
-      // Only the comparison this dialog started is shown.
-      last && found && found.id === last.id ? found : last,
-    );
+    // Only the comparison this dialog started is shown, and a running one
+    // the answer no longer holds is gone.
+    setComparison((last) => comparisonAfterPoll(last, found));
     return found?.state === "RUNNING";
   }, [client]);
   const poller = useBackoffPoller(POLL_DELAYS_MS, read);
@@ -523,6 +523,11 @@ function ComparisonPlayers({
   const [layout, setLayout] = React.useState<Layout>("side");
   const [divider, setDivider] = React.useState(0.5);
   const [playing, setPlaying] = React.useState(false);
+  // Whether the pair is playing, for a player that loads after Play.
+  const playingNow = React.useRef(false);
+  React.useEffect(() => {
+    playingNow.current = playing;
+  }, [playing]);
   const [time, setTime] = React.useState(0);
   // Where both players stand, for a player the layout mounts afresh.
   const position = React.useRef(0);
@@ -635,6 +640,10 @@ function ComparisonPlayers({
         onError={() => markUnplayable(which)}
         onLoadedMetadata={(event) => {
           event.currentTarget.currentTime = position.current;
+          // A player that loads while the other plays joins it.
+          if (playingNow.current) {
+            void event.currentTarget.play().catch(() => undefined);
+          }
           if (
             which === "source" &&
             Number.isFinite(event.currentTarget.duration)

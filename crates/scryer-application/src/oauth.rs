@@ -1275,7 +1275,7 @@ fn oauth_token_id(token: &str, prefix: &str) -> AppResult<String> {
 }
 
 fn validate_pkce_code_challenge(code_challenge: &str) -> AppResult<()> {
-    scryer_oauth::pkce::validate_s256_challenge(code_challenge).map_err(|_| {
+    scryer_media_auth::pkce::validate_s256_challenge(code_challenge).map_err(|_| {
         AppError::validation_refused(
             crate::OAuthReason::CodeChallengeInvalid,
             "code_challenge must be a valid S256 base64url value",
@@ -1284,7 +1284,7 @@ fn validate_pkce_code_challenge(code_challenge: &str) -> AppResult<()> {
 }
 
 fn validate_pkce_code_verifier(code_verifier: &str) -> AppResult<()> {
-    scryer_oauth::pkce::validate_verifier(code_verifier).map_err(|_| {
+    scryer_media_auth::pkce::validate_verifier(code_verifier).map_err(|_| {
         AppError::validation_refused(
             crate::OAuthReason::CodeVerifierInvalid,
             "code_verifier must be 43-128 RFC7636 unreserved characters",
@@ -1303,7 +1303,7 @@ fn reject_redirect_uri_fragment(url: &Url) -> AppResult<()> {
 }
 
 fn pkce_s256_challenge(code_verifier: &str) -> String {
-    scryer_oauth::pkce::s256_challenge(code_verifier)
+    scryer_media_auth::pkce::s256_challenge(code_verifier)
 }
 
 fn is_loopback_redirect(url: &Url) -> bool {

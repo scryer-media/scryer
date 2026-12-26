@@ -1436,6 +1436,12 @@ impl TestContext {
         // Scryer's own worker is tested whatever the runner's size.
         .with_host_tier(Some(scryer_application::host_tier::HostTier::Standard))
         .with_proxy_config_store(proxy_config_store)
+        .with_network_shares(Arc::new(
+            scryer_infrastructure_configuration::settings::network_share_store::NetworkShareStore::new(
+                datastore.clone(),
+                db.encryption_key_state(),
+            ),
+        ))
         .with_transcode_assembler(Arc::new(KeepJoinedCopy {
             copies: app_data_dir.path().join(JOINED_COPIES_DIR),
         }))
@@ -1500,6 +1506,15 @@ impl TestContext {
         // nothing is reached unless a test asks for a connection test.
         .with_builtin_download_client_connection_tester(Arc::new(
             scryer_infrastructure_acquisition::downloads::clients::BuiltinDownloadClientConnectionTester,
+        ))
+        .with_weaver_links(scryer_application::weaver_link::WeaverLinks::new(
+            Arc::new(
+                scryer_infrastructure_acquisition::downloads::weaver_link_store::WeaverLinkStore::new(
+                    datastore.clone(),
+                    db.encryption_key_state(),
+                ),
+            ),
+            Arc::new(chrono::Utc::now),
         ));
         let services = if http_media_server_signals {
             services.with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
@@ -2107,7 +2122,12 @@ fn build_test_router_with(
 ) -> Router {
     Router::new().route(
         "/graphql",
-        post(test_graphql_handler).with_state((app, schema, auth_runtime, request_loaders)),
+        post(test_graphql_handler)
+            // The body limit the product serves `/graphql` with.
+            .layer(graphql_turbo_axum::GraphQLOptions(
+                graphql_turbo::http::RequestOptions::default().max_json_size(64 * 1024 * 1024),
+            ))
+            .with_state((app, schema, auth_runtime, request_loaders)),
     )
 }
 

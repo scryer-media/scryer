@@ -65,6 +65,17 @@ keys:
 NZBs but refuses a torrent grab (`ACQUISITION_WEAVER_VERSION_UNSUPPORTED`),
 which then goes to the next client.
 
+`weaver` also takes `browser_url` (stringValue): Weaver's address as the
+operator's browser reaches it, when that differs from the one Scryer uses.
+It is used only to connect the two.
+
+A Weaver that supports it can be connected instead of given an API key. The
+operator does that in the browser, on the saved client's form in Scryer
+(**Connect to Weaver**); it cannot be done from here. `weaverLink(clientId)`
+shows whether a client is connected and why a connection stopped working;
+`weaverLinkAvailability(clientId)` asks the Weaver whether it can be. A
+connection goes before a saved API key, also when it has stopped working.
+
 `infinidysk` is a Usenet streaming mount with a SABnzbd-style API. It takes
 `host`, `port` (default 3000), `use_ssl`, `url_base` and a required
 `api_key`, shown in InfiniDysk under **Settings > Download client**; without

@@ -63,9 +63,9 @@ pub(crate) use queue::{DeliveredTitle, DiscImportJob};
 pub(crate) use queue::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 pub use queue::{
     RunningTranscodeJob, TranscodeAssignment, TranscodeJobCounts, TranscodeJobList,
-    TranscodeJobQuery, TranscodePassEnd, TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer,
-    TranscodeStart, TranscodeWaitingCount, TranscodeWaitingFor, TranscodeWorkerRefusal,
-    WORKER_FAILED_PASS_LIMIT, WaitingTranscodeJobList,
+    TranscodeJobQuery, TranscodePassEnd, TranscodePassGuard, TranscodePassOutcome, TranscodeQueue,
+    TranscodeRunAnswer, TranscodeStart, TranscodeWaitingCount, TranscodeWaitingFor,
+    TranscodeWorkerRefusal, WORKER_FAILED_PASS_LIMIT, WaitingTranscodeJobList,
 };
 
 use crate::transcode_profiles::TranscodeOriginal;

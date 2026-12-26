@@ -174,7 +174,7 @@ async fn graphql_passkey_authenticate_start_is_public() {
 async fn graphql_passkey_management_requires_form_login_when_disabled() {
     let mut ctx = TestContext::new().await;
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
-    let webauthn = webauthn_rs::WebauthnBuilder::new("scryer.test", &origin)
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
         .expect("valid WebAuthn builder")
         .build()
         .expect("valid WebAuthn runtime");

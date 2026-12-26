@@ -2417,6 +2417,12 @@ const zh_TW: LocaleDictionary = {
     "{{blocked}} 個下載每次嘗試都解壓縮失敗；請重試其匯入以再試一次",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "媒體庫根目錄的 .scry-ex 資料夾中有 {{unmarked}} 個項目不是由 Scryer 建立，已保留原處",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "連線已被 Weaver 結束的 Weaver 下載用戶端：{{clients}} 個。請在下載用戶端設定中重新連線。",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "其 Weaver 不再識別 Scryer 的 Weaver 下載用戶端：{{clients}} 個。請在下載用戶端設定中重新連線。",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "現在指向其他 Weaver 的 Weaver 下載用戶端：{{clients}} 個。請在下載用戶端設定中重新連線。",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "有 {{titles}} 個作品和 {{libraries}} 個媒體庫的媒體類型無法由此版本的 Scryer 讀取。Scryer 不會對其執行任何操作，其檔案保留原處。",
   "jobs.triggerSource.manual": "手動",
@@ -13271,6 +13277,20 @@ const zh_TW: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "開啟 Weaver 安全性設定",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "請完成上方的 Weaver URL 以產生連結。",
+  "settings.weaverLinkTitle": "與 Weaver 的連線",
+  "settings.weaverLinkConnect": "連線至 Weaver",
+  "settings.weaverLinkConnectAgain": "重新連線",
+  "settings.weaverLinkDisconnect": "中斷連線",
+  "settings.weaverLinkLinkedAt": "已於 {{date}} 連線",
+  "settings.weaverLinkScopeRead": "唯讀",
+  "settings.weaverLinkScopeControl": "管理下載",
+  "settings.weaverLinkScopeAdmin": "完整存取權",
+  "settings.weaverLinkSaveFirst": "連線前請先儲存用戶端。",
+  "settings.weaverLinkConnected": "已連線至 Weaver。",
+  "settings.weaverLinkDisconnected": "已中斷與 Weaver 的連線。",
+  "settings.downloadClientWeaverBrowserUrl": "瀏覽器中的 Weaver 位址",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "如果您的瀏覽器存取 Weaver 的位址與 Scryer 不同，請在此設定。留空則使用上方的位址。",
   "uiText.discoveringProwlarrIndexers": "正在探索 Prowlarr 索引器…",
   "uiText.sponsor": "贊助",
   "uiText.social": "社群",
@@ -15719,6 +15739,34 @@ const zh_TW: LocaleDictionary = {
   "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
     "請改用驗證器應用程式或通行密鑰確認。",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "請在開始登入的瀏覽器中完成登入。",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "此 Weaver 不支援連線。請使用 API 金鑰。",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "無法連上 Weaver。",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "只有 Weaver 下載用戶端可以這樣連線。",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID": "下載用戶端的位址無效。",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "瀏覽器使用的 Weaver 位址無效。請輸入完整的 http 或 https 位址。",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "請透過公開 URL 開啟 Scryer 再連線，或在設定中更正公開 URL。",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "連線已過期，或是在其他瀏覽器中開始的。請重新連線。",
+  "error.reason.WEAVER_LINK_BUSY": "等待回應的連線過多。請稍後再試。",
+  "error.reason.WEAVER_LINK_DENIED": "已在 Weaver 拒絕存取。",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED": "Weaver 拒絕了連線要求。",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST": "您已無權變更下載用戶端。",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver 未接受 Scryer 的註冊。",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver 傳送了 Scryer 無法使用的回應。",
+  "error.reason.WEAVER_LINK_ENDED": "Weaver 已結束此連線。請重新連線。",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver 不再識別 Scryer。請重新連線。",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "該位址現在指向的 Weaver 與先前連線的不同。請重新連線。",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver 不允許已連線的應用程式執行此操作。請更新 Weaver。",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer 無法完成連線。",
   "sso.issuerChangeTitle": "要變更簽發者嗎?",
   "sso.issuerChangeConfirm":
     "新的簽發者代表另一群使用者。所有單一登入連結以及提供者授予的所有群組成員資格都會被移除。",
@@ -16528,6 +16576,60 @@ const zh_TW: LocaleDictionary = {
   "optical.suggestions.useAll": "使用建議",
   "optical.suggestions.used": "建議的集數已連結到原本沒有集數的標題。",
   "optical.suggestions.undone": "已復原：已移除建議的連結。",
+  "networkShares.title": "網路共用",
+  "networkShares.help": "Scryer 會自行連線到 NAS 或其他電腦上的共用資料夾。新增後，可將其路徑下的資料夾用於媒體庫和下載。",
+  "networkShares.empty": "尚無網路共用。",
+  "networkShares.share": "共用資料夾",
+  "networkShares.passwordKeep": "留空以保留目前的密碼",
+  "networkShares.domain": "網域（選填）",
+  "networkShares.requireEncryption": "要求加密連線",
+  "networkShares.add": "新增共用資料夾",
+  "networkShares.changeAccount": "變更帳戶",
+  "networkShares.checking": "正在檢查…",
+  "networkShares.space": "可用 {{available}}，共 {{total}}",
+  "networkShares.failed": "網路共用要求失敗。",
+  "networkShares.noSharesFound": "伺服器未向此帳戶提供任何共用資料夾。",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "伺服器必須是主機名稱或 IP 位址。",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "請輸入一個共用資料夾名稱，不含斜線。",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "連接埠必須介於 1 到 65535 之間。",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "使用者名稱、密碼或網域過長。",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "此共用資料夾已新增。",
+  "error.reason.NETWORK_SHARE_LIMIT": "無法再新增網路共用。請先移除一個。",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "此網路共用已不存在。",
+  "error.reason.NETWORK_SHARE_IN_USE": "媒體庫資料夾或資源回收筒位於此共用資料夾上。請先將其移走。",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "找不到伺服器名稱。",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "無法連線到伺服器。",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "伺服器拒絕了連線。請檢查檔案共用是否已開啟，以及連接埠是否正確。",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "伺服器未及時回應。",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "與伺服器的連線已中斷。",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "伺服器拒絕了使用者名稱或密碼。",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "伺服器以訪客身分登入了此帳戶。請檢查使用者名稱和密碼。",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "伺服器無法加密連線。",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "伺服器上沒有該名稱的共用資料夾。",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "此帳戶無權開啟該共用資料夾。",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "無法讀取或信任伺服器的回應。",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "此 Scryer 版本無法連線到網路共用。",
+  "error.reason.NETWORK_SHARE_FAILED": "無法使用該共用資料夾。",
+  "networkShares.stepServer": "伺服器",
+  "networkShares.stepAccount": "帳戶",
+  "networkShares.chooseServer": "選擇伺服器",
+  "networkShares.searchAgain": "重新搜尋",
+  "networkShares.searching": "正在網路中尋找檔案伺服器…",
+  "networkShares.searchFailed": "無法搜尋網路。請在下方輸入伺服器的名稱或位址。",
+  "networkShares.noServersFound": "沒有檔案伺服器回應。請在下方輸入伺服器的名稱或位址。",
+  "networkShares.unnamedServer": "未命名的伺服器",
+  "networkShares.foundNote": "這些伺服器在您的網路中有回應。Scryer 只會連線到您選擇的那一台。",
+  "networkShares.typeAddress": "輸入伺服器名稱或位址",
+  "networkShares.connect": "連線",
+  "networkShares.connecting": "正在連線…",
+  "networkShares.addressUnreadable": "這不是有效的伺服器。",
+  "networkShares.signInTo": "登入 {{server}}",
+  "networkShares.guest": "訪客",
+  "networkShares.chooseShare": "選擇 {{server}} 上的共用資料夾",
+  "networkShares.connectedAsGuest": "已以訪客身分連線。",
+  "networkShares.connectedAs": "已以 {{username}} 身分連線。",
+  "networkShares.useAccount": "使用帳戶",
+  "networkShares.typeShare": "輸入共用資料夾的名稱",
 };
 
 export default zh_TW;

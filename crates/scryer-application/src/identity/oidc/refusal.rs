@@ -4,7 +4,7 @@
 //! as `oidc_error` in the address the browser returns to, so a client can say
 //! the same thing in its own language. A failure inside the protocol (the
 //! provider, its tokens, its keys) carries the `OIDC_` or `OAUTH_` reason of
-//! [`scryer_oauth::reason`] instead; the names here never repeat one. A name states the condition, never the
+//! [`scryer_media_auth::Reason`] instead; the names here never repeat one. A name states the condition, never the
 //! wording, and is API once released.
 
 /// No single sign-on provider is set up, or it is turned off.
@@ -109,7 +109,7 @@ mod tests {
             );
             assert!(seen.insert(*reason), "{reason} is listed twice");
             assert!(
-                !scryer_oauth::reason::ALL.contains(reason),
+                scryer_media_auth::Reason::from_code(reason).is_none(),
                 "{reason} is also a protocol reason"
             );
         }

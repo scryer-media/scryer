@@ -563,6 +563,8 @@ export type SettingsDownloadClientsSectionProps = {
   editorMode: "create" | "edit";
   localPathStyle: LocalPathStyle | undefined;
   startCreateDownloadClient: () => void;
+  /** The Weaver link of the client being edited, shown beside its API key. */
+  weaverLink: React.ReactNode;
 };
 
 function DownloadClientTypeOptionContent({
@@ -624,6 +626,7 @@ export function SettingsDownloadClientsSection({
   editorMode,
   localPathStyle,
   startCreateDownloadClient,
+  weaverLink,
 }: SettingsDownloadClientsSectionProps) {
   const t = useTranslate();
   const apiKeyInputRef = React.useRef<HTMLInputElement>(null);
@@ -1431,6 +1434,7 @@ export function SettingsDownloadClientsSection({
                     ) : null}
                   </div>
                 ) : null}
+                {normalizedClientType === "weaver" ? weaverLink : null}
                 {showCredentialFields ? (
                   <>
                     <div>

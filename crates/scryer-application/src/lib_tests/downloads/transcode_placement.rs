@@ -1388,7 +1388,7 @@ async fn a_placement_that_may_pass_waits_with_its_file_and_is_placed_once_it_can
     let slot = run.activity.queue.expect("the run waits");
     assert_eq!(
         slot.waiting_for,
-        job_refusal::JobReason::PlacementWaitingForSpace.code()
+        job_refusal::JobReason::PlacementWaitingForSpace.into()
     );
     assert_eq!(slot.reason_facts, job.reason_facts);
     assert!(output.exists(), "the joined file is kept");

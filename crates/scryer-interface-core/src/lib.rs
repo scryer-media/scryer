@@ -480,6 +480,29 @@ pub fn oidc_code_binding_from_ctx(ctx: &Context<'_>) -> Option<String> {
         .and_then(|binding| binding.0.clone())
 }
 
+/// Scryer's public origin, present only when the browser made this request
+/// there, so a cookie set with the answer reaches a callback at that origin.
+/// Absent from schema-level and WebSocket contexts.
+#[derive(Clone)]
+pub struct RequestPublicOrigin(pub Option<String>);
+
+pub fn request_public_origin_from_ctx(ctx: &Context<'_>) -> Option<String> {
+    ctx.data_opt::<RequestPublicOrigin>()
+        .and_then(|origin| origin.0.clone())
+}
+
+/// The cookie that ties a started Weaver connection to the browser that
+/// started it. Only the callback receives it; an empty value with no age
+/// removes it.
+pub fn weaver_link_cookie(base_path: &str, value: &str, max_age: u64, secure: bool) -> String {
+    format!(
+        "{}={value}; Path={}/auth/weaver; Max-Age={max_age}; HttpOnly; SameSite=Lax{}",
+        scryer_application::weaver_link::LINK_COOKIE,
+        base_path.trim_end_matches('/'),
+        if secure { "; Secure" } else { "" }
+    )
+}
+
 pub fn request_host_from_ctx(ctx: &Context<'_>) -> Option<String> {
     ctx.data_opt::<RequestHost>()
         .and_then(|host| host.0.clone())

@@ -33,7 +33,7 @@ pub(super) fn seed_row(id: &str, path: &Path, title_id: &str) -> TitleMediaFile 
         source_signature_value: None,
         content_hashes: None,
         quality_label: None,
-        scan_status: "scanned".into(),
+        scan_status: crate::MediaFileScanStatus::Scanned,
         created_at: String::new(),
         video_codec: None,
         video_width: None,

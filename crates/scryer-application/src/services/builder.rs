@@ -226,6 +226,11 @@ impl AppServicesBuilder {
         Arc<dyn LibraryRepository>
     );
     app_services_builder_setter!(
+        with_network_shares,
+        catalog.network_shares,
+        Arc<dyn crate::disk::network_shares::NetworkShareRepository>
+    );
+    app_services_builder_setter!(
         with_media_requests,
         catalog.media_requests,
         Arc<dyn MediaRequestRepository>
@@ -530,6 +535,11 @@ impl AppServicesBuilder {
         with_download_client_status,
         integrations.download_client_status,
         Arc<dyn crate::ports::DownloadClientStatusRepository>
+    );
+    app_services_builder_setter!(
+        with_weaver_links,
+        integrations.weaver_links,
+        crate::weaver_link::WeaverLinks
     );
     app_services_builder_required_setter!(
         with_acquisition_state,

@@ -17,6 +17,7 @@ use scryer_domain::{
 };
 use scryer_rules::lifecycle::LifecycleRulesEvaluator;
 
+use super::action_execution::execution_reason::ExecutionReason;
 use super::action_execution::{
     ActionResult, CandidateOutcome, EXECUTION_LEASE_STALE_AFTER_MINUTES,
     EXECUTOR_DUE_EXPECTED_STATES, LifecycleExecutionContext, LifecycleSequencePassBudget,
@@ -39,10 +40,10 @@ use crate::{AcquisitionSearchRequest, AppError, AppResult, AppUseCase, WantedKin
 /// budget is exhausted.
 enum SequenceOutcome {
     Completed,
-    Held(&'static str),
+    Held(ExecutionReason),
     /// Held for `reason`, with the underlying code that caused it.
     HeldBecause {
-        reason: &'static str,
+        reason: ExecutionReason,
         cause: &'static str,
     },
     /// A step failed and will retry; `cause` is the failure's code, if any.
@@ -57,10 +58,10 @@ enum SequenceOutcome {
 
 enum SequenceStepResult {
     Finished(LifecycleActionStepState),
-    Held(&'static str),
+    Held(ExecutionReason),
     /// Held for `reason`, with the underlying refusal code when one exists.
     HeldBecause {
-        reason: &'static str,
+        reason: ExecutionReason,
         cause: Option<&'static str>,
     },
     Canceled(&'static str),
@@ -335,7 +336,9 @@ impl AppUseCase {
             )
             .await
         {
-            SafetyDecision::Hold(reason) => candidate.state_reason == reason,
+            SafetyDecision::Hold(reason) => {
+                ExecutionReason::from_code(&candidate.state_reason) == Some(reason)
+            }
             _ => false,
         }
     }
@@ -542,7 +545,7 @@ impl AppUseCase {
                         &candidate.id,
                         now,
                         LifecycleCandidateState::Blocked,
-                        reason,
+                        reason.code(),
                         cause,
                         Utc::now(),
                     )
@@ -553,7 +556,7 @@ impl AppUseCase {
                         &candidate,
                         sequence,
                         now,
-                        LifecycleSequenceHistoryOutcome::Held(reason.to_string()),
+                        LifecycleSequenceHistoryOutcome::Held(reason),
                     )
                     .await?;
                     Ok(CandidateOutcome::Held)
@@ -729,10 +732,10 @@ impl AppUseCase {
                 .iter()
                 .find(|step| step.id == run.key.step_id)
             else {
-                return Ok(SequenceOutcome::Held(execution_reason::RULE_NOT_ELIGIBLE));
+                return Ok(SequenceOutcome::Held(ExecutionReason::RuleNotEligible));
             };
             if !persisted_sequence_step_is_compatible(&run, candidate, &sequence_hash, step) {
-                return Ok(SequenceOutcome::Held(execution_reason::RULE_NOT_ELIGIBLE));
+                return Ok(SequenceOutcome::Held(ExecutionReason::RuleNotEligible));
             }
             completed.insert(run.key.step_id.clone(), run);
         }
@@ -743,7 +746,7 @@ impl AppUseCase {
                     .get(&prior.id)
                     .is_some_and(|run| run.state.is_completion_success())
             }) {
-                return Ok(SequenceOutcome::Held(execution_reason::RULE_NOT_ELIGIBLE));
+                return Ok(SequenceOutcome::Held(ExecutionReason::RuleNotEligible));
             }
             if completed
                 .get(&step.id)
@@ -836,23 +839,21 @@ impl AppUseCase {
                                     step,
                                 ) {
                                     return Ok(SequenceOutcome::Held(
-                                        execution_reason::RULE_NOT_ELIGIBLE,
+                                        ExecutionReason::RuleNotEligible,
                                     ));
                                 }
                                 completed.insert(step.id.clone(), existing);
                                 continue;
                             }
                             LifecycleActionStepClaim::Busy => {
-                                return Ok(SequenceOutcome::Held("step_busy"));
+                                return Ok(SequenceOutcome::Held(ExecutionReason::StepBusy));
                             }
                         }
                     }
-                    Ok(None) => return Ok(SequenceOutcome::Held(execution_reason::TITLE_MISSING)),
+                    Ok(None) => return Ok(SequenceOutcome::Held(ExecutionReason::TitleMissing)),
                     Ok(Some(_)) => {}
                     Err(_) => {
-                        return Ok(SequenceOutcome::Held(
-                            execution_reason::UNKNOWN_AT_EXECUTION,
-                        ));
+                        return Ok(SequenceOutcome::Held(ExecutionReason::UnknownAtExecution));
                     }
                 }
             }
@@ -894,11 +895,9 @@ impl AppUseCase {
                     .await
                 {
                     Ok(Some(title)) => title,
-                    Ok(None) => return Ok(SequenceOutcome::Held(execution_reason::TITLE_MISSING)),
+                    Ok(None) => return Ok(SequenceOutcome::Held(ExecutionReason::TitleMissing)),
                     Err(_) => {
-                        return Ok(SequenceOutcome::Held(
-                            execution_reason::UNKNOWN_AT_EXECUTION,
-                        ));
+                        return Ok(SequenceOutcome::Held(ExecutionReason::UnknownAtExecution));
                     }
                 };
                 let postcondition_holds = match self
@@ -907,9 +906,7 @@ impl AppUseCase {
                 {
                     Ok(holds) => holds,
                     Err(_) => {
-                        return Ok(SequenceOutcome::Held(
-                            execution_reason::UNKNOWN_AT_EXECUTION,
-                        ));
+                        return Ok(SequenceOutcome::Held(ExecutionReason::UnknownAtExecution));
                     }
                 };
                 if postcondition_holds {
@@ -959,16 +956,14 @@ impl AppUseCase {
                             continue;
                         }
                         LifecycleActionStepClaim::Busy => {
-                            return Ok(SequenceOutcome::Held("step_busy"));
+                            return Ok(SequenceOutcome::Held(ExecutionReason::StepBusy));
                         }
                     }
                 }
                 if unmonitor_before_state_reads_subject_facts(candidate, step) {
                     replay_before_state = Some(existing);
                 } else if !sequence_step_before_state_holds(candidate, step, &existing, &title) {
-                    return Ok(SequenceOutcome::Held(
-                        execution_reason::UNKNOWN_AT_EXECUTION,
-                    ));
+                    return Ok(SequenceOutcome::Held(ExecutionReason::UnknownAtExecution));
                 }
             }
 
@@ -999,9 +994,7 @@ impl AppUseCase {
             if let Some(existing) = replay_before_state.as_ref()
                 && !unmonitor_before_state_matches_input(existing, &input)
             {
-                return Ok(SequenceOutcome::Held(
-                    execution_reason::UNKNOWN_AT_EXECUTION,
-                ));
+                return Ok(SequenceOutcome::Held(ExecutionReason::UnknownAtExecution));
             }
 
             let lease_id = Id::new().0;
@@ -1051,12 +1044,14 @@ impl AppUseCase {
                         &sequence_hash,
                         step,
                     ) {
-                        return Ok(SequenceOutcome::Held(execution_reason::RULE_NOT_ELIGIBLE));
+                        return Ok(SequenceOutcome::Held(ExecutionReason::RuleNotEligible));
                     }
                     completed.insert(existing.key.step_id.clone(), existing);
                     continue;
                 }
-                LifecycleActionStepClaim::Busy => return Ok(SequenceOutcome::Held("step_busy")),
+                LifecycleActionStepClaim::Busy => {
+                    return Ok(SequenceOutcome::Held(ExecutionReason::StepBusy));
+                }
                 LifecycleActionStepClaim::Claimed(claimed) => run = claimed,
             }
 
@@ -1115,7 +1110,7 @@ impl AppUseCase {
                         // this adapter call.
                         if matches!(storage_guard, Some(None)) {
                             Ok(SequenceStepResult::Held(
-                                execution_reason::STORAGE_DELETION_IN_PROGRESS,
+                                ExecutionReason::StorageDeletionInProgress,
                             ))
                         } else {
                             match self
@@ -1163,7 +1158,7 @@ impl AppUseCase {
                         }
                     }
                     None => Ok(SequenceStepResult::Held(
-                        execution_reason::LOCATION_OPERATION_HOLD,
+                        ExecutionReason::LocationOperationHold,
                     )),
                 }
             };
@@ -1183,7 +1178,7 @@ impl AppUseCase {
             // terminal path, so the step keeps its attempt and retries.
             let result = match result {
                 Err(AppError::LocationOperationBusy(_)) => Ok(SequenceStepResult::Held(
-                    execution_reason::LOCATION_OPERATION_HOLD,
+                    ExecutionReason::LocationOperationHold,
                 )),
                 other => other,
             };
@@ -1205,9 +1200,7 @@ impl AppUseCase {
                         completed.insert(step.id.clone(), run);
                         continue;
                     }
-                    return Ok(SequenceOutcome::Held(
-                        execution_reason::UNKNOWN_AT_EXECUTION,
-                    ));
+                    return Ok(SequenceOutcome::Held(ExecutionReason::UnknownAtExecution));
                 }
                 Ok(
                     held @ (SequenceStepResult::Held(_) | SequenceStepResult::HeldBecause { .. }),
@@ -1218,7 +1211,7 @@ impl AppUseCase {
                         _ => unreachable!("matched a held step"),
                     };
                     run.state = LifecycleActionStepState::Held;
-                    run.hold_reason = Some(reason.to_string());
+                    run.hold_reason = Some(reason.code().to_string());
                     run.cause_code = cause.map(str::to_string);
                     run.finished_at = Some(Utc::now());
                     run.updated_at = Utc::now();
@@ -1752,7 +1745,7 @@ impl AppUseCase {
                     }
                     Err(super::title_actions::LifecycleMoveOutcome::Started { .. }) => {
                         return Ok(SequenceStepResult::Held(
-                            execution_reason::UNKNOWN_AT_EXECUTION,
+                            ExecutionReason::UnknownAtExecution,
                         ));
                     }
                 };
@@ -1866,7 +1859,7 @@ impl AppUseCase {
                             }),
                         );
                         Ok(SequenceStepResult::HeldBecause {
-                            reason: execution_reason::TRANSCODE_REFUSED,
+                            reason: ExecutionReason::TranscodeRefused,
                             cause: Some(cause.code()),
                         })
                     }
@@ -2191,7 +2184,7 @@ impl AppUseCase {
             || receipt.request_hash != request_hash
         {
             return Ok(SequenceStepResult::Held(
-                execution_reason::UNKNOWN_AT_EXECUTION,
+                ExecutionReason::UnknownAtExecution,
             ));
         }
         match (receipt.state, completion_policy) {
@@ -2205,12 +2198,10 @@ impl AppUseCase {
             (
                 LifecycleActionJobReceiptState::Accepted,
                 LifecycleActionCompletionPolicy::Completed,
-            ) => Ok(SequenceStepResult::Held(
-                execution_reason::ACTIVE_ACQUISITION,
-            )),
+            ) => Ok(SequenceStepResult::Held(ExecutionReason::ActiveAcquisition)),
             (LifecycleActionJobReceiptState::Dispatching, _)
             | (LifecycleActionJobReceiptState::Unknown, _) => Ok(SequenceStepResult::Held(
-                execution_reason::UNKNOWN_AT_EXECUTION,
+                ExecutionReason::UnknownAtExecution,
             )),
             (LifecycleActionJobReceiptState::Failed, _) => Err(AppError::Repository(
                 "lifecycle sequence job dispatch failed".to_string(),
@@ -2303,7 +2294,7 @@ impl AppUseCase {
                 || receipt.logical_request_key != run.key.logical_request_key()
             {
                 return Ok(SequenceStepResult::Held(
-                    execution_reason::UNKNOWN_AT_EXECUTION,
+                    ExecutionReason::UnknownAtExecution,
                 ));
             }
             if receipt.request_hash != request_hash {
@@ -2330,7 +2321,7 @@ impl AppUseCase {
                 LifecycleActionJobReceiptState::Dispatching
                 | LifecycleActionJobReceiptState::Unknown => {
                     return Ok(SequenceStepResult::Held(
-                        execution_reason::UNKNOWN_AT_EXECUTION,
+                        ExecutionReason::UnknownAtExecution,
                     ));
                 }
                 LifecycleActionJobReceiptState::Failed => {}
@@ -2410,9 +2401,7 @@ impl AppUseCase {
                     .and_then(crate::AcquisitionReason::parse)
                     == Some(crate::AcquisitionReason::SearchRunning) =>
             {
-                return Ok(SequenceStepResult::Held(
-                    execution_reason::ACTIVE_ACQUISITION,
-                ));
+                return Ok(SequenceStepResult::Held(ExecutionReason::ActiveAcquisition));
             }
             Err(error) => return Err(error),
         };
@@ -2518,12 +2507,12 @@ impl AppUseCase {
             || receipt.request_hash != request_hash
         {
             return Ok(SequenceStepResult::Held(
-                execution_reason::UNKNOWN_AT_EXECUTION,
+                ExecutionReason::UnknownAtExecution,
             ));
         }
         let Some(state) = test_completed_sequence_job_state(&run.key) else {
             return Ok(SequenceStepResult::Held(
-                execution_reason::UNKNOWN_AT_EXECUTION,
+                ExecutionReason::UnknownAtExecution,
             ));
         };
         match (receipt.state, state) {
@@ -2562,7 +2551,7 @@ impl AppUseCase {
                         .await?
                 {
                     return Ok(SequenceStepResult::Held(
-                        execution_reason::UNKNOWN_AT_EXECUTION,
+                        ExecutionReason::UnknownAtExecution,
                     ));
                 }
                 accepted_receipt.state = LifecycleActionJobReceiptState::Accepted;
@@ -2601,7 +2590,7 @@ impl AppUseCase {
                     .await?
                 {
                     return Ok(SequenceStepResult::Held(
-                        execution_reason::UNKNOWN_AT_EXECUTION,
+                        ExecutionReason::UnknownAtExecution,
                     ));
                 }
                 let mut completed_receipt = receipt.clone();
@@ -2641,7 +2630,7 @@ impl AppUseCase {
                     .await?
                 {
                     return Ok(SequenceStepResult::Held(
-                        execution_reason::UNKNOWN_AT_EXECUTION,
+                        ExecutionReason::UnknownAtExecution,
                     ));
                 }
                 let mut unknown_receipt = receipt.clone();
@@ -2681,7 +2670,7 @@ impl AppUseCase {
                     .await?
                 {
                     return Ok(SequenceStepResult::Held(
-                        execution_reason::UNKNOWN_AT_EXECUTION,
+                        ExecutionReason::UnknownAtExecution,
                     ));
                 }
                 let mut failed_receipt = receipt.clone();
@@ -2893,7 +2882,7 @@ impl AppUseCase {
             }
             Ok(ActionResult::Held { reason, detail }) => {
                 deletion_run.status = LifecycleActionRunStatus::Held;
-                deletion_run.hold_reason = Some(reason.to_string());
+                deletion_run.hold_reason = Some(reason.code().to_string());
                 super::scoped_deletion::record_hold_detail(&mut deletion_run, &detail);
                 deletion_run.finished_at = Some(Utc::now());
                 self.services

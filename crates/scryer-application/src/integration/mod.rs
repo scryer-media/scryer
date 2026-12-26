@@ -9,6 +9,7 @@ pub(crate) mod indexer_error_history;
 pub(crate) mod refusal;
 pub(crate) mod stall_clock;
 pub mod tracked_downloads;
+pub mod weaver_link;
 pub(crate) mod workflow;
 
 pub(crate) use workflow as integration;

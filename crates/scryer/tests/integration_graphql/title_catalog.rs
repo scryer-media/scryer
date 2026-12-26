@@ -6000,7 +6000,7 @@ async fn graphql_anime_primary_series_is_added_by_anidb_id_and_hydrated_once_fil
     let episodes = async || {
         let title = gql(
             &ctx,
-            r#"query($id: String!) {
+            r#"query($id: ID!) {
                 title(id: $id) {
                     externalIds { source value }
                     collections { episodes { seasonNumber episodeNumber title } }
@@ -6146,7 +6146,7 @@ async fn graphql_tmdb_primary_series_is_added_hydrated_and_searched_by_smg_id() 
 
     let title = gql(
         &ctx,
-        r#"query($id: String!) {
+        r#"query($id: ID!) {
             title(id: $id) {
                 name
                 collections { episodes { seasonNumber episodeNumber title } }

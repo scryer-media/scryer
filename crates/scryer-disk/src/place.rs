@@ -1120,13 +1120,13 @@ pub(crate) struct Job<'a> {
 pub(crate) struct Claim {
     at: PathBuf,
     #[cfg(not(windows))]
-    held: std::fs::File,
+    held: super::DiskFile,
     #[cfg(windows)]
     identity: Option<super::FileIdentity>,
 }
 
 impl Claim {
-    fn of(at: &Path, file: std::fs::File) -> Self {
+    fn of(at: &Path, file: super::DiskFile) -> Self {
         Self {
             at: at.to_path_buf(),
             #[cfg(not(windows))]
@@ -1450,7 +1450,7 @@ impl Job<'_> {
     /// otherwise each file's first and last MiB, up to 4 MiB in all.
     fn prove_link(&self, seen: &Mark, proof: LinkProof, depth: Depth) -> Result<Done, Fail> {
         let (disk, dest) = (self.disk, self.dest);
-        let read = disk.call("lstat", || disk.inner.backend.lstat(dest));
+        let read = disk.call("lstat", || disk.backend(dest).lstat(dest));
         let left_alone = |doubt: Doubt| {
             let after = LinkAfter::LeftAlone;
             self.unproven.replace(Some(Unproven { doubt, after }));

@@ -38,7 +38,6 @@
 //! fails. The functions named `_blocking`, and all of [`Locked`], block.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -352,7 +351,7 @@ impl HeldRead {
             .if_present()
             .map_err(disk_failed("open a read's file"))?;
         opened
-            .map(|file| file.metadata().map(|data| data.len()))
+            .map(|file| file.len())
             .transpose()
             .map_err(|error| failed("read the length of a read's file", &error))
     }
@@ -421,7 +420,7 @@ impl HeldRead {
             .if_present()
             .map_err(disk_failed("open a read's file"))?;
         if let Some(part) = part {
-            let length = part.metadata().map(|data| data.len());
+            let length = part.len();
             length
                 .and_then(|length| {
                     if length > size {
@@ -639,7 +638,7 @@ impl Locked {
         let disk = Disk::process();
         let (offset, _) = chunk_span(self.size, chunk).ok_or_else(|| chunk_changed(chunk))?;
         let path = self.held.file(self.index, FileKind::Part);
-        let file: File = disk
+        let file = disk
             .open_blocking(&path, Open::create_or_keep().without_following_links())
             .map_err(disk_failed("open a read's file"))?;
         disk.write_all_at_blocking(&path, &file, data, offset)

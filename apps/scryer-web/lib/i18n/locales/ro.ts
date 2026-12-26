@@ -6097,6 +6097,12 @@ const ro: LocaleDictionary = {
     "Descărcări a căror extragere a eșuat la fiecare încercare: {{blocked}}; reîncercați importul lor pentru a încerca din nou",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elemente din folderele .scry-ex ale rădăcinilor bibliotecii care nu au fost create de Scryer și sunt lăsate pe loc: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Clienți de descărcare Weaver a căror conexiune a fost încheiată de Weaver: {{clients}}. Conectați-i din nou în setările clienților de descărcare.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Clienți de descărcare Weaver al căror Weaver nu mai recunoaște Scryer: {{clients}}. Conectați-i din nou în setările clienților de descărcare.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Clienți de descărcare Weaver care duc acum la alt Weaver decât cel la care au fost conectați: {{clients}}. Conectați-i din nou în setările clienților de descărcare.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titluri: {{titles}}, biblioteci: {{libraries}} cu un tip media pe care această versiune de Scryer nu îl poate citi. Nu se face nimic pentru ele, iar fișierele lor sunt lăsate pe loc.",
   "jobs.triggerSource.manual": "Manual",
@@ -15077,6 +15083,20 @@ const ro: LocaleDictionary = {
     "deschideți setările de securitate Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "completați URL-ul Weaver de mai sus pentru a genera linkul.",
+  "settings.weaverLinkTitle": "Conexiunea la Weaver",
+  "settings.weaverLinkConnect": "Conectare la Weaver",
+  "settings.weaverLinkConnectAgain": "Conectare din nou",
+  "settings.weaverLinkDisconnect": "Deconectare",
+  "settings.weaverLinkLinkedAt": "Conectat {{date}}",
+  "settings.weaverLinkScopeRead": "Doar citire",
+  "settings.weaverLinkScopeControl": "Gestionarea descărcărilor",
+  "settings.weaverLinkScopeAdmin": "Acces complet",
+  "settings.weaverLinkSaveFirst": "Salvați clientul înainte de conectare.",
+  "settings.weaverLinkConnected": "Conectat la Weaver.",
+  "settings.weaverLinkDisconnected": "Deconectat de la Weaver.",
+  "settings.downloadClientWeaverBrowserUrl": "Adresa Weaver în browserul dvs.",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Setați-o când browserul dvs. accesează Weaver la altă adresă decât Scryer. Lăsați gol pentru a folosi adresa de mai sus.",
   "uiText.discoveringProwlarrIndexers": "Se descoperă indexatorii Prowlarr…",
   "uiText.sponsor": "Sponsorizare",
   "uiText.social": "Social",
@@ -17767,6 +17787,39 @@ const ro: LocaleDictionary = {
     "Confirmă mai bine cu aplicația de autentificare sau cu cheia de acces.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Finalizează conectarea în browserul în care ai început-o.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Acest Weaver nu acceptă conectarea. Folosiți o cheie API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver nu a putut fi contactat.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Doar un client de descărcare Weaver poate fi conectat astfel.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Adresa clientului de descărcare nu este validă.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Adresa Weaver pentru browserul dvs. nu este validă. Introduceți o adresă http sau https completă.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Deschideți Scryer la adresa sa URL publică pentru conectare sau corectați adresa URL publică în setări.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Conectarea a expirat sau a fost începută în alt browser. Conectați din nou.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Prea multe conectări așteaptă un răspuns. Încercați din nou în scurt timp.",
+  "error.reason.WEAVER_LINK_DENIED": "Accesul a fost refuzat în Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver a respins cererea de conectare.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Nu mai puteți modifica clienții de descărcare.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver nu a înregistrat Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver a trimis un răspuns pe care Scryer nu îl poate folosi.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver a încheiat această conexiune. Conectați din nou.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver nu mai recunoaște Scryer. Conectați din nou.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adresa duce acum la alt Weaver decât cel conectat. Conectați din nou.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver nu permite acest lucru unei aplicații conectate. Actualizează Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer nu a putut finaliza conectarea.",
   "sso.issuerChangeTitle": "Schimbi emitentul?",
   "sso.issuerChangeConfirm":
     "Un emitent nou înseamnă alte persoane. Toate legăturile de autentificare unică și toate apartenențele la grupuri date de furnizor sunt eliminate.",
@@ -18709,6 +18762,60 @@ const ro: LocaleDictionary = {
     "Episoadele sugerate sunt asociate titlurilor care nu aveau niciunul.",
   "optical.suggestions.undone":
     "Anulat: asocierile sugerate au fost eliminate.",
+  "networkShares.title": "Partajări de rețea",
+  "networkShares.help": "Scryer se conectează singur la o partajare de pe un NAS sau de pe alt computer. După adăugare, folosiți dosare de sub calea ei pentru biblioteci și descărcări.",
+  "networkShares.empty": "Nicio partajare de rețea încă.",
+  "networkShares.share": "Partajare",
+  "networkShares.passwordKeep": "Lăsați gol pentru a păstra parola actuală",
+  "networkShares.domain": "Domeniu (opțional)",
+  "networkShares.requireEncryption": "Solicită conexiune criptată",
+  "networkShares.add": "Adaugă partajare",
+  "networkShares.changeAccount": "Schimbă contul",
+  "networkShares.checking": "Se verifică…",
+  "networkShares.space": "{{available}} liber din {{total}}",
+  "networkShares.failed": "Solicitarea pentru partajarea de rețea a eșuat.",
+  "networkShares.noSharesFound": "Serverul nu oferă acestui cont nicio partajare.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Serverul trebuie să fie un nume de gazdă sau o adresă IP.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Introduceți un singur nume de partajare, fără bare oblice.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Portul trebuie să fie între 1 și 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Numele de utilizator, parola sau domeniul sunt prea lungi.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Această partajare este deja adăugată.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Nu se mai pot adăuga partajări de rețea. Eliminați mai întâi una.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Această partajare de rețea nu mai există.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Un dosar de bibliotecă sau coșul de reciclare se află pe această partajare. Mutați-l mai întâi.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Numele serverului nu a fost găsit.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Serverul nu poate fi contactat.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serverul a refuzat conexiunea. Verificați că partajarea fișierelor este activată și că portul este corect.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Serverul nu a răspuns la timp.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Conexiunea cu serverul s-a pierdut.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Serverul a refuzat numele de utilizator sau parola.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serverul a autentificat acest cont ca invitat. Verificați numele de utilizator și parola.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Serverul nu poate cripta conexiunea.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Serverul nu are nicio partajare cu acest nume.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Acest cont nu are voie să deschidă partajarea.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Răspunsul serverului nu a putut fi citit sau considerat de încredere.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Această versiune de Scryer nu se poate conecta la partajări de rețea.",
+  "error.reason.NETWORK_SHARE_FAILED": "Partajarea nu a putut fi folosită.",
+  "networkShares.stepServer": "Server",
+  "networkShares.stepAccount": "Cont",
+  "networkShares.chooseServer": "Alegeți un server",
+  "networkShares.searchAgain": "Caută din nou",
+  "networkShares.searching": "Se caută servere de fișiere în rețeaua dvs.…",
+  "networkShares.searchFailed": "Rețeaua nu a putut fi căutată. Introduceți mai jos numele sau adresa serverului.",
+  "networkShares.noServersFound": "Niciun server de fișiere nu a răspuns. Introduceți mai jos numele sau adresa serverului.",
+  "networkShares.unnamedServer": "Server fără nume",
+  "networkShares.foundNote": "Aceste servere au răspuns în rețeaua dvs. Scryer se conectează doar la cel pe care îl alegeți.",
+  "networkShares.typeAddress": "Introduceți numele sau adresa unui server",
+  "networkShares.connect": "Conectare",
+  "networkShares.connecting": "Se conectează…",
+  "networkShares.addressUnreadable": "Aceasta nu indică niciun server.",
+  "networkShares.signInTo": "Conectați-vă la {{server}}",
+  "networkShares.guest": "Invitat",
+  "networkShares.chooseShare": "Alegeți o partajare de pe {{server}}",
+  "networkShares.connectedAsGuest": "Conectat ca invitat.",
+  "networkShares.connectedAs": "Conectat ca {{username}}.",
+  "networkShares.useAccount": "Folosește un cont",
+  "networkShares.typeShare": "Introduceți numele partajării",
 };
 
 export default ro;

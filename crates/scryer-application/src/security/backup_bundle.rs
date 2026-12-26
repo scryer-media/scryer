@@ -928,6 +928,13 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "download_client_status",
         classification: BackupTableClassification::Export,
     },
+    // Weaver replaces a link's refresh token on every use and ends the link
+    // when an old one comes back. A restored token is an old one: using it
+    // would also end the link of the instance the backup came from.
+    BackupTableCatalogEntry {
+        table: "weaver_links",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
     // Each row names scratch on this host's library roots; a restored
     // instance starts with no extraction it did not make itself.
     BackupTableCatalogEntry {
@@ -936,6 +943,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     },
     BackupTableCatalogEntry {
         table: "proxy_configs",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "network_shares",
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
@@ -1829,8 +1840,8 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
 #[derive(Clone, Copy, Debug)]
 pub struct BackupHydrationDerivedTable {
     pub table: &'static str,
-    /// Facets whose hydration populates the table.
-    pub facets: &'static [scryer_domain::MediaFacet],
+    /// Facets whose hydration populates the table; `None` is every facet.
+    pub facets: Option<&'static [scryer_domain::MediaFacet]>,
 }
 
 /// `ResetOnRestore` tables that nothing but title metadata hydration rebuilds.
@@ -1846,18 +1857,24 @@ pub struct BackupHydrationDerivedTable {
 /// URLs, and more-like-this recommendations (with their cards) refresh
 /// whenever a title has none. A new reset table that only hydration writes
 /// belongs here.
-pub const BACKUP_RESTORE_HYDRATION_DERIVED_TABLES: &[BackupHydrationDerivedTable] =
-    &[BackupHydrationDerivedTable {
+pub const BACKUP_RESTORE_HYDRATION_DERIVED_TABLES: &[BackupHydrationDerivedTable] = &[
+    BackupHydrationDerivedTable {
         table: "title_anime_numbering_bridges",
-        facets: &[scryer_domain::MediaFacet::Anime],
-    }];
+        facets: Some(&[scryer_domain::MediaFacet::Anime]),
+    },
+    // The artwork picker reads only the stored catalog.
+    BackupHydrationDerivedTable {
+        table: "title_artworks",
+        facets: None,
+    },
+];
 
 /// Whether a restore drops state for titles of `facet` that only hydration
 /// can rebuild.
 pub fn restore_resets_hydration_derived_state(facet: &scryer_domain::MediaFacet) -> bool {
     BACKUP_RESTORE_HYDRATION_DERIVED_TABLES
         .iter()
-        .any(|entry| entry.facets.contains(facet))
+        .any(|entry| entry.facets.is_none_or(|facets| facets.contains(facet)))
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -2862,11 +2879,11 @@ fn copy_directory_contents(source: &Path, target: &Path) -> AppResult<()> {
         } else if kind == EntryKind::File {
             let copy = (|| -> std::io::Result<()> {
                 let source = disk.open_blocking(&entry.path, Open::read())?;
-                let permissions = source.metadata()?.permissions();
+                let permissions = source.permissions()?;
                 let mut source = crate::RestoreReader::new(source);
                 let mut target = disk.open_blocking(&destination, Open::create())?;
                 std::io::copy(&mut source, &mut target)?;
-                target.set_permissions(permissions)
+                permissions.map_or(Ok(()), |permissions| target.set_permissions(permissions))
             })();
             copy.map_err(|error| {
                 AppError::Repository(format!(
@@ -3072,7 +3089,11 @@ mod tests {
                 "{}",
                 entry.table
             );
-            assert!(!entry.facets.is_empty(), "{}", entry.table);
+            assert!(
+                entry.facets.is_none_or(|facets| !facets.is_empty()),
+                "{}",
+                entry.table
+            );
         }
     }
 
@@ -3131,6 +3152,9 @@ mod tests {
             ),
             ("oauth_refresh_grants", BackupTableClassification::Export),
             ("oauth_refresh_tokens", BackupTableClassification::Export),
+            // A refresh token is spent on use, so a restored one would end
+            // the link at Weaver.
+            ("weaver_links", BackupTableClassification::ResetOnRestore),
         ] {
             let classification = BACKUP_TABLE_CATALOG
                 .iter()

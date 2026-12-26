@@ -2831,6 +2831,12 @@ const cs: LocaleDictionary = {
     "Stažení, která se nepodařilo rozbalit při žádném pokusu: {{blocked}}; zopakujte jejich import a zkuste to znovu",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Položky ve složkách .scry-ex kořenových složek knihoven, které nevytvořil Scryer, a proto zůstávají na místě: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Klienti Weaver, jejichž připojení Weaver ukončil: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Klienti Weaver, jejichž Weaver už Scryer nezná: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Klienti Weaver, kteří nyní vedou na jiný Weaver, než ke kterému byli připojeni: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Tituly: {{titles}}, knihovny: {{libraries}} s typem média, který tato verze Scryeru nedokáže přečíst. Nic se pro ně neprovádí a jejich soubory zůstávají na místě.",
   "jobs.triggerSource.manual": "Ručně",
@@ -14579,6 +14585,21 @@ const cs: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "otevřít nastavení zabezpečení Weaveru",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "dokončete výše URL Weaveru, aby se vygeneroval odkaz.",
+  "settings.weaverLinkTitle": "Připojení k Weaveru",
+  "settings.weaverLinkConnect": "Připojit k Weaveru",
+  "settings.weaverLinkConnectAgain": "Připojit znovu",
+  "settings.weaverLinkDisconnect": "Odpojit",
+  "settings.weaverLinkLinkedAt": "Připojeno {{date}}",
+  "settings.weaverLinkScopeRead": "Jen čtení",
+  "settings.weaverLinkScopeControl": "Správa stahování",
+  "settings.weaverLinkScopeAdmin": "Plný přístup",
+  "settings.weaverLinkSaveFirst": "Před připojením klienta uložte.",
+  "settings.weaverLinkConnected": "Připojeno k Weaveru.",
+  "settings.weaverLinkDisconnected": "Odpojeno od Weaveru.",
+  "settings.downloadClientWeaverBrowserUrl":
+    "Adresa Weaveru ve vašem prohlížeči",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Nastavte, pokud váš prohlížeč otevírá Weaver na jiné adrese než Scryer. Chcete-li použít adresu výše, nechte pole prázdné.",
   "uiText.discoveringProwlarrIndexers": "Zjišťování indexerů Prowlarru…",
   "uiText.sponsor": "Podpořit",
   "uiText.social": "Sociální sítě",
@@ -17220,6 +17241,39 @@ const cs: LocaleDictionary = {
     "Potvrďte to raději ověřovací aplikací nebo přístupovým klíčem.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Dokončete přihlášení v prohlížeči, ve kterém jste začali.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Tento Weaver připojení nepodporuje. Použijte klíč API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver není dostupný.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Takto lze připojit pouze klienta pro stahování Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Adresa klienta pro stahování není platná.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Adresa Weaveru pro váš prohlížeč není platná. Zadejte úplnou adresu http nebo https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Pro připojení otevřete Scryer na jeho veřejné URL nebo veřejnou URL v nastavení opravte.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Připojení vypršelo nebo bylo zahájeno v jiném prohlížeči. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Na odpověď čeká příliš mnoho připojení. Zkuste to za chvíli znovu.",
+  "error.reason.WEAVER_LINK_DENIED": "Přístup byl ve Weaveru odmítnut.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver požadavek na připojení odmítl.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Už nemáte oprávnění měnit klienty pro stahování.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver odmítl Scryer zaregistrovat.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver poslal odpověď, kterou Scryer nemůže použít.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver toto připojení ukončil. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver už Scryer nezná. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adresa nyní vede na jiný Weaver než ten, který byl připojen. Připojte se znovu.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver to připojené aplikaci nedovoluje. Aktualizujte Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer nemohl připojení dokončit.",
   "sso.issuerChangeTitle": "Změnit vydavatele?",
   "sso.issuerChangeConfirm":
     "Nový vydavatel znamená jinou skupinu lidí. Všechna propojení jednotného přihlášení a všechna členství ve skupinách udělená poskytovatelem budou odebrána.",
@@ -18134,6 +18188,60 @@ const cs: LocaleDictionary = {
   "optical.suggestions.used":
     "Navržené epizody jsou propojeny s tituly, které žádnou neměly.",
   "optical.suggestions.undone": "Vráceno: navržená propojení jsou odebrána.",
+  "networkShares.title": "Síťové sdílené složky",
+  "networkShares.help": "Scryer se ke sdílené složce na NAS nebo jiném počítači připojuje sám. Po přidání použijte složky pod její cestou pro knihovny a stahování.",
+  "networkShares.empty": "Zatím žádné síťové sdílené složky.",
+  "networkShares.share": "Sdílená složka",
+  "networkShares.passwordKeep": "Ponechte prázdné pro zachování současného hesla",
+  "networkShares.domain": "Doména (volitelné)",
+  "networkShares.requireEncryption": "Vyžadovat šifrované připojení",
+  "networkShares.add": "Přidat sdílenou složku",
+  "networkShares.changeAccount": "Změnit účet",
+  "networkShares.checking": "Kontrola…",
+  "networkShares.space": "Volno {{available}} z {{total}}",
+  "networkShares.failed": "Požadavek na síťovou sdílenou složku selhal.",
+  "networkShares.noSharesFound": "Server tomuto účtu nenabízí žádné sdílené složky.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Server musí být název hostitele nebo IP adresa.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Zadejte jeden název sdílené složky bez lomítek.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Port musí být od 1 do 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Uživatelské jméno, heslo nebo doména jsou příliš dlouhé.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Tato sdílená složka je již přidána.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Další síťové sdílené složky přidat nelze. Nejprve některou odeberte.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Tato síťová sdílená složka již neexistuje.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Na této sdílené složce je složka knihovny nebo koš. Nejprve je přesuňte.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Název serveru nebyl nalezen.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Server není dostupný.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Server odmítl připojení. Zkontrolujte, zda je zapnuté sdílení souborů a zda je port správný.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Server neodpověděl včas.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Spojení se serverem bylo ztraceno.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Server odmítl uživatelské jméno nebo heslo.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Server přihlásil tento účet jako hosta. Zkontrolujte uživatelské jméno a heslo.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Server neumí připojení šifrovat.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Server nemá sdílenou složku s tímto názvem.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Tento účet nesmí sdílenou složku otevřít.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Odpověď serveru nebylo možné přečíst nebo jí důvěřovat.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Toto sestavení Scryeru se k síťovým sdíleným složkám připojit neumí.",
+  "error.reason.NETWORK_SHARE_FAILED": "Sdílenou složku nelze použít.",
+  "networkShares.stepServer": "Server",
+  "networkShares.stepAccount": "Účet",
+  "networkShares.chooseServer": "Vyberte server",
+  "networkShares.searchAgain": "Hledat znovu",
+  "networkShares.searching": "Hledání souborových serverů ve vaší síti…",
+  "networkShares.searchFailed": "Síť se nepodařilo prohledat. Zadejte název nebo adresu serveru níže.",
+  "networkShares.noServersFound": "Žádný souborový server neodpověděl. Zadejte název nebo adresu serveru níže.",
+  "networkShares.unnamedServer": "Server bez názvu",
+  "networkShares.foundNote": "Tyto servery odpověděly ve vaší síti. Scryer se připojí jen k tomu, který vyberete.",
+  "networkShares.typeAddress": "Zadejte název nebo adresu serveru",
+  "networkShares.connect": "Připojit",
+  "networkShares.connecting": "Připojování…",
+  "networkShares.addressUnreadable": "Toto neoznačuje žádný server.",
+  "networkShares.signInTo": "Přihlášení k serveru {{server}}",
+  "networkShares.guest": "Host",
+  "networkShares.chooseShare": "Vyberte sdílenou složku na serveru {{server}}",
+  "networkShares.connectedAsGuest": "Připojeno jako host.",
+  "networkShares.connectedAs": "Připojeno jako {{username}}.",
+  "networkShares.useAccount": "Použít účet",
+  "networkShares.typeShare": "Zadejte název sdílené složky",
 };
 
 export default cs;

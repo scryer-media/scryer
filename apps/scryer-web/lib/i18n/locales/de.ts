@@ -5741,6 +5741,12 @@ const de: LocaleDictionary = {
     "{{blocked}} Download(s) konnten bei keinem Versuch entpackt werden; wiederhole ihren Import, um es erneut zu versuchen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} Element(e) in den .scry-ex-Ordnern der Bibliotheks-Stammordner stammen nicht von Scryer und bleiben unangetastet",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-Download-Clients, deren Verbindung Weaver beendet hat: {{clients}}. Verbinde sie in den Einstellungen der Download-Clients erneut.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-Download-Clients, deren Weaver Scryer nicht mehr kennt: {{clients}}. Verbinde sie in den Einstellungen der Download-Clients erneut.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-Download-Clients, die jetzt zu einem anderen Weaver als dem verbundenen führen: {{clients}}. Verbinde sie in den Einstellungen der Download-Clients erneut.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titel: {{titles}}, Bibliotheken: {{libraries}} mit einem Medientyp, den diese Scryer-Version nicht lesen kann. Für sie wird nichts ausgeführt, und ihre Dateien bleiben unangetastet.",
   "jobs.triggerSource.manual": "Manuell",
@@ -14590,6 +14596,21 @@ const de: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "Weaver-Sicherheitseinstellungen öffnen",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "vervollständige die Weaver-URL oben, um den Link zu erzeugen.",
+  "settings.weaverLinkTitle": "Verbindung mit Weaver",
+  "settings.weaverLinkConnect": "Mit Weaver verbinden",
+  "settings.weaverLinkConnectAgain": "Erneut verbinden",
+  "settings.weaverLinkDisconnect": "Trennen",
+  "settings.weaverLinkLinkedAt": "Verbunden {{date}}",
+  "settings.weaverLinkScopeRead": "Nur Lesen",
+  "settings.weaverLinkScopeControl": "Downloads verwalten",
+  "settings.weaverLinkScopeAdmin": "Vollzugriff",
+  "settings.weaverLinkSaveFirst":
+    "Speichere den Client, bevor du ihn verbindest.",
+  "settings.weaverLinkConnected": "Mit Weaver verbunden.",
+  "settings.weaverLinkDisconnected": "Verbindung mit Weaver getrennt.",
+  "settings.downloadClientWeaverBrowserUrl": "Weaver-Adresse in deinem Browser",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Lege sie fest, wenn dein Browser Weaver unter einer anderen Adresse erreicht als Scryer. Lass das Feld leer, um die Adresse oben zu verwenden.",
   "uiText.discoveringProwlarrIndexers": "Prowlarr-Indexer werden ermittelt …",
   "uiText.sponsor": "Sponsern",
   "uiText.social": "Soziale Medien",
@@ -17669,6 +17690,40 @@ const de: LocaleDictionary = {
     "Bestätige stattdessen mit deiner Authenticator-App oder deinem Passkey.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Schließe die Anmeldung in dem Browser ab, in dem du sie begonnen hast.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Dieser Weaver unterstützt das Verbinden nicht. Verwende einen API-Schlüssel.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver war nicht erreichbar.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Nur ein Weaver-Download-Client kann so verbunden werden.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Die Adresse des Download-Clients ist ungültig.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Die Weaver-Adresse für deinen Browser ist ungültig. Gib eine vollständige http- oder https-Adresse ein.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Öffne Scryer zum Verbinden unter seiner öffentlichen URL oder korrigiere die öffentliche URL in den Einstellungen.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Die Verbindung ist abgelaufen oder wurde in einem anderen Browser gestartet. Verbinde erneut.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Zu viele Verbindungen warten auf eine Antwort. Versuche es gleich noch einmal.",
+  "error.reason.WEAVER_LINK_DENIED": "Der Zugriff wurde in Weaver abgelehnt.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver hat die Verbindungsanfrage zurückgewiesen.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Du darfst Download-Clients nicht mehr ändern.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver hat Scryer nicht registriert.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver hat eine Antwort gesendet, die Scryer nicht verwenden kann.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver hat diese Verbindung beendet. Verbinde erneut.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver kennt Scryer nicht mehr. Verbinde erneut.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Die Adresse führt jetzt zu einem anderen Weaver als dem verbundenen. Verbinde erneut.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver erlaubt dies einer verbundenen App nicht. Aktualisiere Weaver.",
+  "error.reason.WEAVER_LINK_FAILED":
+    "Scryer konnte die Verbindung nicht abschließen.",
   "sso.issuerChangeTitle": "Aussteller ändern?",
   "sso.issuerChangeConfirm":
     "Ein neuer Aussteller steht für andere Personen. Alle Single-Sign-on-Verknüpfungen und alle vom Anbieter vergebenen Gruppenmitgliedschaften werden entfernt.",
@@ -18621,6 +18676,60 @@ const de: LocaleDictionary = {
     "Die vorgeschlagenen Episoden sind mit den Titeln verknüpft, die noch keine hatten.",
   "optical.suggestions.undone":
     "Rückgängig gemacht: Die vorgeschlagenen Verknüpfungen sind entfernt.",
+  "networkShares.title": "Netzwerkfreigaben",
+  "networkShares.help": "Scryer verbindet sich selbst mit einer Freigabe auf einem NAS oder einem anderen Computer. Nach dem Hinzufügen können Ordner unter ihrem Pfad für Bibliotheken und Downloads verwendet werden.",
+  "networkShares.empty": "Noch keine Netzwerkfreigaben.",
+  "networkShares.share": "Freigabe",
+  "networkShares.passwordKeep": "Leer lassen, um das aktuelle Passwort zu behalten",
+  "networkShares.domain": "Domäne (optional)",
+  "networkShares.requireEncryption": "Verschlüsselte Verbindung verlangen",
+  "networkShares.add": "Freigabe hinzufügen",
+  "networkShares.changeAccount": "Konto ändern",
+  "networkShares.checking": "Wird geprüft…",
+  "networkShares.space": "{{available}} frei von {{total}}",
+  "networkShares.failed": "Die Anfrage zur Netzwerkfreigabe ist fehlgeschlagen.",
+  "networkShares.noSharesFound": "Der Server bietet diesem Konto keine Freigaben an.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Der Server muss ein Hostname oder eine IP-Adresse sein.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Einen einzelnen Freigabenamen ohne Schrägstriche eingeben.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Der Port muss zwischen 1 und 65535 liegen.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Benutzername, Passwort oder Domäne ist zu lang.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Diese Freigabe wurde bereits hinzugefügt.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Es können keine weiteren Netzwerkfreigaben hinzugefügt werden. Zuerst eine entfernen.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Diese Netzwerkfreigabe existiert nicht mehr.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Ein Bibliotheksordner oder der Papierkorb liegt auf dieser Freigabe. Zuerst verschieben.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Der Name des Servers wurde nicht gefunden.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Der Server ist nicht erreichbar.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Der Server hat die Verbindung abgelehnt. Prüfen, ob die Dateifreigabe aktiviert ist und der Port stimmt.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Der Server hat nicht rechtzeitig geantwortet.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Die Verbindung zum Server wurde unterbrochen.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Der Server hat Benutzername oder Passwort abgelehnt.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Der Server hat dieses Konto als Gast angemeldet. Benutzername und Passwort prüfen.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Der Server kann die Verbindung nicht verschlüsseln.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Der Server hat keine Freigabe mit diesem Namen.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Dieses Konto darf die Freigabe nicht öffnen.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Die Antwort des Servers konnte nicht gelesen oder ihr nicht vertraut werden.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Dieser Build von Scryer kann keine Verbindung zu Netzwerkfreigaben herstellen.",
+  "error.reason.NETWORK_SHARE_FAILED": "Die Freigabe konnte nicht verwendet werden.",
+  "networkShares.stepServer": "Server",
+  "networkShares.stepAccount": "Konto",
+  "networkShares.chooseServer": "Server auswählen",
+  "networkShares.searchAgain": "Erneut suchen",
+  "networkShares.searching": "Suche nach Dateiservern in Ihrem Netzwerk…",
+  "networkShares.searchFailed": "Das Netzwerk konnte nicht durchsucht werden. Geben Sie unten den Namen oder die Adresse des Servers ein.",
+  "networkShares.noServersFound": "Kein Dateiserver hat geantwortet. Geben Sie unten den Namen oder die Adresse des Servers ein.",
+  "networkShares.unnamedServer": "Unbenannter Server",
+  "networkShares.foundNote": "Diese Server haben in Ihrem Netzwerk geantwortet. Scryer verbindet sich nur mit dem, den Sie auswählen.",
+  "networkShares.typeAddress": "Servername oder Adresse eingeben",
+  "networkShares.connect": "Verbinden",
+  "networkShares.connecting": "Verbindung wird hergestellt…",
+  "networkShares.addressUnreadable": "Das bezeichnet keinen Server.",
+  "networkShares.signInTo": "Bei {{server}} anmelden",
+  "networkShares.guest": "Gast",
+  "networkShares.chooseShare": "Freigabe auf {{server}} auswählen",
+  "networkShares.connectedAsGuest": "Als Gast verbunden.",
+  "networkShares.connectedAs": "Verbunden als {{username}}.",
+  "networkShares.useAccount": "Konto verwenden",
+  "networkShares.typeShare": "Namen der Freigabe eingeben",
 };
 
 export default de;

@@ -62,6 +62,8 @@ mod media_rename;
 mod metadata_search;
 #[path = "integration_graphql/misc_smoke.rs"]
 mod misc_smoke;
+#[path = "integration_graphql/network_shares.rs"]
+mod network_shares;
 #[path = "integration_graphql/oidc_sign_in.rs"]
 mod oidc_sign_in;
 #[path = "integration_graphql/optical_imports.rs"]
@@ -98,6 +100,8 @@ mod title_match;
 mod typed_settings;
 #[path = "integration_graphql/ui_settings.rs"]
 mod ui_settings;
+#[path = "integration_graphql/weaver_link.rs"]
+mod weaver_link;
 
 use async_trait::async_trait;
 use aws_lc_rs::hmac;

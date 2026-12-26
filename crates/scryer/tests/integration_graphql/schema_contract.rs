@@ -1011,8 +1011,16 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"discoveryCollectionMembers"));
     // The workers waiting to pair add `transcodeWorkerPairings`: 295->296.
     assert!(query_field_names.contains(&"transcodeWorkerPairings"));
+    // The stored network shares: 296->297.
+    assert!(query_field_names.contains(&"networkShares"));
+    // The file servers found on the local network: 297->298.
+    assert!(query_field_names.contains(&"localNetworkServers"));
+    // Linking a Weaver download client adds `weaverLink` and
+    // `weaverLinkAvailability`: 298->300.
+    assert!(query_field_names.contains(&"weaverLink"));
+    assert!(query_field_names.contains(&"weaverLinkAvailability"));
     assert_eq!(
-        query_field_count, 296,
+        query_field_count, 300,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1353,8 +1361,28 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `denyTranscodeWorkerPairing`: 431->433.
     assert!(mutation_field_names.contains(&"approveTranscodeWorkerPairing"));
     assert!(mutation_field_names.contains(&"denyTranscodeWorkerPairing"));
+    // Network shares add `checkNetworkShare`, `checkStoredNetworkShare`,
+    // `listNetworkServerShares`, `addNetworkShare`,
+    // `updateNetworkShareAccount` and `removeNetworkShare`: 433->439.
+    for name in [
+        "checkNetworkShare",
+        "checkStoredNetworkShare",
+        "listNetworkServerShares",
+        "addNetworkShare",
+        "updateNetworkShareAccount",
+        "removeNetworkShare",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
+    // Linking a Weaver download client adds `startWeaverLink` and
+    // `unlinkWeaver`: 439->441.
+    assert!(mutation_field_names.contains(&"startWeaverLink"));
+    assert!(mutation_field_names.contains(&"unlinkWeaver"));
     assert_eq!(
-        mutation_field_count, 433,
+        mutation_field_count, 441,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2354,9 +2382,26 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TorrentTracker: 1563->1564. A worker waiting to pair adds
     // TranscodeWorkerPairing and TranscodeWorkerPlatformValue: 1566.
     // TranscodeWorkerLink, its state and its failure: 1569.
+    // Network shares add `NetworkShare`, `NetworkShareCheck`,
+    // `NetworkShareInput`, `NetworkShareAccountInput` and
+    // `RemoveNetworkSharePayload`: 1569->1574.
+    for name in [
+        "NetworkShare",
+        "NetworkShareCheck",
+        "NetworkShareInput",
+        "NetworkShareAccountInput",
+        "RemoveNetworkSharePayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // The search for file servers adds `LocalNetworkServer`: 1574->1575.
+    assert!(public_type_names.contains(&"LocalNetworkServer"));
+    // Linking a Weaver download client adds four payload objects (the link,
+    // its problem, a started connection and a removed link) and the
+    // availability and scope enums: 1575->1581.
     assert_eq!(
         public_types.len(),
-        1569,
+        1581,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2598,7 +2643,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // TranscodeWorkerPairing: 799->800. TranscodeWorkerLink: 800->801.
     assert!(public_type_names.contains(&"TranscodeWorkerPairing"));
-    assert_eq!(kind_count("OBJECT"), 801);
+    // Network shares add three: 801->804.
+    // LocalNetworkServer: 804->805.
+    // The Weaver link payloads: 805->809.
+    assert_eq!(kind_count("OBJECT"), 809);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2662,7 +2710,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"DiscoveryCollectionMembersInput"));
     // OpticalBackgroundPreviewInput is gone: 341->340.
     assert!(!public_type_names.contains(&"OpticalBackgroundPreviewInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 340);
+    // NetworkShareInput and NetworkShareAccountInput: 340->342.
+    assert_eq!(kind_count("INPUT_OBJECT"), 342);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2841,7 +2890,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeWorkerPlatformValue: 413->414.
     // TranscodeWorkerLinkState and TranscodeWorkerLinkFailure: 414->416.
     assert!(public_type_names.contains(&"TranscodeWorkerPlatformValue"));
-    assert_eq!(kind_count("ENUM"), 416);
+    // The Weaver link availability and scope: 416->418.
+    assert_eq!(kind_count("ENUM"), 418);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

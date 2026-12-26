@@ -24,7 +24,7 @@ use std::time::Duration;
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use chrono::{DateTime, Utc};
 use scryer_codec::base64::URL_SAFE_NO_PAD;
-use scryer_oauth::Secret;
+use scryer_media_auth::Secret;
 pub use scryer_transcode_link::pairing::PAIRING_PROTOCOL;
 use scryer_transcode_link::pairing::{Code, code, commitment};
 use tokio::time::Instant;

@@ -208,6 +208,13 @@ fn acquire_instance_lock(profile_dir: &Path) -> Result<Option<File>, String> {
                 path.display(),
                 error.words()
             )
+        })?
+        .into_local()
+        .map_err(|error| {
+            format!(
+                "failed to open the Scryer instance lock at {}: {error}",
+                path.display()
+            )
         })?;
     // `File::try_lock` is an exclusive, non-blocking `flock` here.
     match file.try_lock() {

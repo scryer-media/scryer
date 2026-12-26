@@ -6011,6 +6011,12 @@ const uk: LocaleDictionary = {
     "Завантажень, які не вдалося розпакувати за жодної спроби: {{blocked}}; повторіть їхній імпорт, щоб спробувати знову",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Елементів у папках .scry-ex кореневих папок бібліотек, створених не Scryer: {{unmarked}}; їх залишено на місці",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Клієнтів завантаження Weaver, підключення яких завершив Weaver: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Клієнтів завантаження Weaver, у яких Weaver більше не розпізнає Scryer: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Клієнтів завантаження Weaver, які тепер ведуть до іншого Weaver, а не до підключеного: {{clients}}. Підключіть їх знову в налаштуваннях клієнтів завантаження.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Тайтлів: {{titles}}, бібліотек: {{libraries}} із типом медіа, який ця версія Scryer не може прочитати. Для них нічого не виконується, а їхні файли залишаються на місці.",
   "jobs.triggerSource.manual": "Вручну",
@@ -14808,6 +14814,20 @@ const uk: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "відкрити налаштування безпеки Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "завершіть URL Weaver вище, щоб згенерувати посилання.",
+  "settings.weaverLinkTitle": "Підключення до Weaver",
+  "settings.weaverLinkConnect": "Підключити до Weaver",
+  "settings.weaverLinkConnectAgain": "Підключити знову",
+  "settings.weaverLinkDisconnect": "Відключити",
+  "settings.weaverLinkLinkedAt": "Підключено {{date}}",
+  "settings.weaverLinkScopeRead": "Лише читання",
+  "settings.weaverLinkScopeControl": "Керування завантаженнями",
+  "settings.weaverLinkScopeAdmin": "Повний доступ",
+  "settings.weaverLinkSaveFirst": "Збережіть клієнт перед підключенням.",
+  "settings.weaverLinkConnected": "Підключено до Weaver.",
+  "settings.weaverLinkDisconnected": "Відключено від Weaver.",
+  "settings.downloadClientWeaverBrowserUrl": "Адреса Weaver у вашому браузері",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Укажіть, якщо ваш браузер відкриває Weaver за іншою адресою, ніж Scryer. Залиште порожнім, щоб використовувати адресу вище.",
   "uiText.discoveringProwlarrIndexers": "Виявлення індексаторів Prowlarr…",
   "uiText.sponsor": "Підтримати",
   "uiText.social": "Соцмережі",
@@ -17460,6 +17480,39 @@ const uk: LocaleDictionary = {
     "Краще підтвердьте застосунком-автентифікатором або ключем доступу.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Завершіть вхід у браузері, в якому ви його почали.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Цей Weaver не підтримує підключення. Використовуйте API-ключ.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Не вдалося зв'язатися з Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Так можна підключити лише клієнт завантаження Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Адреса клієнта завантаження недійсна.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Адреса Weaver для вашого браузера недійсна. Введіть повну адресу http або https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Щоб підключитися, відкрийте Scryer за його публічним URL або виправте публічний URL у налаштуваннях.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Час підключення минув, або його розпочато в іншому браузері. Підключіться знову.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Забагато підключень очікують на відповідь. Спробуйте ще раз трохи згодом.",
+  "error.reason.WEAVER_LINK_DENIED": "У доступі відмовлено у Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver відхилив запит на підключення.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Ви більше не можете змінювати клієнти завантаження.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver не зареєстрував Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver надіслав відповідь, яку Scryer не може використати.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver завершив це підключення. Підключіться знову.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver більше не розпізнає Scryer. Підключіться знову.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Адреса тепер веде до іншого Weaver, а не до підключеного. Підключіться знову.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver не дозволяє це підключеному застосунку. Оновіть Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer не вдалося завершити підключення.",
   "sso.issuerChangeTitle": "Змінити видавця?",
   "sso.issuerChangeConfirm":
     "Новий видавець — це інші люди. Усі прив'язки єдиного входу та всі членства в групах, надані постачальником, буде вилучено.",
@@ -18383,6 +18436,60 @@ const uk: LocaleDictionary = {
   "optical.suggestions.used":
     "Запропоновані епізоди пов’язано із заголовками, які їх не мали.",
   "optical.suggestions.undone": "Скасовано: запропоновані зв’язки видалено.",
+  "networkShares.title": "Мережеві папки",
+  "networkShares.help": "Scryer сам підключається до мережевої папки на NAS або іншому комп'ютері. Після додавання використовуйте папки в межах її шляху для бібліотек і завантажень.",
+  "networkShares.empty": "Мережевих папок ще немає.",
+  "networkShares.share": "Мережева папка",
+  "networkShares.passwordKeep": "Залиште порожнім, щоб зберегти поточний пароль",
+  "networkShares.domain": "Домен (необов'язково)",
+  "networkShares.requireEncryption": "Вимагати шифроване з'єднання",
+  "networkShares.add": "Додати мережеву папку",
+  "networkShares.changeAccount": "Змінити обліковий запис",
+  "networkShares.checking": "Перевірка…",
+  "networkShares.space": "Вільно {{available}} із {{total}}",
+  "networkShares.failed": "Не вдалося виконати запит до мережевої папки.",
+  "networkShares.noSharesFound": "Сервер не пропонує цьому обліковому запису мережевих папок.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Сервер має бути іменем вузла або IP-адресою.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Введіть одну назву мережевої папки без скісних рисок.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Порт має бути від 1 до 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Ім'я користувача, пароль або домен задовгі.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Цю мережеву папку вже додано.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Більше мережевих папок додати не можна. Спершу вилучіть одну.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Цієї мережевої папки більше немає.",
+  "error.reason.NETWORK_SHARE_IN_USE": "У цій мережевій папці розташовано папку бібліотеки або кошик. Спершу перемістіть її.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Ім'я сервера не знайдено.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Сервер недоступний.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Сервер відхилив підключення. Перевірте, чи ввімкнено спільний доступ до файлів і чи правильний порт.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Сервер не відповів вчасно.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "З'єднання із сервером втрачено.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Сервер відхилив ім'я користувача або пароль.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Сервер виконав вхід цього облікового запису як гостя. Перевірте ім'я користувача та пароль.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Сервер не може шифрувати з'єднання.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "На сервері немає мережевої папки з такою назвою.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Цьому обліковому запису не дозволено відкривати мережеву папку.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Відповідь сервера не вдалося прочитати або їй не можна довіряти.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Ця збірка Scryer не вміє підключатися до мережевих папок.",
+  "error.reason.NETWORK_SHARE_FAILED": "Не вдалося використати мережеву папку.",
+  "networkShares.stepServer": "Сервер",
+  "networkShares.stepAccount": "Обліковий запис",
+  "networkShares.chooseServer": "Виберіть сервер",
+  "networkShares.searchAgain": "Шукати знову",
+  "networkShares.searching": "Пошук файлових серверів у вашій мережі…",
+  "networkShares.searchFailed": "Не вдалося виконати пошук у мережі. Введіть нижче ім'я або адресу сервера.",
+  "networkShares.noServersFound": "Жоден файловий сервер не відповів. Введіть нижче ім'я або адресу сервера.",
+  "networkShares.unnamedServer": "Сервер без імені",
+  "networkShares.foundNote": "Ці сервери відповіли у вашій мережі. Scryer підключається лише до того, який ви виберете.",
+  "networkShares.typeAddress": "Введіть ім'я або адресу сервера",
+  "networkShares.connect": "Підключитися",
+  "networkShares.connecting": "Підключення…",
+  "networkShares.addressUnreadable": "Це не вказує на сервер.",
+  "networkShares.signInTo": "Вхід на {{server}}",
+  "networkShares.guest": "Гість",
+  "networkShares.chooseShare": "Виберіть мережеву папку на {{server}}",
+  "networkShares.connectedAsGuest": "Підключено як гість.",
+  "networkShares.connectedAs": "Підключено як {{username}}.",
+  "networkShares.useAccount": "Використати обліковий запис",
+  "networkShares.typeShare": "Введіть ім'я мережевої папки",
 };
 
 export default uk;

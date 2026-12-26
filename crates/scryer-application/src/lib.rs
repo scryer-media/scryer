@@ -314,6 +314,7 @@ pub(crate) use quality::release_parser;
 pub(crate) use quality::scoring_weights;
 pub(crate) use rules::user_rule_input;
 
+pub(crate) use download_client_config::download_client_browser_url;
 pub use download_client_config::resolve_download_client_base_url_from_config_json;
 pub use import::archive_passwords::redact_archive_diagnostic;
 pub use import::completed_download as completed_download_handler;
@@ -370,6 +371,7 @@ pub use integration::indexer_caps_cache::{
     ResolvedIndexerCaps, cached_indexer_caps,
 };
 pub use integration::tracked_downloads;
+pub use integration::weaver_link;
 pub use library::filesystem_walk;
 pub use library::leftover_title_folders::EmptyDuplicateTitleFolderReport;
 pub use library::media_file_exclusion::{ExcludedMediaFile, MediaFileDeletionExclusion};
@@ -1098,16 +1100,17 @@ pub use types::{
     LoginFailureTimingClass, LoginVerificationChallengeRecord, LoginVerificationMethod,
     LoginVerificationRequirement, LoginVerificationSatisfied, ManualImportSelection,
     ManualImportSelectionCandidate, MdblistSummary, MediaFileAssociations, MediaFileCutoffSummary,
-    MediaFileSubtitleFacts, MediaFileSummary, MediaRequestCounts, MissingEpisodeCandidate,
-    MissingScopeCandidates, MissingSeriesMovieLinkCandidate, MissingTitleCandidate,
-    MoveMediaFileProfileResult, MovieAvailabilityDecision, MovieAvailabilityProjection,
-    MovieAvailabilityStatus, OAuthAuthorizationCodeRecord, OAuthAuthorizationSource,
-    OAuthClientRegistrationRecord, OAuthConnectedAppRecord, OAuthRefreshGrantRecord,
-    OAuthRefreshRotation, OAuthRefreshRotationOutcome, OAuthRefreshTokenRecord, PasskeySummary,
-    PendingImportBindingFilePreview, PendingImportBindingPreview, PendingImportConnection,
-    PendingImportCounts, PendingImportItem, PendingImportReasonClass, PendingImportSearchAttempt,
-    PendingImportStatus, PendingImportTitleSearchItem, PendingRelease, PendingReleaseObservation,
-    PendingReleaseRole, PendingReleaseStatus, PendingReleaseStatusCount, PendingTitleHydration,
+    MediaFileScanStatus, MediaFileSubtitleFacts, MediaFileSummary, MediaRequestCounts,
+    MissingEpisodeCandidate, MissingScopeCandidates, MissingSeriesMovieLinkCandidate,
+    MissingTitleCandidate, MoveMediaFileProfileResult, MovieAvailabilityDecision,
+    MovieAvailabilityProjection, MovieAvailabilityStatus, OAuthAuthorizationCodeRecord,
+    OAuthAuthorizationSource, OAuthClientRegistrationRecord, OAuthConnectedAppRecord,
+    OAuthRefreshGrantRecord, OAuthRefreshRotation, OAuthRefreshRotationOutcome,
+    OAuthRefreshTokenRecord, PasskeySummary, PendingImportBindingFilePreview,
+    PendingImportBindingPreview, PendingImportConnection, PendingImportCounts, PendingImportItem,
+    PendingImportReasonClass, PendingImportSearchAttempt, PendingImportStatus,
+    PendingImportTitleSearchItem, PendingRelease, PendingReleaseObservation, PendingReleaseRole,
+    PendingReleaseStatus, PendingReleaseStatusCount, PendingTitleHydration,
     PrimaryCollectionSummary, ReassignEpisodeFileResult, RecycleBinBatchJobAccepted,
     RecycleBinFreeSpaceClearing, RecycleBinFreeSpaceUnit, RecycleBinSettings,
     RecycleRestoreConflictPolicy, RecycleRestorePreview, RecycleRestorePreviewItem, RecycledItem,

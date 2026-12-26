@@ -5721,6 +5721,12 @@ const ja: LocaleDictionary = {
     "{{blocked}} 件のダウンロードは毎回展開に失敗しました。もう一度試すにはインポートを再試行してください",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "ライブラリのルートの .scry-ex フォルダーにある {{unmarked}} 個の項目は Scryer が作成したものではないため、そのまま残しています",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver が接続を終了した Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver が Scryer を認識しなくなった Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "接続したものとは別の Weaver を指している Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "このバージョンの Scryer では読み取れないメディアタイプのタイトルが {{titles}} 件、ライブラリが {{libraries}} 件あります。これらには何も処理を行わず、ファイルはそのまま残しています。",
   "jobs.triggerSource.manual": "手動",
@@ -14396,6 +14402,21 @@ const ja: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "Weaver のセキュリティ設定を開く",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "リンクを生成するには、上の Weaver の URL を入力し終えてください。",
+  "settings.weaverLinkTitle": "Weaver との接続",
+  "settings.weaverLinkConnect": "Weaver に接続",
+  "settings.weaverLinkConnectAgain": "再接続",
+  "settings.weaverLinkDisconnect": "接続を解除",
+  "settings.weaverLinkLinkedAt": "{{date}} に接続",
+  "settings.weaverLinkScopeRead": "読み取りのみ",
+  "settings.weaverLinkScopeControl": "ダウンロードの管理",
+  "settings.weaverLinkScopeAdmin": "フルアクセス",
+  "settings.weaverLinkSaveFirst":
+    "接続する前にクライアントを保存してください。",
+  "settings.weaverLinkConnected": "Weaver に接続しました。",
+  "settings.weaverLinkDisconnected": "Weaver との接続を解除しました。",
+  "settings.downloadClientWeaverBrowserUrl": "ブラウザーでの Weaver のアドレス",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "ブラウザーが Scryer とは別のアドレスで Weaver を開く場合に設定します。空欄にすると上のアドレスを使用します。",
   "uiText.discoveringProwlarrIndexers":
     "Prowlarr のインデクサーを検出しています…",
   "uiText.sponsor": "スポンサー",
@@ -17428,6 +17449,39 @@ const ja: LocaleDictionary = {
     "代わりに認証アプリまたはパスキーで確認してください。",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "サインインを始めたブラウザーで完了してください。",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "この Weaver は接続に対応していません。API キーを使用してください。",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver にアクセスできませんでした。",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "この方法で接続できるのは Weaver のダウンロードクライアントだけです。",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "ダウンロードクライアントのアドレスが無効です。",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "ブラウザー用の Weaver のアドレスが無効です。http または https の完全なアドレスを入力してください。",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "接続するには Scryer を公開 URL で開くか、設定で公開 URL を修正してください。",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "接続の期限が切れたか、別のブラウザーで開始されました。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_BUSY":
+    "応答待ちの接続が多すぎます。しばらくしてからもう一度お試しください。",
+  "error.reason.WEAVER_LINK_DENIED": "Weaver でアクセスが拒否されました。",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver が接続要求を受け付けませんでした。",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "ダウンロードクライアントを変更する権限がなくなりました。",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver が Scryer の登録を受け付けませんでした。",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver から Scryer が使用できない応答が返されました。",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver がこの接続を終了しました。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver が Scryer を認識しなくなりました。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "アドレスが、接続したものとは別の Weaver を指しています。もう一度接続してください。",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver は接続済みアプリにこの操作を許可していません。Weaver を更新してください。",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer は接続を完了できませんでした。",
   "sso.issuerChangeTitle": "発行者を変更しますか?",
   "sso.issuerChangeConfirm":
     "新しい発行者は別のユーザーの集まりです。シングルサインオンのリンクと、プロバイダーが付与したグループのメンバーシップはすべて削除されます。",
@@ -18371,6 +18425,60 @@ const ja: LocaleDictionary = {
   "optical.suggestions.used":
     "候補のエピソードを、エピソードのないタイトルにリンクしました。",
   "optical.suggestions.undone": "元に戻しました: 候補のリンクを外しました。",
+  "networkShares.title": "ネットワーク共有",
+  "networkShares.help": "Scryer は NAS やほかのコンピューターの共有に自分で接続します。追加後は、そのパス以下のフォルダーをライブラリやダウンロードに使用できます。",
+  "networkShares.empty": "ネットワーク共有はまだありません。",
+  "networkShares.share": "共有",
+  "networkShares.passwordKeep": "現在のパスワードを維持するには空のままにします",
+  "networkShares.domain": "ドメイン (任意)",
+  "networkShares.requireEncryption": "暗号化された接続を必須にする",
+  "networkShares.add": "共有を追加",
+  "networkShares.changeAccount": "アカウントを変更",
+  "networkShares.checking": "確認中…",
+  "networkShares.space": "空き {{available}} / {{total}}",
+  "networkShares.failed": "ネットワーク共有のリクエストに失敗しました。",
+  "networkShares.noSharesFound": "サーバーはこのアカウントに共有を提供していません。",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "サーバーにはホスト名または IP アドレスを指定してください。",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "スラッシュを含まない共有名を 1 つ入力してください。",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "ポートは 1 から 65535 の範囲で指定してください。",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "ユーザー名、パスワード、またはドメインが長すぎます。",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "この共有はすでに追加されています。",
+  "error.reason.NETWORK_SHARE_LIMIT": "これ以上ネットワーク共有を追加できません。先に 1 つ削除してください。",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "このネットワーク共有はもう存在しません。",
+  "error.reason.NETWORK_SHARE_IN_USE": "ライブラリのフォルダーまたはごみ箱がこの共有上にあります。先に移動してください。",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "サーバーの名前が見つかりませんでした。",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "サーバーに到達できません。",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "サーバーが接続を拒否しました。ファイル共有が有効で、ポートが正しいことを確認してください。",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "サーバーが時間内に応答しませんでした。",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "サーバーとの接続が失われました。",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "サーバーがユーザー名またはパスワードを拒否しました。",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "サーバーはこのアカウントをゲストとしてサインインさせました。ユーザー名とパスワードを確認してください。",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "サーバーは接続を暗号化できません。",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "サーバーにその名前の共有はありません。",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "このアカウントは共有を開くことができません。",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "サーバーの応答を読み取れないか、信頼できませんでした。",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "この Scryer のビルドはネットワーク共有に接続できません。",
+  "error.reason.NETWORK_SHARE_FAILED": "共有を使用できませんでした。",
+  "networkShares.stepServer": "サーバー",
+  "networkShares.stepAccount": "アカウント",
+  "networkShares.chooseServer": "サーバーを選択",
+  "networkShares.searchAgain": "再検索",
+  "networkShares.searching": "ネットワーク上のファイルサーバーを検索中…",
+  "networkShares.searchFailed": "ネットワークを検索できませんでした。下にサーバーの名前またはアドレスを入力してください。",
+  "networkShares.noServersFound": "応答したファイルサーバーはありません。下にサーバーの名前またはアドレスを入力してください。",
+  "networkShares.unnamedServer": "名前のないサーバー",
+  "networkShares.foundNote": "これらのサーバーがネットワーク上で応答しました。Scryer は選択したサーバーにのみ接続します。",
+  "networkShares.typeAddress": "サーバーの名前またはアドレスを入力",
+  "networkShares.connect": "接続",
+  "networkShares.connecting": "接続中…",
+  "networkShares.addressUnreadable": "サーバーを指定していません。",
+  "networkShares.signInTo": "{{server}} にサインイン",
+  "networkShares.guest": "ゲスト",
+  "networkShares.chooseShare": "{{server}} の共有を選択",
+  "networkShares.connectedAsGuest": "ゲストとして接続しました。",
+  "networkShares.connectedAs": "{{username}} として接続しました。",
+  "networkShares.useAccount": "アカウントを使用",
+  "networkShares.typeShare": "共有の名前を入力",
 };
 
 export default ja;

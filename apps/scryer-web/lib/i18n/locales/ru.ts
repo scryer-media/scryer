@@ -969,6 +969,12 @@ const ru: LocaleDictionary = {
     "Загрузок, архивы которых не удалось распаковать ни с одной попытки: {{blocked}}; повторите их импорт",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Объектов в папках .scry-ex корней библиотек, созданных не Scryer и оставленных на месте: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Клиентов загрузки Weaver, подключение которых завершил Weaver: {{clients}}. Подключите их снова в настройках клиентов загрузки.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Клиентов загрузки Weaver, у которых Weaver больше не распознаёт Scryer: {{clients}}. Подключите их снова в настройках клиентов загрузки.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Клиентов загрузки Weaver, которые теперь ведут к другому Weaver, а не к подключённому: {{clients}}. Подключите их снова в настройках клиентов загрузки.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Тайтлов: {{titles}}, библиотек: {{libraries}} с типом медиа, который эта версия Scryer не может прочитать. Для них ничего не выполняется, а их файлы остаются на месте.",
   "jobs.triggerSource.manual": "Вручную",
@@ -14204,6 +14210,20 @@ const ru: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "откройте настройки безопасности Weaver",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "заполните URL Weaver выше, чтобы создать ссылку.",
+  "settings.weaverLinkTitle": "Подключение к Weaver",
+  "settings.weaverLinkConnect": "Подключить к Weaver",
+  "settings.weaverLinkConnectAgain": "Подключить снова",
+  "settings.weaverLinkDisconnect": "Отключить",
+  "settings.weaverLinkLinkedAt": "Подключено {{date}}",
+  "settings.weaverLinkScopeRead": "Только чтение",
+  "settings.weaverLinkScopeControl": "Управление загрузками",
+  "settings.weaverLinkScopeAdmin": "Полный доступ",
+  "settings.weaverLinkSaveFirst": "Сохраните клиент перед подключением.",
+  "settings.weaverLinkConnected": "Подключено к Weaver.",
+  "settings.weaverLinkDisconnected": "Отключено от Weaver.",
+  "settings.downloadClientWeaverBrowserUrl": "Адрес Weaver в вашем браузере",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Укажите, если ваш браузер открывает Weaver по другому адресу, чем Scryer. Оставьте пустым, чтобы использовать адрес выше.",
   "uiText.discoveringProwlarrIndexers": "Обнаружение индексаторов Prowlarr…",
   "uiText.sponsor": "Поддержать проект",
   "uiText.social": "Сообщество",
@@ -17599,6 +17619,39 @@ const ru: LocaleDictionary = {
     "Подтвердите лучше приложением-аутентификатором или ключом доступа.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Завершите вход в браузере, в котором вы его начали.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Этот Weaver не поддерживает подключение. Используйте ключ API.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Не удалось связаться с Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Так можно подключить только клиент загрузки Weaver.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Недопустимый адрес клиента загрузки.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Недопустимый адрес Weaver для вашего браузера. Введите полный адрес http или https.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Чтобы подключиться, откройте Scryer по его публичному URL или исправьте публичный URL в настройках.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Время подключения истекло, или оно начато в другом браузере. Подключитесь снова.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Слишком много подключений ожидают ответа. Повторите попытку чуть позже.",
+  "error.reason.WEAVER_LINK_DENIED": "В доступе отказано в Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver отклонил запрос на подключение.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Вы больше не можете изменять клиенты загрузки.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver не зарегистрировал Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver прислал ответ, который Scryer не может использовать.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver завершил это подключение. Подключитесь снова.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver больше не распознаёт Scryer. Подключитесь снова.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Адрес теперь ведёт к другому Weaver, а не к подключённому. Подключитесь снова.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver не разрешает это подключённому приложению. Обновите Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer не удалось завершить подключение.",
   "sso.issuerChangeTitle": "Изменить издателя?",
   "sso.issuerChangeConfirm":
     "Новый издатель — это другие люди. Все привязки единого входа и все членства в группах, выданные поставщиком, будут удалены.",
@@ -18526,6 +18579,60 @@ const ru: LocaleDictionary = {
   "optical.suggestions.used":
     "Предложенные серии связаны с заголовками, у которых их не было.",
   "optical.suggestions.undone": "Отменено: предложенные связи удалены.",
+  "networkShares.title": "Сетевые папки",
+  "networkShares.help": "Scryer сам подключается к сетевой папке на NAS или другом компьютере. После добавления используйте папки внутри её пути для библиотек и загрузок.",
+  "networkShares.empty": "Сетевых папок пока нет.",
+  "networkShares.share": "Сетевая папка",
+  "networkShares.passwordKeep": "Оставьте пустым, чтобы сохранить текущий пароль",
+  "networkShares.domain": "Домен (необязательно)",
+  "networkShares.requireEncryption": "Требовать шифрованное соединение",
+  "networkShares.add": "Добавить сетевую папку",
+  "networkShares.changeAccount": "Изменить учётную запись",
+  "networkShares.checking": "Проверка…",
+  "networkShares.space": "Свободно {{available}} из {{total}}",
+  "networkShares.failed": "Не удалось выполнить запрос к сетевой папке.",
+  "networkShares.noSharesFound": "Сервер не предлагает этой учётной записи сетевых папок.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Сервер должен быть именем узла или IP-адресом.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Введите одно имя сетевой папки без косых черт.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Порт должен быть от 1 до 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Имя пользователя, пароль или домен слишком длинные.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Эта сетевая папка уже добавлена.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Больше сетевых папок добавить нельзя. Сначала удалите одну.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Этой сетевой папки больше нет.",
+  "error.reason.NETWORK_SHARE_IN_USE": "В этой сетевой папке находится папка библиотеки или корзина. Сначала переместите её.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Имя сервера не найдено.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Сервер недоступен.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Сервер отклонил подключение. Проверьте, что общий доступ к файлам включён и порт указан верно.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Сервер не ответил вовремя.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Соединение с сервером потеряно.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Сервер отклонил имя пользователя или пароль.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Сервер выполнил вход этой учётной записи как гостя. Проверьте имя пользователя и пароль.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Сервер не может шифровать соединение.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "На сервере нет сетевой папки с таким именем.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Этой учётной записи нельзя открывать сетевую папку.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Ответ сервера не удалось прочитать или ему нельзя доверять.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Эта сборка Scryer не умеет подключаться к сетевым папкам.",
+  "error.reason.NETWORK_SHARE_FAILED": "Не удалось использовать сетевую папку.",
+  "networkShares.stepServer": "Сервер",
+  "networkShares.stepAccount": "Учётная запись",
+  "networkShares.chooseServer": "Выберите сервер",
+  "networkShares.searchAgain": "Искать снова",
+  "networkShares.searching": "Поиск файловых серверов в вашей сети…",
+  "networkShares.searchFailed": "Не удалось выполнить поиск в сети. Введите ниже имя или адрес сервера.",
+  "networkShares.noServersFound": "Ни один файловый сервер не ответил. Введите ниже имя или адрес сервера.",
+  "networkShares.unnamedServer": "Сервер без имени",
+  "networkShares.foundNote": "Эти серверы ответили в вашей сети. Scryer подключается только к тому, который вы выберете.",
+  "networkShares.typeAddress": "Введите имя или адрес сервера",
+  "networkShares.connect": "Подключиться",
+  "networkShares.connecting": "Подключение…",
+  "networkShares.addressUnreadable": "Это не указывает на сервер.",
+  "networkShares.signInTo": "Вход на {{server}}",
+  "networkShares.guest": "Гость",
+  "networkShares.chooseShare": "Выберите сетевую папку на {{server}}",
+  "networkShares.connectedAsGuest": "Подключено как гость.",
+  "networkShares.connectedAs": "Подключено как {{username}}.",
+  "networkShares.useAccount": "Использовать учётную запись",
+  "networkShares.typeShare": "Введите имя сетевой папки",
 };
 
 export default ru;

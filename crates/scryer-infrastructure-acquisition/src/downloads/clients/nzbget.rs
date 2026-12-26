@@ -6,7 +6,7 @@ use async_compression::tokio::bufread::ZstdDecoder;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use futures_util::stream;
-use scryer_application::disk::{Disk, Open};
+use scryer_application::disk::{Disk, DiskFileAsync as File, Open};
 use scryer_application::{
     AppError, AppResult, DownloadClient, DownloadClientAddRequest, DownloadGrabResult,
     NullStagedNzbStore, PluginFailureReason, RateLimitCooldownAction, StagedNzbRef, StagedNzbStore,
@@ -18,7 +18,6 @@ use scryer_outbound_http::{
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use tokio::fs::File;
 use tokio::io::{AsyncReadExt, BufReader};
 use tokio::sync::Semaphore;
 use tracing::{debug, info, trace, warn};

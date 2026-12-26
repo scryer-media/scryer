@@ -57,7 +57,7 @@ impl AppUseCase {
         assembly: AppAssembly,
         auth: JwtAuthConfig,
         facet_registry: Arc<FacetRegistry>,
-        webauthn: Option<Arc<webauthn_rs::Webauthn>>,
+        webauthn: Option<Arc<scryer_media_auth::passkey::Webauthn>>,
     ) -> Self {
         Self {
             services: assembly.services,

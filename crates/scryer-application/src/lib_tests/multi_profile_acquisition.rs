@@ -1662,7 +1662,7 @@ async fn seed_profile_file(
         size_bytes: 1_024,
         role: MediaFileRole::Primary,
         profile_slot,
-        scan_status: "scanned".to_string(),
+        scan_status: crate::MediaFileScanStatus::Scanned,
         quality_label: Some(quality.to_string()),
         resolution: Some(quality.to_string()),
         ..TitleMediaFile::default()
@@ -2023,7 +2023,7 @@ async fn landed_bars_read_added_profiles_once_per_page() {
                 size_bytes: 1_024,
                 role: MediaFileRole::Primary,
                 profile_slot,
-                scan_status: "scanned".to_string(),
+                scan_status: crate::MediaFileScanStatus::Scanned,
                 quality_label: Some(quality.to_string()),
                 resolution: Some(quality.to_string()),
                 ..TitleMediaFile::default()
@@ -2093,7 +2093,7 @@ async fn each_quality_profile_is_an_episode_cutoff_target_by_its_own_files() {
             size_bytes: 1_024,
             role: MediaFileRole::Primary,
             profile_slot,
-            scan_status: "scanned".to_string(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             quality_label: Some(quality.to_string()),
             resolution: Some(quality.to_string()),
             ..TitleMediaFile::default()

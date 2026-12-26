@@ -6,6 +6,8 @@ mod sabnzbd;
 pub mod torbox;
 pub mod weaver;
 pub mod weaver_graphql;
+#[cfg(test)]
+mod weaver_link_tests;
 pub mod weaver_subscription;
 pub mod weaver_supervisor;
 
@@ -16,7 +18,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use quick_xml::Reader;
 use quick_xml::events::Event;
-use scryer_application::disk::{Disk, Open, Remove};
+use scryer_application::disk::{Disk, DiskFile, Open, Remove};
 use scryer_application::{
     AppError, AppResult, ArtifactBytes, DownloadClientAddRequest, ResolvedDownloadArtifact,
     StagedNzbRef, StagedNzbStore, enforce_nzb_category_gate,
@@ -180,6 +182,28 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
             }
         }
 
+        Ok(())
+    }
+
+    async fn test_linked_weaver(
+        &self,
+        config_json: &str,
+        proxy_config: Option<&scryer_domain::ProxyConfig>,
+        access: scryer_application::weaver_link::WeaverLinkAccess,
+    ) -> AppResult<()> {
+        let config = parse_download_client_config_json(config_json)?;
+        let base_url = resolve_download_client_base_url(&config).ok_or_else(|| {
+            AppError::validation_refused(
+                crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED,
+                "cannot compute base URL from config - host is required",
+            )
+        })?;
+        validate_test_flight_url(&base_url)?;
+        WeaverDownloadClient::new(base_url, None)
+            .with_http_client(native_download_client_http_client("weaver", proxy_config)?)
+            .with_link(access)
+            .test_connection()
+            .await?;
         Ok(())
     }
 }
@@ -482,7 +506,7 @@ impl Read for MpscChunkReader {
 
 struct TeeZstdReader<R: Read> {
     inner: R,
-    encoder: zstd::stream::Encoder<'static, std::io::BufWriter<std::fs::File>>,
+    encoder: zstd::stream::Encoder<'static, std::io::BufWriter<DiskFile>>,
 }
 
 impl<R: Read> TeeZstdReader<R> {

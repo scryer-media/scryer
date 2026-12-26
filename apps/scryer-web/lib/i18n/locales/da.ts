@@ -5983,6 +5983,12 @@ const da: LocaleDictionary = {
     "Downloads, der ikke kunne udpakkes i noget forsøg: {{blocked}}; prøv deres import igen for at forsøge igen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mapperne i biblioteksrodmapper, som ikke er lavet af Scryer og bliver liggende: {{unmarked}}",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-downloadklienter, hvis forbindelse Weaver har afsluttet: {{clients}}. Forbind dem igen i indstillingerne for downloadklienter.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-downloadklienter, hvis Weaver ikke længere kender Scryer: {{clients}}. Forbind dem igen i indstillingerne for downloadklienter.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-downloadklienter, der nu peger på en anden Weaver end den, de blev forbundet til: {{clients}}. Forbind dem igen i indstillingerne for downloadklienter.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titler: {{titles}}, biblioteker: {{libraries}} med en medietype, som denne version af Scryer ikke kan læse. Der gøres intet for dem, og deres filer bliver liggende.",
   "jobs.triggerSource.manual": "Manuel",
@@ -14770,6 +14776,20 @@ const da: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "åbn Weavers sikkerhedsindstillinger",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "gør Weaver-URL'en ovenfor færdig for at generere linket.",
+  "settings.weaverLinkTitle": "Forbindelse til Weaver",
+  "settings.weaverLinkConnect": "Forbind til Weaver",
+  "settings.weaverLinkConnectAgain": "Forbind igen",
+  "settings.weaverLinkDisconnect": "Afbryd forbindelsen",
+  "settings.weaverLinkLinkedAt": "Forbundet {{date}}",
+  "settings.weaverLinkScopeRead": "Kun læsning",
+  "settings.weaverLinkScopeControl": "Administrer downloads",
+  "settings.weaverLinkScopeAdmin": "Fuld adgang",
+  "settings.weaverLinkSaveFirst": "Gem klienten, før du forbinder.",
+  "settings.weaverLinkConnected": "Forbundet til Weaver.",
+  "settings.weaverLinkDisconnected": "Forbindelsen til Weaver er afbrudt.",
+  "settings.downloadClientWeaverBrowserUrl": "Weavers adresse i din browser",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Angiv den, når din browser når Weaver på en anden adresse end Scryer gør. Lad feltet være tomt for at bruge adressen ovenfor.",
   "uiText.discoveringProwlarrIndexers": "Finder Prowlarr-indeksere…",
   "uiText.sponsor": "Sponsor",
   "uiText.social": "Sociale medier",
@@ -17414,6 +17434,39 @@ const da: LocaleDictionary = {
     "Bekræft i stedet med din godkendelsesapp eller adgangsnøgle.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Afslut login i den browser, hvor du startede.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Denne Weaver understøtter ikke forbindelse. Brug en API-nøgle.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver kunne ikke nås.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Kun en Weaver-downloadklient kan forbindes på denne måde.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Downloadklientens adresse er ikke gyldig.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Weaver-adressen til din browser er ikke gyldig. Angiv en fuld http- eller https-adresse.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Åbn Scryer på dens offentlige URL for at forbinde, eller ret den offentlige URL i indstillingerne.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Forbindelsen udløb eller blev startet i en anden browser. Forbind igen.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "For mange forbindelser venter på svar. Prøv igen om lidt.",
+  "error.reason.WEAVER_LINK_DENIED": "Adgangen blev afvist i Weaver.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver afviste anmodningen om at forbinde.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Du må ikke længere ændre downloadklienter.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver ville ikke registrere Scryer.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver sendte et svar, som Scryer ikke kan bruge.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver afsluttede denne forbindelse. Forbind igen.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver kender ikke længere Scryer. Forbind igen.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Adressen peger nu på en anden Weaver end den, der blev forbundet. Forbind igen.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver tillader ikke en forbundet app at gøre dette. Opdater Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer kunne ikke fuldføre forbindelsen.",
   "sso.issuerChangeTitle": "Skift udsteder?",
   "sso.issuerChangeConfirm":
     "En ny udsteder er en anden gruppe personer. Alle single sign-on-koblinger og alle gruppemedlemskaber, som udbyderen har givet, fjernes.",
@@ -18331,6 +18384,60 @@ const da: LocaleDictionary = {
     "De foreslåede afsnit er knyttet til de titler, der ikke havde nogen.",
   "optical.suggestions.undone":
     "Fortrudt: de foreslåede tilknytninger er fjernet.",
+  "networkShares.title": "Netværksshares",
+  "networkShares.help": "Scryer opretter selv forbindelse til et share på en NAS eller en anden computer. Når det er tilføjet, kan du bruge mapper under dets sti til biblioteker og downloads.",
+  "networkShares.empty": "Ingen netværksshares endnu.",
+  "networkShares.share": "Share",
+  "networkShares.passwordKeep": "Lad feltet stå tomt for at beholde den nuværende adgangskode",
+  "networkShares.domain": "Domæne (valgfrit)",
+  "networkShares.requireEncryption": "Kræv krypteret forbindelse",
+  "networkShares.add": "Tilføj share",
+  "networkShares.changeAccount": "Skift konto",
+  "networkShares.checking": "Kontrollerer…",
+  "networkShares.space": "{{available}} ledig af {{total}}",
+  "networkShares.failed": "Anmodningen om netværksshare mislykkedes.",
+  "networkShares.noSharesFound": "Serveren tilbyder ingen shares til denne konto.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Serveren skal være et værtsnavn eller en IP-adresse.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Angiv ét sharenavn uden skråstreger.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Porten skal være fra 1 til 65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Brugernavnet, adgangskoden eller domænet er for langt.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Dette share er allerede tilføjet.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Der kan ikke tilføjes flere netværksshares. Fjern først et.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Dette netværksshare findes ikke længere.",
+  "error.reason.NETWORK_SHARE_IN_USE": "En biblioteksmappe eller papirkurven ligger på dette share. Flyt den først.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Serverens navn blev ikke fundet.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Serveren kan ikke nås.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serveren afviste forbindelsen. Kontrollér, at fildeling er slået til, og at porten er rigtig.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Serveren svarede ikke i tide.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Forbindelsen til serveren blev afbrudt.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Serveren afviste brugernavnet eller adgangskoden.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serveren loggede denne konto ind som gæst. Kontrollér brugernavn og adgangskode.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Serveren kan ikke kryptere forbindelsen.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Serveren har ikke noget share med det navn.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Denne konto må ikke åbne sharet.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Serverens svar kunne ikke læses eller stoles på.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Denne udgave af Scryer kan ikke oprette forbindelse til netværksshares.",
+  "error.reason.NETWORK_SHARE_FAILED": "Sharet kunne ikke bruges.",
+  "networkShares.stepServer": "Server",
+  "networkShares.stepAccount": "Konto",
+  "networkShares.chooseServer": "Vælg en server",
+  "networkShares.searchAgain": "Søg igen",
+  "networkShares.searching": "Søger efter filservere på dit netværk…",
+  "networkShares.searchFailed": "Netværket kunne ikke gennemsøges. Skriv serverens navn eller adresse nedenfor.",
+  "networkShares.noServersFound": "Ingen filservere svarede. Skriv serverens navn eller adresse nedenfor.",
+  "networkShares.unnamedServer": "Server uden navn",
+  "networkShares.foundNote": "Disse servere svarede på dit netværk. Scryer opretter kun forbindelse til den, du vælger.",
+  "networkShares.typeAddress": "Skriv et servernavn eller en adresse",
+  "networkShares.connect": "Opret forbindelse",
+  "networkShares.connecting": "Opretter forbindelse…",
+  "networkShares.addressUnreadable": "Det angiver ikke en server.",
+  "networkShares.signInTo": "Log ind på {{server}}",
+  "networkShares.guest": "Gæst",
+  "networkShares.chooseShare": "Vælg et share på {{server}}",
+  "networkShares.connectedAsGuest": "Forbundet som gæst.",
+  "networkShares.connectedAs": "Forbundet som {{username}}.",
+  "networkShares.useAccount": "Brug en konto",
+  "networkShares.typeShare": "Skriv sharets navn",
 };
 
 export default da;

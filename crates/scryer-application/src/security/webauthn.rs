@@ -1,15 +1,50 @@
 use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
-use webauthn_rs::prelude::{
+use scryer_media_auth::passkey::prelude::{
     DiscoverableAuthentication, DiscoverableKey, Passkey, PasskeyAuthentication,
     PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential,
 };
+use scryer_media_auth::passkey::{StoredPasskeyError, StoredPasskeyFault, StoredPasskeyField};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use super::*;
 
 const WEBAUTHN_CHALLENGE_TTL_MINUTES: i64 = 5;
+
+/// The error for a stored passkey that cannot be read, naming the record and
+/// the cause, never what is stored.
+fn unreadable_stored_passkey(record_id: &str, error: StoredPasskeyError) -> AppError {
+    let cause = match error {
+        StoredPasskeyError::OutOfBounds => "the record is past its size or nesting bound",
+        StoredPasskeyError::Malformed { line, column } => {
+            return AppError::Repository(format!(
+                "failed to decode stored passkey {record_id}: not JSON at line {line}, column {column}"
+            ));
+        }
+        StoredPasskeyError::Unreadable(fault) => match fault {
+            StoredPasskeyFault::MissingCredential => "missing legacy credential",
+            StoredPasskeyFault::MissingPublicKey => "missing legacy public key",
+            StoredPasskeyFault::MissingAlgorithm => "missing legacy algorithm",
+            StoredPasskeyFault::UnsupportedAlgorithm => "unsupported legacy algorithm",
+            StoredPasskeyFault::MissingKey => "missing legacy ES256 key",
+            StoredPasskeyFault::MissingCurve => "missing legacy key curve",
+            StoredPasskeyFault::UnsupportedCurve => "unsupported legacy ES256 curve",
+            StoredPasskeyFault::PublicKeyEncoding => "could not encode legacy public key",
+            StoredPasskeyFault::MissingField(field) | StoredPasskeyFault::InvalidField(field) => {
+                match field {
+                    StoredPasskeyField::CredentialId => "missing or invalid legacy credential id",
+                    StoredPasskeyField::X | StoredPasskeyField::Y => {
+                        "missing or invalid legacy key coordinate"
+                    }
+                }
+            }
+        },
+    };
+    AppError::Repository(format!(
+        "failed to decode stored passkey {record_id}: {cause}"
+    ))
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 enum StoredAuthenticationState {
@@ -46,7 +81,7 @@ impl AppUseCase {
         self.ensure_passkey_management_enabled()
     }
 
-    fn webauthn_runtime(&self) -> AppResult<&webauthn_rs::Webauthn> {
+    fn webauthn_runtime(&self) -> AppResult<&scryer_media_auth::passkey::Webauthn> {
         self.webauthn.available().map(Arc::as_ref).ok_or_else(|| {
             AppError::validation_refused(
                 crate::SecurityReason::PasskeyAuthenticationNotConfigured,
@@ -136,12 +171,8 @@ impl AppUseCase {
     }
 
     fn deserialize_passkey(record: &WebauthnCredentialRecord) -> AppResult<Passkey> {
-        scryer_codec::json::from_str(&record.credential_json).map_err(|error| {
-            AppError::Repository(format!(
-                "failed to decode stored passkey {}: {error}",
-                record.id
-            ))
-        })
+        Passkey::from_stored_json(record.credential_json.as_bytes())
+            .map_err(|error| unreadable_stored_passkey(&record.id, error))
     }
 
     fn passkey_summary(record: WebauthnCredentialRecord) -> PasskeySummary {
@@ -386,8 +417,8 @@ impl AppUseCase {
                 }
             };
 
-        let passkey = self
-            .webauthn_runtime()?
+        let webauthn = self.webauthn_runtime()?;
+        let passkey = webauthn
             .finish_passkey_registration(&registration, &state)
             .map_err(|error| {
                 AppError::validation_refused(
@@ -742,8 +773,8 @@ impl AppUseCase {
                     .await?;
                 let original_credential_json = record.credential_json.clone();
                 let mut passkey = Self::deserialize_passkey(&record)?;
-                let auth_result = self
-                    .webauthn_runtime()?
+                let webauthn = self.webauthn_runtime()?;
+                let auth_result = webauthn
                     .finish_passkey_authentication(&credential, &state, &passkey)
                     .map_err(|error| {
                         AppError::unauthorized_reason(
@@ -811,8 +842,8 @@ impl AppUseCase {
                 let original_credential_json = record.credential_json.clone();
                 let mut passkey = Self::deserialize_passkey(&record)?;
                 let discoverable_key: DiscoverableKey = passkey.clone().into();
-                let auth_result = self
-                    .webauthn_runtime()?
+                let webauthn = self.webauthn_runtime()?;
+                let auth_result = webauthn
                     .finish_discoverable_authentication(&credential, state, &[discoverable_key])
                     .map_err(|error| {
                         AppError::unauthorized_reason(
@@ -998,6 +1029,51 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unreadable_stored_passkey_names_the_record_and_cause_and_quotes_nothing() {
+        for (stored, cause) in [
+            (
+                r#"{"other":"synthetic-secret"}"#,
+                "missing legacy credential",
+            ),
+            (
+                r#"{"cred":{"cred":{"type_":"synthetic-secret"}}}"#,
+                "unsupported legacy algorithm",
+            ),
+            (
+                r#"{"cred":{"cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":7}}}}}"#,
+                "missing or invalid legacy key coordinate",
+            ),
+            (
+                r#"{"cred": synthetic-secret"#,
+                "not JSON at line 1, column 10",
+            ),
+            (
+                "[[[[[[[[[\"synthetic-secret\"]]]]]]]]]",
+                "the record is past its size or nesting bound",
+            ),
+        ] {
+            let record = WebauthnCredentialRecord {
+                id: "passkey-1".into(),
+                user_id: "user-1".into(),
+                credential_id: "credential-1".into(),
+                credential_json: stored.into(),
+                friendly_name: None,
+                created_at: "2026-01-01T00:00:00Z".into(),
+                last_used_at: None,
+            };
+            let refused = AppUseCase::deserialize_passkey(&record).map(|_| ());
+            assert!(
+                matches!(
+                    &refused,
+                    Err(AppError::Repository(message))
+                        if *message == format!("failed to decode stored passkey passkey-1: {cause}")
+                ),
+                "{stored}: {refused:?}"
+            );
+        }
+    }
 
     #[test]
     fn webauthn_uuid_lookup_candidates_include_legacy_compact_admin_id() {

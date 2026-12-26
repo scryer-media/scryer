@@ -71,12 +71,12 @@ async fn remove(
         Ok(Some(ArrFileDeleteOutcome::Removed)) => ok,
         Ok(Some(ArrFileDeleteOutcome::Failed { message })) => coded(
             StatusCode::INTERNAL_SERVER_ERROR,
-            refusal::FILE_DELETE_FAILED,
+            refusal::ArrCompatRefusal::FileDeleteFailed.code(),
             message.unwrap_or_else(|| "Unable to delete the file".to_owned()),
         ),
         Ok(Some(ArrFileDeleteOutcome::Unfinished)) => coded(
             StatusCode::INTERNAL_SERVER_ERROR,
-            refusal::FILE_DELETE_UNFINISHED,
+            refusal::ArrCompatRefusal::FileDeleteUnfinished.code(),
             "The file delete is still running",
         ),
         Ok(None) => not_found(),

@@ -3975,7 +3975,7 @@ mod lifecycle_moves {
             .unwrap();
         assert_eq!(
             outcome,
-            LifecycleMoveOutcome::Held(execution_reason::MOVE_ROOT_NOT_IN_LIBRARY)
+            LifecycleMoveOutcome::Held(execution_reason::ExecutionReason::MoveRootNotInLibrary)
         );
         let outcome = fixture
             .app
@@ -3984,7 +3984,7 @@ mod lifecycle_moves {
             .unwrap();
         assert_eq!(
             outcome,
-            LifecycleMoveOutcome::Held(execution_reason::MOVE_LIBRARY_UNRESOLVED)
+            LifecycleMoveOutcome::Held(execution_reason::ExecutionReason::MoveLibraryUnresolved)
         );
         assert!(fixture.operations.operation_count() == 0);
         assert!(

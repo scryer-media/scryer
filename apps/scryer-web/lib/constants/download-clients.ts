@@ -123,12 +123,24 @@ const DOWNLOADER_LIMIT_FIELDS: ConfigFieldDef[] = [
   }),
 ];
 
+/// The Weaver address as the browser reaches it, used to connect the two.
+export const WEAVER_BROWSER_URL_KEY = "browser_url";
+
 /// Settings of built-in clients whose form is not host/port/credentials.
 /// Labels and help texts are translation keys.
 export const BUILT_IN_DOWNLOAD_CLIENT_CONFIG_FIELDS: Record<
   string,
   ConfigFieldDef[]
 > = {
+  weaver: [
+    builtInField({
+      key: WEAVER_BROWSER_URL_KEY,
+      label: "settings.downloadClientWeaverBrowserUrl",
+      helpText: "settings.downloadClientWeaverBrowserUrlHelp",
+      fieldType: "STRING",
+      required: false,
+    }),
+  ],
   http: [DOWNLOAD_DIR_FIELD, ...DOWNLOADER_LIMIT_FIELDS],
   torbox: [
     builtInField({

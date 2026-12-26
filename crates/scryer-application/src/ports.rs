@@ -17903,6 +17903,20 @@ pub trait BuiltinDownloadClientConnectionTester: Send + Sync {
         config_json: &str,
         proxy_config: Option<&scryer_domain::ProxyConfig>,
     ) -> AppResult<()>;
+
+    /// Probe a Weaver with the link of the saved client `access` belongs to,
+    /// as its live traffic does.
+    async fn test_linked_weaver(
+        &self,
+        _config_json: &str,
+        _proxy_config: Option<&scryer_domain::ProxyConfig>,
+        _access: crate::weaver_link::WeaverLinkAccess,
+    ) -> AppResult<()> {
+        Err(AppError::validation_refused(
+            crate::error_reasons::plugins::TEST_CONNECTION_UNSUPPORTED,
+            "test connection is not supported for a linked Weaver",
+        ))
+    }
 }
 
 /// The categories one download client answers for this instance.

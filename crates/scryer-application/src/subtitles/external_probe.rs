@@ -6,7 +6,7 @@ use tokio::{fs, io::AsyncReadExt};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 use whatlang::{Lang, detect};
 
-use crate::disk::{Disk, EntryKind, Mark, Open};
+use crate::disk::{Disk, EntryKind, Open};
 use crate::stored_paths::path_to_stored_string;
 use crate::{AppError, AppResult};
 
@@ -375,22 +375,32 @@ async fn collect_fingerprint(
 
 fn validate_regular_subtitle_sidecar(metadata: &std::fs::Metadata) -> AppResult<()> {
     let file_type = metadata.file_type();
-    if file_type.is_symlink() {
-        return Err(AppError::validation_refused(
-            crate::SubtitleReason::SidecarSymlinkForbidden,
-            "subtitle sidecar must not be a symlink",
-        ));
-    }
-    if !file_type.is_file() {
-        return Err(AppError::validation_refused(
-            crate::SubtitleReason::SubtitleSidecarInvalid,
-            "subtitle sidecar must be a regular file",
-        ));
-    }
-    Ok(())
+    validate_regular_subtitle_kind(if file_type.is_symlink() {
+        Some(EntryKind::Symlink)
+    } else if file_type.is_file() {
+        Some(EntryKind::File)
+    } else {
+        None
+    })
 }
 
-async fn open_subtitle_sidecar(path: &Path, linked: bool) -> AppResult<fs::File> {
+/// A subtitle sidecar is a regular file: `None` is anything that is neither
+/// that nor a link.
+fn validate_regular_subtitle_kind(kind: Option<EntryKind>) -> AppResult<()> {
+    match kind {
+        Some(EntryKind::File) => Ok(()),
+        Some(EntryKind::Symlink) => Err(AppError::validation_refused(
+            crate::SubtitleReason::SidecarSymlinkForbidden,
+            "subtitle sidecar must not be a symlink",
+        )),
+        Some(EntryKind::Directory | EntryKind::Other) | None => Err(AppError::validation_refused(
+            crate::SubtitleReason::SubtitleSidecarInvalid,
+            "subtitle sidecar must be a regular file",
+        )),
+    }
+}
+
+async fn open_subtitle_sidecar(path: &Path, linked: bool) -> AppResult<crate::disk::DiskFileAsync> {
     let open = if linked {
         Open::read()
     } else {
@@ -449,28 +459,26 @@ async fn read_subtitle_to_string(path: &Path, linked: bool) -> AppResult<Decoded
     }
 
     let file = open_subtitle_sidecar(path, linked).await?;
-    let opened_metadata = file
-        .metadata()
+    let opened = file
+        .mark()
         .await
         .map_err(|error| AppError::Repository(format!("cannot stat subtitle file: {error}")))?;
-    validate_regular_subtitle_sidecar(&opened_metadata)?;
-    if !fingerprint
-        .compare(&Mark::of(&opened_metadata))
-        .is_unwritten()
-    {
+    validate_regular_subtitle_kind(opened.kind())?;
+    let opened_len = opened.len().unwrap_or(0);
+    if !fingerprint.compare(&opened).is_unwritten() {
         return Err(AppError::validation_refused(
             crate::SubtitleReason::SubtitleSidecarChangedDuringContentProbe,
             "subtitle sidecar changed during content probe",
         ));
     }
-    if opened_metadata.len() > MAX_TEXT_PROBE_SIZE_BYTES as u64 {
+    if opened_len > MAX_TEXT_PROBE_SIZE_BYTES as u64 {
         return Err(AppError::validation_refused(
             crate::SubtitleReason::SubtitleSidecarExceedsContentProbeSizeLimit,
             "subtitle sidecar exceeds content probe size limit",
         ));
     }
 
-    let mut bytes = Vec::with_capacity(opened_metadata.len() as usize);
+    let mut bytes = Vec::with_capacity(opened_len as usize);
     let mut reader = file.take(MAX_TEXT_PROBE_SIZE_BYTES as u64 + 1);
     reader
         .read_to_end(&mut bytes)

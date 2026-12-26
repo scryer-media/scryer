@@ -7,6 +7,7 @@ mod resolve;
 mod resolve {}
 mod indexer_clients;
 mod mutation;
+mod network_shares;
 mod optical;
 mod optical_imports;
 mod optical_menus;
@@ -20,6 +21,7 @@ mod transcode_records;
 mod transcode_worker_capabilities;
 mod transcode_worker_schedules;
 mod transcode_workers;
+mod weaver_links;
 
 use chrono::{DateTime, Utc};
 use graphql_turbo::{Context, ID, Object, Result as GqlResult};
@@ -29,6 +31,7 @@ use scryer_interface_media::types::*;
 
 pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
 pub use mutation::SettingsMutations;
+pub use network_shares::{NetworkShareMutations, NetworkShareQueries};
 pub use optical::{OpticalMutations, OpticalQueries};
 
 pub use optical_menus::{OPTICAL_IMPORTS_PATH, optical_preview_file_path};
@@ -37,6 +40,7 @@ pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueri
 pub use transcode_jobs::{TranscodeJobMutations, TranscodeJobQueries};
 pub use transcode_profiles::{TranscodeProfileMutations, TranscodeProfileQueries};
 pub use transcode_workers::{TranscodeWorkerMutations, TranscodeWorkerQueries};
+pub use weaver_links::{WeaverLinkMutations, WeaverLinkQueries};
 
 #[derive(Default)]
 pub struct SettingsQueries;

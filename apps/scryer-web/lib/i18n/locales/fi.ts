@@ -5998,6 +5998,12 @@ const fi: LocaleDictionary = {
     "Latauksia, joiden purku epäonnistui joka yrityksellä: {{blocked}}; yritä niiden tuontia uudelleen",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kirjaston juurten .scry-ex-kansioissa on kohteita, joita Scryer ei tehnyt ({{unmarked}} kpl); ne jätetään paikalleen",
+  "jobs.healthCheckReason.WEAVER_LINK_ENDED":
+    "Weaver-latausasiakkaat, joiden yhteyden Weaver päätti: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
+  "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver-latausasiakkaat, joiden Weaver ei enää tunne Scryeria: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
+  "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Weaver-latausasiakkaat, jotka johtavat nyt eri Weaveriin kuin se, johon ne yhdistettiin: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Nimikkeitä: {{titles}}, kirjastoja: {{libraries}}, joiden mediatyyppiä tämä Scryer-versio ei osaa lukea. Niille ei tehdä mitään, ja niiden tiedostot jätetään paikalleen.",
   "jobs.triggerSource.manual": "Manuaalinen",
@@ -14735,6 +14741,20 @@ const fi: LocaleDictionary = {
   "uiText.openWeaverSecuritySettings": "avaa Weaverin suojausasetukset",
   "uiText.finishTheWeaverURLAboveToGenerateTheLink":
     "täydennä Weaverin URL yllä luodaksesi linkin.",
+  "settings.weaverLinkTitle": "Yhteys Weaveriin",
+  "settings.weaverLinkConnect": "Yhdistä Weaveriin",
+  "settings.weaverLinkConnectAgain": "Yhdistä uudelleen",
+  "settings.weaverLinkDisconnect": "Katkaise yhteys",
+  "settings.weaverLinkLinkedAt": "Yhdistetty {{date}}",
+  "settings.weaverLinkScopeRead": "Vain luku",
+  "settings.weaverLinkScopeControl": "Latausten hallinta",
+  "settings.weaverLinkScopeAdmin": "Täydet oikeudet",
+  "settings.weaverLinkSaveFirst": "Tallenna asiakas ennen yhdistämistä.",
+  "settings.weaverLinkConnected": "Yhdistetty Weaveriin.",
+  "settings.weaverLinkDisconnected": "Yhteys Weaveriin katkaistu.",
+  "settings.downloadClientWeaverBrowserUrl": "Weaverin osoite selaimessasi",
+  "settings.downloadClientWeaverBrowserUrlHelp":
+    "Määritä tämä, jos selaimesi avaa Weaverin eri osoitteessa kuin Scryer. Jätä tyhjäksi, niin käytetään yllä olevaa osoitetta.",
   "uiText.discoveringProwlarrIndexers": "Etsitään Prowlarrin hakupalveluita…",
   "uiText.sponsor": "Tue",
   "uiText.social": "Some",
@@ -17394,6 +17414,39 @@ const fi: LocaleDictionary = {
     "Vahvista mieluummin todennussovelluksella tai pääsyavaimella.",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Viimeistele kirjautuminen selaimessa, jossa aloitit.",
+  "error.reason.WEAVER_LINK_NOT_AVAILABLE":
+    "Tämä Weaver ei tue yhdistämistä. Käytä API-avainta.",
+  "error.reason.WEAVER_LINK_UNREACHABLE": "Weaveriin ei saatu yhteyttä.",
+  "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
+    "Vain Weaver-latausasiakkaan voi yhdistää näin.",
+  "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
+    "Latausasiakkaan osoite ei kelpaa.",
+  "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
+    "Weaverin osoite selaimellesi ei kelpaa. Anna täydellinen http- tai https-osoite.",
+  "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
+    "Yhdistä avaamalla Scryer sen julkisessa URL-osoitteessa tai korjaa julkinen URL asetuksissa.",
+  "error.reason.WEAVER_LINK_FLOW_EXPIRED":
+    "Yhdistäminen vanheni tai aloitettiin toisessa selaimessa. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_BUSY":
+    "Liian moni yhdistäminen odottaa vastausta. Yritä pian uudelleen.",
+  "error.reason.WEAVER_LINK_DENIED": "Pääsy evättiin Weaverissa.",
+  "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
+    "Weaver hylkäsi yhdistämispyynnön.",
+  "error.reason.WEAVER_LINK_PERMISSION_LOST":
+    "Et voi enää muuttaa latausasiakkaita.",
+  "error.reason.WEAVER_LINK_REGISTRATION_REFUSED":
+    "Weaver ei suostunut rekisteröimään Scryeria.",
+  "error.reason.WEAVER_LINK_ANSWER_INVALID":
+    "Weaver lähetti vastauksen, jota Scryer ei voi käyttää.",
+  "error.reason.WEAVER_LINK_ENDED":
+    "Weaver päätti tämän yhteyden. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_CLIENT_REJECTED":
+    "Weaver ei enää tunne Scryeria. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
+    "Osoite johtaa nyt eri Weaveriin kuin se, johon yhdistettiin. Yhdistä uudelleen.",
+  "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
+    "Weaver ei salli tätä yhdistetylle sovellukselle. Päivitä Weaver.",
+  "error.reason.WEAVER_LINK_FAILED": "Scryer ei voinut viimeistellä yhteyttä.",
   "sso.issuerChangeTitle": "Vaihdetaanko myöntäjä?",
   "sso.issuerChangeConfirm":
     "Uusi myöntäjä tarkoittaa eri ihmisiä. Kaikki kertakirjautumisen linkitykset ja kaikki palveluntarjoajan antamat ryhmäjäsenyydet poistetaan.",
@@ -18312,6 +18365,60 @@ const fi: LocaleDictionary = {
   "optical.suggestions.used":
     "Ehdotetut jaksot on linkitetty nimikkeisiin, joilla ei ollut jaksoa.",
   "optical.suggestions.undone": "Kumottu: ehdotetut linkit on poistettu.",
+  "networkShares.title": "Verkkojaot",
+  "networkShares.help": "Scryer yhdistää itse NAS-laitteen tai toisen tietokoneen jakoon. Lisäämisen jälkeen voit käyttää sen polun alla olevia kansioita kirjastoille ja latauksille.",
+  "networkShares.empty": "Ei vielä verkkojakoja.",
+  "networkShares.share": "Jako",
+  "networkShares.passwordKeep": "Jätä tyhjäksi, jos haluat säilyttää nykyisen salasanan",
+  "networkShares.domain": "Toimialue (valinnainen)",
+  "networkShares.requireEncryption": "Vaadi salattu yhteys",
+  "networkShares.add": "Lisää jako",
+  "networkShares.changeAccount": "Vaihda tili",
+  "networkShares.checking": "Tarkistetaan…",
+  "networkShares.space": "{{available}} vapaana, yhteensä {{total}}",
+  "networkShares.failed": "Verkkojakopyyntö epäonnistui.",
+  "networkShares.noSharesFound": "Palvelin ei tarjoa tälle tilille jakoja.",
+  "error.reason.NETWORK_SHARE_HOST_INVALID": "Palvelimen on oltava isäntänimi tai IP-osoite.",
+  "error.reason.NETWORK_SHARE_NAME_INVALID": "Anna yksi jaon nimi ilman kauttaviivoja.",
+  "error.reason.NETWORK_SHARE_PORT_INVALID": "Portin on oltava väliltä 1–65535.",
+  "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Käyttäjänimi, salasana tai toimialue on liian pitkä.",
+  "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Tämä jako on jo lisätty.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Verkkojakoja ei voi lisätä enempää. Poista ensin yksi.",
+  "error.reason.NETWORK_SHARE_NOT_FOUND": "Tätä verkkojakoa ei enää ole.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Tällä jaolla on kirjastokansio tai roskakori. Siirrä se ensin.",
+  "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Palvelimen nimeä ei löytynyt.",
+  "error.reason.NETWORK_SHARE_UNREACHABLE": "Palvelimeen ei saada yhteyttä.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Palvelin hylkäsi yhteyden. Tarkista, että tiedostojen jakaminen on käytössä ja portti on oikea.",
+  "error.reason.NETWORK_SHARE_TIMED_OUT": "Palvelin ei vastannut ajoissa.",
+  "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Yhteys palvelimeen katkesi.",
+  "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Palvelin hylkäsi käyttäjänimen tai salasanan.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Palvelin kirjasi tämän tilin sisään vieraana. Tarkista käyttäjänimi ja salasana.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Palvelin ei pysty salaamaan yhteyttä.",
+  "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Palvelimella ei ole sen nimistä jakoa.",
+  "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Tämä tili ei saa avata jakoa.",
+  "error.reason.NETWORK_SHARE_BAD_ANSWER": "Palvelimen vastausta ei voitu lukea tai siihen ei voitu luottaa.",
+  "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Tämä Scryerin koontiversio ei voi yhdistää verkkojakoihin.",
+  "error.reason.NETWORK_SHARE_FAILED": "Jakoa ei voitu käyttää.",
+  "networkShares.stepServer": "Palvelin",
+  "networkShares.stepAccount": "Tili",
+  "networkShares.chooseServer": "Valitse palvelin",
+  "networkShares.searchAgain": "Hae uudelleen",
+  "networkShares.searching": "Etsitään tiedostopalvelimia verkostasi…",
+  "networkShares.searchFailed": "Verkkoa ei voitu hakea. Kirjoita palvelimen nimi tai osoite alle.",
+  "networkShares.noServersFound": "Yksikään tiedostopalvelin ei vastannut. Kirjoita palvelimen nimi tai osoite alle.",
+  "networkShares.unnamedServer": "Nimetön palvelin",
+  "networkShares.foundNote": "Nämä palvelimet vastasivat verkossasi. Scryer yhdistää vain valitsemaasi palvelimeen.",
+  "networkShares.typeAddress": "Kirjoita palvelimen nimi tai osoite",
+  "networkShares.connect": "Yhdistä",
+  "networkShares.connecting": "Yhdistetään…",
+  "networkShares.addressUnreadable": "Tämä ei nimeä palvelinta.",
+  "networkShares.signInTo": "Kirjaudu palvelimeen {{server}}",
+  "networkShares.guest": "Vieras",
+  "networkShares.chooseShare": "Valitse jako palvelimelta {{server}}",
+  "networkShares.connectedAsGuest": "Yhdistetty vieraana.",
+  "networkShares.connectedAs": "Yhdistetty käyttäjänä {{username}}.",
+  "networkShares.useAccount": "Käytä tiliä",
+  "networkShares.typeShare": "Kirjoita jaon nimi",
 };
 
 export default fi;

@@ -29,9 +29,9 @@ fn record_json(record: &ArrQueueView, flavor: Flavor) -> Value {
         "downloadId": record.download_id,
         "downloadClient": record.download_client,
         "protocol": record.protocol.wire_name(),
-        "status": record.states.status,
-        "trackedDownloadState": record.states.tracked_download_state,
-        "trackedDownloadStatus": record.states.tracked_download_status,
+        "status": record.states.status.wire_name(),
+        "trackedDownloadState": record.states.tracked_download_state.wire_name(),
+        "trackedDownloadStatus": record.states.tracked_download_status.wire_name(),
         "statusMessages": status_messages,
     });
     if let Some(message) = &record.error_message {

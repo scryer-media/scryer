@@ -133,7 +133,7 @@ pub(super) fn title_media_file_matches_snapshot(
     media_file: &TitleMediaFile,
     snapshot: &FileSourceSnapshot,
 ) -> bool {
-    if media_file.scan_status != "scanned"
+    if media_file.scan_status != crate::MediaFileScanStatus::Scanned
         || media_file.size_bytes != snapshot.size_bytes
         || !title_media_file_has_persisted_analysis(media_file)
     {
@@ -575,7 +575,7 @@ mod tests {
             source_signature_value: source_signature_value.map(str::to_string),
             content_hashes: None,
             quality_label: None,
-            scan_status: "scanned".into(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: String::new(),
             video_codec: analyzed
                 .then(|| crate::release_parser::VideoCodec::parse("h264").expect("parse codec")),

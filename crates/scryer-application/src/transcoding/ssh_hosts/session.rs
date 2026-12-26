@@ -27,7 +27,17 @@ pub fn tunnel_error_reason(error: &TunnelError) -> refusal::SshHostReason {
         TunnelError::ConnectionLost { .. } => refusal::SshHostReason::ConnectionLost,
         // Everything else is the session not coming up: the transport, a
         // channel to a destination, or the engine itself.
-        _ => refusal::SshHostReason::ConnectFailed,
+        TunnelError::Connect { .. }
+        | TunnelError::Dial { .. }
+        | TunnelError::WireGuardConnect { .. }
+        | TunnelError::Http3Connect { .. }
+        | TunnelError::Http3Tls { .. }
+        | TunnelError::Http3ProxyStatus { .. }
+        | TunnelError::AtCapacity { .. }
+        | TunnelError::Engine(_)
+        | TunnelError::ForwardRefused { .. }
+        | TunnelError::RemoteExitStatus { .. }
+        | TunnelError::RemoteExitSignal { .. } => refusal::SshHostReason::ConnectFailed,
     }
 }
 

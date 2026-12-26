@@ -121,12 +121,14 @@ impl LifecyclePlaybackHold {
     }
 
     /// The stable code the executor stores for this hold.
-    pub fn reason_code(&self) -> Option<&'static str> {
-        use super::action_execution::execution_reason;
+    pub fn reason_code(
+        &self,
+    ) -> Option<super::action_execution::execution_reason::ExecutionReason> {
+        use super::action_execution::execution_reason::ExecutionReason;
         match self {
             Self::Clear => None,
-            Self::Hold { .. } => Some(execution_reason::PLAYBACK_HOLD),
-            Self::Unknown { .. } => Some(execution_reason::PLAYBACK_UNKNOWN),
+            Self::Hold { .. } => Some(ExecutionReason::PlaybackHold),
+            Self::Unknown { .. } => Some(ExecutionReason::PlaybackUnknown),
         }
     }
 
@@ -1175,7 +1177,7 @@ mod tests {
         }
         assert_eq!(
             folded.hold_for_title("title-a", true).reason_code(),
-            Some(super::super::action_execution::execution_reason::PLAYBACK_HOLD)
+            Some(super::super::action_execution::execution_reason::ExecutionReason::PlaybackHold)
         );
         assert!(
             folded

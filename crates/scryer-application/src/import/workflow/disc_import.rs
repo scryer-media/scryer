@@ -12,7 +12,6 @@ use super::{
 use crate::error_reasons::disc::{DiscHoldReason, DiscImportReason};
 use crate::optical::refusal::OpticalReason;
 use crate::transcode_profiles::TranscodeOriginal;
-use crate::transcoding::jobs::TranscodeJobState;
 #[cfg(feature = "runtime-media-analysis")]
 use crate::transcoding::jobs::refusal::JobReason;
 use crate::{AppError, AppResult, AppUseCase, ClientJobLocator};
@@ -665,8 +664,7 @@ async fn end_disc_titles(app: &AppUseCase, ended: &[EndedDiscCopy]) {
     let changes: Vec<DiscImportTitleChange> = ended
         .iter()
         .map(|copy| {
-            let cancelled = TranscodeJobState::from_stored(&copy.end.state)
-                == Some(TranscodeJobState::Cancelled);
+            let cancelled = copy.end.state == scryer_domain::DiscCopyEndState::Cancelled;
             let lost = copy
                 .end
                 .reason_code
@@ -1404,7 +1402,7 @@ mod ended_copy_tests {
     fn end() -> scryer_domain::DiscCopyEnd {
         scryer_domain::DiscCopyEnd {
             job_id: "job-1".to_string(),
-            state: "cancelled".to_string(),
+            state: scryer_domain::DiscCopyEndState::Cancelled,
             reason_code: None,
         }
     }

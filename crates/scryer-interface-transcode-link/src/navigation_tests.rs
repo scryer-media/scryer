@@ -851,7 +851,8 @@ fn disc_digest_checks_every_read_back_chunk_even_when_crc_matches() {
                 .read(true)
                 .write(true)
                 .open(&path)
-                .unwrap(),
+                .unwrap()
+                .into(),
         ),
         path,
     };

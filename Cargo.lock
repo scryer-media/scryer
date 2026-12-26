@@ -814,6 +814,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ccm"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0be9b34d99d395af800e996c5784f810f8400ccd64202f91859dc677825b5378"
+dependencies = [
+ "aead",
+ "cipher",
+ "ctr",
+ "ctutils",
+]
+
+[[package]]
 name = "census"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2996,6 +3008,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "if-addrs"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66e27d2dfde140aa27f47efd755d684f7149e8144084b1ccca0c09870b1fca05"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "image"
 version = "0.25.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3530,6 +3552,41 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f56455fff36934a9500d69062aec1c77037179b6f0669e4d5d6b72b84722d6a3"
 
 [[package]]
+name = "lz4rip"
+version = "0.12.22"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c83e78442cc4f963b49b67b1813c791fa9b12f79c05acd9c66ecc7c731720c0f"
+dependencies = [
+ "lz4rip-core",
+ "lz4rip-decode",
+ "lz4rip-encode",
+]
+
+[[package]]
+name = "lz4rip-core"
+version = "0.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c906b1ea9131b65d6f8140041729fd62cd6603fdac6ee72a3f57ff605afb28fc"
+
+[[package]]
+name = "lz4rip-decode"
+version = "0.11.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a80f3ca1fa2716bd8f8c329d8f4fae6d841a27af7424dd6d149a02c50d0c2f44"
+dependencies = [
+ "lz4rip-core",
+]
+
+[[package]]
+name = "lz4rip-encode"
+version = "0.10.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f9a418bf983a938378a3dada865206497596a18c2c63b99666d60f84eed2b45"
+dependencies = [
+ "lz4rip-core",
+]
+
+[[package]]
 name = "mach2"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3567,6 +3624,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "md4"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bd76fb0fd6b2e4be62a73f8e0858ca97f81babcb1af322dcaca196f735f17f80"
+dependencies = [
+ "digest 0.11.3",
+]
+
+[[package]]
 name = "mdns-sd"
 version = "0.21.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3574,7 +3640,7 @@ checksum = "e6743ed743ff2bada2b8651ef298d3f98addb0b74844f19cdd57137d8bd0219e"
 dependencies = [
  "fastrand",
  "flume",
- "if-addrs",
+ "if-addrs 0.15.0",
  "mio",
  "socket-pktinfo",
  "socket2",
@@ -4035,6 +4101,28 @@ checksum = "91df4bbde75afed763b708b7eee1e8e7651e02d97f6d5dd763e89367e957b23b"
 dependencies = [
  "hermit-abi",
  "libc",
+]
+
+[[package]]
+name = "num_enum"
+version = "0.7.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5d0bca838442ec211fa11de3a8b0e0e8f3a4522575b5c4c06ed722e005036f26"
+dependencies = [
+ "num_enum_derive",
+ "rustversion",
+]
+
+[[package]]
+name = "num_enum_derive"
+version = "0.7.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "680998035259dcfcafe653688bf2aa6d3e2dc05e98be6ab46afb089dc84f1df8"
+dependencies = [
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -4589,6 +4677,15 @@ checksum = "2bfe0f4c752e450fc2faf62654f1c134747922825d5b04ca717b8874f41a40c0"
 dependencies = [
  "proc-macro2",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "proc-macro-crate"
+version = "3.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f"
+dependencies = [
+ "toml_edit",
 ]
 
 [[package]]
@@ -5519,12 +5616,12 @@ dependencies = [
  "scryer-interface-transcode-link",
  "scryer-logging",
  "scryer-matroska-join",
+ "scryer-media-auth",
  "scryer-outbound-http",
  "scryer-plugins",
  "scryer-rules",
  "scryer-runtime-info",
  "scryer-transcode-worker",
- "scryer-webauthn",
  "serde",
  "serde_json",
  "sqlx",
@@ -5590,8 +5687,8 @@ dependencies = [
  "scryer-domain",
  "scryer-logging",
  "scryer-matroska-join",
+ "scryer-media-auth",
  "scryer-media-types",
- "scryer-oauth",
  "scryer-outbound-http",
  "scryer-plugin-sdk",
  "scryer-release-parser",
@@ -5600,7 +5697,6 @@ dependencies = [
  "scryer-transcode-command",
  "scryer-transcode-link",
  "scryer-transcode-run",
- "scryer-webauthn",
  "semver",
  "serde",
  "serde_json",
@@ -5635,10 +5731,13 @@ dependencies = [
 name = "scryer-disk"
 version = "0.24.1"
 dependencies = [
+ "async-trait",
  "blake3",
  "chrono",
  "crc-turbo",
+ "if-addrs 0.16.0",
  "libc",
+ "smb-share",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -6233,6 +6332,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-media-auth"
+version = "0.1.2"
+source = "git+https://github.com/scryer-media/scryer-media-auth.git?tag=v0.1.2#91db2fa70f82518fde526361adcc603daef9516a"
+dependencies = [
+ "async-trait",
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "ciborium",
+ "coset",
+ "getrandom 0.4.4",
+ "jsonwebtoken",
+ "passkey-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "scryer-media-types"
 version = "0.24.1"
 dependencies = [
@@ -6269,23 +6389,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "scryer-oauth"
-version = "0.24.1"
-dependencies = [
- "aws-lc-rs",
- "base64-simd",
- "jsonwebtoken",
- "reqwest",
- "scryer-codec",
- "scryer-outbound-http",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "wiremock",
-]
-
-[[package]]
 name = "scryer-optical-freemkv"
 version = "0.2.5"
 source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cf691e75d9e9f00fe24321ecaf09504814931c10#cf691e75d9e9f00fe24321ecaf09504814931c10"
@@ -6298,6 +6401,7 @@ dependencies = [
 name = "scryer-outbound-http"
 version = "0.24.1"
 dependencies = [
+ "async-trait",
  "chrono",
  "governor",
  "metrics",
@@ -6306,10 +6410,12 @@ dependencies = [
  "rustls",
  "rustls-platform-verifier",
  "scryer-codec",
+ "scryer-media-auth",
  "serde",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "wiremock",
 ]
 
 [[package]]
@@ -6514,23 +6620,6 @@ dependencies = [
  "toml",
  "windows-sys 0.61.2",
  "zeroize",
-]
-
-[[package]]
-name = "scryer-webauthn"
-version = "0.24.1"
-dependencies = [
- "aws-lc-rs",
- "base64-simd",
- "ciborium",
- "coset",
- "passkey-types",
- "scryer-codec",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "url",
- "uuid",
 ]
 
 [[package]]
@@ -6871,6 +6960,40 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "smb-share"
+version = "0.1.1"
+source = "git+https://github.com/scryer-media/smb-share.git?tag=v0.1.1#6fa827110d67948144c0702610f0117ec33e2679"
+dependencies = [
+ "async-trait",
+ "aws-lc-rs",
+ "smb2",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "smb2"
+version = "0.44.0"
+source = "git+https://github.com/scryer-media/smb2.git?rev=bd12a6ec4eb3d50b820e3cfd93936dfd002216d8#bd12a6ec4eb3d50b820e3cfd93936dfd002216d8"
+dependencies = [
+ "aes",
+ "async-trait",
+ "aws-lc-rs",
+ "ccm",
+ "digest 0.11.3",
+ "futures-util",
+ "getrandom 0.4.4",
+ "hmac",
+ "log",
+ "lz4rip",
+ "md-5",
+ "md4",
+ "num_enum",
+ "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]
