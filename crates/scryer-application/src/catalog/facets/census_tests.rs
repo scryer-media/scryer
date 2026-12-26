@@ -94,12 +94,12 @@ const ALLOWED: &[(&str, Option<&str>, &str)] = &[
         "converts a settings section to and from its facet",
     ),
     (
-        "scryer-interface-media-types/src/types/schema_values.rs",
+        "scryer-interface-media-types/src/resolve/schema_values.rs",
         Some("impl MediaFacetValue"),
         "converts a facet to and from its GraphQL value",
     ),
     (
-        "scryer-interface-media-types/src/types/schema_values.rs",
+        "scryer-interface-media-types/src/resolve/schema_values.rs",
         Some("impl ContentScopeValue"),
         "converts a facet scope to and from its GraphQL value",
     ),

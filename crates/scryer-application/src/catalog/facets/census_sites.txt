@@ -108,7 +108,7 @@ scryer-infrastructure-library/src/media/requests.rs: match MediaFacet :: parse (
 scryer-infrastructure-library/src/media/titles/store.rs: match MediaFacet :: from_stored ( & row . text ( "facet" ) ? ) { Ok ( MediaFacet :: Anime ) }
 scryer-infrastructure-library/src/media/titles/store.rs: match MediaFacet :: from_stored ( & row . text ( "facet" ) ? ) { Ok ( MediaFacet :: Movie ) }
 scryer-infrastructure-library/src/media/titles/store.rs: match MediaFacet :: from_stored ( & row . text ( "facet" ) ? ) { Ok ( MediaFacet :: Series ) }
-scryer-interface-import/src/lib.rs: kind . eq_ignore_ascii_case ( "anime" )
+scryer-interface-import/src/resolve/root.rs: kind . eq_ignore_ascii_case ( "anime" )
 scryer-interface-media-types/src/types/schema_values.rs: match value . trim ( ) . to_ascii_lowercase ( ) . as_str ( ) { "movie" }
 scryer-interface-media/src/mappers/configuration.rs: match facet { MediaFacet :: Anime }
 scryer-interface-media/src/mappers/configuration.rs: match facet { MediaFacet :: Movie }
