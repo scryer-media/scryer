@@ -100,10 +100,16 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
         .transpose()
     }
 
-    async fn create(&self, worker: TranscodeWorker, token_hash: String) -> AppResult<()> {
+    async fn create_for_key(
+        &self,
+        worker: TranscodeWorker,
+        token_hash: String,
+        bound_key: Option<String>,
+    ) -> AppResult<()> {
         SqlRuntime::run_in_transaction(&self.datastore, "create_transcode_worker", move |tx| {
             let worker = worker.clone();
             let token_hash = token_hash.clone();
+            let bound_key = bound_key.clone();
             Box::pin(async move {
                 let count = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
@@ -138,12 +144,14 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
                 .await?;
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
-                    "INSERT INTO transcode_worker_enrolment_tokens (token_hash, worker_id, expires_at)
-                     VALUES ({}, {}, {})",
+                    "INSERT INTO transcode_worker_enrolment_tokens (
+                         token_hash, worker_id, expires_at, burned_by_key
+                     ) VALUES ({}, {}, {}, {})",
                     &[
                         SqlArg::Text(token_hash),
                         SqlArg::Text(worker.id.clone()),
                         SqlArg::Timestamp(expires_at),
+                        SqlArg::OptText(bound_key),
                     ],
                 )
                 .await?;

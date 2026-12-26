@@ -314,6 +314,98 @@ fn items_of_one_playlist_assign_nothing() {
     );
 }
 
+/// One playlist with other streams or another angle selected is another
+/// choice, whatever the worker says of the playlist alone.
+#[test]
+fn items_of_one_playlist_with_other_selections_are_choices_of_their_own() {
+    let told = |row, play: DrawnTarget| DrawnButton {
+        playlist_repeated: true,
+        ..button(row, &[play])
+    };
+    let audio = |number| DrawnTarget {
+        audio: Some(number),
+        ..play(10)
+    };
+    let subtitle = DrawnTarget {
+        subtitle: Some(2),
+        ..play(10)
+    };
+    let angle = |number| DrawnTarget {
+        angle: Some(number),
+        ..play(10)
+    };
+    let first = vec![told(0, play(10)), told(1, audio(1)), told(2, audio(2))];
+    let second = vec![told(0, subtitle), told(1, angle(1)), told(2, angle(2))];
+    let (pages, _) = java_pages(vec![page(first), page(second)]);
+    let selected: Vec<_> = pages
+        .iter()
+        .flat_map(|page| &page.buttons)
+        .flat_map(|button| &button.targets)
+        .map(|target| {
+            assert_eq!(target.resolved, titles(&["00010"], false));
+            (target.audio, target.subtitle, target.angle)
+        })
+        .collect();
+    assert_eq!(
+        selected,
+        [
+            (None, None, None),
+            (Some(1), None, None),
+            (Some(2), None, None),
+            (None, Some(2), None),
+            (None, None, Some(1)),
+            (None, None, Some(2)),
+        ]
+    );
+
+    // The same choice twice is still none, and leaves another one alone.
+    assert_eq!(
+        leads(vec![
+            told(0, angle(2)),
+            told(1, angle(2)),
+            told(2, audio(1))
+        ]),
+        [[UNRESOLVED], [UNRESOLVED], [titles(&["00010"], false)]]
+    );
+    // The worker's word stands where the page shows no other item of it.
+    assert_eq!(lead(told(0, audio(1))), [UNRESOLVED]);
+}
+
+/// Of plays in turn the last selection counts, and it is kept with the menu.
+#[test]
+fn a_runs_selection_is_the_last_one_and_is_kept() {
+    let first = DrawnTarget {
+        audio: Some(1),
+        subtitle: Some(4),
+        ..play(10)
+    };
+    let second = DrawnTarget {
+        audio: Some(3),
+        angle: Some(2),
+        ..play(11)
+    };
+    let (menu, _) = received(
+        MenuPagesKind::Java,
+        vec![page(vec![button(0, &[first, second])]), page(vec![])],
+        &disc_of_episodes(),
+    );
+    let target = &menu.pages[0].buttons[0].targets[0];
+    assert_eq!(
+        (target.audio, target.subtitle, target.angle),
+        (Some(3), Some(4), Some(2))
+    );
+    let kept = serde_json::to_vec(target).expect("written");
+    assert_eq!(
+        serde_json::from_slice::<OpticalMenuTarget>(&kept).expect("read"),
+        *target
+    );
+    // A menu kept before there was an angle names none.
+    let mut before = serde_json::to_value(target).expect("written");
+    before.as_object_mut().expect("an object").remove("angle");
+    let read: OpticalMenuTarget = serde_json::from_value(before).expect("read");
+    assert_eq!((read.audio, read.angle), (Some(3), None));
+}
+
 #[test]
 fn an_item_without_a_place_has_no_button() {
     let nowhere = DrawnButton {
@@ -875,6 +967,7 @@ fn a_dvds_buttons_lead_to_its_titles_chapters_and_menus() {
             title_set: Some(1),
             audio: Some(2),
             subtitle: Some(3),
+            angle: None,
             computed: false,
             by_running: false,
             run: vec![],

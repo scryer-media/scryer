@@ -6,6 +6,7 @@ pub mod compare;
 pub mod content;
 pub mod driven;
 pub mod jobs;
+pub mod local_network;
 pub mod record;
 pub mod refusal;
 pub mod schedule;

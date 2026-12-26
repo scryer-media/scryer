@@ -12,14 +12,17 @@
 //! Workers are kept until an administrator removes them. When the link uses
 //! an enrolment token it burns it rather than deleting it: the token is tied
 //! to the identity key that used it, so a worker whose welcome was lost can
-//! present the same key and token again. Tokens are deleted when their worker
+//! present the same key and token again. A token issued to a paired worker
+//! ([`pairing`]) is tied to its key from the start. Tokens are deleted when their worker
 //! is revoked or removed, and by housekeeping once they expire.
 
 pub mod capabilities;
 pub mod capabilities_from_link;
 pub mod check_in;
 pub mod ffmpeg;
+pub mod listener;
 pub mod metrics;
+pub mod pairing;
 pub mod parked;
 pub mod refusal;
 pub mod release;
@@ -201,6 +204,8 @@ impl TranscodeWorkerView {
 pub struct TranscodeWorkers {
     pub workers: Vec<TranscodeWorkerView>,
     pub latest_release: LatestWorkerRelease,
+    /// The listener the workers connect to.
+    pub link: listener::LinkListener,
 }
 
 /// How many enrolled workers have a connection now, and how many do not.
@@ -218,7 +223,7 @@ pub struct RegisteredTranscodeWorker {
     pub enrolment_token: String,
     /// What the worker is given to enrol: Scryer's link address, the
     /// fingerprint of its link key and the token. `None` while the link is
-    /// not listening.
+    /// not listening or no address is known to give.
     pub enrolment_string: Option<String>,
 }
 
@@ -281,7 +286,17 @@ pub trait TranscodeWorkerRepository: Send + Sync {
     async fn get(&self, id: &str) -> AppResult<Option<TranscodeWorker>>;
     /// Store a worker with its enrolment token's hash. Refuses a taken name
     /// and a full instance.
-    async fn create(&self, worker: TranscodeWorker, token_hash: String) -> AppResult<()>;
+    async fn create(&self, worker: TranscodeWorker, token_hash: String) -> AppResult<()> {
+        self.create_for_key(worker, token_hash, None).await
+    }
+    /// [`Self::create`], with a token only the identity key of fingerprint
+    /// `bound_key` can use, when one is given.
+    async fn create_for_key(
+        &self,
+        worker: TranscodeWorker,
+        token_hash: String,
+        bound_key: Option<String>,
+    ) -> AppResult<()>;
     async fn rename(&self, id: &str, name: &str) -> AppResult<()>;
     /// Set the worker's thread setting. Refuses an unknown id.
     async fn set_cpu_threads(
@@ -375,10 +390,27 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     /// handshake already under way.
     async fn end_connections(&self, worker_id: &str);
 
-    /// The enrolment string for `token`, or `None` while the link is not
-    /// listening.
-    fn enrolment_string(&self, token: &str) -> Option<String> {
-        let _ = token;
+    /// Where the listener workers connect to stands, and each change of it.
+    fn listener(&self) -> tokio::sync::watch::Receiver<listener::LinkListener> {
+        tokio::sync::watch::channel(listener::LinkListener::Off).1
+    }
+
+    /// The `host:port` a worker is told to dial: the one the environment
+    /// names, else `reached_by` with the port the link listens on. `None`
+    /// while the link is not listening, or when neither says a host.
+    fn link_address(&self, reached_by: Option<&listener::LinkHost>) -> Option<String> {
+        let _ = reached_by;
+        None
+    }
+
+    /// The enrolment string for `token`, or `None` when
+    /// [`Self::link_address`] is.
+    fn enrolment_string(
+        &self,
+        token: &str,
+        reached_by: Option<&listener::LinkHost>,
+    ) -> Option<String> {
+        let _ = (token, reached_by);
         None
     }
 
@@ -575,6 +607,12 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     /// the job's lease.
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
         let _ = (worker_id, job_id);
+    }
+
+    /// The fingerprint an enrolment string carries, while the link listens for
+    /// workers that connect to it.
+    fn enrolment_fingerprint(&self) -> Option<String> {
+        None
     }
 
     /// The fingerprint of Scryer's link key, while the link is up. A worker
@@ -939,6 +977,12 @@ impl AppUseCase {
         Ok(TranscodeWorkers {
             workers,
             latest_release: self.services.config.transcode_worker_releases.latest(),
+            link: *self
+                .services
+                .config
+                .transcode_worker_connections
+                .listener()
+                .borrow(),
         })
     }
 
@@ -1065,12 +1109,29 @@ impl AppUseCase {
     }
 
     /// Register a worker and issue its single-use enrolment token.
+    /// `request_host` is the host the administrator's request named; the
+    /// worker is told to connect there when the environment says no address.
     pub async fn register_transcode_worker(
         &self,
         actor: &User,
         name: &str,
+        request_host: Option<&str>,
     ) -> AppResult<RegisteredTranscodeWorker> {
         self.require_transcode_worker_admin(actor).await?;
+        let reached_by = self.reached_link_host(request_host);
+        self.register_worker_awaiting_key(name, None, reached_by.as_ref())
+            .await
+    }
+
+    /// Register a worker and issue its token, for a caller already allowed
+    /// to. With `bound_key`, the fingerprint of the one identity key the
+    /// worker will present, any other key that presents the token is refused.
+    async fn register_worker_awaiting_key(
+        &self,
+        name: &str,
+        bound_key: Option<String>,
+        reached_by: Option<&listener::LinkHost>,
+    ) -> AppResult<RegisteredTranscodeWorker> {
         self.ensure_transcoding_allowed()?;
         let name = checked_name(name)?;
         let token = new_enrolment_token()?;
@@ -1096,7 +1157,7 @@ impl AppUseCase {
         self.services
             .config
             .transcode_workers
-            .create(worker.clone(), enrolment_token_hash(&token))
+            .create_for_key(worker.clone(), enrolment_token_hash(&token), bound_key)
             .await?;
         info!(worker_id = %worker.id, "registered a transcode worker");
         let latest = self.services.config.transcode_worker_releases.latest();
@@ -1104,7 +1165,7 @@ impl AppUseCase {
             .services
             .config
             .transcode_worker_connections
-            .enrolment_string(&token);
+            .enrolment_string(&token, reached_by);
         let mut worker = view(worker, None, &latest, now);
         worker.parked_jobs = Some(0);
         self.transcode_queue().note_workers_changed();
@@ -1571,7 +1632,12 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
             .cloned())
     }
 
-    async fn create(&self, worker: TranscodeWorker, token_hash: String) -> AppResult<()> {
+    async fn create_for_key(
+        &self,
+        worker: TranscodeWorker,
+        token_hash: String,
+        bound_key: Option<String>,
+    ) -> AppResult<()> {
         let mut state = self.state.lock().await;
         if state.workers.len() >= MAX_WORKERS {
             return Err(limit_reached());
@@ -1588,7 +1654,7 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
             .unwrap_or_else(|| worker.created_at + ENROLMENT_TOKEN_LIFETIME);
         state
             .tokens
-            .insert(token_hash, (worker.id.clone(), expires, None));
+            .insert(token_hash, (worker.id.clone(), expires, bound_key));
         state.workers.push(worker);
         Ok(())
     }

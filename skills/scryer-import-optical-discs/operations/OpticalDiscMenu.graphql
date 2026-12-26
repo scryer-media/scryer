@@ -52,6 +52,9 @@ query OpticalDiscMenu($importId: ID!) {
         targets {
           kind
           byRunning
+          audio
+          subtitle
+          angle
           resolved {
             kind
             titleIds

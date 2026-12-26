@@ -6557,7 +6557,10 @@ const pt_BR: LocaleDictionary = {
     "Envia um resumo da sua biblioteca para o gateway de metadados para que a Descoberta possa recomendar títulos com base no que você tem. Os dados de exibição NÃO são enviados ao gateway: o que você e seus usuários assistem fica no seu servidor. Desative para limitar a Descoberta aos feeds públicos.",
   "settings.hiddenSubsystemsLabel": "Recursos",
   "settings.hiddenSubsystemsHelp":
-    "Desative um recurso que ninguém usa aqui para removê-lo dos menus e da busca para todos. Isso só muda o que é exibido: o que já está configurado continua funcionando e nada é excluído.",
+    "Desative um recurso que ninguém usa aqui para removê-lo dos menus e da busca para todos. Isso só muda o que é exibido: o que já está configurado continua funcionando e nada é excluído. A transcodificação é a exceção: enquanto ela está desativada, novos workers não podem pedir conexão e o Scryer não se anuncia na rede local. Ativar a transcodificação abre a porta à qual os workers se conectam, e desativá-la não fecha essa porta até o Scryer ser reiniciado.",
+  "settings.localNetworkAnnounceLabel": "Anunciar o Scryer na rede local",
+  "settings.localNetworkAnnounceHelp":
+    "O aplicativo de transcodificação em outro computador poderá encontrar este Scryer e oferecer a URL dele. Isso só vale enquanto a transcodificação estiver ativada. Um Scryer no Docker normalmente não é encontrado assim: informe a URL dele no aplicativo.",
   "settings.adultContentAllowedLabel": "Permitir conteúdo adulto",
   "settings.adultContentAllowedHelp":
     "Permite que cada pessoa escolha ver títulos adultos na Descoberta e na busca. Eles não aparecem para ninguém até que a pessoa também ative a opção no próprio perfil. Os títulos que você já tem não são afetados.",
@@ -16916,6 +16919,12 @@ const pt_BR: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "O Scryer inicia este worker por conta própria. Altere-o pelo host SSH dele ou pela configuração do worker local.",
   "transcoding.refusal.workerNameTaken": "Já existe um worker com este nome.",
+  "transcoding.refusal.pairingNotFound":
+    "Este worker não está mais aguardando. Conecte novamente pelo aplicativo dele.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Este computador já está registrado como worker. Remova-o da lista para conectá-lo novamente.",
+  "transcoding.refusal.pairingDisabled":
+    "Os workers não podem se conectar assim enquanto a transcodificação estiver desativada ou o Scryer não estiver escutando workers.",
   "transcoding.refusal.workerNotFound": "Este worker não existe mais.",
   "transcoding.health.scratchNotWritable":
     "A pasta de trabalho falhou no teste de gravação.",
@@ -16938,6 +16947,19 @@ const pt_BR: LocaleDictionary = {
     "O ffmpeg {{release}} do worker é anterior a {{minimum}}, a versão mais antiga que o Scryer usa, por isso ele não recebe tarefas.",
   "transcoding.health.ffmpegReleaseUnknown":
     "O ffmpeg do worker não informa número de versão. O Scryer precisa do ffmpeg {{minimum}} ou posterior, por isso ele não recebe tarefas.",
+  "transcoding.pairing.title": "Aguardando conexão",
+  "transcoding.pairing.help":
+    "Abra o aplicativo de transcodificação em outro computador e informe a URL deste Scryer. Ele mostra um código e aguarda aqui por cinco minutos. Aprove somente se os códigos forem iguais.",
+  "transcoding.pairing.empty": "Nenhum worker está aguardando.",
+  "transcoding.pairing.loadFailed":
+    "Não foi possível carregar os workers em espera.",
+  "transcoding.pairing.code": "Código",
+  "transcoding.pairing.address": "Endereço",
+  "transcoding.pairing.timeLeft": "Tempo restante",
+  "transcoding.pairing.approveTitle": "Aprovar este worker?",
+  "transcoding.pairing.approveHelp":
+    "Aprove somente se o aplicativo mostrar este mesmo código. O worker poderá então se conectar e executar codificações para o Scryer.",
+  "transcoding.pairing.approved": "{{name}} foi aprovado e pode se conectar.",
   "transcoding.workers.title": "Workers",
   "transcoding.workers.help":
     "Um worker é uma máquina que executa codificações ffmpeg para o Scryer. Registre-o aqui e depois entregue o token a ele.",
@@ -16951,7 +16973,17 @@ const pt_BR: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Entregue esta string de registro ao worker para conectá-lo. Ela contém o endereço de link do Scryer, a impressão digital da sua chave e um token. Ela só é mostrada agora, funciona uma vez e expira se não for usada.",
   "transcoding.workers.linkNotListening":
-    "O link de workers não está escutando, então só o token é mostrado. Defina SCRYER_TRANSCODE_LINK_BIND e SCRYER_TRANSCODE_LINK_ADDRESS e reinicie o Scryer para emitir strings de registro.",
+    "O Scryer não tem um endereço para dar a este worker, então só o token é mostrado. Se o Scryer está escutando workers, defina SCRYER_TRANSCODE_LINK_ADDRESS e reinicie o Scryer para emitir strings de registro.",
+  "transcoding.link.listening":
+    "Os workers se conectam ao Scryer pela porta TCP {{port}}. Se o Scryer roda no Docker, publique essa porta também.",
+  "transcoding.link.portInUse":
+    "Os workers não conseguem se conectar: outro programa neste servidor usa a porta TCP {{port}}. Libere a porta e desative e ative novamente a transcodificação, ou defina outra porta em SCRYER_TRANSCODE_LINK_BIND e reinicie o Scryer.",
+  "transcoding.link.settingInvalid":
+    "Os workers não conseguem se conectar: SCRYER_TRANSCODE_LINK_BIND ou SCRYER_TRANSCODE_LINK_ADDRESS não está definida corretamente. Corrija e reinicie o Scryer.",
+  "transcoding.link.failed":
+    "Os workers não conseguem se conectar: o Scryer não conseguiu abrir a porta para eles. O log do Scryer informa o motivo.",
+  "transcoding.link.stopped":
+    "Os workers não conseguem se conectar: o Scryer parou de escutá-los. Enquanto a transcodificação estiver ativada, o Scryer tenta voltar a escutar sozinho.",
   "transcoding.workers.disconnected": "Não conectado",
   "transcoding.workers.holdsJob": "Mantém um trabalho",
   "transcoding.workers.tokenExpires": "O token expira em {{time}}",
@@ -17916,6 +17948,9 @@ const pt_BR: LocaleDictionary = {
   "optical.menu.selectsTitle": "Seleciona {{title}}",
   "optical.menu.selectsTitleChapter":
     "Seleciona {{title}} a partir do capítulo {{chapter}}",
+  "optical.menu.audioTrack": "faixa de áudio {{number}}",
+  "optical.menu.subtitleTrack": "faixa de legendas {{number}}",
+  "optical.menu.angle": "ângulo {{number}}",
   "optical.menu.playAll":
     "Reproduz {{count}} títulos em sequência e não seleciona nada",
   "optical.menu.playAllAs": "Reproduz tudo como {{title}} e não seleciona nada",

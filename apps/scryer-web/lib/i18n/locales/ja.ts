@@ -6527,7 +6527,11 @@ const ja: LocaleDictionary = {
     "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。視聴データがゲートウェイに送信されることは一切ありません。あなたとユーザーが視聴した内容は、あなたのサーバーに残ります。オフにすると、ディスカバリーは公開フィードのみを使用します。",
   "settings.hiddenSubsystemsLabel": "機能",
   "settings.hiddenSubsystemsHelp":
-    "ここで誰も使わない機能をオフにすると、全員のメニューと検索から消えます。変わるのは表示だけです。設定済みのものは動き続け、何も削除されません。",
+    "ここで誰も使わない機能をオフにすると、全員のメニューと検索から消えます。変わるのは表示だけです。設定済みのものは動き続け、何も削除されません。ただしトランスコードは例外です。オフの間は、新しいワーカーは接続を要求できず、Scryer はローカルネットワークで通知されません。トランスコードをオンにすると、ワーカーが接続するポートが開きます。オフにしても、Scryer を再起動するまでそのポートは閉じません。",
+  "settings.localNetworkAnnounceLabel":
+    "ローカルネットワークで Scryer を通知する",
+  "settings.localNetworkAnnounceHelp":
+    "別のコンピューターのトランスコードアプリがこの Scryer を見つけ、URL を候補として表示できるようになります。トランスコードがオンの間だけ有効です。Docker 内の Scryer は通常この方法では見つかりません。アプリに URL を入力してください。",
   "settings.adultContentAllowedLabel": "成人向けコンテンツを許可",
   "settings.adultContentAllowedHelp":
     "各ユーザーが、ディスカバリーと検索に成人向けタイトルを表示するかどうかを選べるようにします。本人が自分のプロフィールでもオンにするまで、誰にも表示されません。すでにあるタイトルには影響しません。",
@@ -16736,6 +16740,12 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "このワーカーは Scryer が自動で起動します。SSH ホストまたはローカルワーカーの設定から変更してください。",
   "transcoding.refusal.workerNameTaken": "この名前のワーカーは既にあります。",
+  "transcoding.refusal.pairingNotFound":
+    "このワーカーはもう待機していません。アプリからもう一度接続してください。",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "このコンピューターはすでにワーカーとして登録されています。もう一度接続するには、一覧から削除してください。",
+  "transcoding.refusal.pairingDisabled":
+    "トランスコードがオフの間、または Scryer がワーカーを受け付けていない間は、この方法でワーカーを接続できません。",
   "transcoding.refusal.workerNotFound": "このワーカーはもう存在しません。",
   "transcoding.health.scratchNotWritable":
     "作業フォルダーが書き込みテストに失敗しました。",
@@ -16758,6 +16768,18 @@ const ja: LocaleDictionary = {
     "ワーカーの ffmpeg {{release}} は、Scryer が使う最も古いバージョン {{minimum}} より古いため、ジョブは割り当てられません。",
   "transcoding.health.ffmpegReleaseUnknown":
     "ワーカーの ffmpeg はバージョン番号を報告していません。Scryer には ffmpeg {{minimum}} 以降が必要なため、ジョブは割り当てられません。",
+  "transcoding.pairing.title": "接続待ち",
+  "transcoding.pairing.help":
+    "別のコンピューターでトランスコードアプリを開き、この Scryer の URL を入力してください。アプリにコードが表示され、ここで 5 分間待機します。コードが一致する場合にのみ承認してください。",
+  "transcoding.pairing.empty": "待機中のワーカーはありません。",
+  "transcoding.pairing.loadFailed": "待機中のワーカーを読み込めませんでした。",
+  "transcoding.pairing.code": "コード",
+  "transcoding.pairing.address": "アドレス",
+  "transcoding.pairing.timeLeft": "残り時間",
+  "transcoding.pairing.approveTitle": "このワーカーを承認しますか？",
+  "transcoding.pairing.approveHelp":
+    "アプリに同じコードが表示されている場合にのみ承認してください。承認すると、ワーカーは接続して Scryer のためにエンコードを行えるようになります。",
+  "transcoding.pairing.approved": "{{name}} を承認しました。接続できます。",
   "transcoding.workers.title": "ワーカー",
   "transcoding.workers.help":
     "ワーカーは Scryer のために ffmpeg でエンコードを行うマシンです。ここで登録してから、トークンを渡してください。",
@@ -16771,7 +16793,17 @@ const ja: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "この登録文字列をワーカーに渡して接続してください。Scryer のリンクアドレス、その鍵のフィンガープリント、トークンが含まれます。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
   "transcoding.workers.linkNotListening":
-    "ワーカーリンクが待ち受けていないため、トークンのみを表示しています。SCRYER_TRANSCODE_LINK_BIND と SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
+    "このワーカーに渡せるアドレスがないため、トークンのみを表示しています。Scryer がワーカーを待ち受けている場合は、SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
+  "transcoding.link.listening":
+    "ワーカーは TCP ポート {{port}} で Scryer に接続します。Scryer を Docker で実行している場合は、このポートも公開してください。",
+  "transcoding.link.portInUse":
+    "ワーカーは接続できません。このサーバーの別のプログラムが TCP ポート {{port}} を使用しています。ポートを空けてからトランスコードをオフにしてもう一度オンにするか、SCRYER_TRANSCODE_LINK_BIND に別のポートを設定して Scryer を再起動してください。",
+  "transcoding.link.settingInvalid":
+    "ワーカーは接続できません。SCRYER_TRANSCODE_LINK_BIND または SCRYER_TRANSCODE_LINK_ADDRESS が正しく設定されていません。修正して Scryer を再起動してください。",
+  "transcoding.link.failed":
+    "ワーカーは接続できません。Scryer がワーカー用のポートを開けませんでした。理由は Scryer のログに記録されています。",
+  "transcoding.link.stopped":
+    "ワーカーは接続できません。Scryer がワーカーの待ち受けを停止しました。トランスコードがオンの間、Scryer は自動的に待ち受けの再開を試みます。",
   "transcoding.workers.disconnected": "未接続",
   "transcoding.workers.holdsJob": "ジョブを保持中",
   "transcoding.workers.tokenExpires": "トークンの期限: {{time}}",
@@ -17734,6 +17766,9 @@ const ja: LocaleDictionary = {
   "optical.menu.selectsTitle": "{{title}} を選択",
   "optical.menu.selectsTitleChapter":
     "{{title}} をチャプター {{chapter}} から選択",
+  "optical.menu.audioTrack": "音声トラック {{number}}",
+  "optical.menu.subtitleTrack": "字幕トラック {{number}}",
+  "optical.menu.angle": "アングル {{number}}",
   "optical.menu.playAll":
     "{{count}} 個のタイトルを順に再生し、何も選択しません",
   "optical.menu.playAllAs": "{{title}} としてすべてを再生し、何も選択しません",

@@ -34,6 +34,12 @@ pub(crate) struct ScryerRateLimiter {
 /// sign-out is a burst; the bucket is its own so it never starves sign-in.
 const OIDC_LOGOUT_REQUESTS_PER_MINUTE: u32 = 600;
 
+/// Transcode worker pairings one address may start in
+/// [`PAIRING_START_WINDOW`]: fewer than the places there are, so that one
+/// address cannot take them all.
+const PAIRING_STARTS: u32 = 6;
+const PAIRING_START_WINDOW: Duration = Duration::from_mins(5);
+
 struct RateLimitBuckets {
     bypass: Vec<IpMatcher>,
     trusted_proxies: TrustedProxyRuntime,
@@ -48,6 +54,7 @@ struct RateLimitBuckets {
     authless_client: Bucket,
     oauth: Bucket,
     oidc_logout: Bucket,
+    pairing_start: Bucket,
 }
 
 struct Bucket {
@@ -90,6 +97,9 @@ pub(crate) enum HttpRateLimitClass {
     /// The provider's back-channel logout calls, which arrive in bursts
     /// from its one address.
     OidcLogout,
+    /// A transcode worker that asks to pair. The later calls of a pairing
+    /// are metered as [`Self::Api`].
+    PairingStart,
 }
 
 #[derive(Clone, Debug)]
@@ -215,6 +225,7 @@ impl ScryerRateLimiter {
                     OIDC_LOGOUT_REQUESTS_PER_MINUTE,
                     Duration::from_secs(60),
                 ),
+                pairing_start: Bucket::fixed(PAIRING_STARTS, PAIRING_START_WINDOW),
             }),
         }
     }
@@ -241,6 +252,7 @@ impl ScryerRateLimiter {
                 authless_client: Bucket::for_test(1_000),
                 oauth: Bucket::for_test(1_000),
                 oidc_logout: Bucket::for_test(1_000),
+                pairing_start: Bucket::fixed(PAIRING_STARTS, PAIRING_START_WINDOW),
             }),
         }
     }
@@ -391,6 +403,7 @@ impl ScryerRateLimiter {
             HttpRateLimitClass::AuthlessClient => &self.inner.authless_client,
             HttpRateLimitClass::OAuth => &self.inner.oauth,
             HttpRateLimitClass::OidcLogout => &self.inner.oidc_logout,
+            HttpRateLimitClass::PairingStart => &self.inner.pairing_start,
         };
         bucket.check(&key.value, class)
     }
@@ -784,6 +797,7 @@ pub(crate) enum RateLimitMessageClass {
     AuthlessClient,
     OAuth,
     OidcLogout,
+    PairingStart,
 }
 
 impl From<GraphqlRateLimitClass> for RateLimitMessageClass {
@@ -805,6 +819,7 @@ impl From<HttpRateLimitClass> for RateLimitMessageClass {
             HttpRateLimitClass::AuthlessClient => Self::AuthlessClient,
             HttpRateLimitClass::OAuth => Self::OAuth,
             HttpRateLimitClass::OidcLogout => Self::OidcLogout,
+            HttpRateLimitClass::PairingStart => Self::PairingStart,
         }
     }
 }
@@ -821,6 +836,9 @@ pub(crate) fn rate_limited_message(class: impl Into<RateLimitMessageClass>) -> S
         RateLimitMessageClass::OAuth => "OAuth rate limit exceeded".to_string(),
         RateLimitMessageClass::OidcLogout => {
             "single sign-on logout rate limit exceeded".to_string()
+        }
+        RateLimitMessageClass::PairingStart => {
+            "too many transcode worker pairings started".to_string()
         }
     }
 }

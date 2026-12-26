@@ -6394,7 +6394,10 @@ const ko: LocaleDictionary = {
     "라이브러리 요약을 메타데이터 게이트웨이로 보내 보유한 작품을 기준으로 발견이 타이틀을 추천할 수 있게 합니다. 시청 데이터는 게이트웨이로 절대 전송되지 않습니다. 나와 사용자들이 시청한 내용은 내 서버에만 남습니다. 끄면 발견은 공개 피드만 사용합니다.",
   "settings.hiddenSubsystemsLabel": "기능",
   "settings.hiddenSubsystemsHelp":
-    "여기서 아무도 쓰지 않는 기능을 끄면 모든 사용자의 메뉴와 검색에서 사라집니다. 표시되는 내용만 바뀝니다. 이미 설정된 것은 계속 실행되고 아무것도 삭제되지 않습니다.",
+    "여기서 아무도 쓰지 않는 기능을 끄면 모든 사용자의 메뉴와 검색에서 사라집니다. 표시되는 내용만 바뀝니다. 이미 설정된 것은 계속 실행되고 아무것도 삭제되지 않습니다. 트랜스코딩은 예외입니다. 꺼져 있는 동안에는 새 워커가 연결을 요청할 수 없고 Scryer가 로컬 네트워크에 자신을 알리지 않습니다. 트랜스코딩을 켜면 워커가 연결하는 포트가 열리며, 꺼도 Scryer를 다시 시작할 때까지 그 포트는 닫히지 않습니다.",
+  "settings.localNetworkAnnounceLabel": "로컬 네트워크에 Scryer 알리기",
+  "settings.localNetworkAnnounceHelp":
+    "다른 컴퓨터의 트랜스코딩 앱이 이 Scryer를 찾아 URL을 제안할 수 있습니다. 트랜스코딩이 켜져 있는 동안에만 적용됩니다. Docker의 Scryer는 보통 이 방법으로 찾을 수 없으니 앱에 URL을 직접 입력하세요.",
   "settings.adultContentAllowedLabel": "성인 콘텐츠 허용",
   "settings.adultContentAllowedHelp":
     "사용자마다 추천과 검색에서 성인 타이틀을 볼지 선택할 수 있게 합니다. 각자 자신의 프로필에서도 켜기 전에는 누구에게도 표시되지 않습니다. 이미 있는 타이틀에는 영향을 주지 않습니다.",
@@ -16329,6 +16332,12 @@ const ko: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "이 워커는 Scryer가 직접 시작합니다. 해당 SSH 호스트나 로컬 워커 설정에서 변경하세요.",
   "transcoding.refusal.workerNameTaken": "이 이름의 워커가 이미 있습니다.",
+  "transcoding.refusal.pairingNotFound":
+    "이 워커는 더 이상 대기 중이 아닙니다. 워커의 앱에서 다시 연결하세요.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "이 컴퓨터는 이미 워커로 등록되어 있습니다. 다시 연결하려면 목록에서 제거하세요.",
+  "transcoding.refusal.pairingDisabled":
+    "트랜스코딩이 꺼져 있거나 Scryer가 워커를 받지 않는 동안에는 이 방법으로 연결할 수 없습니다.",
   "transcoding.refusal.workerNotFound": "이 워커는 더 이상 존재하지 않습니다.",
   "transcoding.health.scratchNotWritable":
     "작업 폴더가 쓰기 테스트에 실패했습니다.",
@@ -16351,6 +16360,18 @@ const ko: LocaleDictionary = {
     "워커의 ffmpeg {{release}}은(는) Scryer가 사용하는 가장 오래된 버전인 {{minimum}}보다 오래되어 작업을 받지 않습니다.",
   "transcoding.health.ffmpegReleaseUnknown":
     "워커의 ffmpeg가 버전 번호를 보고하지 않습니다. Scryer에는 ffmpeg {{minimum}} 이상이 필요하므로 작업을 받지 않습니다.",
+  "transcoding.pairing.title": "연결 대기 중",
+  "transcoding.pairing.help":
+    "다른 컴퓨터에서 트랜스코딩 앱을 열고 이 Scryer의 URL을 입력하세요. 앱에 코드가 표시되고 여기서 5분 동안 대기합니다. 코드가 일치할 때만 승인하세요.",
+  "transcoding.pairing.empty": "대기 중인 워커가 없습니다.",
+  "transcoding.pairing.loadFailed": "대기 중인 워커를 불러오지 못했습니다.",
+  "transcoding.pairing.code": "코드",
+  "transcoding.pairing.address": "주소",
+  "transcoding.pairing.timeLeft": "남은 시간",
+  "transcoding.pairing.approveTitle": "이 워커를 승인할까요?",
+  "transcoding.pairing.approveHelp":
+    "앱에 같은 코드가 표시될 때만 승인하세요. 그러면 워커가 연결하여 Scryer를 위해 인코딩을 실행할 수 있습니다.",
+  "transcoding.pairing.approved": "{{name}}이(가) 승인되어 연결할 수 있습니다.",
   "transcoding.workers.title": "워커",
   "transcoding.workers.help":
     "워커는 Scryer를 위해 ffmpeg 인코딩을 실행하는 컴퓨터입니다. 여기서 등록한 뒤 토큰을 전달하세요.",
@@ -16364,7 +16385,17 @@ const ko: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "이 등록 문자열을 워커에 전달해 연결하세요. Scryer의 링크 주소, 키 지문, 토큰이 담겨 있습니다. 지금만 표시되고, 한 번만 쓸 수 있으며, 사용하지 않으면 만료됩니다.",
   "transcoding.workers.linkNotListening":
-    "워커 링크가 수신 대기 중이 아니어서 토큰만 표시됩니다. SCRYER_TRANSCODE_LINK_BIND와 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
+    "이 워커에 알려 줄 주소가 없어 토큰만 표시됩니다. Scryer가 워커 연결을 수신 대기 중이라면 SCRYER_TRANSCODE_LINK_ADDRESS를 설정하고 Scryer를 다시 시작하면 등록 문자열을 발급합니다.",
+  "transcoding.link.listening":
+    "워커는 TCP 포트 {{port}}로 Scryer에 연결합니다. Scryer를 Docker에서 실행한다면 이 포트도 게시하세요.",
+  "transcoding.link.portInUse":
+    "워커가 연결할 수 없습니다. 이 서버의 다른 프로그램이 TCP 포트 {{port}}를 사용 중입니다. 포트를 비운 뒤 트랜스코딩을 껐다가 다시 켜거나, SCRYER_TRANSCODE_LINK_BIND에 다른 포트를 설정하고 Scryer를 다시 시작하세요.",
+  "transcoding.link.settingInvalid":
+    "워커가 연결할 수 없습니다. SCRYER_TRANSCODE_LINK_BIND 또는 SCRYER_TRANSCODE_LINK_ADDRESS 설정이 올바르지 않습니다. 고친 뒤 Scryer를 다시 시작하세요.",
+  "transcoding.link.failed":
+    "워커가 연결할 수 없습니다. Scryer가 워커용 포트를 열지 못했습니다. 이유는 Scryer 로그에 있습니다.",
+  "transcoding.link.stopped":
+    "워커가 연결할 수 없습니다. Scryer가 워커 연결 수신 대기를 중단했습니다. 트랜스코딩이 켜져 있는 동안 Scryer가 스스로 수신 대기를 다시 시도합니다.",
   "transcoding.workers.disconnected": "연결 안 됨",
   "transcoding.workers.holdsJob": "작업을 보유 중",
   "transcoding.workers.tokenExpires": "토큰 만료: {{time}}",
@@ -17304,6 +17335,9 @@ const ko: LocaleDictionary = {
     "버튼을 선택하면 그 버튼이 재생하는 타이틀이 선택됩니다. 아무것도 선택하지 않는 버튼은 표시되지만 동작하지 않습니다.",
   "optical.menu.selectsTitle": "{{title}} 선택",
   "optical.menu.selectsTitleChapter": "{{title}}, 챕터 {{chapter}}부터 선택",
+  "optical.menu.audioTrack": "오디오 트랙 {{number}}",
+  "optical.menu.subtitleTrack": "자막 트랙 {{number}}",
+  "optical.menu.angle": "앵글 {{number}}",
   "optical.menu.playAll":
     "타이틀 {{count}}개를 차례로 재생하며 아무것도 선택하지 않습니다",
   "optical.menu.playAllAs":

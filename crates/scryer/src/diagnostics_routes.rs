@@ -961,7 +961,7 @@ fn kernel_release() -> Option<String> {
 }
 
 #[cfg(unix)]
-fn host_name() -> Option<String> {
+pub(crate) fn host_name() -> Option<String> {
     let mut buffer = [0 as libc::c_char; 256];
     // SAFETY: the buffer is writable for its full length; the result is
     // NUL-terminated within it on success.
@@ -974,7 +974,7 @@ fn host_name() -> Option<String> {
 }
 
 #[cfg(not(unix))]
-fn host_name() -> Option<String> {
+pub(crate) fn host_name() -> Option<String> {
     std::env::var("COMPUTERNAME").ok()
 }
 

@@ -5,6 +5,8 @@ use scryer_application::transcoding::workers::{
     check_in::{
         FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerFfmpegBuild, WorkerRuntime,
     },
+    listener::{LinkFailure, LinkListener},
+    pairing::{PairingPlatform, WaitingPairing},
 };
 use scryer_interface_media::types::Long;
 
@@ -160,6 +162,64 @@ impl From<app_workers::TranscodeWorkers> for TranscodeWorkersPayload {
             latest_version,
             minimum_protocol_version: Long(app_workers::MIN_LINK_PROTOCOL_VERSION),
             minimum_ffmpeg_release: app_workers::MIN_FFMPEG_RELEASE.to_string(),
+            link: value.link.into(),
+        }
+    }
+}
+
+impl From<LinkFailure> for TranscodeWorkerLinkFailureValue {
+    fn from(value: LinkFailure) -> Self {
+        match value {
+            LinkFailure::PortInUse => Self::PortInUse,
+            LinkFailure::NotPermitted => Self::NotPermitted,
+            LinkFailure::AddressUnavailable => Self::AddressUnavailable,
+            LinkFailure::SettingInvalid => Self::SettingInvalid,
+            LinkFailure::IdentityUnavailable => Self::IdentityUnavailable,
+            LinkFailure::NotOpened => Self::NotOpened,
+            LinkFailure::Stopped => Self::Stopped,
+        }
+    }
+}
+
+impl From<LinkListener> for TranscodeWorkerLinkPayload {
+    fn from(value: LinkListener) -> Self {
+        let (state, port, failure) = match value {
+            LinkListener::Off => (TranscodeWorkerLinkStateValue::Off, None, None),
+            LinkListener::Listening { port } => {
+                (TranscodeWorkerLinkStateValue::Listening, Some(port), None)
+            }
+            LinkListener::Failed { failure, port } => {
+                (TranscodeWorkerLinkStateValue::Failed, port, Some(failure))
+            }
+        };
+        Self {
+            state,
+            port: port.map(i32::from),
+            failure: failure.map(Into::into),
+        }
+    }
+}
+
+impl From<PairingPlatform> for TranscodeWorkerPlatformValue {
+    fn from(value: PairingPlatform) -> Self {
+        match value {
+            PairingPlatform::Windows => Self::Windows,
+            PairingPlatform::Macos => Self::Macos,
+            PairingPlatform::Linux => Self::Linux,
+        }
+    }
+}
+
+impl From<WaitingPairing> for TranscodeWorkerPairingPayload {
+    fn from(value: WaitingPairing) -> Self {
+        Self {
+            id: ID(value.id),
+            name: value.name,
+            platform: value.platform.into(),
+            version: value.version,
+            address: value.address.map(|address| address.to_string()),
+            code: value.code,
+            expires_at: value.expires_at,
         }
     }
 }

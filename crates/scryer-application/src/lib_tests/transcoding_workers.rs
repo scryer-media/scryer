@@ -31,8 +31,17 @@ impl TranscodeWorkerConnections for RecordedConnections {
         self.ended.lock().unwrap().push(worker_id.to_string());
     }
 
-    fn enrolment_string(&self, token: &str) -> Option<String> {
-        let address = self.address.lock().unwrap().clone()?;
+    fn enrolment_string(
+        &self,
+        token: &str,
+        reached_by: Option<&crate::transcoding::workers::listener::LinkHost>,
+    ) -> Option<String> {
+        let address = self
+            .address
+            .lock()
+            .unwrap()
+            .clone()
+            .or_else(|| reached_by.map(|host| host.with_port(7000)))?;
         Some(format!("link:{token}@{address}"))
     }
 
@@ -79,7 +88,7 @@ async fn registering_a_worker_issues_a_token_kept_only_as_its_hash() {
     let f = fixture();
     let registered = f
         .app
-        .register_transcode_worker(&f.admin, "  Basement\u{7} box ")
+        .register_transcode_worker(&f.admin, "  Basement\u{7} box ", None)
         .await
         .expect("registered");
     assert_eq!(registered.worker.worker.name, "Basement box");
@@ -100,7 +109,7 @@ async fn registering_a_worker_issues_a_token_kept_only_as_its_hash() {
 
     let again = f
         .app
-        .register_transcode_worker(&f.admin, "Attic box")
+        .register_transcode_worker(&f.admin, "Attic box", None)
         .await
         .expect("registered");
     assert_ne!(again.enrolment_token, *token);
@@ -126,7 +135,7 @@ async fn names_are_required_bounded_and_unique() {
     let f = fixture();
     let error = f
         .app
-        .register_transcode_worker(&f.admin, " \t ")
+        .register_transcode_worker(&f.admin, " \t ", None)
         .await
         .expect_err("blank");
     assert_eq!(
@@ -135,7 +144,7 @@ async fn names_are_required_bounded_and_unique() {
     );
     let error = f
         .app
-        .register_transcode_worker(&f.admin, &"x".repeat(65))
+        .register_transcode_worker(&f.admin, &"x".repeat(65), None)
         .await
         .expect_err("long");
     assert_eq!(
@@ -145,11 +154,11 @@ async fn names_are_required_bounded_and_unique() {
 
     let one = f
         .app
-        .register_transcode_worker(&f.admin, "One")
+        .register_transcode_worker(&f.admin, "One", None)
         .await
         .expect("registered");
     f.app
-        .register_transcode_worker(&f.admin, "Two")
+        .register_transcode_worker(&f.admin, "Two", None)
         .await
         .expect("registered");
     let error = f
@@ -232,7 +241,7 @@ async fn revoking_ends_connections_and_drops_the_token() {
     let f = fixture();
     let registered = f
         .app
-        .register_transcode_worker(&f.admin, "One")
+        .register_transcode_worker(&f.admin, "One", None)
         .await
         .expect("registered");
     let id = registered.worker.worker.id.clone();
@@ -283,7 +292,7 @@ async fn a_check_in_is_bounded_before_it_is_stored() {
     let f = fixture();
     let registered = f
         .app
-        .register_transcode_worker(&f.admin, "One")
+        .register_transcode_worker(&f.admin, "One", None)
         .await
         .expect("registered");
     let id = registered.worker.worker.id.clone();
@@ -369,7 +378,7 @@ async fn a_check_in_is_bounded_before_it_is_stored() {
 async fn housekeeping_deletes_expired_enrolment_tokens_only() {
     let f = fixture();
     f.app
-        .register_transcode_worker(&f.admin, "One")
+        .register_transcode_worker(&f.admin, "One", None)
         .await
         .expect("registered");
     assert_eq!(f.app.purge_expired_transcode_worker_enrolments().await, 0);
@@ -395,7 +404,7 @@ async fn workers_need_catalog_settings_permission() {
     let f = fixture();
     let registered = f
         .app
-        .register_transcode_worker(&f.admin, "One")
+        .register_transcode_worker(&f.admin, "One", None)
         .await
         .expect("registered");
     let id = registered.worker.worker.id;
@@ -405,7 +414,7 @@ async fn workers_need_catalog_settings_permission() {
     assert!(f.app.list_transcode_workers(&actor).await.is_err());
     assert!(
         f.app
-            .register_transcode_worker(&actor, "Two")
+            .register_transcode_worker(&actor, "Two", None)
             .await
             .is_err()
     );
@@ -467,7 +476,7 @@ async fn a_worker_is_given_jobs_only_with_ffmpeg_at_or_above_the_floor() {
     let f = fixture();
     let id = f
         .app
-        .register_transcode_worker(&f.admin, "Basement box")
+        .register_transcode_worker(&f.admin, "Basement box", None)
         .await
         .expect("registered")
         .worker
@@ -542,7 +551,7 @@ async fn a_worker_without_ffmpeg_is_blocked_by_its_own_report_only() {
     let f = fixture();
     let id = f
         .app
-        .register_transcode_worker(&f.admin, "Attic box")
+        .register_transcode_worker(&f.admin, "Attic box", None)
         .await
         .expect("registered")
         .worker
@@ -581,7 +590,7 @@ async fn the_enrolment_string_is_given_only_while_the_link_listens() {
     let f = fixture();
     let off = f
         .app
-        .register_transcode_worker(&f.admin, "One")
+        .register_transcode_worker(&f.admin, "One", None)
         .await
         .expect("registered");
     assert_eq!(off.enrolment_string, None);
@@ -589,7 +598,7 @@ async fn the_enrolment_string_is_given_only_while_the_link_listens() {
     *f.connections.address.lock().unwrap() = Some("scryer.test:7979".to_string());
     let on = f
         .app
-        .register_transcode_worker(&f.admin, "Two")
+        .register_transcode_worker(&f.admin, "Two", None)
         .await
         .expect("registered");
     assert_eq!(
@@ -599,11 +608,32 @@ async fn the_enrolment_string_is_given_only_while_the_link_listens() {
 }
 
 #[tokio::test]
+async fn the_enrolment_string_names_the_host_the_administrator_reached_scryer_at() {
+    let f = fixture();
+    for (name, host, told) in [
+        ("One", "scryer.example:8080", Some("scryer.example:7000")),
+        ("Two", "[2001:db8::4]:8080", Some("[2001:db8::4]:7000")),
+        ("Three", "user@scryer.example", None),
+    ] {
+        let registered = f
+            .app
+            .register_transcode_worker(&f.admin, name, Some(host))
+            .await
+            .expect("registered");
+        let token = &registered.enrolment_token;
+        assert_eq!(
+            registered.enrolment_string,
+            told.map(|address| format!("link:{token}@{address}"))
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_token_enrols_one_key_and_the_worker_is_found_by_it() {
     let f = fixture();
     let registered = f
         .app
-        .register_transcode_worker(&f.admin, "One")
+        .register_transcode_worker(&f.admin, "One", None)
         .await
         .expect("registered");
     let id = registered.worker.worker.id.clone();
@@ -675,7 +705,7 @@ async fn the_list_shows_what_the_link_holds_for_a_connected_worker() {
     let f = fixture();
     let id = f
         .app
-        .register_transcode_worker(&f.admin, "One")
+        .register_transcode_worker(&f.admin, "One", None)
         .await
         .expect("registered")
         .worker
@@ -738,7 +768,7 @@ async fn a_worker_still_probing_is_given_no_jobs_until_its_probes_end() {
     let f = fixture();
     let id = f
         .app
-        .register_transcode_worker(&f.admin, "One")
+        .register_transcode_worker(&f.admin, "One", None)
         .await
         .expect("registered")
         .worker
@@ -816,7 +846,7 @@ async fn a_heartbeat_moves_only_the_last_seen_time() {
     let f = fixture();
     let id = f
         .app
-        .register_transcode_worker(&f.admin, "One")
+        .register_transcode_worker(&f.admin, "One", None)
         .await
         .expect("registered")
         .worker
@@ -853,7 +883,7 @@ fn park_report(job: &str, strikes: u32) -> crate::transcoding::workers::ParkedJo
 
 async fn registered_worker(f: &Fixture, name: &str) -> String {
     f.app
-        .register_transcode_worker(&f.admin, name)
+        .register_transcode_worker(&f.admin, name, None)
         .await
         .expect("registered")
         .worker

@@ -302,7 +302,7 @@ pub struct GeneralSettingsPayload {
     pub experimental_features_enabled: bool,
     /// Facets turned off for the whole instance. They are hidden for every user and their background work does not run; their titles and files stay.
     pub disabled_facets: Vec<MediaFacetValue>,
-    /// Subsystems hidden in the web app for the whole instance. Hiding changes what the web app offers and nothing else.
+    /// Subsystems hidden in the web app for the whole instance. What is set up keeps running. While TRANSCODING is hidden, no new worker can pair with Scryer and Scryer does not announce itself on the local network.
     pub hidden_subsystems: Vec<SubsystemValue>,
     /// Whether this instance sends its library context to the metadata gateway for personalized discovery.
     pub personalized_discovery_enabled: bool,
@@ -314,6 +314,8 @@ pub struct GeneralSettingsPayload {
     pub thediscdb_lookup_enabled: bool,
     /// Whether adult content is allowed on this instance. Allowing it shows nobody an adult title by itself: each user still opts in for themselves.
     pub adult_content_allowed: bool,
+    /// Whether Scryer announces its web address on the local network, so that the desktop transcode app can offer it. It does so only while transcoding is on.
+    pub local_network_announce_enabled: bool,
     /// Whether import history is retained indefinitely.
     pub keep_history_forever: bool,
     /// History retention period in days when indefinite retention is false.
@@ -1876,6 +1878,8 @@ pub struct UpdateGeneralSettingsInput {
     pub thediscdb_lookup_enabled: Option<bool>,
     /// Whether adult content is allowed on this instance. While it is not, no user is shown adult titles and no user can opt in; choices saved earlier are kept and apply again once it is allowed. Omission preserves the saved setting.
     pub adult_content_allowed: Option<bool>,
+    /// Whether Scryer announces its web address on the local network, so that the desktop transcode app can offer it. It does so only while transcoding is on. Omission preserves the saved setting.
+    pub local_network_announce_enabled: Option<bool>,
     /// Whether history is retained without expiry.
     pub keep_history_forever: Option<bool>,
     /// History retention period in days when not retained forever.
