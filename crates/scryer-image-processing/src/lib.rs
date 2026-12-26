@@ -17,8 +17,6 @@ pub mod codec;
 pub mod error;
 #[cfg(feature = "codecs")]
 pub mod jpeg;
-#[cfg(all(feature = "codecs", any(test, feature = "jpeg-planes")))]
-pub mod jpeg_planes;
 #[cfg(feature = "codecs")]
 mod jpeg_reduced;
 #[cfg(feature = "codecs")]
