@@ -5,9 +5,8 @@
 //! Every name in `previews/menu/` is one Scryer builds: the index's, and for
 //! each picture that of its content ([`picture_file_name`]). They go with the
 //! import's folder. Nothing is drawn here: how pages come and which are kept
-//! is [`super::menu_pages`]'s. Before any come, whether the disc runs a Java
-//! menu or has none is answered from the stored navigation files alone, read
-//! once.
+//! is [`super::menu_pages`]'s. Only a worker reads a disc's menu: until one
+//! told of it, the menu is not ready.
 
 use std::collections::BTreeMap;
 #[cfg(any(feature = "runtime-media-analysis", test))]
@@ -605,12 +604,11 @@ pub fn menu_picture_blocking(
         .map_err(|_| refusal::OpticalReason::MenuPictureNotFound)
 }
 
-/// What a menu's targets resolve against, and what the navigation files alone
-/// say of it.
+/// What a menu's targets resolve against.
 #[cfg(feature = "runtime-media-analysis")]
 pub(super) mod reading {
     use super::*;
-    use scryer_media_types::{DiscMenuStatus, DiscMetadata, MenuTarget, MenuTargetKind};
+    use scryer_media_types::{DiscMetadata, MenuTarget, MenuTargetKind};
     use scryer_transcode_link::menu_pages::DrawnPage;
 
     use super::super::titles;
@@ -711,21 +709,6 @@ pub(super) mod reading {
             .collect()
     }
 
-    /// What the stored navigation files say of the menu: a Java menu or none
-    /// is known from them; anything else waits for the read. `None` while
-    /// they cannot be read.
-    pub fn navigation_status_blocking(scratch: &Path, id: &str) -> Option<OpticalMenuStatus> {
-        let status = titles::with_stored_navigation_blocking(scratch, id, |nav| {
-            mediaprobe::read_disc_menu(nav).status
-        })
-        .ok()?;
-        Some(match status {
-            DiscMenuStatus::Java => OpticalMenuStatus::Java,
-            DiscMenuStatus::None => OpticalMenuStatus::None,
-            _ => OpticalMenuStatus::NotReady,
-        })
-    }
-
     /// The disc as its stored navigation files describe it, for resolving
     /// targets; an empty disc when they cannot be read, so every target
     /// stays unresolved.
@@ -742,8 +725,7 @@ impl AppUseCase {
     /// [`Self::optical_menu_picture`], as a worker sent them last. For a
     /// series, a button at a chapter of a title that holds several episodes
     /// leads to the part of the title that holds the chapter, as
-    /// `optical_disc_titles` lists it. Before any page came a Java menu or
-    /// none is known from the navigation files, read once; anything else is
+    /// `optical_disc_titles` lists it. Before a worker told of the menu it is
     /// [`OpticalMenuStatus::NotReady`] until the read ends. Pages asked for in
     /// another language than the metadata language of now are asked for again
     /// behind this, where the disc is still in its drive, and stay until then.
@@ -935,8 +917,8 @@ impl AppUseCase {
     }
 }
 
-/// The menu of import `id` as it is kept, else what the stored navigation
-/// files say, read once and then held.
+/// The menu of import `id` as it is kept. Until a worker said anything of
+/// it, it is not ready: only a worker reads a disc's menu.
 pub(super) fn menu_before_read_blocking(
     previews: &OpticalPreviews,
     scratch: &Path,
@@ -947,15 +929,7 @@ pub(super) fn menu_before_read_blocking(
     }
     #[cfg(feature = "runtime-media-analysis")]
     {
-        let status = previews
-            .navigation
-            .read_through(id, || {
-                Ok::<_, ()>(reading::navigation_status_blocking(scratch, id))
-            })
-            .ok()
-            .flatten()
-            .unwrap_or(OpticalMenuStatus::NotReady);
-        Ok(OpticalDiscMenu::of(status))
+        Ok(OpticalDiscMenu::of(OpticalMenuStatus::NotReady))
     }
     #[cfg(not(feature = "runtime-media-analysis"))]
     {

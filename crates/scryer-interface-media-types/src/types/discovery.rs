@@ -2,8 +2,8 @@ use super::{
     Long, MediaFacetValue, TitleCatalogMatchValue, TitleCatalogNumberOperatorValue,
     TitleCatalogRatingConditionInput, TitleCatalogTextOperatorValue,
 };
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 #[derive(SimpleObject, Clone)]
 /// Discovery synchronization state and the number of context changes awaiting processing.

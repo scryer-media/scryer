@@ -586,7 +586,7 @@ impl AppUseCase {
     ) -> AppResult<Title> {
         if request.name.trim().is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::TITLE_NAME_REQUIRED,
+                crate::CatalogReason::TitleNameRequired,
                 "title name is required",
             ));
         }
@@ -1076,11 +1076,11 @@ pub(crate) fn series_missing_from_gateway(
     }
     match reference.smg_id {
         Some(smg_id) => AppError::not_found_reason(
-            crate::error_reasons::catalog::SMG_NO_SERIES_NOT_FOUND,
+            crate::CatalogReason::SmgNoSeriesNotFound,
             format!("{SERIES_METADATA_MISSING_TITLE}: SMG has no series for title id {smg_id}"),
         ),
         None => AppError::not_found_reason(
-            crate::error_reasons::catalog::SMG_NO_SERIES_NOT_FOUND,
+            crate::CatalogReason::SmgNoSeriesNotFound,
             format!(
                 "{SERIES_METADATA_MISSING_TITLE}: SMG could not resolve the series from its external ids"
             ),
@@ -1436,7 +1436,7 @@ impl AppUseCase {
                     )
                     .await?;
                 let movie = result.by_ref_index.get(&0).cloned().ok_or_else(|| {
-                    AppError::not_found_reason(crate::error_reasons::catalog::MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND, "movie metadata response missing title".to_string())
+                    AppError::not_found_reason(crate::CatalogReason::MovieMetadataResponseMissingTitleNotFound, "movie metadata response missing title".to_string())
                 })?;
                 let redirects = result.redirects;
                 let refreshed = self
@@ -1896,7 +1896,7 @@ impl AppUseCase {
                     "failed to restore the library numbering after its layout could not be written"
                 );
                 Err(AppError::validation_refused(
-                    crate::error_reasons::library::NUMBERING_RESTORE_FAILED,
+                    crate::LibraryReason::NumberingRestoreFailed,
                     "the library numbering was changed, but its episode layout could not be written and the previous numbering could not be put back; no file moved",
                 ))
             }
@@ -2679,7 +2679,7 @@ impl AppUseCase {
 
         let language = crate::normalize_metadata_language_code(language).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::catalog::METADATA_LANGUAGE_INVALID,
+                crate::CatalogReason::MetadataLanguageInvalid,
                 format!(
                     "metadata language must be one of {}",
                     crate::metadata_language_choices()
@@ -3209,7 +3209,7 @@ pub(crate) fn library_layout_not_written(title: &Title, error: &AppError) -> App
         "failed to write the community library layout"
     );
     AppError::validation_refused(
-        crate::error_reasons::library::LAYOUT_NOT_WRITTEN,
+        crate::LibraryReason::LayoutNotWritten,
         "the episode layout for this library numbering could not be written; the numbering and the files were left as they are",
     )
 }

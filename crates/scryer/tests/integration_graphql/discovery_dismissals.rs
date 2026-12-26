@@ -23,7 +23,8 @@ async fn dismissal_context() -> TestContext {
             .with_discovery_store(discovery.clone())
             .with_discovery_dismissal_store(discovery)
     });
-    ctx.schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    ctx.schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     ctx.app = app;
     ctx
 }

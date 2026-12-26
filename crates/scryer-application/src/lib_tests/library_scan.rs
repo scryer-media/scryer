@@ -9509,8 +9509,10 @@ async fn bulk_ignore_refuses_more_distinct_ids_than_the_maximum_and_counts_repea
         .await
         .expect_err("one past the maximum is refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(reasons::PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::PendingImportIgnoreBatchTooLarge)
     );
     let AppError::ValidationRefused { facts, .. } = &error else {
         panic!("expected a refusal with facts, got {error:?}");
@@ -9958,8 +9960,10 @@ async fn a_native_install_starts_with_no_library_folder_and_refuses_a_scan() {
         .await
         .expect_err("a library with no folder is not scanned");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::ROOTS_NOT_CONFIGURED)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootsNotConfigured)
     );
 }
 
@@ -12877,8 +12881,10 @@ async fn ownership_conflict_pending_import_cannot_be_bound_or_adopted() {
 
     for error in [resolve_error, preview_error, bind_error] {
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::FOLDER_OWNERSHIP_CONFLICT)
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::FolderOwnershipConflict)
         );
     }
     assert_eq!(unmatched_items.items().await, vec![conflict]);

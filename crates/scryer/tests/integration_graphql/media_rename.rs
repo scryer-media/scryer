@@ -4762,8 +4762,7 @@ async fn first_movie_rename_after_adoption_preserves_additional_media_and_compan
                 "Additional-backed movie collections must not generate rename actions"
             );
         }
-        let blocked =
-            scryer_application::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED;
+        let blocked = scryer_application::LibraryReason::RenameAdditionalFolderMoveBlocked.code();
         if relocate_folder {
             assert_eq!(
                 preview.renamable, 0,
@@ -4947,7 +4946,7 @@ async fn an_additional_movie_folder_target_collision_preserves_the_whole_title()
         .preview_rename_for_title(&actor, &title.id, MediaFacet::Movie)
         .await
         .unwrap();
-    let blocked = scryer_application::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED;
+    let blocked = scryer_application::LibraryReason::RenameAdditionalFolderMoveBlocked.code();
     assert_eq!(preview.renamable, 0);
     assert!(
         preview.items.iter().any(|item| item.write_action
@@ -5032,7 +5031,7 @@ async fn a_facet_rename_blocks_only_the_title_whose_additional_would_be_stranded
         .preview_rename_for_facet(&actor, MediaFacet::Movie)
         .await
         .expect("preview the facet");
-    let blocked = scryer_application::error_reasons::library::RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED;
+    let blocked = scryer_application::LibraryReason::RenameAdditionalFolderMoveBlocked.code();
     let blocked_primary = blocked_folder.join("Emberfall.2024.1080p.WEB-DL.mkv");
     let blocked_item = preview
         .items

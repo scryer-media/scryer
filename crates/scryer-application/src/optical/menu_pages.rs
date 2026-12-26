@@ -185,9 +185,6 @@ pub(crate) mod receiving {
         let before = menu::cached_menu_blocking(previews, scratch, id)
             .ok()
             .flatten();
-        let navigation = || {
-            reading::navigation_status_blocking(scratch, id).unwrap_or(OpticalMenuStatus::NotReady)
-        };
         let mut menu = match (&came, state) {
             (Some(came), _) => {
                 let disc = reading::navigation_disc_blocking(scratch, id);
@@ -203,13 +200,10 @@ pub(crate) mod receiving {
             }
             (None, Some(state)) if state != OpticalMenuPagesState::Complete => OpticalDiscMenu {
                 status: match state {
-                    OpticalMenuPagesState::Failed(OpticalMenuPagesFault::NoMenu) => {
-                        OpticalMenuStatus::None
-                    }
-                    OpticalMenuPagesState::Failed(_)
-                    | OpticalMenuPagesState::Complete
+                    OpticalMenuPagesState::Failed(fault) => pageless_status(fault),
+                    OpticalMenuPagesState::Complete
                     | OpticalMenuPagesState::Partial(_)
-                    | OpticalMenuPagesState::Unknown(_) => navigation(),
+                    | OpticalMenuPagesState::Unknown(_) => OpticalMenuStatus::NotReady,
                 },
                 pages_cause: cause
                     .filter(|_| matches!(state, OpticalMenuPagesState::Failed(_)))
@@ -273,6 +267,26 @@ pub(crate) mod receiving {
             }
         }
         Ok(Kept::Taken)
+    }
+
+    /// What a worker's reason for sending no page says of the menu: that the
+    /// disc has none, that it runs a Java program, or neither.
+    fn pageless_status(fault: OpticalMenuPagesFault) -> OpticalMenuStatus {
+        match fault {
+            OpticalMenuPagesFault::NoMenu => OpticalMenuStatus::None,
+            OpticalMenuPagesFault::CodeMalformed
+            | OpticalMenuPagesFault::CodeUnsupported
+            | OpticalMenuPagesFault::ProgramEnded => OpticalMenuStatus::Java,
+            OpticalMenuPagesFault::FileMissing
+            | OpticalMenuPagesFault::FileUnreadable
+            | OpticalMenuPagesFault::Scrambled
+            | OpticalMenuPagesFault::FileMalformed
+            | OpticalMenuPagesFault::MenuMalformed
+            | OpticalMenuPagesFault::LimitReached
+            | OpticalMenuPagesFault::NoJavaTitle
+            | OpticalMenuPagesFault::NoPage
+            | OpticalMenuPagesFault::Other => OpticalMenuStatus::NotReady,
+        }
     }
 
     /// The menu `came` is on the disc `disc`, and how many of its items have

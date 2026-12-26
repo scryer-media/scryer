@@ -1,5 +1,5 @@
 use super::{Date, ExternalIdPayload, MediaServerPlaybackLinkPayload};
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 // ── Metadata Gateway (proxied from SMG) ────────────────────────────────────
 

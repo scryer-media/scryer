@@ -1,4 +1,3 @@
-use crate::error_reasons::settings;
 use crate::{
     AppError, AppResult, AppUseCase, SavedFilter, SavedFilterDraft, SavedFilterScope,
     SavedFilterUpdate,
@@ -47,7 +46,7 @@ impl AppUseCase {
             .await?;
         if count >= MAX_SAVED_FILTERS_PER_SCOPE {
             return Err(AppError::validation_refused_with_count(
-                settings::SAVED_FILTER_LIMIT_REACHED,
+                crate::SettingsReason::SavedFilterLimitReached,
                 format!("a scope holds at most {MAX_SAVED_FILTERS_PER_SCOPE} saved filters"),
                 i64::try_from(count).unwrap_or(i64::MAX),
             ));
@@ -116,20 +115,20 @@ impl AppUseCase {
 }
 
 fn saved_filter_not_found() -> AppError {
-    AppError::not_found_reason(settings::SAVED_FILTER_NOT_FOUND, "saved filter")
+    AppError::not_found_reason(crate::SettingsReason::SavedFilterNotFound, "saved filter")
 }
 
 fn validate_saved_filter_name(name: &str) -> AppResult<String> {
     let name = name.trim();
     if name.is_empty() {
         return Err(AppError::validation_refused(
-            settings::SAVED_FILTER_NAME_REQUIRED,
+            crate::SettingsReason::SavedFilterNameRequired,
             "a saved filter needs a name",
         ));
     }
     if name.chars().count() > MAX_SAVED_FILTER_NAME_CHARS {
         return Err(AppError::validation_refused(
-            settings::SAVED_FILTER_NAME_TOO_LONG,
+            crate::SettingsReason::SavedFilterNameTooLong,
             format!("saved filter names are at most {MAX_SAVED_FILTER_NAME_CHARS} characters"),
         ));
     }
@@ -147,13 +146,13 @@ fn validate_saved_filter_view(view: &serde_json::Value) -> AppResult<()> {
 fn validate_saved_filter_object(value: &serde_json::Value, max_bytes: usize) -> AppResult<()> {
     if !value.is_object() {
         return Err(AppError::validation_refused(
-            settings::SAVED_FILTER_INVALID,
+            crate::SettingsReason::SavedFilterInvalid,
             "saved filter conditions and views must be JSON objects",
         ));
     }
     if value.to_string().len() > max_bytes {
         return Err(AppError::validation_refused(
-            settings::SAVED_FILTER_TOO_LARGE,
+            crate::SettingsReason::SavedFilterTooLarge,
             format!("saved filter data is limited to {max_bytes} bytes"),
         ));
     }
@@ -173,15 +172,17 @@ mod tests {
         assert_eq!(
             validate_saved_filter_name("   ")
                 .unwrap_err()
-                .validation_reason(),
-            Some(settings::SAVED_FILTER_NAME_REQUIRED)
+                .validation_reason()
+                .and_then(crate::SettingsReason::parse),
+            Some(crate::SettingsReason::SavedFilterNameRequired)
         );
         let long = "n".repeat(MAX_SAVED_FILTER_NAME_CHARS + 1);
         assert_eq!(
             validate_saved_filter_name(&long)
                 .unwrap_err()
-                .validation_reason(),
-            Some(settings::SAVED_FILTER_NAME_TOO_LONG)
+                .validation_reason()
+                .and_then(crate::SettingsReason::parse),
+            Some(crate::SettingsReason::SavedFilterNameTooLong)
         );
         let at_limit = "é".repeat(MAX_SAVED_FILTER_NAME_CHARS);
         assert!(validate_saved_filter_name(&at_limit).is_ok());
@@ -193,16 +194,18 @@ mod tests {
         assert_eq!(
             validate_saved_filter_conditions(&serde_json::json!(["x"]))
                 .unwrap_err()
-                .validation_reason(),
-            Some(settings::SAVED_FILTER_INVALID)
+                .validation_reason()
+                .and_then(crate::SettingsReason::parse),
+            Some(crate::SettingsReason::SavedFilterInvalid)
         );
         let big = serde_json::json!({ "q": "x".repeat(MAX_SAVED_FILTER_VIEW_BYTES) });
         assert!(validate_saved_filter_conditions(&big).is_ok());
         assert_eq!(
             validate_saved_filter_view(&big)
                 .unwrap_err()
-                .validation_reason(),
-            Some(settings::SAVED_FILTER_TOO_LARGE)
+                .validation_reason()
+                .and_then(crate::SettingsReason::parse),
+            Some(crate::SettingsReason::SavedFilterTooLarge)
         );
     }
 }

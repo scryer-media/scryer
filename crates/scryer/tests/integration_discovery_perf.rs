@@ -744,7 +744,8 @@ pub async fn seeded_discovery(shape: FixtureShape) -> SeededDiscovery {
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_discovery_store(discovery));
-    ctx.schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    ctx.schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     ctx.app = app;
     SeededDiscovery {
         ctx,

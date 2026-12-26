@@ -1408,6 +1408,6 @@ async fn a_title_image_cache_refresh_run_records_its_step_and_why_it_was_refused
     assert_eq!(record.status, JobRunStatus::Failed);
     assert_eq!(
         record.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::settings::TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING)
+        Some(crate::SettingsReason::TitleImageCacheRefreshAlreadyRunning.code())
     );
 }

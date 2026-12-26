@@ -119,8 +119,8 @@ fn status_of(menu: &OpticalDiscMenu) -> OpticalMenuTextStatus {
 
 impl AppUseCase {
     /// Where the text of the menu of the import `row` stands, with the kept
-    /// menu. Before a menu is kept, a disc whose navigation files say it has
-    /// none, or a Java one, has no text to wait for.
+    /// menu. A disc whose worker said it has no menu, or a Java one that
+    /// gave no page, has no text to wait for.
     pub(crate) async fn optical_menu_text(
         &self,
         row: &scryer_domain::OpticalImport,

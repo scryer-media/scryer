@@ -3257,9 +3257,8 @@ mod tests {
                 .as_ref()
                 .err()
                 .and_then(|error| error.validation_reason())
-                == Some(
-                    crate::error_reasons::location::SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER,
-                );
+                .and_then(crate::LocationReason::parse)
+                == Some(crate::LocationReason::SelectedFolderOverlapsAnotherTitleSFolder);
             // Checks ahead of the overlap loop may refuse first; the loop's
             // refusal appears exactly where the previous loop refused.
             match previous {

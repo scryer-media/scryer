@@ -18,10 +18,9 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Duration;
 
-use async_graphql::dataloader::{DataLoader, Loader};
-use async_graphql::runtime::{TokioSpawner, TokioTimer};
+use graphql_turbo::dataloader::{DataLoader, Loader, in_order};
+use graphql_turbo::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
@@ -33,7 +32,7 @@ use scryer_domain::{Collection, Episode, Library, SeriesMovieLink, Title, User};
 
 use crate::to_gql_error;
 
-type GqlError = async_graphql::Error;
+type GqlError = graphql_turbo::Error;
 
 /// Shared per-request context captured by every loader.
 struct LoaderCtx {
@@ -70,9 +69,6 @@ fn per_library_outcomes<T>(
         .collect()
 }
 
-/// Coalescing window for batching key lookups within one request.
-const LOAD_DELAY: Duration = Duration::from_millis(1);
-
 macro_rules! loader {
     ($name:ident, $key:ty, $value:ty, |$ctx:ident, $keys:ident| $body:expr) => {
         pub struct $name(Arc<LoaderCtx>);
@@ -81,12 +77,10 @@ macro_rules! loader {
             type Value = $value;
             type Error = GqlError;
 
-            async fn load(
-                &self,
-                $keys: &[$key],
-            ) -> Result<HashMap<$key, Self::Value>, Self::Error> {
+            async fn load(&self, $keys: &[$key]) -> Result<Vec<Option<Self::Value>>, Self::Error> {
                 let $ctx = &*self.0;
-                $body
+                let values: Result<HashMap<$key, Self::Value>, Self::Error> = async { $body }.await;
+                Ok(in_order($keys, values?))
             }
         }
     };
@@ -827,7 +821,6 @@ impl RequestLoaders {
                     TokioSpawner::current(),
                     TokioTimer::default(),
                 )
-                .delay(LOAD_DELAY)
             };
         }
         Arc::new(Self {
@@ -885,7 +878,7 @@ impl RequestLoaders {
 /// `None` on the WebSocket/subscription path (and any other path that does
 /// not inject loaders) — callers must fall back to direct application calls.
 pub fn loaders_from_ctx<'a>(
-    ctx: &'a async_graphql::Context<'_>,
+    ctx: &'a graphql_turbo::Context<'_>,
 ) -> Option<&'a Arc<RequestLoaders>> {
     ctx.data_opt::<Arc<RequestLoaders>>()
 }

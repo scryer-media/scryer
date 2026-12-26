@@ -4086,8 +4086,10 @@ async fn a_request_with_an_unknown_audio_language_is_refused() {
         .await
         .expect_err("refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::settings::AUDIO_LANGUAGE_UNKNOWN),
+        error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::AudioLanguageUnknown),
         "{error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());
@@ -4165,8 +4167,10 @@ async fn an_approver_audio_override_is_validated_before_the_title_is_created() {
         .await
         .expect_err("refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::settings::AUDIO_LANGUAGE_UNKNOWN),
+        error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::AudioLanguageUnknown),
         "{error:?}"
     );
     let requests = harness.media_requests.requests.lock().await;

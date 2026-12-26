@@ -663,9 +663,8 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
 
 #[test]
 fn session_signing_salt_follows_explicit_secret_or_master_key() {
-    use base64::Engine as _;
-    let master_key = base64::engine::general_purpose::STANDARD.encode([7u8; 32]);
-    let other_master_key = base64::engine::general_purpose::STANDARD.encode([8u8; 32]);
+    let master_key = base64_simd::STANDARD.encode_to_string([7u8; 32]);
+    let other_master_key = base64_simd::STANDARD.encode_to_string([8u8; 32]);
 
     assert_eq!(
         JwtAuthConfig::select_session_signing_salt(Some("explicit-secret"), &master_key).unwrap(),
@@ -688,7 +687,7 @@ fn session_signing_salt_follows_explicit_secret_or_master_key() {
     assert!(JwtAuthConfig::derive_session_signing_salt("not base64!").is_err());
     assert!(
         JwtAuthConfig::derive_session_signing_salt(
-            &base64::engine::general_purpose::STANDARD.encode([7u8; 16])
+            &base64_simd::STANDARD.encode_to_string([7u8; 16])
         )
         .is_err()
     );
@@ -995,8 +994,8 @@ async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     {
         AppError::ValidationRefused { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::oauth::REDIRECT_URI_FRAGMENT_FORBIDDEN
+                crate::OAuthReason::parse(reason),
+                Some(crate::OAuthReason::RedirectUriFragmentForbidden)
             );
         }
         other => panic!("expected redirect_uri validation error, got {other}"),
@@ -1015,8 +1014,8 @@ async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     {
         AppError::ValidationRefused { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::oauth::REDIRECT_URI_FRAGMENT_FORBIDDEN
+                crate::OAuthReason::parse(reason),
+                Some(crate::OAuthReason::RedirectUriFragmentForbidden)
             );
         }
         other => panic!("expected token redirect_uri validation error, got {other}"),
@@ -1181,8 +1180,8 @@ async fn release_candidate_token_resolves_password_without_exposing_it() {
         .expect("candidate token should issue");
     let payload = token.split('.').nth(1).expect("jwt payload segment");
     let payload_json = String::from_utf8(
-        base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(payload)
+        base64_simd::URL_SAFE_NO_PAD
+            .decode_to_vec(payload)
             .expect("jwt payload should decode"),
     )
     .expect("jwt payload should be utf-8");
@@ -2945,8 +2944,10 @@ fn trusted_proxy_change(addresses: Option<&[&str]>) -> UpdateServiceSettings {
     }
 }
 
-fn refusal_reason(error: &AppError) -> Option<&str> {
-    error.validation_reason()
+fn refusal_reason(error: &AppError) -> Option<crate::SettingsReason> {
+    error
+        .validation_reason()
+        .and_then(crate::SettingsReason::parse)
 }
 
 #[tokio::test]
@@ -3059,7 +3060,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
         .unwrap_err();
     assert_eq!(
         refusal_reason(&invalid),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_HOST_INVALID)
+        Some(crate::SettingsReason::LocalTrustHostInvalid)
     );
 
     let too_many: Vec<String> = (0..=crate::local_trust::MAX_ALLOWED_HOSTS)
@@ -3075,7 +3076,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
         .unwrap_err();
     assert_eq!(
         refusal_reason(&refused),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_HOST_INVALID)
+        Some(crate::SettingsReason::LocalTrustHostInvalid)
     );
 
     for request_host in [Some("other.lan:8080"), None] {
@@ -3088,7 +3089,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
             .unwrap_err();
         assert_eq!(
             refusal_reason(&locked_out),
-            Some(crate::error_reasons::settings::LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT),
+            Some(crate::SettingsReason::LocalTrustHostsWouldLockOut),
             "{request_host:?}"
         );
     }
@@ -3124,7 +3125,7 @@ async fn restricting_local_trust_to_listed_proxies_needs_a_proxy_list() {
         .unwrap_err();
     assert_eq!(
         refusal_reason(&refused),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_PROXY_LIST_EMPTY)
+        Some(crate::SettingsReason::LocalTrustProxyListEmpty)
     );
     assert!(
         !app.local_trust_runtime()
@@ -3155,7 +3156,7 @@ async fn restricting_local_trust_to_listed_proxies_needs_a_proxy_list() {
             .unwrap_err();
         assert_eq!(
             refusal_reason(&refused),
-            Some(crate::error_reasons::settings::LOCAL_TRUST_PROXY_LIST_EMPTY)
+            Some(crate::SettingsReason::LocalTrustProxyListEmpty)
         );
     }
 

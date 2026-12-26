@@ -25,7 +25,7 @@ pub use scryer_rules::rule_builder_schema::{
 pub fn rule_builder_schema(family: &str) -> AppResult<RuleBuilderSchema> {
     scryer_rules::rule_builder_schema::rule_builder_schema(family).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::rules::BUILDER_FAMILY_UNKNOWN,
+            crate::RuleReason::BuilderFamilyUnknown,
             format!("the rule builder has no schema for the family \"{family}\""),
         )
     })
@@ -95,7 +95,7 @@ pub fn checked_builder_model(
     family: BuilderFamily,
 ) -> AppResult<String> {
     let invalid = |message: String| {
-        AppError::validation_refused(crate::error_reasons::rules::BUILDER_MODEL_INVALID, message)
+        AppError::validation_refused(crate::RuleReason::BuilderModelInvalid, message)
     };
     let Some(object) = value.as_object() else {
         return Err(invalid("the builder document must be a JSON object".into()));
@@ -120,13 +120,13 @@ pub fn checked_builder_model(
     }
     let text = scryer_codec::json::to_string(value).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::rules::BUILDER_MODEL_INVALID,
+            crate::RuleReason::BuilderModelInvalid,
             format!("the builder document could not be stored: {error}"),
         )
     })?;
     if text.len() > MAX_BUILDER_MODEL_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::BUILDER_MODEL_TOO_LARGE,
+            crate::RuleReason::BuilderModelTooLarge,
             format!("the builder document is larger than {MAX_BUILDER_MODEL_BYTES} bytes"),
         ));
     }
@@ -157,8 +157,8 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn reason(error: AppError) -> String {
-        error.validation_reason().unwrap_or_default().to_string()
+    fn reason(error: AppError) -> Option<crate::RuleReason> {
+        error.validation_reason().and_then(crate::RuleReason::parse)
     }
 
     #[test]
@@ -168,7 +168,7 @@ mod tests {
         }
         assert_eq!(
             reason(rule_builder_schema("synthetic").expect_err("no such family")),
-            crate::error_reasons::rules::BUILDER_FAMILY_UNKNOWN
+            Some(crate::RuleReason::BuilderFamilyUnknown)
         );
     }
 
@@ -199,7 +199,7 @@ mod tests {
                 checked_builder_model(&value, BuilderFamily::Lifecycle).expect_err("refused");
             assert_eq!(
                 reason(error),
-                crate::error_reasons::rules::BUILDER_MODEL_INVALID,
+                Some(crate::RuleReason::BuilderModelInvalid),
                 "{value}"
             );
         }
@@ -213,10 +213,7 @@ mod tests {
             "padding": "x".repeat(MAX_BUILDER_MODEL_BYTES),
         });
         let error = checked_builder_model(&value, BuilderFamily::Scoring).expect_err("refused");
-        assert_eq!(
-            reason(error),
-            crate::error_reasons::rules::BUILDER_MODEL_TOO_LARGE
-        );
+        assert_eq!(reason(error), Some(crate::RuleReason::BuilderModelTooLarge));
     }
 
     #[test]

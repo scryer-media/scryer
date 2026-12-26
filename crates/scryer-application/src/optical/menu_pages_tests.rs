@@ -1265,13 +1265,20 @@ async fn a_failure_is_told_until_pages_come() {
         pages: None,
         cause: Some(Box::new(why.clone())),
     };
-    for fault in [
-        OpticalMenuPagesFault::LimitReached,
-        OpticalMenuPagesFault::CodeUnsupported,
+    // Only a reason that names the program says the menu is a Java one.
+    for (fault, status) in [
+        (
+            OpticalMenuPagesFault::LimitReached,
+            OpticalMenuStatus::NotReady,
+        ),
+        (
+            OpticalMenuPagesFault::CodeUnsupported,
+            OpticalMenuStatus::Java,
+        ),
     ] {
         assert_eq!(keep(&f, failed(fault)).await, Ok(Kept::Taken));
         let menu = f.menu().await;
-        assert_eq!(menu.status, OpticalMenuStatus::Java);
+        assert_eq!(menu.status, status);
         assert_eq!(menu.pages_state, Some(OpticalMenuPagesState::Failed(fault)));
         assert_eq!(menu.pages_cause.as_ref(), Some(&why));
         assert!(menu.pages.is_empty());

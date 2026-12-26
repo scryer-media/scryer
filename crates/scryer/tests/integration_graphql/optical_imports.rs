@@ -394,8 +394,8 @@ async fn the_makemkv_key_is_written_and_never_shown() {
     tracing::info!("the log is collected");
     let admin = ctx.app.find_or_create_default_user().await.unwrap();
     let run = |query: &str, key: Option<&str>, actor: scryer_domain::User| {
-        let request = async_graphql::Request::new(query)
-            .variables(async_graphql::Variables::from_json(key.map_or_else(
+        let request = graphql_turbo::Request::new(query)
+            .variables(graphql_turbo::Variables::from_json(key.map_or_else(
                 || json!({}),
                 |key| json!({ "registrationKey": key }),
             )))

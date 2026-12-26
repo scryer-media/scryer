@@ -197,7 +197,7 @@ mod tests {
     }
 
     async fn set_enabled(ctx: &TestContext, actor: &ResolvedActor, enabled: bool) {
-        let result = ctx.schema.execute(async_graphql::Request::new(format!(
+        let result = ctx.schema.execute(graphql_turbo::Request::new(format!(
             "mutation {{ updateGeneralSettings(input: {{apiExplorerEnabled: {enabled}}}) {{ apiExplorerEnabled }} }}"
         )).data(actor.user.clone()).data(AuthlessDefaultSession)).await;
         assert!(result.errors.is_empty(), "{:?}", result.errors);
@@ -234,7 +234,7 @@ mod tests {
                 .unwrap()
                 .api_explorer_enabled
         );
-        let denied = ctx.schema.execute(async_graphql::Request::new(
+        let denied = ctx.schema.execute(graphql_turbo::Request::new(
             "mutation { updateGeneralSettings(input: {apiExplorerEnabled: false}) { apiExplorerEnabled } }"
         ).data(ordinary.user.clone()).data(AuthlessDefaultSession)).await;
         assert!(!denied.errors.is_empty());

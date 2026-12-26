@@ -1583,7 +1583,7 @@ impl AppUseCase {
     ) -> AppResult<Vec<crate::TitleCredit>> {
         self.get_movie_entity(actor, title_id, movie_entity_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::MOVIE_ENTITY_NOT_FOUND, format!("movie entity {movie_entity_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::MovieEntityNotFound, format!("movie entity {movie_entity_id}")))?;
         self.services
             .catalog
             .shows
@@ -1735,14 +1735,14 @@ impl AppUseCase {
             )
             .await?;
         if collection_type.trim().is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_TYPE_REQUIRED, "collection type is required"));
+            return Err(AppError::validation_refused(crate::CatalogReason::CollectionTypeRequired, "collection type is required"));
         }
         let parsed_type = CollectionType::parse(collection_type.trim().to_lowercase().as_str())
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_TYPE_UNKNOWN, format!("unknown collection type: {}", collection_type))
+                AppError::validation_refused(crate::CatalogReason::CollectionTypeUnknown, format!("unknown collection type: {}", collection_type))
             })?;
         if collection_index.trim().is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_INDEX_REQUIRED, "collection index is required"));
+            return Err(AppError::validation_refused(crate::CatalogReason::CollectionIndexRequired, "collection index is required"));
         }
         let collection = Collection {
             id: Id::new().0,
@@ -1801,13 +1801,13 @@ impl AppUseCase {
             )
             .await?;
         if episode_type.trim().is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::EPISODE_TYPE_REQUIRED, "episode type is required"));
+            return Err(AppError::validation_refused(crate::CatalogReason::EpisodeTypeRequired, "episode type is required"));
         }
 
         let parsed_episode_type =
             scryer_domain::EpisodeType::parse(episode_type.trim().to_lowercase().as_str())
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::EPISODE_TYPE_UNKNOWN, format!("unknown episode type: {}", episode_type))
+                    AppError::validation_refused(crate::CatalogReason::EpisodeTypeUnknown, format!("unknown episode type: {}", episode_type))
                 })?;
         let episode = Episode {
             layout: None,

@@ -49,7 +49,7 @@ impl AppUseCase {
                 .get_by_id(&item.title_id)
                 .await?
                 .map(|title| title.library_id)
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", item.title_id)))?,
+                .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", item.title_id)))?,
         };
         self.require_privileged_library_access(actor, &library_id)
             .await?;
@@ -792,14 +792,14 @@ impl AppUseCase {
         let item = self
             .resolve_or_create_wanted_state_row(wanted_item_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::WANTED_ITEM_NOT_FOUND, "wanted item not found".to_string()))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::WantedItemNotFound, "wanted item not found".to_string()))?;
         let title = self
             .services
             .catalog
             .titles
             .get_by_id(&item.title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", item.title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", item.title_id)))?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -827,14 +827,14 @@ impl AppUseCase {
         let item = self
             .resolve_or_create_wanted_state_row(wanted_item_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::WANTED_ITEM_NOT_FOUND, "wanted item not found".to_string()))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::WantedItemNotFound, "wanted item not found".to_string()))?;
         let title = self
             .services
             .catalog
             .titles
             .get_by_id(&item.title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", item.title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", item.title_id)))?;
         self.require_library_permission(
             actor,
             &title.library_id,

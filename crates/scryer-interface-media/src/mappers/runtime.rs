@@ -475,7 +475,7 @@ pub fn from_domain_event(event: DomainEvent) -> DomainEventEnvelopePayload {
         event_type: DomainEventTypeValue::from_domain(event.payload.event_type()),
         stream_kind,
         stream_id: stream_id.map(Into::into),
-        payload_json: async_graphql::Json(
+        payload_json: graphql_turbo::Json(
             serde_json::to_value(event.payload).unwrap_or(serde_json::Value::Null),
         ),
     }
@@ -587,7 +587,7 @@ pub fn from_pending_release(pr: PendingRelease) -> PendingReleasePayload {
         seeders: pr.seeders,
         added_at: parse_required_datetime(&pr.added_at, "pending release added_at"),
         delay_until: parse_required_datetime(&pr.delay_until, "pending release delay_until"),
-        last_decision: crate::conversions::release_decision_from_recorded(
+        last_decision: crate::resolve::release_decision_from_recorded(
             pr.last_decision_code.as_deref(),
         ),
         last_decision_code: pr.last_decision_code,
@@ -683,7 +683,7 @@ fn history_scoring(json: Option<&str>) -> Option<HistoryScoringPayload> {
         })
     })?;
     Some(HistoryScoringPayload {
-        decided_by: crate::conversions::deciding_step_from_recorded(snapshot.decided_by.as_deref()),
+        decided_by: crate::resolve::deciding_step_from_recorded(snapshot.decided_by.as_deref()),
         candidate_score: snapshot.candidate_score,
         previous_score: snapshot.previous_score,
         delta: snapshot.delta.map(Into::into),
@@ -849,9 +849,9 @@ pub(super) fn monitor_type_value_from_normalized(value: &str) -> Option<MonitorT
 
 /// Boundary conversion for JSON persisted as text in the application layer:
 /// the wire carries real JSON, never a string-encoded document.
-// async-graphql's JSON scalar is built on serde_json::Value.
-pub fn json_string_to_value(raw: String) -> async_graphql::Json<serde_json::Value> {
-    async_graphql::Json(scryer_codec::json::from_str(&raw).unwrap_or(serde_json::Value::Null))
+// graphql-turbo's JSON scalar is built on serde_json::Value.
+pub fn json_string_to_value(raw: String) -> graphql_turbo::Json<serde_json::Value> {
+    graphql_turbo::Json(scryer_codec::json::from_str(&raw).unwrap_or(serde_json::Value::Null))
 }
 
 pub fn from_script_interpreter_config(
@@ -910,7 +910,7 @@ fn from_rule_import_fact(
     ExternalRuleImportFactPayload {
         code: fact.code,
         message: fact.message,
-        details: fact.details.map(async_graphql::Json),
+        details: fact.details.map(graphql_turbo::Json),
     }
 }
 

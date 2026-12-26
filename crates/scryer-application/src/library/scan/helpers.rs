@@ -71,7 +71,7 @@ pub(crate) fn require_directory_library_path(library_path: &str) -> AppResult<&P
         .is(crate::disk::EntryKind::Directory)
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PATH_NOT_DIRECTORY,
+            crate::LibraryReason::PathNotDirectory,
             format!("library path is not a directory: {library_path}"),
         ));
     }

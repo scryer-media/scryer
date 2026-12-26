@@ -2200,7 +2200,10 @@ async fn a_bulk_move_spanning_two_source_roots_owns_every_root_it_reads_from() {
     else {
         panic!("retiring a held root must be refused: {repointed:?}");
     };
-    assert_eq!(reason, crate::error_reasons::location::OWNERSHIP_BUSY);
+    assert_eq!(
+        crate::LocationReason::parse(reason),
+        Some(crate::LocationReason::OwnershipBusy)
+    );
     assert!(
         message.contains(operation_id),
         "the refusal names the operation holding the ground: {message}"

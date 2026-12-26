@@ -10,7 +10,7 @@ use scryer_image_processing::codec::webp::encode_webp_lossy;
 
 use super::encode_policy::{PROXY_WEBP_CHROMA, PROXY_WEBP_QUALITY};
 use super::pixels::{encode_proxy_webp, proxy_picture};
-use crate::media::images::processor::{HttpTitleImageProcessor, progressive_rows};
+use crate::media::images::processor::{HttpTitleImageProcessor, PROGRESSIVE_ROWS};
 
 fn pattern(width: u32, height: u32) -> RgbaImage {
     RgbaImage::from_fn(width, height, |x, y| {
@@ -24,14 +24,7 @@ fn pattern(width: u32, height: u32) -> RgbaImage {
 }
 
 fn jpeg(image: &DynamicImage) -> Vec<u8> {
-    let mut out = Vec::new();
-    image
-        .write_to(
-            &mut std::io::Cursor::new(&mut out),
-            image::ImageFormat::Jpeg,
-        )
-        .unwrap();
-    out
+    crate::test_jpeg::of(image)
 }
 
 /// `jpeg` with an Exif APP1 segment stating `orientation`.
@@ -101,7 +94,7 @@ fn sources() -> Vec<(&'static str, Vec<u8>)> {
 /// resized by `artwork::resize` when `width` is narrower, at the proxy's
 /// quality and chroma.
 fn one_resize_webp(bytes: &[u8], width: u32) -> Vec<u8> {
-    let upright = proxy_picture(bytes, 1280, progressive_rows()).unwrap();
+    let upright = proxy_picture(bytes, 1280, PROGRESSIVE_ROWS).unwrap();
     let picture = if width >= upright.width() {
         upright
     } else {
@@ -122,7 +115,7 @@ fn one_resize_webp(bytes: &[u8], width: u32) -> Vec<u8> {
 #[test]
 fn downscales_are_the_one_resize_of_the_upright_picture() {
     for (name, bytes) in sources() {
-        let upright = proxy_picture(&bytes, 1280, progressive_rows()).unwrap();
+        let upright = proxy_picture(&bytes, 1280, PROGRESSIVE_ROWS).unwrap();
         assert_eq!(
             upright.as_bytes(),
             super::pixels::load_within(&bytes, u64::MAX)
@@ -132,7 +125,7 @@ fn downscales_are_the_one_resize_of_the_upright_picture() {
             "{name}"
         );
         for width in [70, 150, 210] {
-            let new = proxy_picture(&bytes, width, progressive_rows()).unwrap();
+            let new = proxy_picture(&bytes, width, PROGRESSIVE_ROWS).unwrap();
             assert_eq!(new.width(), width.min(upright.width()), "{name}");
             let expected = resize(upright.view(), new.width(), new.height()).unwrap();
             assert_eq!(new.as_bytes(), expected.as_bytes(), "{name} w{width}");
@@ -157,19 +150,19 @@ fn downscales_are_the_one_resize_of_the_upright_picture() {
 async fn webp_matches_the_processor_and_the_one_resize() {
     let processor = old_processor().await;
     for (name, bytes) in sources() {
-        let upright_width = proxy_picture(&bytes, 1280, progressive_rows())
+        let upright_width = proxy_picture(&bytes, 1280, PROGRESSIVE_ROWS)
             .unwrap()
             .width();
         for width in [70, 211, 317, 1280] {
             let new =
-                on_artwork_pool(|| encode_proxy_webp(&bytes, width, progressive_rows())).unwrap();
+                on_artwork_pool(|| encode_proxy_webp(&bytes, width, PROGRESSIVE_ROWS)).unwrap();
             let old = processor
                 .encode_cached_jpeg(bytes.clone(), width)
                 .await
                 .unwrap();
             assert_eq!(new, old, "{name} w{width}");
             assert_eq!(new, one_resize_webp(&bytes, width), "{name} w{width}");
-            let decoded = image::load_from_memory(&new).unwrap();
+            let decoded = crate::test_jpeg::load(&new).unwrap();
             assert_eq!(decoded.width(), width.min(upright_width), "{name} w{width}");
         }
     }
@@ -213,7 +206,7 @@ async fn refusals_and_damaged_jpegs_end_the_same_way() {
     ];
     for (name, bytes, width, refused) in cases {
         let old = processor.encode_cached_jpeg(bytes.clone(), width).await;
-        let new = on_artwork_pool(|| encode_proxy_webp(&bytes, width, progressive_rows()));
+        let new = on_artwork_pool(|| encode_proxy_webp(&bytes, width, PROGRESSIVE_ROWS));
         match (old, new) {
             // Both decode what data there is; the downscale is the one resize.
             (Ok(_), Ok(new)) if !refused => {

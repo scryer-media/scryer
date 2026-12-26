@@ -233,8 +233,10 @@ async fn with_ocr_off_no_row_waits_nothing_runs_and_manual_generation_is_refused
         .await
         .expect_err("OCR is off");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::GENERATE_DISABLED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::GenerateDisabled)
     );
     assert_eq!(fixture.generations(), 0);
 }
@@ -354,7 +356,11 @@ async fn a_language_no_generator_reads_goes_to_providers_without_a_run() {
         fixture.state(&movie).await,
         Some((
             Some(SubtitleOcrState::Failed),
-            Some(crate::error_reasons::subtitles::GENERATE_GENERATOR_UNAVAILABLE.to_string())
+            Some(
+                crate::SubtitleReason::GenerateGeneratorUnavailable
+                    .code()
+                    .to_string()
+            )
         ))
     );
     assert_eq!(
@@ -466,7 +472,7 @@ async fn the_nightly_run_works_the_backlog_until_its_window_ends() {
     assert_eq!((summary.made, summary.failed, summary.left), (1, 0, 1));
     assert_eq!(
         summary.outcome,
-        Some(crate::error_reasons::subtitles::OCR_BACKLOG_WINDOW_ENDED)
+        Some(crate::SubtitleReason::OcrBacklogWindowEnded)
     );
     assert_eq!(fixture.generations(), 1);
     let waiting = [
@@ -518,7 +524,7 @@ async fn the_nightly_run_counts_failures() {
     assert_eq!((summary.made, summary.failed, summary.left), (0, 2, 0));
     assert_eq!(
         summary.outcome,
-        Some(crate::error_reasons::subtitles::OCR_BACKLOG_FILES_FAILED)
+        Some(crate::SubtitleReason::OcrBacklogFilesFailed)
     );
     for file in [
         &fixture.base.movie_media_file_id,

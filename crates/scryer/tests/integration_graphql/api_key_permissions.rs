@@ -1,6 +1,5 @@
 use super::*;
 
-use scryer_application::error_reasons::api_keys as reasons;
 use scryer_application::{
     ApiKeyAccess, ApiKeyExpiryPreset, CallerCredential, CallerRequestFacts, CreateApiKey,
     UpdateApiKeyAccess, WorkOwner,
@@ -68,7 +67,12 @@ async fn caller_for(ctx: &TestContext, raw_key: &str) -> User {
 
 fn refused_outside_key(result: scryer_application::AppResult<()>) {
     let error = result.expect_err("refused");
-    assert_eq!(error.reason(), Some(reasons::OUTSIDE_KEY_PERMISSIONS));
+    assert_eq!(
+        error
+            .reason()
+            .and_then(scryer_application::ApiKeyReason::parse),
+        Some(scryer_application::ApiKeyReason::OutsideKeyPermissions)
+    );
 }
 
 #[tokio::test]
@@ -130,7 +134,12 @@ async fn a_key_cannot_be_given_what_its_owner_lacks_or_what_no_key_holds() {
         )
         .await
         .expect_err("never on a key");
-    assert_eq!(not_offered.reason(), Some(reasons::PERMISSION_NOT_OFFERED));
+    assert_eq!(
+        not_offered
+            .reason()
+            .and_then(scryer_application::ApiKeyReason::parse),
+        Some(scryer_application::ApiKeyReason::PermissionNotOffered)
+    );
 
     let not_held = ctx
         .app
@@ -143,7 +152,12 @@ async fn a_key_cannot_be_given_what_its_owner_lacks_or_what_no_key_holds() {
         )
         .await
         .expect_err("not held");
-    assert_eq!(not_held.reason(), Some(reasons::PERMISSION_NOT_HELD));
+    assert_eq!(
+        not_held
+            .reason()
+            .and_then(scryer_application::ApiKeyReason::parse),
+        Some(scryer_application::ApiKeyReason::PermissionNotHeld)
+    );
 
     let every_library = ctx
         .app
@@ -156,7 +170,12 @@ async fn a_key_cannot_be_given_what_its_owner_lacks_or_what_no_key_holds() {
         )
         .await
         .expect_err("the owner views one library, not every library");
-    assert_eq!(every_library.reason(), Some(reasons::PERMISSION_NOT_HELD));
+    assert_eq!(
+        every_library
+            .reason()
+            .and_then(scryer_application::ApiKeyReason::parse),
+        Some(scryer_application::ApiKeyReason::PermissionNotHeld)
+    );
 
     let unknown = ctx
         .app
@@ -169,7 +188,12 @@ async fn a_key_cannot_be_given_what_its_owner_lacks_or_what_no_key_holds() {
         )
         .await
         .expect_err("unknown library");
-    assert_eq!(unknown.reason(), Some(reasons::LIBRARY_NOT_FOUND));
+    assert_eq!(
+        unknown
+            .reason()
+            .and_then(scryer_application::ApiKeyReason::parse),
+        Some(scryer_application::ApiKeyReason::LibraryNotFound)
+    );
 
     // What the owner's title management implies can be given on its own.
     ctx.app
@@ -388,7 +412,12 @@ async fn limiting_a_key_is_one_way() {
         )
         .await
         .expect_err("missing");
-    assert_eq!(missing.reason(), Some(reasons::NOT_FOUND));
+    assert_eq!(
+        missing
+            .reason()
+            .and_then(scryer_application::ApiKeyReason::parse),
+        Some(scryer_application::ApiKeyReason::NotFound)
+    );
 
     // Someone else's key is not found either.
     let managed = library(
@@ -411,7 +440,12 @@ async fn limiting_a_key_is_one_way() {
         )
         .await
         .expect_err("not the owner's key");
-    assert_eq!(foreign.reason(), Some(reasons::NOT_FOUND));
+    assert_eq!(
+        foreign
+            .reason()
+            .and_then(scryer_application::ApiKeyReason::parse),
+        Some(scryer_application::ApiKeyReason::NotFound)
+    );
 }
 
 #[tokio::test]
@@ -481,7 +515,7 @@ async fn key_management_exec(ctx: &TestContext, actor: &User, query: &str) -> Va
     let response = ctx
         .schema
         .execute(
-            async_graphql::Request::new(query)
+            graphql_turbo::Request::new(query)
                 .data(actor.clone())
                 .data(scryer_interface::context::ApiKeyManagementSession)
                 .data(scryer_interface::context::MfaVerification {
@@ -567,6 +601,6 @@ async fn keys_are_created_listed_and_limited_through_graphql() {
     .await;
     assert_eq!(
         body["errors"][0]["extensions"]["reason"],
-        reasons::PERMISSION_NOT_OFFERED
+        scryer_application::ApiKeyReason::PermissionNotOffered.code()
     );
 }

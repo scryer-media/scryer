@@ -415,7 +415,7 @@ async fn tracked_pack_facet_scope_refusals_carry_their_reason_and_change_nothing
         ),
         (
             vec![("missing".to_string(), anime())],
-            crate::error_reasons::rules::PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE,
+            crate::RuleReason::PackSettingsReferenceUnknownRemovedTemplate.code(),
         ),
     ] {
         let error = app

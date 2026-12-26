@@ -2331,7 +2331,7 @@ async fn run_movie_candidate_jobs_from_discovery(
                         item_path: path_to_stored_string(&entry.path),
                         error: AppError::validation_refused(
                             entry.rejection_code.map_or(
-                                crate::error_reasons::library::SCAN_FOLDER_BOUNDARY_INVALID,
+                                crate::LibraryReason::ScanFolderBoundaryInvalid.code(),
                                 crate::LinkedFolderReason::code,
                             ),
                             reason,
@@ -2527,7 +2527,7 @@ async fn run_series_candidate_jobs_from_discovery(
                         item_path: path_to_stored_string(&folder.path),
                         error: AppError::validation_refused(
                             folder.rejection_code.map_or(
-                                crate::error_reasons::library::SCAN_FOLDER_BOUNDARY_INVALID,
+                                crate::LibraryReason::ScanFolderBoundaryInvalid.code(),
                                 crate::LinkedFolderReason::code,
                             ),
                             reason,

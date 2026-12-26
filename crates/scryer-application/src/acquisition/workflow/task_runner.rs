@@ -4626,7 +4626,7 @@ where
     if !respect_title_monitoring {
         if app.location_owned_title_ids().await?.contains(title_id) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::TITLE_BEING_MOVED_SEARCH_UNAVAILABLE,
+                crate::AcquisitionReason::TitleBeingMovedSearchUnavailable,
                 "This title is being moved. Search is available when the move finishes.",
             ));
         }
@@ -4635,7 +4635,7 @@ where
             .is_some_and(|keys| !keys.is_empty() && keys.iter().all(|key| excluded.contains(key)))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING,
+                crate::AcquisitionReason::MatchingEpisodesPausedAlreadyDownloading,
                 "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
             ));
         }
@@ -4648,7 +4648,7 @@ where
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {title_id}"),
             )
         })?;
@@ -4743,13 +4743,13 @@ where
         .all(|target| excluded.contains(&target.scope_key))
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING,
+            crate::AcquisitionReason::MatchingEpisodesPausedAlreadyDownloading,
             "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
         ));
     }
     if app.location_owned_title_ids().await?.contains(title_id) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::TITLE_BEING_MOVED_SEARCH_UNAVAILABLE,
+            crate::AcquisitionReason::TitleBeingMovedSearchUnavailable,
             "This title is being moved. Search is available when the move finishes.",
         ));
     }
@@ -4956,7 +4956,7 @@ async fn process_single_target(
     let item = &mut item;
     if item.status == AcquisitionScopeStatus::Paused {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::PAUSED_WHILE_SEARCH_WAITING,
+            crate::AcquisitionReason::PausedWhileSearchWaiting,
             "Acquisition was paused while this search was waiting. Resume it before searching.",
         ));
     }

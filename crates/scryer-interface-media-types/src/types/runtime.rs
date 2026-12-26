@@ -1,6 +1,6 @@
 use super::{JobRunPayload, Long, MediaFacetValue, RuntimePathStyleValue, SubsystemValue};
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 /// Audio stream metadata for a media file.
 #[derive(SimpleObject, Clone)]

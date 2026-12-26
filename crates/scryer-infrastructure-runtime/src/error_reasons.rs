@@ -1,6 +1,6 @@
 //! Stable reasons for conditions raised at this infrastructure boundary.
 
-/// backup blob payload is invalid base64: {error}
+/// backup blob payload is invalid base64
 pub const DATASTORE_BACKUP_BLOB_BASE64_INVALID: &str = "DATASTORE_BACKUP_BLOB_BASE64_INVALID";
 
 /// backup blob payload is missing base64 bytes

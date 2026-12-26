@@ -265,13 +265,13 @@ pub struct TitleSubtitleProfile {
     pub effective_profile_id: String,
 }
 
-fn profile_refusal(reason: &'static str, message: &str) -> AppError {
+fn profile_refusal(reason: crate::SubtitleReason, message: &str) -> AppError {
     AppError::validation_refused(reason, message.to_string())
 }
 
 fn profile_not_found() -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::subtitles::PROFILE_NOT_FOUND,
+        crate::SubtitleReason::ProfileNotFound,
         "subtitle language profile not found",
     )
 }
@@ -343,7 +343,7 @@ impl AppUseCase {
         let name = input.name.trim().to_string();
         if name.is_empty() {
             return Err(profile_refusal(
-                crate::error_reasons::subtitles::PROFILE_NAME_REQUIRED,
+                crate::SubtitleReason::ProfileNameRequired,
                 "a subtitle language profile needs a name",
             ));
         }
@@ -351,7 +351,7 @@ impl AppUseCase {
             && position >= input.items.len()
         {
             return Err(profile_refusal(
-                crate::error_reasons::subtitles::PROFILE_CUTOFF_NOT_IN_PROFILE,
+                crate::SubtitleReason::ProfileCutoffNotInProfile,
                 "the cutoff names a language the profile does not list",
             ));
         }
@@ -445,14 +445,14 @@ impl AppUseCase {
             .await?;
         if profile_id == DEFAULT_SUBTITLE_PROFILE_ID {
             return Err(profile_refusal(
-                crate::error_reasons::subtitles::PROFILE_DEFAULT_NOT_DELETABLE,
+                crate::SubtitleReason::ProfileDefaultNotDeletable,
                 "the default subtitle language profile cannot be deleted",
             ));
         }
         let repo = &self.services.workflow.subtitle_wanted;
         if repo.count_subtitle_profile_users(profile_id).await? > 0 {
             return Err(profile_refusal(
-                crate::error_reasons::subtitles::PROFILE_IN_USE,
+                crate::SubtitleReason::ProfileInUse,
                 "a library or title uses this subtitle language profile",
             ));
         }
@@ -499,7 +499,7 @@ impl AppUseCase {
             .is_none()
         {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::catalog::LIBRARY_NOT_FOUND,
+                crate::CatalogReason::LibraryNotFound,
                 format!("library {library_id}"),
             ));
         }
@@ -544,7 +544,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::TITLE_NOT_FOUND,
+                    crate::SubtitleReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -586,7 +586,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::TITLE_NOT_FOUND,
+                    crate::SubtitleReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;

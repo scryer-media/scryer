@@ -3479,7 +3479,7 @@ impl IndexerClient for WasmIndexerClient {
                 && (!self.paged_search() || (!exact_nab && request.query.trim().is_empty())))
         {
             return Err(AppError::validation_refused(
-                scryer_application::error_reasons::catalog::RAW_SEARCH_PAGING_UNSUPPORTED,
+                scryer_application::CatalogReason::RawSearchPagingUnsupported,
                 "This indexer adapter does not support this raw page read",
             ));
         }

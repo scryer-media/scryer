@@ -1369,7 +1369,7 @@ mod tests {
     #[test]
     fn a_refusal_keeps_its_reason_and_facts_through_the_stored_summary() {
         let error = crate::AppError::validation_refused_with_facts(
-            crate::error_reasons::location::UNPROVEN_LINK_NOT_REMOVED,
+            crate::LocationReason::UnprovenLinkNotRemoved,
             "the link could not be proven",
             vec![
                 crate::RefusalFact::new(

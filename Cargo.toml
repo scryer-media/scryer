@@ -62,7 +62,7 @@ serde = { version = "1.0", features = ["derive"] }
 # turns on the parser with its `runtime-media-analysis` feature.
 mediaprobe = { version = "0.6.0", default-features = false }
 serde_json = { version = "1.0", features = ["float_roundtrip", "preserve_order"] }
-base64 = "0.23"
+base64-simd = "0.8"
 dotenvy = "0.15"
 thiserror = "2.0"
 async-trait = "0.1"
@@ -70,8 +70,8 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "json", "tracing-log"] }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1.29", features = ["v4", "serde"] }
-async-graphql = { version = "=8.0.0-rc.5", default-features = false, features = ["chrono", "dataloader", "tokio"] }
-async-graphql-parser = "=8.0.0-rc.5"
+graphql-turbo = { version = "1.0.0", default-features = false, features = ["chrono"] }
+graphql-turbo-parser = "1.0.0"
 # OpenID Connect and OAuth 2 (the client's half), passkeys and one-time codes.
 scryer-media-auth = { git = "https://github.com/scryer-media/scryer-media-auth.git", tag = "v0.1.2", features = ["passkey", "otp"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
@@ -135,28 +135,16 @@ opt-level = 1
 [profile.dev.package.scryer-image-processing]
 opt-level = 3
 
-[profile.dev.package.rav1e]
+[profile.dev.package.avif-turbo]
 opt-level = 3
 
-[profile.dev.package.ravif]
+[profile.dev.package.image-resize-turbo]
 opt-level = 3
 
-[profile.dev.package.re_rav1d]
+[profile.dev.package.jpeg-turbo]
 opt-level = 3
 
-[profile.dev.package.zenwebp]
-opt-level = 3
-
-[profile.dev.package.zenyuv]
-opt-level = 3
-
-[profile.dev.package.garb]
-opt-level = 3
-
-[profile.dev.package.archmage]
-opt-level = 3
-
-[profile.dev.package.magetypes]
+[profile.dev.package.webp-turbo]
 opt-level = 3
 
 [profile.dev.package.image]
@@ -169,12 +157,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.fdeflate]
-opt-level = 3
-
-[profile.dev.package.zune-jpeg]
-opt-level = 3
-
-[profile.dev.package.zune-core]
 opt-level = 3
 
 [profile.dev.package.resvg]
@@ -346,34 +328,19 @@ opt-level = 3
 [profile.release-lean.package.miniz_oxide]
 opt-level = 3
 
-[profile.release-lean.package.rav1e]
+[profile.release-lean.package.avif-turbo]
+opt-level = 3
+
+[profile.release-lean.package.image-resize-turbo]
+opt-level = 3
+
+[profile.release-lean.package.jpeg-turbo]
 opt-level = 3
 
 [profile.release-lean.package.scryer-image-processing]
 opt-level = 3
 
-[profile.release-lean.package.re_rav1d]
-opt-level = 3
-
-[profile.release-lean.package.zenwebp]
-opt-level = 3
-
-[profile.release-lean.package.zenyuv]
-opt-level = 3
-
-[profile.release-lean.package.garb]
-opt-level = 3
-
-[profile.release-lean.package.archmage]
-opt-level = 3
-
-[profile.release-lean.package.magetypes]
-opt-level = 3
-
-[profile.release-lean.package.zune-jpeg]
-opt-level = 3
-
-[profile.release-lean.package.zune-core]
+[profile.release-lean.package.webp-turbo]
 opt-level = 3
 
 [profile.release-lean.package.png]
@@ -455,34 +422,19 @@ opt-level = 3
 [profile.rc.package.miniz_oxide]
 opt-level = 3
 
-[profile.rc.package.rav1e]
+[profile.rc.package.avif-turbo]
+opt-level = 3
+
+[profile.rc.package.image-resize-turbo]
+opt-level = 3
+
+[profile.rc.package.jpeg-turbo]
 opt-level = 3
 
 [profile.rc.package.scryer-image-processing]
 opt-level = 3
 
-[profile.rc.package.re_rav1d]
-opt-level = 3
-
-[profile.rc.package.zenwebp]
-opt-level = 3
-
-[profile.rc.package.zenyuv]
-opt-level = 3
-
-[profile.rc.package.garb]
-opt-level = 3
-
-[profile.rc.package.archmage]
-opt-level = 3
-
-[profile.rc.package.magetypes]
-opt-level = 3
-
-[profile.rc.package.zune-jpeg]
-opt-level = 3
-
-[profile.rc.package.zune-core]
+[profile.rc.package.webp-turbo]
 opt-level = 3
 
 [profile.rc.package.png]
@@ -554,12 +506,3 @@ opt-level = 3
 
 [profile.dev.package.wasmtime-internal-cranelift]
 opt-level = 3
-
-# Scryer's forks of image crates, pinned to one revision of the forks
-# repository: the JPEG decoder can refuse a truncated image instead of
-# filling in what is missing, and decode row by row; the AV1 encoder holds
-# less memory while it encodes a still picture.
-[patch.crates-io]
-rav1e = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
-zune-core = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
-zune-jpeg = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }

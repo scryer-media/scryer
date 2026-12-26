@@ -221,8 +221,8 @@ pub(super) fn invalid_argument(argument: &'static str, problem: &str) -> ErrorDa
 /// Runs one GraphQL request as the caller.
 pub(super) async fn execute(
     context: &ToolContext,
-    request: async_graphql::Request,
-) -> async_graphql::Response {
+    request: graphql_turbo::Request,
+) -> graphql_turbo::Response {
     execute_graphql_as_api_key_caller(&context.auth, &context.caller, request).await
 }
 

@@ -1,9 +1,6 @@
 use super::{CatalogRefreshStateValue, Long, MediaFacetValue};
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
-use scryer_domain::{
-    ConditionOp, ConfigFieldRole, ConfigFieldType, ConfigFieldValueSource, FieldCondition,
-};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 // ── Plugins ────────────────────────────────────────────────────────────────
 
@@ -360,7 +357,7 @@ pub struct ManualPluginUploadInput {
 /// Identifier returned after uninstalling a plugin.
 pub struct UninstallPluginPayload {
     /// Uninstalled plugin ID.
-    pub plugin_id: async_graphql::ID,
+    pub plugin_id: graphql_turbo::ID,
 }
 
 #[derive(InputObject)]
@@ -420,23 +417,6 @@ pub enum PluginConfigFieldTypeValue {
     Info,
 }
 
-impl PluginConfigFieldTypeValue {
-    pub fn from_domain(value: ConfigFieldType) -> Self {
-        match value {
-            ConfigFieldType::String => Self::String,
-            ConfigFieldType::Password => Self::Password,
-            ConfigFieldType::Multiline => Self::Multiline,
-            ConfigFieldType::Bool => Self::Bool,
-            ConfigFieldType::Select => Self::Select,
-            ConfigFieldType::FilteredSelect => Self::FilteredSelect,
-            ConfigFieldType::Number => Self::Number,
-            ConfigFieldType::Path => Self::Path,
-            ConfigFieldType::Tag => Self::Tag,
-            ConfigFieldType::Info => Self::Info,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Source of a provider configuration value.
@@ -447,15 +427,6 @@ pub enum PluginConfigValueSourceValue {
     HostBinding,
 }
 
-impl PluginConfigValueSourceValue {
-    pub fn from_domain(value: ConfigFieldValueSource) -> Self {
-        match value {
-            ConfigFieldValueSource::User => Self::User,
-            ConfigFieldValueSource::HostBinding => Self::HostBinding,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Semantic role assigned to a provider configuration field.
@@ -464,15 +435,6 @@ pub enum PluginConfigFieldRoleValue {
     ConnectionUrl,
     /// Field takes the answer to the sign-in challenge shown beside it.
     LoginChallengeAnswer,
-}
-
-impl PluginConfigFieldRoleValue {
-    pub fn from_domain(value: ConfigFieldRole) -> Self {
-        match value {
-            ConfigFieldRole::ConnectionUrl => Self::ConnectionUrl,
-            ConfigFieldRole::LoginChallengeAnswer => Self::LoginChallengeAnswer,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -491,18 +453,6 @@ pub enum PluginConditionOpValue {
     NonEmpty,
 }
 
-impl PluginConditionOpValue {
-    pub fn from_domain(value: ConditionOp) -> Self {
-        match value {
-            ConditionOp::Eq => Self::Eq,
-            ConditionOp::Ne => Self::Ne,
-            ConditionOp::In => Self::In,
-            ConditionOp::NotIn => Self::NotIn,
-            ConditionOp::NonEmpty => Self::NonEmpty,
-        }
-    }
-}
-
 #[derive(SimpleObject, Clone)]
 /// Predicate over another configuration field's current value.
 pub struct PluginFieldConditionPayload {
@@ -512,16 +462,6 @@ pub struct PluginFieldConditionPayload {
     pub op: PluginConditionOpValue,
     /// Values compared against; empty for NON_EMPTY.
     pub values: Vec<String>,
-}
-
-impl PluginFieldConditionPayload {
-    pub fn from_domain(condition: FieldCondition) -> Self {
-        Self {
-            key: condition.key,
-            op: PluginConditionOpValue::from_domain(condition.op),
-            values: condition.values,
-        }
-    }
 }
 
 #[derive(SimpleObject, Clone)]

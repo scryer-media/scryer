@@ -4,7 +4,6 @@
 //! compile time, so whatever fetches them must build in a fresh clone first.
 
 use anyhow::{Context, Result, anyhow, bail};
-use base64::Engine;
 use chrono::{DateTime, Utc};
 use rustls_pki_types::CertificateDer;
 use serde::{Deserialize, Serialize};
@@ -92,8 +91,8 @@ struct TimeRange {
 }
 
 fn decode_trust_base64(value: &str, label: &str) -> Result<Vec<u8>> {
-    base64::engine::general_purpose::STANDARD
-        .decode(value)
+    base64_simd::STANDARD
+        .decode_to_vec(value)
         .with_context(|| format!("failed to decode Sigstore {label}"))
 }
 

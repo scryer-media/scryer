@@ -1,17 +1,10 @@
-use async_graphql::{ComplexObject, Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
-use scryer_application::transcoding::workers::{
-    self as domain,
-    check_in::{
-        FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerFfmpegBuild, WorkerRuntime,
-    },
-};
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::types::Long;
-
+use crate::resolve::*;
 use crate::transcode_worker_capabilities::TranscodeWorkerCapabilitiesPayload;
 use crate::transcode_worker_schedules::{
     TranscodeWorkerScheduleInput, TranscodeWorkerSchedulePayload,
 };
+use graphql_turbo::{ComplexObject, Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
+use scryer_interface_media::types::Long;
 
 /// A worker's state, from what Scryer has stored about it.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -27,18 +20,6 @@ pub enum TranscodeWorkerStatusValue {
     NeverConnected,
     /// It has checked in; see `lastSeenAt` and `connected`.
     Seen,
-}
-
-impl From<domain::WorkerStatus> for TranscodeWorkerStatusValue {
-    fn from(value: domain::WorkerStatus) -> Self {
-        match value {
-            domain::WorkerStatus::Revoked => Self::Revoked,
-            domain::WorkerStatus::AwaitingEnrolment => Self::AwaitingEnrolment,
-            domain::WorkerStatus::EnrolmentExpired => Self::EnrolmentExpired,
-            domain::WorkerStatus::NeverConnected => Self::NeverConnected,
-            domain::WorkerStatus::Seen => Self::Seen,
-        }
-    }
 }
 
 /// Where a worker's version stands against the newest release.
@@ -57,19 +38,6 @@ pub enum TranscodeWorkerStandingValue {
     Current,
     /// A newer release exists; the worker is still used.
     Behind,
-}
-
-impl From<domain::WorkerVersionStanding> for TranscodeWorkerStandingValue {
-    fn from(value: domain::WorkerVersionStanding) -> Self {
-        match value {
-            domain::WorkerVersionStanding::NotReported => Self::NotReported,
-            domain::WorkerVersionStanding::Refused => Self::Refused,
-            domain::WorkerVersionStanding::TooNew => Self::TooNew,
-            domain::WorkerVersionStanding::LatestUnknown => Self::LatestUnknown,
-            domain::WorkerVersionStanding::Current => Self::Current,
-            domain::WorkerVersionStanding::Behind => Self::Behind,
-        }
-    }
 }
 
 /// How a worker runs.
@@ -124,18 +92,6 @@ pub enum TranscodeWorkerFfmpegSourceValue {
     Unknown,
 }
 
-impl From<FfmpegSource> for TranscodeWorkerFfmpegSourceValue {
-    fn from(value: FfmpegSource) -> Self {
-        match value {
-            FfmpegSource::Bundled => Self::Bundled,
-            FfmpegSource::Operator => Self::Operator,
-            FfmpegSource::Path => Self::Path,
-            FfmpegSource::Jellyfin => Self::Jellyfin,
-            FfmpegSource::Unknown => Self::Unknown,
-        }
-    }
-}
-
 /// Whose build a worker's ffmpeg is. Reading discs, drawing their menus and
 /// making previews need Scryer's own build at a recent enough level.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -149,17 +105,6 @@ pub enum TranscodeWorkerFfmpegBuildValue {
     Outside,
     /// No ffmpeg was reported.
     Unknown,
-}
-
-impl From<WorkerFfmpegBuild> for TranscodeWorkerFfmpegBuildValue {
-    fn from(value: WorkerFfmpegBuild) -> Self {
-        match value {
-            WorkerFfmpegBuild::Current => Self::Current,
-            WorkerFfmpegBuild::Outdated => Self::Outdated,
-            WorkerFfmpegBuild::Outside => Self::Outside,
-            WorkerFfmpegBuild::Unknown => Self::Unknown,
-        }
-    }
 }
 
 /// What is known about the newest worker release.
@@ -180,92 +125,48 @@ pub enum TranscodeWorkerReleaseStateValue {
 #[graphql(name = "TranscodeWorkerCheckIn")]
 pub struct TranscodeWorkerCheckInPayload {
     /// How the worker runs.
-    runtime: TranscodeWorkerRuntimeValue,
+    pub(crate) runtime: TranscodeWorkerRuntimeValue,
     /// Which distribution it is.
-    distribution: TranscodeWorkerDistributionValue,
+    pub(crate) distribution: TranscodeWorkerDistributionValue,
     /// Operating system name.
-    os_name: Option<String>,
+    pub(crate) os_name: Option<String>,
     /// Operating system version.
-    os_version: Option<String>,
+    pub(crate) os_version: Option<String>,
     /// CPU architecture.
-    architecture: Option<String>,
+    pub(crate) architecture: Option<String>,
     /// CPU model.
-    cpu_model: Option<String>,
+    pub(crate) cpu_model: Option<String>,
     /// Logical CPU threads.
-    cpu_threads: Option<i32>,
+    pub(crate) cpu_threads: Option<i32>,
     /// Total memory in bytes.
-    memory_total_bytes: Option<Long>,
+    pub(crate) memory_total_bytes: Option<Long>,
     /// Scratch space size in bytes.
-    scratch_total_bytes: Option<Long>,
+    pub(crate) scratch_total_bytes: Option<Long>,
     /// Free scratch space in bytes.
-    scratch_free_bytes: Option<Long>,
+    pub(crate) scratch_free_bytes: Option<Long>,
     /// The scratch folder write test.
-    scratch_write_test: TranscodeWorkerScratchTestValue,
+    pub(crate) scratch_write_test: TranscodeWorkerScratchTestValue,
     /// Whether free scratch space is below the worker's floor.
-    scratch_below_floor: bool,
+    pub(crate) scratch_below_floor: bool,
     /// Whether ffmpeg was found.
-    ffmpeg_found: bool,
+    pub(crate) ffmpeg_found: bool,
     /// The ffmpeg version.
-    ffmpeg_version: Option<String>,
+    pub(crate) ffmpeg_version: Option<String>,
     /// Encoders the worker's ffmpeg offers.
-    encoders_offered: Vec<String>,
+    pub(crate) encoders_offered: Vec<String>,
     /// Hardware encoders that passed the worker's probe.
-    hardware_encoders_passed: Vec<String>,
+    pub(crate) hardware_encoders_passed: Vec<String>,
     /// Whether the worker takes only jobs that use a hardware encoder.
-    hardware_only: bool,
+    pub(crate) hardware_only: bool,
     /// Stable health problem codes, prefixed `WORKER_`.
-    health_problems: Vec<String>,
+    pub(crate) health_problems: Vec<String>,
     /// Jobs the worker parked since its state folder was made. The ones
     /// Scryer holds are `TranscodeWorker.parkedJobCount`.
-    parked_total: Long,
+    pub(crate) parked_total: Long,
 }
 
-fn long(value: Option<u64>) -> Option<Long> {
+pub(crate) fn long(value: Option<u64>) -> Option<Long> {
     value.map(|value| Long(i64::try_from(value).unwrap_or(i64::MAX)))
-}
-
-impl From<domain::WorkerCheckIn> for TranscodeWorkerCheckInPayload {
-    fn from(value: domain::WorkerCheckIn) -> Self {
-        Self {
-            runtime: match value.runtime {
-                WorkerRuntime::Container => TranscodeWorkerRuntimeValue::Container,
-                WorkerRuntime::Native => TranscodeWorkerRuntimeValue::Native,
-                WorkerRuntime::Unknown => TranscodeWorkerRuntimeValue::Unknown,
-            },
-            distribution: match value.distribution {
-                WorkerDistribution::Container => TranscodeWorkerDistributionValue::Container,
-                WorkerDistribution::Standalone => TranscodeWorkerDistributionValue::Standalone,
-                WorkerDistribution::Unknown => TranscodeWorkerDistributionValue::Unknown,
-            },
-            os_name: value.os_name,
-            os_version: value.os_version,
-            architecture: value.arch.name().map(str::to_string),
-            cpu_model: value.cpu_model,
-            cpu_threads: value
-                .cpu_threads
-                .map(|threads| i32::try_from(threads).unwrap_or(i32::MAX)),
-            memory_total_bytes: long(value.memory_total_bytes),
-            scratch_total_bytes: long(value.scratch_total_bytes),
-            scratch_free_bytes: long(value.scratch_free_bytes),
-            scratch_write_test: match value.scratch_write_test {
-                ScratchWriteTest::Passed => TranscodeWorkerScratchTestValue::Passed,
-                ScratchWriteTest::Failed => TranscodeWorkerScratchTestValue::Failed,
-                ScratchWriteTest::NotRun => TranscodeWorkerScratchTestValue::NotRun,
-            },
-            scratch_below_floor: value.scratch_below_floor,
-            ffmpeg_found: value.ffmpeg.found,
-            ffmpeg_version: value.ffmpeg.version,
-            encoders_offered: value.ffmpeg.encoders,
-            hardware_encoders_passed: value.hardware_encoders_passed,
-            hardware_only: value.hardware_only,
-            health_problems: value
-                .health_problems
-                .iter()
-                .map(|problem| problem.code().to_string())
-                .collect(),
-            parked_total: Long(i64::try_from(value.parked_total).unwrap_or(i64::MAX)),
-        }
-    }
 }
 
 /// A problem Scryer found in a worker's check-in, with the facts behind it.
@@ -273,22 +174,12 @@ impl From<domain::WorkerCheckIn> for TranscodeWorkerCheckInPayload {
 #[graphql(name = "TranscodeWorkerProblem")]
 pub struct TranscodeWorkerProblemPayload {
     /// Stable code, prefixed `WORKER_`.
-    code: String,
+    pub(crate) code: String,
     /// The ffmpeg release the worker reported, as `major.minor`; null when it
     /// reported none.
-    ffmpeg_release: Option<String>,
+    pub(crate) ffmpeg_release: Option<String>,
     /// The oldest ffmpeg release Scryer uses, as `major.minor`.
-    minimum_ffmpeg_release: String,
-}
-
-impl From<domain::WorkerProblem> for TranscodeWorkerProblemPayload {
-    fn from(value: domain::WorkerProblem) -> Self {
-        Self {
-            code: value.code.code().to_string(),
-            ffmpeg_release: value.ffmpeg_release.map(|release| release.to_string()),
-            minimum_ffmpeg_release: value.minimum_ffmpeg_release.to_string(),
-        }
-    }
+    pub(crate) minimum_ffmpeg_release: String,
 }
 
 /// A registered transcode worker.
@@ -296,67 +187,68 @@ impl From<domain::WorkerProblem> for TranscodeWorkerProblemPayload {
 #[graphql(name = "TranscodeWorker", complex)]
 pub struct TranscodeWorkerPayload {
     /// Identifies the worker to the mutations; not for display.
-    id: ID,
+    pub(crate) id: ID,
     /// The name an administrator gave it.
-    name: String,
+    pub(crate) name: String,
     /// Its state from stored facts.
-    status: TranscodeWorkerStatusValue,
+    pub(crate) status: TranscodeWorkerStatusValue,
     /// Its version against the newest release.
-    standing: TranscodeWorkerStandingValue,
+    pub(crate) standing: TranscodeWorkerStandingValue,
     /// When it was registered.
-    created_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
     /// When its enrolment token stops working; null once enrolled.
-    enrolment_expires_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub(crate) enrolment_expires_at: Option<chrono::DateTime<chrono::Utc>>,
     /// When it was revoked.
-    revoked_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub(crate) revoked_at: Option<chrono::DateTime<chrono::Utc>>,
     /// When it last checked in or sent a heartbeat.
-    last_seen_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub(crate) last_seen_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Whether it is connected to Scryer now.
-    connected: bool,
+    pub(crate) connected: bool,
     /// Bytes of disc reads it keeps in its scratch folder, so that a read
     /// started again does not begin from nothing. They make way for a job
     /// that needs the room. 0 while it is not connected.
-    scratch_kept_bytes: Long,
+    pub(crate) scratch_kept_bytes: Long,
     /// The version it reported.
-    worker_version: Option<String>,
+    pub(crate) worker_version: Option<String>,
     /// The link protocol version it reported.
-    protocol_version: Option<Long>,
+    pub(crate) protocol_version: Option<Long>,
     /// Whether it reported a job in progress.
-    busy: bool,
+    pub(crate) busy: bool,
     /// Whether it may be given jobs; false while it is paused on its machine.
     /// A worker that may not stays listed; `problems`, `standing` and
     /// `status` say why.
-    takes_jobs: bool,
+    pub(crate) takes_jobs: bool,
     /// Problems Scryer found in its check-in. Its own reports are in
     /// `checkIn.healthProblems`.
-    problems: Vec<TranscodeWorkerProblemPayload>,
+    pub(crate) problems: Vec<TranscodeWorkerProblemPayload>,
     /// The release of the ffmpeg it chose, as `major.minor`; null when it
     /// reported none or the release could not be read.
-    ffmpeg_release: Option<String>,
+    pub(crate) ffmpeg_release: Option<String>,
     /// Where the ffmpeg it chose came from.
-    ffmpeg_source: TranscodeWorkerFfmpegSourceValue,
+    pub(crate) ffmpeg_source: TranscodeWorkerFfmpegSourceValue,
     /// Whether the ffmpeg it chose is Scryer's own build, recent enough for
     /// reading discs, drawing their menus and making previews.
-    ffmpeg_build: TranscodeWorkerFfmpegBuildValue,
+    pub(crate) ffmpeg_build: TranscodeWorkerFfmpegBuildValue,
     /// Its last check-in.
-    check_in: Option<TranscodeWorkerCheckInPayload>,
+    pub(crate) check_in: Option<TranscodeWorkerCheckInPayload>,
     /// Jobs it parked that wait for an administrator to release them; see
     /// `transcodeWorkerParkedJobs`.
-    parked_job_count: i32,
+    pub(crate) parked_job_count: i32,
     /// Whether the dispatcher may give it jobs: false once it holds more
     /// than three parked jobs, or after it failed five passes in a row
     /// across different jobs, until it checks in again. `takesJobs` covers
     /// its version and ffmpeg.
-    accepts_dispatch: bool,
+    pub(crate) accepts_dispatch: bool,
     /// Why `acceptsDispatch` is false, as a stable reason code
     /// (`TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS`,
     /// `TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES`); null when it is true.
-    dispatch_refusal_reason: Option<String>,
+    pub(crate) dispatch_refusal_reason: Option<String>,
     /// The CPU threads the worker gives a pass's software work.
-    cpu_threads: crate::transcode_executors::TranscodeExecutorThreadsPayload,
+    pub(crate) cpu_threads: crate::transcode_executors::TranscodeExecutorThreadsPayload,
     /// Capabilities read ahead for a list; `None` when not read.
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
-    preloaded_capabilities: Option<Option<domain::WorkerCapabilities>>,
+    pub(crate) preloaded_capabilities: Option<Option<app_workers::WorkerCapabilities>>,
 }
 
 #[ComplexObject]
@@ -388,86 +280,21 @@ impl TranscodeWorkerPayload {
     }
 }
 
-impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
-    fn from(value: domain::TranscodeWorkerView) -> Self {
-        let dispatch_refusal_reason = value.dispatch_refusal_reason();
-        let parked_job_count = i32::try_from(value.parked_jobs.unwrap_or(0)).unwrap_or(i32::MAX);
-        let worker = value.worker;
-        Self {
-            id: ID(worker.id),
-            name: worker.name,
-            status: value.status.into(),
-            standing: value.standing.into(),
-            created_at: worker.created_at,
-            enrolment_expires_at: worker.enrolment_expires_at,
-            revoked_at: worker.revoked_at,
-            last_seen_at: worker.last_heartbeat_at,
-            connected: value.connected,
-            scratch_kept_bytes: long(Some(value.scratch_kept_bytes)).unwrap_or(Long(0)),
-            worker_version: worker.worker_version,
-            protocol_version: worker.protocol_version.map(Long),
-            busy: worker.current_run_id.is_some(),
-            takes_jobs: value.takes_jobs,
-            problems: value.problems.into_iter().map(Into::into).collect(),
-            ffmpeg_release: worker.ffmpeg_release.map(|release| release.to_string()),
-            ffmpeg_source: worker.ffmpeg_source.into(),
-            ffmpeg_build: worker
-                .check_in
-                .as_ref()
-                .map_or(WorkerFfmpegBuild::Unknown, |check_in| {
-                    check_in.ffmpeg.build()
-                })
-                .into(),
-            check_in: worker.check_in.map(Into::into),
-            cpu_threads: worker.cpu_threads.into(),
-            parked_job_count,
-            accepts_dispatch: dispatch_refusal_reason.is_none(),
-            dispatch_refusal_reason: dispatch_refusal_reason
-                .map(|reason| reason.code().to_string()),
-            preloaded_capabilities: None,
-        }
-    }
-}
-
 /// The registered workers and the newest release they are judged against.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeWorkers")]
 pub struct TranscodeWorkersPayload {
     /// Every worker, by name.
-    workers: Vec<TranscodeWorkerPayload>,
+    pub(crate) workers: Vec<TranscodeWorkerPayload>,
     /// What is known about the newest worker release.
-    latest_release_state: TranscodeWorkerReleaseStateValue,
+    pub(crate) latest_release_state: TranscodeWorkerReleaseStateValue,
     /// The newest worker release's version, when known.
-    latest_version: Option<String>,
+    pub(crate) latest_version: Option<String>,
     /// The oldest link protocol version Scryer accepts.
-    minimum_protocol_version: Long,
+    pub(crate) minimum_protocol_version: Long,
     /// The oldest ffmpeg release a worker may run and be given jobs, as
     /// `major.minor`.
-    minimum_ffmpeg_release: String,
-}
-
-impl From<domain::TranscodeWorkers> for TranscodeWorkersPayload {
-    fn from(value: domain::TranscodeWorkers) -> Self {
-        let (latest_release_state, latest_version) = match value.latest_release {
-            domain::LatestWorkerRelease::Unknown => {
-                (TranscodeWorkerReleaseStateValue::Unknown, None)
-            }
-            domain::LatestWorkerRelease::NoReleases => {
-                (TranscodeWorkerReleaseStateValue::NoReleases, None)
-            }
-            domain::LatestWorkerRelease::Known(version) => (
-                TranscodeWorkerReleaseStateValue::Known,
-                Some(version.to_string()),
-            ),
-        };
-        Self {
-            workers: value.workers.into_iter().map(Into::into).collect(),
-            latest_release_state,
-            latest_version,
-            minimum_protocol_version: Long(domain::MIN_LINK_PROTOCOL_VERSION),
-            minimum_ffmpeg_release: domain::MIN_FFMPEG_RELEASE.to_string(),
-        }
-    }
+    pub(crate) minimum_ffmpeg_release: String,
 }
 
 /// A job a worker parked: its passes kept failing in a way retrying does
@@ -477,24 +304,24 @@ impl From<domain::TranscodeWorkers> for TranscodeWorkersPayload {
 #[graphql(name = "TranscodeWorkerParkedJob")]
 pub struct TranscodeWorkerParkedJobPayload {
     /// The worker holding it.
-    worker_id: ID,
+    pub(crate) worker_id: ID,
     /// The parked job.
-    job_id: String,
+    pub(crate) job_id: String,
     /// The run whose passes failed.
-    run: Long,
+    pub(crate) run: Long,
     /// The worker's stable reason code: `WORKER_PANIC_LOOP`,
     /// `WORKER_CRASH_LOOP`, or `UNKNOWN` for one this Scryer does not know.
-    reason: String,
+    pub(crate) reason: String,
     /// Failures in a row that parked it.
-    strikes: i32,
+    pub(crate) strikes: i32,
     /// The last failure, as the worker reported it.
-    error: String,
+    pub(crate) error: String,
     /// When the worker parked it.
-    parked_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) parked_at: chrono::DateTime<chrono::Utc>,
     /// When Scryer received the report.
-    received_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) received_at: chrono::DateTime<chrono::Utc>,
     /// What the job transcodes; null when the job or its title is gone.
-    subject: Option<TranscodeJobSubjectPayload>,
+    pub(crate) subject: Option<TranscodeJobSubjectPayload>,
 }
 
 /// What a transcode job transcodes, as people name it.
@@ -502,53 +329,25 @@ pub struct TranscodeWorkerParkedJobPayload {
 #[graphql(name = "TranscodeJobSubject")]
 pub struct TranscodeJobSubjectPayload {
     /// The title's name.
-    title_name: String,
+    pub(crate) title_name: String,
     /// The episode's season number, for an episode.
-    season_number: Option<String>,
+    pub(crate) season_number: Option<String>,
     /// The episode's number, for an episode.
-    episode_number: Option<String>,
-}
-
-impl From<scryer_application::transcoding::jobs::TranscodeJobSubject>
-    for TranscodeJobSubjectPayload
-{
-    fn from(value: scryer_application::transcoding::jobs::TranscodeJobSubject) -> Self {
-        Self {
-            title_name: value.title_name,
-            season_number: value.season_number,
-            episode_number: value.episode_number,
-        }
-    }
-}
-
-impl From<domain::ParkedJob> for TranscodeWorkerParkedJobPayload {
-    fn from(value: domain::ParkedJob) -> Self {
-        Self {
-            worker_id: ID(value.worker_id),
-            job_id: value.job_id,
-            run: Long(i64::from(value.run)),
-            reason: value.reason,
-            strikes: i32::try_from(value.strikes).unwrap_or(i32::MAX),
-            error: value.error,
-            parked_at: value.parked_at,
-            received_at: value.received_at,
-            subject: None,
-        }
-    }
+    pub(crate) episode_number: Option<String>,
 }
 
 /// A newly registered worker and its enrolment token.
 #[derive(SimpleObject)]
 pub struct RegisterTranscodeWorkerPayload {
     /// The worker, awaiting enrolment.
-    worker: TranscodeWorkerPayload,
+    pub(crate) worker: TranscodeWorkerPayload,
     /// The single-use enrolment token. Returned only here and never again;
     /// Scryer keeps only its hash.
-    enrolment_token: String,
+    pub(crate) enrolment_token: String,
     /// What the worker is given to enrol: Scryer's link address, the
     /// fingerprint of its link key and the token. Null while the worker link
     /// is not listening. Returned only here and never again.
-    enrolment_string: Option<String>,
+    pub(crate) enrolment_string: Option<String>,
 }
 
 #[derive(Default)]

@@ -231,7 +231,7 @@ impl AppUseCase {
         let id = patch.id.trim().to_string();
         if id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::CONNECTION_ID_REQUIRED,
+                crate::MediaServerReason::ConnectionIdRequired,
                 "media server connection id is required",
             ));
         }
@@ -243,7 +243,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_servers::CONNECTION_NOT_FOUND,
+                    crate::MediaServerReason::ConnectionNotFound,
                     format!("media server connection {id}"),
                 )
             })?;
@@ -264,7 +264,10 @@ impl AppUseCase {
                 .has_external_accounts(&id)
                 .await?
         {
-            return Err(AppError::validation_refused(crate::error_reasons::media_servers::CANNOT_CHANGE_PROVIDER_CONNECTION_LINKED_ACCOUNTS, "cannot change provider for a connection with linked accounts"));
+            return Err(AppError::validation_refused(
+                crate::MediaServerReason::CannotChangeProviderConnectionLinkedAccounts,
+                "cannot change provider for a connection with linked accounts",
+            ));
         }
         let requested_machine_id = if patch.clear_machine_id {
             None
@@ -303,7 +306,10 @@ impl AppUseCase {
         };
         let enabled = patch.enabled.unwrap_or(existing.enabled);
         if provider == MediaServerProvider::Emby && enabled && patch.clear_api_key {
-            return Err(AppError::validation_refused(crate::error_reasons::media_servers::ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY, "an enabled Emby connection must retain a verified API key"));
+            return Err(AppError::validation_refused(
+                crate::MediaServerReason::EnabledEmbyConnectionMustRetainVerifiedApiKey,
+                "an enabled Emby connection must retain a verified API key",
+            ));
         }
         let mut base_url = patch
             .base_url
@@ -350,7 +356,10 @@ impl AppUseCase {
             && !rotate_emby_credentials
         {
             let stored_api_key = api_key.as_deref().ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::media_servers::CHANGING_EMBY_SERVER_URL_REQUIRES_STORED_API_KEY, "changing an Emby server URL requires a stored API key")
+                AppError::validation_refused(
+                    crate::MediaServerReason::ChangingEmbyServerUrlRequiresStoredApiKey,
+                    "changing an Emby server URL requires a stored API key",
+                )
             })?;
             let identity = self
                 .services
@@ -362,7 +371,10 @@ impl AppUseCase {
             emby_server_id = Some(identity.server_id);
         }
         if emby_connect_enabled && emby_server_id.is_none() {
-            return Err(AppError::validation_refused(crate::error_reasons::media_servers::EMBY_CONNECT_LOGIN_REQUIRES_VERIFIED_SERVER_IDENTITY, "Emby Connect login requires a verified server identity"));
+            return Err(AppError::validation_refused(
+                crate::MediaServerReason::EmbyConnectLoginRequiresVerifiedServerIdentity,
+                "Emby Connect login requires a verified server identity",
+            ));
         }
 
         let normalized = self
@@ -491,7 +503,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::CONNECTION_REFERENCED_LINKED_ACCOUNTS,
+                crate::MediaServerReason::ConnectionReferencedLinkedAccounts,
                 "media server connection is referenced by linked accounts; disable it instead",
             ));
         }
@@ -503,7 +515,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::CONNECTION_REFERENCED_NOTIFICATION_CHANNELS,
+                crate::MediaServerReason::ConnectionReferencedNotificationChannels,
                 "media server connection is referenced by notification channels; disable it instead",
             ));
         }
@@ -558,7 +570,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_servers::CONNECTION_NOT_FOUND,
+                    crate::MediaServerReason::ConnectionNotFound,
                     format!("media server connection {}", id.trim()),
                 )
             })?;
@@ -572,7 +584,10 @@ impl AppUseCase {
                 .map(str::trim)
                 .filter(|value| !value.is_empty())
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::media_servers::EMBY_CONNECTION_TEST_REQUIRES_SAVED_INTEGRATION_API_KEY, "Emby connection test requires a saved integration API key")
+                    AppError::validation_refused(
+                        crate::MediaServerReason::EmbyConnectionTestRequiresSavedIntegrationApiKey,
+                        "Emby connection test requires a saved integration API key",
+                    )
                 })?;
             let identity = self
                 .services
@@ -638,7 +653,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::media_servers::SILO_NOT_DETECTED,
+                    crate::MediaServerReason::SiloNotDetected,
                     "the Silo API address did not answer as Silo's v2 API",
                 )
             })?;
@@ -694,7 +709,7 @@ impl AppUseCase {
         let id = id.trim().to_string();
         if id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::CONNECTION_ID_REQUIRED,
+                crate::MediaServerReason::ConnectionIdRequired,
                 "media server connection id is required",
             ));
         }
@@ -732,8 +747,10 @@ impl AppUseCase {
             && (login_enabled || linking_enabled || auto_add_enabled)
             && machine_id.is_none()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::media_servers::DISCOVER_SELECT_PLEX_SERVER_BEFORE_ENABLING_LOGIN_LINKING_AUTO_ADD, "Discover and select a Plex server before enabling login, linking, or auto-add"
-                    ));
+            return Err(AppError::validation_refused(
+                crate::MediaServerReason::DiscoverSelectPlexServerBeforeEnablingLoginLinkingAutoAdd,
+                "Discover and select a Plex server before enabling login, linking, or auto-add",
+            ));
         }
 
         Ok(MediaServerConnection {
@@ -804,7 +821,7 @@ impl AppUseCase {
                     || connection.linking_enabled
                     || connection.auto_add_enabled;
                 if has_auth_capability && connection.machine_id.is_none() {
-                    return Err(AppError::validation_refused(crate::error_reasons::media_servers::DISCOVER_SELECT_PLEX_SERVER_BEFORE_ENABLING_LOGIN_LINKING_AUTO_ADD, "Discover and select a Plex server before enabling login, linking, or auto-add"
+                    return Err(AppError::validation_refused(crate::MediaServerReason::DiscoverSelectPlexServerBeforeEnablingLoginLinkingAutoAdd, "Discover and select a Plex server before enabling login, linking, or auto-add"
                             ));
                 }
                 let token = plex_auth_token
@@ -812,7 +829,7 @@ impl AppUseCase {
                     .filter(|value| !value.is_empty());
                 if require_plex_token && token.is_none() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::media_servers::SIGN_PLEX_TEST_CONNECTION,
+                        crate::MediaServerReason::SignPlexTestConnection,
                         "Sign in with Plex to test this connection",
                     ));
                 }
@@ -826,7 +843,10 @@ impl AppUseCase {
                     if let Some(machine_id) = connection.machine_id.as_deref()
                         && !servers.iter().any(|server| server.id == machine_id)
                     {
-                        return Err(AppError::unauthorized_reason(crate::error_reasons::media_servers::PLEX_ACCOUNT_DOES_NOT_ACCESS_SELECTED_SERVER, "Plex account does not have access to the selected server"));
+                        return Err(AppError::unauthorized_reason(
+                            crate::MediaServerReason::PlexAccountDoesNotAccessSelectedServer,
+                            "Plex account does not have access to the selected server",
+                        ));
                     }
                 }
             }
@@ -840,7 +860,10 @@ impl AppUseCase {
                     if !connection.enabled {
                         return Ok(());
                     }
-                    return Err(AppError::validation_refused(crate::error_reasons::media_servers::EMBY_CONNECTION_REQUIRES_VERIFIED_INTEGRATION_API_KEY, "Emby connection requires a verified integration API key"));
+                    return Err(AppError::validation_refused(
+                        crate::MediaServerReason::EmbyConnectionRequiresVerifiedIntegrationApiKey,
+                        "Emby connection requires a verified integration API key",
+                    ));
                 };
                 let identity = self
                     .services
@@ -854,7 +877,10 @@ impl AppUseCase {
                     )
                     .await?;
                 if connection.emby_server_id.as_deref() != Some(identity.server_id.as_str()) {
-                    return Err(AppError::validation_refused(crate::error_reasons::media_servers::EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION, "Emby server identity does not match the saved connection"));
+                    return Err(AppError::validation_refused(
+                        crate::MediaServerReason::EmbyServerIdentityDoesNotMatchSavedConnection,
+                        "Emby server identity does not match the saved connection",
+                    ));
                 }
             }
         }

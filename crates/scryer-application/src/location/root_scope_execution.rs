@@ -215,7 +215,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                    crate::LocationReason::LibraryNotFound,
                     format!("library {}", call.library_id),
                 )
             })?;
@@ -226,7 +226,7 @@ impl AppUseCase {
             .cloned()
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::ROOT_NOT_FOUND,
+                    crate::LocationReason::RootNotFound,
                     format!("root {} in library {}", call.root_id, call.library_id),
                 )
             })?;
@@ -674,7 +674,7 @@ impl AppUseCase {
                 let path = path.trim();
                 if path.is_empty() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::ROOT_NEW_PATH_REQUIRED,
+                        crate::LocationReason::RootNewPathRequired,
                         "choose a new path for this root".to_string(),
                     ));
                 }
@@ -712,7 +712,7 @@ impl AppUseCase {
                     .cloned()
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::location::ROOT_NOT_FOUND,
+                            crate::LocationReason::RootNotFound,
                             format!("root {root_id} in library {}", library.id),
                         )
                     })?;
@@ -983,7 +983,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                    crate::LocationReason::LibraryNotFound,
                     format!("library {}", tail.library_id),
                 )
             })?;
@@ -993,7 +993,7 @@ impl AppUseCase {
             .find(|root| root.id == tail.root_id)
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::LIBRARY_ROOT_NOT_FOUND,
+                    crate::LocationReason::LibraryRootNotFound,
                     format!("library root {}", tail.root_id),
                 )
             })?;
@@ -1242,7 +1242,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                    crate::LocationReason::LibraryNotFound,
                     format!("library {}", tail.library_id),
                 )
             })?;

@@ -8392,7 +8392,7 @@ async fn reconcile_library_numbering_change_tx(
     // switch, which renames them, may change the numbering of such a title.
     if has_files && numbering_change == NumberingChange::NoFiles {
         return Err(AppError::validation_refused(
-            scryer_application::error_reasons::library::NUMBERING_CHANGE_REQUIRES_RENAME,
+            scryer_application::LibraryReason::NumberingChangeRequiresRename,
             "this title has files; change its library numbering from the rename preview",
         ));
     }

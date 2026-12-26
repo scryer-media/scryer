@@ -147,7 +147,10 @@ impl AppUseCase {
             .apply_rule_pack_installation(&installation, None, &changed, &history)
             .await?
         {
-            return Err(AppError::validation_refused(crate::error_reasons::rules::BUNDLED_RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE, "bundled rule pack installation conflicted with another change".to_string()));
+            return Err(AppError::validation_refused(
+                crate::RuleReason::BundledRulePackInstallationConflictedAnotherChange,
+                "bundled rule pack installation conflicted with another change".to_string(),
+            ));
         }
         self.swap_user_rules_engine(engine);
         Ok(())
@@ -214,7 +217,7 @@ impl AppUseCase {
                 .any(|id| !pack.templates.iter().any(|template| &template.id == *id))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::ENABLED_TEMPLATES_INVALID,
+                crate::RuleReason::EnabledTemplatesInvalid,
                 "enabled templates must be unique members of the selected pack",
             ));
         }
@@ -228,7 +231,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_ALREADY_INSTALLED,
+                crate::RuleReason::PackAlreadyInstalled,
                 format!("rule pack {pack_id} is already installed"),
             ));
         }
@@ -245,7 +248,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE,
+                crate::RuleReason::PackInstallationConflictedAnotherChange,
                 "rule pack installation conflicted with another change".to_string(),
             ));
         }
@@ -265,8 +268,11 @@ impl AppUseCase {
             .fetch_verified_rule_pack_version(actor, pack_id, version)
             .await?;
         if pack.registry.version != version || pack.registry.digest != digest {
-            return Err(AppError::validation_refused(crate::error_reasons::rules::PACK_VERSION_DIGEST_DID_NOT_MATCH_VERIFIED_CATALOG_RELEASE, "rule pack version or digest did not match the verified catalog release"
-                    .to_string()));
+            return Err(AppError::validation_refused(
+                crate::RuleReason::PackVersionDigestDidNotMatchVerifiedCatalogRelease,
+                "rule pack version or digest did not match the verified catalog release"
+                    .to_string(),
+            ));
         }
         self.apply_verified_tracked_pack_update(actor, &pack, expected_revision, false)
             .await
@@ -294,7 +300,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::rules::TRACKED_RULE_PACK_NOT_FOUND,
+                    crate::RuleReason::TrackedRulePackNotFound,
                     format!("tracked rule pack {pack_id}"),
                 )
             })?;
@@ -304,14 +310,14 @@ impl AppUseCase {
         let enabled: BTreeSet<_> = enabled_template_ids.iter().cloned().collect();
         if enabled.len() != enabled_template_ids.len() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_TEMPLATE_ID_DUPLICATED,
+                crate::RuleReason::PackTemplateIdDuplicated,
                 "duplicate rule pack template ID".to_string(),
             ));
         }
         let priority_by_template: BTreeMap<_, _> = priorities.iter().cloned().collect();
         if priority_by_template.len() != priorities.len() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_PRIORITY_TEMPLATE_ID_DUPLICATED,
+                crate::RuleReason::PackPriorityTemplateIdDuplicated,
                 "duplicate rule pack priority template ID".to_string(),
             ));
         }
@@ -321,7 +327,7 @@ impl AppUseCase {
             .collect();
         if tag_filter_by_template.len() != tag_filters.len() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED,
+                crate::RuleReason::PackTagFilterTemplateIdDuplicated,
                 "duplicate rule pack tag filter template ID".to_string(),
             ));
         }
@@ -350,7 +356,7 @@ impl AppUseCase {
                 .any(|id| !active.contains(id.as_str()))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE,
+                crate::RuleReason::PackSettingsReferenceUnknownRemovedTemplate,
                 "rule pack settings reference an unknown or removed template".to_string(),
             ));
         }
@@ -370,7 +376,7 @@ impl AppUseCase {
                 .find(|rule| rule.id == member.rule_set_id)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::rules::TRACKED_RULE_REQUIRED,
+                        crate::RuleReason::TrackedRuleRequired,
                         format!("tracked rule {} is missing", member.rule_set_id),
                     )
                 })?;
@@ -473,13 +479,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::rules::SET_NOT_TRACKED_RULE_PACK,
+                    crate::RuleReason::SetNotTrackedRulePack,
                     "rule set is not tracked by a rule pack".to_string(),
                 )
             })?;
         if !installation.customizable {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::RULES_PACK_CANNOT_COPIED,
+                crate::RuleReason::RulesPackCannotCopied,
                 "rules from this pack cannot be copied".to_string(),
             ));
         }
@@ -491,7 +497,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::rules::SET_NOT_FOUND,
+                    crate::RuleReason::SetNotFound,
                     format!("rule set {rule_set_id}"),
                 )
             })?;
@@ -571,7 +577,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::rules::TRACKED_RULE_PACK_NOT_FOUND,
+                    crate::RuleReason::TrackedRulePackNotFound,
                     format!("tracked rule pack {pack_id}"),
                 )
             })?;
@@ -650,7 +656,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::rules::TRACKED_RULE_PACK_NOT_FOUND,
+                    crate::RuleReason::TrackedRulePackNotFound,
                     format!("tracked rule pack {}", pack.registry.id),
                 )
             })?;
@@ -659,7 +665,7 @@ impl AppUseCase {
         }
         if automatic && !current.auto_update {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::TRACKED_RULE_PACK_AUTOMATIC_UPDATES_DISABLED,
+                crate::RuleReason::TrackedRulePackAutomaticUpdatesDisabled,
                 "tracked rule pack automatic updates are disabled".to_string(),
             ));
         }
@@ -667,7 +673,7 @@ impl AppUseCase {
         let current_version = parse_rule_pack_version(&current.version, "installed rule pack")?;
         if !next_version.cmp_precedence(&current_version).is_gt() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::PACK_UPDATE_INVALID,
+                crate::RuleReason::PackUpdateInvalid,
                 "rule pack update must be a newer version".to_string(),
             ));
         }
@@ -677,8 +683,10 @@ impl AppUseCase {
                 || next_version.major != current_version.major
                 || next_version.minor != current_version.minor)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::rules::AUTOMATIC_RULE_PACK_UPDATES_REQUIRE_STABLE_PATCH_INSTALLED_MAJOR_MINOR, "automatic rule pack updates require a stable patch on the installed major/minor"
-                    ));
+            return Err(AppError::validation_refused(
+                crate::RuleReason::AutomaticRulePackUpdatesRequireStablePatchInstalledMajorMinor,
+                "automatic rule pack updates require a stable patch on the installed major/minor",
+            ));
         }
         let existing_rules = self
             .services
@@ -694,7 +702,7 @@ impl AppUseCase {
                 .find(|rule| rule.id == member.rule_set_id)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::rules::TRACKED_RULE_REQUIRED,
+                        crate::RuleReason::TrackedRuleRequired,
                         format!("tracked rule {} is missing", member.rule_set_id),
                     )
                 })?;
@@ -780,7 +788,7 @@ fn new_installation(pack: &VerifiedRulePack) -> RulePackInstallation {
 fn parse_rule_pack_version(raw: &str, subject: &str) -> AppResult<semver::Version> {
     semver::Version::parse(raw.trim().trim_start_matches('v')).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::rules::VERSION_INVALID,
+            crate::RuleReason::VersionInvalid,
             format!("{subject} version is not valid semantic version"),
         )
     })
@@ -811,7 +819,7 @@ fn adopted_legacy_locale_members(
         }
         if by_template.insert(template_id.to_string(), rule).is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::rules::CANNOT_ADOPT_DUPLICATE_LEGACY_LOCALE_RULES,
+                crate::RuleReason::CannotAdoptDuplicateLegacyLocaleRules,
                 format!("cannot adopt duplicate legacy locale rules for {template_id}"),
             ));
         }
@@ -892,7 +900,7 @@ fn retired_rules(existing: &[RuleSet]) -> AppResult<Vec<RuleSet>> {
         .iter()
         .filter_map(|rule| {
             let fields = retired_release_input_fields(&rule.rego_source)
-                .map_err(|error| AppError::validation_refused(crate::error_reasons::rules::VALIDATION_FAILED, format!("rule validation failed: {error}")));
+                .map_err(|error| AppError::validation_refused(crate::RuleReason::ValidationFailed, format!("rule validation failed: {error}")));
             match fields {
                 Ok(fields) if fields.is_empty() => None,
                 Err(_) if !rule.enabled => None,
@@ -930,7 +938,7 @@ fn rule_pack_preview(
 ) -> AppResult<TrackedRulePackPreview> {
     let installation = installation.ok_or_else(|| {
         AppError::not_found_reason(
-            crate::error_reasons::rules::TRACKED_RULE_PACK_NOT_FOUND,
+            crate::RuleReason::TrackedRulePackNotFound,
             format!("tracked rule pack {}", pack.registry.id),
         )
     })?;
@@ -938,7 +946,7 @@ fn rule_pack_preview(
     let installed = parse_rule_pack_version(&installation.version, "installed rule pack")?;
     if !version.cmp_precedence(&installed).is_gt() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::rules::PACK_UP_TO_DATE,
+            crate::RuleReason::PackUpToDate,
             "rule pack is already up to date",
         ));
     }
@@ -1075,7 +1083,7 @@ fn parse_facets(values: &[String]) -> AppResult<StoredFacets> {
         .map(|value| {
             MediaFacet::parse(value).ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::rules::PACK_FACET_INVALID,
+                    crate::RuleReason::PackFacetInvalid,
                     format!("invalid rule pack facet {value}"),
                 )
             })
@@ -1086,7 +1094,7 @@ fn validate_pack_source(source: &str, id: &str) -> AppResult<String> {
     let source = scryer_rules::rewrite_package_declaration(source, id);
     let result = validate_user_rule(&source, id).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::rules::VALIDATION_FAILED,
+            crate::RuleReason::ValidationFailed,
             format!("rule validation failed: {error}"),
         )
     })?;
@@ -1094,7 +1102,7 @@ fn validate_pack_source(source: &str, id: &str) -> AppResult<String> {
         Ok(source)
     } else {
         Err(AppError::validation_refused(
-            crate::error_reasons::rules::VALIDATION_FAILED,
+            crate::RuleReason::ValidationFailed,
             format!("rule validation failed: {}", result.errors.join("; ")),
         ))
     }
@@ -1116,7 +1124,7 @@ fn history_for(
 }
 fn stale_pack_revision() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::rules::TRACKED_RULE_PACK_CHANGED,
+        crate::RuleReason::TrackedRulePackChanged,
         "tracked rule pack changed; reload and retry".to_string(),
     )
 }

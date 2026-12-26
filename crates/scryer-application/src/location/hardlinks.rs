@@ -111,7 +111,7 @@ fn unreadable_for_hardlinks(path: &Path, reading: PathReading) -> AppError {
 pub fn hardlink_fact(path: &Path) -> AppResult<HardlinkFact> {
     hardlink_fact_optional(path)?.ok_or_else(|| {
         AppError::not_found_reason(
-            crate::error_reasons::location::PATH_NOT_FOUND,
+            crate::LocationReason::PathNotFound,
             format!("path not found for hardlink detection: {}", path.display()),
         )
     })

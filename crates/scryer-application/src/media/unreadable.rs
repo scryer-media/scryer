@@ -3,8 +3,7 @@
 //! file, so it is never held against it: whoever asked tries again.
 
 use crate::disk::{PathReading, reason as disk_reasons};
-use crate::error_reasons::media as media_reasons;
-use crate::{AppError, RefusalFact};
+use crate::{AppError, MediaReason, RefusalFact};
 
 /// What kept a media file from being read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,8 +42,8 @@ impl MediaSourceUnreadableCause {
             Self::Unreachable => disk_reasons::DISK_PATH_UNREACHABLE,
             Self::TimedOut => disk_reasons::DISK_TIMED_OUT,
             Self::PermissionDenied => disk_reasons::DISK_PERMISSION_DENIED,
-            Self::Io => media_reasons::PROBE_IO_FAILED,
-            Self::Changed => media_reasons::SOURCE_CHANGED_DURING_INSPECTION,
+            Self::Io => MediaReason::ProbeIoFailed.code(),
+            Self::Changed => MediaReason::SourceChangedDuringInspection.code(),
             Self::ReadersBusy => "MEDIA_READERS_BUSY",
         }
     }

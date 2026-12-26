@@ -2683,8 +2683,10 @@ async fn a_template_without_the_quality_profile_token_is_refused_while_a_library
     .await
     .expect_err("a template that cannot tell the profiles apart");
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED)
+        error
+            .validation_reason()
+            .and_then(scryer_application::LibraryReason::parse),
+        Some(scryer_application::LibraryReason::TemplateQualityProfileTokenRequired)
     );
 
     let saved = update_rename_settings(
@@ -2763,8 +2765,10 @@ async fn adding_a_same_folder_quality_profile_waits_for_a_template_that_names_it
     .await
     .expect_err("the quality profile directly after a dot");
     assert_eq!(
-        error.validation_reason(),
-        Some(scryer_application::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT)
+        error
+            .validation_reason()
+            .and_then(scryer_application::LibraryReason::parse),
+        Some(scryer_application::LibraryReason::TemplateQualityProfileTokenAfterDot)
     );
     update_rename_settings(
         &ctx,

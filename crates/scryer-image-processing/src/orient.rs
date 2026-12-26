@@ -1,5 +1,7 @@
 //! EXIF orientation applied to decoded pixels.
 
+#[cfg(feature = "codecs")]
+use super::ImageResult;
 use super::Rgba8;
 
 /// Source pixels per side of a square visited at a time by the transposing
@@ -31,6 +33,16 @@ pub fn orient(mut picture: Rgba8, orientation: u16) -> Rgba8 {
         }
         5..=8 => transpose(&picture, orientation),
         _ => picture,
+    }
+}
+
+/// The size of a stored `(width, height)` picture once EXIF `orientation`
+/// turns it upright: orientations 5 to 8 swap the sides.
+pub fn upright_size((width, height): (u32, u32), orientation: u16) -> (u32, u32) {
+    if (5..=8).contains(&orientation) {
+        (height, width)
+    } else {
+        (width, height)
     }
 }
 
@@ -106,6 +118,53 @@ pub fn for_each_upright_row<E>(
         }
         _ => (0..height).try_for_each(|y| push(stored(y))),
     }
+}
+
+/// What `start` makes for the upright size, given every upright row by
+/// `push`, top first, as `decode` hands over the rows of the `stored` picture
+/// of packed `bytes`-byte pixels.
+///
+/// Upright rows are the stored rows, mirrored for orientation 2: each goes
+/// straight on, and no whole source exists. Orientations 3 to 8 need the last
+/// stored row first, so those are held as they come, without an upright copy;
+/// `start` is called after that decode, so what it makes is never beside the
+/// decoder.
+#[cfg(feature = "codecs")]
+pub(crate) fn feed_upright_rows<T>(
+    stored: (u32, u32),
+    bytes: usize,
+    orientation: u16,
+    decode: impl FnOnce(&mut dyn FnMut(&[u8]) -> ImageResult<()>) -> ImageResult<()>,
+    start: impl FnOnce((u32, u32)) -> ImageResult<T>,
+    push: impl Fn(&mut T, &[u8]) -> ImageResult<()>,
+) -> ImageResult<T> {
+    let upright = upright_size(stored, orientation);
+    if (3..=8).contains(&orientation) {
+        let stored = (stored.0 as usize, stored.1 as usize);
+        let mut pixels = Vec::with_capacity(stored.0 * stored.1 * bytes);
+        decode(&mut |row| {
+            pixels.extend_from_slice(row);
+            Ok(())
+        })?;
+        let mut made = start(upright)?;
+        for_each_upright_row(&pixels, stored, bytes, orientation, |row| {
+            push(&mut made, row)
+        })?;
+        return Ok(made);
+    }
+    let mut made = start(upright)?;
+    let mut mirrored = Vec::new();
+    decode(&mut |row| {
+        if orientation != 2 {
+            return push(&mut made, row);
+        }
+        mirrored.clear();
+        for pixel in row.chunks_exact(bytes).rev() {
+            mirrored.extend_from_slice(pixel);
+        }
+        push(&mut made, &mirrored)
+    })?;
+    Ok(made)
 }
 
 /// Orientations 5 to 8: the stored pixel at (`sx`, `sy`) lands at column

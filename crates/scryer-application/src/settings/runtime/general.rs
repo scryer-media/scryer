@@ -49,19 +49,19 @@ fn validate_auto_backup_key_update(
     if let Some(replacement_key) = replacement_key
         && auto_backup_key_non_whitespace_len(replacement_key) < AUTO_BACKUP_KEY_MIN_LENGTH
     {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE, format!(
+        return Err(AppError::validation_refused(crate::SettingsReason::AutomaticBackupKeyOutOfRange, format!(
             "automatic backup key must be at least {AUTO_BACKUP_KEY_MIN_LENGTH} non-whitespace characters"
         )));
     }
     if clear_auto_backup_key && replacement_key_present {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST, "automatic backup key cannot be replaced and cleared in the same request".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::AutomaticBackupKeyCannotReplacedClearedSameRequest, "automatic backup key cannot be replaced and cleared in the same request".to_string()));
     }
     if enabled && clear_auto_backup_key {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED, "automatic backup key cannot be cleared while automatic backups are enabled"
+        return Err(AppError::validation_refused(crate::SettingsReason::AutomaticBackupKeyCannotClearedWhileAutomaticBackupsDisabled, "automatic backup key cannot be cleared while automatic backups are enabled"
                 .to_string()));
     }
     if enabled && !existing_auto_backup_key_present && !replacement_key_present {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY, "automatic backups require a backup key".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::AutomaticBackupsRequireBackupKey, "automatic backups require a backup key".to_string()));
     }
 
     Ok(())
@@ -85,12 +85,12 @@ fn split_pem_certificate_blocks(bundle_pem: &str) -> AppResult<Vec<String>> {
         .collect::<Vec<_>>();
 
     if blocks.is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::TRUSTED_CERTIFICATE_BUNDLE_INVALID, "trusted certificate bundle must contain PEM-encoded X.509 certificates".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::TrustedCertificateBundleInvalid, "trusted certificate bundle must contain PEM-encoded X.509 certificates".to_string()));
     }
 
     let remaining = PEM_CERT_BLOCK_RE.replace_all(trimmed, "");
     if !remaining.trim().is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS, "trusted certificate bundle may only contain X.509 certificate PEM blocks".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::TrustedCertificateBundleMayOnlyContainX509CertificatePemBlocks, "trusted certificate bundle may only contain X.509 certificate PEM blocks".to_string()));
     }
 
     Ok(blocks)
@@ -100,11 +100,11 @@ fn parse_pem_certificate_der(block_pem: &str) -> AppResult<Vec<u8>> {
     let certificate = certificates
         .next()
         .ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::settings::CERTIFICATE_BUNDLE_EMPTY, "trusted certificate bundle did not contain a readable X.509 certificate"
+            AppError::validation_refused(crate::SettingsReason::CertificateBundleEmpty, "trusted certificate bundle did not contain a readable X.509 certificate"
                     .to_string())
         })?
         .map_err(|error| {
-            AppError::validation_refused(crate::error_reasons::settings::FAILED_PARSE_TRUSTED_CERTIFICATE_PEM_BLOCK, format!(
+            AppError::validation_refused(crate::SettingsReason::FailedParseTrustedCertificatePemBlock, format!(
                 "failed to parse trusted certificate PEM block: {error}"
             ))
         })?;
@@ -113,13 +113,13 @@ fn parse_pem_certificate_der(block_pem: &str) -> AppResult<Vec<u8>> {
         .next()
         .transpose()
         .map_err(|error| {
-            AppError::validation_refused(crate::error_reasons::settings::FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE, format!(
+            AppError::validation_refused(crate::SettingsReason::FailedParseTrailingPemContentTrustedCertificate, format!(
                 "failed to parse trailing PEM content for trusted certificate: {error}"
             ))
         })?
         .is_some()
     {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID, "each trusted certificate entry must contain exactly one X.509 certificate".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::EachTrustedCertificateEntryInvalid, "each trusted certificate entry must contain exactly one X.509 certificate".to_string()));
     }
 
     Ok(certificate.as_ref().to_vec())
@@ -251,7 +251,7 @@ fn normalize_backup_path_setting(value: Option<String>) -> AppResult<Option<Path
     };
     let path = PathBuf::from(value);
     if !path.is_absolute() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::BACKUP_PATH_INVALID, "backup path must be an absolute server path".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::BackupPathInvalid, "backup path must be an absolute server path".to_string()));
     }
     Ok(Some(path))
 }
@@ -266,7 +266,7 @@ async fn validate_backup_storage_dir(path: &Path) -> AppResult<()> {
     // Creating the directory and its parents succeeds only when the path
     // ends up a directory, so no separate check follows.
     disk.create_dir(path, Parents::Create).await.map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::settings::FAILED_CREATE_BACKUP_DIRECTORY, format!("failed to create backup directory: {error}"))
+        AppError::validation_refused(crate::SettingsReason::FailedCreateBackupDirectory, format!("failed to create backup directory: {error}"))
     })?;
 
     let timestamp = chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default();
@@ -276,9 +276,9 @@ async fn validate_backup_storage_dir(path: &Path) -> AppResult<()> {
     ));
     disk.write(&probe_path, b"scryer backup path probe".to_vec(), Replace::Allowed, Access::Default)
         .await
-        .map_err(|error| AppError::validation_refused(crate::error_reasons::settings::BACKUP_PATH_NOT_WRITABLE, format!("backup path is not writable: {error}")))?;
+        .map_err(|error| AppError::validation_refused(crate::SettingsReason::BackupPathNotWritable, format!("backup path is not writable: {error}")))?;
     disk.remove(&probe_path, Remove::File).await.map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::settings::FAILED_REMOVE_BACKUP_PATH_PROBE, format!("failed to remove backup path probe: {error}"))
+        AppError::validation_refused(crate::SettingsReason::FailedRemoveBackupPathProbe, format!("failed to remove backup path probe: {error}"))
     })?;
     Ok(())
 }
@@ -455,7 +455,7 @@ impl AppUseCase {
     pub async fn ensure_facet_enabled(&self, facet: &MediaFacet, what: &str) -> AppResult<()> {
         if self.facet_disabled(facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::FACET_DISABLED,
+                crate::SettingsReason::FacetDisabled,
                 format!("{what} is off because the {} facet is turned off", facet.as_str()),
             ));
         }
@@ -726,7 +726,7 @@ impl AppUseCase {
             .is_some_and(|facets| facets.len() >= crate::facet_definitions().len())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::ALL_FACETS_DISABLED,
+                crate::SettingsReason::AllFacetsDisabled,
                 "at least one facet must stay turned on".to_string(),
             ));
         }
@@ -770,10 +770,10 @@ impl AppUseCase {
             .unwrap_or(current.image_cache_max_size_mb);
 
         if history_retention_days < 1 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::HISTORY_RETENTION_DAYS_OUT_OF_RANGE, "history retention days must be at least 1".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::HistoryRetentionDaysOutOfRange, "history retention days must be at least 1".to_string()));
         }
         if image_cache_max_size_mb < 1 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE, "image cache maximum size must be at least 1 MiB".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::ImageCacheMaximumSizeOutOfRange, "image cache maximum size must be at least 1 MiB".to_string()));
         }
         let plugin_http_ca_bundle_pem_update = input
             .plugin_http_ca_bundle_pem

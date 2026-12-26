@@ -523,7 +523,7 @@ pub(crate) fn normalize_library_root_drafts(
         let key = normalize_library_root_path(&root.path);
         if !seen.insert(key) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_DUPLICATED,
+                crate::LibraryReason::RootDuplicated,
                 "library roots must be unique within a library",
             ));
         }
@@ -533,7 +533,7 @@ pub(crate) fn normalize_library_root_drafts(
             && !seen_ids.insert(id.to_string())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_ID_DUPLICATED,
+                crate::LibraryReason::RootIdDuplicated,
                 format!("library root id '{id}' is listed more than once"),
             ));
         }
@@ -594,7 +594,7 @@ fn refuse_unacknowledged_root_removals(
     }
     if !mismatched.is_empty() {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::library::ROOT_REMOVAL_MISMATCH,
+            crate::LibraryReason::RootRemovalMismatch,
             "the roots listed as removed are not the roots this edit drops",
             vec![crate::RefusalFact::list(
                 crate::error_reasons::library::ROOT_REMOVAL_MISMATCHED_IDS_FACT,
@@ -613,7 +613,7 @@ fn refuse_unacknowledged_root_removals(
         .collect::<Vec<_>>();
     if !unacknowledged.is_empty() {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::library::ROOT_REMOVAL_NOT_ACKNOWLEDGED,
+            crate::LibraryReason::RootRemovalNotAcknowledged,
             "this edit removes library roots it does not list as removed",
             vec![
                 crate::RefusalFact::list(
@@ -654,7 +654,7 @@ fn refuse_stored_roots_without_ids(
         }
         if stored_paths.contains(&normalize_library_root_path(&draft.path)) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_ID_REQUIRED,
+                crate::LibraryReason::RootIdRequired,
                 format!(
                     "library root '{}' is already configured; send its id to keep it",
                     draft.path
@@ -714,7 +714,7 @@ impl AppUseCase {
         if let Some((path, library_names)) = conflicts.into_iter().next() {
             let libraries = library_names.join(", ");
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_ALREADY_ASSIGNED,
+                crate::LibraryReason::RootAlreadyAssigned,
                 format!("library root '{path}' is already used by {libraries}"),
             ));
         }
@@ -730,7 +730,7 @@ impl AppUseCase {
                 .find_map(|path| current_paths.get(&normalize_library_root_path(path)))
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::ROOT_ALREADY_ASSIGNED,
+                    crate::LibraryReason::RootAlreadyAssigned,
                     format!("library root '{path}' is already used by {}", library.name),
                 ));
             }
@@ -754,7 +754,7 @@ impl AppUseCase {
             .await
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_CANNOT_USED,
+                crate::LibraryReason::RootCannotUsed,
                 format!("library root '{path}' cannot be used: {reason}"),
             ));
         }
@@ -820,7 +820,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -834,7 +834,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                crate::LibraryReason::ResourceNotFound,
                 format!("library {library_id}"),
             ));
         }
@@ -864,7 +864,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })
@@ -883,14 +883,14 @@ impl AppUseCase {
         let name = name.trim().to_string();
         if name.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::NAME_REQUIRED,
+                crate::LibraryReason::NameRequired,
                 "library name is required",
             ));
         }
         let roots = normalize_library_root_drafts(roots)?;
         if roots.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_REQUIRED,
+                crate::LibraryReason::RootRequired,
                 "libraries require at least one root folder",
             ));
         }
@@ -930,7 +930,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {}", library.id),
                 )
             })
@@ -971,7 +971,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -1006,7 +1006,7 @@ impl AppUseCase {
         };
         if roots_were_provided && roots.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOT_REQUIRED,
+                crate::LibraryReason::RootRequired,
                 "libraries require at least one root folder",
             ));
         }
@@ -1102,7 +1102,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {}", library.id),
                 )
             })?;
@@ -1124,7 +1124,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -1132,7 +1132,7 @@ impl AppUseCase {
             .await?;
         if library.is_default {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::DEFAULT_LIBRARIES_CANNOT_DELETED,
+                crate::LibraryReason::DefaultLibrariesCannotDeleted,
                 "default libraries cannot be deleted",
             ));
         }
@@ -1272,7 +1272,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::DELETION_ALREADY_RUNNING,
+                    crate::LibraryReason::DeletionAlreadyRunning,
                     format!("library {} is already being deleted", library.id),
                 )
             })?;
@@ -1493,7 +1493,7 @@ impl AppUseCase {
             });
         if taken {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::NAME_TAKEN,
+                crate::LibraryReason::NameTaken,
                 "another library already uses this name",
             ));
         }
@@ -1626,7 +1626,7 @@ impl AppUseCase {
         for title in &titles {
             if self.title_is_being_deleted(&title.id) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::ROOT_TITLES_BUSY,
+                    crate::LibraryReason::RootTitlesBusy,
                     format!(
                         "title '{}' under a removed root is already being deleted",
                         title.name
@@ -1640,10 +1640,9 @@ impl AppUseCase {
                 )
                 .await
                 .map_err(|error| match error {
-                    AppError::LocationOperationBusy(message) => AppError::validation_refused(
-                        crate::error_reasons::library::ROOT_TITLES_BUSY,
-                        message,
-                    ),
+                    AppError::LocationOperationBusy(message) => {
+                        AppError::validation_refused(crate::LibraryReason::RootTitlesBusy, message)
+                    }
                     other => other,
                 })?;
             _location_guards.push(guard);
@@ -1711,7 +1710,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::SCAN_SESSION_NOT_FOUND,
+                    crate::LibraryReason::ScanSessionNotFound,
                     format!("library scan session {session_id}"),
                 )
             })?;
@@ -1725,7 +1724,7 @@ impl AppUseCase {
 
         if session.mode != LibraryScanMode::Full {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::SCAN_CANCEL_UNAVAILABLE,
+                crate::LibraryReason::ScanCancelUnavailable,
                 "only full library scans can be canceled",
             ));
         }
@@ -1735,7 +1734,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::SCAN_CANCEL_UNAVAILABLE,
+                    crate::LibraryReason::ScanCancelUnavailable,
                     "library scan session is not cancelable",
                 )
             })?;
@@ -1845,7 +1844,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -1945,7 +1944,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -2137,7 +2136,7 @@ impl AppUseCase {
 
         if roots.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
+                crate::LibraryReason::RootsNotConfigured,
                 format!("{} library roots are not configured", facet.as_str()),
             ));
         }
@@ -2229,13 +2228,13 @@ impl AppUseCase {
         if valid_roots.is_empty() {
             if let Some(invalid_root) = invalid_roots.first() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::PATH_NOT_DIRECTORY,
+                    crate::LibraryReason::PathNotDirectory,
                     format!("library path is not a directory: {}", invalid_root.path),
                 ));
             }
 
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
+                crate::LibraryReason::RootsNotConfigured,
                 format!("{} library roots are not configured", facet.as_str()),
             ));
         }
@@ -2392,7 +2391,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::DEFAULT_LIBRARY_NOT_FOUND,
+                    crate::LibraryReason::DefaultLibraryNotFound,
                     format!("default {} library", facet.as_str()),
                 )
             })?;
@@ -2414,7 +2413,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::RESOURCE_NOT_FOUND,
+                    crate::LibraryReason::ResourceNotFound,
                     format!("library {library_id}"),
                 )
             })?;
@@ -2438,7 +2437,7 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         if library_paths.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
+                crate::LibraryReason::RootsNotConfigured,
                 format!("{} library roots are not configured", library.name),
             ));
         }
@@ -2504,7 +2503,7 @@ fn configured_library_scan_paths(library: &scryer_domain::Library) -> AppResult<
         .collect::<Vec<_>>();
     if library_paths.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
+            crate::LibraryReason::RootsNotConfigured,
             "library roots are not configured",
         ));
     }

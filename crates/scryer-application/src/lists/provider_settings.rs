@@ -364,13 +364,13 @@ impl AppUseCase {
         let descriptor = list_descriptor_for(self.services.lists.plugins.as_ref(), provider)
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::lists::PROVIDER_NOT_FOUND,
+                    ListReason::ProviderNotFound,
                     format!("list provider '{provider}'"),
                 )
             })?;
         let provider_type = provider_type_of(&descriptor).ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::lists::PROVIDER_NOT_FOUND,
+                ListReason::ProviderNotFound,
                 format!("list provider '{provider}'"),
             )
         })?;

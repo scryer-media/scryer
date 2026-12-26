@@ -1,4 +1,5 @@
 import { scryerFetch } from "@/lib/graphql/urql-client";
+import { UPLOAD_PREFLIGHT_HEADERS } from "@/lib/graphql/upload-preflight";
 import { getAuthToken } from "@/lib/hooks/use-auth";
 import { getRuntimeGraphqlUrl } from "@/lib/runtime-config";
 import {
@@ -35,7 +36,7 @@ export async function postGraphqlUpload<T>(
   );
   formData.append("0", file, file.name);
 
-  const headers = new Headers();
+  const headers = new Headers(UPLOAD_PREFLIGHT_HEADERS);
   const token = getAuthToken();
   if (token) {
     headers.set("authorization", `Bearer ${token}`);

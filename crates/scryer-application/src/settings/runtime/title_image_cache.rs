@@ -74,7 +74,7 @@ impl AppUseCase {
             .clone();
         if scheduled.swap(true, std::sync::atomic::Ordering::AcqRel) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING,
+                crate::SettingsReason::TitleImageCacheRefreshAlreadyRunning,
                 "title image cache refresh is already running".to_string(),
             ));
         }

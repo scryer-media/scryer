@@ -342,12 +342,13 @@ mod reading {
     async fn an_outage_is_asked_again_and_an_answer_is_kept() {
         let (harness, stub) = harness(Answer::Outage, true).await;
         for_series(&harness, MediaFacet::Series).await;
-        // Navigation files that name no menu: the disc has none.
+        // No worker told of the disc's menu yet: what the navigation files
+        // name says nothing of it.
         store_listing(&harness, &["BDMV/STREAM/00001.m2ts"]);
         for asks in [1, 2] {
             assert_eq!(
                 ask(&harness, &harness.admin).await.unwrap(),
-                nothing(Status::Unavailable, OpticalMenuTextStatus::NoMenu)
+                nothing(Status::Unavailable, OpticalMenuTextStatus::NotReady)
             );
             assert_eq!(stub.asks(), asks);
         }

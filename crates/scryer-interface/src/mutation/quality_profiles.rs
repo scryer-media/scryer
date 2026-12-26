@@ -1,43 +1,10 @@
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use crate::resolve::*;
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
-use crate::context::{actor_from_ctx, app_from_ctx, to_gql_error};
-use crate::mappers::from_title_media_file;
 use crate::types::*;
 
 #[derive(Default)]
 pub(crate) struct QualityProfileMutations;
-
-async fn library_added_quality_profiles(
-    ctx: &Context<'_>,
-    library_id: &str,
-) -> GqlResult<Vec<LibraryQualityProfilePayload>> {
-    let app = app_from_ctx(ctx)?;
-    let actor = actor_from_ctx(ctx)?;
-    Ok(app
-        .list_library_profile_slot_views(&actor, library_id)
-        .await
-        .map_err(to_gql_error)?
-        .into_iter()
-        .map(Into::into)
-        .collect())
-}
-
-async fn title_quality_profiles(
-    ctx: &Context<'_>,
-    title_id: &str,
-) -> GqlResult<Vec<TitleQualityProfilePayload>> {
-    let app = app_from_ctx(ctx)?;
-    let actor = actor_from_ctx(ctx)?;
-    Ok(app
-        .title_quality_profiles(&actor, &[title_id.to_string()])
-        .await
-        .map_err(to_gql_error)?
-        .remove(title_id)
-        .unwrap_or_default()
-        .into_iter()
-        .map(Into::into)
-        .collect())
-}
 
 #[Object]
 impl QualityProfileMutations {

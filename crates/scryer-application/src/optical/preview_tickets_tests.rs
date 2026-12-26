@@ -72,7 +72,7 @@ async fn a_ticket_opens_its_file_until_it_lapses() {
         start() + chrono::Duration::from_std(PREVIEW_TICKET_LIFETIME).unwrap()
     );
     assert_eq!(
-        URL_SAFE_NO_PAD.decode(&issued.ticket).unwrap().len(),
+        URL_SAFE_NO_PAD.decode_to_vec(&issued.ticket).unwrap().len(),
         TICKET_BYTES
     );
     let by_session = harness

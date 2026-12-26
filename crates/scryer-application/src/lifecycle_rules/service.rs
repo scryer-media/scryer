@@ -1830,7 +1830,7 @@ impl AppUseCase {
                 .collect();
             for literal in tag_literals {
                 if undefined.contains(&literal.value) {
-                    let code = crate::error_reasons::catalog::NOT_DEFINED_TAG;
+                    let code = crate::CatalogReason::NotDefinedTag.code();
                     let mut diagnostic = ValidationDiagnostic::new(
                         code,
                         format!(

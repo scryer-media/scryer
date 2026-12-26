@@ -1,7 +1,7 @@
 //! Condition inputs shared by the catalog, discovery, Wanted, calendar and
 //! history filters.
 
-use async_graphql::{Enum, InputObject};
+use graphql_turbo::{Enum, InputObject};
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]

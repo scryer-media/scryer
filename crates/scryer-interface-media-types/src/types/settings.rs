@@ -4,8 +4,8 @@ use super::{
     RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue, RootFolderPayload,
     ScoringPersonaValue, SortDirectionValue, SubsystemValue, VerificationDepthValue,
 };
-use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -20,31 +20,6 @@ pub enum SubtitleHearingImpairedModeValue {
     Require,
 }
 
-impl From<scryer_application::subtitles::wanted::SubtitleHearingImpaired>
-    for SubtitleHearingImpairedModeValue
-{
-    fn from(mode: scryer_application::subtitles::wanted::SubtitleHearingImpaired) -> Self {
-        use scryer_application::subtitles::wanted::SubtitleHearingImpaired as Mode;
-        match mode {
-            Mode::Exclude => Self::Exclude,
-            Mode::Accept => Self::Accept,
-            Mode::Require => Self::Require,
-        }
-    }
-}
-
-impl From<SubtitleHearingImpairedModeValue>
-    for scryer_application::subtitles::wanted::SubtitleHearingImpaired
-{
-    fn from(mode: SubtitleHearingImpairedModeValue) -> Self {
-        match mode {
-            SubtitleHearingImpairedModeValue::Exclude => Self::Exclude,
-            SubtitleHearingImpairedModeValue::Accept => Self::Accept,
-            SubtitleHearingImpairedModeValue::Require => Self::Require,
-        }
-    }
-}
-
 #[derive(SimpleObject, Clone)]
 /// Subtitle language preference with hearing-impaired and forced flags.
 pub struct SubtitleLanguagePreferencePayload {
@@ -57,20 +32,6 @@ pub struct SubtitleLanguagePreferencePayload {
     pub hearing_impaired_mode: SubtitleHearingImpairedModeValue,
     /// Whether forced subtitles are preferred.
     pub forced: bool,
-}
-
-impl From<scryer_application::subtitles::wanted::SubtitleLanguagePref>
-    for SubtitleLanguagePreferencePayload
-{
-    fn from(language: scryer_application::subtitles::wanted::SubtitleLanguagePref) -> Self {
-        Self {
-            code: language.code,
-            hearing_impaired: language.hearing_impaired
-                == scryer_application::subtitles::wanted::SubtitleHearingImpaired::Require,
-            hearing_impaired_mode: language.hearing_impaired.into(),
-            forced: language.forced,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -96,17 +57,6 @@ pub enum SubtitleOcrStateValue {
     Failed,
 }
 
-impl From<scryer_application::subtitles::missing::SubtitleOcrState> for SubtitleOcrStateValue {
-    fn from(state: scryer_application::subtitles::missing::SubtitleOcrState) -> Self {
-        use scryer_application::subtitles::missing::SubtitleOcrState;
-        match state {
-            SubtitleOcrState::Immediate => Self::Immediate,
-            SubtitleOcrState::Backlog => Self::Backlog,
-            SubtitleOcrState::Failed => Self::Failed,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Default)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Which files missing a subtitle a list keeps by their image subtitle OCR
@@ -123,21 +73,6 @@ pub enum SubtitleMissingOcrFilterValue {
     Failed,
     /// Files OCR does not serve.
     None,
-}
-
-impl SubtitleMissingOcrFilterValue {
-    pub fn into_application(
-        self,
-    ) -> scryer_application::subtitles::missing::SubtitleMissingOcrFilter {
-        use scryer_application::subtitles::missing::{SubtitleMissingOcrFilter, SubtitleOcrState};
-        match self {
-            Self::Any => SubtitleMissingOcrFilter::Any,
-            Self::Immediate => SubtitleMissingOcrFilter::State(SubtitleOcrState::Immediate),
-            Self::Backlog => SubtitleMissingOcrFilter::State(SubtitleOcrState::Backlog),
-            Self::Failed => SubtitleMissingOcrFilter::State(SubtitleOcrState::Failed),
-            Self::None => SubtitleMissingOcrFilter::None,
-        }
-    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -483,26 +418,6 @@ pub enum AcquisitionWalkIntensityValue {
     /// About half the time, four titles at a time, five pages per long-tail
     /// scope, whatever the backlog.
     Eager,
-}
-
-impl From<scryer_application::AcquisitionWalkIntensity> for AcquisitionWalkIntensityValue {
-    fn from(value: scryer_application::AcquisitionWalkIntensity) -> Self {
-        match value {
-            scryer_application::AcquisitionWalkIntensity::Quiet => Self::Quiet,
-            scryer_application::AcquisitionWalkIntensity::Normal => Self::Normal,
-            scryer_application::AcquisitionWalkIntensity::Eager => Self::Eager,
-        }
-    }
-}
-
-impl From<AcquisitionWalkIntensityValue> for scryer_application::AcquisitionWalkIntensity {
-    fn from(value: AcquisitionWalkIntensityValue) -> Self {
-        match value {
-            AcquisitionWalkIntensityValue::Quiet => Self::Quiet,
-            AcquisitionWalkIntensityValue::Normal => Self::Normal,
-            AcquisitionWalkIntensityValue::Eager => Self::Eager,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -870,7 +785,7 @@ pub struct UiDashboardLayoutItem {
     pub h: i32,
     /// The panel's own settings as saved by the web client, a JSON object, or
     /// null when the panel has none.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub settings: Option<Json<serde_json::Value>>,
 }
 
@@ -1030,7 +945,7 @@ pub struct UiDashboardLayoutItemInput {
     /// The panel's own settings: a JSON object of at most 2048 bytes when
     /// serialized, stored as given. Omitted or null saves the panel without
     /// settings.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub settings: Option<Json<serde_json::Value>>,
 }
 
@@ -1077,11 +992,11 @@ pub struct SavedFilterPayload {
     /// Name the user gave the filter; unique per scope, ignoring case.
     pub name: String,
     /// The filter as the web client saved it, a JSON object.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub conditions: Json<serde_json::Value>,
     /// The sort and layout saved with the filter, a JSON object, or null when
     /// the filter keeps the catalog's current view.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub view: Option<Json<serde_json::Value>>,
     /// The pages that open with this filter. Each page has at most one default.
     pub default_for: Vec<SavedFilterScopeValue>,
@@ -1099,11 +1014,11 @@ pub struct CreateSavedFilterInput {
     /// Name, 1 to 120 characters after trimming; unique per scope, ignoring case.
     pub name: String,
     /// The catalog filter, a JSON object of at most 64 KiB when serialized.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub conditions: Json<serde_json::Value>,
     /// The sort and layout to restore with the filter, a JSON object of at most
     /// 8 KiB when serialized. Omitted or null keeps the catalog's view.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub view: Option<Json<serde_json::Value>>,
     /// Whether the page it is saved on opens with this filter; replaces that
     /// page's previous default. Omitted means false.
@@ -1118,10 +1033,10 @@ pub struct UpdateSavedFilterInput {
     /// New name; omitted or null keeps the current name.
     pub name: Option<String>,
     /// New catalog filter; omitted or null keeps the current conditions.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub conditions: Option<Json<serde_json::Value>>,
     /// New view; omitted keeps it, null stops restoring a view.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub view: MaybeUndefined<Json<serde_json::Value>>,
 }
 
@@ -1641,15 +1556,6 @@ pub enum BindPinValue {
     Container,
 }
 
-impl BindPinValue {
-    pub fn from_application(pin: scryer_application::network_bind::BindPin) -> Self {
-        match pin {
-            scryer_application::network_bind::BindPin::Environment => Self::Environment,
-            scryer_application::network_bind::BindPin::Container => Self::Container,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Where an effective addressing value comes from.
@@ -1660,17 +1566,6 @@ pub enum ConfigValueSourceValue {
     Settings,
     /// The built-in default.
     Default,
-}
-
-impl ConfigValueSourceValue {
-    pub fn from_application(value: scryer_application::public_url::ConfigValueSource) -> Self {
-        use scryer_application::public_url::ConfigValueSource;
-        match value {
-            ConfigValueSource::Environment => Self::Environment,
-            ConfigValueSource::Settings => Self::Settings,
-            ConfigValueSource::Default => Self::Default,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1685,19 +1580,6 @@ pub enum PasskeyRelyingPartySourceValue {
     None,
 }
 
-impl PasskeyRelyingPartySourceValue {
-    pub fn from_application(
-        value: scryer_application::public_url::PasskeyRelyingPartySource,
-    ) -> Self {
-        use scryer_application::public_url::PasskeyRelyingPartySource;
-        match value {
-            PasskeyRelyingPartySource::Environment => Self::Environment,
-            PasskeyRelyingPartySource::PublicUrl => Self::PublicUrl,
-            PasskeyRelyingPartySource::None => Self::None,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// What saving a public URL would do to passkeys after the next restart.
@@ -1710,18 +1592,6 @@ pub enum PasskeyImpactValue {
     Changed,
     /// The new value cannot carry passkeys; passkeys turn off.
     Disabled,
-}
-
-impl PasskeyImpactValue {
-    pub fn from_application(value: scryer_application::public_url::PasskeyImpact) -> Self {
-        use scryer_application::public_url::PasskeyImpact;
-        match value {
-            PasskeyImpact::Unaffected => Self::Unaffected,
-            PasskeyImpact::Unchanged => Self::Unchanged,
-            PasskeyImpact::Changed => Self::Changed,
-            PasskeyImpact::Disabled => Self::Disabled,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1748,25 +1618,6 @@ pub enum PublicUrlErrorCodeValue {
     PasskeyAcknowledgementRequired,
 }
 
-impl PublicUrlErrorCodeValue {
-    pub fn from_application(value: scryer_application::public_url::PublicUrlErrorCode) -> Self {
-        use scryer_application::public_url::PublicUrlErrorCode;
-        match value {
-            PublicUrlErrorCode::InvalidUrl => Self::InvalidUrl,
-            PublicUrlErrorCode::WildcardHost => Self::WildcardHost,
-            PublicUrlErrorCode::Credentials => Self::Credentials,
-            PublicUrlErrorCode::QueryOrFragment => Self::QueryOrFragment,
-            PublicUrlErrorCode::PathNotAllowed => Self::PathNotAllowed,
-            PublicUrlErrorCode::PathMismatch => Self::PathMismatch,
-            PublicUrlErrorCode::EnvironmentLocked => Self::EnvironmentLocked,
-            PublicUrlErrorCode::SaveAndReset => Self::SaveAndReset,
-            PublicUrlErrorCode::PasskeyAcknowledgementRequired => {
-                Self::PasskeyAcknowledgementRequired
-            }
-        }
-    }
-}
-
 #[derive(InputObject, Clone)]
 /// Subtitle language preference with optional hearing-impaired and forced flags.
 pub struct SubtitleLanguagePreferenceInput {
@@ -1790,22 +1641,6 @@ impl SubtitleLanguagePreferenceInput {
     }
 }
 
-impl From<SubtitleLanguagePreferenceInput>
-    for scryer_application::subtitles::wanted::SubtitleLanguagePref
-{
-    fn from(language: SubtitleLanguagePreferenceInput) -> Self {
-        Self {
-            code: language.code,
-            hearing_impaired: language.hearing_impaired_mode.map(Into::into).unwrap_or_else(|| {
-                scryer_application::subtitles::wanted::SubtitleHearingImpaired::from_legacy_flag(
-                    language.hearing_impaired.unwrap_or(false),
-                )
-            }),
-            forced: language.forced.unwrap_or(false),
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// When a language of a subtitle profile is wanted, given the file's audio.
@@ -1816,31 +1651,6 @@ pub enum SubtitleAudioConditionValue {
     SkipWhenAudioMatches,
     /// Wanted only when the file has an audio track in this language.
     OnlyWhenAudioMatches,
-}
-
-impl From<scryer_application::subtitles::profiles::SubtitleAudioCondition>
-    for SubtitleAudioConditionValue
-{
-    fn from(value: scryer_application::subtitles::profiles::SubtitleAudioCondition) -> Self {
-        use scryer_application::subtitles::profiles::SubtitleAudioCondition as App;
-        match value {
-            App::Any => Self::Any,
-            App::SkipWhenAudioMatches => Self::SkipWhenAudioMatches,
-            App::OnlyWhenAudioMatches => Self::OnlyWhenAudioMatches,
-        }
-    }
-}
-
-impl From<SubtitleAudioConditionValue>
-    for scryer_application::subtitles::profiles::SubtitleAudioCondition
-{
-    fn from(value: SubtitleAudioConditionValue) -> Self {
-        match value {
-            SubtitleAudioConditionValue::Any => Self::Any,
-            SubtitleAudioConditionValue::SkipWhenAudioMatches => Self::SkipWhenAudioMatches,
-            SubtitleAudioConditionValue::OnlyWhenAudioMatches => Self::OnlyWhenAudioMatches,
-        }
-    }
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1884,39 +1694,6 @@ pub struct SubtitleLanguageProfilePayload {
     pub library_ids: Vec<ID>,
 }
 
-impl SubtitleLanguageProfilePayload {
-    pub fn from_profile(
-        profile: scryer_application::subtitles::profiles::SubtitleLanguageProfile,
-        library_ids: Vec<String>,
-    ) -> Self {
-        use scryer_application::subtitles::profiles::SubtitleProfileCutoff;
-        let (cutoff, cutoff_position) = match profile.cutoff {
-            SubtitleProfileCutoff::None => (SubtitleProfileCutoffValue::None, None),
-            SubtitleProfileCutoff::Any => (SubtitleProfileCutoffValue::Any, None),
-            SubtitleProfileCutoff::Item(position) => (
-                SubtitleProfileCutoffValue::Item,
-                i32::try_from(position).ok(),
-            ),
-        };
-        Self {
-            is_default: profile.is_default(),
-            id: ID::from(profile.id),
-            name: profile.name,
-            items: profile
-                .items
-                .into_iter()
-                .map(|item| SubtitleProfileItemPayload {
-                    language: item.language.into(),
-                    audio_condition: item.audio.into(),
-                })
-                .collect(),
-            cutoff,
-            cutoff_position,
-            library_ids: library_ids.into_iter().map(ID::from).collect(),
-        }
-    }
-}
-
 #[derive(InputObject, Clone)]
 /// One language of a subtitle profile.
 pub struct SubtitleProfileItemInput {
@@ -1938,38 +1715,6 @@ pub struct SubtitleLanguageProfileInput {
     /// Index into `items` of the cutoff language; read only when `cutoff`
     /// is ITEM.
     pub cutoff_position: Option<i32>,
-}
-
-impl From<SubtitleLanguageProfileInput>
-    for scryer_application::subtitles::profiles::SubtitleProfileInput
-{
-    fn from(input: SubtitleLanguageProfileInput) -> Self {
-        use scryer_application::subtitles::profiles::{SubtitleProfileCutoff, SubtitleProfileItem};
-        let cutoff = match input.cutoff.unwrap_or(SubtitleProfileCutoffValue::None) {
-            SubtitleProfileCutoffValue::None => SubtitleProfileCutoff::None,
-            SubtitleProfileCutoffValue::Any => SubtitleProfileCutoff::Any,
-            // A negative or missing position names no item; validation
-            // refuses it as outside the profile.
-            SubtitleProfileCutoffValue::Item => SubtitleProfileCutoff::Item(
-                input
-                    .cutoff_position
-                    .and_then(|position| usize::try_from(position).ok())
-                    .unwrap_or(usize::MAX),
-            ),
-        };
-        Self {
-            name: input.name,
-            items: input
-                .items
-                .into_iter()
-                .map(|item| SubtitleProfileItem {
-                    language: item.language.into(),
-                    audio: item.audio_condition.map(Into::into).unwrap_or_default(),
-                })
-                .collect(),
-            cutoff,
-        }
-    }
 }
 
 #[derive(SimpleObject, Clone)]

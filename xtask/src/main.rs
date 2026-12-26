@@ -1,5 +1,4 @@
 use anyhow::{Context, Result, anyhow, bail};
-use base64::Engine;
 use clap::{Args, Parser, Subcommand};
 // Dev-only fixed encryption key; existing local dev databases were sealed with it.
 #[allow(clippy::disallowed_types)]
@@ -1064,7 +1063,7 @@ fn prepare_serve_datastore(
 #[allow(clippy::disallowed_types)]
 fn serve_encryption_key() -> String {
     let digest = Sha256::digest(b"scryer-xtask-dev-encryption-key");
-    base64::engine::general_purpose::STANDARD.encode(digest)
+    base64_simd::STANDARD.encode_to_string(digest)
 }
 
 fn dotenv_or_process_env(dotenv_envs: &[(String, String)], key: &str) -> Option<String> {

@@ -2,9 +2,8 @@ use super::{
     ActorKindValue, Long, MediaFacetValue, QualityProfileAssignmentPayload,
     ReleaseDecidingStepValue, TitleCatalogDateOperatorValue,
 };
-use async_graphql::{ComplexObject, Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
-use scryer_domain::TitleHistoryEventType;
+use graphql_turbo::{ComplexObject, Enum, ID, InputObject, Json, SimpleObject};
 
 // ── Subtitle downloads ──────────────────────────────────────────────────────
 
@@ -74,32 +73,6 @@ pub struct ImageSubtitleSourcePayload {
     pub generator_available: bool,
 }
 
-impl ImageSubtitleSourcePayload {
-    pub fn from_app(
-        option: scryer_application::subtitles::generation::ImageSubtitleSourceOption,
-    ) -> Self {
-        use scryer_application::subtitles::generation::ImageSubtitleSourceKind;
-        use scryer_application::subtitles::image_input::ImageSubtitleCodec;
-        Self {
-            source_id: option.source_id,
-            kind: match option.kind {
-                ImageSubtitleSourceKind::Embedded => ImageSubtitleSourceKindValue::Embedded,
-                ImageSubtitleSourceKind::Sup => ImageSubtitleSourceKindValue::Sup,
-                ImageSubtitleSourceKind::IdxSub => ImageSubtitleSourceKindValue::IdxSub,
-            },
-            codec: match option.codec {
-                ImageSubtitleCodec::Pgs => ImageSubtitleCodecValue::Pgs,
-                ImageSubtitleCodec::Vobsub => ImageSubtitleCodecValue::Vobsub,
-            },
-            label: option.label,
-            language: option.language,
-            forced: option.forced,
-            hearing_impaired: option.hearing_impaired,
-            generator_available: option.generator_available,
-        }
-    }
-}
-
 #[derive(SimpleObject)]
 /// An installed plugin that makes text subtitles from image subtitles.
 pub struct SubtitleOcrGeneratorPayload {
@@ -110,24 +83,6 @@ pub struct SubtitleOcrGeneratorPayload {
     /// The languages it recognises, as subtitle language codes. Empty when
     /// it takes any language.
     pub languages: Vec<String>,
-}
-
-impl SubtitleOcrGeneratorPayload {
-    pub fn from_app(generator: scryer_application::ImageSubtitleGenerator) -> Self {
-        use scryer_application::subtitles::image_input::ImageSubtitleCodec;
-        Self {
-            provider_type: generator.provider_type,
-            codecs: generator
-                .codecs
-                .into_iter()
-                .map(|codec| match codec {
-                    ImageSubtitleCodec::Pgs => ImageSubtitleCodecValue::Pgs,
-                    ImageSubtitleCodec::Vobsub => ImageSubtitleCodecValue::Vobsub,
-                })
-                .collect(),
-            languages: generator.languages,
-        }
-    }
 }
 
 #[derive(InputObject)]
@@ -250,67 +205,7 @@ pub struct AppliedSubtitlePayload {
     pub synced: bool,
 }
 
-impl AppliedSubtitlePayload {
-    pub fn from_record(record: scryer_domain::SubtitleDownload) -> Self {
-        Self {
-            external_subtitle_id: record.id.into(),
-            file_path: record.file_path,
-            synced: record.synced,
-        }
-    }
-}
-
-impl SubtitleResyncInput {
-    /// The application's request; a negative stream position is refused.
-    pub fn to_request(
-        &self,
-    ) -> Result<
-        scryer_application::subtitles::manual::SubtitleResyncRequest,
-        scryer_application::AppError,
-    > {
-        let position = |value: Option<i32>| {
-            value
-                .map(|value| {
-                    usize::try_from(value).map_err(|_| {
-                        scryer_application::AppError::validation_refused(
-                            scryer_application::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
-                            "a stream position cannot be negative",
-                        )
-                    })
-                })
-                .transpose()
-        };
-        Ok(
-            scryer_application::subtitles::manual::SubtitleResyncRequest {
-                subtitle_id: self.external_subtitle_id.to_string(),
-                audio_stream: position(self.audio_stream)?,
-                reference_subtitle_id: self.reference_subtitle_id.as_ref().map(|id| id.to_string()),
-                embedded_subtitle_stream: position(self.embedded_subtitle_stream)?,
-            },
-        )
-    }
-}
-
-impl SubtitleTextPreviewPayload {
-    pub fn from_app(preview: scryer_application::subtitles::manual::SubtitleTextPreview) -> Self {
-        Self {
-            external_subtitle_id: preview.subtitle_id.into(),
-            format: preview.format,
-            size_bytes: i32::try_from(preview.size_bytes).unwrap_or(i32::MAX),
-            text: preview.text,
-            truncated: preview.truncated,
-            shifted_cues: preview
-                .shifted_cues
-                .map(|cues| i32::try_from(cues).unwrap_or(i32::MAX)),
-            cleanup_changes: preview
-                .cleanup_changes
-                .map(|changes| i32::try_from(changes).unwrap_or(i32::MAX)),
-            content_hash: preview.content_hash,
-        }
-    }
-}
-
-#[derive(async_graphql::SimpleObject)]
+#[derive(graphql_turbo::SimpleObject)]
 /// Subtitle file downloaded for a media file.
 pub struct ExternalSubtitlePayload {
     /// Subtitle record ID.
@@ -355,7 +250,7 @@ pub struct ExternalSubtitlePayload {
     pub downloaded_at: DateTime<Utc>,
 }
 
-#[derive(async_graphql::SimpleObject)]
+#[derive(graphql_turbo::SimpleObject)]
 /// Subtitle provider record blocked for a media file.
 pub struct ExternalSubtitleBlocklistEntryPayload {
     /// Blocklist entry ID.
@@ -501,6 +396,7 @@ pub struct TitleHistoryEventPayload {
     /// Destination file path, or null when unavailable.
     pub dest_path: Option<String>,
     /// How each imported file was placed, as the event recorded it.
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
     pub file_placements: Vec<scryer_domain::ImportFilePlacement>,
     /// The quality profile of the title the event belongs to, when that is an
@@ -509,10 +405,11 @@ pub struct TitleHistoryEventPayload {
     pub quality_profile: Option<QualityProfileAssignmentPayload>,
     /// The quality profile key the event recorded; main for events recorded
     /// before keys were. Named into `quality_profile` when that is selected.
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
     pub profile_slot: scryer_domain::ProfileSlot,
     /// Additional event data as JSON, or null when absent.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub data_json: Option<Json<serde_json::Value>>,
     /// Time the event occurred in UTC.
     pub occurred_at: DateTime<Utc>,
@@ -586,37 +483,6 @@ pub struct ImportFilePlacementPayload {
     pub link_fallback: Option<ImportLinkFallbackPayload>,
 }
 
-impl ImportFilePlacementPayload {
-    fn from_domain(placement: &scryer_domain::ImportFilePlacement) -> Self {
-        use scryer_domain::{ImportLinkFallbackCause, ImportPlacement};
-        Self {
-            path: placement.path.clone(),
-            placement: match placement.placement {
-                ImportPlacement::HardLink => ImportPlacementValue::HardLink,
-                ImportPlacement::Copy => ImportPlacementValue::Copy,
-                ImportPlacement::Symlink => ImportPlacementValue::Symlink,
-                ImportPlacement::Renamed => ImportPlacementValue::Renamed,
-                ImportPlacement::AlreadyPresent => ImportPlacementValue::AlreadyPresent,
-            },
-            link_fallback: placement.link_fallback.as_ref().map(|fallback| {
-                ImportLinkFallbackPayload {
-                    cause: match fallback.cause {
-                        ImportLinkFallbackCause::Failed => ImportLinkFallbackCauseValue::Failed,
-                        ImportLinkFallbackCause::NotPossible => {
-                            ImportLinkFallbackCauseValue::NotPossible
-                        }
-                        ImportLinkFallbackCause::Unverifiable => {
-                            ImportLinkFallbackCauseValue::Unverifiable
-                        }
-                    },
-                    reason: fallback.reason.clone(),
-                    os_error_code: fallback.os_error_code,
-                }
-            }),
-        }
-    }
-}
-
 #[derive(SimpleObject, Clone)]
 /// A page of title history events and pagination state.
 pub struct TitleHistoryPagePayload {
@@ -680,38 +546,6 @@ pub enum TitleHistoryEventTypeValue {
     SubtitleBlocklisted,
     /// A library file was marked bad.
     MarkedBad,
-}
-
-impl TitleHistoryEventTypeValue {
-    pub fn into_domain(self) -> TitleHistoryEventType {
-        match self {
-            Self::Requested => TitleHistoryEventType::Requested,
-            Self::Grabbed => TitleHistoryEventType::Grabbed,
-            Self::DownloadFailed => TitleHistoryEventType::DownloadFailed,
-            Self::Blocklisted => TitleHistoryEventType::Blocklisted,
-            Self::DownloadCompleted => TitleHistoryEventType::DownloadCompleted,
-            Self::Imported => TitleHistoryEventType::Imported,
-            Self::ImportFailed => TitleHistoryEventType::ImportFailed,
-            Self::ImportSkipped => TitleHistoryEventType::ImportSkipped,
-            Self::ImportRejectedByRule => TitleHistoryEventType::ImportRejectedByRule,
-            Self::FileUpgraded => TitleHistoryEventType::FileUpgraded,
-            Self::FileRecycled => TitleHistoryEventType::FileRecycled,
-            Self::FileDeleted => TitleHistoryEventType::FileDeleted,
-            Self::FileRestored => TitleHistoryEventType::FileRestored,
-            Self::FileRenamed => TitleHistoryEventType::FileRenamed,
-            Self::TitleMoved => TitleHistoryEventType::TitleMoved,
-            Self::DownloadIgnored => TitleHistoryEventType::DownloadIgnored,
-            Self::DownloadMissing => TitleHistoryEventType::DownloadMissing,
-            Self::Rematched => TitleHistoryEventType::Rematched,
-            Self::SeedingStarted => TitleHistoryEventType::SeedingStarted,
-            Self::SeedingCompleted => TitleHistoryEventType::SeedingCompleted,
-            Self::SubtitleDownloaded => TitleHistoryEventType::SubtitleDownloaded,
-            Self::SubtitleFailed => TitleHistoryEventType::SubtitleFailed,
-            Self::SubtitleDeleted => TitleHistoryEventType::SubtitleDeleted,
-            Self::SubtitleBlocklisted => TitleHistoryEventType::SubtitleBlocklisted,
-            Self::MarkedBad => TitleHistoryEventType::MarkedBad,
-        }
-    }
 }
 
 #[derive(InputObject)]

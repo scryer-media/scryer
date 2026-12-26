@@ -1,6 +1,5 @@
 use anyhow::{Context, Result, anyhow, bail};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use clap::Args;
 use serde::Deserialize;
 // OAuth PKCE S256 challenge, fixed by RFC 7636.
@@ -385,13 +384,13 @@ fn generate_pkce_verifier() -> String {
     let mut bytes = Vec::with_capacity(32);
     bytes.extend_from_slice(Uuid::new_v4().as_bytes());
     bytes.extend_from_slice(Uuid::new_v4().as_bytes());
-    URL_SAFE_NO_PAD.encode(bytes)
+    URL_SAFE_NO_PAD.encode_to_string(bytes)
 }
 
 // OAuth PKCE S256 challenge, fixed by RFC 7636.
 #[allow(clippy::disallowed_types)]
 fn pkce_s256_challenge(verifier: &str) -> String {
-    URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()))
+    URL_SAFE_NO_PAD.encode_to_string(Sha256::digest(verifier.as_bytes()))
 }
 
 fn wait_for_callback(listener: &TcpListener, timeout: Duration) -> Result<CallbackExchange> {

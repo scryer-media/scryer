@@ -990,7 +990,7 @@ async fn recycle_bin_settings_reject_invalid_path_and_retention_without_writing(
             }) => {
                 assert_eq!(
                     reason,
-                    scryer_application::error_reasons::settings::RECYCLE_BIN_PATH_UNSAFE
+                    scryer_application::SettingsReason::RecycleBinPathUnsafe.code()
                 );
                 assert!(
                     message.contains(expected),
@@ -1008,8 +1008,10 @@ async fn recycle_bin_settings_reject_invalid_path_and_retention_without_writing(
             .await
             .expect_err("invalid retention should be rejected");
         assert_eq!(
-            error.validation_reason(),
-            Some(scryer_application::error_reasons::settings::RECYCLE_BIN_RETENTION_OUT_OF_RANGE),
+            error
+                .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse),
+            Some(scryer_application::SettingsReason::RecycleBinRetentionOutOfRange),
             "retention {retention_days} should be rejected"
         );
     }

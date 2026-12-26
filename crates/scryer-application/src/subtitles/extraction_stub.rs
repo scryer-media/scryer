@@ -36,7 +36,7 @@ pub async fn normalize_downloaded_subtitle_with_archive_provider(
 ) -> AppResult<SubtitleFile> {
     let format = final_subtitle_format(&file).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED,
+            crate::SubtitleReason::SubtitleArtifactFormatUnsupported,
             format!(
                 "unsupported subtitle artifact format: {}",
                 file.filename

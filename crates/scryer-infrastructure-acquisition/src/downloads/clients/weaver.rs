@@ -1,5 +1,4 @@
 use async_trait::async_trait;
-use base64::Engine as _;
 use chrono::TimeZone;
 use chrono::{DateTime, Utc};
 use reqwest::multipart;
@@ -1490,6 +1489,9 @@ impl WeaverDownloadClient {
         }
     }
 
+    // The header a GraphQL server may require on a multipart request.
+    const UPLOAD_PREFLIGHT_HEADER: &str = "x-graphql-turbo-preflight";
+
     async fn graphql_multipart_request<T>(
         &self,
         request: GraphqlMultipartUploadRequest<'_>,
@@ -1594,6 +1596,10 @@ impl WeaverDownloadClient {
                         self.outbound_http
                             .client()
                             .post(&self.graphql_url)
+                            // A Weaver that asks for a preflight header on
+                            // uploads refuses one without it; an older Weaver
+                            // ignores it.
+                            .header(Self::UPLOAD_PREFLIGHT_HEADER, "1")
                             .multipart(form),
                         credential,
                     ))
@@ -2018,9 +2024,8 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        let after = offset.map(|value| {
-            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("off:{value}"))
-        });
+        let after = offset
+            .map(|value| base64_simd::URL_SAFE_NO_PAD.encode_to_string(format!("off:{value}")));
         self.graphql_listing::<HistoryItemsPayload>(
             document,
             json!({
@@ -3292,7 +3297,7 @@ impl DownloadClient for WeaverDownloadClient {
                             graphql_docs::SUBMIT_NZB_COMPAT_MUTATION,
                             json!({
                                 "source": {
-                                    "nzbBase64": base64::engine::general_purpose::STANDARD.encode(nzb_bytes),
+                                    "nzbBase64": base64_simd::STANDARD.encode_to_string(nzb_bytes),
                                 },
                                 "filename": nzb_filename,
                                 "password": password,
@@ -3725,7 +3730,7 @@ impl WeaverDownloadClient {
                     "weaver: an earlier history operation still holds this job; rechecking later"
                 );
                 AppError::temporary_unavailable_reason(
-                    scryer_application::error_reasons::acquisition::DOWNLOAD_CLIENT_DELETE_IN_PROGRESS,
+                    scryer_application::AcquisitionReason::DownloadClientDeleteInProgress,
                     format!(
                         "weaver is still finishing an earlier history operation on job {job_id}"
                     ),
@@ -4026,6 +4031,7 @@ mod tests {
             .mount(&server)
             .await;
         Mock::given(method("POST")).and(path("/graphql"))
+            .and(header("x-graphql-turbo-preflight", "1"))
             .and(|request: &wiremock::Request| {
                 let body = String::from_utf8_lossy(&request.body);
                 body.contains("mutation SubmitNzb") && !body.contains("passwordCandidates")
@@ -4252,7 +4258,6 @@ mod tests {
     #[tokio::test]
     async fn staged_header_passwords_reach_each_client_without_changing_nzb_body() {
         use super::super::{nzbget::NzbgetDownloadClient, sabnzbd::SabnzbdDownloadClient};
-        use base64::Engine;
         use serde_json::Value;
         let body = b"<?xml version=\"1.0\"?>\r\n<nzb><head><meta type=\"password\">synthetic-body-only</meta></head></nzb>\r\n";
         for client_type in ["weaver", "sabnzbd", "nzbget"] {
@@ -4351,8 +4356,8 @@ mod tests {
                 "nzbget" => {
                     let json: Value = serde_json::from_slice(&upload.body).unwrap();
                     assert_eq!(
-                        base64::engine::general_purpose::STANDARD
-                            .decode(json["params"][1].as_str().unwrap())
+                        base64_simd::STANDARD
+                            .decode_to_vec(json["params"][1].as_str().unwrap())
                             .unwrap(),
                         body
                     );
@@ -4432,7 +4437,6 @@ mod tests {
 
     #[tokio::test]
     async fn exact_observation_advances_capped_pages_and_finishes_history() {
-        use base64::Engine;
         use scryer_application::{ClientJobLocator, DownloadClientObservation};
         let server = MockServer::start().await;
         Mock::given(method("POST"))
@@ -4451,8 +4455,7 @@ mod tests {
             .mount(&server)
             .await;
         for offset in 0..=2 {
-            let cursor =
-                base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(format!("off:{offset}"));
+            let cursor = base64_simd::URL_SAFE_NO_PAD.encode_to_string(format!("off:{offset}"));
             let items = if offset == 2 {
                 json!([])
             } else {
@@ -4797,10 +4800,8 @@ mod tests {
                     ..
                 } => {
                     assert_eq!(
-                        *reason,
-                        Some(
-                            scryer_application::error_reasons::acquisition::DOWNLOAD_CLIENT_DELETE_IN_PROGRESS
-                        )
+                        reason.and_then(scryer_application::AcquisitionReason::parse),
+                        Some(scryer_application::AcquisitionReason::DownloadClientDeleteInProgress)
                     );
                     let wait = retry_after.expect("an in-progress delete names its recheck");
                     assert!(

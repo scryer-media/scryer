@@ -1,11 +1,6 @@
 //! What a worker's look at the bytes of a disc read found of one title, as
 //! `OpticalImportTitle` answers it.
-
-use async_graphql::{Enum, SimpleObject};
-use scryer_application::optical::{
-    OpticalCheckOutcome, OpticalReadCheck, OpticalReread, OpticalSectorFault, OpticalTitleEvidence,
-    OpticalTitleFault, OpticalTitleVerdict, OpticalUndecided,
-};
+use graphql_turbo::{Enum, SimpleObject};
 use scryer_interface_media::types::Long;
 
 /// What the checks of a disc read make of one title.
@@ -26,18 +21,6 @@ pub enum OpticalTitleVerdictValue {
     /// The checks cannot tell; `undecided` says why. Held as
     /// `OPTICAL_READ_UNVOUCHED` unless unvouched files were accepted.
     Inconclusive,
-}
-
-impl From<OpticalTitleVerdict> for OpticalTitleVerdictValue {
-    fn from(verdict: OpticalTitleVerdict) -> Self {
-        match verdict {
-            OpticalTitleVerdict::Vouched => Self::Vouched,
-            OpticalTitleVerdict::Damaged => Self::Damaged,
-            OpticalTitleVerdict::NotDescrambled => Self::NotDescrambled,
-            OpticalTitleVerdict::Incomplete => Self::Incomplete,
-            OpticalTitleVerdict::Inconclusive => Self::Inconclusive,
-        }
-    }
 }
 
 /// Why the checks of a disc read cannot tell.
@@ -67,23 +50,6 @@ pub enum OpticalReadUndecidedValue {
     Unknown,
 }
 
-impl From<OpticalUndecided> for OpticalReadUndecidedValue {
-    fn from(why: OpticalUndecided) -> Self {
-        match why {
-            OpticalUndecided::NavigationUnread => Self::NavigationUnread,
-            OpticalUndecided::CellsUnknown => Self::CellsUnknown,
-            OpticalUndecided::TooManyCells => Self::TooManyCells,
-            OpticalUndecided::FileNotListed => Self::FileNotListed,
-            OpticalUndecided::FileGone => Self::FileGone,
-            OpticalUndecided::TooLittleTested => Self::TooLittleTested,
-            OpticalUndecided::ReaderMissedBytes => Self::ReaderMissedBytes,
-            OpticalUndecided::OutOfTime => Self::OutOfTime,
-            OpticalUndecided::NeedsDecode => Self::NeedsDecode,
-            OpticalUndecided::Unknown => Self::Unknown,
-        }
-    }
-}
-
 /// What a check of a disc read looks at.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalReadCheck", rename_items = "SCREAMING_SNAKE_CASE")]
@@ -102,19 +68,6 @@ pub enum OpticalReadCheckValue {
     Descrambled,
 }
 
-impl From<OpticalReadCheck> for OpticalReadCheckValue {
-    fn from(check: OpticalReadCheck) -> Self {
-        match check {
-            OpticalReadCheck::Extent => Self::Extent,
-            OpticalReadCheck::Packs => Self::Packs,
-            OpticalReadCheck::Position => Self::Position,
-            OpticalReadCheck::Chain => Self::Chain,
-            OpticalReadCheck::ScramblingControl => Self::ScramblingControl,
-            OpticalReadCheck::Descrambled => Self::Descrambled,
-        }
-    }
-}
-
 /// How a check of a disc read ended.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(
@@ -128,16 +81,6 @@ pub enum OpticalReadCheckOutcomeValue {
     Failed,
     /// It could not tell for too much of the title.
     Undecided,
-}
-
-impl From<OpticalCheckOutcome> for OpticalReadCheckOutcomeValue {
-    fn from(outcome: OpticalCheckOutcome) -> Self {
-        match outcome {
-            OpticalCheckOutcome::Passed => Self::Passed,
-            OpticalCheckOutcome::Failed => Self::Failed,
-            OpticalCheckOutcome::Undecided => Self::Undecided,
-        }
-    }
 }
 
 /// What is wrong with a sector of a disc read.
@@ -162,21 +105,6 @@ pub enum OpticalSectorFaultValue {
     Unknown,
 }
 
-impl From<OpticalSectorFault> for OpticalSectorFaultValue {
-    fn from(fault: OpticalSectorFault) -> Self {
-        match fault {
-            OpticalSectorFault::Missing => Self::Missing,
-            OpticalSectorFault::ZeroFilled => Self::ZeroFilled,
-            OpticalSectorFault::NotAPack => Self::NotAPack,
-            OpticalSectorFault::Misplaced => Self::Misplaced,
-            OpticalSectorFault::StillScrambled => Self::StillScrambled,
-            OpticalSectorFault::DescrambleFailed => Self::DescrambleFailed,
-            OpticalSectorFault::ChainBroken => Self::ChainBroken,
-            OpticalSectorFault::Unknown => Self::Unknown,
-        }
-    }
-}
-
 /// What came of reading a disc once more after a check failed.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 #[graphql(name = "OpticalReread", rename_items = "SCREAMING_SNAKE_CASE")]
@@ -195,27 +123,14 @@ pub enum OpticalRereadValue {
     Unknown,
 }
 
-impl From<OpticalReread> for OpticalRereadValue {
-    fn from(reread: OpticalReread) -> Self {
-        match reread {
-            OpticalReread::Same => Self::Same,
-            OpticalReread::Replaced => Self::Replaced,
-            OpticalReread::NoRoom => Self::NoRoom,
-            OpticalReread::ReaderFailed => Self::ReaderFailed,
-            OpticalReread::NotKept => Self::NotKept,
-            OpticalReread::Unknown => Self::Unknown,
-        }
-    }
-}
-
 /// A check that ran on a title, and how it ended.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalReadCheckRan")]
 pub struct OpticalReadCheckRanPayload {
     /// The check.
-    check: OpticalReadCheckValue,
+    pub(crate) check: OpticalReadCheckValue,
     /// How it ended.
-    outcome: OpticalReadCheckOutcomeValue,
+    pub(crate) outcome: OpticalReadCheckOutcomeValue,
 }
 
 /// The sectors of a title with one kind of fault, and where the first is.
@@ -223,14 +138,14 @@ pub struct OpticalReadCheckRanPayload {
 #[graphql(name = "OpticalTitleFault")]
 pub struct OpticalTitleFaultPayload {
     /// What is wrong with them.
-    kind: OpticalSectorFaultValue,
+    pub(crate) kind: OpticalSectorFaultValue,
     /// How many sectors have it.
-    sectors: Long,
+    pub(crate) sectors: Long,
     /// The disc's file with the first one; null when the worker named none.
-    first_file: Option<String>,
+    pub(crate) first_file: Option<String>,
     /// The first one, counted in sectors of 2,048 bytes from the start of its
     /// file.
-    first_sector: Long,
+    pub(crate) first_sector: Long,
 }
 
 /// A title's scrambled sectors by what they show of the descrambling.
@@ -238,13 +153,13 @@ pub struct OpticalTitleFaultPayload {
 #[graphql(name = "OpticalDescrambleCounts")]
 pub struct OpticalDescrambleCountsPayload {
     /// Sectors that read as the streams they should be.
-    passed: Long,
+    pub(crate) passed: Long,
     /// Sectors that do not.
-    failed: Long,
+    pub(crate) failed: Long,
     /// Sectors that hold nothing to test.
-    untested: Long,
+    pub(crate) untested: Long,
     /// Sectors in stretches with too few that pass to speak for the rest.
-    unproven: Long,
+    pub(crate) unproven: Long,
 }
 
 /// What the worker's look at the bytes of a disc read found of one title.
@@ -253,70 +168,29 @@ pub struct OpticalDescrambleCountsPayload {
 #[graphql(name = "OpticalTitleEvidence")]
 pub struct OpticalTitleEvidencePayload {
     /// What the checks make of it.
-    verdict: OpticalTitleVerdictValue,
+    pub(crate) verdict: OpticalTitleVerdictValue,
     /// Why the checks cannot tell, with `INCONCLUSIVE`; null otherwise.
-    undecided: Option<OpticalReadUndecidedValue>,
+    pub(crate) undecided: Option<OpticalReadUndecidedValue>,
     /// The checks that ran, each once.
-    checks: Vec<OpticalReadCheckRanPayload>,
+    pub(crate) checks: Vec<OpticalReadCheckRanPayload>,
     /// The sectors of 2,048 bytes it plays, each counted once.
-    expected_sectors: Long,
+    pub(crate) expected_sectors: Long,
     /// Those that were there to look at.
-    walked_sectors: Long,
+    pub(crate) walked_sectors: Long,
     /// Those that are bad.
-    bad_sectors: Long,
+    pub(crate) bad_sectors: Long,
     /// What is wrong with the bad ones, each kind once.
-    faults: Vec<OpticalTitleFaultPayload>,
+    pub(crate) faults: Vec<OpticalTitleFaultPayload>,
     /// The one of `faults` the verdict is about, to name first; null when
     /// there are none.
-    first_fault: Option<OpticalTitleFaultPayload>,
+    pub(crate) first_fault: Option<OpticalTitleFaultPayload>,
     /// Its scrambled sectors by what they show of the descrambling.
-    descramble: OpticalDescrambleCountsPayload,
+    pub(crate) descramble: OpticalDescrambleCountsPayload,
     /// What came of reading the disc once more; null when no check failed on
     /// the first read.
-    reread: Option<OpticalRereadValue>,
+    pub(crate) reread: Option<OpticalRereadValue>,
 }
 
-fn long(count: u64) -> Long {
+pub(crate) fn long(count: u64) -> Long {
     Long(i64::try_from(count).unwrap_or(i64::MAX))
-}
-
-impl From<OpticalTitleFault> for OpticalTitleFaultPayload {
-    fn from(fault: OpticalTitleFault) -> Self {
-        Self {
-            kind: fault.kind.into(),
-            sectors: long(fault.sectors),
-            first_file: fault.first_path,
-            first_sector: long(fault.first_sector),
-        }
-    }
-}
-
-impl OpticalTitleEvidencePayload {
-    pub fn new(found: OpticalTitleEvidence, reread: Option<OpticalReread>) -> Self {
-        let first_fault = found.first_fault().cloned().map(Into::into);
-        Self {
-            first_fault,
-            verdict: found.verdict.into(),
-            undecided: found.undecided.map(Into::into),
-            checks: found
-                .checks
-                .into_iter()
-                .map(|ran| OpticalReadCheckRanPayload {
-                    check: ran.check.into(),
-                    outcome: ran.outcome.into(),
-                })
-                .collect(),
-            expected_sectors: long(found.expected_sectors),
-            walked_sectors: long(found.walked_sectors),
-            bad_sectors: long(found.bad_sectors),
-            faults: found.faults.into_iter().map(Into::into).collect(),
-            descramble: OpticalDescrambleCountsPayload {
-                passed: long(found.descramble.passed),
-                failed: long(found.descramble.failed),
-                untested: long(found.descramble.untested),
-                unproven: long(found.descramble.unproven),
-            },
-            reread: reread.map(Into::into),
-        }
-    }
 }

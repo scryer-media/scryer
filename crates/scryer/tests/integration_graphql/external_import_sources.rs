@@ -475,7 +475,7 @@ async fn source_import_graphql_recovers_lost_acceptance_after_warmup_is_gone() {
         ctx.app.wait_source_import(&actor, &accepted.id).await.expect("source completes");
         let query = r#"mutation($requestKey: String!, $input: ExecuteExternalImportInput!) { startExternalImportSources(requestKey:$requestKey,input:$input) { runId ready items { key state reason message } } }"#;
         let input = json!({"sourceWarmupSessionIds":["expired-source-session"],"selectedDownloadClientDedupKeys":[],"selectedIndexerDedupKeys":[selected.key],"downloadClientApiKeyOverrides":[],"downloadClientPasswordOverrides":[],"indexerApiKeyOverrides":[]});
-        let response = ctx.schema.execute(async_graphql::Request::new(query).variables(async_graphql::Variables::from_json(json!({"requestKey":"source-refresh","input":input}))).data(actor.clone())).await;
+        let response = ctx.schema.execute(graphql_turbo::Request::new(query).variables(graphql_turbo::Variables::from_json(json!({"requestKey":"source-refresh","input":input}))).data(actor.clone())).await;
         assert!(response.errors.is_empty(), "accepted job recovery must not read expired warmups: {:?}", response.errors);
         let data = response.data.into_json().expect("response data");
         assert_eq!(data["startExternalImportSources"]["runId"], accepted.id);

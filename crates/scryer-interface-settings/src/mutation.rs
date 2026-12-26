@@ -1,408 +1,16 @@
+pub(crate) use crate::resolve::*;
+use chrono::{DateTime, Utc};
 use std::time::Instant;
 
-use async_graphql::{Context, Error, ID, MaybeUndefined, Object, Result as GqlResult};
-use chrono::{DateTime, Utc};
-use scryer_application::{
-    AcquisitionSettings as AppAcquisitionSettings, ApiKeyExpiryPreset as AppApiKeyExpiryPreset,
-    AppError, CreateApiKey, CreateOAuthClientRegistration, LoginFailureTimingClass,
-    LoginVerificationMethod, LoginVerificationRequirement, MediaServerConnectionDraft,
-    MediaServerConnectionPatch, QualityProfile, QualityProfileCriteria,
-    SecuritySettings as AppSecuritySettings,
-    UpdateAutoBackupSettings as AppUpdateAutoBackupSettings,
-    UpdateBackupSettings as AppUpdateBackupSettings,
-    UpdateGeneralSettings as AppUpdateGeneralSettings, UpdateOAuthClientRegistration,
-    UpdatePluginAutoUpdateSettings as AppUpdatePluginAutoUpdateSettings,
-    UpdateRecycleBinSettings as AppUpdateRecycleBinSettings,
-    UpdateSecuritySettings as AppUpdateSecuritySettings,
-    UpdateSubtitleSettings as AppUpdateSubtitleSettings,
-    UpdateVerificationSettings as AppUpdateVerificationSettings,
-};
+use graphql_turbo::{Context, Error, ID, MaybeUndefined, Object, Result as GqlResult};
 
-use super::{
-    catalog_view_update_from_input, dashboard_layout_from_input, from_api_key, from_delay_profile,
-    from_oauth_client_registration, from_plugin_auto_update_settings, from_recycle_bin_settings,
-    from_saved_filter, from_subtitle_settings, from_title_tag_definition,
-    from_title_tag_rewrite_counts, from_ui_settings, from_verification_settings,
-    into_oauth_client_kind, parse_optional_datetime, parse_required_datetime,
-    to_app_saved_filter_scope, to_app_ui_dashboard_breakpoint, to_verification_depth,
-    ui_settings_update_from_input,
-};
-use scryer_interface_core::{
-    AuthlessDefaultSession, LoginAttemptPrincipal, LoginErrorClassification,
-    account_security_actor_from_ctx, actor_from_ctx, api_key_management_actor_from_ctx,
-    app_from_ctx, auth_runtime_from_ctx, classify_login_error, default_persist_session_from_ctx,
-    interactive_session_actor_from_ctx, login_attempt_limiter_from_ctx,
-    login_verification_required_gql_error, mfa_enrollment_actor_from_ctx,
-    mfa_verification_from_ctx, password_change_required_actor_from_ctx, persist_session_or_default,
-    request_client_ip_from_ctx, require_config_app_permission, to_gql_error, to_login_gql_error,
-    to_login_gql_error_after_timing, totp_enrollment_actor_from_ctx,
-    totp_management_actor_from_ctx,
-};
-use scryer_interface_media::mappers::{
-    from_download_client_routing_entry, from_indexer_routing_entry, from_media_server_connection,
-    from_media_settings, from_plex_server_discovery, from_quality_profile_settings,
-    from_service_settings, from_user_with_auth_factor_status,
-};
 use scryer_interface_media::types::*;
 
 #[derive(Default)]
 pub struct SettingsMutations;
 
-const MEDIA_SERVER_LOGIN_REQUIRES_FORM_LOGIN: &str =
+pub(crate) const MEDIA_SERVER_LOGIN_REQUIRES_FORM_LOGIN: &str =
     "Enable form login before enabling media-server login.";
-
-fn parse_import_mode_input(raw: Option<ImportModeValue>) -> Option<scryer_domain::ImportMode> {
-    raw.map(Into::into)
-}
-
-fn from_acquisition_settings(
-    settings: scryer_application::AcquisitionSettings,
-    movie_availability: scryer_application::MovieAvailabilitySettings,
-) -> AcquisitionSettingsPayload {
-    AcquisitionSettingsPayload {
-        enabled: settings.enabled,
-        // Deprecated no-op fields: nothing backs them, so they report 0.
-        upgrade_cooldown_hours: 0,
-        same_tier_min_delta: 0,
-        cross_tier_min_delta: 0,
-        forced_upgrade_delta_bypass: 0,
-        poll_interval_seconds: settings.poll_interval_seconds,
-        walk_interval_seconds: settings.walk_interval_seconds,
-        walk_intensity: settings.walk_intensity.into(),
-        long_tail_backfill_max_scopes_per_cycle: settings.long_tail_backfill_max_scopes_per_cycle,
-        long_tail_reconverge_days: settings.long_tail_reconverge_days,
-        stalled_torrent_recovery_enabled: settings.stalled_torrent_recovery_enabled,
-        stalled_torrent_timeout_hours: settings.stalled_torrent_timeout_hours,
-        // Deprecated: these report the Movie facet values they moved to.
-        default_movie_availability: movie_availability.default_availability,
-        movie_release_market: movie_availability.release_market,
-        movie_availability_delay_days: movie_availability.delay_days,
-    }
-}
-
-fn from_general_settings(settings: scryer_application::GeneralSettings) -> GeneralSettingsPayload {
-    GeneralSettingsPayload {
-        api_explorer_enabled: settings.api_explorer_enabled,
-        experimental_features_enabled: settings.experimental_features_enabled,
-        disabled_facets: settings
-            .disabled_facets
-            .into_iter()
-            .map(MediaFacetValue::from_domain)
-            .collect(),
-        hidden_subsystems: settings
-            .hidden_subsystems
-            .into_iter()
-            .map(SubsystemValue::from_domain)
-            .collect(),
-        personalized_discovery_enabled: settings.personalized_discovery_enabled,
-        discovery_country: settings.discovery_country.as_str().to_string(),
-        srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
-        thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
-        adult_content_allowed: settings.adult_content_allowed,
-        keep_history_forever: settings.keep_history_forever,
-        history_retention_days: settings.history_retention_days,
-        image_cache_max_size_mb: settings.image_cache_max_size_mb,
-        effective_image_cache_max_size_bytes: Long::from_u64_saturating(
-            settings.effective_image_cache_max_size_bytes,
-        ),
-        effective_image_cache_max_size_mb: settings.effective_image_cache_max_size_mb,
-        image_cache_max_size_env_override_active: settings.image_cache_max_size_env_override_active,
-        plugin_http_ca_bundle_pem: settings.plugin_http_ca_bundle_pem,
-        metadata_language: settings.metadata_language,
-        plugin_http_trusted_certificates: settings
-            .plugin_http_trusted_certificates
-            .into_iter()
-            .map(|certificate| PluginHttpTrustedCertificatePayload {
-                fingerprint_sha256: certificate.fingerprint_sha256,
-                pem: certificate.pem,
-            })
-            .collect(),
-    }
-}
-
-fn from_auto_backup_settings(
-    settings: scryer_application::AutoBackupSettings,
-) -> AutoBackupSettingsPayload {
-    AutoBackupSettingsPayload {
-        enabled: settings.enabled,
-        daily_time_local: settings.daily_time_local,
-        auto_backup_key_present: settings.auto_backup_key_present,
-        auto_backup_disabled_missing_key_notice: settings.auto_backup_disabled_missing_key_notice,
-        next_run_at: parse_optional_datetime(settings.next_run_at, "auto backup next_run_at"),
-    }
-}
-
-fn from_backup_settings(settings: scryer_application::BackupSettings) -> BackupSettingsPayload {
-    BackupSettingsPayload {
-        custom_backup_path: settings.custom_backup_path,
-        default_backup_path: settings.default_backup_path,
-        effective_backup_path: settings.effective_backup_path,
-    }
-}
-
-fn from_security_settings(
-    settings: AppSecuritySettings,
-    auth_runtime: &scryer_interface_core::AuthRuntimeStateSnapshot,
-) -> SecuritySettingsPayload {
-    SecuritySettingsPayload {
-        form_login_enabled: settings.form_login_enabled,
-        password_min_length: settings.password_min_length,
-        session_duration_days: settings.session_duration_days,
-        skip_login_for_local_ips: settings.skip_login_for_local_ips,
-        api_keys_restrict_to_system_settings_users: settings
-            .api_keys_restrict_to_system_settings_users,
-        mcp_enabled: settings.mcp_enabled,
-        mcp_enabled_env_override: settings.mcp_enabled_env_override,
-        mfa_require_config_step_up: settings.mfa_require_config_step_up,
-        mfa_require_password_login: settings.mfa_require_password_login,
-        mfa_require_jellyfin_login: settings.totp_require_jellyfin_login,
-        mfa_require_emby_login: settings.totp_require_emby_login,
-        totp_require_jellyfin_login: settings.totp_require_jellyfin_login,
-        totp_require_emby_login: settings.totp_require_emby_login,
-        effective_form_login_enabled: auth_runtime.effective_form_login_enabled,
-        env_override_active: auth_runtime.env_override_active,
-        env_override_description: auth_runtime.env_override_description.clone(),
-        local_trust_allowed_hosts: settings.local_trust_allowed_hosts,
-        restrict_local_trust_to_trusted_proxies: settings.restrict_local_trust_to_trusted_proxies,
-    }
-}
-
-fn media_server_app_permissions(
-    permissions: Option<Vec<AppPermissionValue>>,
-) -> scryer_domain::AppPermissionMask {
-    scryer_domain::AppPermissionMask::from_permissions(
-        permissions
-            .unwrap_or_default()
-            .into_iter()
-            .map(AppPermissionValue::into_domain),
-    )
-}
-
-fn resolve_mfa_route_requirement(
-    generic: Option<bool>,
-    legacy: Option<bool>,
-    route: &str,
-) -> GqlResult<Option<bool>> {
-    if let (Some(generic), Some(legacy)) = (generic, legacy)
-        && generic != legacy
-    {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_LOGIN_MFA_CONFLICT,
-            format!("conflicting MFA requirements for {route} login"),
-        )));
-    }
-    Ok(generic.or(legacy))
-}
-
-fn media_server_library_grants(
-    grants: Option<Vec<MediaServerDefaultLibraryGrantInput>>,
-) -> Vec<scryer_domain::MediaServerDefaultLibraryGrant> {
-    grants
-        .unwrap_or_default()
-        .into_iter()
-        .map(|grant| scryer_domain::MediaServerDefaultLibraryGrant {
-            library_id: grant.library_id.to_string(),
-            permissions: scryer_domain::LibraryPermissionMask::from_permissions(
-                grant
-                    .permissions
-                    .into_iter()
-                    .map(LibraryPermissionValue::into_domain),
-            )
-            .normalized_for_storage(),
-        })
-        .collect()
-}
-
-fn media_server_path_mappings(
-    mappings: Option<Vec<MediaServerPathMappingInput>>,
-) -> Vec<scryer_domain::MediaServerPathMapping> {
-    mappings
-        .unwrap_or_default()
-        .into_iter()
-        .enumerate()
-        .map(|(index, mapping)| scryer_domain::MediaServerPathMapping {
-            source_path: mapping.source_path,
-            destination_path: mapping.destination_path,
-            sort_order: index as i64,
-        })
-        .collect()
-}
-
-fn ensure_media_server_login_allowed(
-    requested_login_enabled: Option<bool>,
-    effective_form_login_enabled: bool,
-) -> Result<(), AppError> {
-    if requested_login_enabled.unwrap_or(false) && !effective_form_login_enabled {
-        Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_LOGIN_FORM_REQUIRED,
-            MEDIA_SERVER_LOGIN_REQUIRES_FORM_LOGIN,
-        ))
-    } else {
-        Ok(())
-    }
-}
-
-fn media_server_draft(input: CreateMediaServerConnectionInput) -> MediaServerConnectionDraft {
-    MediaServerConnectionDraft {
-        provider: input.provider.into_domain(),
-        display_name: input.display_name,
-        base_url: input.base_url,
-        external_url: input.external_url,
-        enabled: input.enabled.unwrap_or(true),
-        login_enabled: input.login_enabled.unwrap_or(false),
-        linking_enabled: input.linking_enabled.unwrap_or(false),
-        auto_add_enabled: input.auto_add_enabled.unwrap_or(false),
-        default_app_permissions: media_server_app_permissions(input.default_app_permissions),
-        default_library_grants: media_server_library_grants(input.default_library_grants),
-        machine_id: input.machine_id,
-        plex_auth_token: input.plex_auth_token,
-        plex_server_id: input.plex_server_id,
-        api_key: input.api_key,
-        admin_username: input.admin_username,
-        admin_password: input.admin_password,
-        emby_connection_mode: input.emby_connection_mode.map(emby_connection_mode),
-        emby_local_setup_method: input.emby_local_setup_method.map(emby_local_setup_method),
-        emby_connect_enabled: input.emby_connect_enabled,
-        emby_connect_username_or_email: input.emby_connect_username_or_email,
-        emby_connect_password: input.emby_connect_password,
-        emby_connect_server_id: input.emby_connect_server_id,
-        silo_api_url: input.silo_api_url,
-        path_mappings: media_server_path_mappings(input.path_mappings),
-    }
-}
-
-fn media_server_patch(input: UpdateMediaServerConnectionInput) -> MediaServerConnectionPatch {
-    MediaServerConnectionPatch {
-        id: input.id.to_string(),
-        provider: input.provider.map(MediaServerProviderValue::into_domain),
-        display_name: input.display_name,
-        base_url: input.base_url,
-        external_url: input.external_url,
-        enabled: input.enabled,
-        login_enabled: input.login_enabled,
-        linking_enabled: input.linking_enabled,
-        auto_add_enabled: input.auto_add_enabled,
-        default_app_permissions: input
-            .default_app_permissions
-            .map(|permissions| media_server_app_permissions(Some(permissions))),
-        default_library_grants: input
-            .default_library_grants
-            .map(|grants| media_server_library_grants(Some(grants))),
-        machine_id: input.machine_id,
-        clear_machine_id: input.clear_machine_id.unwrap_or(false),
-        plex_auth_token: input.plex_auth_token,
-        plex_server_id: input.plex_server_id,
-        api_key: input.api_key,
-        clear_api_key: input.clear_api_key.unwrap_or(false),
-        admin_username: input.admin_username,
-        admin_password: input.admin_password,
-        emby_connection_mode: input.emby_connection_mode.map(emby_connection_mode),
-        emby_local_setup_method: input.emby_local_setup_method.map(emby_local_setup_method),
-        emby_connect_enabled: input.emby_connect_enabled,
-        emby_connect_username_or_email: input.emby_connect_username_or_email,
-        emby_connect_password: input.emby_connect_password,
-        emby_connect_server_id: input.emby_connect_server_id,
-        silo_api_url: input.silo_api_url,
-        path_mappings: input
-            .path_mappings
-            .map(|mappings| media_server_path_mappings(Some(mappings))),
-    }
-}
-
-fn emby_connection_mode(value: EmbyConnectionModeValue) -> scryer_application::EmbyConnectionMode {
-    match value {
-        EmbyConnectionModeValue::Local => scryer_application::EmbyConnectionMode::Local,
-        EmbyConnectionModeValue::Connect => scryer_application::EmbyConnectionMode::Connect,
-    }
-}
-
-fn emby_local_setup_method(
-    value: EmbyLocalSetupMethodValue,
-) -> scryer_application::EmbyLocalSetupMethod {
-    match value {
-        EmbyLocalSetupMethodValue::ApiKey => scryer_application::EmbyLocalSetupMethod::ApiKey,
-        EmbyLocalSetupMethodValue::AdminCredentials => {
-            scryer_application::EmbyLocalSetupMethod::AdminCredentials
-        }
-    }
-}
-
-fn emby_connect_user_type(
-    value: scryer_application::EmbyConnectUserType,
-) -> EmbyConnectUserTypeValue {
-    match value {
-        scryer_application::EmbyConnectUserType::LinkedUser => EmbyConnectUserTypeValue::LinkedUser,
-        scryer_application::EmbyConnectUserType::Guest => EmbyConnectUserTypeValue::Guest,
-        scryer_application::EmbyConnectUserType::Unknown => EmbyConnectUserTypeValue::Unknown,
-    }
-}
-
-fn emby_connect_address_status(
-    value: scryer_application::EmbyConnectAddressStatus,
-) -> EmbyConnectAddressStatusValue {
-    match value {
-        scryer_application::EmbyConnectAddressStatus::Reachable => {
-            EmbyConnectAddressStatusValue::Reachable
-        }
-        scryer_application::EmbyConnectAddressStatus::Unreachable => {
-            EmbyConnectAddressStatusValue::Unreachable
-        }
-        scryer_application::EmbyConnectAddressStatus::InvalidUrl => {
-            EmbyConnectAddressStatusValue::InvalidUrl
-        }
-        scryer_application::EmbyConnectAddressStatus::ServerIdMismatch => {
-            EmbyConnectAddressStatusValue::ServerIdMismatch
-        }
-    }
-}
-
-fn from_webauthn_challenge_start(
-    challenge: scryer_application::WebauthnChallengeStart,
-) -> WebauthnChallengePayload {
-    WebauthnChallengePayload {
-        challenge_id: challenge.challenge_id.into(),
-        options_json: scryer_interface_media::mappers::json_string_to_value(challenge.options_json),
-        expires_at: parse_required_datetime(&challenge.expires_at, "WebAuthn challenge expires_at"),
-    }
-}
-
-fn from_passkey_summary(summary: scryer_application::PasskeySummary) -> PasskeySummaryPayload {
-    PasskeySummaryPayload {
-        id: summary.id.into(),
-        friendly_name: summary.friendly_name,
-        created_at: parse_required_datetime(&summary.created_at, "passkey created_at"),
-        last_used_at: parse_optional_datetime(summary.last_used_at, "passkey last_used_at"),
-    }
-}
-
-fn from_totp_status(status: scryer_application::TotpStatus) -> TotpStatusPayload {
-    TotpStatusPayload {
-        enabled: status.enabled,
-        created_at: parse_optional_datetime(status.created_at, "TOTP created_at"),
-        last_used_at: parse_optional_datetime(status.last_used_at, "TOTP last_used_at"),
-        recovery_codes_remaining: status.recovery_codes_remaining,
-    }
-}
-
-fn from_totp_enrollment_start(
-    start: scryer_application::TotpEnrollmentStart,
-) -> TotpEnrollmentStartPayload {
-    TotpEnrollmentStartPayload {
-        challenge_id: start.challenge_id.into(),
-        otpauth_url: start.otpauth_url,
-        secret_base32: start.secret_base32,
-        expires_at: parse_required_datetime(&start.expires_at, "TOTP enrollment expires_at"),
-    }
-}
-
-fn from_totp_enrollment_complete(
-    complete: scryer_application::TotpEnrollmentComplete,
-) -> TotpEnrollmentCompletePayload {
-    TotpEnrollmentCompletePayload {
-        status: from_totp_status(complete.status),
-        recovery_codes: complete.recovery_codes,
-    }
-}
 
 /// Why a login payload is being issued. Only a sign-in that establishes the
 /// full session records the account's last sign-in time; a restricted token
@@ -415,436 +23,6 @@ pub(crate) enum SessionIssue {
     SignIn,
     /// A step-up or factor check that re-issues an existing session.
     Reissue,
-}
-
-pub(crate) async fn login_payload_from_user(
-    app: &scryer_application::AppUseCase,
-    user: scryer_domain::User,
-    mfa_verified_until: Option<chrono::DateTime<Utc>>,
-    mfa_step_up_verified_until: Option<chrono::DateTime<Utc>>,
-    persist_session: bool,
-    expected_auth_session_version: Option<&Option<String>>,
-    issue: SessionIssue,
-) -> Result<LoginPayload, Error> {
-    let user = app
-        .load_user_for_auth_payload(&user)
-        .await
-        .map_err(to_gql_error)?;
-    let password_change_required = user.password_change_required
-        && !scryer_application::identity::signed_in_with_single_sign_on(&user);
-    let token = if password_change_required {
-        app.issue_password_change_required_token(
-            &user,
-            mfa_verified_until,
-            persist_session,
-            expected_auth_session_version,
-        )
-        .await
-    } else {
-        match expected_auth_session_version {
-            Some(expected_auth_session_version) => {
-                app.issue_access_token_with_mfa_and_persistence_at_auth_session_version(
-                    &user,
-                    mfa_verified_until,
-                    mfa_step_up_verified_until,
-                    persist_session,
-                    expected_auth_session_version,
-                )
-                .await
-            }
-            None => {
-                app.issue_access_token_with_mfa_and_persistence(
-                    &user,
-                    mfa_verified_until,
-                    mfa_step_up_verified_until,
-                    persist_session,
-                )
-                .await
-            }
-        }
-    }
-    .map_err(to_gql_error)?;
-    if issue == SessionIssue::SignIn && !password_change_required {
-        app.record_interactive_sign_in(&user.id).await;
-    }
-    let auth_factor_status = app
-        .user_auth_factor_status(&user.id)
-        .await
-        .map_err(to_gql_error)?;
-    let expires_at = Utc::now()
-        + chrono::Duration::seconds(if password_change_required {
-            app.mfa_enrollment_token_lifetime()
-        } else {
-            app.token_lifetime().await.map_err(to_gql_error)?
-        });
-    Ok(LoginPayload {
-        token,
-        user: from_user_with_auth_factor_status(user, auth_factor_status),
-        expires_at,
-        mfa_verified_until,
-        security_action_verified_until: (!password_change_required)
-            .then(|| app.security_action_verified_until()),
-        mfa_enrollment_required: false,
-        password_change_required,
-        persist_session,
-    })
-}
-
-pub(crate) async fn login_mfa_enrollment_payload_from_user(
-    app: &scryer_application::AppUseCase,
-    user: scryer_domain::User,
-    persist_session: bool,
-    _password_change_required_after_enrollment: bool,
-    expected_auth_session_version: &Option<String>,
-) -> Result<LoginPayload, Error> {
-    let user = app
-        .load_user_for_auth_payload(&user)
-        .await
-        .map_err(to_gql_error)?;
-    let password_change_required_after_enrollment = user.password_change_required;
-    let token = app
-        .issue_mfa_enrollment_token(
-            &user,
-            persist_session,
-            password_change_required_after_enrollment,
-            Some(expected_auth_session_version),
-        )
-        .await
-        .map_err(to_gql_error)?;
-    let auth_factor_status = app
-        .user_auth_factor_status(&user.id)
-        .await
-        .map_err(to_gql_error)?;
-    let expires_at = Utc::now() + chrono::Duration::seconds(app.mfa_enrollment_token_lifetime());
-    Ok(LoginPayload {
-        token,
-        user: from_user_with_auth_factor_status(user, auth_factor_status),
-        expires_at,
-        mfa_verified_until: None,
-        security_action_verified_until: None,
-        mfa_enrollment_required: true,
-        password_change_required: false,
-        persist_session,
-    })
-}
-
-fn normalize_quality_profile(profile: QualityProfile) -> QualityProfile {
-    let normalize_list = |values: Vec<String>| {
-        let mut seen = std::collections::HashSet::new();
-        values
-            .into_iter()
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-            .filter(|value| seen.insert(value.to_ascii_lowercase()))
-            .collect::<Vec<_>>()
-    };
-
-    let normalize_quality_tiers = |values: Vec<String>| {
-        let mut seen = std::collections::HashSet::new();
-        values
-            .into_iter()
-            .map(|value| value.trim().to_ascii_uppercase())
-            .filter(|value| !value.is_empty())
-            .filter(|value| seen.insert(value.clone()))
-            .collect::<Vec<_>>()
-    };
-
-    let normalize_video_codec_list = |values: Vec<scryer_application::VideoCodec>| {
-        let mut seen = std::collections::HashSet::new();
-        values
-            .into_iter()
-            .filter(|codec| seen.insert(codec.to_string()))
-            .collect::<Vec<_>>()
-    };
-    let normalize_source_list = |values: Vec<scryer_application::ReleaseSource>| {
-        let mut seen = std::collections::HashSet::new();
-        values
-            .into_iter()
-            .filter(|source| seen.insert(source.to_string()))
-            .collect::<Vec<_>>()
-    };
-    let normalize_audio_codec_list = |values: Vec<scryer_application::AudioCodec>| {
-        let mut seen = std::collections::HashSet::new();
-        values
-            .into_iter()
-            .filter(|codec| seen.insert(codec.to_string()))
-            .collect::<Vec<_>>()
-    };
-
-    let criteria = profile.criteria;
-    let mut facet_persona_overrides = std::collections::HashMap::new();
-    for (scope, persona) in criteria.facet_persona_overrides {
-        if let Some(scope) = ContentScopeValue::parse(&scope) {
-            facet_persona_overrides.insert(scope.as_scope_id().to_string(), persona);
-        }
-    }
-
-    QualityProfile {
-        id: profile.id.trim().to_string(),
-        name: profile.name.trim().to_string(),
-        criteria: QualityProfileCriteria {
-            quality_tiers: normalize_quality_tiers(criteria.quality_tiers),
-            archival_quality: criteria
-                .archival_quality
-                .map(|value| value.trim().to_ascii_uppercase())
-                .filter(|value| !value.is_empty()),
-            allow_unknown_quality: criteria.allow_unknown_quality,
-            source_allowlist: normalize_source_list(criteria.source_allowlist),
-            source_blocklist: normalize_source_list(criteria.source_blocklist),
-            video_codec_allowlist: normalize_video_codec_list(criteria.video_codec_allowlist),
-            video_codec_blocklist: normalize_video_codec_list(criteria.video_codec_blocklist),
-            audio_codec_allowlist: normalize_audio_codec_list(criteria.audio_codec_allowlist),
-            audio_codec_blocklist: normalize_audio_codec_list(criteria.audio_codec_blocklist),
-            atmos_preferred: criteria.atmos_preferred,
-            dolby_vision_allowed: criteria.dolby_vision_allowed,
-            detected_hdr_allowed: criteria.detected_hdr_allowed,
-            prefer_remux: criteria.prefer_remux,
-            allow_bd_disk: criteria.allow_bd_disk,
-            allow_upgrades: criteria.allow_upgrades,
-            ignore_proper_repack: criteria.ignore_proper_repack,
-            prefer_dual_audio: criteria.prefer_dual_audio,
-            required_audio_languages: normalize_list(criteria.required_audio_languages),
-            scoring_persona: criteria.scoring_persona,
-            scoring_overrides: criteria.scoring_overrides,
-            cutoff_tier: criteria
-                .cutoff_tier
-                .map(|value| value.trim().to_ascii_uppercase())
-                .filter(|value| !value.is_empty()),
-            min_score_to_grab: criteria.min_score_to_grab,
-            cutoff_score: criteria.cutoff_score,
-            // The default is stored as absent so that saving a profile at the
-            // default leaves its convergence fingerprint where it was.
-            min_upgrade_score_delta: criteria
-                .min_upgrade_score_delta
-                .filter(|delta| *delta != scryer_application::DEFAULT_MIN_UPGRADE_SCORE_DELTA),
-            // Stored as absent at the default, like the upgrade delta. These
-            // two never reach the convergence fingerprint either way.
-            min_missing_episodes_for_pack: criteria.min_missing_episodes_for_pack.filter(|count| {
-                *count != scryer_application::DEFAULT_MIN_MISSING_EPISODES_FOR_PACK
-            }),
-            min_missing_percent_for_series_pack: criteria
-                .min_missing_percent_for_series_pack
-                .filter(|percent| {
-                    *percent != scryer_application::DEFAULT_MIN_MISSING_PERCENT_FOR_SERIES_PACK
-                }),
-            decision_pipeline: criteria.decision_pipeline,
-            facet_persona_overrides,
-        },
-    }
-}
-
-fn quality_profile_from_input(
-    input: QualityProfileInput,
-    existing: Option<&QualityProfile>,
-) -> GqlResult<QualityProfile> {
-    let criteria = input.criteria;
-    let source_allowlist =
-        parse_source_values(criteria.source_allowlist, "criteria.source_allowlist")?;
-    let source_blocklist =
-        parse_source_values(criteria.source_blocklist, "criteria.source_blocklist")?;
-    let video_codec_allowlist = parse_video_codec_values(
-        criteria.video_codec_allowlist,
-        "criteria.video_codec_allowlist",
-    )?;
-    let video_codec_blocklist = parse_video_codec_values(
-        criteria.video_codec_blocklist,
-        "criteria.video_codec_blocklist",
-    )?;
-    let audio_codec_allowlist = parse_audio_codec_values(
-        criteria.audio_codec_allowlist,
-        "criteria.audio_codec_allowlist",
-    )?;
-    let audio_codec_blocklist = parse_audio_codec_values(
-        criteria.audio_codec_blocklist,
-        "criteria.audio_codec_blocklist",
-    )?;
-
-    let requested_pipeline = criteria
-        .decision_pipeline
-        .map(|gates| {
-            scryer_application::DecisionPipeline::try_from_gates(
-                gates.into_iter().map(IntoApplication::into_application),
-            )
-        })
-        .transpose()
-        .map_err(|scryer_application::DuplicateDecisionGate(gate)| {
-            to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_DECISION_PIPELINE_DUPLICATE_GATE,
-                format!("the decision order lists {gate} more than once"),
-            ))
-        })?;
-    let requested_ignore_proper_repack = criteria.ignore_proper_repack;
-    let requested_min_missing_episodes_for_pack = criteria
-        .min_missing_episodes_for_pack
-        .map(|count| {
-            u32::try_from(count)
-                .ok()
-                .filter(|count| *count >= 1)
-                .ok_or_else(|| {
-                    to_gql_error(AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_PACK_MIN_MISSING_EPISODES_INVALID,
-                        "criteria.minMissingEpisodesForPack must be at least 1",
-                    ))
-                })
-        })
-        .transpose()?;
-    let requested_min_missing_percent_for_series_pack = criteria
-        .min_missing_percent_for_series_pack
-        .map(|percent| {
-            u32::try_from(percent)
-                .ok()
-                .filter(|percent| *percent <= 100)
-                .ok_or_else(|| {
-                    to_gql_error(AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_SERIES_PACK_MIN_MISSING_PERCENT_INVALID,
-                        "criteria.minMissingPercentForSeriesPack must be from 0 to 100",
-                    ))
-                })
-        })
-        .transpose()?;
-
-    let mut profile = normalize_quality_profile(QualityProfile {
-        id: input.id.to_string(),
-        name: input.name,
-        criteria: QualityProfileCriteria {
-            quality_tiers: criteria.quality_tiers,
-            archival_quality: criteria.archival_quality,
-            allow_unknown_quality: criteria.allow_unknown_quality,
-            source_allowlist,
-            source_blocklist,
-            video_codec_allowlist,
-            video_codec_blocklist,
-            audio_codec_allowlist,
-            audio_codec_blocklist,
-            atmos_preferred: existing.map_or_default(|profile| profile.criteria.atmos_preferred),
-            dolby_vision_allowed: criteria.dolby_vision_allowed,
-            detected_hdr_allowed: criteria.detected_hdr_allowed,
-            prefer_remux: criteria.prefer_remux,
-            allow_bd_disk: criteria.allow_bd_disk,
-            allow_upgrades: criteria.allow_upgrades,
-            ignore_proper_repack: existing
-                .is_some_and(|profile| profile.criteria.ignore_proper_repack),
-            prefer_dual_audio: false,
-            required_audio_languages: Vec::new(),
-            scoring_persona: scryer_application::ScoringPersona::Balanced,
-            scoring_overrides: criteria.scoring_overrides.into_application(),
-            cutoff_tier: criteria.cutoff_tier,
-            min_score_to_grab: criteria.min_score_to_grab,
-            // Read as sent, like `cutoff_tier`: null clears it.
-            cutoff_score: criteria.cutoff_score,
-            // Omitting it keeps the stored value; sending
-            // the default clears it back to unset in `normalize_quality_profile`.
-            min_upgrade_score_delta: criteria
-                .min_upgrade_score_delta
-                .or_else(|| existing.and_then(|profile| profile.criteria.min_upgrade_score_delta)),
-            // Omitting either keeps the stored value; sending the default
-            // clears it back to unset in `normalize_quality_profile`.
-            min_missing_episodes_for_pack: requested_min_missing_episodes_for_pack.or_else(|| {
-                existing.and_then(|profile| profile.criteria.min_missing_episodes_for_pack)
-            }),
-            min_missing_percent_for_series_pack: requested_min_missing_percent_for_series_pack
-                .or_else(|| {
-                    existing
-                        .and_then(|profile| profile.criteria.min_missing_percent_for_series_pack)
-                }),
-            // Settled below from the input, else kept from the stored profile.
-            decision_pipeline: existing
-                .map_or_default(|profile| profile.criteria.decision_pipeline),
-            facet_persona_overrides: std::collections::HashMap::new(),
-        },
-    });
-    // A sent order decides whether PROPER/REPACK counts; without one, the
-    // revision switch alone adds or removes the order's revision step.
-    match (requested_pipeline, requested_ignore_proper_repack) {
-        (Some(pipeline), _) => profile.criteria.set_decision_pipeline(pipeline),
-        (None, Some(ignore)) => profile.criteria.set_ignore_proper_repack(ignore),
-        (None, None) => profile.criteria.reconcile_revision_gate(),
-    }
-
-    if profile.id.is_empty() {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_ID_REQUIRED,
-            "quality profile id is required",
-        )));
-    }
-    if profile.name.is_empty() {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_NAME_REQUIRED,
-            "quality profile name is required",
-        )));
-    }
-    if profile
-        .criteria
-        .min_upgrade_score_delta
-        .is_some_and(|delta| delta < 0)
-    {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_VALUE_INVALID,
-            "criteria.minUpgradeScoreDelta cannot be negative",
-        )));
-    }
-    if profile.criteria.quality_tiers.is_empty() {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_TIERS_REQUIRED,
-            "quality profile must include at least one quality tier",
-        )));
-    }
-
-    Ok(profile)
-}
-
-fn parse_video_codec_values(
-    values: Vec<String>,
-    field: &str,
-) -> GqlResult<Vec<scryer_application::VideoCodec>> {
-    values
-        .into_iter()
-        .map(|value| {
-            let trimmed = value.trim().to_string();
-            scryer_application::VideoCodec::parse(trimmed.as_str()).ok_or_else(|| {
-                to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_VALUE_INVALID,
-                    format!("invalid value {trimmed:?} for {field}"),
-                ))
-            })
-        })
-        .collect()
-}
-
-fn parse_source_values(
-    values: Vec<String>,
-    field: &str,
-) -> GqlResult<Vec<scryer_application::ReleaseSource>> {
-    values
-        .into_iter()
-        .map(|value| {
-            let trimmed = value.trim().to_string();
-            scryer_application::ReleaseSource::parse(trimmed.as_str()).ok_or_else(|| {
-                to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_VALUE_INVALID,
-                    format!("invalid value {trimmed:?} for {field}"),
-                ))
-            })
-        })
-        .collect()
-}
-
-fn parse_audio_codec_values(
-    values: Vec<String>,
-    field: &str,
-) -> GqlResult<Vec<scryer_application::AudioCodec>> {
-    values
-        .into_iter()
-        .map(|value| {
-            let trimmed = value.trim().to_string();
-            scryer_application::AudioCodec::parse(trimmed.as_str()).ok_or_else(|| {
-                to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_VALUE_INVALID,
-                    format!("invalid value {trimmed:?} for {field}"),
-                ))
-            })
-        })
-        .collect()
 }
 
 #[Object]
@@ -3122,7 +2300,7 @@ mod tests {
     use std::assert_matches;
 
     fn pack_threshold_input(criteria: serde_json::Value) -> QualityProfileInput {
-        use async_graphql::InputType;
+        use graphql_turbo::InputType;
         let mut input = serde_json::json!({
             "id": "pack-policy", "name": "Pack policy",
             "criteria": {
@@ -3139,7 +2317,7 @@ mod tests {
         for (key, value) in criteria.as_object().expect("criteria object") {
             input["criteria"][key] = value.clone();
         }
-        QualityProfileInput::parse(Some(async_graphql::Value::from_json(input).unwrap()))
+        QualityProfileInput::parse(Some(graphql_turbo::Value::from_json(input).unwrap()))
             .unwrap_or_else(|_| panic!("invalid profile input"))
     }
 
@@ -3185,16 +2363,12 @@ mod tests {
         let reason = |criteria: serde_json::Value| {
             let error = quality_profile_from_input(pack_threshold_input(criteria), None)
                 .expect_err("refused");
-            error
-                .extensions
-                .as_ref()
-                .and_then(|extensions| extensions.get("reason"))
-                .cloned()
+            error.extensions().get("reason").cloned()
         };
         for count in [0, -1] {
             assert_eq!(
                 reason(serde_json::json!({ "minMissingEpisodesForPack": count })),
-                Some(async_graphql::Value::from(
+                Some(graphql_turbo::Value::from(
                     scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_PACK_MIN_MISSING_EPISODES_INVALID
                 )),
                 "count {count}"
@@ -3203,7 +2377,7 @@ mod tests {
         for percent in [-1, 101] {
             assert_eq!(
                 reason(serde_json::json!({ "minMissingPercentForSeriesPack": percent })),
-                Some(async_graphql::Value::from(
+                Some(graphql_turbo::Value::from(
                     scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_SERIES_PACK_MIN_MISSING_PERCENT_INVALID
                 )),
                 "percent {percent}"
@@ -3225,7 +2399,7 @@ mod tests {
 
     #[test]
     fn omitted_revision_policy_preserves_existing_profile() {
-        use async_graphql::InputType;
+        use graphql_turbo::InputType;
 
         let mut input = serde_json::json!({
             "id": "revision-policy", "name": "Revision policy",
@@ -3241,7 +2415,7 @@ mod tests {
             }
         });
         let parse = |value| {
-            QualityProfileInput::parse(Some(async_graphql::Value::from_json(value).unwrap()))
+            QualityProfileInput::parse(Some(graphql_turbo::Value::from_json(value).unwrap()))
                 .unwrap_or_else(|_| panic!("invalid profile input"))
         };
         let mut existing = quality_profile_from_input(parse(input.clone()), None).unwrap();
@@ -3259,7 +2433,7 @@ mod tests {
 
     #[test]
     fn a_sent_decision_order_settles_the_revision_switch_and_an_omitted_one_is_kept() {
-        use async_graphql::InputType;
+        use graphql_turbo::InputType;
         use scryer_application::{DecisionGate, DecisionPipeline};
 
         let mut input = serde_json::json!({
@@ -3276,7 +2450,7 @@ mod tests {
             }
         });
         let parse = |value| {
-            QualityProfileInput::parse(Some(async_graphql::Value::from_json(value).unwrap()))
+            QualityProfileInput::parse(Some(graphql_turbo::Value::from_json(value).unwrap()))
                 .unwrap_or_else(|_| panic!("invalid profile input"))
         };
 
@@ -3335,14 +2509,10 @@ mod tests {
         input["criteria"]["decisionPipeline"] =
             serde_json::json!(["QUALITY_TIER", "REVISION", "QUALITY_TIER"]);
         let error = quality_profile_from_input(parse(input), None).unwrap_err();
-        let reason = error
-            .extensions
-            .as_ref()
-            .and_then(|extensions| extensions.get("reason"))
-            .cloned();
+        let reason = error.extensions().get("reason").cloned();
         assert_eq!(
             reason,
-            Some(async_graphql::Value::from(
+            Some(graphql_turbo::Value::from(
                 scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_DECISION_PIPELINE_DUPLICATE_GATE
             ))
         );

@@ -1,5 +1,5 @@
-use async_graphql::{Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
 use scryer_application::weaver_link::{
     LINK_COOKIE_MAX_AGE_SECS, WeaverLinkAvailability, WeaverLinkScope, WeaverLinkView,
 };

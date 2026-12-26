@@ -2061,7 +2061,10 @@ async fn an_interrupted_transfer_refuses_library_and_root_reconfiguration_undern
     else {
         panic!("deleting a library under an interrupted operation must be refused: {deleted:?}");
     };
-    assert_eq!(reason, crate::error_reasons::location::OWNERSHIP_BUSY);
+    assert_eq!(
+        crate::LocationReason::parse(reason),
+        Some(crate::LocationReason::OwnershipBusy)
+    );
     assert!(
         message.contains(operation_id),
         "the refusal names the operation holding the ground: {message}"
@@ -2084,7 +2087,10 @@ async fn an_interrupted_transfer_refuses_library_and_root_reconfiguration_undern
     else {
         panic!("retiring a root under an interrupted operation must be refused: {repointed:?}");
     };
-    assert_eq!(reason, crate::error_reasons::location::OWNERSHIP_BUSY);
+    assert_eq!(
+        crate::LocationReason::parse(reason),
+        Some(crate::LocationReason::OwnershipBusy)
+    );
     assert!(
         message.contains(operation_id),
         "the refusal names the operation holding the ground: {message}"

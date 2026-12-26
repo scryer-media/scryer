@@ -103,7 +103,7 @@ impl AppUseCase {
                 column.device_class != update.device_class || column.facet != update.facet
             }) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::settings::CATALOG_VIEW_COLUMNS_INVALID,
+                    crate::SettingsReason::CatalogViewColumnsInvalid,
                     "catalog view columns must match the saved device class and facet",
                 ));
             }
@@ -177,8 +177,6 @@ impl AppUseCase {
 /// Trims, de-duplicates and checks tour ids. Tour ids are opaque here: the web
 /// owns the tour registry.
 fn validate_tour_ids(tour_ids: Vec<String>) -> AppResult<Vec<String>> {
-    use crate::error_reasons::settings;
-
     let mut seen = HashSet::new();
     let mut accepted = Vec::with_capacity(tour_ids.len());
     for tour_id in tour_ids {
@@ -191,7 +189,7 @@ fn validate_tour_ids(tour_ids: Vec<String>) -> AppResult<Vec<String>> {
             })
         {
             return Err(AppError::validation_refused(
-                settings::UI_TOUR_ID_INVALID,
+                crate::SettingsReason::UiTourIdInvalid,
                 format!(
                     "tour ids must be 1 to {MAX_TOUR_ID_LEN} lowercase letters, digits, dots or hyphens"
                 ),
@@ -203,7 +201,7 @@ fn validate_tour_ids(tour_ids: Vec<String>) -> AppResult<Vec<String>> {
     }
     if accepted.is_empty() || accepted.len() > MAX_TOURS_PER_UPDATE {
         return Err(AppError::validation_refused(
-            settings::UI_TOUR_COUNT_OUT_OF_RANGE,
+            crate::SettingsReason::UiTourCountOutOfRange,
             format!("a tour progress update must name 1 to {MAX_TOURS_PER_UPDATE} tours"),
         ));
     }
@@ -211,17 +209,15 @@ fn validate_tour_ids(tour_ids: Vec<String>) -> AppResult<Vec<String>> {
 }
 
 fn validate_dashboard_layout(layout: &UiDashboardLayout) -> AppResult<()> {
-    use crate::error_reasons::settings;
-
     if !(1..=MAX_DASHBOARD_COLUMNS).contains(&layout.columns) {
         return Err(AppError::validation_refused(
-            settings::DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE,
+            crate::SettingsReason::DashboardLayoutColumnsOutOfRange,
             format!("dashboard layout columns must be between 1 and {MAX_DASHBOARD_COLUMNS}"),
         ));
     }
     if layout.items.len() > MAX_DASHBOARD_ITEMS {
         return Err(AppError::validation_refused(
-            settings::DASHBOARD_LAYOUT_TOO_MANY_ITEMS,
+            crate::SettingsReason::DashboardLayoutTooManyItems,
             format!("a dashboard layout may hold at most {MAX_DASHBOARD_ITEMS} panels"),
         ));
     }
@@ -235,7 +231,7 @@ fn validate_dashboard_layout(layout: &UiDashboardLayout) -> AppResult<()> {
                 .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
         {
             return Err(AppError::validation_refused(
-                settings::DASHBOARD_PANEL_ID_INVALID,
+                crate::SettingsReason::DashboardPanelIdInvalid,
                 format!(
                     "dashboard panel ids must be 1 to {MAX_DASHBOARD_PANEL_ID_LEN} lowercase letters, digits or hyphens"
                 ),
@@ -243,25 +239,25 @@ fn validate_dashboard_layout(layout: &UiDashboardLayout) -> AppResult<()> {
         }
         if !seen.insert(panel_id) {
             return Err(AppError::validation_refused(
-                settings::DASHBOARD_PANEL_ID_DUPLICATED,
+                crate::SettingsReason::DashboardPanelIdDuplicated,
                 format!("dashboard panel {panel_id:?} appears more than once"),
             ));
         }
         if item.x < 0 || item.y < 0 {
             return Err(AppError::validation_refused(
-                settings::DASHBOARD_ITEM_POSITION_OUT_OF_RANGE,
+                crate::SettingsReason::DashboardItemPositionOutOfRange,
                 format!("dashboard panel {panel_id:?} must not start at a negative position"),
             ));
         }
         if item.w < 1 || item.h < 1 {
             return Err(AppError::validation_refused(
-                settings::DASHBOARD_ITEM_SIZE_OUT_OF_RANGE,
+                crate::SettingsReason::DashboardItemSizeOutOfRange,
                 format!("dashboard panel {panel_id:?} must be at least one cell wide and tall"),
             ));
         }
         if i64::from(item.x) + i64::from(item.w) > i64::from(layout.columns) {
             return Err(AppError::validation_refused(
-                settings::DASHBOARD_ITEM_EXCEEDS_COLUMNS,
+                crate::SettingsReason::DashboardItemExceedsColumns,
                 format!(
                     "dashboard panel {panel_id:?} extends past column {}",
                     layout.columns
@@ -282,8 +278,6 @@ fn validate_dashboard_panel_settings(
     panel_id: &str,
     panel_settings: &serde_json::Value,
 ) -> AppResult<()> {
-    use crate::error_reasons::settings;
-
     let fits = panel_settings.is_object()
         && scryer_codec::json::to_vec(panel_settings)
             .is_ok_and(|serialized| serialized.len() <= MAX_DASHBOARD_PANEL_SETTINGS_BYTES);
@@ -291,7 +285,7 @@ fn validate_dashboard_panel_settings(
         return Ok(());
     }
     Err(AppError::validation_refused_with_facts(
-        settings::DASHBOARD_PANEL_SETTINGS_INVALID,
+        crate::SettingsReason::DashboardPanelSettingsInvalid,
         format!(
             "dashboard panel {panel_id:?} settings must be a JSON object of at most {MAX_DASHBOARD_PANEL_SETTINGS_BYTES} bytes"
         ),
@@ -314,7 +308,7 @@ fn validate_ui_settings_update(mut input: UiSettingsUpdate) -> AppResult<UiSetti
     input.hidden_facets = normalize_hidden_facets(&input.hidden_facets);
     if input.hidden_facets.len() >= UiSettingsFacet::ALL.len() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::settings::UI_ALL_FACETS_HIDDEN,
+            crate::SettingsReason::UiAllFacetsHidden,
             "at least one facet must stay visible",
         ));
     }
@@ -347,7 +341,7 @@ fn normalize_optional_language(value: Option<String>) -> AppResult<Option<String
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '-')
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::settings::LANGUAGE_OUT_OF_RANGE,
+            crate::SettingsReason::LanguageOutOfRange,
             format!(
                 "language must be a language code of at most {MAX_LANGUAGE_CODE_LEN} letters, digits or hyphens"
             ),
@@ -372,7 +366,7 @@ fn normalize_optional_hex_color(
         || !value[1..].chars().all(|ch| ch.is_ascii_hexdigit())
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::settings::MUST_RRGGBB_HEX_COLOR,
+            crate::SettingsReason::MustRrggbbHexColor,
             format!("{field_name} must be a #RRGGBB hex color"),
         ));
     }
@@ -391,7 +385,7 @@ fn validate_table_columns(columns: &mut [UiTableColumnSetting]) -> AppResult<()>
         );
         if !seen.insert(key) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED,
+                crate::SettingsReason::UiTableColumnSettingColumnDuplicated,
                 format!(
                     "duplicate UI table column setting for {} {} {} column {}",
                     column.device_class.as_str(),
@@ -403,7 +397,7 @@ fn validate_table_columns(columns: &mut [UiTableColumnSetting]) -> AppResult<()>
         }
         if column.column_order < 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::TABLE_COLUMN_ORDER_OUT_OF_RANGE,
+                crate::SettingsReason::TableColumnOrderOutOfRange,
                 "table column order must be greater than or equal to 0",
             ));
         }
@@ -438,7 +432,7 @@ fn is_known_table_column(column: &UiTableColumnSetting) -> bool {
 fn validate_table_column(column: &UiTableColumnSetting) -> AppResult<()> {
     if !is_known_table_column(column) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::settings::TABLE_COLUMN_UNSUPPORTED,
+            crate::SettingsReason::TableColumnUnsupported,
             format!(
                 "unsupported {} table column {:?}",
                 column.table_view_mode.as_str(),
@@ -448,7 +442,7 @@ fn validate_table_column(column: &UiTableColumnSetting) -> AppResult<()> {
     }
     if column.facet == UiSettingsFacet::Movies && column.column_id == "episodes" {
         return Err(AppError::validation_refused(
-            crate::error_reasons::settings::MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN,
+            crate::SettingsReason::MoviesTableSettingsCannotIncludeEpisodesColumn,
             "movies table settings cannot include the episodes column",
         ));
     }
@@ -462,7 +456,7 @@ fn validate_catalog_sort_key(key: &str) -> AppResult<()> {
         return Ok(());
     }
     Err(AppError::validation_refused(
-        crate::error_reasons::settings::CATALOG_SORT_KEY_UNSUPPORTED,
+        crate::SettingsReason::CatalogSortKeyUnsupported,
         format!("unsupported catalog sort key {key:?}"),
     ))
 }
@@ -475,7 +469,6 @@ fn without_unknown_table_columns(mut settings: UiSettings) -> UiSettings {
 #[cfg(test)]
 mod catalog_sort_key_tests {
     use super::validate_catalog_sort_key;
-    use crate::error_reasons::settings;
 
     #[test]
     fn catalog_sort_keys_are_the_title_name_and_the_sortable_columns() {
@@ -486,8 +479,9 @@ mod catalog_sort_key_tests {
             assert_eq!(
                 validate_catalog_sort_key(key)
                     .expect_err(key)
-                    .validation_reason(),
-                Some(settings::CATALOG_SORT_KEY_UNSUPPORTED),
+                    .validation_reason()
+                    .and_then(crate::SettingsReason::parse),
+                Some(crate::SettingsReason::CatalogSortKeyUnsupported),
                 "{key}"
             );
         }
@@ -497,10 +491,10 @@ mod catalog_sort_key_tests {
 #[cfg(test)]
 mod tour_id_tests {
     use super::{MAX_TOURS_PER_UPDATE, validate_tour_ids};
-    use crate::{AppError, error_reasons::settings};
+    use crate::{AppError, SettingsReason};
 
-    fn reason(error: AppError) -> Option<&'static str> {
-        error.validation_reason()
+    fn reason(error: AppError) -> Option<SettingsReason> {
+        error.validation_reason().and_then(SettingsReason::parse)
     }
 
     #[test]
@@ -520,7 +514,7 @@ mod tour_id_tests {
             let error = validate_tour_ids(vec![tour_id.to_string()]).expect_err(tour_id);
             assert_eq!(
                 reason(error),
-                Some(settings::UI_TOUR_ID_INVALID),
+                Some(SettingsReason::UiTourIdInvalid),
                 "{tour_id:?}"
             );
         }
@@ -529,19 +523,19 @@ mod tour_id_tests {
     #[test]
     fn an_update_names_between_one_and_the_most_tours() {
         let error = validate_tour_ids(Vec::new()).expect_err("no tours");
-        assert_eq!(reason(error), Some(settings::UI_TOUR_COUNT_OUT_OF_RANGE));
+        assert_eq!(reason(error), Some(SettingsReason::UiTourCountOutOfRange));
         let too_many = (0..=MAX_TOURS_PER_UPDATE)
             .map(|index| format!("tour-{index}"))
             .collect();
         let error = validate_tour_ids(too_many).expect_err("too many tours");
-        assert_eq!(reason(error), Some(settings::UI_TOUR_COUNT_OUT_OF_RANGE));
+        assert_eq!(reason(error), Some(SettingsReason::UiTourCountOutOfRange));
     }
 }
 
 #[cfg(test)]
 mod hidden_facet_tests {
     use super::{UiSettingsFacet, normalize_hidden_facets, validate_ui_settings_update};
-    use crate::{UiSettings, UiSettingsUpdate, error_reasons::settings};
+    use crate::{UiSettings, UiSettingsUpdate};
 
     fn update_hiding(facets: Vec<UiSettingsFacet>) -> UiSettingsUpdate {
         let defaults = UiSettings::defaults_for_user("user-1");
@@ -598,8 +592,10 @@ mod hidden_facet_tests {
         ]))
         .expect_err("every facet hidden");
         assert_eq!(
-            error.validation_reason(),
-            Some(settings::UI_ALL_FACETS_HIDDEN)
+            error
+                .validation_reason()
+                .and_then(crate::SettingsReason::parse),
+            Some(crate::SettingsReason::UiAllFacetsHidden)
         );
     }
 }
@@ -608,8 +604,8 @@ mod hidden_facet_tests {
 mod dashboard_layout_tests {
     use super::{MAX_DASHBOARD_PANEL_SETTINGS_BYTES, validate_dashboard_layout};
     use crate::{
-        AppError, RefusalFact, UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem,
-        error_reasons::settings,
+        AppError, RefusalFact, SettingsReason, UiDashboardBreakpoint, UiDashboardLayout,
+        UiDashboardLayoutItem,
     };
 
     fn layout_with(settings: Option<serde_json::Value>) -> UiDashboardLayout {
@@ -627,8 +623,8 @@ mod dashboard_layout_tests {
         }
     }
 
-    fn reason(error: &AppError) -> Option<&'static str> {
-        error.validation_reason()
+    fn reason(error: &AppError) -> Option<SettingsReason> {
+        error.validation_reason().and_then(SettingsReason::parse)
     }
 
     #[test]
@@ -653,7 +649,7 @@ mod dashboard_layout_tests {
                 .expect_err("non-object settings");
             assert_eq!(
                 reason(&error),
-                Some(settings::DASHBOARD_PANEL_SETTINGS_INVALID),
+                Some(SettingsReason::DashboardPanelSettingsInvalid),
                 "{value}"
             );
         }
@@ -675,7 +671,7 @@ mod dashboard_layout_tests {
             validate_dashboard_layout(&layout_with(Some(oversized))).expect_err("oversized");
         assert_eq!(
             reason(&error),
-            Some(settings::DASHBOARD_PANEL_SETTINGS_INVALID)
+            Some(SettingsReason::DashboardPanelSettingsInvalid)
         );
         assert!(error.refusal_facts().contains(&RefusalFact::new(
             "maxBytes",

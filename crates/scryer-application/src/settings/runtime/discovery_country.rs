@@ -12,7 +12,7 @@ impl DiscoveryCountry {
             .map(Self)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::settings::DISCOVERY_COUNTRY_INVALID,
+                    crate::SettingsReason::DiscoveryCountryInvalid,
                     "discovery country must be a two-letter ISO 3166-1 country code",
                 )
             })
@@ -88,7 +88,7 @@ mod discovery_country_tests {
             match DiscoveryCountry::parse(given) {
                 Err(AppError::ValidationRefused { reason, .. }) => assert_eq!(
                     reason,
-                    crate::error_reasons::settings::DISCOVERY_COUNTRY_INVALID,
+                    crate::SettingsReason::DiscoveryCountryInvalid.code(),
                     "{given:?}"
                 ),
                 other => panic!("{given:?}: {other:?}"),

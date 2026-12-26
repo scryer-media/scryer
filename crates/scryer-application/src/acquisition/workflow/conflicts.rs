@@ -13,7 +13,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::acquisition::TITLE_NOT_FOUND,
+                    crate::AcquisitionReason::TitleNotFound,
                     "title not found".to_string(),
                 )
             })?;
@@ -43,7 +43,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::acquisition::TITLE_NOT_FOUND,
+                    crate::AcquisitionReason::TitleNotFound,
                     "title not found".to_string(),
                 )
             })?;

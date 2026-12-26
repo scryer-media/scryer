@@ -59,7 +59,7 @@ impl AppUseCase {
                         .await?
                         .ok_or_else(|| {
                             AppError::not_found_reason(
-                                crate::error_reasons::catalog::EPISODE_NOT_FOUND,
+                                crate::CatalogReason::EpisodeNotFound,
                                 "selected episode",
                             )
                         })?

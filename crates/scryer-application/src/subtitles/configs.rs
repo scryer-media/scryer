@@ -50,7 +50,7 @@ impl AppUseCase {
         let name = name.trim().to_string();
         if name.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED,
+                crate::SubtitleReason::SubtitleProviderConfigNameRequired,
                 "subtitle provider config name must not be empty".to_string(),
             ));
         }
@@ -58,7 +58,7 @@ impl AppUseCase {
         let provider_type = provider_type.trim().to_ascii_lowercase();
         if provider_type.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_PROVIDER_TYPE_REQUIRED,
+                crate::SubtitleReason::SubtitleProviderTypeRequired,
                 "subtitle provider type must not be empty".to_string(),
             ));
         }
@@ -102,7 +102,7 @@ impl AppUseCase {
             .await?;
         if !update.has_changes() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED,
+                crate::SubtitleReason::SubtitleProviderConfigFieldRequired,
                 "at least one subtitle provider config field must be provided".to_string(),
             ));
         }
@@ -113,7 +113,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_NOT_FOUND,
+                        crate::SubtitleReason::SubtitleProviderConfigNotFound,
                         format!("subtitle provider config {}", update.id),
                     )
                 })?;
@@ -232,7 +232,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_NOT_FOUND,
+                        crate::SubtitleReason::SubtitleProviderConfigNotFound,
                         format!("subtitle provider config {id}"),
                     )
                 })?;
@@ -316,7 +316,7 @@ impl AppUseCase {
             .and_then(|provider| provider.client_for_config(config, &bindings))
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND,
+                    crate::SubtitleReason::SubtitlePluginProviderTypeNotFound,
                     format!(
                         "no subtitle plugin for provider type '{}'",
                         config.provider_type
@@ -343,7 +343,7 @@ impl AppUseCase {
             // Stored, then decoded when read; never compared as text.
             return scryer_codec::json::to_string(&incoming).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
+                    crate::SubtitleReason::SubtitleProviderConfigJsonInvalid,
                     format!("invalid subtitle provider config_json: {error}"),
                 )
             });
@@ -375,7 +375,7 @@ impl AppUseCase {
         // Stored, then decoded when read; never compared as text.
         scryer_codec::json::to_string(&incoming).map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
+                crate::SubtitleReason::SubtitleProviderConfigJsonInvalid,
                 format!("invalid subtitle provider config_json: {error}"),
             )
         })
@@ -513,11 +513,11 @@ fn parse_config_object(config_json: &str) -> AppResult<Map<String, Value>> {
     match scryer_codec::json::from_str::<Value>(trimmed) {
         Ok(Value::Object(map)) => Ok(map),
         Ok(_) => Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
+            crate::SubtitleReason::SubtitleProviderConfigJsonInvalid,
             "subtitle provider config_json must be a JSON object".to_string(),
         )),
         Err(error) => Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_PROVIDER_CONFIG_JSON_INVALID,
+            crate::SubtitleReason::SubtitleProviderConfigJsonInvalid,
             format!("invalid subtitle provider config_json: {error}"),
         )),
     }

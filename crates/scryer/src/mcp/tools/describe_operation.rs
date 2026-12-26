@@ -14,7 +14,7 @@ use crate::error_reasons::{
 use crate::mcp::catalog::{CATALOG, DENIED, Operation, Resolution, cut_line};
 use crate::mcp::schema_index::{InputField, NamedType, SchemaIndex, base_name, schema_index};
 use crate::mcp::server::json_result;
-use async_graphql::parser::types::{BaseType, Type};
+use graphql_turbo::parser::types::{BaseType, Type};
 use rmcp::ErrorData;
 use rmcp::model::CallToolResult;
 use serde_json::{Map, Value, json};

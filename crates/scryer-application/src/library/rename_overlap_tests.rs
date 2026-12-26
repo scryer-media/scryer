@@ -254,10 +254,15 @@ async fn overlap_step(
     shared
 }
 
-fn refusal(result: AppResult<()>) -> Option<(Option<&'static str>, String)> {
-    result
-        .err()
-        .map(|error| (error.validation_reason(), error.to_string()))
+fn refusal(result: AppResult<()>) -> Option<(Option<crate::LibraryReason>, String)> {
+    result.err().map(|error| {
+        (
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            error.to_string(),
+        )
+    })
 }
 
 #[tokio::test]
@@ -271,7 +276,7 @@ async fn the_guard_decides_as_lone_resolution_does() {
     let library_id = movie_library_with_roots(&app, &[&root]).await;
     let idle = movie(&app, &actor, &library_id, "Idle Feature", None).await;
     let mover = movie(&app, &actor, &library_id, "Moving Feature", None).await;
-    let overlap = Some(crate::error_reasons::library::RENAME_FOLDERS_OVERLAP);
+    let overlap = Some(crate::LibraryReason::RenameFoldersOverlap);
 
     // The same folder, which exists.
     set_folder(&app, &idle, &root.join("Juniper Court")).await;
@@ -377,7 +382,7 @@ async fn a_linked_library_root_is_compared_through_its_target() {
     );
     assert_eq!(
         refusal(app.preflight_rename_title_folder_overlap(&plan).await).map(|(reason, _)| reason),
-        Some(Some(crate::error_reasons::library::RENAME_FOLDERS_OVERLAP))
+        Some(Some(crate::LibraryReason::RenameFoldersOverlap))
     );
 }
 
@@ -442,10 +447,7 @@ async fn one_job_reads_once_and_sees_its_own_renames() {
     set_folder(&app, &first, &root.join("Sorrel Gate")).await;
     let (reason, message) = refusal(in_job(plan_moving(&third, &root.join("Sorrel Gate"))).await)
         .expect("the earlier rename's folder is taken");
-    assert_eq!(
-        reason,
-        Some(crate::error_reasons::library::RENAME_FOLDERS_OVERLAP)
-    );
+    assert_eq!(reason, Some(crate::LibraryReason::RenameFoldersOverlap));
     assert!(message.contains("First Feature"), "{message}");
     in_job(plan_moving(&third, &root.join("Rowan Mead")))
         .await

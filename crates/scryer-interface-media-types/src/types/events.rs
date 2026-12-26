@@ -2,8 +2,8 @@ use super::{
     ActivityChannelValue, ActivityKindValue, ActivitySeverityValue, ActorKindValue,
     DomainEventTypeValue, Long, MediaFacetValue, StreamKindValue,
 };
-use async_graphql::{ID, Json, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{ID, Json, SimpleObject};
 
 /// Audit event summary.
 #[derive(SimpleObject, Clone)]
@@ -84,6 +84,6 @@ pub struct DomainEventEnvelopePayload {
     /// ID of the stream target, or null for the global stream.
     pub stream_id: Option<ID>,
     /// Event-specific JSON payload.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub payload_json: Json<serde_json::Value>,
 }

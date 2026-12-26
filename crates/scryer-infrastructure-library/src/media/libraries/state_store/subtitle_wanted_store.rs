@@ -196,7 +196,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                 .await?;
                 if taken.is_some() {
                     return Err(AppError::validation_refused(
-                        scryer_application::error_reasons::subtitles::PROFILE_NAME_TAKEN,
+                        scryer_application::SubtitleReason::ProfileNameTaken,
                         "another subtitle language profile has this name",
                     ));
                 }

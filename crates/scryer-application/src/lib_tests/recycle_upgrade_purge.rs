@@ -1691,8 +1691,10 @@ async fn free_space_clearing_settings_round_trip_and_refuse_values_out_of_range(
             .await
             .expect_err("a value out of range is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::settings::RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE)
+            error
+                .validation_reason()
+                .and_then(crate::SettingsReason::parse),
+            Some(crate::SettingsReason::RecycleBinFreeSpaceThresholdOutOfRange)
         );
     }
     assert_eq!(fixture.app.recycle_bin_free_space_clearing().await, chosen);

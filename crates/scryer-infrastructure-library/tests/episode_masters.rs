@@ -7,13 +7,16 @@
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #![allow(clippy::disallowed_methods)]
 
-use std::io::Cursor;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use chrono::{Duration, Utc};
+#[path = "../src/test_jpeg.rs"]
+#[allow(dead_code)]
+mod test_jpeg;
+
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::overlays::{
     AppPosterOverlayServices, EpisodeMasterCandidate, EpisodeMasterCleanup, EpisodeMasterDueRetry,
@@ -1090,9 +1093,7 @@ fn still(width: u32, height: u32) -> Vec<u8> {
     let image = RgbImage::from_fn(width, height, |x, y| {
         Rgb([(x % 256) as u8, (y % 256) as u8, 128])
     });
-    let mut out = Cursor::new(Vec::new());
-    image.write_to(&mut out, ImageFormat::Jpeg).unwrap();
-    out.into_inner()
+    test_jpeg::rgb(&image, test_jpeg::QUALITY)
 }
 
 fn webp_size(bytes: &[u8]) -> (u32, u32) {

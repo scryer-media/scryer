@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { UPLOAD_PREFLIGHT_HEADERS } from "@/lib/graphql/upload-preflight";
 import { scryerFetch } from "@/lib/graphql/urql-client";
 import { getAuthToken } from "@/lib/hooks/use-auth";
 import { getRuntimeBasePath, getRuntimeGraphqlUrl } from "@/lib/runtime-config";
@@ -351,7 +352,7 @@ export function SetupRestoreView({
 
       const response = await scryerFetch(graphqlUrl(), {
         method: "POST",
-        headers: createAuthHeaders(),
+        headers: createAuthHeaders(UPLOAD_PREFLIGHT_HEADERS),
         body: formData,
       });
       const payload = await parseJsonResponse<RestoreInspectResponse>(response);

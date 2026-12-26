@@ -1091,8 +1091,10 @@ async fn scoring_builder_model_is_set_kept_and_cleared() {
         .await
         .expect_err("wrong family is refused");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::rules::BUILDER_MODEL_INVALID)
+        refused
+            .validation_reason()
+            .and_then(crate::RuleReason::parse),
+        Some(crate::RuleReason::BuilderModelInvalid)
     );
     assert_eq!(
         app.get_rule_set_builder_model(&user, &created.id)

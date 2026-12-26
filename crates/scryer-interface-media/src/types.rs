@@ -1,11 +1,12 @@
-use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
+use crate::resolve::*;
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, SimpleObject};
 
 pub use crate::conversions::{FromApplication, IntoApplication};
 pub use scryer_interface_media_types::*;
 
 /// Explicit scope for an on-demand score refresh. Exactly one selection kind is required.
-#[derive(async_graphql::OneofObject)]
+#[derive(graphql_turbo::OneofObject)]
 pub enum FileScoreSelectionInput {
     /// Media file IDs to evaluate, limited to 1000 selections.
     FileIds(Vec<ID>),
@@ -58,30 +59,6 @@ pub struct FileScoreEvaluationPayload {
     pub entries: Vec<ScoreEvaluationEntryPayload>,
     /// Reasons the file failed the evaluated quality policy.
     pub rejection_codes: Vec<String>,
-}
-
-impl From<scryer_application::FileScoreEvaluationView> for FileScoreEvaluationPayload {
-    fn from(view: scryer_application::FileScoreEvaluationView) -> Self {
-        let evaluation = view.evaluation;
-        Self {
-            score: evaluation.score,
-            evaluated_at: evaluation.evaluated_at,
-            needs_refresh: view.stale,
-            time_sensitive: evaluation.time_sensitive,
-            entries: evaluation
-                .entries
-                .into_iter()
-                .map(|entry| ScoreEvaluationEntryPayload {
-                    code: entry.code,
-                    delta: entry.delta,
-                    kind: entry.kind,
-                    source: entry.source,
-                    origin: entry.origin,
-                })
-                .collect(),
-            rejection_codes: evaluation.rejection_codes,
-        }
-    }
 }
 
 /// Session or restricted authentication result returned after authentication.
@@ -1047,6 +1024,7 @@ pub struct LibraryMediaFileFilterOptionsPayload {
 #[graphql(complex)]
 /// A title media file with raw scan data and parsed acquisition metadata.
 pub struct TitleMediaFilePayload {
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
     pub profile_slot: scryer_domain::ProfileSlot,
     /// Versioned analysis retained from the last successful inspection.
@@ -1145,6 +1123,7 @@ pub struct TitleMediaFilePayload {
     /// the file was not grabbed by Scryer or the stored snapshot is unreadable.
     pub release_listing: Option<ReleaseListingPayload>,
     /// What the file was produced from, as that file's row held it; read with the row.
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
     pub source: Option<Box<scryer_application::MediaFileSourceFacts>>,
 }
@@ -1223,7 +1202,7 @@ pub struct ReleaseListingPayload {
     /// Languages the indexer reported for the release.
     pub indexer_languages: Vec<String>,
     /// Indexer-specific scalar attributes, as a JSON object.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub extra: Json<serde_json::Value>,
     /// Time when the listing facts were captured, in UTC.
     pub captured_at: DateTime<Utc>,
@@ -1538,17 +1517,6 @@ pub enum MediaIssueStatusValue {
     Canceled,
 }
 
-impl From<scryer_domain::MediaIssueStatus> for MediaIssueStatusValue {
-    fn from(value: scryer_domain::MediaIssueStatus) -> Self {
-        match value {
-            scryer_domain::MediaIssueStatus::Pending => Self::Pending,
-            scryer_domain::MediaIssueStatus::Approved => Self::Approved,
-            scryer_domain::MediaIssueStatus::Rejected => Self::Rejected,
-            scryer_domain::MediaIssueStatus::Canceled => Self::Canceled,
-        }
-    }
-}
-
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 /// Durable execution state for an approved media issue.
@@ -1570,23 +1538,6 @@ pub enum MediaIssueExecutionStatusValue {
     ReplacementImported,
     /// A replacement search is underway.
     Searching,
-}
-
-impl From<scryer_domain::MediaIssueExecutionStatus> for MediaIssueExecutionStatusValue {
-    fn from(value: scryer_domain::MediaIssueExecutionStatus) -> Self {
-        match value {
-            scryer_domain::MediaIssueExecutionStatus::None => Self::None,
-            scryer_domain::MediaIssueExecutionStatus::Blocked => Self::Blocked,
-            scryer_domain::MediaIssueExecutionStatus::Recycling => Self::Recycling,
-            scryer_domain::MediaIssueExecutionStatus::RecycleFailed => Self::RecycleFailed,
-            scryer_domain::MediaIssueExecutionStatus::NoEligibleRelease => Self::NoEligibleRelease,
-            scryer_domain::MediaIssueExecutionStatus::DownloadQueued => Self::DownloadQueued,
-            scryer_domain::MediaIssueExecutionStatus::ReplacementImported => {
-                Self::ReplacementImported
-            }
-            scryer_domain::MediaIssueExecutionStatus::Searching => Self::Searching,
-        }
-    }
 }
 
 #[derive(InputObject, Clone)]
@@ -1661,54 +1612,6 @@ pub struct MediaIssuePayload {
     pub created_at: DateTime<Utc>,
     /// When the report was last updated, in UTC.
     pub updated_at: DateTime<Utc>,
-}
-
-impl MediaIssuePayload {
-    pub fn from_domain(issue: scryer_domain::MediaIssue) -> async_graphql::Result<Self> {
-        let parse_timestamp = |value: &str, field: &str| {
-            DateTime::parse_from_rfc3339(value)
-                .map(|value| value.with_timezone(&Utc))
-                .map_err(|error| {
-                    async_graphql::Error::new(format!("invalid {field} timestamp: {error}"))
-                })
-        };
-        Ok(Self {
-            id: issue.id.into(),
-            library_id: issue.library_id.into(),
-            title_id: issue.title_id.into(),
-            media_file_id: issue.media_file_id.into(),
-            file_name: Some(scryer_application::stored_paths::stored_file_name(
-                &issue.file_path_snapshot,
-            )),
-            reporter_user_id: issue.reporter_user_id.into(),
-            reason_code: issue.reason.as_str().to_string(),
-            details: issue.details,
-            remediation: issue.remediation.into(),
-            authorized_remediation: issue.authorized_remediation.map(Into::into),
-            status: issue.status.into(),
-            affected_episode_ids: issue
-                .affected_episode_ids
-                .into_iter()
-                .map(ID::from)
-                .collect(),
-            affected_series_movie_link_ids: issue
-                .affected_series_movie_link_ids
-                .into_iter()
-                .map(ID::from)
-                .collect(),
-            rule_decision_id: issue.rule_decision_id.map(ID::from),
-            blocklist_entry_id: issue.blocklist_id.map(ID::from),
-            reviewed_by_user_id: issue.reviewed_by_user_id.map(ID::from),
-            reviewed_at: issue
-                .reviewed_at
-                .map(|value| parse_timestamp(&value, "media issue reviewed_at"))
-                .transpose()?,
-            execution_status: issue.execution_status.into(),
-            execution_error_code: issue.execution_error_code,
-            created_at: parse_timestamp(&issue.created_at, "media issue created_at")?,
-            updated_at: parse_timestamp(&issue.updated_at, "media issue updated_at")?,
-        })
-    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1804,6 +1707,7 @@ pub struct ManualImportSelectionPayload {
 #[graphql(complex)]
 /// Acquisition target for a title scope, including missing and upgrade states.
 pub struct WantedItemPayload {
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
     pub profile_slot: scryer_domain::ProfileSlot,
     /// Stable identifier for this scope, or an addressable key such as `episode:<id>`, `title:<id>`, or `series_movie:<id>`.
@@ -1920,7 +1824,7 @@ pub struct TitleAcquisitionDiagnosticsPayload {
 }
 
 /// Why a stored release decision or a held release ended up as it did.
-#[derive(async_graphql::Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[derive(graphql_turbo::Enum, Copy, Clone, Debug, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum ReleaseDecisionCodeValue {
     /// An automatic search would grab the release.
@@ -2049,7 +1953,7 @@ pub struct ReleaseDecisionPayload {
     /// Candidate minus current score, or null when no current score exists.
     pub score_delta: Option<i32>,
     /// Structured scoring explanation, or null when no explanation was stored.
-    pub explanation_json: Option<Json<scryer_application::ReleaseDecisionExplanation>>,
+    pub explanation_json: Option<Json<ReleaseDecisionExplanation>>,
     /// The step of the profile's decision order that settled the comparison
     /// with what the scope held, or null when nothing was compared or the
     /// decision was recorded before this was captured.
@@ -2088,7 +1992,7 @@ pub struct PendingReleasePayload {
     /// Score assigned to the pending release.
     pub release_score: i32,
     /// Structured scoring explanation, or null when unavailable.
-    // async-graphql's JSON scalar is built on serde_json::Value.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub scoring_log_json: Option<Json<serde_json::Value>>,
     /// Provider label, or null when unavailable.
     pub indexer_source: Option<String>,
@@ -2112,6 +2016,7 @@ pub struct PendingReleasePayload {
     /// Lifecycle state of the pending release.
     pub status: PendingReleaseStatusValue,
     /// The title's quality profile the release is held for.
+    #[cfg(feature = "resolvers")]
     #[graphql(skip)]
     pub profile_slot: scryer_domain::ProfileSlot,
 }
@@ -2154,31 +2059,6 @@ pub enum ToastToneValue {
     Neutral,
 }
 
-impl From<ToastToneValue> for scryer_interface_core::toast_history::ToastTone {
-    fn from(value: ToastToneValue) -> Self {
-        match value {
-            ToastToneValue::Success => Self::Success,
-            ToastToneValue::Error => Self::Error,
-            ToastToneValue::Warning => Self::Warning,
-            ToastToneValue::Info => Self::Info,
-            ToastToneValue::Neutral => Self::Neutral,
-        }
-    }
-}
-
-impl From<scryer_interface_core::toast_history::ToastTone> for ToastToneValue {
-    fn from(value: scryer_interface_core::toast_history::ToastTone) -> Self {
-        use scryer_interface_core::toast_history::ToastTone;
-        match value {
-            ToastTone::Success => Self::Success,
-            ToastTone::Error => Self::Error,
-            ToastTone::Warning => Self::Warning,
-            ToastTone::Info => Self::Info,
-            ToastTone::Neutral => Self::Neutral,
-        }
-    }
-}
-
 /// The catalog title a toast notification was about, shown as its poster card.
 #[derive(SimpleObject, Clone, Debug)]
 #[graphql(name = "ToastTitleCard")]
@@ -2197,19 +2077,6 @@ pub struct ToastTitleCardPayload {
     pub activity_path: Option<String>,
 }
 
-impl From<scryer_interface_core::toast_history::ToastTitleCard> for ToastTitleCardPayload {
-    fn from(card: scryer_interface_core::toast_history::ToastTitleCard) -> Self {
-        Self {
-            name: card.name,
-            year: card.year,
-            poster_url: card.poster_url,
-            release_name: card.release_name,
-            title_path: card.title_path,
-            activity_path: card.activity_path,
-        }
-    }
-}
-
 /// The catalog title a toast notification was about.
 #[derive(InputObject, Clone, Debug)]
 #[graphql(name = "ToastTitleCardInput")]
@@ -2226,19 +2093,6 @@ pub struct ToastTitleCardInput {
     pub title_path: Option<String>,
     /// The app path of the activity row the toast reported, starting with `/`. Anything else is dropped.
     pub activity_path: Option<String>,
-}
-
-impl From<ToastTitleCardInput> for scryer_interface_core::toast_history::ToastTitleCard {
-    fn from(card: ToastTitleCardInput) -> Self {
-        Self {
-            name: card.name,
-            year: card.year,
-            poster_url: card.poster_url,
-            release_name: card.release_name,
-            title_path: card.title_path,
-            activity_path: card.activity_path,
-        }
-    }
 }
 
 /// One toast notification that left the screen.
@@ -2271,27 +2125,6 @@ pub struct ToastHistoryPayload {
     pub unseen_count: i32,
 }
 
-impl From<scryer_interface_core::toast_history::ToastHistory> for ToastHistoryPayload {
-    fn from(history: scryer_interface_core::toast_history::ToastHistory) -> Self {
-        Self {
-            unseen_count: i32::try_from(history.unseen_count).unwrap_or(i32::MAX),
-            entries: history
-                .entries
-                .into_iter()
-                .map(|entry| ToastHistoryEntryPayload {
-                    key: entry.key,
-                    tone: entry.tone.into(),
-                    title: entry.title,
-                    description: entry.description,
-                    card: entry.card.map(Into::into),
-                    dismissed_at: DateTime::<Utc>::from(entry.dismissed_at),
-                    seen: entry.seen,
-                })
-                .collect(),
-        }
-    }
-}
-
 /// A toast notification to add to the signed-in user's history.
 #[derive(InputObject, Clone, Debug)]
 #[graphql(name = "RecordToastInput")]
@@ -2308,14 +2141,9 @@ pub struct RecordToastInput {
     pub card: Option<ToastTitleCardInput>,
 }
 
-impl From<RecordToastInput> for scryer_interface_core::toast_history::RecordToastInput {
-    fn from(input: RecordToastInput) -> Self {
-        Self {
-            key: input.key,
-            tone: input.tone.into(),
-            title: input.title,
-            description: input.description,
-            card: input.card.map(Into::into),
-        }
-    }
-}
+/// The Rules Context Reference document, as the `JSON` scalar.
+///
+/// Aliased so resolver crates can name the return type without taking a
+/// `serde_json` dependency of their own.
+// graphql-turbo's JSON scalar is built on serde_json::Value.
+pub type RequestRuleInputReference = graphql_turbo::Json<serde_json::Value>;

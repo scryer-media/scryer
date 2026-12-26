@@ -691,7 +691,7 @@ impl LibraryScanTracker {
                 let mut state = self.state.lock().await;
                 if state.sessions.contains_key(&session_id) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::library::SCAN_ALREADY_RUNNING,
+                        crate::LibraryReason::ScanAlreadyRunning,
                         format!("library scan session {session_id} is already running"),
                     ));
                 }
@@ -699,7 +699,7 @@ impl LibraryScanTracker {
                     library_scan_scopes_conflict(active, &facet, library_id.as_deref())
                 }) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::library::SCAN_ALREADY_RUNNING,
+                        crate::LibraryReason::ScanAlreadyRunning,
                         format!("{} library scan already running", facet.as_str()),
                     ));
                 }

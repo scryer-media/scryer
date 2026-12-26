@@ -395,7 +395,7 @@ fn parse_string_json(raw: &str) -> Option<String> {
 #[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
-    use base64::{Engine, engine::general_purpose::STANDARD};
+    use base64_simd::STANDARD;
     use scryer_infrastructure_configuration::settings::settings_store::SettingsStore;
     use scryer_infrastructure_sql::types::SettingDefinitionSeed;
     use std::io::{self, Write};
@@ -726,7 +726,7 @@ mod tests {
 
     #[test]
     fn reject_wrong_length_key() {
-        let too_short = STANDARD.encode([0u8; 16]);
+        let too_short = STANDARD.encode_to_string([0u8; 16]);
         let result = EncryptionKey::from_base64(&too_short);
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("32 bytes"));

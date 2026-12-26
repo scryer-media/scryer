@@ -46,7 +46,7 @@ fn not_ready() -> AppError {
 
 fn title_not_found(title_id: &str) -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+        crate::CatalogReason::TitleNotFound,
         format!("title {title_id}"),
     )
 }

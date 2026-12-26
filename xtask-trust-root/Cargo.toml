@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 anyhow = "1"
 artifact-trust = { git = "https://github.com/scryer-media/artifact-trust.git", tag = "v0.1.4" }
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 chrono = { version = "0.4", features = ["clock"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 rustls-pki-types = "1"

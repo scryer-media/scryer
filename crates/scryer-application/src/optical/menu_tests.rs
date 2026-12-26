@@ -59,48 +59,35 @@ impl Harness {
     }
 }
 
+/// Only a worker reads a disc's menu: whatever the stored navigation files
+/// hold, nothing is said of it before a worker did, and nothing is kept.
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
-async fn before_the_read_a_java_menu_is_known_from_the_navigation_files() {
-    let harness = Harness::new(OpticalReadPhase::Queued);
-    store_navigation(&harness, Some(&index_bdmv(java_entry())));
-    let menu = harness
-        .app
-        .optical_disc_menu(&harness.admin, IMPORT_ID)
-        .await
-        .unwrap();
-    assert_eq!(menu.status, OpticalMenuStatus::Java);
-    assert!(menu.pages.is_empty());
-    // Nothing is kept before the read.
-    assert!(
-        cached_menu_blocking(&harness.previews(), harness.scratch(), IMPORT_ID)
-            .unwrap()
-            .is_none()
-    );
+async fn before_a_worker_tells_of_the_menu_it_is_not_ready() {
+    for index in [None, Some(index_bdmv(java_entry()))] {
+        let harness = Harness::new(OpticalReadPhase::Reading);
+        store_navigation(&harness, index.as_deref());
+        let menu = harness
+            .app
+            .optical_disc_menu(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        assert_eq!(menu.status, OpticalMenuStatus::NotReady);
+        assert!(menu.pages.is_empty());
+        assert!(
+            cached_menu_blocking(&harness.previews(), harness.scratch(), IMPORT_ID)
+                .unwrap()
+                .is_none()
+        );
+    }
 }
 
+/// Once the read ended nothing more comes by itself: a menu no worker told
+/// of could not be read, whatever the stored navigation files hold.
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
-async fn before_the_read_a_disc_without_an_index_has_no_menu() {
-    let harness = Harness::new(OpticalReadPhase::Reading);
-    store_navigation(&harness, None);
-    let menu = harness
-        .app
-        .optical_disc_menu(&harness.admin, IMPORT_ID)
-        .await
-        .unwrap();
-    assert_eq!(menu.status, OpticalMenuStatus::None);
-}
-
-/// Once the read ended nothing more comes by itself: a disc whose menu was
-/// not told to be none, or a Java one, has one that could not be read.
-#[cfg(feature = "runtime-media-analysis")]
-#[tokio::test]
-async fn a_ready_import_no_pages_came_for_says_what_is_known_of_its_menu() {
-    for (index, expected) in [
-        (None, OpticalMenuStatus::None),
-        (Some(index_bdmv(java_entry())), OpticalMenuStatus::Java),
-    ] {
+async fn a_ready_import_no_worker_told_the_menu_of_has_one_that_could_not_be_read() {
+    for index in [None, Some(index_bdmv(java_entry()))] {
         let harness = Harness::new(OpticalReadPhase::Ready);
         store_navigation(&harness, index.as_deref());
         let menu = harness
@@ -108,9 +95,8 @@ async fn a_ready_import_no_pages_came_for_says_what_is_known_of_its_menu() {
             .optical_disc_menu(&harness.admin, IMPORT_ID)
             .await
             .unwrap();
-        assert_eq!(menu.status, expected);
+        assert_eq!(menu.status, OpticalMenuStatus::Unreadable);
     }
-    // Navigation files that cannot be read tell nothing.
     let harness = Harness::new(OpticalReadPhase::Reading);
     let ask = || harness.app.optical_disc_menu(&harness.admin, IMPORT_ID);
     assert_eq!(ask().await.unwrap().status, OpticalMenuStatus::NotReady);
@@ -212,25 +198,6 @@ mod kept {
             b"kept"
         );
         assert_eq!(std::fs::read(&beside).unwrap(), b"kept");
-    }
-
-    #[tokio::test]
-    async fn the_navigation_status_is_read_once_before_the_read_ends() {
-        let harness = Harness::new(OpticalReadPhase::Reading);
-        store_navigation(&harness, Some(&index_bdmv(java_entry())));
-        let ask = || harness.app.optical_disc_menu(&harness.admin, IMPORT_ID);
-        assert_eq!(ask().await.unwrap().status, OpticalMenuStatus::Java);
-        // Held: the navigation files are not read again.
-        let nav = harness.import_folder_path().join(NAV_FOLDER);
-        std::fs::remove_file(nav.join(INDEX)).unwrap();
-        std::fs::remove_file(nav.join(LISTING_FILE)).unwrap();
-        assert_eq!(ask().await.unwrap().status, OpticalMenuStatus::Java);
-        // An unreadable answer is not held.
-        let other = Harness::new(OpticalReadPhase::Reading);
-        let ask = || other.app.optical_disc_menu(&other.admin, IMPORT_ID);
-        assert_eq!(ask().await.unwrap().status, OpticalMenuStatus::NotReady);
-        store_navigation(&other, None);
-        assert_eq!(ask().await.unwrap().status, OpticalMenuStatus::None);
     }
 
     #[tokio::test]

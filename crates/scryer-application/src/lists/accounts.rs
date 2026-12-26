@@ -3,7 +3,7 @@ use super::account_transport::*;
 use super::privacy::ensure_account_owner;
 use super::refusal::{ListReason, refused};
 use crate::{AppError, AppResult, AppUseCase, plugin_codes};
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Duration, Utc};
 use scryer_domain::{
     Id, ListAccountCredential, ListPolicy, User, UserListAccount, UserListAccountStatus,
@@ -651,7 +651,7 @@ fn key_rejected() -> AppError {
 }
 fn missing() -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::lists::ACCOUNT_LINK_NOT_FOUND,
+        ListReason::AccountLinkNotFound,
         "list account link not found or expired",
     )
 }
@@ -659,11 +659,11 @@ fn random_token() -> AppResult<String> {
     let mut bytes = [0u8; 32];
     aws_lc_rs::rand::fill(&mut bytes).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::lists::COULD_NOT_START_ACCOUNT_LINK,
+            ListReason::CouldNotStartAccountLink,
             "could not start account link",
         )
     })?;
-    Ok(URL_SAFE_NO_PAD.encode(bytes))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(bytes))
 }
 fn origin(value: &str) -> AppResult<String> {
     if value.len() > 2048 {
@@ -771,13 +771,13 @@ impl AppUseCase {
     pub(crate) async fn require_personal_lists_allowed(&self, actor: &User) -> AppResult<()> {
         if !actor.authorization.login_status.is_enabled() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::lists::ACCOUNT_DISABLED,
+                ListReason::AccountDisabled,
                 "account is disabled",
             ));
         }
         if self.personal_lists_refused_by_policy(actor).await? {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::lists::PERSONAL_LISTS_NOT_ALLOWED_MEMBER,
+                ListReason::PersonalListsNotAllowedMember,
                 "personal lists are not allowed for this member",
             ));
         }
@@ -826,10 +826,7 @@ impl AppUseCase {
             .refresh_list_account_interactive(id, |account| ensure_account_owner(actor, account))
             .await?;
         let account = account.ok_or_else(|| {
-            AppError::not_found_reason(
-                crate::error_reasons::lists::ACCOUNT_NOT_FOUND,
-                "list account not found",
-            )
+            AppError::not_found_reason(ListReason::AccountNotFound, "list account not found")
         })?;
         let runtime = &self.services.lists.account_runtime;
         // Only a working account answers from an earlier read; one that needs
@@ -857,10 +854,7 @@ impl AppUseCase {
             .get_by_id(id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::lists::ACCOUNT_NOT_FOUND,
-                    "list account not found",
-                )
+                AppError::not_found_reason(ListReason::AccountNotFound, "list account not found")
             })?;
         ensure_account_owner(actor, &account)?;
         Ok(account)
@@ -878,10 +872,7 @@ impl AppUseCase {
                 })
             })
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::lists::PROVIDER_NOT_FOUND,
-                    "list provider not found",
-                )
+                AppError::not_found_reason(ListReason::ProviderNotFound, "list provider not found")
             })
     }
     pub async fn start_list_account_link(

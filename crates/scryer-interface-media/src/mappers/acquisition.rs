@@ -764,7 +764,7 @@ impl ExplanationSelection {
     /// The explanation fields `decision`, the look-ahead at a
     /// `ReleaseDecisionPayload` selection, reads — through fragments and
     /// aliases too.
-    pub fn of(decision: async_graphql::Lookahead<'_>) -> Self {
+    pub fn of(decision: graphql_turbo::Lookahead<'_>) -> Self {
         Self {
             explanation_json: decision.field("explanationJson").exists(),
             decided_by: decision.field("decidedBy").exists(),
@@ -796,7 +796,7 @@ pub fn from_release_decision_selecting(
         None
     };
     let explanation_json = if selection.explanation_json {
-        decision.explanation_json.map(async_graphql::Json)
+        decision.explanation_json.map(graphql_turbo::Json)
     } else {
         None
     };
@@ -811,7 +811,7 @@ pub fn from_release_decision_selecting(
             decision.release_url,
         ),
         release_size_bytes: decision.release_size_bytes.map(Long::from),
-        decision: crate::conversions::release_decision_from_recorded(Some(&decision.decision_code)),
+        decision: crate::resolve::release_decision_from_recorded(Some(&decision.decision_code)),
         decision_code: decision.decision_code,
         candidate_score: decision.candidate_score,
         current_score: decision.current_score,
@@ -984,7 +984,7 @@ mod release_decision_tests {
 
     struct ProbeDecision;
 
-    #[async_graphql::Object]
+    #[graphql_turbo::Object]
     impl ProbeDecision {
         async fn decision_code(&self) -> &str {
             "accepted"
@@ -999,9 +999,9 @@ mod release_decision_tests {
 
     type Seen = std::sync::Arc<std::sync::Mutex<Option<ExplanationSelection>>>;
 
-    #[async_graphql::Object]
+    #[graphql_turbo::Object]
     impl ProbeQuery {
-        async fn decision(&self, ctx: &async_graphql::Context<'_>) -> ProbeDecision {
+        async fn decision(&self, ctx: &graphql_turbo::Context<'_>) -> ProbeDecision {
             *ctx.data_unchecked::<Seen>().lock().unwrap() =
                 Some(ExplanationSelection::of(ctx.look_ahead()));
             ProbeDecision
@@ -1011,13 +1011,15 @@ mod release_decision_tests {
     /// Executes a query that needs no I/O to completion on this thread.
     fn selection_for(query: &str) -> ExplanationSelection {
         let seen = Seen::default();
-        let schema = async_graphql::Schema::build(
+        let schema = graphql_turbo::Schema::build(
             ProbeQuery,
-            async_graphql::EmptyMutation,
-            async_graphql::EmptySubscription,
+            graphql_turbo::EmptyMutation,
+            graphql_turbo::EmptySubscription,
         )
+        .int_width(graphql_turbo::IntWidth::Bits64)
         .data(Seen::clone(&seen))
-        .finish();
+        .finish()
+        .expect("the schema is valid");
         let mut execution = std::pin::pin!(schema.execute(query));
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         let response = loop {
@@ -1082,18 +1084,20 @@ mod stereo_tests {
         );
 
         struct Query;
-        #[async_graphql::Object]
+        #[graphql_turbo::Object]
         impl Query {
             async fn parsed(&self) -> ParsedReleasePayload {
                 from_parsed_release(ParsedReleaseMetadata::default())
             }
         }
-        let schema = async_graphql::Schema::build(
+        let schema = graphql_turbo::Schema::build(
             Query,
-            async_graphql::EmptyMutation,
-            async_graphql::EmptySubscription,
+            graphql_turbo::EmptyMutation,
+            graphql_turbo::EmptySubscription,
         )
+        .int_width(graphql_turbo::IntWidth::Bits64)
         .finish()
+        .expect("the schema is valid")
         .sdl();
         assert!(schema.contains("stereoscopy: ParsedStereoscopyPayload\n"));
         assert!(schema.contains("layout: StereoLayoutValue\n"));

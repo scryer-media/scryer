@@ -271,7 +271,7 @@ pub fn normalize_search_languages(
     let mut normalized = Vec::new();
     for language in languages {
         let code = normalize_search_language_code(&language).ok_or_else(|| {
-            crate::AppError::validation_refused(crate::error_reasons::media::SEARCH_LANGUAGE_CHOOSE_LANGUAGE_OFFERED_SEARCH_LANGUAGE_PICKER_UNKNOWN, format!(
+            crate::AppError::validation_refused(crate::MediaReason::SearchLanguageChooseLanguageOfferedSearchLanguagePickerUnknown, format!(
                 "unknown search language {:?}; choose a language offered by the search language picker",
                 language.trim()
             ))
@@ -282,7 +282,7 @@ pub fn normalize_search_languages(
     }
     if normalized.len() > MAX_SEARCH_LANGUAGES {
         return Err(crate::AppError::validation_refused(
-            crate::error_reasons::media::MOST_SEARCH_LANGUAGES_ALLOWED,
+            crate::MediaReason::MostSearchLanguagesAllowed,
             format!("at most {MAX_SEARCH_LANGUAGES} search languages are allowed"),
         ));
     }

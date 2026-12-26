@@ -106,8 +106,10 @@ async fn episode_overlays_are_refused_while_the_facet_is_turned_off() {
         .await
         .expect_err("a turned-off facet takes nothing new");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::settings::FACET_DISABLED)
+        error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::FacetDisabled)
     );
     assert!(!stored(&store, "cartoons").episodes_enabled);
 

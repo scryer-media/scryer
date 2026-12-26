@@ -459,7 +459,7 @@ pub trait FacetHandler: Send + Sync {
     ) -> AppResult<HydrationResult> {
         let _ = (gateway, series_ref, language);
         Err(crate::AppError::validation_refused(
-            crate::error_reasons::catalog::TITLES_NO_SERIES_METADATA,
+            crate::CatalogReason::TitlesNoSeriesMetadata,
             format!("{} titles have no series metadata", self.facet_id()),
         ))
     }

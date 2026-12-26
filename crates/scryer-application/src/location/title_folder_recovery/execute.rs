@@ -165,7 +165,7 @@ impl AppUseCase {
     ) -> AppResult<RecoveryPlan> {
         if self.runtime.library.location_runners.is_live(&operation.id) {
             return Err(fail(
-                crate::error_reasons::location::RECOVERY_ALREADY_RUNNING,
+                crate::LocationReason::RecoveryAlreadyRunning,
                 "Recovery is already running",
             ));
         }
@@ -189,7 +189,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         fail(
-                            crate::error_reasons::location::RECOVERY_TITLE_NOT_FOUND,
+                            crate::LocationReason::RecoveryTitleNotFound,
                             "Title no longer exists",
                         )
                     })?;
@@ -223,7 +223,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 fail(
-                    crate::error_reasons::location::RECOVERY_PLAN_NOT_FOUND,
+                    crate::LocationReason::RecoveryPlanNotFound,
                     "Recovery plan is missing",
                 )
             })?;
@@ -234,7 +234,7 @@ impl AppUseCase {
             || operation.mode != LocationExecutionMode::CopyPreserveSources
         {
             return Err(fail(
-                crate::error_reasons::location::RECOVERY_PLAN_UNSUPPORTED,
+                crate::LocationReason::RecoveryPlanUnsupported,
                 "Unsupported recovery plan",
             ));
         }
@@ -360,7 +360,7 @@ impl RecoveryExecution<'_> {
     async fn revalidate_folder_identity(&self) -> AppResult<()> {
         let root = self.plan.destination_root.as_ref().ok_or_else(|| {
             fail(
-                crate::error_reasons::location::RECOVERY_ROOT_NOT_FOUND,
+                crate::LocationReason::RecoveryRootNotFound,
                 "Recovery root missing",
             )
         })?;
@@ -368,7 +368,7 @@ impl RecoveryExecution<'_> {
         let destination =
             stored_path_to_path_buf(self.plan.destination.as_deref().ok_or_else(|| {
                 fail(
-                    crate::error_reasons::location::RECOVERY_DESTINATION_NOT_FOUND,
+                    crate::LocationReason::RecoveryDestinationNotFound,
                     "Recovery destination missing",
                 )
             })?);
@@ -379,7 +379,7 @@ impl RecoveryExecution<'_> {
         let matched = folder_identity_matches(&self.plan.title, &destination, true).await?;
         if self.plan.files.is_empty() && !matched {
             return Err(fail(
-                crate::error_reasons::location::RECOVERY_FOLDER_IDENTITY_CHANGED,
+                crate::LocationReason::RecoveryFolderIdentityChanged,
                 "Exact folder identity changed; ownership remains unresolved",
             ));
         }
@@ -462,7 +462,7 @@ impl TitleFileMover for RecoveryExecution<'_> {
             .await?
         {
             return Err(fail(
-                crate::error_reasons::location::RECOVERY_COMMIT_RECEIPT_REQUIRED,
+                crate::LocationReason::RecoveryCommitReceiptRequired,
                 "Recovery already committed; a missing receipt cannot authorize another copy",
             ));
         }
@@ -473,7 +473,7 @@ impl TitleFileMover for RecoveryExecution<'_> {
             .find(|f| Some(&f.media.id) == request.file.media_file_id.as_ref())
             .ok_or_else(|| {
                 fail(
-                    crate::error_reasons::location::RECOVERY_FILE_NOT_IN_PLAN,
+                    crate::LocationReason::RecoveryFileNotInPlan,
                     "Recovery file is not in the persisted plan",
                 )
             })?;
@@ -486,7 +486,7 @@ impl TitleFileMover for RecoveryExecution<'_> {
                 .await?
             {
                 return Err(fail(
-                    crate::error_reasons::location::RECOVERY_SOURCE_CHANGED,
+                    crate::LocationReason::RecoverySourceChanged,
                     "Source changed before copying",
                 ));
             }
@@ -494,13 +494,13 @@ impl TitleFileMover for RecoveryExecution<'_> {
         if Disk::process().uncached(destination).await.exists() == Some(false) {
             if file.source_version.is_none() {
                 return Err(fail(
-                    crate::error_reasons::location::RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND,
+                    crate::LocationReason::RecoverySourceAndDestinationNotFound,
                     "Both source and destination are missing",
                 ));
             }
             let parent = destination.parent().ok_or_else(|| {
                 fail(
-                    crate::error_reasons::location::RECOVERY_DESTINATION_PARENT_REQUIRED,
+                    crate::LocationReason::RecoveryDestinationParentRequired,
                     "Destination has no parent",
                 )
             })?;
@@ -539,7 +539,7 @@ impl TitleFileMover for RecoveryExecution<'_> {
             crate::fs_safety::promote_recovery_staged_file(&staging, destination)
                 .await
                 .map_err(|e| {
-                    fail(crate::error_reasons::location::RECOVERY_DESTINATION_CLAIM_FAILED, format!(
+                    fail(crate::LocationReason::RecoveryDestinationClaimFailed, format!(
                         "Destination could not be claimed; original and staged files preserved: {e}"
                     ))
                 })?;
@@ -597,7 +597,7 @@ async fn create_recovery_destination_directories(
             Some(true) if reading.is(EntryKind::Directory) => break,
             Some(true) => {
                 return Err(fail(
-                    crate::error_reasons::location::RECOVERY_DESTINATION_PARENT_NOT_DIRECTORY,
+                    crate::LocationReason::RecoveryDestinationParentNotDirectory,
                     "Recovery destination parent is not a directory",
                 ));
             }
@@ -605,7 +605,7 @@ async fn create_recovery_destination_directories(
                 missing.push(current.to_path_buf());
                 current = current.parent().ok_or_else(|| {
                     fail(
-                        crate::error_reasons::location::RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND,
+                        crate::LocationReason::RecoveryDestinationAncestorNotFound,
                         "Recovery destination has no existing ancestor",
                     )
                 })?;
@@ -627,7 +627,7 @@ async fn create_recovery_destination_directories(
                 }
                 if !reading.is(EntryKind::Directory) {
                     return Err(fail(
-                        crate::error_reasons::location::RECOVERY_DESTINATION_PARENT_NOT_DIRECTORY,
+                        crate::LocationReason::RecoveryDestinationParentNotDirectory,
                         "Recovery destination parent is not a directory",
                     ));
                 }
@@ -693,7 +693,7 @@ async fn name_and_size_prove_file(file: &RecoveryFile) -> AppResult<()> {
         .is_len(file.media.size_bytes.max(0) as u64);
     if !named || !sized || !recovery_file_holds(&destination, &before).await? {
         return Err(fail(
-            crate::error_reasons::location::RECOVERY_DESTINATION_CONTENT_MISMATCH,
+            crate::LocationReason::RecoveryDestinationContentMismatch,
             "Destination no longer has the missing source's name and size; files preserved",
         ));
     }
@@ -708,13 +708,13 @@ async fn quick_prove_file(file: &RecoveryFile, version: &str) -> AppResult<()> {
     inspect_path(&source, false).await?;
     if !folder_paths_match(&file.media.file_path, &file.destination) && version == dest_before {
         return Err(fail(
-            crate::error_reasons::location::RECOVERY_INDEPENDENT_COPY_REQUIRED,
+            crate::LocationReason::RecoveryIndependentCopyRequired,
             "Recovery requires an independent destination copy, not a hardlink",
         ));
     }
     if !recovery_file_holds(&source, version).await? {
         return Err(fail(
-            crate::error_reasons::location::RECOVERY_SOURCE_CHANGED,
+            crate::LocationReason::RecoverySourceChanged,
             "Source changed during recovery",
         ));
     }
@@ -727,7 +727,7 @@ async fn quick_prove_file(file: &RecoveryFile, version: &str) -> AppResult<()> {
         .await;
     if !recovery_file_holds(&source, version).await? {
         return Err(fail(
-            crate::error_reasons::location::RECOVERY_SOURCE_CHANGED,
+            crate::LocationReason::RecoverySourceChanged,
             "Source changed while verifying",
         ));
     }
@@ -745,7 +745,7 @@ async fn quick_prove_file(file: &RecoveryFile, version: &str) -> AppResult<()> {
         .is_len(file.media.size_bytes.max(0) as u64);
     if !same || !sized || !recovery_file_holds(&destination, &dest_before).await? {
         return Err(fail(
-            crate::error_reasons::location::RECOVERY_DESTINATION_CONTENT_MISMATCH,
+            crate::LocationReason::RecoveryDestinationContentMismatch,
             "Destination content does not match; both files preserved",
         ));
     }
@@ -766,20 +766,20 @@ async fn full_prove_file(
         if !folder_paths_match(&file.media.file_path, &file.destination) && *version == dest_before
         {
             return Err(fail(
-                crate::error_reasons::location::RECOVERY_INDEPENDENT_COPY_REQUIRED,
+                crate::LocationReason::RecoveryIndependentCopyRequired,
                 "Recovery requires an independent destination copy, not a hardlink",
             ));
         }
         if !recovery_file_holds(&source, version).await? {
             return Err(fail(
-                crate::error_reasons::location::RECOVERY_SOURCE_CHANGED,
+                crate::LocationReason::RecoverySourceChanged,
                 "Source changed during recovery",
             ));
         }
         let hashes = hash_existing_file_with_progress(&source, progress).await?;
         if !recovery_file_holds(&source, version).await? {
             return Err(fail(
-                crate::error_reasons::location::RECOVERY_SOURCE_CHANGED,
+                crate::LocationReason::RecoverySourceChanged,
                 "Source changed while verifying",
             ));
         }
@@ -787,7 +787,7 @@ async fn full_prove_file(
     } else {
         file.expected_hash.clone().ok_or_else(|| {
             fail(
-                crate::error_reasons::location::RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED,
+                crate::LocationReason::RecoverySourceContentProofRequired,
                 "Missing source has no full-content proof",
             )
         })?
@@ -797,7 +797,7 @@ async fn full_prove_file(
         || !recovery_file_holds(&destination, &dest_before).await?
     {
         return Err(fail(
-            crate::error_reasons::location::RECOVERY_DESTINATION_CONTENT_MISMATCH,
+            crate::LocationReason::RecoveryDestinationContentMismatch,
             "Destination content does not match; both files preserved",
         ));
     }
@@ -828,13 +828,13 @@ impl TitleReconciler for RecoveryExecution<'_> {
                 .await?
                 .ok_or_else(|| {
                     fail(
-                        crate::error_reasons::location::RECOVERY_TITLE_NOT_FOUND,
+                        crate::LocationReason::RecoveryTitleNotFound,
                         "Title no longer exists",
                     )
                 })?;
             if current != self.plan.title {
                 return Err(fail(
-                    crate::error_reasons::location::RECOVERY_TITLE_CHANGED,
+                    crate::LocationReason::RecoveryTitleChanged,
                     "Title changed during recovery; original mappings preserved",
                 ));
             }
@@ -851,7 +851,7 @@ impl TitleReconciler for RecoveryExecution<'_> {
                 .as_ref()
                 .ok_or_else(|| {
                     fail(
-                        crate::error_reasons::location::RECOVERY_ROOT_NOT_FOUND,
+                        crate::LocationReason::RecoveryRootNotFound,
                         "Recovery root missing",
                     )
                 })?

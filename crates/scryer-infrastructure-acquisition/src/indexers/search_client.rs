@@ -9979,7 +9979,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 .is_none_or(|ids| ids.len() != 1)
         {
             return Err(AppError::validation_refused(
-                scryer_application::error_reasons::catalog::RAW_SEARCH_PAGE_REQUIRES_SINGLE_INDEXER,
+                scryer_application::CatalogReason::RawSearchPageRequiresSingleIndexer,
                 "A raw page read requires exactly one selected indexer",
             ));
         }
@@ -20987,8 +20987,10 @@ mod tests {
             .await
             .expect_err("a cursor cannot be shared across sources");
             assert_eq!(
-                error.validation_reason(),
-                Some(scryer_application::error_reasons::catalog::RAW_SEARCH_PAGE_REQUIRES_SINGLE_INDEXER)
+                error
+                    .validation_reason()
+                    .and_then(scryer_application::CatalogReason::parse),
+                Some(scryer_application::CatalogReason::RawSearchPageRequiresSingleIndexer)
             );
         }
         assert!(calls.lock().expect("calls").is_empty());

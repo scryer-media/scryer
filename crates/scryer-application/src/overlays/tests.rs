@@ -871,6 +871,14 @@ fn a_change_key_follows_the_day_and_the_countdown_template() {
 }
 
 #[test]
+fn held_push_posters_are_bounded_by_the_host_tier() {
+    use super::service::max_held_push_bases;
+    use crate::host_tier::HostTier;
+    assert_eq!(max_held_push_bases(HostTier::Small), 2);
+    assert_eq!(max_held_push_bases(HostTier::Standard), 8);
+}
+
+#[test]
 fn renders_in_flight_never_exceed_the_cores_or_four() {
     use super::service::renders_in_flight;
     assert_eq!(

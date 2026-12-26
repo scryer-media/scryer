@@ -690,8 +690,8 @@ const DASHBOARD_LAYOUT_SELECTION: &str = r#"
 "#;
 
 async fn dashboard_exec(ctx: &TestContext, query: &str, variables: Value, user: &User) -> Value {
-    let request = async_graphql::Request::new(query)
-        .variables(async_graphql::Variables::from_json(variables))
+    let request = graphql_turbo::Request::new(query)
+        .variables(graphql_turbo::Variables::from_json(variables))
         .data(user.clone());
     let response = ctx.schema.execute(request).await;
     serde_json::to_value(&response).expect("serialize gql response")

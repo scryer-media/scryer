@@ -209,8 +209,9 @@ which Scryer decides when the read starts (`discPlace` on
      reads the text on it. `pagesOutcome` says how that went: `PARTIAL`
      means pages, items or pictures may be missing, as `stopReason` says, and
      `FAILED` gives its reason in `failure`. It is null before a worker told.
-     `status` is `JAVA` while no page of a menu that is a Java program is
-     known, and `AVAILABLE` once its pages came: the operator can click them
+     `status` is `NOT_READY` until a worker told of the menu. It is `JAVA`
+     when the worker said the menu is a Java program that gave no page, and
+     `AVAILABLE` once its pages came: the operator can click them
      in the web UI as any other menu's. A DVD page's `aspect` is the shape it
      is shown in there: `WIDE` is 16:9 and `STANDARD` 4:3, whatever the size
      of its still; null means the still's own shape. `wideFit` only says how

@@ -2,8 +2,8 @@ use super::{
     MediaServerProviderValue, PluginConfigFieldPayload, ProviderConfigValueInput,
     ProviderConfigValuePayload,
 };
-use async_graphql::{ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{ID, InputObject, SimpleObject};
 
 // ── Notification types ─────────────────────────────────────────────────
 
@@ -61,14 +61,14 @@ pub struct NotificationSubscriptionPayload {
 /// Identifier of a deleted notification channel.
 pub struct DeleteNotificationChannelPayload {
     /// Deleted notification channel ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(SimpleObject, Clone)]
 /// Result of testing a notification channel configuration.
 pub struct NotificationChannelTestPayload {
     /// Tested notification channel ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Test outcome status.
     pub status: String,
     /// Provider response or failure detail, when available.
@@ -81,7 +81,7 @@ pub struct NotificationChannelTestPayload {
 /// Identifier of a deleted notification subscription.
 pub struct DeleteNotificationSubscriptionPayload {
     /// Deleted notification subscription ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
 }
 
 #[derive(SimpleObject, Clone)]

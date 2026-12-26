@@ -804,18 +804,21 @@ async fn subtitle_tool_exec(
         // As in a multipart request, the upload fills a variable sent as null.
         variables["file"] = Value::Null;
     }
-    let mut request = async_graphql::Request::new(query)
-        .variables(async_graphql::Variables::from_json(variables))
+    let mut request = graphql_turbo::Request::new(query)
+        .variables(graphql_turbo::Variables::from_json(variables))
         .data(user.clone());
     if let Some((filename, content)) = file {
-        request.set_upload(
+        let mut stored = tempfile::tempfile().expect("create the upload");
+        std::io::Write::write_all(&mut stored, content).expect("write the upload");
+        let placed = request.set_upload(
             "variables.file",
-            async_graphql::UploadValue {
+            graphql_turbo::UploadValue {
                 filename: filename.to_string(),
                 content_type: None,
-                content: content.to_vec().into(),
+                content: graphql_turbo::UploadFile::new(stored).expect("open the upload"),
             },
         );
+        assert!(placed, "the variable takes the upload");
     }
     serde_json::to_value(ctx.schema.execute(request).await).expect("serialize gql response")
 }

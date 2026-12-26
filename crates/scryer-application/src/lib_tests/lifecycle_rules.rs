@@ -777,8 +777,10 @@ async fn builder_model_rides_each_revision_and_carries_forward_when_kept() {
         .await
         .expect_err("wrong family is refused");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::rules::BUILDER_MODEL_INVALID)
+        refused
+            .validation_reason()
+            .and_then(crate::RuleReason::parse),
+        Some(crate::RuleReason::BuilderModelInvalid)
     );
     assert_eq!(
         rules
@@ -1704,7 +1706,10 @@ async fn validate_reports_undefined_tags_the_save_would_refuse() {
         .result
         .diagnostics
         .iter()
-        .filter(|diagnostic| diagnostic.code == crate::error_reasons::catalog::NOT_DEFINED_TAG)
+        .filter(|diagnostic| {
+            crate::CatalogReason::parse(diagnostic.code)
+                == Some(crate::CatalogReason::NotDefinedTag)
+        })
         .collect();
     assert_eq!(
         tag_diagnostics.len(),

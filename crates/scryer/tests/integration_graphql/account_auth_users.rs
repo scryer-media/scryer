@@ -39,7 +39,7 @@ async fn api_key_management_schema_exec(
     let response = ctx
         .schema
         .execute(
-            async_graphql::Request::new(query)
+            graphql_turbo::Request::new(query)
                 .data(actor.clone())
                 .data(scryer_interface::context::ApiKeyManagementSession)
                 .data(scryer_interface::context::MfaVerification {
@@ -2128,7 +2128,7 @@ async fn ws_connection_exec(
     user: &User,
     revocation: &scryer_interface::context::UserRevocationWatch,
 ) -> Value {
-    let request = async_graphql::Request::new(query)
+    let request = graphql_turbo::Request::new(query)
         .data(user.clone())
         .data(scryer_interface::context::ConnectionAuthEpoch(
             ctx.auth_runtime.snapshot().epoch,
