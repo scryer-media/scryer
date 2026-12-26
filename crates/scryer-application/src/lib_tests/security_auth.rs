@@ -2411,7 +2411,7 @@ async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users
 }
 
 #[tokio::test]
-async fn passkey_client_data_past_its_bounds_is_refused_with_the_registration_reason() {
+async fn passkey_client_data_past_its_bounds_or_not_utf8_is_refused_with_the_registration_reason() {
     use base64::Engine as _;
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
@@ -2437,9 +2437,11 @@ async fn passkey_client_data_past_its_bounds_is_refused_with_the_registration_re
     // The outer object is one level of the eight. Client data within bounds
     // gets as far as the attestation, which is empty here.
     for (extra, past_bounds) in [
-        (nested(7), false),
-        (nested(8), true),
-        (format!("\"{}\"", "a".repeat(64 * 1024)), true),
+        (nested(7).into_bytes(), false),
+        (nested(8).into_bytes(), true),
+        (format!("\"{}\"", "a".repeat(64 * 1024)).into_bytes(), true),
+        // Not UTF-8, in a member the ceremony does not read.
+        (b"\"\xff\"".to_vec(), true),
     ] {
         let start = app
             .webauthn_register_start(&user, true)
@@ -2450,9 +2452,12 @@ async fn passkey_client_data_past_its_bounds_is_refused_with_the_registration_re
         let challenge = options["publicKey"]["challenge"]
             .as_str()
             .expect("a challenge");
-        let client_data = format!(
-            r#"{{"type":"webauthn.create","challenge":"{challenge}","origin":"https://scryer.test","extra":{extra}}}"#
-        );
+        let mut client_data = format!(
+            r#"{{"type":"webauthn.create","challenge":"{challenge}","origin":"https://scryer.test","extra":"#
+        )
+        .into_bytes();
+        client_data.extend_from_slice(&extra);
+        client_data.push(b'}');
         let response = serde_json::json!({
             "id": "AQID",
             "rawId": "AQID",
