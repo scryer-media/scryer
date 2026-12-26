@@ -43,6 +43,14 @@ export type MenuTarget = {
   kind: "PLAYLIST" | "TITLE" | "PAGE" | "OBJECT" | "CHAPTER" | "MENU";
   number: number | null;
   chapter: number | null;
+  /**
+   * The numbers, from 1, of the streams and the angle the button newly
+   * selects on the way; null where it selects none, which is neither "none"
+   * nor the disc's default. A subtitle's number does not say it is shown.
+   */
+  audio: number | null;
+  subtitle: number | null;
+  angle: number | null;
   computed: boolean;
   resolved: MenuResolvedTarget;
 };
@@ -487,6 +495,35 @@ export function menuButtonChoice(
     if (page !== null) return { kind: "PAGE", page };
   }
   return { kind: "NONE" };
+}
+
+/** What a button selects on the way to the title it plays. */
+export type MenuSelection = Pick<MenuTarget, "audio" | "subtitle" | "angle">;
+
+/**
+ * The streams and the angle a button selects for the titles it plays: each
+ * one only where all of its targets that play titles say the same. A target
+ * that names a page passes on to its title, and says nothing of what plays.
+ */
+export function menuButtonSelection(
+  button: Pick<MenuButton, "targets">,
+): MenuSelection {
+  const plays = button.targets.filter(
+    (target) => target.resolved.kind === "TITLES",
+  );
+  const agreed = (of: keyof MenuSelection) => {
+    const [first, ...others] = plays.map((target) =>
+      target.kind === "PAGE" ? null : target[of],
+    );
+    return first !== undefined && others.every((other) => other === first)
+      ? first
+      : null;
+  };
+  return {
+    audio: agreed("audio"),
+    subtitle: agreed("subtitle"),
+    angle: agreed("angle"),
+  };
 }
 
 /** Whether choosing the button does something in the form. */

@@ -274,6 +274,8 @@ pub struct TranscodeQueue {
     /// Bumped whenever what the lists of workers and SSH hosts show may have
     /// changed.
     workers_changed: tokio::sync::watch::Sender<u64>,
+    /// The workers that wait for an administrator to compare their code.
+    pub(crate) pairings: crate::transcoding::workers::pairing::Pairings,
     /// The workers Scryer starts itself and keeps running.
     pub(crate) started: crate::transcoding::started_workers::StartedWorkers,
     /// Scryer's own worker: its supervisor, and the managed ffmpeg's install.

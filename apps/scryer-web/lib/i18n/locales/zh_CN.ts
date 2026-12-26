@@ -6154,7 +6154,10 @@ const zh_CN: LocaleDictionary = {
     "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。观看数据绝不会发送到网关：你和你的用户观看的内容只保留在你的服务器上。关闭后，发现页仅使用公共信息流。",
   "settings.hiddenSubsystemsLabel": "功能",
   "settings.hiddenSubsystemsHelp":
-    "关闭这里没人使用的功能，它会从所有人的菜单和搜索中移除。这只改变显示的内容：已设置的一切会继续运行，不会删除任何内容。",
+    "关闭这里没人使用的功能，它会从所有人的菜单和搜索中移除。这只改变显示的内容：已设置的一切会继续运行，不会删除任何内容。转码是例外：关闭后，新的工作节点无法请求连接，Scryer 也不会在本地网络上广播自己。开启转码会打开工作节点所连接的端口；关闭转码后，该端口要到 Scryer 重启时才会关闭。",
+  "settings.localNetworkAnnounceLabel": "在本地网络上广播 Scryer",
+  "settings.localNetworkAnnounceHelp":
+    "另一台电脑上的转码应用便可找到此 Scryer 并提供其 URL。仅在转码开启时生效。Docker 中的 Scryer 通常无法以这种方式找到，请改为在应用中输入其 URL。",
   "settings.adultContentAllowedLabel": "允许成人内容",
   "settings.adultContentAllowedHelp":
     "允许每位用户自行选择是否在探索和搜索中显示成人作品。在用户也于自己的个人资料中开启之前，不会向任何人显示。已拥有的作品不受影响。",
@@ -15050,6 +15053,12 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "此工作节点由 Scryer 自行启动。请通过其 SSH 主机或本地工作节点设置进行更改。",
   "transcoding.refusal.workerNameTaken": "已存在同名的工作节点。",
+  "transcoding.refusal.pairingNotFound":
+    "此工作节点已不再等待。请从其应用中重新连接。",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "这台电脑已注册为工作节点。如需重新连接，请先将其从列表中移除。",
+  "transcoding.refusal.pairingDisabled":
+    "转码已关闭或 Scryer 未监听工作节点时，工作节点无法以这种方式连接。",
   "transcoding.refusal.workerNotFound": "此工作节点已不存在。",
   "transcoding.health.scratchNotWritable": "临时工作文件夹未通过写入测试。",
   "transcoding.health.scratchBelowFloor":
@@ -15071,6 +15080,18 @@ const zh_CN: LocaleDictionary = {
     "工作节点的 ffmpeg {{release}} 早于 Scryer 使用的最低版本 {{minimum}}，因此不会分配任务。",
   "transcoding.health.ffmpegReleaseUnknown":
     "工作节点的 ffmpeg 未报告版本号。Scryer 需要 ffmpeg {{minimum}} 或更高版本，因此不会分配任务。",
+  "transcoding.pairing.title": "等待连接",
+  "transcoding.pairing.help":
+    "在另一台电脑上打开转码应用，并输入此 Scryer 的 URL。应用会显示一个代码，并在此等待五分钟。仅当代码一致时才批准。",
+  "transcoding.pairing.empty": "没有正在等待的工作节点。",
+  "transcoding.pairing.loadFailed": "无法加载正在等待的工作节点。",
+  "transcoding.pairing.code": "代码",
+  "transcoding.pairing.address": "地址",
+  "transcoding.pairing.timeLeft": "剩余时间",
+  "transcoding.pairing.approveTitle": "批准此工作节点？",
+  "transcoding.pairing.approveHelp":
+    "仅当应用显示相同的代码时才批准。之后该工作节点即可连接并为 Scryer 运行编码。",
+  "transcoding.pairing.approved": "{{name}} 已获批准，可以连接。",
   "transcoding.workers.title": "工作节点",
   "transcoding.workers.help":
     "工作节点是为 Scryer 运行 ffmpeg 编码的机器。请在此注册，然后把令牌交给它。",
@@ -15084,7 +15105,17 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
   "transcoding.workers.linkNotListening":
-    "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer 后即可签发注册字符串。",
+    "Scryer 没有可提供给此工作节点的地址，因此只显示令牌。如果 Scryer 正在监听工作节点，请设置 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer，即可签发注册字符串。",
+  "transcoding.link.listening":
+    "工作节点通过 TCP 端口 {{port}} 连接到 Scryer。如果 Scryer 在 Docker 中运行，请同时发布该端口。",
+  "transcoding.link.portInUse":
+    "工作节点无法连接：此服务器上的另一个程序正在使用 TCP 端口 {{port}}。请释放该端口，然后关闭并重新开启转码；或将 SCRYER_TRANSCODE_LINK_BIND 设置为其他端口并重启 Scryer。",
+  "transcoding.link.settingInvalid":
+    "工作节点无法连接：SCRYER_TRANSCODE_LINK_BIND 或 SCRYER_TRANSCODE_LINK_ADDRESS 设置不正确。请更正并重启 Scryer。",
+  "transcoding.link.failed":
+    "工作节点无法连接：Scryer 无法为其打开端口。原因请查看 Scryer 的日志。",
+  "transcoding.link.stopped":
+    "工作节点无法连接：Scryer 已停止监听工作节点。只要转码处于开启状态，Scryer 就会自动尝试重新监听。",
   "transcoding.workers.disconnected": "未连接",
   "transcoding.workers.holdsJob": "仍占用一个任务",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",
@@ -15930,6 +15961,9 @@ const zh_CN: LocaleDictionary = {
     "选择一个按钮即可选中它播放的标题。不选中任何内容的按钮会显示，但不起作用。",
   "optical.menu.selectsTitle": "选中 {{title}}",
   "optical.menu.selectsTitleChapter": "选中 {{title}}，从第 {{chapter}} 章开始",
+  "optical.menu.audioTrack": "音轨 {{number}}",
+  "optical.menu.subtitleTrack": "字幕轨 {{number}}",
+  "optical.menu.angle": "角度 {{number}}",
   "optical.menu.playAll": "依次播放 {{count}} 个标题，不选中任何内容",
   "optical.menu.playAllAs": "以 {{title}} 播放全部，不选中任何内容",
   "optical.menu.titleNotOffered": "播放一个未提供导入的标题",

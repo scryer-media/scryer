@@ -969,7 +969,7 @@ async fn transcode_workers_section_carries_standing_parked_jobs_and_metrics_unde
     };
     let (app, admin) = crate::lib_tests::bootstrap();
     let registered = app
-        .register_transcode_worker(&admin, "CanaryWorkerIota")
+        .register_transcode_worker(&admin, "CanaryWorkerIota", None)
         .await
         .expect("worker");
     let worker_id = registered.worker.worker.id.clone();

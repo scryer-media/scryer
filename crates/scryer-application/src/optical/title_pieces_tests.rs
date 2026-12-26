@@ -50,6 +50,7 @@ fn menu(targets: Vec<ResolvedMenuTarget>) -> OpticalDiscMenu {
                 title_set: None,
                 audio: None,
                 subtitle: None,
+                angle: None,
                 computed: resolved == ResolvedMenuTarget::Unresolved,
                 by_running: false,
                 run: Vec::new(),

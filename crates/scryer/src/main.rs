@@ -73,6 +73,7 @@ mod indexer_search_routes;
 mod init;
 mod initial_auth;
 mod list_account_origin;
+mod local_network;
 mod log_buffer;
 mod log_delivery;
 mod mcp;
@@ -91,6 +92,8 @@ mod splash;
 mod startup_auth;
 mod startup_migrations;
 mod transcode_comparison_routes;
+mod transcode_link_listener;
+mod transcode_pairing_routes;
 mod tray_commands;
 /// The messages the desktop wrapper and the server it started exchange. Both
 /// binaries compile this file so they cannot drift apart.
@@ -231,46 +234,6 @@ const LOG_FORMAT_ENV: &str = "SCRYER_LOG_FORMAT";
 fn compiled_binary_lane() -> scryer_runtime_info::BinaryLane {
     scryer_runtime_info::BinaryLane::parse(env!("SCRYER_COMPILED_BUILD_LANE"))
         .expect("SCRYER_COMPILED_BUILD_LANE must be emitted by build.rs")
-}
-
-/// Make the link ready for the workers Scryer starts itself, and listen for
-/// enrolled workers when the link is configured. A setting or bind failure
-/// is logged and leaves the listener off; Scryer runs without it.
-async fn start_transcode_link(
-    link: &Arc<scryer_interface_transcode_link::TranscodeLink>,
-    app_use_case: &AppUseCase,
-    restore: &Arc<scryer_application::RestoreCoordinator>,
-) {
-    if let Err(error) = link.start_for_started_workers(app_use_case.clone()).await {
-        tracing::warn!(%error, "the transcode worker link is off");
-        return;
-    }
-    let config = match scryer_interface_transcode_link::LinkConfig::from_env() {
-        Ok(Some(config)) => config,
-        Ok(None) => return,
-        Err(error) => {
-            tracing::warn!(
-                variable = error.variable(),
-                %error,
-                "the transcode worker link is not listening: its setting is invalid"
-            );
-            return;
-        }
-    };
-    let serving = match link.start(app_use_case.clone(), &config).await {
-        Ok(serving) => serving,
-        Err(error) => {
-            tracing::warn!(%error, "the transcode worker link is not listening");
-            return;
-        }
-    };
-    let shutdown = restore.shutdown_workers.child_token();
-    restore.spawn_worker(async move {
-        tokio::select! {
-            _ = shutdown.cancelled() => {}
-            _ = serving => {}
-        }
-    });
 }
 
 fn spawn_plugin_catalog_refresh_task(app_use_case: AppUseCase) {
@@ -2167,7 +2130,13 @@ async fn bootstrap_application(
     // way, before any worker is handed the kept ones.
     app_use_case.sweep_optical_key_folder().await;
     if !transcoding_disabled {
-        start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
+        transcode_link_listener::start(
+            transcode_link.clone(),
+            app_use_case.clone(),
+            bind.listening.ip(),
+            &restore_workers,
+        )
+        .await;
     }
     // The installed managed ffmpeg, from the settings alone; a binary that is
     // gone shows as a failed probe.
@@ -2884,6 +2853,24 @@ async fn bootstrap_application(
         .current_encryption_key_base64()
         .await?
         .ok_or("indexer reference encryption key is unavailable after bootstrap")?;
+    let serves_tls = ["SCRYER_TLS_CERT", "SCRYER_TLS_KEY"]
+        .iter()
+        .all(|key| std::env::var(key).is_ok_and(|value| !value.trim().is_empty()));
+    if let Some(announcer) = local_network::announcer(bind.listening) {
+        restore_workers.spawn_worker(
+            scryer_application::transcoding::local_network::run_local_network_announcement(
+                app_use_case.clone(),
+                announcer,
+                scryer_application::transcoding::local_network::WebAddress {
+                    port: bind.listening.port(),
+                    base_path: base_path.prefix().to_owned(),
+                    tls: serves_tls,
+                    host_name: diagnostics_routes::host_name(),
+                },
+                restore_workers.shutdown_workers.child_token(),
+            ),
+        );
+    }
     let nab_route_state = nab_api::NabState {
         app: app_use_case.clone(),
         cipher: Arc::new(
@@ -2892,9 +2879,7 @@ async fn bootstrap_application(
             ),
         ),
         base_path: base_path.prefix().to_owned(),
-        tls: ["SCRYER_TLS_CERT", "SCRYER_TLS_KEY"]
-            .iter()
-            .all(|key| std::env::var(key).is_ok_and(|value| !value.trim().is_empty())),
+        tls: serves_tls,
     };
     let ws_auth_state = auth_state.clone();
     let diagnostics_route_state = diagnostics_routes::DiagnosticsRouteState {
@@ -2937,6 +2922,10 @@ async fn bootstrap_application(
         )
         .merge(oauth_router(oauth_route_state))
         .merge(oidc_router(oidc_route_state))
+        .merge(transcode_pairing_routes::router(
+            app_use_case.clone(),
+            shutdown_token.clone(),
+        ))
         .merge(arr_compat::router(auth_state.clone()))
         .merge(nab_api::router(nab_route_state))
         .route("/oauth/authorize", get(ui_fallback))

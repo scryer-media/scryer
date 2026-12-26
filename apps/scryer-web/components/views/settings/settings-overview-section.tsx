@@ -533,6 +533,30 @@ export function SettingsOverviewSection({
 
             <div className="flex items-center gap-3">
               <div className="flex min-w-0 items-center gap-1.5">
+                <Label>{t("settings.localNetworkAnnounceLabel")}</Label>
+                <InfoHelp
+                  text={t("settings.localNetworkAnnounceHelp")}
+                  ariaLabel={t("settings.localNetworkAnnounceLabel")}
+                />
+              </div>
+              <SettingsToggleSwitch
+                id="settings-general-local-network-announce"
+                checked={generalSettings.localNetworkAnnounceEnabled}
+                ariaLabel={t("settings.localNetworkAnnounceLabel")}
+                disabled={generalSaving}
+                onChange={(nextValue) => {
+                  updateGeneralSettings({
+                    localNetworkAnnounceEnabled: nextValue,
+                  });
+                  onGeneralSettingsCommit({
+                    localNetworkAnnounceEnabled: nextValue,
+                  });
+                }}
+              />
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <Label>{t("settings.srrdbFilenameRecoveryLabel")}</Label>
                 <InfoHelp
                   text={t("settings.srrdbFilenameRecoveryHelp")}

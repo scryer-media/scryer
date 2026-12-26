@@ -1161,6 +1161,7 @@ export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($in
   updateGeneralSettings(input: $input) {
     disabledFacets
     adultContentAllowed
+    localNetworkAnnounceEnabled
     hiddenSubsystems
     apiExplorerEnabled
     experimentalFeaturesEnabled

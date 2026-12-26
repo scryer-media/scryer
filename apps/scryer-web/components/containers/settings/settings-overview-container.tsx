@@ -52,6 +52,7 @@ const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
   pluginHttpTrustedCertificates: [],
   disabledFacets: [],
   adultContentAllowed: false,
+  localNetworkAnnounceEnabled: true,
   hiddenSubsystems: [],
   metadataLanguage: "",
 };

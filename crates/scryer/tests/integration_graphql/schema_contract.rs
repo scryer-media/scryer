@@ -1009,8 +1009,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The other films of a discovery title's collection add
     // `discoveryCollectionMembers`: 294->295.
     assert!(query_field_names.contains(&"discoveryCollectionMembers"));
+    // The workers waiting to pair add `transcodeWorkerPairings`: 295->296.
+    assert!(query_field_names.contains(&"transcodeWorkerPairings"));
     assert_eq!(
-        query_field_count, 295,
+        query_field_count, 296,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1347,8 +1349,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Changing what was answered ahead for an optical import adds
     // `answerOpticalImport`: 427->428.
     assert!(mutation_field_names.contains(&"answerOpticalImport"));
+    // Deciding a waiting worker adds `approveTranscodeWorkerPairing` and
+    // `denyTranscodeWorkerPairing`: 431->433.
+    assert!(mutation_field_names.contains(&"approveTranscodeWorkerPairing"));
+    assert!(mutation_field_names.contains(&"denyTranscodeWorkerPairing"));
     assert_eq!(
-        mutation_field_count, 431,
+        mutation_field_count, 433,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1414,7 +1420,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `transcodeWorkersChanged`: 21->22.
     // Optical imports announce their changes through
     // `opticalImportChanged`: 22->23.
-    assert_eq!(subscription_field_count, 23);
+    // The workers waiting to pair announce their changes through
+    // `transcodeWorkerPairingsChanged`: 23->24.
+    assert_eq!(subscription_field_count, 24);
     // Indexer search: the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are
@@ -2343,10 +2351,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeRecordFilmRateKind and TranscodeRecordFilmRateKept: 1553. What
     // the checks found of a disc read's titles adds four objects and six enums
     // (listed with the counts below): 1563.
-    // TorrentTracker: 1563->1564.
+    // TorrentTracker: 1563->1564. A worker waiting to pair adds
+    // TranscodeWorkerPairing and TranscodeWorkerPlatformValue: 1566.
+    // TranscodeWorkerLink, its state and its failure: 1569.
     assert_eq!(
         public_types.len(),
-        1564,
+        1569,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2586,7 +2596,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 799);
+    // TranscodeWorkerPairing: 799->800. TranscodeWorkerLink: 800->801.
+    assert!(public_type_names.contains(&"TranscodeWorkerPairing"));
+    assert_eq!(kind_count("OBJECT"), 801);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2826,7 +2838,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // TorrentTracker: 412->413.
     assert!(public_type_names.contains(&"TorrentTracker"));
-    assert_eq!(kind_count("ENUM"), 413);
+    // TranscodeWorkerPlatformValue: 413->414.
+    // TranscodeWorkerLinkState and TranscodeWorkerLinkFailure: 414->416.
+    assert!(public_type_names.contains(&"TranscodeWorkerPlatformValue"));
+    assert_eq!(kind_count("ENUM"), 416);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -8125,6 +8140,7 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(general_names.contains(&"srrdbFilenameRecoveryEnabled"));
     assert!(general_names.contains(&"thediscdbLookupEnabled"));
     assert!(general_names.contains(&"adultContentAllowed"));
+    assert!(general_names.contains(&"localNetworkAnnounceEnabled"));
 
     let media_fields = body["data"]["mediaSettings"]["fields"]
         .as_array()
@@ -8343,4 +8359,5 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(general_input_names.contains(&"srrdbFilenameRecoveryEnabled"));
     assert!(general_input_names.contains(&"thediscdbLookupEnabled"));
     assert!(general_input_names.contains(&"adultContentAllowed"));
+    assert!(general_input_names.contains(&"localNetworkAnnounceEnabled"));
 }
