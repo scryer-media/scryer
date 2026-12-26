@@ -665,8 +665,9 @@ async fn cancellation_preserves_completed_progress_and_retries_the_remaining_fil
         app.run_full_hash_backfill_with_options(FullHashBackfillOptions::unthrottled())
             .await
             .unwrap_err()
-            .validation_reason(),
-        Some(crate::error_reasons::location::FULL_HASH_BACKFILL_ALREADY_RUNNING)
+            .validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::FullHashBackfillAlreadyRunning)
     );
     // Other scheduler work can run while the hash job is deliberately parked.
     app.runtime.acquisition.acquisition_wake.notify_one();
@@ -810,8 +811,10 @@ async fn a_size_mismatch_is_refused_without_reading_the_file() {
     let failure = &summary.failures[0];
     assert_eq!(failure.media_file_id, seeded[0].id);
     assert_eq!(
-        failure.reason_code.as_deref(),
-        Some(crate::error_reasons::location::BACKFILL_SIZE_MISMATCH)
+        failure.reason_code,
+        Some(crate::reason_codes::StoredReason::Known(
+            crate::LocationReason::BackfillSizeMismatch
+        ))
     );
     assert!(hashed_ids(&media_files).await.is_empty());
 

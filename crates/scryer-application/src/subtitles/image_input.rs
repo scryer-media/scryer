@@ -25,7 +25,6 @@ use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::disk::{Disk, Open, ScratchDir};
-use crate::error_reasons::subtitles as reasons;
 use crate::{AppError, AppResult};
 
 /// The largest staged stream: 512 MiB, the most a generator reads.
@@ -131,21 +130,21 @@ pub fn stage_image_input_blocking(source: &ImageSubtitleSource) -> AppResult<Sta
 
 fn unreadable(what: impl std::fmt::Display) -> AppError {
     AppError::validation_refused(
-        reasons::GENERATE_INPUT_UNREADABLE,
+        crate::SubtitleReason::GenerateInputUnreadable,
         format!("the image subtitle could not be read: {what}"),
     )
 }
 
 fn too_large() -> AppError {
     AppError::validation_refused(
-        reasons::GENERATE_INPUT_TOO_LARGE,
+        crate::SubtitleReason::GenerateInputTooLarge,
         format!("the image subtitle is larger than {MAX_STAGED_IMAGE_BYTES} bytes"),
     )
 }
 
 fn empty() -> AppError {
     AppError::validation_refused(
-        reasons::GENERATE_INPUT_EMPTY,
+        crate::SubtitleReason::GenerateInputEmpty,
         "the image subtitle holds no pictures",
     )
 }
@@ -209,7 +208,7 @@ fn write_header(dir: &ScratchDir, header: &[u8]) -> AppResult<(PathBuf, u64)> {
 
 fn changed_since_scan() -> AppError {
     AppError::validation_refused(
-        reasons::GENERATE_SOURCE_INVALID,
+        crate::SubtitleReason::GenerateSourceInvalid,
         "the video is not the file that was last scanned; scan it again, then choose the track",
     )
 }
@@ -242,18 +241,18 @@ fn stage_embedded(
     .map_err(|error| match error {
         ImageTrackError::NoSuchTrack | ImageTrackError::NotImageTrack => {
             AppError::validation_refused(
-                reasons::GENERATE_SOURCE_INVALID,
+                crate::SubtitleReason::GenerateSourceInvalid,
                 "the chosen track is not a PGS or VobSub track of this video",
             )
         }
         ImageTrackError::Unsupported => AppError::validation_refused(
-            reasons::GENERATE_TRACK_UNSUPPORTED,
+            crate::SubtitleReason::GenerateTrackUnsupported,
             "the image track is stored in a way that is not read",
         ),
         ImageTrackError::Undecodable => unreadable("a stored picture does not decode"),
         ImageTrackError::ReadLimit { .. } | ImageTrackError::ElementLimit { .. } => {
             AppError::validation_refused(
-                reasons::GENERATE_READ_LIMIT,
+                crate::SubtitleReason::GenerateReadLimit,
                 "reading the track needs more of the video than generation reads",
             )
         }
@@ -948,8 +947,10 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
 
         let error = stage_image_input_blocking(&source(Some(bytes.len() as u64 + 1))).unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(reasons::GENERATE_SOURCE_INVALID)
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::GenerateSourceInvalid)
         );
         assert_eq!(std::fs::read(&video).unwrap(), bytes);
     }
@@ -1004,8 +1005,10 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
         let error =
             stage_image_input_blocking(&ImageSubtitleSource::Sup { path: not_pgs }).unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(reasons::GENERATE_INPUT_UNREADABLE)
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::GenerateInputUnreadable)
         );
     }
 }

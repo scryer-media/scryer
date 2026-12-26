@@ -450,7 +450,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title.id),
                 )
             })?;
@@ -711,7 +711,7 @@ impl AppUseCase {
 
         let Some(fresh_title) = self.services.catalog.titles.get_by_id(&title.id).await? else {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {}", title.id),
             ));
         };
@@ -942,8 +942,11 @@ impl AppUseCase {
         // still runs, and a file that changes again is refused again.
         for file in checkpoint.files.iter_mut().filter(|file| {
             !file.completed
-                && file.error_reason.as_deref()
-                    == Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+                && file
+                    .error_reason
+                    .as_deref()
+                    .and_then(crate::LibraryReason::parse)
+                    == Some(crate::LibraryReason::LifecycleDeletionFileChanged)
         }) {
             let Some(earlier) = file.plan.as_ref() else {
                 continue;

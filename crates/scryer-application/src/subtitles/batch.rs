@@ -1,5 +1,4 @@
 use super::*;
-use crate::error_reasons::subtitles as reasons;
 use crate::{DomainEventActor, JobRun, JobRunRecord, JobRunRegistration, JobRunStatus};
 use scryer_domain::LibraryPermission;
 
@@ -67,7 +66,7 @@ impl BatchAccess {
 fn normalize_episode_selection(mut ids: Vec<String>) -> AppResult<Vec<String>> {
     if ids.is_empty() || ids.len() > MAX_EPISODES || ids.iter().any(|id| id.trim().is_empty()) {
         return Err(AppError::validation_refused(
-            reasons::BATCH_SELECTION_INVALID,
+            crate::SubtitleReason::BatchSelectionInvalid,
             "Select between one and 1000 episodes from the same series",
         ));
     }
@@ -79,7 +78,7 @@ fn normalize_episode_selection(mut ids: Vec<String>) -> AppResult<Vec<String>> {
 fn normalize_file_selection(mut ids: Vec<String>) -> AppResult<Vec<String>> {
     if ids.is_empty() || ids.len() > MAX_EPISODES || ids.iter().any(|id| id.trim().is_empty()) {
         return Err(AppError::validation_refused(
-            reasons::BATCH_SELECTION_INVALID,
+            crate::SubtitleReason::BatchSelectionInvalid,
             "Select between one and 1000 files missing a subtitle in libraries you manage",
         ));
     }
@@ -122,9 +121,15 @@ impl ItemResult {
         // Subtitle-only users can read the result, but repository and provider diagnostics
         // can contain paths or configuration they are not authorized to inspect.
         warn!(%error, media_file_id = %id, "subtitle batch item failed");
-        let status = if error.reason() == Some(reasons::MEDIA_FILE_NOT_FOUND) {
+        let status = if crate::SubtitleReason::of(&error)
+            == Some(crate::SubtitleReason::MediaFileNotFound)
+        {
             ItemStatus::MissingMedia
-        } else if error.validation_reason() == Some(reasons::BATCH_DISABLED) {
+        } else if error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse)
+            == Some(crate::SubtitleReason::BatchDisabled)
+        {
             ItemStatus::Disabled
         } else if matches!(error, AppError::TemporaryUnavailable { .. }) {
             ItemStatus::Deferred
@@ -178,7 +183,7 @@ impl AppUseCase {
             .get_by_id(title_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(reasons::TITLE_NOT_FOUND, "Title not found")
+                AppError::not_found_reason(crate::SubtitleReason::TitleNotFound, "Title not found")
             })?;
         self.require_library_permission(
             actor,
@@ -199,14 +204,14 @@ impl AppUseCase {
             || episodes.iter().any(|episode| episode.title_id != title.id)
         {
             return Err(AppError::validation_refused(
-                reasons::BATCH_SELECTION_INVALID,
+                crate::SubtitleReason::BatchSelectionInvalid,
                 "Select between one and 1000 episodes from the same series",
             ));
         }
         let settings = self.subtitle_settings().await?;
         if !settings.enabled {
             return Err(AppError::validation_refused(
-                reasons::BATCH_DISABLED,
+                crate::SubtitleReason::BatchDisabled,
                 "Subtitle handling is disabled",
             ));
         }
@@ -217,7 +222,7 @@ impl AppUseCase {
             .is_empty()
         {
             return Err(AppError::validation_refused(
-                reasons::BATCH_LANGUAGES_REQUIRED,
+                crate::SubtitleReason::BatchLanguagesRequired,
                 "No wanted subtitle languages are configured",
             ));
         }
@@ -229,7 +234,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::BATCH_ALREADY_RUNNING,
+                    crate::SubtitleReason::BatchAlreadyRunning,
                     "An episode subtitle batch is already running",
                 )
             })?;
@@ -317,7 +322,7 @@ impl AppUseCase {
             if rows.len() != ids.len() || rows.iter().any(|row| !allowed.contains(&row.library_id))
             {
                 return Err(AppError::validation_refused(
-                    reasons::BATCH_SELECTION_INVALID,
+                    crate::SubtitleReason::BatchSelectionInvalid,
                     "Select between one and 1000 files missing a subtitle in libraries you manage",
                 ));
             }
@@ -343,7 +348,7 @@ impl AppUseCase {
         };
         if !self.subtitle_settings().await?.enabled {
             return Err(AppError::validation_refused(
-                reasons::BATCH_DISABLED,
+                crate::SubtitleReason::BatchDisabled,
                 "Subtitle handling is disabled",
             ));
         }
@@ -355,7 +360,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::BATCH_ALREADY_RUNNING,
+                    crate::SubtitleReason::BatchAlreadyRunning,
                     "A subtitle batch is already running",
                 )
             })?;
@@ -502,7 +507,7 @@ impl AppUseCase {
         // Keep both the persisted progress and work bounded even with many editions per episode.
         if results.len() + ids.len() > MAX_EPISODES {
             return Err(AppError::validation_refused(
-                reasons::BATCH_SELECTION_INVALID,
+                crate::SubtitleReason::BatchSelectionInvalid,
                 "The selection contains more than 1000 media files",
             ));
         }
@@ -691,7 +696,7 @@ impl AppUseCase {
         search: &mut AutomaticSubtitleSearch,
     ) -> AppResult<ItemResult> {
         let title = title.ok_or_else(|| {
-            AppError::not_found_reason(reasons::TITLE_NOT_FOUND, "Title not found")
+            AppError::not_found_reason(crate::SubtitleReason::TitleNotFound, "Title not found")
         })?;
         access.require(self, &title.library_id).await?;
         let Some(mf) = mf.filter(|mf| mf.title_id == title.id) else {
@@ -713,7 +718,10 @@ impl AppUseCase {
         .await
         {
             Ok(outcome) => outcome,
-            Err(error) if error.reason() == Some(reasons::MEDIA_FILE_NOT_FOUND) => {
+            Err(error)
+                if crate::SubtitleReason::of(&error)
+                    == Some(crate::SubtitleReason::MediaFileNotFound) =>
+            {
                 return Ok(ItemResult::simple(id.to_owned(), ItemStatus::MissingMedia));
             }
             Err(error) => return Err(error),

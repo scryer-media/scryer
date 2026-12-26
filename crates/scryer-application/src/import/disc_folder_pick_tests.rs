@@ -594,7 +594,6 @@ fn pick(title_id: Option<&str>) -> DiscSelection {
 
 #[tokio::test]
 async fn a_disc_selection_needs_an_image_or_a_disc_folder() {
-    use crate::error_reasons::media as reasons;
     let image = disc_selection_source(Path::new("/dl/Synth.2026.iso"), &pick(Some("00001")))
         .await
         .expect("an image is checked when it is probed");
@@ -610,7 +609,7 @@ async fn a_disc_selection_needs_an_image_or_a_disc_folder() {
             .expect_err(path);
         assert_eq!(
             review_code(&rejection),
-            reasons::DISC_SELECTION_REQUIRES_DISC,
+            crate::MediaReason::DiscSelectionRequiresDisc.code(),
             "{path}"
         );
     }
@@ -635,7 +634,7 @@ async fn a_disc_selection_needs_an_image_or_a_disc_folder() {
         .expect_err("episodes are mapped on images only");
     assert_eq!(
         review_code(&rejection),
-        reasons::DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE
+        crate::MediaReason::DiscEpisodeMappingsRequireIsoImage.code()
     );
 }
 
@@ -684,7 +683,6 @@ fn synthetic_blu_ray_folder() -> (tempfile::TempDir, PathBuf) {
 #[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn a_pick_on_a_blu_ray_folder_must_name_one_of_its_titles() {
-    use crate::error_reasons::media as reasons;
     let (temp, clip) = synthetic_blu_ray_folder();
     assert_eq!(
         disc_selection_source(&clip, &pick(Some("00002")))
@@ -697,7 +695,7 @@ async fn a_pick_on_a_blu_ray_folder_must_name_one_of_its_titles() {
         .expect_err("no such title");
     assert_eq!(
         review_code(&rejection),
-        reasons::REQUESTED_DISC_TITLE_DOES_NOT_EXIST
+        crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST
     );
 
     // A folder the reader finds no disc in cannot confirm any title.
@@ -708,7 +706,7 @@ async fn a_pick_on_a_blu_ray_folder_must_name_one_of_its_titles() {
         .expect_err("nothing to confirm against");
     assert_eq!(
         review_code(&rejection),
-        reasons::REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED
+        crate::MediaReason::RequestedDiscTitleCouldNotEstablished.code()
     );
 }
 
@@ -749,7 +747,7 @@ async fn without_the_disc_reader_a_folder_pick_cannot_be_confirmed() {
     .expect_err("no reader");
     assert_eq!(
         review_code(&rejection),
-        crate::error_reasons::media::REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED
+        crate::MediaReason::RequestedDiscTitleCouldNotEstablished.code()
     );
 }
 

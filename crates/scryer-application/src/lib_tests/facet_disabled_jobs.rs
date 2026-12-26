@@ -56,8 +56,10 @@ async fn a_disabled_facet_runs_no_scheduled_refresh_and_refuses_manual_scans() {
             .await
             .expect_err("a manual job of a disabled facet is refused");
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::settings::FACET_DISABLED)
+            error
+                .validation_reason()
+                .and_then(crate::SettingsReason::parse),
+            Some(crate::SettingsReason::FacetDisabled)
         );
     }
     let error = app
@@ -65,8 +67,10 @@ async fn a_disabled_facet_runs_no_scheduled_refresh_and_refuses_manual_scans() {
         .await
         .expect_err("a manual scan of a disabled facet is refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::settings::FACET_DISABLED)
+        error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::FacetDisabled)
     );
     assert!(jobs.runs.lock().await.is_empty(), "no job run is recorded");
 

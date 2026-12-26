@@ -1647,7 +1647,7 @@ impl LibraryScanner for NullLibraryScanner {
     ) -> AppResult<LibraryFileBatchReceiver> {
         if batch_size == 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::BATCH_SIZE_OUT_OF_RANGE,
+                crate::LibraryReason::BatchSizeOutOfRange,
                 "batch size must be greater than 0",
             ));
         }
@@ -1664,7 +1664,7 @@ impl LibraryScanner for NullLibraryScanner {
     ) -> AppResult<LibraryFileBatchReceiver> {
         if batch_size == 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::BATCH_SIZE_OUT_OF_RANGE,
+                crate::LibraryReason::BatchSizeOutOfRange,
                 "batch size must be greater than 0",
             ));
         }

@@ -3172,7 +3172,7 @@ impl AppUseCase {
                 let Some(fresh_title) = self.services.catalog.titles.get_by_id(&title.id).await?
                 else {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", title.id),
                     ));
                 };
@@ -3219,7 +3219,7 @@ impl AppUseCase {
             OwnMonitoringEvidence::Catalog if title_kind => {
                 let Some(fresh) = self.services.catalog.titles.get_by_id(&title.id).await? else {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", title.id),
                     ));
                 };

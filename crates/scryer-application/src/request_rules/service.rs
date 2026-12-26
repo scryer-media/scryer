@@ -1293,12 +1293,10 @@ fn prepare_source(rule_id: &str, rego_source: &str) -> AppResult<PreparedSource>
     })?;
     if !validation.valid {
         return Err(AppError::validation_refused_with_diagnostics(
-            if validation
-                .diagnostics
-                .iter()
-                .any(|diagnostic| diagnostic.code == crate::error_reasons::rules::TARGETS_PERSON)
-            {
-                crate::error_reasons::rules::TARGETS_PERSON
+            if validation.diagnostics.iter().any(|diagnostic| {
+                crate::RuleReason::parse(diagnostic.code) == Some(crate::RuleReason::TargetsPerson)
+            }) {
+                crate::RuleReason::TargetsPerson.code()
             } else {
                 crate::error_reasons::request_rules::RULE_VALIDATION_FAILED
             },

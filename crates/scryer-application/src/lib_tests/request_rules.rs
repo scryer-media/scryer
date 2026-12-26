@@ -3010,11 +3010,11 @@ async fn the_builder_model_round_trips_and_is_bounded() {
     for (bad, code) in [
         (
             serde_json::json!(["not", "an", "object"]),
-            crate::error_reasons::rules::BUILDER_MODEL_INVALID,
+            crate::RuleReason::BuilderModelInvalid,
         ),
         (
             serde_json::json!({ "family": "lifecycle", "version": 1 }),
-            crate::error_reasons::rules::BUILDER_MODEL_INVALID,
+            crate::RuleReason::BuilderModelInvalid,
         ),
         (
             serde_json::json!({
@@ -3022,7 +3022,7 @@ async fn the_builder_model_round_trips_and_is_bounded() {
                 "version": 1,
                 "blob": "x".repeat(crate::rules::builder_model::MAX_BUILDER_MODEL_BYTES),
             }),
-            crate::error_reasons::rules::BUILDER_MODEL_TOO_LARGE,
+            crate::RuleReason::BuilderModelTooLarge,
         ),
     ] {
         let refusal = harness
@@ -3030,7 +3030,12 @@ async fn the_builder_model_round_trips_and_is_bounded() {
             .update_request_rule_source(&harness.manager, &id, DENY_EVERYTHING, Some(Some(bad)))
             .await
             .expect_err("refused");
-        assert_eq!(refusal.validation_reason(), Some(code));
+        assert_eq!(
+            refusal
+                .validation_reason()
+                .and_then(crate::RuleReason::parse),
+            Some(code)
+        );
     }
 
     // Null clears it.

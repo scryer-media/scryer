@@ -230,7 +230,7 @@ impl MergePlan {
     pub fn require_identity_map(&self) -> AppResult<&MergeIdentityMap> {
         self.identity_map.as_ref().ok_or_else(|| {
             crate::AppError::validation_refused(
-                crate::error_reasons::location::MERGE_UNAVAILABLE,
+                crate::LocationReason::MergeUnavailable,
                 self.summary
                     .blocked_reason()
                     .unwrap_or_else(|| "the merge has no identity map".to_string()),
@@ -354,7 +354,7 @@ pub async fn execute_merge(
     if plan.is_blocked() {
         return Err(crate::AppError::validation_refused(
             plan.summary
-                .refusal_reason(crate::error_reasons::location::MERGE_TITLE_INTO_BLOCKED),
+                .refusal_reason(crate::LocationReason::MergeTitleIntoBlocked),
             format!(
                 "merge of title {} into {} is blocked: {}",
                 plan.source_title_id,
@@ -536,8 +536,8 @@ mod tests {
         assert!(plan.require_identity_map().is_ok());
         assert_eq!(
             plan.summary
-                .refusal_reason(crate::error_reasons::location::MERGE_TITLE_INTO_BLOCKED),
-            crate::error_reasons::location::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION
+                .refusal_reason(crate::LocationReason::MergeTitleIntoBlocked),
+            crate::LocationReason::MergeQualityProfileNotOnDestination
         );
 
         // The same merge runs once the destination keeps that quality profile.
@@ -559,8 +559,8 @@ mod tests {
         let plan = plan_merge(&snapshot);
         assert_eq!(
             plan.summary
-                .refusal_reason(crate::error_reasons::location::MERGE_TITLE_INTO_BLOCKED),
-            crate::error_reasons::location::MERGE_TITLE_INTO_BLOCKED
+                .refusal_reason(crate::LocationReason::MergeTitleIntoBlocked),
+            crate::LocationReason::MergeTitleIntoBlocked
         );
     }
 

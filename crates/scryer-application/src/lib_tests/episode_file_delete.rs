@@ -583,8 +583,10 @@ async fn policy_file_delete_still_refuses_an_overlapping_title_folder() {
             .await
             .unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE),
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::TitleFolderOverlapsAnotherTitle),
             "{other:?}: {error}"
         );
 
@@ -622,8 +624,10 @@ async fn policy_file_delete_still_refuses_an_overlapping_title_folder() {
             .await
             .unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::library::TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE),
+            error
+                .validation_reason()
+                .and_then(crate::LibraryReason::parse),
+            Some(crate::LibraryReason::TitleFolderOverlapsAnotherTitle),
             "{other:?}: {error}"
         );
         setup.assert_leaves_present();

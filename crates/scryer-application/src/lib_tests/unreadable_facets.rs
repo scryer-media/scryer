@@ -59,8 +59,10 @@ async fn a_root_of_an_unreadable_library_cannot_be_given_to_another() {
         .await
         .expect_err("the root is taken");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::library::ROOT_ALREADY_ASSIGNED)
+        error
+            .validation_reason()
+            .and_then(crate::LibraryReason::parse),
+        Some(crate::LibraryReason::RootAlreadyAssigned)
     );
     app.validate_library_root_conflicts(None, &root("/srv/cinder/media"))
         .await

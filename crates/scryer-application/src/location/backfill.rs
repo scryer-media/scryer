@@ -326,9 +326,9 @@ pub struct FullHashBackfillFailure {
     pub media_file_id: String,
     pub path: String,
     pub reason: String,
-    /// The stable code for a failure a client can tell apart, when it has one.
+    /// The reason of a failure a client can tell apart, when it has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason_code: Option<String>,
+    pub reason_code: Option<crate::reason_codes::StoredReason<crate::LocationReason>>,
 }
 
 impl FullHashBackfillSummary {
@@ -338,7 +338,7 @@ impl FullHashBackfillSummary {
         media_file_id: &str,
         path: &str,
         reason: &str,
-        reason_code: Option<&str>,
+        reason_code: Option<crate::LocationReason>,
     ) {
         self.failed += 1;
         if self.failures.len() < FULL_HASH_BACKFILL_MAX_RECORDED_FAILURES {
@@ -346,7 +346,7 @@ impl FullHashBackfillSummary {
                 media_file_id: media_file_id.to_string(),
                 path: path.to_string(),
                 reason: reason.to_string(),
-                reason_code: reason_code.map(str::to_string),
+                reason_code: reason_code.map(crate::reason_codes::StoredReason::Known),
             });
         } else {
             self.failures_truncated = true;
@@ -456,7 +456,7 @@ impl AppUseCase {
             .try_lock_owned()
             .map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::location::FULL_HASH_BACKFILL_ALREADY_RUNNING,
+                    crate::LocationReason::FullHashBackfillAlreadyRunning,
                     "Full-hash backfill is already running",
                 )
             })?;
@@ -561,7 +561,7 @@ impl AppUseCase {
                             media_file_id = %candidate.id,
                             path = %candidate.file_path,
                             reason = %reason,
-                            reason_code = code.unwrap_or(""),
+                            reason_code = code.map_or("", crate::LocationReason::code),
                             "full-hash backfill could not hash a file; leaving it queued"
                         );
                     }
@@ -679,7 +679,7 @@ impl AppUseCase {
                         .map_or_else(|| "unknown".to_string(), |len| len.to_string()),
                     current.size_bytes
                 ),
-                code: Some(crate::error_reasons::location::BACKFILL_SIZE_MISMATCH),
+                code: Some(crate::LocationReason::BackfillSizeMismatch),
             });
         }
 
@@ -708,7 +708,7 @@ impl AppUseCase {
                     "size on disk ({bytes} bytes) differs from the catalog ({} bytes); rescan the title",
                     current.size_bytes
                 ),
-                code: Some(crate::error_reasons::location::BACKFILL_SIZE_MISMATCH),
+                code: Some(crate::LocationReason::BackfillSizeMismatch),
             });
         }
 
@@ -805,8 +805,8 @@ enum BackfillOutcome {
     Skipped(BackfillSkip),
     Failed {
         reason: String,
-        /// The stable code for a failure a client can tell apart.
-        code: Option<&'static str>,
+        /// The reason of a failure a client can tell apart.
+        code: Option<crate::LocationReason>,
     },
 }
 
@@ -865,7 +865,7 @@ async fn hash_file_cancellable(
 
                 if cancellation.is_cancelled() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::FULL_HASH_BACKFILL_CANCELLED,
+                        crate::LocationReason::FullHashBackfillCancelled,
                         "Full-hash backfill cancelled",
                     ));
                 }
@@ -887,7 +887,7 @@ async fn hash_file_cancellable(
                     // Check again before every bounded read and before publishing.
                     if cancellation.is_cancelled() {
                         return Err(AppError::validation_refused(
-                            crate::error_reasons::location::FULL_HASH_BACKFILL_CANCELLED,
+                            crate::LocationReason::FullHashBackfillCancelled,
                             "Full-hash backfill cancelled",
                         ));
                     }
@@ -926,13 +926,13 @@ async fn hash_file_cancellable(
                     })?;
                 if cancellation.is_cancelled() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::FULL_HASH_BACKFILL_CANCELLED,
+                        crate::LocationReason::FullHashBackfillCancelled,
                         "Full-hash backfill cancelled",
                     ));
                 }
                 if !before.compare(&after).is_untouched() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::FILE_CHANGED_WHILE_HASHING,
+                        crate::LocationReason::FileChangedWhileHashing,
                         "file changed while hashing",
                     ));
                 }

@@ -377,13 +377,13 @@ fn validate_regular_subtitle_sidecar(metadata: &std::fs::Metadata) -> AppResult<
     let file_type = metadata.file_type();
     if file_type.is_symlink() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SIDECAR_SYMLINK_FORBIDDEN,
+            crate::SubtitleReason::SidecarSymlinkForbidden,
             "subtitle sidecar must not be a symlink",
         ));
     }
     if !file_type.is_file() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_SIDECAR_INVALID,
+            crate::SubtitleReason::SubtitleSidecarInvalid,
             "subtitle sidecar must be a regular file",
         ));
     }
@@ -430,20 +430,20 @@ async fn read_subtitle_to_string(path: &Path, linked: bool) -> AppResult<Decoded
         Some(EntryKind::File) => {}
         Some(EntryKind::Symlink) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SIDECAR_SYMLINK_FORBIDDEN,
+                crate::SubtitleReason::SidecarSymlinkForbidden,
                 "subtitle sidecar must not be a symlink",
             ));
         }
         _ => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::SUBTITLE_SIDECAR_INVALID,
+                crate::SubtitleReason::SubtitleSidecarInvalid,
                 "subtitle sidecar must be a regular file",
             ));
         }
     }
     if fingerprint.exceeds(MAX_TEXT_PROBE_SIZE_BYTES as u64) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT,
+            crate::SubtitleReason::SubtitleSidecarExceedsContentProbeSizeLimit,
             "subtitle sidecar exceeds content probe size limit",
         ));
     }
@@ -459,13 +459,13 @@ async fn read_subtitle_to_string(path: &Path, linked: bool) -> AppResult<Decoded
         .is_unwritten()
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE,
+            crate::SubtitleReason::SubtitleSidecarChangedDuringContentProbe,
             "subtitle sidecar changed during content probe",
         ));
     }
     if opened_metadata.len() > MAX_TEXT_PROBE_SIZE_BYTES as u64 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT,
+            crate::SubtitleReason::SubtitleSidecarExceedsContentProbeSizeLimit,
             "subtitle sidecar exceeds content probe size limit",
         ));
     }
@@ -478,7 +478,7 @@ async fn read_subtitle_to_string(path: &Path, linked: bool) -> AppResult<Decoded
         .map_err(|error| AppError::Repository(format!("cannot read subtitle file: {error}")))?;
     if bytes.len() > MAX_TEXT_PROBE_SIZE_BYTES as usize {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT,
+            crate::SubtitleReason::SubtitleSidecarExceedsContentProbeSizeLimit,
             "subtitle sidecar exceeds content probe size limit",
         ));
     }
@@ -865,8 +865,10 @@ mod tests {
         .await
         .expect_err("a link beside a regular video is refused");
         assert_eq!(
-            refused.validation_reason(),
-            Some(crate::error_reasons::subtitles::SIDECAR_SYMLINK_FORBIDDEN)
+            refused
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::SidecarSymlinkForbidden)
         );
 
         let resolved = resolve_external_subtitle(
@@ -917,8 +919,10 @@ mod tests {
         .await
         .expect_err("a link to a folder is refused");
         assert_eq!(
-            refused.validation_reason(),
-            Some(crate::error_reasons::subtitles::SUBTITLE_SIDECAR_INVALID)
+            refused
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::SubtitleSidecarInvalid)
         );
     }
 

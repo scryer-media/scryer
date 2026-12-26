@@ -23,7 +23,7 @@ fn parse_external_import_monitor_snapshot_line<T: serde::de::DeserializeOwned>(
     line: &str,
 ) -> AppResult<T> {
     scryer_codec::json::from_str(line).map_err(|err| {
-        AppError::validation_refused(crate::error_reasons::catalog::SNAPSHOT_JSON_COLUMN_INVALID, format!(
+        AppError::validation_refused(crate::CatalogReason::SnapshotJsonColumnInvalid, format!(
             "invalid snapshot JSON ({:?}, column {})",
             err.kind(),
             err.column().unwrap_or(0)
@@ -209,7 +209,7 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", title_id)))?;
         if current_title.monitored == monitored {
             return Ok(current_title);
         }
@@ -493,7 +493,7 @@ impl AppUseCase {
                         };
                         operation = "match_title";
                         let matched = matched.ok_or_else(|| {
-                            AppError::validation_refused(crate::error_reasons::catalog::SNAPSHOT_TITLE_MISSING_AMBIGUOUS, "snapshot title is missing or ambiguous")
+                            AppError::validation_refused(crate::CatalogReason::SnapshotTitleMissingAmbiguous, "snapshot title is missing or ambiguous")
                         })?;
                         // Re-read monitoring so repeated entries see earlier successful writes.
                         operation = "read_title";
@@ -504,7 +504,7 @@ impl AppUseCase {
                             .get_by_id(&matched.id)
                             .await?
                             .ok_or_else(|| {
-                                AppError::validation_refused(crate::error_reasons::catalog::SNAPSHOT_TITLE_NO_LONGER_EXISTS, "snapshot title no longer exists")
+                                AppError::validation_refused(crate::CatalogReason::SnapshotTitleNoLongerExists, "snapshot title no longer exists")
                             })?;
                         let title = applied_title.insert(title);
                         operation = "apply_children";
@@ -823,7 +823,7 @@ impl AppUseCase {
             .shows
             .get_collection_by_id(collection_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::COLLECTION_NOT_FOUND, format!("collection {}", collection_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::CollectionNotFound, format!("collection {}", collection_id)))?;
         let collection_changed = current_collection.monitored != monitored;
         let episode_propagation_changed = if propagate_to_episodes {
             self.services
@@ -858,7 +858,7 @@ impl AppUseCase {
                 .titles
                 .get_by_id(&collection.title_id)
                 .await?
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", collection.title_id)))?;
+                .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", collection.title_id)))?;
 
             if !title.monitored {
                 final_title = Some(self.persist_title_monitoring(&title.id, true).await?);
@@ -909,7 +909,7 @@ impl AppUseCase {
             .shows
             .get_episode_by_id(episode_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::EPISODE_NOT_FOUND, format!("episode {}", episode_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::EpisodeNotFound, format!("episode {}", episode_id)))?;
         let episode_changed = current_episode.monitored != monitored;
         let episode = if episode_changed {
             self.persist_episode_monitoring(episode_id, monitored)
@@ -929,7 +929,7 @@ impl AppUseCase {
                     .shows
                     .get_collection_by_id(collection_id)
                     .await?
-                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::COLLECTION_NOT_FOUND, format!("collection {}", collection_id)))?;
+                    .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::CollectionNotFound, format!("collection {}", collection_id)))?;
 
                 if !collection.monitored {
                     self.persist_collection_monitoring(
@@ -953,7 +953,7 @@ impl AppUseCase {
                 .titles
                 .get_by_id(&episode.title_id)
                 .await?
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", episode.title_id)))?;
+                .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", episode.title_id)))?;
 
             if !title.monitored {
                 final_title = Some(self.persist_title_monitoring(&title.id, true).await?);
@@ -1000,14 +1000,14 @@ impl AppUseCase {
             .shows
             .get_series_movie_link_by_id(series_movie_link_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::SERIES_MOVIE_NOT_FOUND, format!("series movie {}", series_movie_link_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::SeriesMovieNotFound, format!("series movie {}", series_movie_link_id)))?;
         let title = self
             .services
             .catalog
             .titles
             .get_by_id(&link.series_title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", link.series_title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", link.series_title_id)))?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -1081,7 +1081,7 @@ impl AppUseCase {
             .libraries
             .title_library_id(id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {id}")))?;
         self.require_library_permission(
             actor,
             &library_id,
@@ -1324,14 +1324,14 @@ impl AppUseCase {
             .shows
             .get_collection_by_id(collection_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::COLLECTION_NOT_FOUND, format!("collection {}", collection_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::CollectionNotFound, format!("collection {}", collection_id)))?;
         let library_id = self
             .services
             .catalog
             .libraries
             .title_library_id(&collection.title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", collection.title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", collection.title_id)))?;
         self.require_library_permission(
             actor,
             &library_id,
@@ -1364,14 +1364,14 @@ impl AppUseCase {
             .shows
             .get_episode_by_id(episode_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::EPISODE_NOT_FOUND, format!("episode {}", episode_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::EpisodeNotFound, format!("episode {}", episode_id)))?;
         let library_id = self
             .services
             .catalog
             .libraries
             .title_library_id(&episode.title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {}", episode.title_id)))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {}", episode.title_id)))?;
         self.require_library_permission(
             actor,
             &library_id,
@@ -1410,7 +1410,7 @@ impl AppUseCase {
         episode_ids: &[String],
         monitored: bool,
     ) -> AppResult<Vec<Episode>> {
-        use crate::error_reasons::catalog as reasons;
+        use crate::error_reasons::catalog as facts;
 
         let mut seen = HashSet::new();
         let requested = episode_ids
@@ -1420,17 +1420,17 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         if requested.len() > EPISODE_MONITOR_BATCH_MAX {
             return Err(AppError::validation_refused_with_facts(
-                reasons::EPISODE_MONITOR_BATCH_TOO_LARGE,
+                crate::CatalogReason::EpisodeMonitorBatchTooLarge,
                 format!(
                     "one request may change monitoring for at most {EPISODE_MONITOR_BATCH_MAX} episodes"
                 ),
                 vec![
                     crate::RefusalFact::new(
-                        reasons::EPISODE_MONITOR_BATCH_MAX_IDS_FACT,
+                        facts::EPISODE_MONITOR_BATCH_MAX_IDS_FACT,
                         EPISODE_MONITOR_BATCH_MAX.to_string(),
                     ),
                     crate::RefusalFact::new(
-                        reasons::EPISODE_MONITOR_BATCH_REQUESTED_IDS_FACT,
+                        facts::EPISODE_MONITOR_BATCH_REQUESTED_IDS_FACT,
                         requested.len().to_string(),
                     ),
                 ],
@@ -1482,7 +1482,7 @@ impl AppUseCase {
             .find(|title_id| !titles_by_id.contains_key(title_id.as_str()))
         {
             return Err(AppError::not_found_reason(
-                reasons::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {missing}"),
             ));
         }
@@ -1516,10 +1516,10 @@ impl AppUseCase {
                 return Err(access_denied());
             }
             return Err(AppError::validation_refused_with_facts(
-                reasons::EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES,
+                crate::CatalogReason::EpisodeMonitorBatchUnknownEpisodes,
                 format!("{} of the requested episodes do not exist", unknown.len()),
                 vec![crate::RefusalFact::list(
-                    reasons::EPISODE_MONITOR_BATCH_UNKNOWN_IDS_FACT,
+                    facts::EPISODE_MONITOR_BATCH_UNKNOWN_IDS_FACT,
                     unknown,
                 )],
             ));
@@ -1553,7 +1553,7 @@ impl AppUseCase {
                 .find(|collection_id| !found.contains(collection_id.as_str()))
             {
                 return Err(AppError::not_found_reason(
-                    reasons::COLLECTION_NOT_FOUND,
+                    crate::CatalogReason::CollectionNotFound,
                     format!("collection {missing}"),
                 ));
             }
@@ -1727,7 +1727,7 @@ impl AppUseCase {
             .shows
             .get_collection_by_id(&collection_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::COLLECTION_NOT_FOUND, format!("collection {collection_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::CollectionNotFound, format!("collection {collection_id}")))?;
         let _location_guard = self
             .acquire_location_title_mutation(
                 &crate::location::ownership_guard::COLLECTION_EDIT_ENTRY,
@@ -1737,12 +1737,12 @@ impl AppUseCase {
         if let Some(raw) = &collection_type
             && raw.trim().is_empty()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_TYPE_REQUIRED, "collection type cannot be empty"));
+            return Err(AppError::validation_refused(crate::CatalogReason::CollectionTypeRequired, "collection type cannot be empty"));
         }
         let parsed_type = collection_type
             .map(|raw| {
                 CollectionType::parse(raw.trim().to_lowercase().as_str()).ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_TYPE_UNKNOWN, format!("unknown collection type: {}", raw))
+                    AppError::validation_refused(crate::CatalogReason::CollectionTypeUnknown, format!("unknown collection type: {}", raw))
                 })
             })
             .transpose()?;
@@ -1750,7 +1750,7 @@ impl AppUseCase {
         if let Some(raw) = &collection_index
             && raw.trim().is_empty()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_INDEX_REQUIRED, "collection index cannot be empty"));
+            return Err(AppError::validation_refused(crate::CatalogReason::CollectionIndexRequired, "collection index cannot be empty"));
         }
 
         let update = CollectionUpdate {
@@ -1764,7 +1764,7 @@ impl AppUseCase {
             monitored,
         };
         if !update.has_changes() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_FIELD_REQUIRED, "at least one collection field must be provided"));
+            return Err(AppError::validation_refused(crate::CatalogReason::CollectionFieldRequired, "at least one collection field must be provided"));
         }
 
         let has_non_monitor_updates = update.has_non_monitor_changes();
@@ -1799,7 +1799,7 @@ impl AppUseCase {
         }
 
         let collection = collection.ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_FIELD_REQUIRED, "at least one collection field must be provided")
+            AppError::validation_refused(crate::CatalogReason::CollectionFieldRequired, "at least one collection field must be provided")
         })?;
 
         Ok(collection)
@@ -1840,7 +1840,7 @@ impl AppUseCase {
             .shows
             .get_episode_by_id(&episode_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::EPISODE_NOT_FOUND, format!("episode {episode_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::EpisodeNotFound, format!("episode {episode_id}")))?;
         let _location_guard = self
             .acquire_location_title_mutation(
                 &crate::location::ownership_guard::EPISODE_EDIT_ENTRY,
@@ -1850,13 +1850,13 @@ impl AppUseCase {
         if let Some(raw) = &episode_type
             && raw.trim().is_empty()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::EPISODE_TYPE_REQUIRED, "episode type cannot be empty"));
+            return Err(AppError::validation_refused(crate::CatalogReason::EpisodeTypeRequired, "episode type cannot be empty"));
         }
 
         let parsed_episode_type = episode_type
             .map(|value| {
                 scryer_domain::EpisodeType::parse(value.trim().to_lowercase().as_str())
-                    .ok_or_else(|| AppError::validation_refused(crate::error_reasons::catalog::EPISODE_TYPE_UNKNOWN, format!("unknown episode type: {}", value)))
+                    .ok_or_else(|| AppError::validation_refused(crate::CatalogReason::EpisodeTypeUnknown, format!("unknown episode type: {}", value)))
             })
             .transpose()?;
 
@@ -1876,7 +1876,7 @@ impl AppUseCase {
             ..Default::default()
         };
         if !update.has_changes() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::EPISODE_FIELD_REQUIRED, "at least one episode field must be provided"));
+            return Err(AppError::validation_refused(crate::CatalogReason::EpisodeFieldRequired, "at least one episode field must be provided"));
         }
 
         let has_non_monitor_updates = update.has_non_monitor_changes();
@@ -1904,7 +1904,7 @@ impl AppUseCase {
         }
 
         let episode = episode.ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::catalog::EPISODE_FIELD_REQUIRED, "at least one episode field must be provided")
+            AppError::validation_refused(crate::CatalogReason::EpisodeFieldRequired, "at least one episode field must be provided")
         })?;
 
         Ok(episode)
@@ -1974,7 +1974,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -2291,7 +2291,7 @@ impl AppUseCase {
             .titles
             .get_by_id(title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::TitleNotFound, format!("title {title_id}")))?;
         self.require_library_permission(
             actor,
             &title.library_id,

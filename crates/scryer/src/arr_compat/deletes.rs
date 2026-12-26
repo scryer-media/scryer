@@ -8,9 +8,9 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use scryer_application::AppError;
 use scryer_application::arr_compat::{ArrFileDeleteOutcome, refusal};
-use scryer_application::error_reasons::{catalog, film_link, library};
+use scryer_application::error_reasons::film_link;
+use scryer_application::{AppError, CatalogReason};
 use serde_json::{Value, json};
 
 use super::repair::{arr_error, not_found, path_id, read_scope};
@@ -19,8 +19,8 @@ use super::{CompatState, Flavor, LibraryPath, validation};
 /// Refusals the Arr reports as a conflict with the file's state.
 const CONFLICTS: &[&str] = &[
     film_link::FILE_ONLY_DELETE_SHARED_FILE,
-    catalog::MEDIA_FILE_DELETION_ALREADY_RUNNING,
-    library::RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER,
+    CatalogReason::MediaFileDeletionAlreadyRunning.code(),
+    scryer_application::LibraryReason::RecordedMediaPathOutsideTitleSOwnedFolder.code(),
 ];
 
 fn coded(status: StatusCode, reason: &str, message: impl Into<String>) -> Response {
@@ -35,7 +35,7 @@ fn delete_error(error: AppError) -> Response {
     let Some(reason) = error.reason() else {
         return arr_error(error);
     };
-    if reason == catalog::MEDIA_FILE_NOT_FOUND {
+    if CatalogReason::parse(reason) == Some(CatalogReason::MediaFileNotFound) {
         return not_found();
     }
     if CONFLICTS.contains(&reason) {

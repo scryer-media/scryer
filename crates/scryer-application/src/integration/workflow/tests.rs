@@ -1691,7 +1691,7 @@ mod tests {
     /// an automatic or a manual import record alike.
     #[test]
     fn a_truncated_container_hold_reaches_the_queue_row_with_its_extent() {
-        let code = crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED;
+        let code = crate::MediaReason::ProbeContainerTruncated.code();
         let extent = r#"{"structure":"matroska_segment","declared_end":5000,"file_length":4992}"#;
         let mut automatic = manual_import_record(
             "job-truncated-auto",

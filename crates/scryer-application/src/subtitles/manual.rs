@@ -12,7 +12,6 @@ use std::path::{Path, PathBuf};
 use scryer_domain::{ExternalSubtitleSourceKind, LibraryPermission, SubtitleDownload, Title, User};
 
 use crate::disk::{Access, Disk, Mark, Open, Remove, Replace};
-use crate::error_reasons::subtitles as reasons;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::subtitles::download::build_subtitle_path;
 use crate::subtitles::sync;
@@ -101,13 +100,13 @@ impl AppUseCase {
             .await?;
         if request.content.is_empty() {
             return Err(AppError::validation_refused(
-                reasons::UPLOAD_EMPTY,
+                crate::SubtitleReason::UploadEmpty,
                 "the uploaded subtitle is empty",
             ));
         }
         if request.content.len() > MAX_MANUAL_SUBTITLE_BYTES {
             return Err(AppError::validation_refused(
-                reasons::UPLOAD_TOO_LARGE,
+                crate::SubtitleReason::UploadTooLarge,
                 format!("an uploaded subtitle may be at most {MAX_MANUAL_SUBTITLE_BYTES} bytes"),
             ));
         }
@@ -118,7 +117,7 @@ impl AppUseCase {
             })
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::SUBTITLE_LANGUAGE_CODE_INVALID,
+                    crate::SubtitleReason::SubtitleLanguageCodeInvalid,
                     format!("invalid subtitle language code: {:?}", request.language),
                 )
             })?;
@@ -145,7 +144,7 @@ impl AppUseCase {
             .map_err(|error| {
                 if error.reason() == crate::disk::reason::DISK_DESTINATION_EXISTS {
                     return AppError::validation_refused(
-                        reasons::UPLOAD_DESTINATION_TAKEN,
+                        crate::SubtitleReason::UploadDestinationTaken,
                         format!("a file already exists at {}", dest.display()),
                     );
                 }
@@ -193,7 +192,7 @@ impl AppUseCase {
                 "uploaded subtitle could not be recorded"
             );
             return Err(AppError::validation_refused(
-                reasons::UPLOAD_NOT_RECORDED,
+                crate::SubtitleReason::UploadNotRecorded,
                 format!("the uploaded subtitle could not be recorded: {error}"),
             ));
         }
@@ -301,7 +300,7 @@ impl AppUseCase {
             || std::str::from_utf8(content).is_err()
         {
             return Err(AppError::validation_refused(
-                reasons::CLEANUP_FORMAT_UNSUPPORTED,
+                crate::SubtitleReason::CleanupFormatUnsupported,
                 "only UTF-8 SRT subtitles can be cleaned",
             ));
         }
@@ -316,7 +315,7 @@ impl AppUseCase {
         });
         let (Some(language), Some(cleaner)) = (language, cleaner) else {
             return Err(AppError::validation_refused(
-                reasons::CLEANUP_LANGUAGE_UNSUPPORTED,
+                crate::SubtitleReason::CleanupLanguageUnsupported,
                 format!(
                     "no installed plugin has cleanup rules for {}",
                     subtitle.record.language
@@ -333,13 +332,13 @@ impl AppUseCase {
             .await
             .map_err(|error| {
                 AppError::validation_refused(
-                    reasons::CLEANUP_FAILED,
+                    crate::SubtitleReason::CleanupFailed,
                     format!("the cleanup plugin failed: {error}"),
                 )
             })?;
         if cleaned.content.is_empty() || !cleaned.format.trim().eq_ignore_ascii_case("srt") {
             return Err(AppError::validation_refused(
-                reasons::CLEANUP_FAILED,
+                crate::SubtitleReason::CleanupFailed,
                 "the cleanup plugin answered nothing usable",
             ));
         }
@@ -426,7 +425,7 @@ impl AppUseCase {
         let Some(client) = plugin_provider.and_then(|provider| provider.subtitle_sync_client())
         else {
             return Err(AppError::validation_refused(
-                reasons::SYNC_PLUGIN_UNAVAILABLE,
+                crate::SubtitleReason::SyncPluginUnavailable,
                 "the subtitle sync plugin is not installed or too old",
             ));
         };
@@ -482,7 +481,7 @@ impl AppUseCase {
             .await?;
         let Some(content) = resynced.rewritten.filter(|_| resynced.result.applied) else {
             return Err(AppError::validation_refused(
-                reasons::APPLY_RESYNC_NOT_ALIGNED,
+                crate::SubtitleReason::ApplyResyncNotAligned,
                 format!(
                     "the sync engine found no new timing ({})",
                     resynced
@@ -518,7 +517,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::APPLY_BUSY,
+                    crate::SubtitleReason::ApplyBusy,
                     "another subtitle operation is working on this media file",
                 )
             })?;
@@ -559,7 +558,7 @@ impl AppUseCase {
         };
         if new_content == adjustment.content {
             return Err(AppError::validation_refused(
-                reasons::APPLY_UNCHANGED,
+                crate::SubtitleReason::ApplyUnchanged,
                 "the subtitle would stay exactly as it is",
             ));
         }
@@ -592,7 +591,7 @@ impl AppUseCase {
             SubtitleSwap::BinUnavailable => return Err(bin_unavailable()),
             SubtitleSwap::Edited | SubtitleSwap::DestinationTaken => {
                 return Err(AppError::validation_refused(
-                    reasons::APPLY_FILE_CHANGED,
+                    crate::SubtitleReason::ApplyFileChanged,
                     "the subtitle file changed while the change was applied; nothing was replaced",
                 ));
             }
@@ -652,7 +651,7 @@ impl AppUseCase {
                     })
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            reasons::RESYNC_AUDIO_TRACK_INVALID,
+                            crate::SubtitleReason::ResyncAudioTrackInvalid,
                             "the chosen audio track does not exist or has no language tag",
                         )
                     })?;
@@ -665,7 +664,7 @@ impl AppUseCase {
         };
         let invalid_reference = || {
             AppError::validation_refused(
-                reasons::RESYNC_REFERENCE_INVALID,
+                crate::SubtitleReason::ResyncReferenceInvalid,
                 "the reference must be another subtitle of the same media file",
             )
         };
@@ -714,7 +713,10 @@ impl AppUseCase {
             .get_media_file_by_id(media_file_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(reasons::MEDIA_FILE_NOT_FOUND, "media file not found")
+                AppError::not_found_reason(
+                    crate::SubtitleReason::MediaFileNotFound,
+                    "media file not found",
+                )
             })?;
         let title = self
             .services
@@ -723,7 +725,7 @@ impl AppUseCase {
             .get_by_id(&media_file.title_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(reasons::TITLE_NOT_FOUND, "title not found")
+                AppError::not_found_reason(crate::SubtitleReason::TitleNotFound, "title not found")
             })?;
         self.require_library_permission(
             actor,
@@ -742,7 +744,10 @@ impl AppUseCase {
             .get(subtitle_id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(reasons::SUBTITLE_NOT_FOUND, "subtitle not found")
+                AppError::not_found_reason(
+                    crate::SubtitleReason::SubtitleNotFound,
+                    "subtitle not found",
+                )
             })?;
         let (media_file, title) = self.manual_media_file(actor, &record.media_file_id).await?;
         let path = stored_path_to_path_buf(&record.file_path);
@@ -768,7 +773,7 @@ struct Adjustment {
 
 fn bin_unavailable() -> AppError {
     AppError::validation_refused(
-        reasons::APPLY_RECYCLE_BIN_UNAVAILABLE,
+        crate::SubtitleReason::ApplyRecycleBinUnavailable,
         "the recycle bin is off or cannot take files, so the old subtitle cannot be kept; nothing was changed",
     )
 }
@@ -776,7 +781,7 @@ fn bin_unavailable() -> AppError {
 fn check_shift(offset_ms: i64) -> AppResult<()> {
     if offset_ms.abs() > MAX_SUBTITLE_SHIFT_MS {
         return Err(AppError::validation_refused(
-            reasons::SHIFT_OUT_OF_RANGE,
+            crate::SubtitleReason::ShiftOutOfRange,
             format!("a shift may be at most {MAX_SUBTITLE_SHIFT_MS} ms either way"),
         ));
     }
@@ -791,7 +796,7 @@ fn shifted_content(
     let extension = extension_of(path);
     let timing = CueTiming::detect(extension.as_deref(), content).ok_or_else(|| {
         AppError::validation_refused(
-            reasons::TIMING_FORMAT_UNSUPPORTED,
+            crate::SubtitleReason::TimingFormatUnsupported,
             "this subtitle's timing format cannot be shifted",
         )
     })?;
@@ -809,7 +814,7 @@ fn extension_of(path: &Path) -> Option<String> {
 fn upload_format(file_name: &str, content: &[u8]) -> AppResult<&'static str> {
     let unsupported = || {
         AppError::validation_refused(
-            reasons::UPLOAD_FORMAT_UNSUPPORTED,
+            crate::SubtitleReason::UploadFormatUnsupported,
             "only SRT, ASS, SSA and WebVTT subtitles can be uploaded",
         )
     };
@@ -906,7 +911,7 @@ fn utf16_text(content: &[u8]) -> Option<String> {
 fn check_previewed(content: &[u8], previewed_hash: &str) -> AppResult<()> {
     if super::upgrade::subtitle_content_hash(content) != previewed_hash.trim() {
         return Err(AppError::validation_refused(
-            reasons::APPLY_PREVIEW_CHANGED,
+            crate::SubtitleReason::ApplyPreviewChanged,
             "the result is no longer what was previewed; preview it again",
         ));
     }
@@ -930,15 +935,15 @@ async fn read_subtitle_with_access(path: &Path) -> AppResult<(Vec<u8>, Access)> 
             .open_blocking(&path, Open::read().without_following_links())
             .map_err(|error| match error.reason() {
                 crate::disk::reason::DISK_LINK_NOT_FOLLOWED => AppError::validation_refused(
-                    reasons::SIDECAR_SYMLINK_FORBIDDEN,
+                    crate::SubtitleReason::SidecarSymlinkForbidden,
                     "subtitle sidecar must not be a symlink",
                 ),
                 crate::disk::reason::DISK_WRONG_KIND => AppError::validation_refused(
-                    reasons::SUBTITLE_SIDECAR_INVALID,
+                    crate::SubtitleReason::SubtitleSidecarInvalid,
                     "subtitle sidecar must be a regular file",
                 ),
                 crate::disk::reason::DISK_PATH_MISSING => AppError::not_found_reason(
-                    reasons::SUBTITLE_NOT_FOUND,
+                    crate::SubtitleReason::SubtitleNotFound,
                     "the subtitle file is missing",
                 ),
                 _ => AppError::Repository(format!("cannot read subtitle file: {error}")),
@@ -952,7 +957,7 @@ async fn read_subtitle_with_access(path: &Path) -> AppResult<(Vec<u8>, Access)> 
             .map_err(|error| AppError::Repository(format!("cannot read subtitle file: {error}")))?;
         if content.len() > MAX_MANUAL_SUBTITLE_BYTES {
             return Err(AppError::validation_refused(
-                reasons::SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT,
+                crate::SubtitleReason::SubtitleSidecarExceedsContentProbeSizeLimit,
                 "the subtitle is too large to read",
             ));
         }
@@ -1053,8 +1058,10 @@ mod tests {
         ] {
             let error = upload_format(name, content).unwrap_err();
             assert_eq!(
-                error.validation_reason(),
-                Some(reasons::UPLOAD_FORMAT_UNSUPPORTED),
+                error
+                    .validation_reason()
+                    .and_then(crate::SubtitleReason::parse),
+                Some(crate::SubtitleReason::UploadFormatUnsupported),
                 "{name}"
             );
         }

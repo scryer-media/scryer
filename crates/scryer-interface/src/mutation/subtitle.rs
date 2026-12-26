@@ -356,14 +356,14 @@ impl SubtitleMutations {
         let actor = actor_from_ctx(ctx)?;
         let upload = file.value(ctx).map_err(|_| {
             to_gql_error(AppError::validation_refused(
-                scryer_application::error_reasons::subtitles::UPLOAD_UNREADABLE,
+                scryer_application::SubtitleReason::UploadUnreadable,
                 "the upload could not be read",
             ))
         })?;
         // Refuse an oversized file before reading it into memory.
         if upload.size() > scryer_application::subtitles::manual::MAX_MANUAL_SUBTITLE_BYTES as u64 {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_application::error_reasons::subtitles::UPLOAD_TOO_LARGE,
+                scryer_application::SubtitleReason::UploadTooLarge,
                 "the subtitle is larger than the upload limit",
             )));
         }

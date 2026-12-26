@@ -1923,7 +1923,9 @@ impl CatalogQueries {
             .map_err(to_gql_error)?;
         Ok(MediaIssueRecyclePreviewPayload {
             preview: from_delete_preview(preview.preview),
-            hard_link_reason: preview.hard_link_reason.map(str::to_string),
+            hard_link_reason: preview
+                .hard_link_reason
+                .map(|reason| reason.code().to_string()),
             permanent: preview.permanent,
         })
     }
@@ -1945,7 +1947,9 @@ impl CatalogQueries {
             .map_err(to_gql_error)?;
         Ok(MediaIssueRecyclePreviewPayload {
             preview: from_delete_preview(preview.preview),
-            hard_link_reason: preview.hard_link_reason.map(str::to_string),
+            hard_link_reason: preview
+                .hard_link_reason
+                .map(|reason| reason.code().to_string()),
             permanent: preview.permanent,
         })
     }

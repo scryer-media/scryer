@@ -2861,8 +2861,10 @@ fn trusted_proxy_change(addresses: Option<&[&str]>) -> UpdateServiceSettings {
     }
 }
 
-fn refusal_reason(error: &AppError) -> Option<&str> {
-    error.validation_reason()
+fn refusal_reason(error: &AppError) -> Option<crate::SettingsReason> {
+    error
+        .validation_reason()
+        .and_then(crate::SettingsReason::parse)
 }
 
 #[tokio::test]
@@ -2975,7 +2977,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
         .unwrap_err();
     assert_eq!(
         refusal_reason(&invalid),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_HOST_INVALID)
+        Some(crate::SettingsReason::LocalTrustHostInvalid)
     );
 
     let too_many: Vec<String> = (0..=crate::local_trust::MAX_ALLOWED_HOSTS)
@@ -2991,7 +2993,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
         .unwrap_err();
     assert_eq!(
         refusal_reason(&refused),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_HOST_INVALID)
+        Some(crate::SettingsReason::LocalTrustHostInvalid)
     );
 
     for request_host in [Some("other.lan:8080"), None] {
@@ -3004,7 +3006,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
             .unwrap_err();
         assert_eq!(
             refusal_reason(&locked_out),
-            Some(crate::error_reasons::settings::LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT),
+            Some(crate::SettingsReason::LocalTrustHostsWouldLockOut),
             "{request_host:?}"
         );
     }
@@ -3040,7 +3042,7 @@ async fn restricting_local_trust_to_listed_proxies_needs_a_proxy_list() {
         .unwrap_err();
     assert_eq!(
         refusal_reason(&refused),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_PROXY_LIST_EMPTY)
+        Some(crate::SettingsReason::LocalTrustProxyListEmpty)
     );
     assert!(
         !app.local_trust_runtime()
@@ -3071,7 +3073,7 @@ async fn restricting_local_trust_to_listed_proxies_needs_a_proxy_list() {
             .unwrap_err();
         assert_eq!(
             refusal_reason(&refused),
-            Some(crate::error_reasons::settings::LOCAL_TRUST_PROXY_LIST_EMPTY)
+            Some(crate::SettingsReason::LocalTrustProxyListEmpty)
         );
     }
 

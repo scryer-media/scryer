@@ -484,7 +484,8 @@ impl DownloadQueueSnapshotCache {
 
         if item.attention_reason_code.as_deref().is_some_and(|code| {
             crate::import::attention_code::is_import_attention_code(code)
-                || code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED
+                || crate::MediaReason::parse(code)
+                    == Some(crate::MediaReason::ProbeContainerTruncated)
         }) {
             item.attention_reason = None;
             item.attention_reason_code = None;

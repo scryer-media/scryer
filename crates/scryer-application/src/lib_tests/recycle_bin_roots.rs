@@ -2495,10 +2495,7 @@ async fn restoring_a_file_marked_bad_needs_confirmation_and_clears_the_mark() {
     let AppError::ValidationRefused { reason, facts, .. } = &refusal else {
         panic!("expected a coded refusal, got {refusal:?}");
     };
-    assert_eq!(
-        *reason,
-        crate::error_reasons::media::RESTORE_MATCHES_BAD_FILE
-    );
+    assert_eq!(*reason, crate::MediaReason::RestoreMatchesBadFile.code());
     assert_eq!(
         facts,
         &vec![crate::RefusalFact::new(

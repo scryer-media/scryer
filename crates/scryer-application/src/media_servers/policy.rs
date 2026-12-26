@@ -290,25 +290,25 @@ pub(super) fn normalize_media_server_base_url(
     };
     if value.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::BASE_URL_REQUIRED,
+            crate::MediaServerReason::BaseUrlRequired,
             "media server base URL is required",
         ));
     }
     let parsed = url::Url::parse(value).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::media_servers::BASE_URL_INVALID,
+            crate::MediaServerReason::BaseUrlInvalid,
             "media server base URL is invalid",
         )
     })?;
     if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::BASE_URL_INVALID,
+            crate::MediaServerReason::BaseUrlInvalid,
             "media server base URL must be an HTTP or HTTPS URL",
         ));
     }
     if parsed.query().is_some() || parsed.fragment().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::BASE_URL_QUERY_OR_FRAGMENT,
+            crate::MediaServerReason::BaseUrlQueryOrFragment,
             "media server base URL must not include a query or fragment",
         ));
     }
@@ -323,25 +323,25 @@ pub(super) fn normalize_media_server_external_url(
     };
     let parsed = url::Url::parse(&value).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::media_servers::EXTERNAL_URL_INVALID,
+            crate::MediaServerReason::ExternalUrlInvalid,
             "media server external URL is invalid",
         )
     })?;
     if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::EXTERNAL_URL_INVALID,
+            crate::MediaServerReason::ExternalUrlInvalid,
             "media server external URL must be an HTTP or HTTPS URL",
         ));
     }
     if !parsed.username().is_empty() || parsed.password().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::EXTERNAL_URL_CREDENTIALS_FORBIDDEN,
+            crate::MediaServerReason::ExternalUrlCredentialsForbidden,
             "media server external URL must not include credentials",
         ));
     }
     if parsed.query().is_some() || parsed.fragment().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::media_servers::EXTERNAL_URL_QUERY_OR_FRAGMENT,
+            crate::MediaServerReason::ExternalUrlQueryOrFragment,
             "media server external URL must not include a query or fragment",
         ));
     }
@@ -356,7 +356,7 @@ pub(super) fn normalize_silo_api_url(value: Option<String>) -> AppResult<Option<
     };
     let invalid = || {
         AppError::validation_refused(
-            crate::error_reasons::media_servers::SILO_API_URL_INVALID,
+            crate::MediaServerReason::SiloApiUrlInvalid,
             "the Silo API address must be an HTTP or HTTPS URL without credentials, query or fragment",
         )
     };
@@ -394,7 +394,7 @@ pub(super) fn normalize_path_mappings(
             .any(|existing: &MediaServerPathMapping| existing.source_path == source_path)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_servers::PATH_MAPPINGS_INVALID,
+                crate::MediaServerReason::PathMappingsInvalid,
                 "media server path mappings must have unique source paths",
             ));
         }

@@ -79,9 +79,13 @@ impl MediaFileDeletionExclusion {
         };
         if reason == super::user_delete::TITLE_FOLDER_UNKNOWN {
             Self::TitleFolderUnknown
-        } else if reason == error_reasons::library::RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER
-            || reason == error_reasons::library::RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER
-        {
+        } else if matches!(
+            crate::LibraryReason::parse(reason),
+            Some(
+                crate::LibraryReason::RecordedMediaPathOutsideTitleSOwnedFolder
+                    | crate::LibraryReason::RecordedSubtitlePathOutsideTitleSOwnedFolder
+            )
+        ) {
             Self::OutsideTitleFolder
         } else if reason == error_reasons::folder_ownership::PATH_OUTSIDE_LIBRARY_ROOT
             || reason == error_reasons::folder_ownership::FOLDER_NOT_TITLE_BOUNDARY

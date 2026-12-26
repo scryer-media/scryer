@@ -333,7 +333,7 @@ impl LibraryPayload {
             .remove(self.id.as_str())
             .unwrap_or_else(|| {
                 Err(scryer_application::AppError::not_found_reason(
-                    scryer_application::error_reasons::settings::LIBRARY_NOT_FOUND,
+                    scryer_application::SettingsReason::LibraryNotFound,
                     format!("library {}", self.id.as_str()),
                 ))
             })

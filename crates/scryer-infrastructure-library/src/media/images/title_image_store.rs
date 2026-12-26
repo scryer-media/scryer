@@ -176,7 +176,7 @@ impl TitleImageRepository for TitleImageStore {
                 .await?
                 {
                     return Err(AppError::not_found_reason(
-                        scryer_application::error_reasons::catalog::TITLE_ARTWORK_NOT_FOUND,
+                        scryer_application::CatalogReason::TitleArtworkNotFound,
                         format!("title artwork {artwork_id}"),
                     ));
                 }
@@ -271,7 +271,7 @@ async fn resolve_one_tx(
     .map(|(_, resolution)| resolution)
     .ok_or_else(|| {
         AppError::not_found_reason(
-            scryer_application::error_reasons::catalog::TITLE_NOT_FOUND,
+            scryer_application::CatalogReason::TitleNotFound,
             format!("title {title_id}"),
         )
     })
@@ -591,7 +591,7 @@ pub(super) async fn upsert_title_image_source_result_tx(
     .await?
     .ok_or_else(|| {
         AppError::not_found_reason(
-            scryer_application::error_reasons::catalog::TITLE_NOT_FOUND,
+            scryer_application::CatalogReason::TitleNotFound,
             format!("title {title_id}"),
         )
     })?
@@ -819,7 +819,7 @@ async fn update_title_local_image_path_tx(
     .await?;
     if rows == 0 {
         return Err(AppError::not_found_reason(
-            scryer_application::error_reasons::catalog::TITLE_NOT_FOUND,
+            scryer_application::CatalogReason::TitleNotFound,
             format!("title {title_id}"),
         ));
     }

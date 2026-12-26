@@ -3095,8 +3095,10 @@ async fn an_unnumbered_link_under_two_spellings_keeps_the_only_copy() {
             .await
             .expect_err("one entry is never retired");
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH),
+                error
+                    .validation_reason()
+                    .and_then(crate::LocationReason::parse),
+                Some(crate::LocationReason::SourceDestinationSamePath),
                 "{name} at {depth:?}"
             );
         }
@@ -3223,8 +3225,10 @@ async fn an_unnumbered_link_pair_with_other_content_keeps_both() {
         .expect_err("other content is never retired");
 
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP),
+            error
+                .validation_reason()
+                .and_then(crate::LocationReason::parse),
+            Some(crate::LocationReason::SourceDestinationChangedBeforeCleanup),
             "{depth:?}"
         );
         assert_eq!(folders.set_asides(), 0, "{depth:?}");
@@ -3826,8 +3830,10 @@ async fn cleanup_without_a_resolution_row_compares_both_files_at_the_recorded_de
             if changed && depth == VerificationDepth::Full {
                 let error = result.expect_err("a changed source is kept");
                 assert_eq!(
-                    error.validation_reason(),
-                    Some(crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP)
+                    error
+                        .validation_reason()
+                        .and_then(crate::LocationReason::parse),
+                    Some(crate::LocationReason::SourceDestinationChangedBeforeCleanup)
                 );
                 assert!(file.source().exists(), "{depth:?}: the source is preserved");
             } else {
@@ -4006,8 +4012,8 @@ async fn a_resumed_cleanup_puts_back_a_source_it_had_set_aside() {
             _ => {
                 let error = result.expect_err("a set-aside file that cannot go back blocks");
                 assert_eq!(
-                    error.reason(),
-                    Some(crate::error_reasons::location::SET_ASIDE_SOURCE_NOT_PUT_BACK),
+                    error.reason().and_then(crate::LocationReason::parse),
+                    Some(crate::LocationReason::SetAsideSourceNotPutBack),
                     "{case}: {error:?}"
                 );
                 assert_eq!(
@@ -4085,8 +4091,10 @@ async fn a_rewrite_with_its_modification_time_restored_keeps_the_source() {
                 .expect_err("a rewrite with its modification time restored keeps the source");
 
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP),
+                error
+                    .validation_reason()
+                    .and_then(crate::LocationReason::parse),
+                Some(crate::LocationReason::FileChangedBeforeSourceCleanup),
                 "{case}"
             );
             assert!(file.source().exists(), "{case}: source preserved");
@@ -4121,11 +4129,11 @@ async fn a_changed_copy_keeps_the_source_at_cleanup_with_a_recorded_proof() {
             let expected_reason = match changed {
                 "source" => {
                     rewrite_middle(&file.source());
-                    crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP
+                    crate::LocationReason::FileChangedBeforeSourceCleanup
                 }
                 "destination" => {
                     rewrite_middle(&file.destination());
-                    crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP
+                    crate::LocationReason::FileChangedBeforeSourceCleanup
                 }
                 _ => {
                     // Inside the sampled head, then the row re-stamped with
@@ -4146,7 +4154,7 @@ async fn a_changed_copy_keeps_the_source_at_cleanup_with_a_recorded_proof() {
                     );
                     store.save_file_resolution(&row).await.unwrap();
                     assert!(row.proof_is_current(VerificationDepth::Quick).await);
-                    crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP
+                    crate::LocationReason::SourceDestinationChangedBeforeCleanup
                 }
             };
             let (source_reads, destination_reads) = (
@@ -4163,7 +4171,7 @@ async fn a_changed_copy_keeps_the_source_at_cleanup_with_a_recorded_proof() {
 
             assert_eq!(
                 error.validation_reason(),
-                Some(expected_reason),
+                Some(expected_reason.code()),
                 "{depth:?}/{changed}"
             );
             assert!(
@@ -4329,12 +4337,18 @@ async fn a_linked_source_with_a_copy_is_cleaned_up_by_the_file_it_names() {
                 let error = result.expect_err(&format!("{case}: the link is kept"));
                 let expected = match behind {
                     _ if !numbered || behind == Behind::NothingAndCopyChanged => {
-                        crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP
+                        crate::LocationReason::FileChangedBeforeSourceCleanup
                     }
-                    Behind::Folder => crate::error_reasons::location::SOURCE_CHANGED_BEFORE_CLEANUP,
-                    _ => crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP,
+                    Behind::Folder => crate::LocationReason::SourceChangedBeforeCleanup,
+                    _ => crate::LocationReason::SourceDestinationChangedBeforeCleanup,
                 };
-                assert_eq!(error.validation_reason(), Some(expected), "{case}");
+                assert_eq!(
+                    error
+                        .validation_reason()
+                        .and_then(crate::LocationReason::parse),
+                    Some(expected),
+                    "{case}"
+                );
                 assert!(
                     link.unwrap().file_type().is_symlink(),
                     "{case}: the link is preserved"
@@ -4652,8 +4666,9 @@ fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
     let left =
         unproven_link_answer(destination, unproven(LinkAfter::NotRemoved)).expect_err("refused");
     assert_eq!(
-        left.validation_reason(),
-        Some(location::UNPROVEN_LINK_NOT_REMOVED)
+        left.validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::UnprovenLinkNotRemoved)
     );
     let AppError::ValidationRefused { facts, .. } = &left else {
         panic!("{left:?}");
@@ -4684,8 +4699,10 @@ fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
     )
     .expect_err("refused");
     assert_eq!(
-        left_unread.validation_reason(),
-        Some(location::UNPROVEN_LINK_NOT_REMOVED)
+        left_unread
+            .validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::UnprovenLinkNotRemoved)
     );
     let AppError::ValidationRefused { facts, .. } = &left_unread else {
         panic!("{left_unread:?}");
@@ -4719,8 +4736,10 @@ fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
     ] {
         let changed = unproven_link_answer(destination, unproven(after)).expect_err("refused");
         assert_eq!(
-            changed.validation_reason(),
-            Some(location::SOURCE_CHANGED_DURING_FILE_PLACEMENT),
+            changed
+                .validation_reason()
+                .and_then(crate::LocationReason::parse),
+            Some(crate::LocationReason::SourceChangedDuringFilePlacement),
             "{after:?}"
         );
     }

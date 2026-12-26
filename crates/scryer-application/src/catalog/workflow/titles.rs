@@ -1176,7 +1176,7 @@ impl AppUseCase {
             .map(|entry| entry.path.clone())
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::catalog::ROOT_REQUIRED,
+                    crate::CatalogReason::RootRequired,
                     "title library must have at least one root folder",
                 )
             })
@@ -1559,7 +1559,7 @@ impl AppUseCase {
         conflict: &SubmissionScopeConflict,
     ) -> AppResult<()> {
         if !conflict.replaceable {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::EXISTING_DOWNLOAD_NO_LONGER_SAFE_REPLACE, "the existing download is no longer safe to replace"));
+            return Err(AppError::validation_refused(crate::CatalogReason::ExistingDownloadNoLongerSafeReplace, "the existing download is no longer safe to replace"));
         }
 
         self.cancel_conflict_in_client(conflict).await?;
