@@ -18,7 +18,7 @@ use scryer_domain::{
     NewDomainEvent, TitleHistoryEventType,
 };
 use scryer_infrastructure_sql::domain_event_payload::{
-    DomainEventPayloadEncoder, decode_domain_event_payload, derive_domain_event_projections,
+    DomainEventPayloadEncoder, decode_domain_event_payload_as,
 };
 use serde_json::Value as JsonValue;
 use sqlx::{Row, types::Json};
@@ -193,29 +193,22 @@ pub fn prepare_domain_event(event: &NewDomainEvent) -> AppResult<PreparedDomainE
     prepare_domain_event_with(event, &mut DomainEventPayloadEncoder::new())
 }
 
-/// The payload is serialized to a value once; its compact bytes are written
-/// once and compressed through `encoder`, and the stored payload is read back
-/// from that same value whenever a parse of the bytes would read it unchanged.
+/// The typed payload is serialized once to compact bytes, which are
+/// compressed through `encoder`, read for the projections, and decoded back
+/// into the stored payload a later read returns. No JSON value is built.
 fn prepare_domain_event_with(
     event: &NewDomainEvent,
     encoder: &mut DomainEventPayloadEncoder,
 ) -> AppResult<PreparedDomainEvent> {
-    let payload = serde_json::to_value(&event.payload).map_err(repo_err)?;
     let event_type = event.payload.event_type().as_str();
-    let projections = derive_domain_event_projections(event_type, &payload);
-    let (encoded_payload, stored_json) =
-        encoder.encode_with_stored_json(payload).map_err(|error| {
+    let (encoded_payload, stored_payload, projections) = encoder
+        .encode_typed(event_type, &event.payload)
+        .map_err(|error| {
             AppError::Repository(format!(
                 "failed to encode domain event {} ({event_type}): {error}",
                 event.event_id
             ))
         })?;
-    let stored_payload = serde_json::from_value(stored_json).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to deserialize domain event {} ({event_type}): {error}",
-            event.event_id
-        ))
-    })?;
     Ok(PreparedDomainEvent {
         event_id: event.event_id.clone(),
         insert_args: vec![
@@ -1079,7 +1072,7 @@ pub async fn queue_import_request_with_identity_for_download(
             }
             if written == 0 && is_manual_pick {
                 return Err(AppError::validation_refused(
-                    scryer_application::error_reasons::import::DISC_OTHER_TITLE_QUEUED,
+                    scryer_application::error_reasons::disc::DiscImportReason::OtherTitleQueued,
                     "Another title of this download is already being turned into a movie file for this import. This pick was not used: wait for that copy to finish, or cancel it, then pick again.",
                 ));
             }
@@ -1240,7 +1233,7 @@ fn payload_keeping_file_marks(
     others: &[Option<String>],
     payload_json: &str,
 ) -> AppResult<Option<String>> {
-    let read = |json: &str| serde_json::from_str::<JsonValue>(json).ok();
+    let read = |json: &str| scryer_codec::json::from_str::<JsonValue>(json).ok();
     let mut marks = FileMarks::default();
     if let Some(json) = previous.and_then(|previous| previous.payload_json.as_deref()) {
         match read(json) {
@@ -1266,7 +1259,7 @@ fn payload_keeping_file_marks(
     if marks.is_empty() {
         return Ok(None);
     }
-    let mut payload: JsonValue = serde_json::from_str(payload_json)
+    let mut payload: JsonValue = scryer_codec::json::from_str(payload_json)
         .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
     marks.add(&payload);
     let object = payload
@@ -1297,7 +1290,7 @@ fn payload_keeping_file_marks(
             JsonValue::Bool(true),
         );
     }
-    serde_json::to_string(&payload)
+    scryer_codec::json::to_string(&payload)
         .map(Some)
         .map_err(|error| AppError::Repository(error.to_string()))
 }
@@ -1347,6 +1340,7 @@ enum ActiveImportSlot {
 /// another download that is over is settled here, with its payload kept, and
 /// makes room, unless a worker still runs it; any other one refuses the request
 /// until it finishes.
+#[allow(clippy::too_many_arguments)]
 async fn reuse_active_import_tx(
     tx: &mut SqlTx<'_>,
     source_client_id: Option<&str>,
@@ -1379,7 +1373,7 @@ async fn reuse_active_import_tx(
     };
     if settled.is_none() {
         return Err(AppError::validation_refused(
-            scryer_application::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED,
+            scryer_application::ImportReason::DownloadAlreadyBeingImported,
             "another download of the same client job is still being imported",
         ));
     }
@@ -1418,10 +1412,10 @@ async fn take_unnamed_import_tx(
     let held: Option<JsonValue> = waiting
         .payload_json
         .as_deref()
-        .and_then(|json| serde_json::from_str(json).ok())
+        .and_then(|json| scryer_codec::json::from_str(json).ok())
         .filter(|held: &JsonValue| held["archive_processing_pending"] == true);
     if let Some(held) = held
-        && let Ok(mut value) = serde_json::from_str::<JsonValue>(&payload)
+        && let Ok(mut value) = scryer_codec::json::from_str::<JsonValue>(&payload)
         && let Some(object) = value.as_object_mut()
     {
         for key in [
@@ -1512,7 +1506,7 @@ async fn settle_import_of_ended_download_tx(
         return Ok(None);
     }
     let mut payload_json = record.payload_json;
-    if let Ok(mut payload) = serde_json::from_str::<JsonValue>(&payload_json)
+    if let Ok(mut payload) = scryer_codec::json::from_str::<JsonValue>(&payload_json)
         && let Some(object) = payload.as_object_mut()
     {
         if ended.library_may_hold_payload {
@@ -2449,13 +2443,11 @@ fn title_history_scope_clauses(
                 format!("title_id IN ({})", placeholders(title_ids.len()))
             }
             TitleHistoryTitleScope::Titles(title_ids) => {
-                args.push(SqlArg::Json(serde_json::Value::Array(
-                    title_ids
-                        .iter()
-                        .cloned()
-                        .map(serde_json::Value::String)
-                        .collect(),
-                )));
+                // A list of strings always serializes; an empty list (no
+                // title matches) is the fail-closed answer if it did not.
+                args.push(SqlArg::JsonText(
+                    scryer_codec::json::to_string(title_ids).unwrap_or_else(|_| "[]".to_string()),
+                ));
                 if postgres {
                     "title_id IN (SELECT scope_title.value \
                      FROM jsonb_array_elements_text(CAST({} AS JSONB)) AS scope_title(value))"
@@ -2887,14 +2879,9 @@ pub fn domain_event_from_row(row: &SqlRow) -> AppResult<DomainEvent> {
             "domain event {event_id} ({event_type}) payload is null"
         ))
     })?;
-    let decoded_payload = decode_domain_event_payload(&encoded_payload).map_err(|error| {
+    let payload = decode_domain_event_payload_as(&encoded_payload).map_err(|error| {
         AppError::Repository(format!(
             "failed to decode domain event {event_id} ({event_type}): {error}"
-        ))
-    })?;
-    let payload = serde_json::from_value(decoded_payload).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to deserialize domain event {event_id} ({event_type}): {error}"
         ))
     })?;
     domain_event_from_envelope_row(row, payload)
@@ -3400,14 +3387,17 @@ pub fn json_arg_for_tx(tx: &SqlTx<'_>, value: Option<&str>) -> AppResult<SqlArg>
 }
 
 pub fn postgres_json_value(value: &str) -> AppResult<JsonValue> {
-    Ok(serde_json::from_str(value).unwrap_or_else(|_| JsonValue::String(value.to_string())))
+    Ok(
+        scryer_codec::json::from_str(value)
+            .unwrap_or_else(|_| JsonValue::String(value.to_string())),
+    )
 }
 
 pub fn json_from_row(row: &SqlRow, column: &str) -> AppResult<JsonValue> {
     match row {
         SqlRow::Sqlite(row) => {
             let raw: String = row.try_get(column).map_err(repo_err)?;
-            serde_json::from_str(&raw).map_err(repo_err)
+            scryer_codec::json::from_str(&raw).map_err(repo_err)
         }
         SqlRow::Postgres(row) => {
             let raw: Json<JsonValue> = row.try_get(column).map_err(repo_err)?;
@@ -3416,6 +3406,10 @@ pub fn json_from_row(row: &SqlRow, column: &str) -> AppResult<JsonValue> {
     }
 }
 
+/// The column as compact JSON text. Postgres renders JSONB with spaces and
+/// a JSONB string column holds the stored text itself, so the Postgres arm
+/// reads a value through sqlx and writes it back compact, as released
+/// versions returned it.
 pub fn json_text_from_row(row: &SqlRow, column: &str) -> AppResult<Option<String>> {
     match row {
         SqlRow::Sqlite(row) => row.try_get(column).map_err(repo_err),

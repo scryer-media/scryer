@@ -20,6 +20,7 @@ import {
   isInstancedDashboardPanelKind,
   isWellFormedPanelId,
   newDashboardPanelId,
+  offeredDashboardPanelKinds,
   normalizeDashboardItems,
   placeDashboardPanel,
   removeDashboardPanel,
@@ -218,6 +219,32 @@ test("recycle bin is optional at every breakpoint and survives layout persistenc
     );
     assert.deepEqual(removeDashboardPanel(added, "recycle-bin"), defaults);
   }
+});
+
+test("the transcoding panels are optional, and offered only with transcoding unless placed", () => {
+  const kinds = ["transcoding", "disc-reading"] as const;
+  for (const kind of kinds) {
+    for (const breakpoint of DASHBOARD_BREAKPOINTS) {
+      assert.ok(
+        !DEFAULT_DASHBOARD_LAYOUTS[breakpoint].some(
+          (entry) => entry.panelId === kind,
+        ),
+      );
+    }
+  }
+  assert.deepEqual(
+    offeredDashboardPanelKinds(true, () => false),
+    [...DASHBOARD_PANEL_KINDS],
+  );
+  const without = offeredDashboardPanelKinds(false, () => false);
+  assert.equal(without.length, DASHBOARD_PANEL_KINDS.length - kinds.length);
+  assert.ok(kinds.every((kind) => !without.includes(kind)));
+  assert.ok(
+    offeredDashboardPanelKinds(
+      false,
+      (kind) => kind === "disc-reading",
+    ).includes("disc-reading"),
+  );
 });
 
 test("tiers follow size: smaller is compact, wider and taller is expanded", () => {

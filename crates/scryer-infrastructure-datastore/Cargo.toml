@@ -1,11 +1,12 @@
 [package]
 name = "scryer-infrastructure-datastore"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 publish = false
 build = "build.rs"
 
 [dependencies]
+scryer-codec = { path = "../scryer-codec" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
 scryer-rules = { path = "../scryer-rules" }
@@ -13,7 +14,7 @@ scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }
 scryer-infrastructure-crypto = { path = "../scryer-infrastructure-crypto" }
 scryer-infrastructure-library-search = { path = "../scryer-infrastructure-library-search" }
 async-trait = { workspace = true }
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 blake3 = "1"
 chrono = { workspace = true }
 libsqlite3-sys = { version = "0.40.0", default-features = false, features = ["bundled"] }

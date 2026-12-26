@@ -4,8 +4,8 @@
 
 mod common;
 
-use async_graphql::{Request, Variables};
 use common::TestContext;
+use graphql_turbo::{Request, Variables};
 use scryer_application::{
     TotpCredentialRecord, TotpRepository, UserRepository, testing::AppUseCaseTestExt,
 };
@@ -44,7 +44,7 @@ fn request(
     request
 }
 
-fn error_field(response: &async_graphql::Response, field: &str) -> String {
+fn error_field(response: &graphql_turbo::Response, field: &str) -> String {
     assert_eq!(response.errors.len(), 1, "{response:?}");
     serde_json::to_value(&response.errors[0]).unwrap()["extensions"][field]
         .as_str()
@@ -52,7 +52,7 @@ fn error_field(response: &async_graphql::Response, field: &str) -> String {
         .to_owned()
 }
 
-fn data(response: async_graphql::Response) -> Value {
+fn data(response: graphql_turbo::Response) -> Value {
     assert!(response.errors.is_empty(), "{:?}", response.errors);
     response.data.into_json().unwrap()
 }
@@ -64,7 +64,8 @@ async fn client_management_graphql_requires_session_full_permissions_and_enrolle
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_indexer_client_repository(store));
-    let schema = scryer_interface::build_schema(app, ctx.auth_runtime.clone());
+    let schema =
+        scryer_interface::build_schema(app, ctx.auth_runtime.clone()).expect("the schema is valid");
     let mut actor = User::new_admin("client-operator");
     actor.authorization.app = AppPermissionMask::ALL;
     actor.authorization.loaded = true;
@@ -175,7 +176,8 @@ async fn graphql_client_rotation_revocation_and_disable_invalidate_authenticated
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_indexer_client_repository(store));
-    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    let schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     let mut actor = User::new_admin("client-operator");
     actor.authorization.app = AppPermissionMask::ALL;
     actor.authorization.loaded = true;
@@ -289,7 +291,8 @@ async fn revoking_a_key_disables_the_client_until_a_rotated_key_is_enabled() {
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_indexer_client_repository(store));
-    let schema = scryer_interface::build_schema(app, ctx.auth_runtime.clone());
+    let schema =
+        scryer_interface::build_schema(app, ctx.auth_runtime.clone()).expect("the schema is valid");
     let mut actor = User::new_admin("client-operator");
     actor.authorization.app = AppPermissionMask::ALL;
     actor.authorization.loaded = true;

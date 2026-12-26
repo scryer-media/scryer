@@ -1,3 +1,30 @@
+/** Every level a service log line can carry, most severe first. */
+export const SERVICE_LOG_LEVELS = [
+  "error",
+  "warn",
+  "info",
+  "debug",
+  "trace",
+] as const;
+export type ServiceLogLevel = (typeof SERVICE_LOG_LEVELS)[number];
+
+export const SERVICE_LOG_LEVEL_LABEL_KEYS: Record<ServiceLogLevel, string> = {
+  error: "dashboard.statusError",
+  warn: "system.logLevel.warn",
+  info: "system.logLevel.info",
+  debug: "system.logLevel.debug",
+  trace: "system.logLevel.trace",
+};
+
+/** The level a log line names in any case, or null for one the UI lacks. */
+export function serviceLogLevel(
+  value: string | null | undefined,
+): ServiceLogLevel | null {
+  const name = value?.trim().toLowerCase();
+  if (name === "warning") return "warn";
+  return SERVICE_LOG_LEVELS.find((level) => level === name) ?? null;
+}
+
 export type ServiceLogContext = {
   request?: Record<string, unknown>;
   actor?: Record<string, unknown>;
@@ -7,15 +34,13 @@ export type ServiceLogContext = {
 
 export type ParsedServiceLogLine = {
   timestamp: string;
-  level: string;
+  level: ServiceLogLevel;
   target: string;
   fields: Record<string, unknown>;
   context: ServiceLogContext | null;
   event: Record<string, unknown>;
   human: string;
 };
-
-const LEVELS = new Set(["error", "warn", "info", "debug", "trace"]);
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -68,7 +93,7 @@ function contextSummary(context: ServiceLogContext | null): string[] {
 
 function humanLine(
   timestamp: string,
-  level: string,
+  level: ServiceLogLevel,
   target: string,
   fields: Record<string, unknown>,
   context: ServiceLogContext | null,
@@ -91,10 +116,10 @@ export function parseServiceLogLine(raw: string): ParsedServiceLogLine | null {
   const event = asRecord(value);
   if (!event) return null;
   const timestamp = text(event.timestamp);
-  const level = text(event.level)?.toLowerCase();
+  const level = serviceLogLevel(text(event.level));
   const target = text(event.target);
   const fields = asRecord(event.fields);
-  if (!timestamp || !level || !LEVELS.has(level) || !target || !fields) {
+  if (!timestamp || !level || !target || !fields) {
     return null;
   }
   const context = asRecord(event.context) as ServiceLogContext | null;

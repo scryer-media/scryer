@@ -366,7 +366,7 @@ export function DownloadClientRemotePathMappingsField({
                 id={rowId}
                 className="space-y-2"
               >
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                   <div className="space-y-1">
                     <Label
                       htmlFor={remoteInputId}

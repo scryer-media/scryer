@@ -1,13 +1,14 @@
+import { Hint } from "@/components/common/hint";
 import { ChevronDown, ChevronUp, Lock } from "lucide-react";
 import { Link } from "react-router";
 
-import { ActionTooltip } from "@/components/ui/tooltip";
-import type { DownloadQueueItem } from "@/lib/types";
+import type { DownloadDisplayState, DownloadQueueItem } from "@/lib/types";
 import {
   queueStateClasses,
   type TranslateFn,
 } from "@/lib/utils/activity-utils";
 import { cn } from "@/lib/utils";
+import { importErrorCodeText } from "@/lib/utils/import-error-code";
 import {
   deriveSeedingProgress,
   isPrivateTorrentRow,
@@ -22,7 +23,7 @@ export function ActivityQueueStatusBadge({
   expandLabel,
   onToggle,
 }: {
-  stateKey: string;
+  stateKey: DownloadDisplayState;
   statusLabel: string;
   isExpandable: boolean;
   isExpanded: boolean;
@@ -30,7 +31,7 @@ export function ActivityQueueStatusBadge({
   expandLabel: string;
   onToggle: () => void;
 }) {
-  const className = `inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium ${queueStateClasses[stateKey.toLowerCase()] ?? "border-border bg-muted text-card-foreground"}`;
+  const className = `inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs font-medium ${queueStateClasses[stateKey]}`;
 
   if (!isExpandable) {
     return <span className={className}>{statusLabel}</span>;
@@ -139,18 +140,14 @@ export function ActivityQueueSeedingProgress({
       )}
     >
       {isPrivate ? (
-        <ActionTooltip
-          content={t("queue.seeding.privateTooltip")}
-          wrapperTabIndex={0}
+        <Hint
+          hint={t("queue.seeding.privateTooltip")}
+          data-ui="queue-seeding-private"
+          className="inline-flex items-center text-[var(--scry-accent-text)]"
+          aria-label={t("queue.seeding.private")}
         >
-          <span
-            data-ui="queue-seeding-private"
-            className="inline-flex items-center text-[var(--scry-accent-text)]"
-            aria-label={t("queue.seeding.private")}
-          >
-            <Lock className="h-3 w-3" aria-hidden="true" />
-          </span>
-        </ActionTooltip>
+          <Lock className="h-3 w-3" aria-hidden="true" />
+        </Hint>
       ) : null}
       {seeding ? (
         <span data-ui="queue-seeding-state" className={seeding.toneClass}>
@@ -189,7 +186,7 @@ export function ActivityQueueDetailsPanel({
       id={detailId}
       className="rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3"
     >
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             {t("queue.releaseTitle")}
@@ -204,8 +201,8 @@ export function ActivityQueueDetailsPanel({
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 {t("queue.errorCode")}
               </p>
-              <p className="mt-1 break-words text-sm font-[family-name:var(--font-code)] text-foreground">
-                {errorCode}
+              <p className="mt-1 break-words text-sm text-foreground">
+                {importErrorCodeText(errorCode, t)}
               </p>
             </>
           ) : null}

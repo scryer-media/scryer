@@ -1,3 +1,5 @@
+import { knownCode } from "./known-code.ts";
+
 /** What keeps others on the network from a share's traffic. */
 export type NetworkShareProtection = "ENCRYPTED" | "SIGNED" | "UNPROTECTED";
 
@@ -11,7 +13,6 @@ const PROTECTION_KEYS = {
 export function networkShareProtectionLabelKey(
   protection: string,
 ): string | null {
-  return Object.hasOwn(PROTECTION_KEYS, protection)
-    ? PROTECTION_KEYS[protection as NetworkShareProtection]
-    : null;
+  const known = knownCode(PROTECTION_KEYS, protection);
+  return known && PROTECTION_KEYS[known];
 }

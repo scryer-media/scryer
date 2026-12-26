@@ -109,7 +109,7 @@ async fn apply_no_video_import_backoff(
         .unwrap_or(1);
 
     if attempts >= NO_VIDEO_BLOCK_AFTER_UNCHANGED_ATTEMPTS {
-        let result_json = serde_json::to_string(result).ok();
+        let result_json = scryer_codec::json::to_string(result).ok();
         if let Err(err) = app
             .update_import_status_and_notify(&result.import_id, ImportStatus::Skipped, result_json)
             .await
@@ -134,7 +134,7 @@ async fn apply_no_video_import_backoff(
     };
     let next_retry_at = Utc::now() + delay;
 
-    let result_json = serde_json::to_string(result).ok();
+    let result_json = scryer_codec::json::to_string(result).ok();
     if let Err(err) = app
         .update_import_status_and_notify(&result.import_id, ImportStatus::Pending, result_json)
         .await
@@ -303,7 +303,7 @@ async fn block_import_at_retry_limit(
         crate::tracked_downloads::IMPORT_STALLED_PASS_LIMIT,
     );
     let mut blocked = result.clone();
-    blocked.reason_code = Some(crate::error_reasons::import::RETRY_LIMIT_REACHED.to_string());
+    blocked.reason_code = Some(crate::ImportReason::RetryLimitReached.code().to_string());
     blocked.error_message = Some(message.clone());
     let status = match result.decision {
         ImportDecision::Failed => ImportStatus::Failed,
@@ -314,7 +314,7 @@ async fn block_import_at_retry_limit(
         .update_import_status_and_notify(
             &result.import_id,
             status,
-            serde_json::to_string(&blocked).ok(),
+            scryer_codec::json::to_string(&blocked).ok(),
         )
         .await
     {
@@ -333,7 +333,7 @@ async fn block_import_at_retry_limit(
     );
     td.client_item.attention_reason = Some(message.clone());
     td.client_item.attention_reason_code =
-        Some(crate::error_reasons::import::RETRY_LIMIT_REACHED.to_string());
+        Some(crate::ImportReason::RetryLimitReached.code().to_string());
     td.block_import_after_retry_limit(message);
 }
 
@@ -378,7 +378,7 @@ pub(crate) async fn settle_released_import_hold(
 ) -> AppResult<ReleasedHoldVerdict> {
     let Some(completed) = td.completed_source.clone() else {
         return Err(crate::AppError::validation_refused(
-            crate::error_reasons::import::COMPLETED_DOWNLOAD_NOT_OBSERVED_YET,
+            crate::ImportReason::CompletedDownloadNotObservedYet,
             "the completed download has not been observed yet; release again once it has",
         ));
     };
@@ -397,7 +397,7 @@ pub(crate) async fn settle_released_import_hold(
         ResolvedCompletedDownloadOriginForImport::NoScryerOrigin => {
             if td.client_item.is_scryer_origin {
                 return Err(crate::AppError::validation_refused(
-                    crate::error_reasons::import::GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED,
+                    crate::ImportReason::GrabDownloadCameCouldNotResolved,
                     "the grab this download came from could not be resolved; release again \
                          once it can",
                 ));
@@ -550,7 +550,11 @@ fn import_refusal_settles_torrent(
     result: &ImportResult,
 ) -> bool {
     let archives_failed = result.skip_reason == Some(ImportSkipReason::ArchiveExtractionBlocked)
-        && result.reason_code.as_deref() == Some(crate::error_reasons::archive_extraction::BLOCKED);
+        && result
+            .reason_code
+            .as_deref()
+            .and_then(crate::ArchiveExtractionReason::parse)
+            == Some(crate::ArchiveExtractionReason::Blocked);
     result.decision != ImportDecision::Imported
         && !result.needs_reconciliation
         // A file nobody could read was not refused by the library.
@@ -682,7 +686,7 @@ pub(super) async fn apply_import_pass_result(
                 )
                 .await;
             let facet = resolved_facet
-                .or_else(|| crate::import_workflow::facet_from_tracked_label(td.facet.as_deref()));
+                .or_else(|| crate::import_workflow::facet_from_tracked_label(td.facet.as_stored()));
             let routing_key = if td.client_id.trim().is_empty() {
                 td.client_type.as_str()
             } else {
@@ -870,7 +874,7 @@ pub(super) async fn apply_import_pass_result(
             block_import_at_retry_limit(app, td, &result, "the same failure repeated").await;
             return false;
         }
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         if let Err(err) = app
             .update_import_status_and_notify(&result.import_id, ImportStatus::Pending, result_json)
             .await

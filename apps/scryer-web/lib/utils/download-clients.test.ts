@@ -9,6 +9,9 @@ import {
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
   downloadClientConnectionTestBlocker,
+  downloadClientIsTestedOnSave,
+  downloadClientTakesArchivePassword,
+  downloadClientTypeLabel,
   isFileBackedDownloadClientConfigField,
   isApiKeyDownloadClientType,
   isBetaDownloadClientType,
@@ -17,7 +20,10 @@ import {
   normalizeDownloadClientDraft,
 } from "./download-clients.ts";
 import { providerConfigValuesToRecord } from "./provider-config.ts";
-import { DEFAULT_PORT_FOR_CLIENT_TYPE } from "../constants/download-clients.ts";
+import {
+  DEFAULT_PORT_FOR_CLIENT_TYPE,
+  KNOWN_DOWNLOAD_CLIENT_TYPES,
+} from "../constants/download-clients.ts";
 import en from "../i18n/locales/en.ts";
 import type { ConfigFieldDef, DownloadClientDraft } from "../types/index.ts";
 
@@ -609,9 +615,7 @@ test("InfiniDysk is offered as a server client that saves its API key", () => {
   assert.equal(values.get("client_type")?.stringValue, "infinidysk");
 });
 
-test("a Weaver with no API key is saved without a connection test", async () => {
-  const { downloadClientIsTestedOnSave } =
-    await import("./download-clients.ts");
+test("a Weaver with no API key is saved without a connection test", () => {
   const none = new Set<string>();
   assert.equal(downloadClientIsTestedOnSave("weaver", "  ", none), false);
   assert.equal(downloadClientIsTestedOnSave("Weaver", "", none), false);
@@ -621,4 +625,19 @@ test("a Weaver with no API key is saved without a connection test", async () => 
     true,
   );
   assert.equal(downloadClientIsTestedOnSave("sabnzbd", "", none), true);
+});
+
+test("a client type reads as its product name, and any other plugin type as itself", () => {
+  assert.equal(downloadClientTypeLabel("qbittorrent"), "qBittorrent");
+  assert.equal(downloadClientTypeLabel("SABnzbd"), "SABnzbd");
+  assert.equal(downloadClientTypeLabel("rtorrent"), "rTorrent");
+  assert.equal(downloadClientTypeLabel("some-plugin"), "some-plugin");
+});
+
+test("only the usenet clients that accept one are offered an archive password", () => {
+  assert.deepEqual(
+    KNOWN_DOWNLOAD_CLIENT_TYPES.filter(downloadClientTakesArchivePassword),
+    ["weaver", "sabnzbd", "nzbget"],
+  );
+  assert.equal(downloadClientTakesArchivePassword("some-plugin"), false);
 });

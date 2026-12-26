@@ -50,6 +50,7 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useLibraryScanProgress } from "@/lib/context/library-scan-progress-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { facetForView } from "@/lib/facets/registry";
+import { viewFromFacet } from "@/lib/facets/helpers";
 import {
   bindPendingImportMutation,
   choosePendingImportLibraryNumberingMutation,
@@ -84,6 +85,7 @@ import {
   metadataResultExternalIds,
   type KindedExternalIdInput,
 } from "@/lib/utils/metadata-result-external-ids";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 type PendingImportsContainerProps = {
@@ -237,32 +239,16 @@ function buildPendingImportResolveTitleInput(
   return title;
 }
 
-function viewForPendingImportFacet(
-  facet: PendingImportItem["facet"],
-): Extract<ViewId, "movies" | "series" | "anime"> {
-  switch (facet) {
-    case "MOVIE":
-      return "movies";
-    case "SERIES":
-      return "series";
-    case "ANIME":
-      return "anime";
-  }
-}
-
 function pendingImportKnownTitleHref(item: PendingImportItem): string | null {
   const titleId = item.titleId?.trim();
-  if (!titleId) {
+  const view = viewFromFacet(item.facet);
+  if (!titleId || !view) {
     return null;
   }
 
   const titleSlug = item.titleSlug?.trim() || null;
   const librarySlug = item.librarySlug?.trim() || null;
-  const path = buildOverviewDetailPath(
-    viewForPendingImportFacet(item.facet),
-    librarySlug,
-    titleSlug,
-  );
+  const path = buildOverviewDetailPath(view, librarySlug, titleSlug);
   if (titleSlug && librarySlug) {
     return path;
   }
@@ -1674,7 +1660,7 @@ export const PendingImportsContainer = React.memo(
         <div className="min-h-0 flex-1 bg-transparent">
           <div
             {...menuGesture}
-            className="mx-auto w-full max-w-[1180px] space-y-5 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-12"
+            className={`mx-auto w-full max-w-[1180px] space-y-5 md:pb-12 ${PAGE_GUTTER_CLASS}`}
           >
             <div className="flex flex-wrap items-end gap-4">
               <div className="min-w-0 flex-1">

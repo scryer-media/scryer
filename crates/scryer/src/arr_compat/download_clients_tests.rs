@@ -119,7 +119,7 @@ async fn arr_compat_download_clients_need_manage_titles() {
         assert_eq!(status, axum::http::StatusCode::FORBIDDEN, "{body}");
         assert_eq!(
             body["reason"],
-            scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED
+            scryer_application::AuthorizationReason::LibraryAccessDenied.code()
         );
     })
     .await

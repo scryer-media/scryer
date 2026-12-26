@@ -1,0 +1,67 @@
+# Accept the disc's read for a chosen title held because it plays a file
+# the read could not read whole, or for all such titles. Places nothing by
+# itself: the title goes on as the others do.
+# Needs the operator's yes. Variables: {"importId": "...", "discTitleId": null}
+mutation AcceptOpticalRead($importId: ID!, $discTitleId: ID) {
+  acceptOpticalRead(importId: $importId, discTitleId: $discTitleId) {
+    id
+    driveId
+    discLabel
+    discType
+    state
+    readPhase
+    selectionPhase
+    attempt
+    attentionCode
+    attentionFacts
+    readerKind
+    readersTried {
+      reader
+      endCode
+      readBytes
+      totalBytes
+      cause {
+        kind
+        file
+        count
+        of
+        expectedBytes
+        actualBytes
+        message
+        error
+        exitStatus
+        uploadStage
+        uploadFault
+        uploadStatus
+        uploadRefusal
+      }
+    }
+    readDetail
+    readCause {
+      kind
+      file
+      count
+      of
+      expectedBytes
+      actualBytes
+      message
+      error
+      exitStatus
+      uploadStage
+      uploadFault
+      uploadStatus
+      uploadRefusal
+    }
+    readerChoice
+    hashesUnverified
+    earlierReadKept
+    totalBytes
+    receivedBytes
+    titleId
+    titleName
+    titleFacet
+    qualityProfileName
+    expiresAt
+    viewerCanCancel
+  }
+}

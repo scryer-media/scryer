@@ -174,10 +174,10 @@ async fn stored_title(ctx: &TestContext, title_id: &str) -> Title {
 }
 
 async fn numbering_and_mark(ctx: &TestContext, title_id: &str) -> (LibraryNumbering, bool) {
-    let tags = stored_title(ctx, title_id).await.tags;
+    let options = stored_title(ctx, title_id).await.options;
     (
-        LibraryNumbering::from_title_tags(&tags),
-        scryer_domain::library_layout_applied(&tags),
+        options.effective_library_numbering(),
+        options.library_layout_applied,
     )
 }
 
@@ -366,17 +366,18 @@ async fn one_stray_file_cannot_decide_against_many() {
 /// Put a fixture title on Community numbering while it has no files, the way
 /// the Edit page does. That records the mark, with nothing on disk yet.
 async fn pin_community_without_files(ctx: &TestContext, fixture: &Fixture) {
-    let tags = stored_title(ctx, &fixture.title_id).await.tags;
-    let tags = tags
-        .into_iter()
-        .filter(|tag| !tag.starts_with(scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX))
-        .chain(std::iter::once(format!(
-            "{}community",
-            scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX
-        )))
-        .collect();
+    let settings = scryer_domain::TitleSettingsPatch {
+        library_numbering: Some(Some(LibraryNumbering::Community)),
+        ..Default::default()
+    };
     ctx.app
-        .update_title_metadata(&actor(ctx).await, &fixture.title_id, None, None, Some(tags))
+        .update_title_metadata(
+            &actor(ctx).await,
+            &fixture.title_id,
+            None,
+            None,
+            Some(settings),
+        )
         .await
         .expect("pin community");
     assert_eq!(
@@ -454,7 +455,9 @@ async fn a_first_scan_that_adopts_a_numbering_clears_the_titles_choice() {
             display_name: "Tidewater Lanterns - held.mkv".to_string(),
             query: "Tidewater Lanterns".to_string(),
             year_hint: None,
-            reason_code: "library_layout_choice_required".to_string(),
+            reason_code: scryer_application::StoredPendingImportReason::parse(
+                "library_layout_choice_required",
+            ),
             error_message: None,
             search_attempts: Vec::new(),
             size_bytes: None,
@@ -526,12 +529,9 @@ async fn a_first_scan_with_nothing_to_tell_links_as_it_always_has() {
             numbering_and_mark(&ctx, title_id).await,
             (LibraryNumbering::Official, false)
         );
-        let tags = stored_title(&ctx, title_id).await.tags;
-        assert!(
-            !tags
-                .iter()
-                .any(|tag| tag.starts_with(scryer_domain::LIBRARY_NUMBERING_TAG_PREFIX)),
-            "{tags:?}"
+        assert_eq!(
+            stored_title(&ctx, title_id).await.options.library_numbering,
+            None
         );
     }
     let neutral_links = links(&ctx, &with_bridge.title_id).await;

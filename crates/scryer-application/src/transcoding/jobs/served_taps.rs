@@ -24,7 +24,7 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 
-use scryer_matroska_join::{JoinLimits, ServedOptions, ServedPackets, ServedTap};
+use scryer_transcode_link::join::{JoinLimits, ServedOptions, ServedPackets, ServedTap};
 
 use super::TranscodeSource;
 
@@ -246,7 +246,7 @@ impl ServedTaps {
 mod tests {
     use std::path::PathBuf;
 
-    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+    use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
 
     use super::*;
 

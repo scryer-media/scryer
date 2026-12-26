@@ -39,7 +39,7 @@ async fn api_key_management_schema_exec(
     let response = ctx
         .schema
         .execute(
-            async_graphql::Request::new(query)
+            graphql_turbo::Request::new(query)
                 .data(actor.clone())
                 .data(scryer_interface::context::ApiKeyManagementSession)
                 .data(scryer_interface::context::MfaVerification {
@@ -2128,7 +2128,7 @@ async fn ws_connection_exec(
     user: &User,
     revocation: &scryer_interface::context::UserRevocationWatch,
 ) -> Value {
-    let request = async_graphql::Request::new(query)
+    let request = graphql_turbo::Request::new(query)
         .data(user.clone())
         .data(scryer_interface::context::ConnectionAuthEpoch(
             ctx.auth_runtime.snapshot().epoch,
@@ -2947,6 +2947,8 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
         .expect("custom library should expose its root");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: "Scoped Delete Movie".to_string(),
         library_id: custom_library_id.clone(),
@@ -3333,6 +3335,8 @@ async fn subtitle_search_and_download_require_manage_subtitles() {
         .expect("subtitle library should expose its root");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: "Harbor Lantern".to_string(),
         library_id: library_id.clone(),

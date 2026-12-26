@@ -268,7 +268,7 @@ export default function ArrCustomFormatImportDialog({
     >
       <DialogContent
         id="settings-rules-arr-custom-format-import-dialog"
-        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        className="sm:max-h-[90dvh] sm:max-w-2xl"
         onInteractOutside={(event) =>
           (translating || connectBusy) && event.preventDefault()
         }
@@ -285,7 +285,7 @@ export default function ArrCustomFormatImportDialog({
             <Label className="mb-2 block">
               {t("settings.arrImportSource")}
             </Label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {(["sonarr", "radarr"] as const).map((option) => (
                 <Button
                   key={option}

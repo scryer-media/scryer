@@ -80,8 +80,8 @@ async fn insert_title(
     .expect("insert title");
     for event in 0..3 {
         sqlx::query(
-            "INSERT INTO history_events (id, event_type, actor_user_id, title_id, message, occurred_at, source, created_at, metadata_json) \
-             VALUES (?, 'test', NULL, ?, 'synthetic history', ?, NULL, ?, NULL)",
+            "INSERT INTO history_events (id, event_type, actor_user_id, title_id, message, occurred_at, source, created_at) \
+             VALUES (?, 'test', NULL, ?, 'synthetic history', ?, NULL, ?)",
         )
         .bind(format!("{id}-history-{event}"))
         .bind(id)

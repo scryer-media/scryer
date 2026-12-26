@@ -26,12 +26,13 @@ use scryer_domain::{
 };
 use tokio_util::sync::CancellationToken;
 
+use super::orchestration::SubtitleFileFacts;
 use super::profiles::{
     DEFAULT_SUBTITLE_PROFILE_ID, SubtitleLanguageProfile, normalize_profile, resolve_profile_id,
 };
 use super::search_backoff::{SubtitleSearchBackoff, wanted_languages_key};
 use super::wanted::{EmbeddedSubtitlePolicy, SubtitleLanguagePref};
-use crate::{AppError, AppResult, AppUseCase, SubtitleWantedRepository, TitleMediaFile};
+use crate::{AppError, AppResult, AppUseCase, MediaFileSubtitleFacts, SubtitleWantedRepository};
 
 /// The event-log subscriber that keeps the list current.
 pub(crate) const SUBTITLE_MISSING_SUBSCRIBER: &str = "subtitle_missing";
@@ -176,10 +177,10 @@ pub struct SubtitleOcrOrigin {
 /// now, a row waiting or failed keeps its state, and anything else waits for
 /// the nightly run. A row OCR cannot serve, or any row while OCR is off, has
 /// none.
-pub(crate) fn assign_ocr_states(
+pub(crate) fn assign_ocr_states<F: SubtitleFileFacts>(
     computed: &mut [SubtitleMissingRow],
     current: &[SubtitleMissingRow],
-    files: &HashMap<&str, &TitleMediaFile>,
+    files: &HashMap<&str, &F>,
     origin: &SubtitleOcrOrigin,
     ocr_enabled: bool,
 ) {
@@ -192,7 +193,7 @@ pub(crate) fn assign_ocr_states(
             && files.get(row.media_file_id.as_str()).is_some_and(|file| {
                 row.missing
                     .iter()
-                    .any(|pref| super::generation::ocr_source_for(file, pref).is_some())
+                    .any(|pref| super::generation::ocr_source_for(*file, pref).is_some())
             });
         let (state, reason) = if !eligible {
             (None, None)
@@ -374,10 +375,10 @@ impl SubtitleProfileResolver {
 /// The rows of one title's files. `files` holds one row per episode a file
 /// carries; `unmonitored` the title's unmonitored episodes.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn missing_rows_for_title(
+pub(crate) fn missing_rows_for_title<F: SubtitleFileFacts>(
     title: &Title,
     profile: &SubtitleLanguageProfile,
-    files: &[&TitleMediaFile],
+    files: &[&F],
     unmonitored: &HashSet<String>,
     downloads: &HashMap<&str, Vec<SubtitleDownload>>,
     backoffs: &HashMap<&str, Vec<&SubtitleSearchBackoff>>,
@@ -389,11 +390,11 @@ pub(crate) fn missing_rows_for_title(
     }
     let wanted_key = wanted_languages_key(&profile.languages());
     let mut order = Vec::new();
-    let mut by_file: HashMap<&str, Vec<&TitleMediaFile>> = HashMap::new();
+    let mut by_file: HashMap<&str, Vec<&F>> = HashMap::new();
     for file in files {
-        let rows = by_file.entry(file.id.as_str()).or_default();
+        let rows = by_file.entry(file.id()).or_default();
         if rows.is_empty() {
-            order.push(file.id.as_str());
+            order.push(file.id());
         }
         rows.push(file);
     }
@@ -403,13 +404,12 @@ pub(crate) fn missing_rows_for_title(
         let file = rows[0];
         let existing = downloads.get(file_id).map(Vec::as_slice).unwrap_or(&[]);
         let embedded = super::orchestration::embedded_subtitle_streams(file);
-        let missing = profile.missing_for_file(&file.audio_languages, existing, &embedded, policy);
+        let missing = profile.missing_for_file(file.audio_languages(), existing, &embedded, policy);
         if missing.is_empty() {
             continue;
         }
         let carries_monitored_episode = rows.iter().any(|row| {
-            row.episode_id
-                .as_ref()
+            row.episode_id()
                 .is_none_or(|episode| !unmonitored.contains(episode))
         });
         let file_backoffs = backoffs.get(file_id).map(Vec::as_slice).unwrap_or(&[]);
@@ -425,7 +425,7 @@ pub(crate) fn missing_rows_for_title(
             .min()
             .unwrap_or_else(due_now);
         out.push(SubtitleMissingRow {
-            media_file_id: file.id.clone(),
+            media_file_id: file.id().to_string(),
             title_id: title.id.clone(),
             library_id: title.library_id.clone(),
             facet: title.facet.as_str().to_string(),
@@ -517,23 +517,13 @@ impl AppUseCase {
                 plugin_provider.supports_catalog_search_for_provider(&config.provider_type)
             })
             .collect::<Vec<_>>();
-        for facet in [
-            scryer_domain::MediaFacet::Movie,
-            scryer_domain::MediaFacet::Series,
-            scryer_domain::MediaFacet::Anime,
-        ] {
-            let facet = facet.as_str();
+        for definition in crate::facet_definitions() {
             keys.insert(
-                facet.to_string(),
+                definition.id.to_string(),
                 super::search_backoff::enabled_providers_key(
                     configs
                         .iter()
-                        .filter(|config| {
-                            config
-                                .enabled_facets
-                                .iter()
-                                .any(|enabled| enabled.eq_ignore_ascii_case(facet))
-                        })
+                        .filter(|config| config.enabled_facets.names(&definition.facet))
                         .map(|config| config.id.as_str()),
                 ),
             );
@@ -606,7 +596,7 @@ impl AppUseCase {
             self.services
                 .library
                 .media_files
-                .list_media_files_for_titles(&ids)
+                .list_media_file_subtitle_facts_for_titles(&ids)
                 .await?
         };
         let mut file_ids = files.iter().map(|file| file.id.clone()).collect::<Vec<_>>();
@@ -642,7 +632,30 @@ impl AppUseCase {
                 .into_iter()
                 .collect::<HashSet<_>>()
         };
-        let current = repo.list_subtitle_missing_for_titles(title_ids).await?;
+        let mut current = repo.list_subtitle_missing_for_titles(title_ids).await?;
+        // A title missing from the read above is either gone, and its rows go
+        // with it, or still there with a facet that cannot be read. The rows of
+        // the second kind stay as they are.
+        let mut absent = current
+            .iter()
+            .map(|row| row.title_id.as_str())
+            .collect::<BTreeSet<_>>();
+        for title in &titles {
+            absent.remove(title.id.as_str());
+        }
+        if !absent.is_empty() {
+            let absent = absent.into_iter().map(String::from).collect::<Vec<_>>();
+            let unreadable = self
+                .services
+                .catalog
+                .titles
+                .list_library_ids_for_titles(&absent)
+                .await?
+                .into_iter()
+                .map(|(title_id, _)| title_id)
+                .collect::<HashSet<_>>();
+            current.retain(|row| !unreadable.contains(&row.title_id));
+        }
 
         let mut downloads_by_file: HashMap<&str, Vec<SubtitleDownload>> = HashMap::new();
         for download in &downloads {
@@ -658,7 +671,7 @@ impl AppUseCase {
                 .or_default()
                 .push(row);
         }
-        let mut files_by_title: HashMap<&str, Vec<&TitleMediaFile>> = HashMap::new();
+        let mut files_by_title: HashMap<&str, Vec<&MediaFileSubtitleFacts>> = HashMap::new();
         for file in &files {
             files_by_title
                 .entry(file.title_id.as_str())
@@ -1133,22 +1146,20 @@ impl SubtitleManagedLibraries {
 
 /// The cursor a client sends back for the page after `row`.
 pub(crate) fn encode_missing_cursor(row: &SubtitleMissingRow) -> String {
-    use base64::Engine as _;
     let cursor = SubtitleMissingPageCursor::from(row);
-    base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .encode(serde_json::to_vec(&cursor).unwrap_or_default())
+    base64_simd::URL_SAFE_NO_PAD
+        .encode_to_string(scryer_codec::json::to_vec(&cursor).unwrap_or_default())
 }
 
 /// A cursor a client sent back, refused when the server did not make it.
 pub(crate) fn decode_missing_cursor(text: &str) -> AppResult<SubtitleMissingPageCursor> {
-    use base64::Engine as _;
-    base64::engine::general_purpose::URL_SAFE_NO_PAD
-        .decode(text.trim())
+    base64_simd::URL_SAFE_NO_PAD
+        .decode_to_vec(text.trim())
         .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .and_then(|bytes| scryer_codec::json::from_slice(&bytes).ok())
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::subtitles::MISSING_CURSOR_INVALID,
+                crate::SubtitleReason::MissingCursorInvalid,
                 "The page cursor is not valid",
             )
         })
@@ -1275,6 +1286,10 @@ pub fn rebuild_scope(library_id: Option<&str>) -> String {
     library_id.map_or_else(|| "all".to_string(), |id| format!("library:{id}"))
 }
 
+fn facet_readable(row: &SubtitleMissingRow) -> bool {
+    scryer_domain::MediaFacet::from_stored(&row.facet).is_ok()
+}
+
 #[async_trait]
 impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
     async fn list_subtitle_profiles(&self) -> AppResult<Vec<SubtitleLanguageProfile>> {
@@ -1310,7 +1325,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .any(|existing| existing.id != profile.id && existing.name == profile.name)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::PROFILE_NAME_TAKEN,
+                crate::SubtitleReason::ProfileNameTaken,
                 "another subtitle language profile has this name",
             ));
         }
@@ -1491,7 +1506,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .missing
             .values()
             .filter(|row| row.monitored && library_ids.contains(&row.library_id))
-            .filter(|row| ocr.keeps(row.ocr_state))
+            .filter(|row| ocr.keeps(row.ocr_state) && facet_readable(row))
             .filter(|row| {
                 after.is_none_or(|after| {
                     key(row)
@@ -1539,7 +1554,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .missing
             .values()
             .filter(|row| row.monitored && library_ids.contains(&row.library_id))
-            .filter(|row| ocr.keeps(row.ocr_state))
+            .filter(|row| ocr.keeps(row.ocr_state) && facet_readable(row))
             .count() as i64)
     }
 
@@ -1567,7 +1582,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .state()
             .missing
             .values()
-            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state))
+            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state) && facet_readable(row))
             .filter(|row| !skip_facets.contains(&row.facet))
             .filter(|row| after.is_none_or(|after| row.media_file_id.as_str() > after))
             .cloned()
@@ -1585,7 +1600,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .state()
             .missing
             .values()
-            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state))
+            .filter(|row| row.monitored && row.ocr_state == Some(ocr_state) && facet_readable(row))
             .count() as i64)
     }
 
@@ -1789,6 +1804,7 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::TitleMediaFile;
     use scryer_domain::{DomainEventStream, FilmFileLinkEventData};
 
     fn ocr_file(id: &str) -> TitleMediaFile {
@@ -1888,6 +1904,28 @@ mod tests {
         let mut rows = computed();
         assign_ocr_states(&mut rows, &current, &by_id, &origin, false);
         assert!(rows.iter().all(|row| row.ocr_state.is_none()));
+    }
+
+    #[test]
+    fn a_page_cursor_is_unpadded_base64_with_space_around_it_ignored() {
+        // Two characters past a whole group, so a padded form would differ.
+        let json = br#"{"library_id":"l","sort_title":"a title","media_file_id":"f"}"#;
+        let text = base64_simd::URL_SAFE_NO_PAD.encode_to_string(json);
+        for accepted in [text.clone(), format!(" {text}\n")] {
+            let cursor = decode_missing_cursor(&accepted).expect("a cursor the server made");
+            assert_eq!(cursor.library_id, "l");
+            assert_eq!(cursor.sort_title, "a title");
+            assert_eq!(cursor.media_file_id, "f");
+        }
+        let padding = "=".repeat((4 - text.len() % 4) % 4);
+        assert!(!padding.is_empty());
+        for refused in [
+            format!("{text}{padding}"),
+            text.replacen('e', "!", 1),
+            String::new(),
+        ] {
+            assert!(decode_missing_cursor(&refused).is_err(), "{refused:?}");
+        }
     }
 
     /// A due time moves up to the next whole second unless it is one.

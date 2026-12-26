@@ -21,6 +21,11 @@ mod tray_ipc;
 /// apart.
 mod bundle_relaunch;
 
+/// The messages this binary and the server it started exchange. Both binaries
+/// compile this file so they cannot drift apart.
+#[cfg(any(windows, target_os = "macos", test))]
+mod tray_control;
+
 /// The per-user "start Scryer when I sign in" registration, shared verbatim
 /// with `scryer.exe` and its MSI upgrade helper.
 #[cfg(windows)]
@@ -33,6 +38,10 @@ mod windows_startup;
 #[cfg(any(windows, target_os = "macos", test))]
 #[path = "tray/shared.rs"]
 mod shared;
+
+#[cfg(any(windows, target_os = "macos", test))]
+#[path = "tray/control.rs"]
+mod control;
 
 #[cfg(windows)]
 #[path = "tray/windows.rs"]

@@ -573,7 +573,8 @@ async fn a_deleting_rule_is_never_stored_without_a_maximum() {
                 destructive: true,
                 ..scryer_application::lifecycle_rules::LifecycleDeclaredActions::none()
             }
-            .to_persisted_json();
+            .to_persisted_json()
+            .unwrap();
         revision
     };
     let required = scryer_application::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_REQUIRED;

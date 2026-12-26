@@ -1,11 +1,11 @@
 use super::*;
 use crate::discovery::{
-    DiscoveryContextDefaults, DiscoveryLibraryContext, LibraryGraphRebuildSummary,
+    DiscoveryContextDefaults, DiscoveryLibraryContext, LibraryGraphRebuildSummary, SnapshotRecords,
     build_projected_discovery_library_context, coalesce_pending_context_change,
     discovery_library_growth_warrants_snapshot, incremental_item_records,
     library_graph_facets_for_changes, pending_context_change_from_domain_event,
     pending_context_changes_need_snapshot_reconciliation, public_feed_item_records,
-    public_feed_section_records, snapshot_facet_records, snapshot_item_records,
+    public_feed_section_records,
 };
 use crate::domain_events::{DomainEventActor, new_job_run_domain_event};
 use crate::scheduler;
@@ -83,14 +83,7 @@ impl JobExecutionPrincipal {
 
 fn apply_library_scan_session_to_job_run(run: &mut JobRun, session: LibraryScanSession) {
     run.library_scan_progress = Some(session.clone());
-    run.status = match session.status {
-        LibraryScanStatus::Discovering => JobRunStatus::Discovering,
-        LibraryScanStatus::Running => JobRunStatus::Running,
-        LibraryScanStatus::Completed => JobRunStatus::Completed,
-        LibraryScanStatus::Canceled => JobRunStatus::Warning,
-        LibraryScanStatus::Warning => JobRunStatus::Warning,
-        LibraryScanStatus::Failed => JobRunStatus::Failed,
-    };
+    run.status = JobRunStatus::of_library_scan(&session.status);
     if run.status.is_terminal() {
         run.completed_at = Some(session.updated_at);
     }
@@ -500,7 +493,7 @@ fn plugin_registry_refresh_outcome(
         message.push_str(&format!("; {failed_count} failed"));
     }
 
-    let summary_json = serde_json::to_string(&json!({
+    let summary_json = scryer_codec::json::to_string(&json!({
         "updated": report.updated,
         "failed": report.failed,
         "error": report.error,
@@ -690,7 +683,7 @@ impl JobExecutionOutcome {
     fn from_library_scan(summary: &LibraryScanSummary) -> Self {
         Self::new(
             Some(summary_text_from_library_scan(summary)),
-            serde_json::to_string(&LibraryScanRunSummary {
+            scryer_codec::json::to_string(&LibraryScanRunSummary {
                 scanned: summary.scanned,
                 matched: summary.matched,
                 imported: summary.imported,
@@ -911,10 +904,13 @@ impl AppUseCase {
                 now.format("%Y-%m-%d %H:%M"),
                 now.format("%:z")
             );
+            job.schedule.host_clock = Some(now.fixed_offset());
+            let state = self.runtime.catalog.artwork_job_state.read().await;
             job.description = format!(
                 "Encode pending artwork. Run now overrides the nightly window. {}.",
-                self.runtime.catalog.artwork_wait_reason.read().await,
+                *state,
             );
+            job.wait_reason = state.wait_reason();
         }
         definitions.extend(self.custom_job_definitions());
         Ok(definitions)
@@ -1960,7 +1956,7 @@ impl AppUseCase {
                 .await
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::SCAN_ALREADY_RUNNING,
+                    crate::LibraryReason::ScanAlreadyRunning,
                     format!("{} library scan is already running", facet.as_str()),
                 ));
             }
@@ -2197,7 +2193,7 @@ impl AppUseCase {
                 if failures.is_empty() {
                     Ok(JobExecutionOutcome::new(
                         Some(format!("Synced {synced_count} enabled Prowlarr parent(s)")),
-                        serde_json::to_string(&CountSummary {
+                        scryer_codec::json::to_string(&CountSummary {
                             count: synced_count,
                         })
                         .ok(),
@@ -2209,7 +2205,7 @@ impl AppUseCase {
                             "Synced {synced_count} enabled Prowlarr parent(s); {} failed",
                             failures.len()
                         )),
-                        serde_json::to_string(&json!({
+                        scryer_codec::json::to_string(&json!({
                             "syncedCount": synced_count,
                             "failedCount": failures.len(),
                             "failures": failures,
@@ -2225,7 +2221,7 @@ impl AppUseCase {
                         "Fetched {}, matched {}, grabbed {}",
                         report.releases_fetched, report.releases_matched, report.releases_grabbed
                     )),
-                    serde_json::to_string(&RssSyncRunSummary {
+                    scryer_codec::json::to_string(&RssSyncRunSummary {
                         releases_fetched: report.releases_fetched,
                         releases_matched: report.releases_matched,
                         releases_grabbed: report.releases_grabbed,
@@ -2262,10 +2258,12 @@ impl AppUseCase {
                     let mut summary = outcome
                         .summary_json
                         .as_deref()
-                        .and_then(|value| serde_json::from_str::<serde_json::Value>(value).ok())
+                        .and_then(|value| {
+                            scryer_codec::json::from_str::<serde_json::Value>(value).ok()
+                        })
                         .unwrap_or_else(|| json!({}));
                     summary["rulePacks"] = json!(packs);
-                    outcome.summary_json = serde_json::to_string(&summary).ok();
+                    outcome.summary_json = scryer_codec::json::to_string(&summary).ok();
                     outcome.idle = false;
                     if !packs.failed.is_empty() {
                         outcome.status_override = Some(JobRunStatus::Warning);
@@ -2282,7 +2280,7 @@ impl AppUseCase {
                         "Removed {} orphaned media files and {} stale release decisions",
                         report.orphaned_media_files, report.stale_release_decisions
                     )),
-                    serde_json::to_string(&HousekeepingRunSummary {
+                    scryer_codec::json::to_string(&HousekeepingRunSummary {
                         orphaned_media_files: report.orphaned_media_files,
                         stale_release_decisions: report.stale_release_decisions,
                         stale_release_attempts: report.stale_release_attempts,
@@ -2323,17 +2321,17 @@ impl AppUseCase {
                         errors,
                         warnings
                     )),
-                    serde_json::to_string(&HealthChecksSummary {
+                    scryer_codec::json::to_string(&HealthChecksSummary {
                         total: results.len(),
                         errors,
                         warnings,
                         checks: results
                             .iter()
                             .map(|result| HealthCheckSummaryItem {
-                                source: result.source.clone(),
+                                source: result.source.as_str().to_string(),
                                 status: result.status.as_str().to_string(),
                                 message: result.message.clone(),
-                                reason: result.reason,
+                                reason: result.reason.map(|reason| reason.as_str()),
                                 facts: result.facts.iter().copied().collect(),
                             })
                             .collect(),
@@ -2378,7 +2376,7 @@ impl AppUseCase {
                     Some(format!(
                         "Submitted {count} externally announced pending releases; indexed releases remain evaluated by RSS"
                     )),
-                    serde_json::to_string(&CountSummary {
+                    scryer_codec::json::to_string(&CountSummary {
                         count: count.try_into().unwrap_or(u32::MAX),
                     })
                     .ok(),
@@ -2394,7 +2392,7 @@ impl AppUseCase {
                     .await?;
                 Ok(JobExecutionOutcome::new(
                     Some(format!("Pruned {count} staged NZB artifacts")),
-                    serde_json::to_string(&CountSummary { count }).ok(),
+                    scryer_codec::json::to_string(&CountSummary { count }).ok(),
                 )
                 .idle_unless(count > 0))
             }
@@ -2407,13 +2405,13 @@ impl AppUseCase {
                         "{} request lease(s) expired, {} started; rules run on their own schedules",
                         report.leases_expired, report.leases_activated
                     )),
-                    serde_json::to_string(&report).ok(),
+                    scryer_codec::json::to_string(&report).ok(),
                 )
                 .idle_unless(report.leases_expired > 0 || report.leases_activated > 0))
             }
             JobKey::LifecycleRuleEvaluation => {
                 let report = self.run_lifecycle_rule_evaluation_job().await?;
-                let summary_json = serde_json::to_string(&report).ok();
+                let summary_json = scryer_codec::json::to_string(&report).ok();
                 // Lease bookkeeping runs whether or not the gate is open, so it
                 // is reported on both paths: an operator reading "nothing was
                 // evaluated" still needs to see that leases moved.
@@ -2455,7 +2453,7 @@ impl AppUseCase {
                     .run_list_sync_job_until(Some(run_id.to_string()), Some(cancellation))
                     .await?;
                 crate::lists::sync::log_list_sync_report(&report);
-                let summary_json = serde_json::to_string(&report).ok();
+                let summary_json = scryer_codec::json::to_string(&report).ok();
                 let summary_text = crate::lists::list_sync_summary(&report);
                 // A failed list is a warning: the others still synced, and the
                 // failed subscription carries its own reason.
@@ -2471,7 +2469,7 @@ impl AppUseCase {
             JobKey::MediaServerSignalSync => {
                 let report = self.run_media_server_signal_sync_job().await?;
                 crate::media_server_signals::log_signal_sync_report(&report);
-                let summary_json = serde_json::to_string(&report).ok();
+                let summary_json = scryer_codec::json::to_string(&report).ok();
                 let summary_text = crate::media_server_signals::signal_sync_summary(&report);
                 // A failed connection, participant or audience read is a
                 // warning, not an error: the sweep still stored everything it
@@ -2507,7 +2505,7 @@ impl AppUseCase {
                 .map_err(|_| AppError::Repository("Full-hash backfill panicked".into()))??;
                 let mut outcome = JobExecutionOutcome::new(
                     Some(summary.summary_text()),
-                    serde_json::to_string(&summary).ok(),
+                    scryer_codec::json::to_string(&summary).ok(),
                 );
                 outcome.status_override = summary.run_status_override();
                 Ok(outcome)
@@ -2517,26 +2515,26 @@ impl AppUseCase {
                 let summary = self.run_subtitle_ocr_backlog(cancellation).await?;
                 let mut outcome = JobExecutionOutcome::new(
                     Some(summary.text()),
-                    serde_json::to_string(&summary).ok(),
+                    scryer_codec::json::to_string(&summary).ok(),
                 );
                 if summary.failed > 0 {
                     outcome.status_override = Some(JobRunStatus::Warning);
                 }
-                outcome.outcome_reason = summary.outcome;
+                outcome.outcome_reason = summary.outcome.map(crate::SubtitleReason::code);
                 Ok(outcome)
             }
             JobKey::ArtworkEncoding => {
                 let summary = self.run_artwork_encoding(run, cancellation).await?;
                 let mut outcome = JobExecutionOutcome::new(
                     Some(summary.text()),
-                    serde_json::to_string(&summary).ok(),
+                    scryer_codec::json::to_string(&summary).ok(),
                 );
                 if summary.failed > 0 {
                     outcome.status_override = Some(JobRunStatus::Warning);
                 }
-                outcome.outcome_reason =
-                    summary.outcome.or((summary.failed > 0)
-                        .then_some(crate::error_reasons::image_jobs::IMAGES_FAILED));
+                outcome.outcome_reason = summary
+                    .outcome
+                    .or((summary.failed > 0).then_some(crate::ImageJobReason::ImagesFailed.code()));
                 Ok(outcome)
             }
             JobKey::TitleImageCacheRefresh => {
@@ -2548,7 +2546,7 @@ impl AppUseCase {
                         "Refreshed artwork URLs for {} title(s) and {} episode(s); image cache reset",
                         summary.title_urls_updated, summary.episode_urls_updated
                     )),
-                    serde_json::to_string(&summary).ok(),
+                    scryer_codec::json::to_string(&summary).ok(),
                 ))
             }
             JobKey::TitleDeletion => Err(AppError::validation_refused(
@@ -2649,7 +2647,7 @@ impl AppUseCase {
         }
 
         let result = match self
-            .run_discovery_sync_job_with_lease(trigger_source, &lease_owner_id)
+            .run_discovery_sync_job_for_current_country(trigger_source, &lease_owner_id)
             .await
         {
             Err(AppError::DiscoveryPresentationSuperseded { run_id }) => {
@@ -2715,9 +2713,50 @@ impl AppUseCase {
         ))
     }
 
+    /// Runs one evaluation for the discovery country as it is now. When an
+    /// administrator changes the country while it runs, what it published
+    /// belongs to the previous country, so another evaluation is asked for at
+    /// once; it finds that generation out of date and rebuilds it.
+    async fn run_discovery_sync_job_for_current_country(
+        &self,
+        trigger_source: JobTriggerSource,
+        lease_owner_id: &str,
+    ) -> AppResult<JobExecutionOutcome> {
+        let country = self.discovery_country().await?;
+        let outcome = self
+            .run_discovery_sync_job_with_lease(trigger_source, country, lease_owner_id)
+            .await?;
+        if self.discovery_country().await? != country {
+            self.advertise_job_next_run_at(JobKey::DiscoverySync, self.runtime.environment.now())
+                .await;
+        }
+        Ok(outcome)
+    }
+
+    /// Whether a stored generation was built for a country other than
+    /// `country`. A generation whose run is gone cannot be told apart and is
+    /// left to its normal schedule.
+    async fn discovery_generation_is_for_another_country(
+        &self,
+        run_id: Option<&str>,
+        country: crate::DiscoveryCountry,
+    ) -> AppResult<bool> {
+        let Some(run_id) = run_id else {
+            return Ok(false);
+        };
+        Ok(self
+            .services
+            .library
+            .discovery
+            .get_discovery_sync_run(run_id)
+            .await?
+            .is_some_and(|run| run.region != country.as_str()))
+    }
+
     async fn run_discovery_sync_job_with_lease(
         &self,
         trigger_source: JobTriggerSource,
+        country: crate::DiscoveryCountry,
         lease_owner_id: &str,
     ) -> AppResult<JobExecutionOutcome> {
         let now = self.runtime.environment.now();
@@ -2728,7 +2767,7 @@ impl AppUseCase {
         // (region and language only) keeps refreshing.
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
         let defaults = DiscoveryContextDefaults {
-            region: self.discovery_region().await,
+            region: country.as_str().to_string(),
             language: self.metadata_language().await,
             ..DiscoveryContextDefaults::default()
         };
@@ -2794,6 +2833,32 @@ impl AppUseCase {
         {
             state.next_public_feed_eligible_at = Some(next_public);
             state.updated_at = now;
+        }
+
+        // A generation built for another country is due now, whatever its
+        // schedule says. While a retry is waiting, that retry time stands.
+        if state.backoff_until.is_none_or(|until| now >= until) {
+            if self
+                .discovery_generation_is_for_another_country(
+                    state.last_public_feed_generation_id.as_deref(),
+                    country,
+                )
+                .await?
+                && discovery_prefer_earlier_gate(&mut state.next_public_feed_eligible_at, now)
+            {
+                state.updated_at = now;
+            }
+            if personalized_discovery_enabled
+                && self
+                    .discovery_generation_is_for_another_country(
+                        state.last_success_generation_id.as_deref(),
+                        country,
+                    )
+                    .await?
+                && discovery_prefer_earlier_gate(&mut state.next_context_snapshot_eligible_at, now)
+            {
+                state.updated_at = now;
+            }
         }
 
         let ack_recovery = self
@@ -3171,9 +3236,9 @@ impl AppUseCase {
             .is_some_and(|snapshot| snapshot.committed)
         {
             // Every facet, so one left with no owned titles drops its graph.
-            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+            crate::facet_definitions()
                 .iter()
-                .map(|facet| facet.as_str().to_string())
+                .map(|definition| definition.id.to_string())
                 .chain(owned_graph_facets.iter().cloned())
                 .collect::<BTreeSet<_>>()
         } else if context_incremental
@@ -3234,7 +3299,7 @@ impl AppUseCase {
             incremental_reload_jitter_seconds: state.incremental_reload_jitter_seconds,
             public_feed_jitter_seconds: state.public_feed_jitter_seconds,
         };
-        let summary_json = serde_json::to_string(&summary).ok();
+        let summary_json = scryer_codec::json::to_string(&summary).ok();
         let did_work = summary.did_work();
 
         if trigger_source == JobTriggerSource::Manual
@@ -3930,7 +3995,8 @@ impl AppUseCase {
             });
         }
 
-        let mut pages = Vec::new();
+        let subject_provenance = library_context.subject_provenance_by_key();
+        let mut snapshot_records = SnapshotRecords::new(&run_id, &subject_provenance);
         for page_number in 1..=status_result.page_count.max(0) {
             let page = match self
                 .services
@@ -3968,7 +4034,7 @@ impl AppUseCase {
                     });
                 }
             };
-            pages.push(page);
+            snapshot_records.push_page(page)?;
         }
 
         if !self.renew_discovery_sync_lease(lease_owner_id).await? {
@@ -3998,19 +4064,7 @@ impl AppUseCase {
         }
 
         let completed_at = self.runtime.environment.now();
-        let snapshot_titles = pages
-            .iter()
-            .flat_map(|page| page.items.iter().cloned())
-            .collect::<Vec<_>>();
-        let subject_provenance = library_context.subject_provenance_by_key();
-        let items = snapshot_item_records(
-            &run_id,
-            &run_id,
-            &snapshot_titles,
-            &subject_provenance,
-            completed_at,
-        )?;
-        let facets = snapshot_facet_records(&run_id, &pages)?;
+        let (items, facets) = snapshot_records.finish(completed_at);
         let submitted_subjects = library_context.submitted_subject_records(&run_id)?;
 
         run.status = "complete".to_string();
@@ -4359,7 +4413,7 @@ impl AppUseCase {
         }
 
         let seed = uuid::Uuid::new_v4().to_string();
-        let value_json = serde_json::to_string(&seed)
+        let value_json = scryer_codec::json::to_string(&seed)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         let inserted = self
             .services
@@ -4404,12 +4458,10 @@ impl AppUseCase {
         run.status = status_override.unwrap_or_else(|| {
             match library_scan_progress
                 .as_ref()
-                .map(|session| &session.status)
+                .map(|session| JobRunStatus::of_library_scan(&session.status))
             {
-                Some(LibraryScanStatus::Warning) => JobRunStatus::Warning,
-                Some(LibraryScanStatus::Canceled) => JobRunStatus::Warning,
-                Some(LibraryScanStatus::Failed) => JobRunStatus::Failed,
-                _ => JobRunStatus::Completed,
+                Some(status) if status.is_terminal() => status,
+                Some(_) | None => JobRunStatus::Completed,
             }
         });
         run.progress_json = Some(json!({ "status": run.status.as_str() }).to_string());
@@ -4645,7 +4697,7 @@ fn health_conditions(
             (
                 result.source.as_str(),
                 result.status.as_str(),
-                result.reason,
+                result.reason.map(|reason| reason.as_str()),
             )
         })
         .collect()
@@ -4899,7 +4951,7 @@ mod tests {
             "Plugin catalog refreshed; auto-updated 1 plugin(s)"
         );
         let summary: serde_json::Value =
-            serde_json::from_str(&outcome.summary_json.expect("summary json"))
+            scryer_codec::json::from_str(&outcome.summary_json.expect("summary json"))
                 .expect("summary json parses");
         assert_eq!(summary["updated"][0]["pluginId"], "alpha");
         assert_eq!(summary["updated"][0]["fromVersion"], "1.2.3");
@@ -4934,7 +4986,7 @@ mod tests {
                 .contains("2 failed")
         );
         let summary: serde_json::Value =
-            serde_json::from_str(&outcome.summary_json.expect("summary json"))
+            scryer_codec::json::from_str(&outcome.summary_json.expect("summary json"))
                 .expect("summary json parses");
         assert_eq!(summary["failed"][0]["pluginId"], "alpha");
         assert_eq!(summary["failed"][0]["error"], "validation: boom");

@@ -11,6 +11,7 @@ use chrono::{DateTime, Utc};
 
 use crate::AppResult;
 use crate::overlays::*;
+use scryer_domain::MediaFacet;
 
 #[derive(Default)]
 pub(crate) struct SettingsOnlyOverlayStore {
@@ -420,11 +421,15 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         unimplemented!("only settings are stored")
     }
 
+    async fn has_unreadable_facets(&self) -> AppResult<bool> {
+        Ok(false)
+    }
+
     async fn list_enabled_title_ids(
         &self,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         // No title is in a library with overlays on.
         Ok(Vec::new())
@@ -573,7 +578,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         &self,
         after: Option<(&str, &str, &str)>,
         limit: usize,
-        _frozen_facets: &[String],
+        _frozen_facets: &[MediaFacet],
     ) -> AppResult<Vec<PosterPushState>> {
         Ok(Vec::new())
     }
@@ -652,7 +657,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _library_id: &str,
         _after_title_id: Option<&str>,
         _limit: usize,
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
@@ -662,14 +667,14 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _library_id: &str,
         _after_title_id: Option<&str>,
         _limit: usize,
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
 
     async fn list_frozen_countdown_title_ids(
         &self,
-        _frozen_facets: &[String],
+        _frozen_facets: &[MediaFacet],
         _after_title_id: Option<&str>,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
@@ -734,7 +739,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         &self,
         _after_title_id: Option<&str>,
         _limit: usize,
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
         _library_id: Option<&str>,
     ) -> AppResult<Vec<String>> {
         unimplemented!("only settings are stored")
@@ -743,7 +748,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     async fn list_due_episode_master_retries(
         &self,
         _after: Option<&(DateTime<Utc>, String)>,
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
         _now: DateTime<Utc>,
         _limit: usize,
     ) -> AppResult<Vec<EpisodeMasterDueRetry>> {
@@ -753,7 +758,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     async fn list_episode_master_candidates(
         &self,
         _title_ids: &[String],
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
         _now: DateTime<Utc>,
         _limit: usize,
     ) -> AppResult<Vec<EpisodeMasterCandidate>> {
@@ -767,7 +772,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     async fn remove_episode_masters_without_file(
         &self,
         _title_ids: &[String],
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<(String, String)>> {
         unimplemented!("only settings are stored")
     }
@@ -782,7 +787,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     async fn list_episode_overlay_candidates(
         &self,
         _title_ids: &[String],
-        _excluded_facets: &[String],
+        _excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<EpisodeOverlayCandidate>> {
         unimplemented!("only settings are stored")
     }

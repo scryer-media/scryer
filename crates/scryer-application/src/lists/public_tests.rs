@@ -4,7 +4,7 @@ use scryer_domain::{ListMembershipState, ListMode, MediaFacet, MediaRequestOrigi
 use std::assert_matches;
 
 use super::*;
-use crate::lists::evaluate::{EvaluatedItem, ItemDecision};
+use crate::lists::evaluate::{EvaluatedItem, ItemDecision, evaluate};
 use crate::lists::test_support::{at, membership, resolved_item, route, subscription};
 
 #[test]
@@ -162,7 +162,7 @@ fn an_entry_in_a_library_goes_by_its_library_title() {
     within.title_id = Some("title-series".into());
     within.series_movie = Some(scryer_domain::ListSeriesMovieTarget {
         parent_smg_id: 1,
-        parent_tvdb_id: 1,
+        parent_tvdb_id: Some(1),
         parent_name: "Fixture Series".into(),
         link_id: None,
     });

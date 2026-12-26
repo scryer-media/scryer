@@ -6,6 +6,7 @@ import {
   RuleSetTestRequestController,
   EMPTY_RULE_SET_TEST_LISTING,
   listingInputFromDraft,
+  listingTrackerTorrent,
   ruleSetTestFingerprint,
   sizeBytesFromGib,
   shouldApplyRuleSetTestResponse,
@@ -327,6 +328,7 @@ test("listing facts parse into mutation input", () => {
       isPasswordProtected: "false",
       indexerLanguages: "en, de ,",
       infoHash: " 0123456789ABCDEF0123456789abcdef01234567 ",
+      detailsUrl: " https://nyaa.si/view/7654321 ",
       extra: '{"freeleech": true, "grabs": 5}',
     }),
     {
@@ -338,6 +340,7 @@ test("listing facts parse into mutation input", () => {
         isPasswordProtected: false,
         indexerLanguages: ["en", "de"],
         infoHash: "0123456789ABCDEF0123456789abcdef01234567",
+        detailsUrl: "https://nyaa.si/view/7654321",
         extra: { freeleech: true, grabs: 5 },
       },
     },
@@ -398,6 +401,18 @@ test("malformed listing facts report their i18n error", () => {
   }
 });
 
+test("a listing's torrent is shown only when tracker and id are both known", () => {
+  assert.equal(
+    listingTrackerTorrent({
+      tracker: "ANIMEBYTES",
+      trackerTorrentId: "123456",
+    }),
+    "AnimeBytes 123456",
+  );
+  assert.equal(listingTrackerTorrent({ tracker: null }), null);
+  assert.equal(listingTrackerTorrent({}), null);
+});
+
 test("listing changes make a previous result stale", () => {
   const selection = {
     titleId: "title",
@@ -425,7 +440,7 @@ test("preview operation echoes the scored release and its listing facts", () => 
   assert.match(testRuleSetMutation, /releaseName\s+mediaFileId/);
   assert.match(
     testRuleSetMutation,
-    /listing \{\s+protocol\s+publishedAt\s+ageDays\s+thumbsUp\s+thumbsDown\s+isPasswordProtected\s+indexerLanguages\s+infoHash\s+extra\s+capturedAt\s+\}/,
+    /listing \{\s+protocol\s+publishedAt\s+ageDays\s+thumbsUp\s+thumbsDown\s+isPasswordProtected\s+indexerLanguages\s+infoHash\s+tracker\s+trackerTorrentId\s+extra\s+capturedAt\s+\}/,
   );
 });
 

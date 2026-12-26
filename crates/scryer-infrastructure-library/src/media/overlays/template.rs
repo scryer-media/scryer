@@ -249,8 +249,8 @@ fn preprocess_events(
     measure: &dyn TextMeasure,
     at: &mut u64,
 ) -> AppResult<String> {
-    let mut reader = Reader::from_str(svg);
-    reader.config_mut().trim_text(false);
+    // Bounded above by `MAX_TEMPLATE_BYTES`.
+    let mut reader = scryer_codec::xml::reader(svg.as_bytes());
     let mut writer = Writer::new(Vec::with_capacity(svg.len()));
     // Depth inside an element whose condition failed; 0 when emitting.
     let mut skip_depth = 0usize;
@@ -347,7 +347,7 @@ fn preprocess_events(
 /// a placeholder. Comments do not count. A template that does is trusted to
 /// show the countdown its own way.
 pub fn uses_lifecycle_fields(svg: &str) -> bool {
-    let mut reader = Reader::from_str(svg);
+    let mut reader = scryer_codec::xml::reader(svg.as_bytes());
     loop {
         match reader.read_event() {
             Ok(Event::Eof) | Err(_) => return false,
@@ -391,7 +391,7 @@ fn validate_events(
     values: &BTreeMap<&'static str, String>,
     at: &mut u64,
 ) -> AppResult<()> {
-    let mut reader = Reader::from_str(svg);
+    let mut reader = scryer_codec::xml::reader(svg.as_bytes());
     loop {
         *at = reader.buffer_position();
         let event = match reader.read_event() {

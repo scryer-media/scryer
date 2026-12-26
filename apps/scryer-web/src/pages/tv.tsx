@@ -8,6 +8,7 @@ import { ScryerGraphqlProvider } from "@/lib/graphql/urql-provider";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useBackendRestarting } from "@/lib/hooks/use-backend-restarting";
 import { useLanguage } from "@/lib/hooks/use-language";
+import { useSetupCheck } from "@/lib/hooks/use-setup-check";
 
 /** The app as the TV shell shows it. Setup comes first when it is not done. */
 export default function TvPage() {
@@ -21,7 +22,6 @@ export default function TvPage() {
   const { uiLanguage } = useLanguage(searchParams, {
     onError: setLanguageError,
   });
-  const [setupChecked, setSetupChecked] = useState(false);
 
   useEffect(() => {
     if (!serviceRestarting && !authLoading && !user) {
@@ -29,33 +29,9 @@ export default function TvPage() {
     }
   }, [authLoading, user, navigate, serviceRestarting]);
 
-  useEffect(() => {
-    if (serviceRestarting || authLoading || !user || setupChecked) return;
-    let live = true;
-    (async () => {
-      try {
-        const { backendClient } = await import("@/lib/graphql/urql-client");
-        const { data } = await backendClient
-          .query(
-            `query SetupStatus { setupStatus { setupComplete } }`,
-            {},
-            { requestPolicy: "network-only" },
-          )
-          .toPromise();
-        if (!live) return;
-        if (data?.setupStatus?.setupComplete === false) {
-          navigate("/setup", { replace: true });
-          return;
-        }
-      } catch {
-        // The app opens; a screen that cannot load says so itself.
-      }
-      if (live) setSetupChecked(true);
-    })();
-    return () => {
-      live = false;
-    };
-  }, [authLoading, user, setupChecked, navigate, serviceRestarting]);
+  const setupChecked = useSetupCheck(
+    !serviceRestarting && !authLoading && user != null,
+  );
 
   if (serviceRestarting) return <BackendRestartOverlay />;
   if (authLoading || (user && !setupChecked)) return <SetupIntroLoading />;

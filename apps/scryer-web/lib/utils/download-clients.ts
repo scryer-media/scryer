@@ -9,13 +9,15 @@ import type {
 import {
   API_KEY_DOWNLOAD_CLIENT_TYPES,
   BUILT_IN_DOWNLOAD_CLIENT_CONFIG_FIELDS,
-  BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS,
+  KNOWN_DOWNLOAD_CLIENT_TYPE_LABELS,
   BUILT_IN_DOWNLOAD_CLIENT_TYPES,
   HOSTLESS_DOWNLOAD_CLIENT_TYPES,
   SETUP_WIZARD_HOSTLESS_DOWNLOAD_CLIENT_TYPES,
   BETA_DOWNLOAD_CLIENT_TYPES,
   DEFAULT_DOWNLOAD_CLIENT_TYPE,
   DEFAULT_DOWNLOAD_CLIENT_DRAFT,
+  KNOWN_DOWNLOAD_CLIENT_TYPES,
+  type KnownDownloadClientType,
   WEAVER_API_KEY_SETUP_PATH,
 } from "../constants/download-clients.ts";
 import {
@@ -37,18 +39,99 @@ export function isBuiltInDownloadClientType(
 }
 
 /**
+ * The client type as one the web knows by name, or `null` for any other
+ * plugin client. The one place a stored or typed client type becomes a known
+ * type; code that treats a client specially compares the result.
+ */
+export function knownDownloadClientType(
+  value: string,
+): KnownDownloadClientType | null {
+  const normalized = value.trim().toLowerCase();
+  return (
+    KNOWN_DOWNLOAD_CLIENT_TYPES.find((known) => known === normalized) ?? null
+  );
+}
+
+/**
+ * What to call a client of this type: its name for a type the web knows, and
+ * the type itself for any other plugin client.
+ */
+export function downloadClientTypeLabel(clientType: string): string {
+  const known = knownDownloadClientType(clientType);
+  return known ? KNOWN_DOWNLOAD_CLIENT_TYPE_LABELS[known] : clientType.trim();
+}
+
+/** Whether Scryer can hand a client an archive password for a failed download. */
+const CLIENT_TAKES_ARCHIVE_PASSWORD: Record<KnownDownloadClientType, boolean> =
+  {
+    weaver: true,
+    sabnzbd: true,
+    nzbget: true,
+    infinidysk: false,
+    http: false,
+    torbox: false,
+    qbittorrent: false,
+    deluge: false,
+    transmission: false,
+    rtorrent: false,
+  };
+
+/** A client type the web does not know takes no password. */
+export function downloadClientTakesArchivePassword(
+  clientType: string,
+): boolean {
+  const known = knownDownloadClientType(clientType);
+  return known !== null && CLIENT_TAKES_ARCHIVE_PASSWORD[known];
+}
+
+/** How a known client asks for a username and password beside its own fields. */
+export type DownloadClientCredentialUse = "none" | "optional" | "required";
+
+/**
+ * Whether the editor adds username and password fields for a client whose
+ * descriptor does not declare them, and whether they may be left empty.
+ */
+export function downloadClientCredentialUse(
+  clientType: KnownDownloadClientType | null,
+): DownloadClientCredentialUse {
+  switch (clientType) {
+    case "nzbget":
+    case "sabnzbd":
+      return "optional";
+    case "qbittorrent":
+      return "required";
+    case "weaver":
+    case "infinidysk":
+    case "http":
+    case "torbox":
+    case "deluge":
+    case "transmission":
+    case "rtorrent":
+    case null:
+      return "none";
+  }
+}
+
+/**
  * Download clients whose routing takes a seeding profile: every torrent
  * client, and the clients that take torrents beside NZBs.
  */
 export function supportsRoutingSeedingProfile(clientType: string): boolean {
-  return [
-    "qbittorrent",
-    "deluge",
-    "transmission",
-    "rtorrent",
-    "torbox",
-    "weaver",
-  ].includes(clientType.trim().toLowerCase());
+  switch (knownDownloadClientType(clientType)) {
+    case "qbittorrent":
+    case "deluge":
+    case "transmission":
+    case "rtorrent":
+    case "torbox":
+    case "weaver":
+      return true;
+    case "sabnzbd":
+    case "nzbget":
+    case "infinidysk":
+    case "http":
+    case null:
+      return false;
+  }
 }
 
 /// A built-in client with no server address (Scryer's own HTTP downloader).
@@ -208,7 +291,7 @@ export function buildDownloadClientTypeOptions(
   const options: DownloadClientTypeOption[] =
     BUILT_IN_DOWNLOAD_CLIENT_TYPES.map((value) => ({
       value,
-      label: BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS[value],
+      label: KNOWN_DOWNLOAD_CLIENT_TYPE_LABELS[value],
       ...(BUILT_IN_DOWNLOAD_CLIENT_CONFIG_FIELDS[value]
         ? { configFields: BUILT_IN_DOWNLOAD_CLIENT_CONFIG_FIELDS[value] }
         : {}),

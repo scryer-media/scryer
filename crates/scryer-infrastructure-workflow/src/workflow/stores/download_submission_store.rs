@@ -950,7 +950,7 @@ async fn retain_adopted_passwords_tx(
         |value: Option<String>| -> AppResult<scryer_application::DownloadPasswordCandidates> {
             crate::config_store::decrypt_optional_value(key, value, "download passwords", true)?
                 .map(|value| {
-                    serde_json::from_str(&value).map_err(|_| {
+                    scryer_codec::json::from_str(&value).map_err(|_| {
                         AppError::Repository("could not decode download passwords".into())
                     })
                 })
@@ -959,7 +959,7 @@ async fn retain_adopted_passwords_tx(
         };
     let mut values = decode(destination.opt_text("password_candidates")?)?;
     values.extend(decode(Some(encrypted))?.iter().map(String::as_str));
-    let json = serde_json::to_string(&values)
+    let json = scryer_codec::json::to_string(&values)
         .map_err(|_| AppError::Repository("could not encode download passwords".into()))?;
     let encrypted =
         crate::config_store::encrypt_optional_value(key, Some(&json), "download passwords", true)?;
@@ -1152,7 +1152,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
             return Ok(());
         }
         let key = crate::config_store::current_encryption_key(&self.encryption_key)?;
-        let json = serde_json::to_string(candidates)
+        let json = scryer_codec::json::to_string(candidates)
             .map_err(|_| AppError::Repository("could not encode download passwords".into()))?;
         let encrypted = crate::config_store::encrypt_optional_value(
             key.as_ref(),
@@ -1204,7 +1204,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
             true,
         )?;
         json.map(|json| {
-            serde_json::from_str(&json)
+            scryer_codec::json::from_str(&json)
                 .map_err(|_| AppError::Repository("could not decode download passwords".into()))
         })
         .transpose()
@@ -2931,7 +2931,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
         if names.is_empty() {
             return Ok(());
         }
-        let json = serde_json::to_string(names).map_err(|error| {
+        let json = scryer_codec::json::to_string(names).map_err(|error| {
             AppError::Repository(format!("failed to encode grabbed file names: {error}"))
         })?;
         SqlRuntime::execute_write(
@@ -2984,7 +2984,7 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
             return Ok(Vec::new());
         };
         // A record that does not decode is a lost hint, not a failed import.
-        Ok(serde_json::from_str(&json).unwrap_or_default())
+        Ok(scryer_codec::json::from_str(&json).unwrap_or_default())
     }
 
     async fn get_seed_goals(
@@ -3165,6 +3165,33 @@ fn seed_goals_from_row(row: &SqlRow) -> AppResult<Option<PersistedSeedGoals>> {
         resolution_source: source,
         info_hash: row.opt_text("seed_info_hash")?,
     }))
+}
+
+#[cfg(test)]
+mod password_reason_tests {
+    use super::PasswordReason;
+
+    /// The stored password reasons, byte for byte, each read back as itself;
+    /// any other reason is none of them.
+    #[test]
+    fn password_reason_codes_are_the_stored_names_and_read_back() {
+        for (reason, code) in [
+            (PasswordReason::Retry, "download_password_retry"),
+            (PasswordReason::Required, "archive_password_required"),
+            (PasswordReason::Ambiguous, "archive_password_or_corruption"),
+        ] {
+            assert_eq!(reason.code(), code);
+            assert_eq!(PasswordReason::parse(code), Some(reason));
+        }
+        for other in [
+            "",
+            "import_retry",
+            "ARCHIVE_PASSWORD_REQUIRED",
+            "archive_password",
+        ] {
+            assert_eq!(PasswordReason::parse(other), None, "{other:?}");
+        }
+    }
 }
 
 #[cfg(test)]
@@ -8505,6 +8532,50 @@ mod seed_goal_tests {
         );
     }
 
+    /// The facet is stored as written, so one this version does not know is
+    /// read back as unreadable with its text kept.
+    #[tokio::test]
+    async fn a_submission_facet_is_stored_and_read_back_as_written() {
+        use scryer_application::RecordedFacet;
+        use scryer_domain::MediaFacet;
+
+        let store = store().await;
+        for (index, (text, recorded)) in [
+            ("movie", RecordedFacet::Known(MediaFacet::Movie)),
+            ("series", RecordedFacet::Known(MediaFacet::Series)),
+            ("anime", RecordedFacet::Known(MediaFacet::Anime)),
+            (
+                "audiobook",
+                RecordedFacet::Unreadable("audiobook".to_string()),
+            ),
+            ("", RecordedFacet::Missing),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let download_id = DownloadId::new();
+            let item_id = format!("facet-job-{index}");
+            store
+                .record_submission_with_identity(
+                    DownloadSubmission {
+                        facet: text.to_string(),
+                        ..submission(download_id, &item_id, "facet-title")
+                    },
+                    submission_identity(download_id),
+                    None,
+                )
+                .await
+                .expect("the grab should persist");
+            let read = store
+                .list_for_client_item_ids(&[item_id])
+                .await
+                .expect("submissions should list by item id");
+            assert_eq!(read.len(), 1);
+            assert_eq!(read[0].facet, text);
+            assert_eq!(read[0].recorded_facet(), recorded);
+        }
+    }
+
     #[tokio::test]
     async fn submissions_by_client_item_id_match_the_title_reads_past_a_bind_chunk() {
         let store = store().await;
@@ -8700,5 +8771,59 @@ mod seed_goal_tests {
                 .expect("a zero limit should not error")
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn password_retry_state_reads_released_documents_and_keeps_its_fields() {
+        let claim = DownloadPasswordRetryClaim {
+            download_id: DownloadId::new(),
+            authorized_title_id: "synthetic-title".into(),
+            source: identity(),
+            attempt_id: "synthetic-attempt".into(),
+        };
+        let claim_json = scryer_codec::json::to_string(&claim).unwrap();
+        // The shape the claim step has always written, plus the markers later
+        // steps add.
+        let stored = format!(
+            r#"{{"claim":{claim_json},"previous_reason":"synthetic-reason","claimed_at":"2026-01-02T03:04:05+00:00","dispatch_finished_at":"2026-01-02T03:10:00+00:00","confirmed":true,"accepted_item_id":"job-2"}}"#
+        );
+        let state = super::PasswordRetryState::decode(&stored).unwrap();
+        assert_eq!(state.claim.attempt_id, "synthetic-attempt");
+        assert_eq!(state.claim.source, identity());
+        assert_eq!(state.previous_reason.as_deref(), Some("synthetic-reason"));
+        assert_eq!(
+            state.claimed_at.as_deref(),
+            Some("2026-01-02T03:04:05+00:00")
+        );
+        assert_eq!(
+            state.dispatch_finished_at.as_deref(),
+            Some("2026-01-02T03:10:00+00:00")
+        );
+        assert!(state.confirmed());
+        assert_eq!(state.accepted_item_id.as_deref(), Some("job-2"));
+
+        // A fresh claim writes only the claim fields; absent markers stay absent.
+        let fresh = super::PasswordRetryState {
+            claim,
+            previous_reason: Some("synthetic-reason".into()),
+            claimed_at: Some("2026-01-02T03:04:05+00:00".into()),
+            confirmed: None,
+            accepted_item_id: None,
+            dispatch_finished_at: None,
+        }
+        .encode()
+        .unwrap();
+        assert_eq!(
+            fresh,
+            format!(
+                r#"{{"claim":{claim_json},"previous_reason":"synthetic-reason","claimed_at":"2026-01-02T03:04:05+00:00"}}"#
+            )
+        );
+        let reread = super::PasswordRetryState::decode(&fresh).unwrap();
+        assert!(!reread.confirmed());
+        assert!(reread.accepted_item_id.is_none());
+        assert!(reread.dispatch_finished_at.is_none());
+
+        assert!(super::PasswordRetryState::decode("{}").is_err());
     }
 }

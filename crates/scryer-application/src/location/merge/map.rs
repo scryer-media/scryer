@@ -69,8 +69,12 @@ pub struct EpisodeIdentityFacts {
 
 impl EpisodeIdentityFacts {
     /// The preferred key: type + season + episode. `None` when either number is
-    /// missing or non-numeric.
+    /// missing or non-numeric, or when the type is unknown: two rows of an
+    /// unknown type are not known to be the same slot.
     pub fn season_episode_key(&self) -> Option<EpisodeIdentityKey> {
+        if !self.episode_type.is_known() {
+            return None;
+        }
         let season = parse_number(self.season_number.as_deref())?;
         let episode = parse_number(self.episode_number.as_deref())?;
         Some(EpisodeIdentityKey::SeasonEpisode {
@@ -95,8 +99,12 @@ impl EpisodeIdentityFacts {
         }
     }
 
-    /// The fallback key for absolute-numbered (anime) catalogs.
+    /// The fallback key for absolute-numbered (anime) catalogs. `None` for an
+    /// unknown type, as [`Self::season_episode_key`].
     pub fn absolute_key(&self) -> Option<EpisodeIdentityKey> {
+        if !self.episode_type.is_known() {
+            return None;
+        }
         let absolute = parse_number(self.absolute_number.as_deref())?;
         Some(EpisodeIdentityKey::Absolute {
             episode_type: self.episode_type.as_str(),
@@ -157,15 +165,20 @@ pub struct CollectionIdentityFacts {
 }
 
 impl CollectionIdentityFacts {
-    fn key(&self) -> CollectionIdentityKey {
-        CollectionIdentityKey {
+    /// `None` for an unknown type: two rows of an unknown type are not known
+    /// to be the same collection.
+    fn key(&self) -> Option<CollectionIdentityKey> {
+        if self.collection_type == CollectionType::Unknown {
+            return None;
+        }
+        Some(CollectionIdentityKey {
             collection_type: self.collection_type.as_str(),
             // Season "01" and season "1" are the same season; a non-numeric
             // index (an arc label) falls back to a trimmed, case-folded string.
             index: parse_number(Some(&self.collection_index))
                 .map(|value| value.to_string())
                 .unwrap_or_else(|| self.collection_index.trim().to_ascii_lowercase()),
-        }
+        })
     }
 }
 
@@ -466,11 +479,19 @@ fn map_episodes(
                 table: "episodes".to_string(),
                 reason: MergeBlockReason::UnidentifiableEpisode,
                 source_id: episode.id.clone(),
-                detail: format!(
-                    "source episode {} carries neither a season/episode pair nor an absolute \
-                     number, so it has no identity to map",
-                    episode.id
-                ),
+                detail: if episode.episode_type.is_known() {
+                    format!(
+                        "source episode {} carries neither a season/episode pair nor an absolute \
+                         number, so it has no identity to map",
+                        episode.id
+                    )
+                } else {
+                    format!(
+                        "source episode {} is of a type this version does not know, so it has no \
+                         identity to map",
+                        episode.id
+                    )
+                },
             });
             continue;
         }
@@ -546,14 +567,18 @@ fn map_collections(
 ) -> BTreeMap<String, String> {
     let mut destination_index: BTreeMap<CollectionIdentityKey, Vec<&str>> = BTreeMap::new();
     for collection in &inputs.destination_collections {
-        destination_index
-            .entry(collection.key())
-            .or_default()
-            .push(&collection.id);
+        if let Some(key) = collection.key() {
+            destination_index
+                .entry(key)
+                .or_default()
+                .push(&collection.id);
+        }
     }
     let mut source_index: BTreeMap<CollectionIdentityKey, usize> = BTreeMap::new();
     for collection in &inputs.source_collections {
-        *source_index.entry(collection.key()).or_default() += 1;
+        if let Some(key) = collection.key() {
+            *source_index.entry(key).or_default() += 1;
+        }
     }
 
     let mut mapped = BTreeMap::new();
@@ -564,7 +589,19 @@ fn map_collections(
                 blocked.push(record);
             }
         };
-        let key = collection.key();
+        let Some(key) = collection.key() else {
+            block(MergeBlockedRecord {
+                table: "collections".to_string(),
+                reason: MergeBlockReason::UnmappedCollection,
+                source_id: collection.id.clone(),
+                detail: format!(
+                    "source collection {} is of a type this version does not know, so it has no \
+                     identity to map",
+                    collection.id
+                ),
+            });
+            continue;
+        };
         if source_index.get(&key).copied().unwrap_or(0) > 1 {
             block(MergeBlockedRecord {
                 table: "collections".to_string(),
@@ -842,6 +879,39 @@ mod tests {
         assert_eq!(
             blocked.blocked()[0].reason,
             MergeBlockReason::UnmappedEpisode
+        );
+    }
+
+    #[test]
+    fn rows_of_an_unknown_type_never_match_each_other() {
+        let mut source = episode("s1", "1", "1");
+        source.episode_type = EpisodeType::Unknown;
+        source.absolute_number = Some("1".to_string());
+        let mut destination = source.clone();
+        destination.id = "d1".to_string();
+        let mut input = inputs(vec![source], vec![destination]);
+        let collection = |id: &str| CollectionIdentityFacts {
+            id: id.to_string(),
+            collection_type: CollectionType::Unknown,
+            collection_index: "1".to_string(),
+        };
+        input.source_collections = vec![collection("sc1")];
+        input.destination_collections = vec![collection("dc1")];
+        input.load_bearing_collection_ids = BTreeSet::from(["sc1".to_string()]);
+
+        let outcome = evaluate_identity_map(&input);
+        let mut blocked = outcome
+            .blocked()
+            .iter()
+            .map(|record| (record.source_id.as_str(), record.reason))
+            .collect::<Vec<_>>();
+        blocked.sort_by_key(|(id, _)| *id);
+        assert_eq!(
+            blocked,
+            vec![
+                ("s1", MergeBlockReason::UnidentifiableEpisode),
+                ("sc1", MergeBlockReason::UnmappedCollection),
+            ]
         );
     }
 

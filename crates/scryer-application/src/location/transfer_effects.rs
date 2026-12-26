@@ -15,9 +15,12 @@
 //! FR-057's "converts the facet automatically" is the only correct behavior,
 //! and the conversion has to land in the same transaction as the library flip.
 //!
-//! # Facet-sensitivity is a property of the *reader*, not the tag
+//! # Facet-sensitivity is a property of the *reader*, not the setting
 //!
-//! Every reserved `scryer:*` tag survives the transfer — FR-056 preserves the
+//! Each setting is named here by its legacy tag prefix, the name persisted plans
+//! use; the title stores it in a typed field of its own.
+//!
+//! Every setting survives the transfer — FR-056 preserves the
 //! title's own settings, and dropping a value because it is momentarily inert
 //! would make a transfer back to the source library lossy. What changes is
 //! whether anything reads it. Three of the reserved settings are read inside an
@@ -40,13 +43,12 @@
 //! episodic facets, but when the title carries no explicit value the default is
 //! resolved *per facet*
 //! (`catalog/workflow/metadata.rs`, `resolve_use_season_folders`), so the absence
-//! of the tag is what the conversion changes.
+//! of a value is what the conversion changes.
 //!
-//! The three metadata-derived anime tags are the one group that is genuinely
+//! The three metadata-derived anime facts are the one group that is genuinely
 //! reset rather than re-interpreted: they are hydrated from anime mappings
 //! (`catalog/workflow/hydration.rs:1155`) and are stripped on conversion the way
-//! a re-match strips them (`REMATCH_DERIVED_TAG_PREFIXES`,
-//! `catalog/workflow/metadata.rs:4`).
+//! a re-match clears them.
 //!
 //! # Folders, not files (FR-058)
 //!
@@ -61,13 +63,11 @@ use serde::{Deserialize, Serialize};
 
 use scryer_domain::MediaFacet;
 
-/// The reserved tag prefixes whose values are derived from anime metadata and
+/// The legacy tag prefixes whose values are derived from anime metadata and
 /// therefore cannot survive a facet conversion.
 ///
-/// The same list a re-match strips (`REMATCH_DERIVED_TAG_PREFIXES` in
-/// `crate::catalog::workflow::metadata`). Re-declared here rather than shared
-/// because the two are the same set for the same reason, not by coupling: both
-/// drop values that were hydrated under an identity that no longer applies.
+/// The anime facts a re-match clears, in tag form: persisted plans name them
+/// by these prefixes.
 pub const FACET_DERIVED_TAG_PREFIXES: &[&str] = &[
     "scryer:mal-score:",
     "scryer:anime-media-type:",
@@ -106,7 +106,7 @@ impl SettingDisposition {
 pub struct ConvertedSetting {
     /// Stable machine key, for grouping and translation.
     pub setting: String,
-    /// The reserved tag prefix this setting lives under.
+    /// The legacy tag prefix that names this setting.
     pub tag_prefix: String,
     /// Human-readable name of the setting.
     pub label: String,
@@ -155,7 +155,7 @@ pub struct FacetConversion {
     pub to: MediaFacet,
     /// Every affected setting, in a stable order.
     pub settings: Vec<ConvertedSetting>,
-    /// Reserved tag prefixes the conversion strips from the title row.
+    /// Legacy tag prefixes naming the values the conversion clears.
     pub dropped_tag_prefixes: Vec<String>,
 }
 
@@ -199,10 +199,7 @@ impl FacetConversion {
 /// converts. Movie is not episodic, so it is never one half of a conversion —
 /// the classifier has already refused that pairing (FR-017).
 pub fn converts_facet(source: &MediaFacet, destination: &MediaFacet) -> bool {
-    matches!(
-        (source, destination),
-        (MediaFacet::Series, MediaFacet::Anime) | (MediaFacet::Anime, MediaFacet::Series)
-    )
+    crate::facet_definition(source).converts_to(destination)
 }
 
 /// One reserved setting's identity, so the table below reads as data.
@@ -284,7 +281,7 @@ pub fn plan_facet_conversion(
     if !converts_facet(source, destination) {
         return None;
     }
-    let into_anime = *destination == MediaFacet::Anime;
+    let into_anime = crate::facet_definition(destination).has_filler_policies;
     let mut settings = Vec::new();
 
     // The anime-gated settings. Entering anime they start being read;

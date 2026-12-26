@@ -861,7 +861,7 @@ impl crate::AppUseCase {
             if store.transfer_title_count(operation_id).await? == 0
                 && let Some(json) = store.get_location_operation_plan_json(operation_id).await?
                 && let Ok(plan) =
-                    serde_json::from_str::<super::root_move::RootMoveExecutionPlan>(&json)
+                    scryer_codec::json::from_str::<super::root_move::RootMoveExecutionPlan>(&json)
             {
                 self.seed_transfer_titles(operation_id, &plan, &[]).await?;
                 for checkpoint in store.list_location_title_checkpoints(operation_id).await? {
@@ -1357,19 +1357,19 @@ mod tests {
     #[test]
     fn a_row_without_a_refusal_keeps_its_stored_summary_shape() {
         let legacy = r#"{"title_id":"title-a","name":"Synthetic Title","sequence":0,"state":"failed","files_total":1,"files_done":0,"bytes_total":10,"copy_bytes":0,"verification_bytes":0,"current_file":null,"copying":0,"verifying":0,"recording":0,"detail":"a file could not be copied"}"#;
-        let row: TransferTitle = serde_json::from_str(legacy).expect("legacy summary");
+        let row: TransferTitle = scryer_codec::json::from_str(legacy).expect("legacy summary");
         assert_eq!(row.refusal, None);
         assert_eq!(row.detail.as_deref(), Some("a file could not be copied"));
         assert_eq!(
             serde_json::to_value(&row).expect("serialize"),
-            serde_json::from_str::<serde_json::Value>(legacy).expect("legacy value"),
+            scryer_codec::json::from_str::<serde_json::Value>(legacy).expect("legacy value"),
         );
     }
 
     #[test]
     fn a_refusal_keeps_its_reason_and_facts_through_the_stored_summary() {
         let error = crate::AppError::validation_refused_with_facts(
-            crate::error_reasons::location::UNPROVEN_LINK_NOT_REMOVED,
+            crate::LocationReason::UnprovenLinkNotRemoved,
             "the link could not be proven",
             vec![
                 crate::RefusalFact::new(

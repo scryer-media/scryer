@@ -564,8 +564,8 @@ async fn list_cutoff_unmet_titles_skips_legacy_titles_with_stale_profile_tags() 
         .iter_mut()
         .find(|stored| stored.id == title.id)
         .expect("stored title")
-        .tags
-        .push("scryer:quality-profile:missing-profile".to_string());
+        .options
+        .quality_profile_id = Some("missing-profile".to_string());
 
     media_files
         .insert_media_file(&InsertMediaFileInput {
@@ -1551,6 +1551,7 @@ async fn wanted_scope_views_report_the_re_derived_landed_bar() {
             Default::default(),
             50,
             0,
+            crate::ExplanationRead::Read,
         )
         .await
         .expect("wanted scope views should resolve")
@@ -1847,7 +1848,7 @@ async fn a_history_record_marked_failed_keeps_its_release_out_of_search() {
         title: crate::arr_compat::ArrHistoryTitleRef {
             title_id: blocked.id.clone(),
             library_id: blocked.library_id.clone(),
-            facet: blocked.facet.as_str().to_owned(),
+            facet: blocked.facet.clone(),
         },
         source_title: Some(release_title.to_owned()),
         // The indexer the fixed search result names.

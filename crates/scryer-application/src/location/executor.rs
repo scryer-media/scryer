@@ -554,17 +554,17 @@ pub(super) fn move_error_is_transient(error: &AppError) -> bool {
 /// or denied). The runner asks whether storage is still there before it
 /// trusts one of these as the file's answer.
 pub(super) fn move_error_may_be_storage_loss(error: &AppError) -> bool {
-    use crate::error_reasons::location;
+    use crate::LocationReason;
     move_error_is_transient(error)
         || matches!(error, AppError::RepositoryFailed { .. })
         || matches!(
-            error.validation_reason(),
+            error.validation_reason().and_then(LocationReason::parse),
             Some(
-                location::DESTINATION_NO_SPACE
-                    | location::DESTINATION_PERMISSION_DENIED
+                LocationReason::DestinationNoSpace
+                    | LocationReason::DestinationPermissionDenied
                     // A link proof whose read failed as the mount dropped,
                     // and whose removal then failed too.
-                    | location::UNPROVEN_LINK_NOT_REMOVED
+                    | LocationReason::UnprovenLinkNotRemoved
             )
         )
 }
@@ -606,19 +606,20 @@ pub(super) enum TitleRunPhase {
 /// Classify the recovery action from the phase and stable execution refusal.
 /// Cleanup always retries cleanup because the catalog already owns the destination.
 pub(super) fn classify_title_failure(phase: TitleRunPhase, error: &AppError) -> LocationReasonCode {
-    use crate::error_reasons::location;
+    use crate::LocationReason;
     if phase == TitleRunPhase::CleaningUp {
         return LocationReasonCode::SourceCleanupFailed;
     }
-    if error.validation_reason() == Some(location::STALE_PLAN) {
+    let refused = error.validation_reason().and_then(LocationReason::parse);
+    if refused == Some(LocationReason::StalePlan) {
         return LocationReasonCode::StalePlan;
     }
     match phase {
         TitleRunPhase::Moving => LocationReasonCode::StorageError,
         TitleRunPhase::Verifying => LocationReasonCode::VerificationMismatch,
-        TitleRunPhase::Reconciling => match error.validation_reason() {
-            Some(location::MERGE_UNAVAILABLE) => LocationReasonCode::MergeUnavailable,
-            Some(location::VERIFICATION_MISMATCH) => LocationReasonCode::VerificationMismatch,
+        TitleRunPhase::Reconciling => match refused {
+            Some(LocationReason::MergeUnavailable) => LocationReasonCode::MergeUnavailable,
+            Some(LocationReason::VerificationMismatch) => LocationReasonCode::VerificationMismatch,
             _ => LocationReasonCode::CatalogWriteFailed,
         },
         TitleRunPhase::CleaningUp => LocationReasonCode::SourceCleanupFailed,
@@ -840,7 +841,7 @@ impl<'a> LocationOperationRunner<'a> {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::OPERATION_NOT_FOUND,
+                    crate::LocationReason::OperationNotFound,
                     format!("location operation {operation_id}"),
                 )
             })?;
@@ -1329,7 +1330,7 @@ impl<'a> LocationOperationRunner<'a> {
             if !outcome.permits_source_removal() {
                 *phase = TitleRunPhase::Verifying;
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::location::VERIFICATION_FAILED,
+                    crate::LocationReason::VerificationFailed,
                     format!(
                         "verification of {} failed ({}){}",
                         file.destination_path.display(),
@@ -1399,7 +1400,7 @@ impl<'a> LocationOperationRunner<'a> {
                         .proof_is_current(operation.verification_depth)
                         .await
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::location::TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED, format!(
+                    return Err(AppError::validation_refused(crate::LocationReason::TransferredFileNeedsVerifiedAgainBeforeCatalogEntryUpdated, format!(
                         "The transferred file {} needs to be verified again before its catalog entry can be updated.",
                         resolution.destination_path
                     )));
@@ -1410,7 +1411,7 @@ impl<'a> LocationOperationRunner<'a> {
             };
             if !verified_now.contains(destination) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::location::TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION,
+                    crate::LocationReason::TransferredFileNotFinishedVerification,
                     format!(
                         "The transferred file {} has not finished verification. Its catalog entry was left unchanged.",
                         destination
@@ -2259,7 +2260,7 @@ mod tests {
             (
                 Moving,
                 AppError::validation_refused(
-                    crate::error_reasons::location::STALE_PLAN,
+                    crate::LocationReason::StalePlan,
                     "translated stale source",
                 ),
                 StalePlan,
@@ -2279,7 +2280,7 @@ mod tests {
             (
                 Reconciling,
                 AppError::validation_refused(
-                    crate::error_reasons::location::STALE_PLAN,
+                    crate::LocationReason::StalePlan,
                     "translated changed plan",
                 ),
                 StalePlan,
@@ -2288,7 +2289,7 @@ mod tests {
             (
                 Reconciling,
                 AppError::validation_refused(
-                    crate::error_reasons::location::MERGE_UNAVAILABLE,
+                    crate::LocationReason::MergeUnavailable,
                     "translated blocked merge",
                 ),
                 MergeUnavailable,
@@ -2296,7 +2297,7 @@ mod tests {
             (
                 Reconciling,
                 AppError::validation_refused(
-                    crate::error_reasons::location::MERGE_UNAVAILABLE,
+                    crate::LocationReason::MergeUnavailable,
                     "translated missing engine",
                 ),
                 MergeUnavailable,
@@ -2304,7 +2305,7 @@ mod tests {
             (
                 Reconciling,
                 AppError::validation_refused(
-                    crate::error_reasons::location::VERIFICATION_MISMATCH,
+                    crate::LocationReason::VerificationMismatch,
                     "translated proof mismatch",
                 ),
                 VerificationMismatch,
@@ -2324,7 +2325,7 @@ mod tests {
             (
                 CleaningUp,
                 AppError::validation_refused(
-                    crate::error_reasons::location::STALE_PLAN,
+                    crate::LocationReason::StalePlan,
                     "translated changed plan",
                 ),
                 SourceCleanupFailed,
@@ -3314,7 +3315,7 @@ mod tests {
     fn unproven_link_left_behind(destination: &std::path::Path) -> AppError {
         use crate::error_reasons::location;
         AppError::validation_refused_with_facts(
-            location::UNPROVEN_LINK_NOT_REMOVED,
+            crate::LocationReason::UnprovenLinkNotRemoved,
             "synthetic link could not be proven",
             vec![
                 crate::RefusalFact::new(
@@ -3400,8 +3401,8 @@ mod tests {
         );
         let refusal = row.refusal.expect("coded failure");
         assert_eq!(
-            refusal.reason,
-            crate::error_reasons::location::UNPROVEN_LINK_NOT_REMOVED
+            crate::LocationReason::parse(&refusal.reason),
+            Some(crate::LocationReason::UnprovenLinkNotRemoved)
         );
         assert_eq!(
             refusal
@@ -3427,8 +3428,8 @@ mod tests {
             writes[first_failed..].iter().all(|row| row
                 .refusal
                 .as_ref()
-                .map(|r| r.reason.as_str())
-                == Some(crate::error_reasons::location::UNPROVEN_LINK_NOT_REMOVED)),
+                .and_then(|r| crate::LocationReason::parse(&r.reason))
+                == Some(crate::LocationReason::UnprovenLinkNotRemoved)),
             "every write from the failure on carries the code: {writes:?}"
         );
     }
@@ -3453,7 +3454,7 @@ mod tests {
                 _title: &PlannedTitle,
             ) -> AppResult<TitleStepOutcome> {
                 Err(AppError::validation_refused(
-                    crate::error_reasons::location::MERGE_UNAVAILABLE,
+                    crate::LocationReason::MergeUnavailable,
                     "synthetic merge refused",
                 ))
             }
@@ -3481,8 +3482,9 @@ mod tests {
         let row = store.transfer_title_row("op-1", "first").expect("row");
         assert_eq!(row.state, TitleCheckpointState::Failed);
         assert_eq!(
-            row.refusal.map(|refusal| refusal.reason),
-            Some(crate::error_reasons::location::MERGE_UNAVAILABLE.to_owned())
+            row.refusal
+                .and_then(|refusal| crate::LocationReason::parse(&refusal.reason)),
+            Some(crate::LocationReason::MergeUnavailable)
         );
     }
 

@@ -11,17 +11,25 @@ pub async fn retry_failed_import(
         .imports
         .get_import_by_id(import_id)
         .await?
-        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::import::RESOURCE_NOT_FOUND, format!("import {import_id}")))?;
+        .ok_or_else(|| {
+            AppError::not_found_reason(
+                crate::ImportReason::ResourceNotFound,
+                format!("import {import_id}"),
+            )
+        })?;
 
     if !matches!(record.status, ImportStatus::Failed | ImportStatus::Skipped) {
-        return Err(AppError::validation_refused(crate::error_reasons::import::STATUS_ONLY_FAILED_SKIPPED_IMPORTS_RETRIED, format!(
-            "import {} has status '{}', only failed or skipped imports can be retried",
-            import_id,
-            record.status.as_str()
-        )));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::StatusOnlyFailedSkippedImportsRetried,
+            format!(
+                "import {} has status '{}', only failed or skipped imports can be retried",
+                import_id,
+                record.status.as_str()
+            ),
+        ));
     }
 
-    let payload: StoredCompletedImportRequestPayload = serde_json::from_str(&record.payload_json)
+    let payload: StoredCompletedImportRequestPayload = scryer_codec::json::from_str(&record.payload_json)
         .map_err(|e| {
         AppError::Repository(format!("failed to deserialize import payload: {e}"))
     })?;
@@ -78,7 +86,12 @@ pub async fn retry_failed_import(
             .titles
             .get_by_id(&title_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {title_id}"),
+                )
+            })?;
         app.require_library_permission(
             actor,
             &title.library_id,
@@ -94,7 +107,10 @@ pub async fn retry_failed_import(
         .await?
         .is_empty()
     {
-        return Err(AppError::unauthorized_reason(crate::error_reasons::import::LIBRARY_ACCESS_DENIED, "You do not have access to this library".to_string()));
+        return Err(AppError::unauthorized_reason(
+            crate::ImportReason::LibraryAccessDenied,
+            "You do not have access to this library".to_string(),
+        ));
     }
 
     let source_permit = app
@@ -103,27 +119,43 @@ pub async fn retry_failed_import(
         .execution_coordinator
         .try_acquire_source(&completed)
         .await
-        .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED, "this download is already being imported"))?;
+        .ok_or_else(|| {
+            AppError::validation_refused(
+                crate::ImportReason::DownloadAlreadyBeingImported,
+                "this download is already being imported",
+            )
+        })?;
     let current = app
         .services
         .workflow
         .imports
         .get_import_by_id(import_id)
         .await?
-        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::import::RESOURCE_NOT_FOUND, format!("import {import_id}")))?;
+        .ok_or_else(|| {
+            AppError::not_found_reason(
+                crate::ImportReason::ResourceNotFound,
+                format!("import {import_id}"),
+            )
+        })?;
     if current.updated_at != record.updated_at
         || !matches!(current.status, ImportStatus::Failed | ImportStatus::Skipped)
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::CHANGED_WHILE_RETRY_REQUESTED, "the import changed while retry was requested; refresh its history"));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::ChangedWhileRetryRequested,
+            "the import changed while retry was requested; refresh its history",
+        ));
     }
     if Disk::process().follow(&completed.dest_dir).await.exists() != Some(true) {
-        return Err(AppError::validation_refused(crate::error_reasons::import::SOURCE_UNAVAILABLE, "the import source is no longer available; restore the download or correct its path before retrying"));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::SourceUnavailable,
+            "the import source is no longer available; restore the download or correct its path before retrying",
+        ));
     }
 
     let previous_password_failure = current
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<ImportResult>(json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<ImportResult>(json).ok())
         .is_some_and(|result| result.skip_reason == Some(ImportSkipReason::PasswordRequired));
     if password.is_some_and(str::is_empty) || (previous_password_failure && password.is_none()) {
         return Err(AppError::ArchivePasswordRequired {
@@ -187,7 +219,7 @@ pub async fn retry_failed_import(
             let mut recovery_source = completed.clone();
             // Recovery uses resolved evidence; client parameters can contain archive passwords.
             recovery_source.parameters.clear();
-            let recovery_payload = serde_json::to_string(&CompletedImportRequestPayload {
+            let recovery_payload = scryer_codec::json::to_string(&CompletedImportRequestPayload {
                 completed: recovery_source,
                 release_evidence: release_evidence.clone(),
                 target_title_id: target_title_id.clone(),
@@ -209,7 +241,10 @@ pub async fn retry_failed_import(
                 .await?
                 .is_claimed()
             {
-                return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_BUSY_IMPORT_CHANGED, "the download is busy or the import changed; refresh and retry"));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::DownloadBusyImportChanged,
+                    "the download is busy or the import changed; refresh and retry",
+                ));
             }
             if let Some(handle) = handle.as_ref() {
                 handle
@@ -290,7 +325,9 @@ async fn execute_history_retry(
             // A refusal is recorded like any failed attempt so the claim is
             // reconciled, then surfaced to the requester instead of a result.
             let refusal = match &error {
-                error @ (AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }) => Some(error.clone()),
+                error @ (AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }) => {
+                    Some(error.clone())
+                }
                 _ => None,
             };
             let skip_reason = completed_import_error_skip_reason(&error);
@@ -313,7 +350,7 @@ async fn execute_history_retry(
                     .or_else(|| target_title_id.map(str::to_string)),
                 ..base_completed_import_result(import_id, completed, release_evidence, started_at)
             };
-            let result_json = serde_json::to_string(&result).ok();
+            let result_json = scryer_codec::json::to_string(&result).ok();
             app.update_import_status_and_notify(import_id, ImportStatus::Failed, result_json)
                 .await?;
             Ok((result, refusal))
@@ -339,7 +376,10 @@ async fn retry_tracked_snapshot(
         &completed.client_type,
         &completed.download_client_item_id,
     );
-    let item = scryer_domain::DownloadQueueItem { client_job_protocol: None, downloaded_bytes: None,
+    let item = scryer_domain::DownloadQueueItem {
+        post_processing_stage: None,
+        client_job_protocol: None,
+        downloaded_bytes: None,
         supports_pause: true,
         supports_resume: true,
         id: id.clone(),
@@ -424,7 +464,7 @@ async fn compute_history_retry_state(
     if let Some(title_id) = td.title_id.as_deref()
         && let Some(title) = app.services.catalog.titles.get_by_id(title_id).await?
     {
-        td.facet = Some(title.facet.as_str().to_string());
+        td.facet = crate::RecordedFacet::from(&title.facet);
     }
     // Blocked the way the automatic import blocks the same refusal.
     if result.needs_reconciliation {
@@ -437,7 +477,9 @@ async fn compute_history_retry_state(
             .unwrap_or_else(|| "Import needs manual reconciliation".into());
         td.client_item.attention_reason = Some(message.clone());
         td.client_item.attention_reason_code = result.reason_code.clone();
-        td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(message)];
+        td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
+            message,
+        )];
         return Ok(());
     }
     // Placed and cataloged, with the removal of its sources unfinished: never
@@ -511,13 +553,18 @@ async fn compute_history_retry_state(
     } else {
         td.state = TrackedDownloadState::ImportBlocked;
         td.status = scryer_domain::TrackedDownloadStatus::Warning;
-        td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::of_source_fault(result.source_fault, result.error_message.clone().unwrap_or_else(|| {
-            if success {
-                "Import is incomplete; review the retained files and retry import".into()
-            } else {
-                "Import could not complete; review the source and retry import".into()
-            }
-        }))];
+        td.status_messages = vec![
+            crate::tracked_downloads::TrackedStatusMessage::of_source_fault(
+                result.source_fault,
+                result.error_message.clone().unwrap_or_else(|| {
+                    if success {
+                        "Import is incomplete; review the retained files and retry import".into()
+                    } else {
+                        "Import could not complete; review the source and retry import".into()
+                    }
+                }),
+            ),
+        ];
     }
     Ok(())
 }
@@ -543,7 +590,9 @@ pub(crate) async fn reconcile_history_retry_result(
         td,
         td.state,
         reason,
-        td.status_messages.first().map(|message| message.text.as_str()),
+        td.status_messages
+            .first()
+            .map(|message| message.text.as_str()),
     )
     .await
     {
@@ -714,7 +763,11 @@ async fn reconcile_terminal_download_cleanup(
     let client_id = client_id.trim();
     let manual_cleanup = state == TrackedDownloadState::Failed
         && failure_origin == TerminalFailureOrigin::ManualBlocklist;
-    if manual_cleanup && client_type.trim().eq_ignore_ascii_case(crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE) {
+    if manual_cleanup
+        && client_type
+            .trim()
+            .eq_ignore_ascii_case(crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE)
+    {
         return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::NotConfigured);
     }
     let should_remove = match precomputed_should_remove {
@@ -799,7 +852,9 @@ async fn reconcile_terminal_download_cleanup(
     let stalled_unfinished = state == TrackedDownloadState::Failed
         && failure_origin == TerminalFailureOrigin::StalledUnfinished;
     let mut seeding_report = None;
-    if !manual_cleanup && (state.counts_as_imported() || (state == TrackedDownloadState::Failed && is_torrent)) {
+    if !manual_cleanup
+        && (state.counts_as_imported() || (state == TrackedDownloadState::Failed && is_torrent))
+    {
         let key = crate::seeding_gate::SeedGoalLookupKey {
             canonical_download_id: canonical_download_id.cloned(),
             client_id: client_id.to_string(),
@@ -1119,7 +1174,7 @@ async fn reconcile_terminal_download_cleanup(
     // replaces the whole value, so the settlement below extends this one.
     let mut stored_checkpoint = record
         .and_then(|record| record.payload_checkpoint.as_deref())
-        .and_then(|checkpoint| serde_json::from_str::<serde_json::Value>(checkpoint).ok());
+        .and_then(|checkpoint| scryer_codec::json::from_str::<serde_json::Value>(checkpoint).ok());
     let mut payload_cleanup_checkpoint = if remove_data && !client_deletes_payload {
         match remove_host_payload(
             app,
@@ -1142,7 +1197,7 @@ async fn reconcile_terminal_download_cleanup(
             }
             other => {
                 let error = other.err().unwrap_or_else(|| {
-                    AppError::not_found_reason(crate::error_reasons::import::DOWNLOAD_CLIENT_COMPLETED_DOWNLOAD_NOT_FOUND, format!(
+                    AppError::not_found_reason(crate::ImportReason::DownloadClientCompletedDownloadNotFound, format!(
                         "download client completed download {download_client_item_id} is unavailable for payload cleanup"
                     ))
                 });
@@ -1152,7 +1207,7 @@ async fn reconcile_terminal_download_cleanup(
                 let mut checkpoint = record
                     .and_then(|record| record.payload_checkpoint.as_deref())
                     .and_then(|checkpoint| {
-                        serde_json::from_str::<serde_json::Value>(checkpoint).ok()
+                        scryer_codec::json::from_str::<serde_json::Value>(checkpoint).ok()
                     })
                     .filter(serde_json::Value::is_object)
                     .unwrap_or_else(|| serde_json::json!({}));
@@ -1330,7 +1385,8 @@ async fn reconcile_terminal_download_cleanup(
     .await;
 
     let client_delete_in_progress = delete_result.as_ref().is_err_and(|error| {
-        error.reason() == Some(crate::error_reasons::acquisition::DOWNLOAD_CLIENT_DELETE_IN_PROGRESS)
+        error.reason().and_then(crate::AcquisitionReason::parse)
+            == Some(crate::AcquisitionReason::DownloadClientDeleteInProgress)
     });
     let outcome = match delete_result {
         Ok(()) => {
@@ -1349,14 +1405,12 @@ async fn reconcile_terminal_download_cleanup(
             // process): a later authoritative absence may credit it as a
             // completed native deletion. A crash before this point leaves
             // no marker, and absence then settles as payload-unverified.
-            if client_deletes_payload
-                && let Some(record) = record
-            {
+            if client_deletes_payload && let Some(record) = record {
                 let mut checkpoint = record
                     .payload_checkpoint
                     .as_deref()
                     .and_then(|checkpoint| {
-                        serde_json::from_str::<serde_json::Value>(checkpoint).ok()
+                        scryer_codec::json::from_str::<serde_json::Value>(checkpoint).ok()
                     })
                     .filter(serde_json::Value::is_object)
                     .unwrap_or_else(|| serde_json::json!({}));
@@ -1562,17 +1616,16 @@ pub(crate) async fn operator_file_deletion_refusal(
     job: &crate::ClientJobLocator,
     download_id: Option<&scryer_domain::download_identity::DownloadId>,
     settle_unsettled: bool,
-) -> AppResult<Option<&'static str>> {
-    use crate::error_reasons::integration as reasons;
+) -> AppResult<Option<crate::IntegrationReason>> {
     if job.client_type == crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE
         || !client_deletes_its_payload(app, job.client_id_or_empty(), &job.client_type).await
     {
-        return Ok(Some(reasons::DOWNLOAD_FILES_DELETE_UNSUPPORTED));
+        return Ok(Some(crate::IntegrationReason::DownloadFilesDeleteUnsupported));
     }
     // Without the download's identity nothing tells whether an import left
     // its files in the library.
     let Some(download_id) = download_id else {
-        return Ok(Some(reasons::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES));
+        return Ok(Some(crate::IntegrationReason::DownloadFilesMayBeLibraryFiles));
     };
     let sources = app
         .services
@@ -1581,10 +1634,10 @@ pub(crate) async fn operator_file_deletion_refusal(
         .download_import_sources(Some(download_id), job)
         .await?;
     if sources.held {
-        return Ok(Some(reasons::DOWNLOAD_FILES_IN_USE));
+        return Ok(Some(crate::IntegrationReason::DownloadFilesInUse));
     }
     if sources.library_holds_payload {
-        return Ok(Some(reasons::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES));
+        return Ok(Some(crate::IntegrationReason::DownloadFilesMayBeLibraryFiles));
     }
     if settle_unsettled
         && !sources.library_file_unsettled.is_empty()
@@ -1592,7 +1645,7 @@ pub(crate) async fn operator_file_deletion_refusal(
             .await
             != Some(false)
     {
-        return Ok(Some(reasons::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES));
+        return Ok(Some(crate::IntegrationReason::DownloadFilesMayBeLibraryFiles));
     }
     Ok(None)
 }
@@ -1889,7 +1942,7 @@ pub(crate) fn inventory_payload_directory_blocking(
         for entry in listed {
             seen += 1;
             if seen > PAYLOAD_INVENTORY_MAX_ENTRIES {
-                return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_PAYLOAD_DIRECTORY_TOO_MANY_ENTRIES_INVENTORY_SAFELY, format!(
+                return Err(AppError::validation_refused(crate::ImportReason::DownloadPayloadDirectoryTooManyEntriesInventorySafely, format!(
                     "download payload directory {} has too many entries to inventory safely",
                     target.display()
                 )));
@@ -2001,20 +2054,7 @@ fn share_left_unanswered(path: &std::path::Path, cause: crate::disk::PathFaultCa
 /// attempt with everything not yet removed kept; the cleanup is retried and
 /// never settles as removed on it.
 fn payload_fault(what: &str, path: &std::path::Path, fault: &crate::disk::PathFault) -> AppError {
-    use crate::disk::PathFaultCause as Cause;
-    use crate::error_reasons::import;
-    let reason = match fault.cause() {
-        Cause::Missing => import::FILE_NOT_FOUND,
-        Cause::AccessDenied => import::PERMISSION_DENIED,
-        Cause::ShareNotConnected
-        | Cause::HostUnreachable
-        | Cause::ConnectionRefused
-        | Cause::TimedOut
-        | Cause::ConnectionLost
-        | Cause::SignInRefused
-        | Cause::ShareNotFound
-        | Cause::Other => import::IO_FAILED,
-    };
+    let reason = crate::import_read_reason_of(fault.cause()).code();
     AppError::RepositoryFailed {
         message: format!("failed to {what} {}: {fault}", path.display()),
         reason,
@@ -2027,16 +2067,15 @@ fn payload_disk_error(
     path: &std::path::Path,
     error: crate::disk::DiskError,
 ) -> AppError {
-    use crate::error_reasons::import;
     let error = std::io::Error::from(error);
     let denied = share_failure_cause(&error).is_none()
         && error.kind() == std::io::ErrorKind::PermissionDenied;
     AppError::RepositoryFailed {
         message: format!("failed to {what} {}: {error}", path.display()),
         reason: if denied {
-            import::PERMISSION_DENIED
+            crate::ImportReason::PermissionDenied.code()
         } else {
-            import::IO_FAILED
+            crate::ImportReason::IoFailed.code()
         },
     }
 }
@@ -2068,7 +2107,7 @@ fn remove_payload_file_blocking(path: &std::path::Path) -> AppResult<Removal> {
                 "download payload file {} was not removed: it is still there",
                 path.display()
             ),
-            reason: crate::error_reasons::import::IO_FAILED,
+            reason: crate::ImportReason::IoFailed.code(),
         }),
         Err(error) => Err(payload_disk_error(
             "remove download payload file",
@@ -2094,7 +2133,7 @@ fn remove_empty_payload_folder_blocking(path: &std::path::Path) -> AppResult<Opt
                     "failed to remove download payload directory {}: {error}",
                     path.display()
                 ),
-                reason: crate::error_reasons::import::IO_FAILED,
+                reason: crate::ImportReason::IoFailed.code(),
             })
         }
     }
@@ -2197,10 +2236,13 @@ fn canonical_payload_directory(target: &std::path::Path) -> AppResult<std::path:
     match disk.read_name_blocking(target) {
         Ok(read) if read.kind == EntryKind::Directory => {}
         Ok(_) => {
-            return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_PAYLOAD_DIRECTORY_NO_LONGER_REAL_DIRECTORY, format!(
-                "download payload directory {} is no longer a real directory",
-                target.display()
-            )));
+            return Err(AppError::validation_refused(
+                crate::ImportReason::DownloadPayloadDirectoryNoLongerRealDirectory,
+                format!(
+                    "download payload directory {} is no longer a real directory",
+                    target.display()
+                ),
+            ));
         }
         Err(fault) => {
             return Err(payload_fault(
@@ -2238,7 +2280,7 @@ fn remove_inventoried_payload_blocking(
     let mut retained = Vec::new();
     for entry in &inventory.entries {
         if !relative_payload_path_is_safe(&entry.path) {
-            return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_PAYLOAD_INVENTORY_ENTRY_NOT_SAFE_RELATIVE_PATH, format!(
+            return Err(AppError::validation_refused(crate::ImportReason::DownloadPayloadInventoryEntryNotSafeRelativePath, format!(
                 "download payload inventory entry {:?} is not a safe relative path",
                 entry.path
             )));
@@ -2266,7 +2308,7 @@ fn remove_inventoried_payload_blocking(
                         "failed to inspect download payload file {}: {said}",
                         path.display()
                     ),
-                    reason: crate::error_reasons::import::IO_FAILED,
+                    reason: crate::ImportReason::IoFailed.code(),
                 });
             }
         }
@@ -2435,7 +2477,10 @@ fn verify_nzbget_cleanup_identity(
             .and_then(scryer_domain::download_identity::DownloadId::from_wire)
             .is_some_and(|id| Some(&id) != download_id)
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::NZBGET_CLEANUP_IDENTITY_CHANGED, "NZBGet cleanup identity changed"));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::NzbgetCleanupIdentityChanged,
+            "NZBGet cleanup identity changed",
+        ));
     }
     Ok(())
 }
@@ -2456,7 +2501,10 @@ async fn revalidate_nzbget_cleanup_state(
         .get_cleanup_payload_for_source(client_id.trim(), "nzbget", item_id)
         .await?
         .ok_or_else(|| {
-            AppError::not_found_reason(crate::error_reasons::import::NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND, "NZBGet terminal cleanup metadata is unavailable")
+            AppError::not_found_reason(
+                crate::ImportReason::NzbgetTerminalCleanupMetadataNotFound,
+                "NZBGet terminal cleanup metadata is unavailable",
+            )
         })?;
     verify_nzbget_cleanup_identity(&payload.download, canonical_download_id, item_id)?;
     Ok(payload)
@@ -2484,7 +2532,7 @@ async fn verify_nzbget_entry_cleanup(payload: &crate::DownloadCleanupPayload) ->
                     .any(|part| matches!(part, std::path::Component::ParentDir))
         });
         let Some(parent) = parent else {
-            return Err(AppError::validation_refused(crate::error_reasons::import::NZBGET_NATIVE_DELETION_PATH_UNVERIFIED, "NZBGet native deletion path is unverified"));
+            return Err(AppError::validation_refused(crate::ImportReason::NzbgetNativeDeletionPathUnverified, "NZBGet native deletion path is unverified"));
         };
         let disk = Disk::process();
         match disk.read_name(path).await {
@@ -2495,11 +2543,14 @@ async fn verify_nzbget_entry_cleanup(payload: &crate::DownloadCleanupPayload) ->
                     .await
                     .is_ok_and(|read| read.kind() == Some(EntryKind::Directory))
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::import::NZBGET_NATIVE_DELETION_PARENT_UNAVAILABLE, "NZBGet native deletion parent is unavailable"));
+                    return Err(AppError::validation_refused(
+                        crate::ImportReason::NzbgetNativeDeletionParentUnavailable,
+                        "NZBGet native deletion parent is unavailable",
+                    ));
                 }
             }
             _ => {
-                return Err(AppError::validation_refused(crate::error_reasons::import::NZBGET_HISTORY_REMOVAL_WOULD_DELETE_RETAINED_UNVERIFIED_DATA, "NZBGet history removal would delete retained or unverified data"));
+                return Err(AppError::validation_refused(crate::ImportReason::NzbgetHistoryRemovalWouldDeleteRetainedUnverifiedData, "NZBGet history removal would delete retained or unverified data"));
             }
         }
     }
@@ -2630,7 +2681,7 @@ async fn imported_from_a_held_share(
 
 fn import_read_a_held_share(import: &ImportRecord, completed: &CompletedDownload) -> bool {
     if let Ok(request) =
-        serde_json::from_str::<StoredCompletedImportRequestPayload>(&import.payload_json)
+        scryer_codec::json::from_str::<StoredCompletedImportRequestPayload>(&import.payload_json)
     {
         let origin = match request {
             StoredCompletedImportRequestPayload::Current(payload) => {
@@ -2649,7 +2700,7 @@ fn import_read_a_held_share(import: &ImportRecord, completed: &CompletedDownload
     if is_where_shares_appear(std::path::Path::new(completed.dest_dir.trim())) {
         return false;
     }
-    serde_json::from_str::<ManualImportRequestPayload>(&import.payload_json).is_ok_and(|request| {
+    scryer_codec::json::from_str::<ManualImportRequestPayload>(&import.payload_json).is_ok_and(|request| {
         // Files unpacked from an archive no longer say where it was.
         (request.archive_workspace_root.is_some() && completed.output_share.is_some())
             || request
@@ -2683,7 +2734,7 @@ async fn run_host_payload_cleanup(
 ) -> AppResult<Option<HostPayloadStep>> {
     let client_id = client_id.trim();
     if client_id.is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_REQUIRES_CONFIGURED_CLIENT_ID, "download client payload cleanup requires a configured client id".to_string()));
+        return Err(AppError::validation_refused(crate::ImportReason::DownloadClientPayloadCleanupRequiresConfiguredClientId, "download client payload cleanup requires a configured client id".to_string()));
     }
 
     // A cleanup claim/checkpoint can outlive a client retry. Revalidate NZBGet's
@@ -2707,7 +2758,7 @@ async fn run_host_payload_cleanup(
         Some(planned) => Some(planned),
         None => record
             .and_then(|record| record.payload_checkpoint.as_deref())
-            .map(serde_json::from_str::<serde_json::Value>)
+            .map(scryer_codec::json::from_str::<serde_json::Value>)
             .transpose()
             .map_err(|error| {
                 AppError::Repository(format!("invalid payload checkpoint: {error}"))
@@ -2728,8 +2779,7 @@ async fn run_host_payload_cleanup(
         return Ok(Some(HostPayloadStep::Settled(HostPayloadCleanupReport {
             disposition: saved
                 .get("disposition")
-                .cloned()
-                .and_then(|value| serde_json::from_value(value).ok())
+                .and_then(|value| <HostPayloadDisposition as serde::Deserialize>::deserialize(value).ok())
                 .unwrap_or(HostPayloadDisposition::Removed),
             found: HostPayloadFound::SettledEarlier,
             filesystem_checkpoint: saved
@@ -2742,10 +2792,9 @@ async fn run_host_payload_cleanup(
 
     let mut completed = if let Some(completed) = saved
         .as_ref()
-        .and_then(|checkpoint| checkpoint.get("completed").cloned())
-        .and_then(|completed| {
-            serde_json::from_value::<scryer_domain::CompletedDownload>(completed).ok()
-        }) {
+        .and_then(|checkpoint| checkpoint.get("completed"))
+        .and_then(|completed| <scryer_domain::CompletedDownload as serde::Deserialize>::deserialize(completed).ok())
+    {
         completed
     } else if let Some(completed) = current_nzbget_download {
         completed
@@ -2771,7 +2820,12 @@ async fn run_host_payload_cleanup(
         .download_client_configs
         .get_by_id(client_id)
         .await?
-        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::import::DOWNLOAD_CLIENT_NOT_FOUND, format!("download client {client_id}")))?;
+        .ok_or_else(|| {
+            AppError::not_found_reason(
+                crate::ImportReason::DownloadClientNotFound,
+                format!("download client {client_id}"),
+            )
+        })?;
     let mappings = parse_download_client_remote_path_mappings(&config.config_json)?;
     let mapping = apply_remote_path_mappings_to_completed_download(&mut completed, &mappings);
     let location =
@@ -2825,10 +2879,13 @@ async fn run_host_payload_cleanup(
                     .components()
                     .any(|component| matches!(component, std::path::Component::ParentDir))
             {
-                return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_CLIENT_PATH_MAPPING_UNUSABLE_LOCAL_ROOT, format!(
-                    "download client path mapping has an unusable local root: {}",
-                    root.display()
-                )));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::DownloadClientPathMappingUnusableLocalRoot,
+                    format!(
+                        "download client path mapping has an unusable local root: {}",
+                        root.display()
+                    ),
+                ));
             }
             Ok(root)
         })
@@ -2836,26 +2893,35 @@ async fn run_host_payload_cleanup(
 
     let target = std::path::PathBuf::from(completed.dest_dir.trim());
     if !target.is_absolute() {
-        return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_CLIENT_PAYLOAD_PATH_INVALID, format!(
-            "download client payload path must be absolute: {}",
-            target.display()
-        )));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::DownloadClientPayloadPathInvalid,
+            format!(
+                "download client payload path must be absolute: {}",
+                target.display()
+            ),
+        ));
     }
     if target
         .components()
         .any(|component| matches!(component, std::path::Component::ParentDir))
         || target.parent().is_none()
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::PAYLOAD_PATH_UNSAFE, format!(
-            "download client payload path must not be a filesystem root or contain traversal: {}",
-            target.display()
-        )));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::PayloadPathUnsafe,
+            format!(
+                "download client payload path must not be a filesystem root or contain traversal: {}",
+                target.display()
+            ),
+        ));
     }
     if roots.contains(&target) {
-        return Err(AppError::validation_refused(crate::error_reasons::import::CLEANUP_TARGET_IS_OUTPUT_ROOT, format!(
-            "refusing to delete download client output root {}",
-            target.display()
-        )));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::CleanupTargetIsOutputRoot,
+            format!(
+                "refusing to delete download client output root {}",
+                target.display()
+            ),
+        ));
     }
     let containing_root = crate::fs_safety::most_specific_containing_root(&target, &roots);
     if let Some(root) = containing_root.as_deref() {
@@ -2870,9 +2936,7 @@ async fn run_host_payload_cleanup(
         ensure_payload_target_parents_are_not_symlinks(root, &target).await?;
     }
 
-    let libraries = app.services.catalog.libraries.list(None).await?;
-    let library_roots =
-        crate::catalog_workflow::library_root_folders_from_libraries(&libraries, None);
+    let library_roots = app.all_library_root_paths().await?;
     // Protection must fail closed when the configured recycle path cannot be
     // read. Display-oriented recycle configuration intentionally uses defaults
     // on read errors and is not suitable as deletion authority.
@@ -2885,7 +2949,7 @@ async fn run_host_payload_cleanup(
         .await?;
     let mut recycle_roots: Vec<std::path::PathBuf> = library_roots
         .iter()
-        .map(|root| std::path::Path::new(&root.path).join(".scryer-recycle"))
+        .map(|root| std::path::Path::new(root).join(".scryer-recycle"))
         .collect();
     if let Some(path) = custom_recycle
         .as_deref()
@@ -2899,7 +2963,7 @@ async fn run_host_payload_cleanup(
     }
     let protected_roots: Vec<String> = library_roots
         .iter()
-        .map(|root| root.path.clone())
+        .cloned()
         .chain(
             recycle_roots
                 .iter()
@@ -2922,16 +2986,22 @@ async fn run_host_payload_cleanup(
             .iter()
             .any(|root| payload_overlaps_root(candidate, &root.to_string_lossy()))
         {
-            return Err(AppError::validation_refused(crate::error_reasons::import::PAYLOAD_OVERLAPS_RECYCLE_ROOT, "payload overlaps a recycle root"));
+            return Err(AppError::validation_refused(
+                crate::ImportReason::PayloadOverlapsRecycleRoot,
+                "payload overlaps a recycle root",
+            ));
         }
         if library_roots
             .iter()
-            .any(|root| payload_overlaps_root(candidate, &root.path))
+            .any(|root| payload_overlaps_root(candidate, root))
         {
-            return Err(AppError::validation_refused(crate::error_reasons::import::CLEANUP_TARGET_OVERLAPS_LIBRARY_ROOT, format!(
-                "refusing to delete download client payload {} because it overlaps a configured library root",
-                target.display()
-            )));
+            return Err(AppError::validation_refused(
+                crate::ImportReason::CleanupTargetOverlapsLibraryRoot,
+                format!(
+                    "refusing to delete download client payload {} because it overlaps a configured library root",
+                    target.display()
+                ),
+            ));
         }
     }
 
@@ -2970,7 +3040,7 @@ async fn run_host_payload_cleanup(
             let Some(result) = import
                 .result_json
                 .as_deref()
-                .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+                .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
             else {
                 continue;
             };
@@ -3018,14 +3088,16 @@ async fn run_host_payload_cleanup(
             // A single-file job: the client's path and name are not proof.
             // Require Scryer's persisted import result for this canonical job.
             if canonical_download_id.is_none() {
-                return Err(AppError::validation_refused(crate::error_reasons::import::FILE_PAYLOAD_CLEANUP_REQUIRES_DURABLE_JOB_OWNERSHIP, "file payload cleanup requires durable job ownership"));
+                return Err(AppError::validation_refused(crate::ImportReason::FilePayloadCleanupRequiresDurableJobOwnership, "file payload cleanup requires durable job ownership"));
             }
             if !imported_sources
                 .iter()
                 .any(|(source, _)| source.as_path() == target)
             {
-                return Err(AppError::validation_refused(crate::error_reasons::import::FILE_PAYLOAD_OWNERSHIP_UNVERIFIED, "file payload ownership is unverified; retaining source and client entry"
-                        ));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::FilePayloadOwnershipUnverified,
+                    "file payload ownership is unverified; retaining source and client entry",
+                ));
             }
             // The import record names the path, not whatever occupies it now.
             // A file replaced since the import (a re-download into the same
@@ -3040,7 +3112,7 @@ async fn run_host_payload_cleanup(
                     // A share does not follow a link, so the size behind this
                     // one cannot be held to the import's: nothing is removed.
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::import::FILE_PAYLOAD_OWNERSHIP_UNVERIFIED,
+                        crate::ImportReason::FilePayloadOwnershipUnverified,
                         "file payload is a link on a network share and cannot be verified; retaining source and client entry",
                     ));
                 }
@@ -3059,7 +3131,10 @@ async fn run_host_payload_cleanup(
                     }
             });
             if !size_matches {
-                return Err(AppError::validation_refused(crate::error_reasons::import::FILE_PAYLOAD_CHANGED_SINCE_IMPORT, "file payload changed since import; retaining source and client entry"));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::FilePayloadChangedSinceImport,
+                    "file payload changed since import; retaining source and client entry",
+                ));
             }
             let plan = persist_plan(serde_json::json!({
                 "completed": authoritative_completed, "payload_removed": false,
@@ -3125,8 +3200,8 @@ async fn run_host_payload_cleanup(
                 // delete only what re-verifies.
                 let inventory = match saved
                     .as_ref()
-                    .and_then(|checkpoint| checkpoint.get("inventory").cloned())
-                    .and_then(|value| serde_json::from_value::<PayloadInventory>(value).ok())
+                    .and_then(|checkpoint| checkpoint.get("inventory"))
+                    .and_then(|value| <PayloadInventory as serde::Deserialize>::deserialize(value).ok())
                     .filter(|inventory| std::path::Path::new(&inventory.target) == target.as_path())
                 {
                     Some(_) if plan_only => {
@@ -3231,12 +3306,14 @@ async fn run_host_payload_cleanup(
                     HostPayloadDisposition::PartiallyRetained
                 }
             } else {
-                return Err(AppError::validation_refused(crate::error_reasons::import::PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED, "payload directory ownership is unverified; refusing shared-directory deletion"
-                        ));
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::PayloadDirectoryOwnershipUnverified,
+                    "payload directory ownership is unverified; refusing shared-directory deletion",
+                ));
             }
         }
         Ok(_) => {
-            return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK, format!(
+            return Err(AppError::validation_refused(crate::ImportReason::DownloadClientPayloadPathNotFileDirectorySymlink, format!(
                 "download client payload path {} is not a file, directory, or symlink",
                 target.display()
             )));
@@ -3431,7 +3508,7 @@ async fn ensure_host_payload_cleanup_checkpoint(checkpoint: &std::path::Path) ->
                 )));
             };
             if kind != EntryKind::Directory {
-                return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_CHECKPOINT_NOT_DIRECTORY, format!(
+                return Err(AppError::validation_refused(crate::ImportReason::DownloadClientPayloadCleanupCheckpointNotDirectory, format!(
                     "download client payload cleanup checkpoint {} is not a directory",
                     checkpoint.display()
                 )));
@@ -3462,11 +3539,14 @@ async fn ensure_payload_target_parents_are_not_symlinks(
     target: &std::path::Path,
 ) -> AppResult<()> {
     let relative = target.strip_prefix(root).map_err(|_| {
-        AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_CLIENT_PAYLOAD_PATH_OUTSIDE_OUTPUT_ROOT, format!(
-            "download client payload path {} is outside output root {}",
-            target.display(),
-            root.display()
-        ))
+        AppError::validation_refused(
+            crate::ImportReason::DownloadClientPayloadPathOutsideOutputRoot,
+            format!(
+                "download client payload path {} is outside output root {}",
+                target.display(),
+                root.display()
+            ),
+        )
     })?;
     let mut parent = root.to_path_buf();
     for component in relative.components() {
@@ -3479,7 +3559,7 @@ async fn ensure_payload_target_parents_are_not_symlinks(
         }
         match Disk::process().read_name(&candidate).await {
             Ok(read) if read.kind == EntryKind::Symlink => {
-                return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_CLIENT_PAYLOAD_PATH_TRAVERSES_SYMLINK, format!(
+                return Err(AppError::validation_refused(crate::ImportReason::DownloadClientPayloadPathTraversesSymlink, format!(
                     "download client payload path {} traverses symlink {}",
                     target.display(),
                     candidate.display()
@@ -3663,7 +3743,7 @@ async fn skip_reason_for_import_check_rejection(
             .services
             .library
             .media_files
-            .get_media_file_by_path(&stored_dest_path)
+            .get_media_file_summary_by_path(&stored_dest_path)
             .await?
             .is_some();
         if !cataloged {
@@ -3791,7 +3871,7 @@ fn deferred_cleanup_needing_reconciliation(
         return Some(error.clone());
     }
     let reason = error.reason()?;
-    (holds_sources && reason == crate::error_reasons::import::DESTINATION_ALIAS_UNKNOWN).then(
+    (holds_sources && crate::ImportReason::of(error) == Some(crate::ImportReason::DestinationAliasUnknown)).then(
         || AppError::ManualReconciliationRefused {
             message: error.to_string(),
             reason,
@@ -3861,16 +3941,11 @@ async fn run_deferred_import_source_cleanups(
             // import is done. A download client's removal then takes its
             // entry only; with no client, nothing else reaches the file.
             Err(error)
-                if error.reason() == Some(crate::error_reasons::import::DESTINATION_IS_SOURCE) =>
+                if crate::ImportReason::of(&error) == Some(crate::ImportReason::DestinationIsSource) =>
             {
                 if cleanup.completed.is_some() {
-                    record_library_file_for_download(
-                        app,
-                        import_id,
-                        &source,
-                        &cleanup.destination,
-                    )
-                    .await?;
+                    record_library_file_for_download(app, import_id, &source, &cleanup.destination)
+                        .await?;
                 }
                 tracing::info!(
                     import_id,
@@ -4173,23 +4248,23 @@ mod move_import_source_cleanup_gate_tests {
     #[test]
     fn a_deferred_cleanup_refusal_needs_reconciliation_and_keeps_its_reason() {
         use crate::AppError;
-        use crate::error_reasons::import;
 
         for refused in [
             AppError::ManualReconciliationRefused {
                 message: "the destination is the source".into(),
-                reason: import::DESTINATION_IS_SOURCE,
+                reason: crate::ImportReason::DestinationIsSource.code(),
                 facts: Vec::new(),
             },
             AppError::ManualReconciliationRefused {
                 message: "the source was left at its set-aside name".into(),
-                reason: import::DESTINATION_ALIAS_UNKNOWN,
+                reason: crate::ImportReason::DestinationAliasUnknown.code(),
                 facts: Vec::new(),
             },
         ] {
             for holds_sources in [true, false] {
-                let raised = super::deferred_cleanup_needing_reconciliation(&refused, holds_sources)
-                    .expect("raised, not held");
+                let raised =
+                    super::deferred_cleanup_needing_reconciliation(&refused, holds_sources)
+                        .expect("raised, not held");
                 assert!(raised.requires_manual_reconciliation());
                 assert_eq!(raised.reason(), refused.reason());
             }
@@ -4197,19 +4272,19 @@ mod move_import_source_cleanup_gate_tests {
 
         let unknown = AppError::RepositoryFailed {
             message: "could not tell".into(),
-            reason: import::DESTINATION_ALIAS_UNKNOWN,
+            reason: crate::ImportReason::DestinationAliasUnknown.code(),
         };
         let raised = super::deferred_cleanup_needing_reconciliation(&unknown, true)
             .expect("a hold that could be released is raised instead");
         assert!(raised.requires_manual_reconciliation());
-        assert_eq!(raised.reason(), Some(import::DESTINATION_ALIAS_UNKNOWN));
+        assert_eq!(crate::ImportReason::of(&raised), Some(crate::ImportReason::DestinationAliasUnknown));
         assert!(super::deferred_cleanup_needing_reconciliation(&unknown, false).is_none());
 
         for held in [
             AppError::Repository("the source could not be removed".into()),
             AppError::RepositoryFailed {
                 message: "the source could not be removed".into(),
-                reason: import::PERMISSION_DENIED,
+                reason: crate::ImportReason::PermissionDenied.code(),
             },
         ] {
             for holds_sources in [true, false] {
@@ -4319,8 +4394,8 @@ mod move_import_source_cleanup_gate_tests {
         for name in ["Movie.mkv", "Episode.MKV_", "changed.mkv", "notes.unknown"] {
             std::fs::write(directory.path().join(name), b"synthetic payload").expect("fixture");
         }
-        let inventory =
-            super::inventory_payload_directory_blocking(directory.path(), false).expect("inventory");
+        let inventory = super::inventory_payload_directory_blocking(directory.path(), false)
+            .expect("inventory");
         assert_eq!(inventory.entries.len(), 3);
         assert_eq!(inventory.retained, ["notes.unknown"]);
         // A different length makes the proof mismatch independent of timestamp resolution.
@@ -4372,11 +4447,14 @@ mod move_import_source_cleanup_gate_tests {
         std::fs::write(&renumbered, b"synthetic payload").expect("fixture");
         std::fs::write(&rewritten, b"synthetic sidecar").expect("fixture");
         std::fs::write(&unknown, b"keep me").expect("fixture");
-        let inventory =
-            super::inventory_payload_directory_blocking(directory.path(), false).expect("inventory");
+        let inventory = super::inventory_payload_directory_blocking(directory.path(), false)
+            .expect("inventory");
         assert_eq!(inventory.entries.len(), 2);
         for entry in &inventory.entries {
-            assert!(entry.record.is_some() && entry.earlier.is_none(), "{entry:?}");
+            assert!(
+                entry.record.is_some() && entry.earlier.is_none(),
+                "{entry:?}"
+            );
         }
         let stored = serde_json::to_value(&inventory).expect("inventory serializes");
         let reloaded: super::PayloadInventory =
@@ -4411,8 +4489,10 @@ mod move_import_source_cleanup_gate_tests {
             // Fixtures shorter than both windows: that build hashed them whole.
             let bytes = std::fs::read(path).expect("fixture");
             assert!(bytes.len() as u64 <= 2 * crate::disk::LEGACY_PAYLOAD_SAMPLE_BYTES);
-            let (sample_bytes, sample_blake3) =
-                (bytes.len() as u64, blake3::hash(&bytes).to_hex().to_string());
+            let (sample_bytes, sample_blake3) = (
+                bytes.len() as u64,
+                blake3::hash(&bytes).to_hex().to_string(),
+            );
             serde_json::json!({
                 "path": path.file_name().unwrap().to_string_lossy(),
                 "len": metadata.len(),
@@ -4433,7 +4513,10 @@ mod move_import_source_cleanup_gate_tests {
             serde_json::from_value(stored).expect("an earlier inventory loads");
         assert_eq!(earlier.entries.len(), 2);
         for entry in &earlier.entries {
-            assert!(entry.record.is_none() && entry.earlier.is_some(), "{entry:?}");
+            assert!(
+                entry.record.is_none() && entry.earlier.is_some(),
+                "{entry:?}"
+            );
         }
 
         renumber_keeping_time(&renumbered, b"synthetic payload");
@@ -4469,7 +4552,8 @@ mod move_import_source_cleanup_gate_tests {
         for name in added.iter().chain(["Movie.mkv", "Movie.nfo"].iter()) {
             std::fs::write(directory.path().join(name), b"synthetic payload").unwrap();
         }
-        let inventory = super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
+        let inventory =
+            super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
         let mut retained = inventory.retained.clone();
         retained.sort();
         let mut expected = added.map(str::to_owned).to_vec();
@@ -4496,7 +4580,8 @@ mod move_import_source_cleanup_gate_tests {
         for name in ["Movie.iso", "Movie.nfo"] {
             std::fs::write(directory.path().join(name), b"synthetic payload").unwrap();
         }
-        let inventory = super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
+        let inventory =
+            super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
         assert!(inventory.retained.is_empty());
         let result =
             super::remove_inventoried_payload_blocking(directory.path(), &inventory, &[]).unwrap();
@@ -4539,10 +4624,8 @@ mod move_import_source_cleanup_gate_tests {
                 std::fs::create_dir_all(file.parent().unwrap()).unwrap();
                 std::fs::write(file, b"synthetic disc file").unwrap();
             }
-            let inventory =
-                super::inventory_payload_directory_blocking(&job, disc_let_go).unwrap();
-            let result =
-                super::remove_inventoried_payload_blocking(&job, &inventory, &[]).unwrap();
+            let inventory = super::inventory_payload_directory_blocking(&job, disc_let_go).unwrap();
+            let result = super::remove_inventoried_payload_blocking(&job, &inventory, &[]).unwrap();
 
             assert_eq!(
                 result.directory_removed,
@@ -4580,7 +4663,8 @@ mod move_import_source_cleanup_gate_tests {
         std::fs::write(&target, b"link target").unwrap();
         std::fs::write(directory.path().join("Movie.mkv"), b"synthetic video").unwrap();
         std::os::unix::fs::symlink(&target, directory.path().join("Linked.mkv")).unwrap();
-        let inventory = super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
+        let inventory =
+            super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
         assert_eq!(inventory.retained, ["Linked.mkv"]);
         let result =
             super::remove_inventoried_payload_blocking(directory.path(), &inventory, &[]).unwrap();
@@ -4602,7 +4686,8 @@ mod move_import_source_cleanup_gate_tests {
         for name in ["Movie.m3u", "Movie.strm"] {
             std::fs::write(directory.path().join(name), "https://example.invalid/movie").unwrap();
         }
-        let inventory = super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
+        let inventory =
+            super::inventory_payload_directory_blocking(directory.path(), false).unwrap();
         assert!(inventory.retained.is_empty());
         let result =
             super::remove_inventoried_payload_blocking(directory.path(), &inventory, &[]).unwrap();
@@ -4975,7 +5060,7 @@ mod share_payload_cleanup_tests {
         assert_eq!(share.names(JOB), None);
         assert_eq!(
             removal().unwrap_err().reason(),
-            Some(crate::error_reasons::import::FILE_NOT_FOUND)
+            Some(crate::ImportReason::FileNotFound.code())
         );
         assert_neighbour(&share);
     }

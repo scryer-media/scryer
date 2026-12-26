@@ -1,6 +1,7 @@
 import { Palette } from "lucide-react";
 import { PalettePicker } from "@/components/views/settings/palette-picker";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -32,7 +33,7 @@ export function SetupAppearanceView({
 
       <PalettePicker idPrefix="setup-palette" />
 
-      <div className="flex items-center justify-between pt-2">
+      <div className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-appearance-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>

@@ -106,7 +106,7 @@ fn audio_languages(analysis: Option<&[u8]>) -> String {
     }
     let languages = analysis
         .and_then(|stored| decompress_text(stored, MEDIA_ANALYSIS_MAX_BYTES).ok())
-        .and_then(|json| serde_json::from_str::<Languages>(&json).ok())
+        .and_then(|json| scryer_codec::json::from_str::<Languages>(&json).ok())
         .unwrap_or_default();
     scryer_application::stored_audio_languages(&languages.audio_languages)
 }

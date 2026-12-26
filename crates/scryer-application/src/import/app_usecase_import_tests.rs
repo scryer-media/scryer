@@ -23,6 +23,8 @@ use tokio::sync::Mutex;
 
 fn test_title(facet: MediaFacet) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "t1".to_string(),
         name: "Test Movie".to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -1222,21 +1224,21 @@ fn use_season_folders_true_when_tag_absent() {
 #[test]
 fn use_season_folders_true_when_tag_enabled() {
     let mut title = test_title(MediaFacet::Series);
-    title.tags = vec!["scryer:season-folder:enabled".to_string()];
+    title.assign_from_tag_bag(&["scryer:season-folder:enabled".to_string()]);
     assert!(use_season_folders(&title));
 }
 
 #[test]
 fn use_season_folders_false_when_tag_disabled() {
     let mut title = test_title(MediaFacet::Series);
-    title.tags = vec!["scryer:season-folder:disabled".to_string()];
+    title.assign_from_tag_bag(&["scryer:season-folder:disabled".to_string()]);
     assert!(!use_season_folders(&title));
 }
 
 #[test]
 fn use_season_folders_false_case_insensitive() {
     let mut title = test_title(MediaFacet::Series);
-    title.tags = vec!["scryer:season-folder:DISABLED".to_string()];
+    title.assign_from_tag_bag(&["scryer:season-folder:DISABLED".to_string()]);
     assert!(!use_season_folders(&title));
 }
 
@@ -1739,7 +1741,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         std::path::PathBuf::from("/library/Test Show/Extras/Test.Show.S03E07.mkv")
     );
 
-    title.tags = vec!["scryer:season-folder:disabled".to_string()];
+    title.assign_from_tag_bag(&["scryer:season-folder:disabled".to_string()]);
     let flat = episode_import_dest_path(
         &title,
         false,
@@ -2207,6 +2209,7 @@ fn scoped_media_file(
         media_file: crate::TitleMediaFile {
             analysis_details: Default::default(),
             analysis_attempt: None,
+            analysis_attempt_of_this_source: false,
             id: id.to_string(),
             title_id: "title-1".to_string(),
             episode_id: episode_ids.first().map(|value| (*value).to_string()),
@@ -2220,7 +2223,7 @@ fn scoped_media_file(
             source_signature_value: None,
             content_hashes: None,
             quality_label: Some("1080p".to_string()),
-            scan_status: "scanned".to_string(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: chrono::Utc::now().to_rfc3339(),
             video_codec: None,
             video_width: None,
@@ -2879,7 +2882,7 @@ impl TitleRepository for ManualImportCleanupTitleRepo {
         _: &str,
         _: Option<String>,
         _: Option<MediaFacet>,
-        _: Option<Vec<String>>,
+        _: Option<scryer_domain::TitleSettingsPatch>,
         _: Option<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not configured".into()))
@@ -2897,7 +2900,6 @@ impl TitleRepository for ManualImportCleanupTitleRepo {
         &self,
         _: &str,
         _: Vec<scryer_domain::ExternalId>,
-        _: Vec<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not configured".into()))
     }

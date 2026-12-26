@@ -493,8 +493,11 @@ async fn a_pack_with_a_member_to_reconcile_is_blocked_and_keeps_what_it_placed()
     });
     let mut result = pass_result(ImportDecision::Imported, None, release, &["ep-2"]);
     result.needs_reconciliation = true;
-    result.reason_code =
-        Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS.to_string());
+    result.reason_code = Some(
+        crate::ImportReason::DestinationContentDiffers
+            .code()
+            .to_string(),
+    );
     result.error_message = Some("an extra file's destination holds other content".to_string());
     let (progress, verified) = apply_pass_recording(
         &app,
@@ -510,7 +513,7 @@ async fn a_pack_with_a_member_to_reconcile_is_blocked_and_keeps_what_it_placed()
     assert_eq!(td.status, TrackedDownloadStatus::Error);
     assert_eq!(
         td.client_item.attention_reason_code.as_deref(),
-        Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS)
+        Some(crate::ImportReason::DestinationContentDiffers.code())
     );
     assert_eq!(
         td.client_item.attention_reason.as_deref(),
@@ -581,7 +584,7 @@ fn assert_blocked_at_retry_limit(td: &TrackedDownload) {
     );
     assert_eq!(
         td.client_item.attention_reason_code.as_deref(),
-        Some(crate::error_reasons::import::RETRY_LIMIT_REACHED)
+        Some(crate::ImportReason::RetryLimitReached.code())
     );
     assert_eq!(
         crate::tracked_downloads::ImportBlockedReason::after_import(td),
@@ -2643,7 +2646,7 @@ fn lost_to_library_result(source: &std::path::Path) -> ImportResult {
 fn extraction_blocked_result(source: &std::path::Path) -> ImportResult {
     let mut result = failed_execution_result("every allowed extraction attempt failed");
     result.skip_reason = Some(ImportSkipReason::ArchiveExtractionBlocked);
-    result.reason_code = Some(crate::error_reasons::archive_extraction::BLOCKED.to_string());
+    result.reason_code = Some(crate::ArchiveExtractionReason::Blocked.code().to_string());
     result.source_path = source.to_string_lossy().into_owned();
     result
 }
@@ -2699,8 +2702,10 @@ async fn a_held_torrent_refusal_stays_import_blocked() {
 // was recorded, waits import-blocked for the operator as before.
 #[tokio::test]
 async fn an_extraction_held_for_another_reason_stays_import_blocked() {
-    use crate::error_reasons::archive_extraction as extraction;
-    for reason in [extraction::WORKSPACE_OCCUPIED, extraction::HELD] {
+    for reason in [
+        crate::ArchiveExtractionReason::WorkspaceOccupied,
+        crate::ArchiveExtractionReason::Held,
+    ] {
         let (app, mut td, _dir, source) = refused_torrent_fixture();
         let mut result = extraction_blocked_result(&source);
         result.reason_code = Some(reason.to_string());

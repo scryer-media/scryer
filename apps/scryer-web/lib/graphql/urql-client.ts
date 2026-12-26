@@ -16,6 +16,7 @@ import {
   refreshSessionUser,
 } from "@/lib/hooks/use-auth";
 import { getRuntimeBasePath, getRuntimeGraphqlUrl } from "@/lib/runtime-config";
+import { redirectToLogin } from "@/lib/login-redirect";
 import { isLongOperation } from "@/lib/graphql/long-operations";
 import { slowLane } from "@/lib/graphql/slow-lane";
 import { wsClient } from "@/lib/graphql/ws-client";
@@ -71,53 +72,6 @@ function dispatchMfaStepUpRequired() {
   }
 
   window.dispatchEvent(new CustomEvent(MFA_STEP_UP_REQUIRED_EVENT));
-}
-
-function getLoginRedirectTarget() {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  const basePath = getRuntimeBasePath();
-  const pathname = window.location.pathname;
-
-  if (basePath !== "/" && pathname.startsWith(basePath)) {
-    return `${pathname.slice(basePath.length) || "/"}${window.location.search}${window.location.hash}`;
-  }
-
-  return `${pathname}${window.location.search}${window.location.hash}`;
-}
-
-function redirectToLogin() {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  const basePath = getRuntimeBasePath();
-  const redirectTarget = getLoginRedirectTarget();
-  const currentAppPath = redirectTarget ?? "/";
-  clearClientAuthSession();
-
-  // Already on the sign-in page, whatever its query or fragment: a single
-  // sign-on code arrives in the fragment and must stay where the page reads
-  // it.
-  if (/^\/login(?:[?#]|$)/.test(currentAppPath)) {
-    return;
-  }
-
-  const loginPath = basePath === "/" ? "/login" : `${basePath}/login`;
-  const params = new URLSearchParams();
-  if (
-    redirectTarget &&
-    redirectTarget.startsWith("/") &&
-    !redirectTarget.startsWith("//")
-  ) {
-    params.set("redirect", redirectTarget);
-  }
-
-  const destination =
-    params.size > 0 ? `${loginPath}?${params.toString()}` : loginPath;
-  window.location.replace(destination);
 }
 
 function getHealthUrl() {

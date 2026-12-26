@@ -5,5 +5,7 @@
 
 pub use mediaprobe::*;
 mod audio;
+mod dvd_navigation;
 pub use audio::{audio_codec_rank_for_release_label, normalize_audio_codec_for_release};
+pub use dvd_navigation::DvdNavigationWarning;
 pub mod formats;

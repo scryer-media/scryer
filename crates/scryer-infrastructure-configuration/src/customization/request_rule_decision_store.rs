@@ -381,7 +381,9 @@ const RULE_SET_LINK_CHUNK: usize = 400;
 /// nothing, the same as the migration that filled the links for decisions
 /// stored before them.
 fn voted_rule_set_ids(votes_json: &str) -> Vec<String> {
-    let votes = match serde_json::from_str::<serde_json::Value>(votes_json) {
+    // An open value: each vote is read on its own, and one vote of another
+    // shape must not drop the ids the others name.
+    let votes = match scryer_codec::json::from_str::<serde_json::Value>(votes_json) {
         Ok(serde_json::Value::Array(votes)) => votes,
         Ok(_) => return Vec::new(),
         Err(error) => {
@@ -460,7 +462,8 @@ fn row_to_decision(row: &SqlRow) -> AppResult<RequestRuleDecisionRecord> {
             .unwrap_or_default(),
         fallback_reason: row.opt_text("fallback_reason")?,
         votes_json: json_text_or(row, "votes_json", "[]")?,
-        tags: serde_json::from_str(&json_text_or(row, "tags_json", "[]")?).unwrap_or_default(),
+        tags: scryer_codec::json::from_str(&json_text_or(row, "tags_json", "[]")?)
+            .unwrap_or_default(),
         shaping_json: row.opt_text("shaping_json")?,
         input_hash: row.text("input_hash")?,
         input_schema_version: row.i64("input_schema_version")?,

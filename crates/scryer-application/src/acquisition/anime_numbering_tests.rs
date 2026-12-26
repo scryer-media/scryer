@@ -27,6 +27,8 @@ const COUR_LENGTHS: [i32; 4] = [14, 12, 10, 24];
 
 fn title(name: &str) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-1".to_string(),
         name: name.to_string(),
         facet: MediaFacet::Anime,
@@ -182,6 +184,7 @@ fn resolve(
         parsed_title_variants: variants,
         reference_date,
         forced_alternate_numbering: false,
+        uncorroborated_is_ambiguous: false,
     })
 }
 
@@ -1827,6 +1830,7 @@ mod alternate_order {
             parsed_title_variants: &[ALT_SERIES_NAME.to_string()],
             reference_date: None,
             forced_alternate_numbering: forced,
+            uncorroborated_is_ambiguous: false,
         })
     }
 
@@ -1913,25 +1917,18 @@ mod alternate_order {
     }
 
     #[test]
-    fn the_operator_setting_is_read_off_the_titles_tag_bag() {
+    fn the_operator_setting_is_read_off_the_titles_options() {
         let mut pinned = series_title();
         assert!(!crate::anime_numbering::title_forces_alternate_numbering(
             &pinned
         ));
-        pinned.tags.push(format!(
-            "{}dvd",
-            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-        ));
+        pinned.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Dvd);
         assert!(crate::anime_numbering::title_forces_alternate_numbering(
             &pinned
         ));
         // `official` pins the catalog's own numbering, which is not a forced
         // alternate reading.
-        pinned.tags.clear();
-        pinned.tags.push(format!(
-            "{}official",
-            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-        ));
+        pinned.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Official);
         assert!(!crate::anime_numbering::title_forces_alternate_numbering(
             &pinned
         ));
@@ -1955,6 +1952,7 @@ mod alternate_order {
             parsed_title_variants: &[SERIES_NAME.to_string()],
             reference_date: None,
             forced_alternate_numbering: false,
+            uncorroborated_is_ambiguous: false,
         });
         let candidate = resolution.resolved().expect("resolved");
         assert_eq!(candidate.kind, NumberingCandidateKind::Community);
@@ -2076,6 +2074,7 @@ fn anchored_index(
         parsed_title_variants: variants,
         reference_date: None,
         forced_alternate_numbering: false,
+        uncorroborated_is_ambiguous: false,
     })
     .map(|season| season.index)
 }
@@ -2354,6 +2353,7 @@ fn a_season_token_matching_the_named_cours_tvdb_season_keeps_the_anchor() {
         parsed_title_variants: &variants,
         reference_date: None,
         forced_alternate_numbering: false,
+        uncorroborated_is_ambiguous: false,
     };
 
     let anchored = title_anchored_candidates(&input);
@@ -2378,6 +2378,7 @@ fn a_season_token_matching_the_named_cours_tvdb_season_keeps_the_anchor() {
         parsed_title_variants: &["Lantern Verge Mein Star".to_string()],
         reference_date: None,
         forced_alternate_numbering: false,
+        uncorroborated_is_ambiguous: false,
     };
     assert!(title_anchored_candidates(&input).is_empty());
     assert_eq!(resolve_numbering(&input), NumberingResolution::Unchanged);
@@ -2903,6 +2904,7 @@ mod contested_community_index {
             parsed_title_variants: &[CONTESTED_SERIES_NAME.to_string()],
             reference_date: Some(date(2019, 2, 5)),
             forced_alternate_numbering: false,
+            uncorroborated_is_ambiguous: false,
         });
         assert_eq!(resolution, NumberingResolution::Unchanged);
     }

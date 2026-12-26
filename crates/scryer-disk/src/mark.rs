@@ -183,7 +183,7 @@ impl super::Disk {
             Check::Changed => {
                 Holding::Unsettled(format!("{} changed while it was checked", name.display()))
             }
-            Check::Unread(said) => Holding::Unsettled(said),
+            Check::Unread(said) => Holding::Unsettled(said.to_string()),
         }
     }
 
@@ -254,7 +254,7 @@ impl super::Disk {
                 left.display(),
                 right.display()
             )),
-            Check::Unread(said) => Pair::Unsettled(said),
+            Check::Unread(said) => Pair::Unsettled(said.to_string()),
         }
     }
 

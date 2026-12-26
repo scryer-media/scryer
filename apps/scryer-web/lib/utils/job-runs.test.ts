@@ -7,7 +7,10 @@ import {
   libraryDeletionProgress,
   longRunningJobs,
   mergeLatestJobRun,
+  normalizeJobKey,
   normalizeJobRun,
+  normalizeJobRunStatus,
+  normalizeLibraryScanProgress,
   preferJobRunSnapshot,
   parseFullHashBackfillFailures,
   runAwaitingScriptOutput,
@@ -479,4 +482,84 @@ test("library deletion runs report their pass while running and their reason whe
     libraryDeletionFailureReason({ ...failed, summaryJson: { reason: null } }),
     null,
   );
+});
+
+test("a library scan of an unknown facet is not reported as a movie scan", () => {
+  for (const facet of ["MOVIE", "SERIES", "ANIME"]) {
+    assert.equal(
+      normalizeLibraryScanProgress({ sessionId: "scan-1", facet })?.facet,
+      facet,
+    );
+  }
+  for (const facet of ["MUSIC", null, undefined, 1]) {
+    const session = normalizeLibraryScanProgress({
+      sessionId: "scan-1",
+      facet,
+    });
+    assert.equal(session?.sessionId, "scan-1");
+    assert.equal(session?.facet, null);
+  }
+});
+
+test("a scan whose outcome or mode is unknown reads as ended without success", () => {
+  const scan = (status: string, mode: string) =>
+    normalizeLibraryScanProgress({ sessionId: "scan-1", status, mode });
+  assert.equal(scan("UNKNOWN", "UNKNOWN")?.status, "FAILED");
+  assert.equal(scan("UNKNOWN", "UNKNOWN")?.mode, "UNKNOWN");
+  assert.equal(scan("COMPLETED", "FULL")?.status, "COMPLETED");
+  assert.equal(scan("COMPLETED", "FULL")?.mode, "FULL");
+});
+
+test("a scan or job status this client does not know is not shown as running", () => {
+  const scanStatus = (status: unknown) =>
+    normalizeLibraryScanProgress({ sessionId: "scan-1", status })?.status;
+  for (const status of [
+    "DISCOVERING",
+    "RUNNING",
+    "COMPLETED",
+    "CANCELED",
+    "WARNING",
+    "FAILED",
+  ]) {
+    assert.equal(scanStatus(status), status);
+  }
+  for (const status of [
+    "QUEUED",
+    "DISCOVERING",
+    "RUNNING",
+    "COMPLETED",
+    "WARNING",
+    "FAILED",
+    "PAUSED",
+    "CANCELLING",
+    "CANCELLED",
+  ]) {
+    assert.equal(normalizeJobRunStatus(status), status);
+  }
+  for (const status of ["REVIEWING", "running", "", 3]) {
+    assert.equal(scanStatus(status), "FAILED");
+    assert.equal(normalizeJobRunStatus(status), "FAILED");
+  }
+  for (const status of [null, undefined]) {
+    assert.equal(scanStatus(status), "RUNNING");
+    assert.equal(normalizeJobRunStatus(status), "RUNNING");
+  }
+});
+
+test("a job key this client does not know stands for no job it knows", () => {
+  for (const key of ["RSS_SYNC", "LIBRARY_SCAN_ANIME", "CUSTOM_JOB"]) {
+    assert.equal(normalizeJobKey(key), key);
+  }
+  for (const key of ["LIBRARY_SCAN_AUDIOBOOKS", "toString", "", undefined]) {
+    assert.equal(normalizeJobKey(key), "UNKNOWN");
+  }
+  const run = normalizeJobRun({
+    id: "run-1",
+    jobKey: "LIBRARY_SCAN_AUDIOBOOKS",
+    displayName: "Scan Audiobook Libraries",
+    status: "COMPLETED",
+  });
+  assert.equal(run?.jobKey, "UNKNOWN");
+  assert.equal(run?.displayName, "Scan Audiobook Libraries");
+  assert.equal(run?.status, "COMPLETED");
 });

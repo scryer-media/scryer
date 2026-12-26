@@ -574,7 +574,7 @@ export function RatingConditionsSection({
         <button
           type="button"
           onClick={() => onFiltersChange({ minimumRating: null })}
-          className="mb-2 inline-flex max-w-full items-center gap-2 rounded-[8px] border border-[rgba(var(--scry-accent-rgb),0.34)] bg-[rgba(var(--scry-accent-rgb),0.15)] px-2.5 py-1 text-xs font-semibold text-[var(--scry-accent-text)]"
+          className="touch-target mb-2 inline-flex max-w-full items-center gap-2 rounded-[8px] border border-[rgba(var(--scry-accent-rgb),0.34)] bg-[rgba(var(--scry-accent-rgb),0.15)] px-2.5 py-1 text-xs font-semibold text-[var(--scry-accent-text)]"
         >
           <span className="truncate">
             {t("title.catalogFilters.legacyMinimumRating", { value: legacy })}

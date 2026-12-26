@@ -262,7 +262,7 @@ fn read_jellyfin_config(
         raw_config_json.to_string()
     };
 
-    let value = match serde_json::from_str::<serde_json::Value>(&config_json) {
+    let value = match scryer_codec::json::from_str::<serde_json::Value>(&config_json) {
         Ok(value) => value,
         Err(error) => {
             return LegacyJellyfinConfigRead::Malformed(format!(

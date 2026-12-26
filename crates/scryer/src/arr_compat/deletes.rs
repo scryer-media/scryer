@@ -8,9 +8,8 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use scryer_application::AppError;
 use scryer_application::arr_compat::{ArrFileDeleteOutcome, refusal};
-use scryer_application::error_reasons::{catalog, film_link, library};
+use scryer_application::{AppError, CatalogReason, FilmLinkReason};
 use serde_json::{Value, json};
 
 use super::repair::{arr_error, not_found, path_id, read_scope};
@@ -18,9 +17,9 @@ use super::{CompatState, Flavor, LibraryPath, validation};
 
 /// Refusals the Arr reports as a conflict with the file's state.
 const CONFLICTS: &[&str] = &[
-    film_link::FILE_ONLY_DELETE_SHARED_FILE,
-    catalog::MEDIA_FILE_DELETION_ALREADY_RUNNING,
-    library::RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER,
+    FilmLinkReason::FileOnlyDeleteSharedFile.code(),
+    CatalogReason::MediaFileDeletionAlreadyRunning.code(),
+    scryer_application::LibraryReason::RecordedMediaPathOutsideTitleSOwnedFolder.code(),
 ];
 
 fn coded(status: StatusCode, reason: &str, message: impl Into<String>) -> Response {
@@ -35,7 +34,7 @@ fn delete_error(error: AppError) -> Response {
     let Some(reason) = error.reason() else {
         return arr_error(error);
     };
-    if reason == catalog::MEDIA_FILE_NOT_FOUND {
+    if CatalogReason::parse(reason) == Some(CatalogReason::MediaFileNotFound) {
         return not_found();
     }
     if CONFLICTS.contains(&reason) {
@@ -72,12 +71,12 @@ async fn remove(
         Ok(Some(ArrFileDeleteOutcome::Removed)) => ok,
         Ok(Some(ArrFileDeleteOutcome::Failed { message })) => coded(
             StatusCode::INTERNAL_SERVER_ERROR,
-            refusal::FILE_DELETE_FAILED,
+            refusal::ArrCompatRefusal::FileDeleteFailed.code(),
             message.unwrap_or_else(|| "Unable to delete the file".to_owned()),
         ),
         Ok(Some(ArrFileDeleteOutcome::Unfinished)) => coded(
             StatusCode::INTERNAL_SERVER_ERROR,
-            refusal::FILE_DELETE_UNFINISHED,
+            refusal::ArrCompatRefusal::FileDeleteUnfinished.code(),
             "The file delete is still running",
         ),
         Ok(None) => not_found(),

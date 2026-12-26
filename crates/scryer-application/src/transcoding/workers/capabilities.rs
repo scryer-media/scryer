@@ -269,7 +269,9 @@ pub struct WorkerCapabilities {
 impl WorkerCapabilities {
     /// The document as stored, with the BLAKE3 digest that tells whether a
     /// later check-in changed it.
+    #[expect(clippy::disallowed_methods, reason = "hashed")]
     pub fn to_stored(&self) -> Option<StoredWorkerCapabilities> {
+        // serde_json on purpose: hashed.
         let json = serde_json::to_string(self).ok()?;
         let digest = blake3::hash(json.as_bytes()).to_hex().to_string();
         Some(StoredWorkerCapabilities { digest, json })
@@ -277,7 +279,7 @@ impl WorkerCapabilities {
 
     /// A stored document read back; `None` when it no longer decodes.
     pub fn from_stored(json: &str) -> Option<Self> {
-        serde_json::from_str(json).ok()
+        scryer_codec::json::from_str(json).ok()
     }
 }
 

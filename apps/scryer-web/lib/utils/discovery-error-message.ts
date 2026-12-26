@@ -15,6 +15,10 @@ export const DISCOVERY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "discovery.refusal.neighborTargetKeyUnsupported",
   DISCOVERY_NEIGHBOR_TARGET_KEY_FACET_MISMATCH:
     "discovery.refusal.neighborTargetKeyFacetMismatch",
+  DISCOVERY_DISMISSAL_TARGET_UNKNOWN:
+    "discovery.refusal.dismissalTargetUnknown",
+  DISCOVERY_DISMISSAL_BATCH_TOO_LARGE:
+    "discovery.refusal.dismissalBatchTooLarge",
 };
 
 /** The translation key for the reason a discovery request was refused, if known. */

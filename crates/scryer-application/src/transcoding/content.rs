@@ -7,6 +7,8 @@
 use scryer_domain::{CanonicalMediaTag, ExternalId, MediaFacet, Title};
 use serde::{Deserialize, Serialize};
 
+use crate::reason_codes::StoredReason;
+
 /// The kinds of picture the encoder settings are chosen for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -34,39 +36,33 @@ impl ContentType {
 
 /// Why a title was given its content type.
 pub mod evidence {
-    /// The title is in the Anime facet.
-    pub const FACET_ANIME: &str = "TRANSCODE_CONTENT_FACET_ANIME";
-    /// The title has an id from an anime-only catalogue (AniDB,
-    /// MyAnimeList, AniList or Jikan).
-    pub const ANIME_EXTERNAL_ID: &str = "TRANSCODE_CONTENT_ANIME_EXTERNAL_ID";
-    /// A title tag marks it as anime (`anime` or `anime-*`).
-    pub const ANIME_TAG: &str = "TRANSCODE_CONTENT_ANIME_TAG";
-    /// A corroborated canonical genre says anime.
-    pub const GENRE_ANIME: &str = "TRANSCODE_CONTENT_GENRE_ANIME";
-    /// A corroborated canonical genre says animation.
-    pub const GENRE_ANIMATION: &str = "TRANSCODE_CONTENT_GENRE_ANIMATION";
-    /// A corroborated canonical genre says action.
-    pub const GENRE_ACTION: &str = "TRANSCODE_CONTENT_GENRE_ACTION";
-    /// Nothing on the title points elsewhere, so it is standard.
-    pub const NO_SIGNAL: &str = "TRANSCODE_CONTENT_NO_SIGNAL";
-
-    /// Every evidence code.
-    pub const ALL: &[&str] = &[
-        FACET_ANIME,
-        ANIME_EXTERNAL_ID,
-        ANIME_TAG,
-        GENRE_ANIME,
-        GENRE_ANIMATION,
-        GENRE_ACTION,
-        NO_SIGNAL,
-    ];
+    crate::reason_codes! {
+        /// Why a title was given its content type.
+        pub enum ContentEvidence {
+            /// The title is in the Anime facet.
+            FacetAnime => "TRANSCODE_CONTENT_FACET_ANIME",
+            /// The title has an id from an anime-only catalogue (AniDB,
+            /// MyAnimeList, AniList or Jikan).
+            AnimeExternalId => "TRANSCODE_CONTENT_ANIME_EXTERNAL_ID",
+            /// A title tag marks it as anime (`anime` or `anime-*`).
+            AnimeTag => "TRANSCODE_CONTENT_ANIME_TAG",
+            /// A corroborated canonical genre says anime.
+            GenreAnime => "TRANSCODE_CONTENT_GENRE_ANIME",
+            /// A corroborated canonical genre says animation.
+            GenreAnimation => "TRANSCODE_CONTENT_GENRE_ANIMATION",
+            /// A corroborated canonical genre says action.
+            GenreAction => "TRANSCODE_CONTENT_GENRE_ACTION",
+            /// Nothing on the title points elsewhere, so it is standard.
+            NoSignal => "TRANSCODE_CONTENT_NO_SIGNAL",
+        }
+    }
 }
 
 /// A title's content type and the evidence codes that decided it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContentClassification {
     pub content_type: ContentType,
-    pub evidence: Vec<String>,
+    pub evidence: Vec<StoredReason<evidence::ContentEvidence>>,
 }
 
 /// The parts of a title the classification reads.
@@ -163,37 +159,46 @@ fn corroborated_genre(tags: &[CanonicalMediaTag], genre: &str) -> bool {
 pub fn classify(signals: ContentSignals<'_>) -> ContentClassification {
     let mut anime = Vec::new();
     if signals.facet == MediaFacet::Anime {
-        anime.push(evidence::FACET_ANIME);
+        anime.push(evidence::ContentEvidence::FacetAnime.into());
     }
     if signals
         .external_ids
         .iter()
         .any(|id| !id.value.trim().is_empty() && is_anime_id_source(&id.source))
     {
-        anime.push(evidence::ANIME_EXTERNAL_ID);
+        anime.push(evidence::ContentEvidence::AnimeExternalId.into());
     }
     if signals
         .tags
         .iter()
         .any(|tag| crate::audio_requirements::tag_marks_anime(tag))
     {
-        anime.push(evidence::ANIME_TAG);
+        anime.push(evidence::ContentEvidence::AnimeTag.into());
     }
     if corroborated_genre(signals.canonical_tags, "anime") {
-        anime.push(evidence::GENRE_ANIME);
+        anime.push(evidence::ContentEvidence::GenreAnime.into());
     }
     let (content_type, evidence) = if !anime.is_empty() {
         (ContentType::Anime, anime)
     } else if corroborated_genre(signals.canonical_tags, "animation") {
-        (ContentType::Animation, vec![evidence::GENRE_ANIMATION])
+        (
+            ContentType::Animation,
+            vec![evidence::ContentEvidence::GenreAnimation.into()],
+        )
     } else if corroborated_genre(signals.canonical_tags, "action") {
-        (ContentType::Action, vec![evidence::GENRE_ACTION])
+        (
+            ContentType::Action,
+            vec![evidence::ContentEvidence::GenreAction.into()],
+        )
     } else {
-        (ContentType::Standard, vec![evidence::NO_SIGNAL])
+        (
+            ContentType::Standard,
+            vec![evidence::ContentEvidence::NoSignal.into()],
+        )
     };
     ContentClassification {
         content_type,
-        evidence: evidence.into_iter().map(str::to_string).collect(),
+        evidence,
     }
 }
 
@@ -240,9 +245,9 @@ mod tests {
 
     #[test]
     fn evidence_codes_are_distinct_and_prefixed() {
-        let set: HashSet<_> = evidence::ALL.iter().collect();
-        assert_eq!(set.len(), evidence::ALL.len());
-        for code in evidence::ALL {
+        let set: HashSet<_> = evidence::ContentEvidence::CODES.iter().collect();
+        assert_eq!(set.len(), evidence::ContentEvidence::CODES.len());
+        for code in evidence::ContentEvidence::CODES {
             assert!(code.starts_with("TRANSCODE_CONTENT_"), "{code}");
             assert_eq!(code.to_ascii_uppercase(), *code);
         }
@@ -252,7 +257,10 @@ mod tests {
     fn a_title_in_the_anime_facet_is_anime() {
         let got = classify_with(MediaFacet::Anime, &[], &[], &[]);
         assert_eq!(got.content_type, ContentType::Anime);
-        assert_eq!(got.evidence, vec![evidence::FACET_ANIME]);
+        assert_eq!(
+            got.evidence,
+            vec![evidence::ContentEvidence::FacetAnime.into()]
+        );
     }
 
     #[test]
@@ -266,7 +274,10 @@ mod tests {
             &[genre("animation"), genre("fantasy")],
         );
         assert_eq!(got.content_type, ContentType::Anime);
-        assert_eq!(got.evidence, vec![evidence::ANIME_EXTERNAL_ID]);
+        assert_eq!(
+            got.evidence,
+            vec![evidence::ContentEvidence::AnimeExternalId.into()]
+        );
     }
 
     #[test]
@@ -278,7 +289,10 @@ mod tests {
             &[genre("animation")],
         );
         assert_eq!(got.content_type, ContentType::Anime);
-        assert_eq!(got.evidence, vec![evidence::ANIME_TAG]);
+        assert_eq!(
+            got.evidence,
+            vec![evidence::ContentEvidence::AnimeTag.into()]
+        );
     }
 
     #[test]
@@ -290,7 +304,10 @@ mod tests {
             &[genre("animation"), genre("anime")],
         );
         assert_eq!(got.content_type, ContentType::Anime);
-        assert_eq!(got.evidence, vec![evidence::GENRE_ANIME]);
+        assert_eq!(
+            got.evidence,
+            vec![evidence::ContentEvidence::GenreAnime.into()]
+        );
     }
 
     #[test]
@@ -302,7 +319,10 @@ mod tests {
             &[genre("animation"), genre("family"), genre("action")],
         );
         assert_eq!(got.content_type, ContentType::Animation);
-        assert_eq!(got.evidence, vec![evidence::GENRE_ANIMATION]);
+        assert_eq!(
+            got.evidence,
+            vec![evidence::ContentEvidence::GenreAnimation.into()]
+        );
     }
 
     #[test]
@@ -312,7 +332,10 @@ mod tests {
         lone.confidence = Some(0.85);
         let got = classify_with(MediaFacet::Movie, &[], &[], &[lone]);
         assert_eq!(got.content_type, ContentType::Standard);
-        assert_eq!(got.evidence, vec![evidence::NO_SIGNAL]);
+        assert_eq!(
+            got.evidence,
+            vec![evidence::ContentEvidence::NoSignal.into()]
+        );
     }
 
     #[test]
@@ -377,7 +400,10 @@ mod tests {
 
         let narrow = classify(owned.signals());
         assert_eq!(narrow.content_type, ContentType::Anime);
-        assert_eq!(narrow.evidence, vec![evidence::GENRE_ANIME]);
+        assert_eq!(
+            narrow.evidence,
+            vec![evidence::ContentEvidence::GenreAnime.into()]
+        );
         assert_eq!(narrow, classify(ContentSignals::of(&title)));
     }
 

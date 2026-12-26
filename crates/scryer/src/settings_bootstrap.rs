@@ -363,6 +363,16 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "true",
             is_sensitive: false,
         },
+        // Country discovery is read for. Seeded with the country every install
+        // used before it could be chosen.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::DISCOVERY_REGION_KEY,
+            data_type: "string",
+            default_value_json: "\"US\"",
+            is_sensitive: false,
+        },
         // Instance-wide opt in for asking srrdb.com to recover obfuscated
         // filenames during automatic SABnzbd/NZBGet imports. Seeded false so no
         // install contacts the third-party service until an administrator opts
@@ -384,6 +394,26 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             key_name: scryer_application::THEDISCDB_LOOKUP_ENABLED_KEY,
             data_type: "boolean",
             default_value_json: "false",
+            is_sensitive: false,
+        },
+        // Whether adult content is allowed on this instance at all. Seeded
+        // false so nobody can opt in until an administrator allows it.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::ADULT_CONTENT_ALLOWED_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        // Whether Scryer announces itself on the local network while
+        // transcoding is on.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_GENERAL,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY,
+            data_type: "boolean",
+            default_value_json: "true",
             is_sensitive: false,
         },
         ServiceSettingSeed {
@@ -1647,6 +1677,74 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "false",
             is_sensitive: false,
         },
+        // No managed worker until one is installed.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_WORKER_INSTALLED_KEY,
+            data_type: "json",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::transcoding::local_ffmpeg::install::MANAGED_WORKER_AUTO_UPDATE_KEY,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        // Optical imports are off until an administrator turns them on.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::ENABLED,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::AUTO_FALLBACK,
+            data_type: "boolean",
+            default_value_json: "true",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::EJECT_AFTER_READ,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::COPY_MODE,
+            data_type: "string",
+            default_value_json: "\"whole_disc\"",
+            is_sensitive: false,
+        },
+        // Empty: Scryer reads discs on every worker that offers them.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::DISABLED_WORKERS,
+            data_type: "json",
+            default_value_json: "[]",
+            is_sensitive: false,
+        },
+        // Null: no MakeMKV registration key is kept.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::makemkv_key::SETTING,
+            data_type: "string",
+            default_value_json: "null",
+            is_sensitive: true,
+        },
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -1712,14 +1810,18 @@ pub(crate) async fn load_or_create_plex_client_identifier(
     .await
     .map_err(|error| format!("failed to read the Plex client identifier: {error}"))?;
     if let Some(existing) = stored
-        .and_then(|raw| serde_json::from_str::<Option<String>>(&raw).ok().flatten())
+        .and_then(|raw| {
+            scryer_codec::json::from_str::<Option<String>>(&raw)
+                .ok()
+                .flatten()
+        })
         .filter(|value| uuid::Uuid::parse_str(value).is_ok())
     {
         return Ok(existing);
     }
 
     let identifier = uuid::Uuid::new_v4().to_string();
-    let value_json = serde_json::to_string(&identifier)
+    let value_json = scryer_codec::json::to_string(&identifier)
         .map_err(|error| format!("failed to encode the Plex client identifier: {error}"))?;
     SettingsRepository::upsert_setting_json(
         &*store,
@@ -1862,10 +1964,20 @@ pub(crate) async fn seed_service_settings_from_environment(
         .map_err(|error| format!("failed to batch persist env settings: {error}"))
 }
 
+/// The scopes a per-facet setting is stored under: the whole instance first,
+/// then every facet.
+fn instance_and_facet_scopes() -> impl Iterator<Item = Option<&'static str>> {
+    std::iter::once(None).chain(
+        scryer_application::facet_definitions()
+            .iter()
+            .map(|definition| Some(definition.id)),
+    )
+}
+
 pub(crate) async fn migrate_legacy_download_client_routing_settings(
     database: Arc<SettingsStore>,
 ) -> Result<(), String> {
-    for scope_id in [None, Some("movie"), Some("series"), Some("anime")] {
+    for scope_id in instance_and_facet_scopes() {
         let scope_id_string = scope_id.map(str::to_string);
         let current = database
             .get_setting_with_defaults(
@@ -1931,7 +2043,7 @@ pub(crate) async fn migrate_legacy_download_client_routing_settings(
 pub(crate) async fn migrate_legacy_download_client_default_category_settings(
     database: Arc<SettingsStore>,
 ) -> Result<(), String> {
-    for scope_id in [None, Some("movie"), Some("series"), Some("anime")] {
+    for scope_id in instance_and_facet_scopes() {
         let scope_id_string = scope_id.map(str::to_string);
         let current = database
             .get_setting_with_defaults(
@@ -2125,7 +2237,7 @@ pub(crate) async fn sync_quality_profile_catalog_setting(
         })
         .collect();
 
-    let catalog_json = serde_json::to_string(&catalog).map_err(|error| {
+    let catalog_json = scryer_codec::json::to_string(&catalog).map_err(|error| {
         format!("failed to serialize quality profile catalog for settings: {error}")
     })?;
 
@@ -2413,7 +2525,7 @@ pub(crate) fn parse_quality_profile_id(raw_value: impl AsRef<str>) -> Option<Str
         return None;
     }
 
-    match serde_json::from_str::<Value>(trimmed) {
+    match scryer_codec::json::from_str::<Value>(trimmed) {
         Ok(Value::String(value)) => {
             let normalized = value.trim();
             if normalized.is_empty() {
@@ -2471,6 +2583,14 @@ mod tests {
     use super::*;
     use scryer_application::SettingsRepository;
     use scryer_infrastructure_datastore::{MigrationMode, SqliteServices};
+
+    #[test]
+    fn per_facet_settings_are_read_for_the_instance_and_then_each_facet() {
+        assert_eq!(
+            instance_and_facet_scopes().collect::<Vec<_>>(),
+            [None, Some("movie"), Some("series"), Some("anime")]
+        );
+    }
 
     async fn bootstrap_settings_store() -> (tempfile::TempDir, Arc<SettingsStore>) {
         let temp = tempfile::tempdir().expect("tempdir");
@@ -3037,6 +3157,74 @@ mod tests {
         }
     }
 
+    /// Every optical setting has a definition, so an update is stored and
+    /// reads back as written, and reseeding keeps it.
+    #[tokio::test]
+    async fn optical_settings_are_defined_and_saved() {
+        use scryer_application::optical::settings::OpticalSettings;
+        let (_temp, store) = bootstrap_settings_store().await;
+        let mut defaults = OpticalSettings::default().setting_values().unwrap();
+        defaults.push((
+            scryer_application::optical::settings::DISABLED_WORKERS.to_owned(),
+            "[]".to_owned(),
+        ));
+        for (key, value) in &defaults {
+            let stored = store
+                .get_setting_json(SETTINGS_SCOPE_SYSTEM, key, None)
+                .await
+                .expect("read default")
+                .unwrap_or_else(|| panic!("{key} has a default"));
+            assert_eq!(
+                serde_json::from_str::<Value>(&stored).unwrap(),
+                serde_json::from_str::<Value>(value).unwrap(),
+                "{key}"
+            );
+        }
+        let changed = OpticalSettings {
+            enabled: true,
+            auto_fallback: false,
+            eject_after_read: true,
+            copy_mode: scryer_application::optical::OpticalCopyMode::SelectedTitles,
+        };
+        let mut values = changed.setting_values().unwrap();
+        values.push((
+            scryer_application::optical::settings::DISABLED_WORKERS.to_owned(),
+            json!(["local", "worker-2"]).to_string(),
+        ));
+        store
+            .upsert_global_settings_json(SETTINGS_SCOPE_SYSTEM, &values, "typed_graphql", None)
+            .await
+            .unwrap_or_else(|error| panic!("optical settings should persist: {error}"));
+        seed_service_setting_definitions(store.clone())
+            .await
+            .expect("reseed definitions");
+        for (key, value) in &values {
+            let stored = store
+                .get_setting_json(SETTINGS_SCOPE_SYSTEM, key, None)
+                .await
+                .expect("read optical setting")
+                .unwrap_or_else(|| panic!("{key} was saved"));
+            assert_eq!(
+                serde_json::from_str::<Value>(&stored).unwrap(),
+                serde_json::from_str::<Value>(value).unwrap(),
+                "{key}"
+            );
+        }
+    }
+
+    /// The MakeMKV registration key has a definition that seals it, and none
+    /// is kept until the operator enters one.
+    #[test]
+    fn the_makemkv_key_definition_is_sensitive_and_empty() {
+        let seed = service_setting_seeds()
+            .iter()
+            .find(|seed| seed.key_name == scryer_application::optical::makemkv_key::SETTING)
+            .expect("the key has a definition");
+        assert!(seed.is_sensitive);
+        assert_eq!(seed.scope, SETTINGS_SCOPE_SYSTEM);
+        assert_eq!(seed.default_value_json, "null");
+    }
+
     /// `updateVerificationSettings` writes `media.verification.depth` through the
     /// settings store, which refuses a key with no definition. Without the seed
     /// the import-copy verification control fails with "unknown setting key".
@@ -3421,6 +3609,43 @@ mod tests {
                 && seed.key_name == scryer_application::DISCOVERY_PERSONALIZED_ENABLED_KEY
                 && seed.data_type == "boolean"
                 && seed.default_value_json == "true"
+                && !seed.is_sensitive
+        }));
+    }
+
+    #[test]
+    fn the_discovery_country_seed_is_the_default_country() {
+        let default_json = format!(
+            "\"{}\"",
+            scryer_application::DiscoveryCountry::default().as_str()
+        );
+        assert!(service_setting_seeds().iter().any(|seed| {
+            seed.category == SETTINGS_CATEGORY_GENERAL
+                && seed.scope == SETTINGS_SCOPE_SYSTEM
+                && seed.key_name == scryer_application::DISCOVERY_REGION_KEY
+                && seed.data_type == "string"
+                && seed.default_value_json == default_json
+                && !seed.is_sensitive
+        }));
+    }
+
+    #[test]
+    fn service_setting_seeds_announce_scryer_on_the_local_network() {
+        assert!(service_setting_seeds().iter().any(|seed| {
+            seed.key_name == scryer_application::LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY
+                && seed.data_type == "boolean"
+                && seed.default_value_json == "true"
+        }));
+    }
+
+    #[test]
+    fn service_setting_seeds_do_not_allow_adult_content() {
+        assert!(service_setting_seeds().iter().any(|seed| {
+            seed.category == SETTINGS_CATEGORY_GENERAL
+                && seed.scope == SETTINGS_SCOPE_SYSTEM
+                && seed.key_name == scryer_application::ADULT_CONTENT_ALLOWED_KEY
+                && seed.data_type == "boolean"
+                && seed.default_value_json == "false"
                 && !seed.is_sensitive
         }));
     }

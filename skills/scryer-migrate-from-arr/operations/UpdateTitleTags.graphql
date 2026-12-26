@@ -3,6 +3,6 @@
 mutation UpdateTitleTags($input: UpdateTitleTagsInput!) {
   updateTitleTags(input: $input) {
     id
-    tags
+    labels
   }
 }

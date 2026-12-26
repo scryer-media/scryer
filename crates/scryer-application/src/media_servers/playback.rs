@@ -55,7 +55,7 @@ impl AppUseCase {
             MediaServerPlaybackEntityKind::Title => {
                 self.get_title(actor, entity_id).await?.ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {entity_id}"),
                     )
                 })?;
@@ -63,7 +63,7 @@ impl AppUseCase {
             MediaServerPlaybackEntityKind::Episode => {
                 self.get_episode(actor, entity_id).await?.ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::media_servers::EPISODE_NOT_FOUND,
+                        crate::MediaServerReason::EpisodeNotFound,
                         format!("episode {entity_id}"),
                     )
                 })?;

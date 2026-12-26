@@ -47,9 +47,9 @@ use chrono::Utc;
 use common::TestContext;
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::{
-    DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryRepository,
-    DiscoverySectionRecord, DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord,
-    DiscoverySyncStateRecord,
+    DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryMatchedSubject,
+    DiscoveryRepository, DiscoverySectionRecord, DiscoverySubmittedSubjectRecord,
+    DiscoverySyncRunRecord, DiscoverySyncStateRecord,
 };
 use scryer_domain::CanonicalMediaTag;
 use scryer_infrastructure_metadata::discovery::store::DiscoveryStore;
@@ -520,7 +520,7 @@ fn pool_item(
         id: format!("{run_id}:item:{index}"),
         run_id: run_id.to_string(),
         base_generation_id: Some(run_id.to_string()),
-        source_run_kind: source_run_kind.to_string(),
+        source_run_kind: scryer_application::StoredDiscoveryItemRunKind::parse(source_run_kind),
         section_id,
         sort_index: index as i32,
         target_key,
@@ -559,6 +559,7 @@ fn pool_item(
         chart_signals: Vec::new(),
         provider_signals: Vec::new(),
         rank_components: Vec::new(),
+        top_reason: None,
         source_count: Some(1 + (index % 4) as i32),
         edge_count: Some(1),
         relation_count: Some(1),
@@ -569,7 +570,10 @@ fn pool_item(
         base_rank: Some(index as f64),
         matched_subject_count: matched_subject_keys.len() as i32,
         matched_subject_titles: Vec::new(),
-        matched_subject_keys,
+        matched_subjects: matched_subject_keys
+            .into_iter()
+            .map(DiscoveryMatchedSubject::unmeasured)
+            .collect(),
         library_provenance: provenance,
         tmdb_collection_id: None,
         tmdb_collection_name: None,
@@ -740,7 +744,8 @@ pub async fn seeded_discovery(shape: FixtureShape) -> SeededDiscovery {
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_discovery_store(discovery));
-    ctx.schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone());
+    ctx.schema = scryer_interface::build_schema(app.clone(), ctx.auth_runtime.clone())
+        .expect("the schema is valid");
     ctx.app = app;
     SeededDiscovery {
         ctx,

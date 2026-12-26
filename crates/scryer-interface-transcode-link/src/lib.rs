@@ -20,6 +20,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods))]
 
 mod assemble;
+mod chunk_store;
 mod config;
 mod convert;
 mod crc;
@@ -27,29 +28,40 @@ mod gate;
 mod handler;
 mod jobs;
 mod policy;
+mod read_evidence;
+mod read_record;
+mod refusals;
 mod registry;
+mod released;
 
+use std::io::ErrorKind;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
-use scryer_application::AppUseCase;
+use scryer_application::optical::OpticalEjectCode;
 use scryer_application::transcoding::started_workers::{self, StartedWorker, WorkerStream};
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
+use scryer_application::transcoding::workers::listener::{LinkFailure, LinkHost, LinkListener};
 use scryer_application::transcoding::workers::{
     self, LiveTranscodeWorker, TranscodeWorkerConnections,
 };
+use scryer_application::{AppError, AppUseCase};
 use scryer_transcode_link::Identity;
 use scryer_transcode_link::accept::{ServeLimits, serve, serve_one};
 use scryer_transcode_link::enrol::Enrolment;
 use scryer_transcode_link::log::LogIntake;
 use scryer_transcode_link::messages::Push;
 use tokio::net::TcpListener;
+use tokio::sync::watch;
 use tracing::{info, warn};
 
 pub use assemble::MatroskaJoinAssembler;
-pub use config::{LINK_ADDRESS_ENV, LINK_BIND_ENV, LinkConfig, LinkConfigError};
+pub use config::{
+    DEFAULT_LINK_PORT, LINK_ADDRESS_ENV, LINK_BIND_ENV, LinkAddress, LinkConfig, LinkConfigError,
+    LinkStart,
+};
 /// The pass spec a worker runs, as the link sends it.
 pub use scryer_transcode_command as command;
 /// The link crate, and the h2 and bytes it speaks, for a caller that drives
@@ -62,11 +74,51 @@ use jobs::LinkJobs;
 use policy::{LinkPolicy, StartedPolicy};
 use registry::Registry;
 
-/// Where workers reach Scryer, known once the link listens.
-struct Endpoint {
-    address: String,
-    fingerprint: String,
+/// Why the link does not listen.
+#[derive(Debug)]
+pub enum LinkStartError {
+    /// The link key could not be loaded or created.
+    Identity(AppError),
+    /// The port could not be opened.
+    Bind {
+        bind: SocketAddr,
+        error: std::io::Error,
+    },
+    /// The bound socket did not say where it listens.
+    Listener(std::io::Error),
+    /// The link listens already.
+    AlreadyStarted,
 }
+
+impl LinkStartError {
+    /// What an administrator is told; `None` when the link listens as it did.
+    fn failure(&self) -> Option<LinkFailure> {
+        match self {
+            Self::Identity(_) => Some(LinkFailure::IdentityUnavailable),
+            Self::Bind { error, .. } => Some(match error.kind() {
+                ErrorKind::AddrInUse => LinkFailure::PortInUse,
+                ErrorKind::PermissionDenied => LinkFailure::NotPermitted,
+                ErrorKind::AddrNotAvailable => LinkFailure::AddressUnavailable,
+                _ => LinkFailure::NotOpened,
+            }),
+            Self::Listener(_) => Some(LinkFailure::NotOpened),
+            Self::AlreadyStarted => None,
+        }
+    }
+}
+
+impl std::fmt::Display for LinkStartError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Identity(error) => write!(f, "could not load the link identity: {error}"),
+            Self::Bind { bind, error } => write!(f, "could not listen on {bind}: {error}"),
+            Self::Listener(error) => write!(f, "could not read the listening address: {error}"),
+            Self::AlreadyStarted => f.write_str("the worker link is already started"),
+        }
+    }
+}
+
+impl std::error::Error for LinkStartError {}
 
 /// What serving one more connection needs, kept once the link starts.
 struct Serving {
@@ -83,7 +135,9 @@ pub struct TranscodeLink {
     registry: Arc<Registry>,
     logs: Arc<LogIntake>,
     jobs: Arc<LinkJobs>,
-    endpoint: OnceLock<Endpoint>,
+    /// What workers are told to dial, said by the start that listens.
+    address: watch::Sender<Option<LinkAddress>>,
+    listener: watch::Sender<LinkListener>,
     serving: OnceLock<Serving>,
 }
 
@@ -100,7 +154,8 @@ impl TranscodeLink {
             jobs: Arc::new(LinkJobs::new(registry.clone(), None)),
             registry,
             logs: Arc::new(LogIntake::default()),
-            endpoint: OnceLock::new(),
+            address: watch::Sender::new(None),
+            listener: watch::Sender::new(LinkListener::Off),
             serving: OnceLock::new(),
         }
     }
@@ -114,23 +169,42 @@ impl TranscodeLink {
 
     /// Load or create Scryer's link identity, bind `config.bind` and serve
     /// until the listener fails. Returns once the link listens, with the
-    /// future that serves it; a bind or identity failure is returned and
-    /// the link stays off.
+    /// future that serves it; a bind or identity failure is returned and kept
+    /// for administrators to see. After a failure, or once that future ended,
+    /// the link may be started again. Connected workers outlive the listener:
+    /// each connection has its own task.
     pub async fn start(
         self: &Arc<Self>,
         app: AppUseCase,
         config: &LinkConfig,
-    ) -> Result<impl Future<Output = ()> + Send + 'static, String> {
-        let listener = TcpListener::bind(config.bind)
+    ) -> Result<impl Future<Output = ()> + Send + 'static, LinkStartError> {
+        let started = async {
+            let listener =
+                TcpListener::bind(config.bind)
+                    .await
+                    .map_err(|error| LinkStartError::Bind {
+                        bind: config.bind,
+                        error,
+                    })?;
+            self.start_on(
+                app,
+                listener,
+                config.address.clone(),
+                ServeLimits::default(),
+            )
             .await
-            .map_err(|error| format!("could not listen on {}: {error}", config.bind))?;
-        self.start_on(
-            app,
-            listener,
-            config.address.clone(),
-            ServeLimits::default(),
-        )
-        .await
+        }
+        .await;
+        if let Some(failure) = started.as_ref().err().and_then(LinkStartError::failure) {
+            self.note_failure(failure, Some(config.bind.port()));
+        }
+        started
+    }
+
+    /// Say why the link does not listen, for administrators to see.
+    pub fn note_failure(&self, failure: LinkFailure, port: Option<u16>) {
+        self.listener
+            .send_replace(LinkListener::Failed { failure, port });
     }
 
     /// [`TranscodeLink::start`] on a listener already bound, with the given
@@ -139,30 +213,36 @@ impl TranscodeLink {
         self: &Arc<Self>,
         app: AppUseCase,
         listener: TcpListener,
-        address: String,
+        address: impl Into<LinkAddress> + 'static,
         limits: ServeLimits,
-    ) -> Result<impl Future<Output = ()> + Send + 'static, String> {
+    ) -> Result<impl Future<Output = ()> + Send + 'static, LinkStartError> {
         let (identity, handler) = self.prepare(app.clone(), limits).await?;
         let fingerprint = identity.fingerprint();
-        let local: Option<SocketAddr> = listener.local_addr().ok();
-        if self
-            .endpoint
-            .set(Endpoint {
-                address,
-                fingerprint: fingerprint.clone(),
-            })
-            .is_err()
-        {
-            return Err("the worker link is already started".to_string());
+        let local = listener.local_addr().map_err(LinkStartError::Listener)?;
+        let address = address.into();
+        let started = self.listener.send_if_modified(|listener| {
+            if listener.is_listening() {
+                return false;
+            }
+            // Before the state is seen, so that no enrolment string is made
+            // of an earlier start's address.
+            self.address.send_replace(Some(address));
+            *listener = LinkListener::Listening { port: local.port() };
+            true
+        });
+        if !started {
+            return Err(LinkStartError::AlreadyStarted);
         }
         info!(
-            listening = ?local,
+            listening = %local,
             fingerprint = %fingerprint,
             "the transcode worker link is listening"
         );
         let policy = Arc::new(LinkPolicy::new(app, self.registry.clone()));
+        let link = self.clone();
         Ok(async move {
             serve(listener, identity, policy, limits, handler).await;
+            link.note_failure(LinkFailure::Stopped, Some(local.port()));
             warn!("the transcode worker link stopped accepting connections");
         })
     }
@@ -173,7 +253,7 @@ impl TranscodeLink {
     pub async fn start_for_started_workers(
         self: &Arc<Self>,
         app: AppUseCase,
-    ) -> Result<(), String> {
+    ) -> Result<(), LinkStartError> {
         self.prepare(app, ServeLimits::default()).await.map(|_| ())
     }
 
@@ -184,14 +264,15 @@ impl TranscodeLink {
         &self,
         app: AppUseCase,
         limits: ServeLimits,
-    ) -> Result<(Arc<Identity>, Arc<LinkHandler>), String> {
+    ) -> Result<(Arc<Identity>, Arc<LinkHandler>), LinkStartError> {
         if let Some(serving) = self.serving.get() {
             return Ok((serving.identity.clone(), serving.handler.clone()));
         }
         let seed = app
             .transcode_link_identity_seed()
             .await
-            .map_err(|error| format!("could not load the link identity: {error}"))?;
+            .map_err(LinkStartError::Identity)?;
+        self.jobs.set_sink(Arc::new(app.clone()));
         let serving = self.serving.get_or_init(|| Serving {
             identity: Arc::new(Identity::from_seed(seed)),
             handler: Arc::new(LinkHandler::new(
@@ -206,11 +287,13 @@ impl TranscodeLink {
         Ok((serving.identity.clone(), serving.handler.clone()))
     }
 
-    /// The fingerprint of Scryer's link key, once the link listens.
-    pub fn fingerprint(&self) -> Option<&str> {
-        self.endpoint
+    /// The fingerprint of Scryer's link key, while the link listens.
+    pub fn fingerprint(&self) -> Option<String> {
+        let listening = self.listener.borrow().is_listening();
+        self.serving
             .get()
-            .map(|endpoint| endpoint.fingerprint.as_str())
+            .filter(|_| listening)
+            .map(|serving| serving.identity.fingerprint())
     }
 }
 
@@ -224,20 +307,141 @@ impl TranscodeWorkerConnections for TranscodeLink {
         workers::metrics::set_connected_workers(self.registry.connected_workers());
     }
 
-    fn enrolment_string(&self, token: &str) -> Option<String> {
-        let endpoint = self.endpoint.get()?;
+    fn listener(&self) -> watch::Receiver<LinkListener> {
+        self.listener.subscribe()
+    }
+
+    fn link_address(&self, reached_by: Option<&LinkHost>) -> Option<String> {
+        let port = match *self.listener.borrow() {
+            LinkListener::Listening { port } => port,
+            LinkListener::Off | LinkListener::Failed { .. } => return None,
+        };
+        self.address
+            .borrow()
+            .as_ref()?
+            .for_request(reached_by, port)
+    }
+
+    fn enrolment_string(&self, token: &str, reached_by: Option<&LinkHost>) -> Option<String> {
         Some(
             Enrolment {
-                address: endpoint.address.clone(),
-                fingerprint: endpoint.fingerprint.clone(),
+                address: self.link_address(reached_by)?,
+                fingerprint: self.fingerprint()?,
                 token: token.to_string(),
             }
             .encode(),
         )
     }
 
+    fn enrolment_fingerprint(&self) -> Option<String> {
+        self.fingerprint()
+    }
+
     fn live(&self) -> std::collections::HashMap<String, LiveTranscodeWorker> {
         self.registry.live()
+    }
+
+    fn optical_workers(&self) -> Vec<scryer_application::optical::inventory::OpticalWorker> {
+        self.registry.optical_workers()
+    }
+
+    fn announce_optical_key_files(
+        &self,
+        files: &[scryer_transcode_link::keys::KeyFile],
+        disabled: &std::collections::BTreeSet<String>,
+    ) {
+        self.registry
+            .announce_key_files(self.jobs.leases(), files, disabled, None);
+    }
+
+    fn announce_makemkv_key(
+        &self,
+        offer: &scryer_application::optical::makemkv_key::MakeMkvKeyOffer,
+    ) {
+        self.registry.announce_makemkv_key(offer, None);
+    }
+
+    fn optical_key_files_held(&self) -> Vec<(String, Vec<String>)> {
+        self.registry.held_key_files()
+    }
+
+    async fn optical_navigation(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+    ) -> Result<Vec<u8>, scryer_application::optical::refusal::FailedNavigation> {
+        self.jobs
+            .optical_navigation(worker_id, job_id, drive_id, generation)
+            .await
+    }
+
+    async fn optical_title_scan(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+    ) -> Result<
+        scryer_transcode_link::titles::TitleScan,
+        scryer_application::optical::refusal::DriveRequestError,
+    > {
+        self.jobs
+            .optical_title_scan(worker_id, job_id, drive_id, generation, fingerprint)
+            .await
+    }
+
+    async fn optical_menu_clips(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+        fingerprint: [u8; 32],
+        language: Option<&str>,
+    ) -> Result<
+        scryer_application::optical::early_menu::FetchedMenu,
+        scryer_application::optical::early_menu::MenuFetchEnd,
+    > {
+        self.jobs
+            .optical_menu_clips(
+                worker_id,
+                job_id,
+                drive_id,
+                generation,
+                fingerprint,
+                language,
+            )
+            .await
+    }
+
+    async fn eject_optical_disc(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+        generation: u64,
+        request: &str,
+    ) -> Result<(), OpticalEjectCode> {
+        let pending = self
+            .registry
+            .begin_eject(worker_id, drive_id, generation, request)?;
+        // Dropping this future stops the wait; the worker's outcome then
+        // finds no waiter.
+        struct Forget<'a>(&'a Registry, &'a str);
+        impl Drop for Forget<'_> {
+            fn drop(&mut self) {
+                self.0.forget_eject(self.1);
+            }
+        }
+        let _forget = Forget(&self.registry, request);
+        tokio::select! {
+            outcome = pending.outcome => {
+                outcome.unwrap_or(Err(OpticalEjectCode::WorkerDisconnected))
+            }
+            _ = pending.control.closed() => Err(OpticalEjectCode::WorkerDisconnected),
+        }
     }
 
     fn release_parked(&self, worker_id: &str, job_id: &str) -> bool {
@@ -260,8 +464,52 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs.start(worker_id, start)
     }
 
+    fn start_optical_read(
+        &self,
+        worker_id: &str,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> bool {
+        self.jobs.start_optical_read(worker_id, start)
+    }
+
+    async fn held_optical_read(
+        &self,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> scryer_application::transcoding::jobs::OpticalReadHeld {
+        self.jobs.held_of(start).await
+    }
+
+    async fn settled_optical_read(
+        &self,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> Option<scryer_application::transcoding::jobs::SettledOpticalRead> {
+        self.jobs.settled_read(start).await
+    }
+
+    async fn release_optical_reads(&self, import_id: &str) {
+        self.jobs.release_import(import_id).await;
+    }
+
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
         self.jobs.stop(worker_id, job_id);
+    }
+
+    fn disc_and_menu_workers(&self) -> Vec<String> {
+        let mut workers: Vec<String> = self
+            .registry
+            .disc_and_menu_check_ins()
+            .into_keys()
+            .collect();
+        workers.sort_unstable();
+        workers
+    }
+
+    fn start_optical_preview(
+        &self,
+        worker_id: &str,
+        start: &scryer_application::optical::OpticalPreviewStart,
+    ) -> bool {
+        self.jobs.start_optical_preview(worker_id, start)
     }
 
     fn start_transcode_compare(
@@ -344,17 +592,20 @@ fn started_link_error(error: scryer_transcode_link::LinkError) -> scryer_applica
     use scryer_transcode_link::ErrorKind;
     use started_workers::refusal;
     let reason = if error.protocol().is_some() {
-        refusal::PROTOCOL_MISMATCH
+        refusal::StartedWorkerReason::ProtocolMismatch
     } else {
         match error.kind() {
-            ErrorKind::WorkerUnknown => refusal::KEY_MISMATCH,
-            ErrorKind::WorkerRevoked => refusal::REVOKED,
-            ErrorKind::ProtocolTooOld | ErrorKind::ProtocolTooNew => refusal::PROTOCOL_MISMATCH,
-            _ => refusal::HANDSHAKE_FAILED,
+            ErrorKind::WorkerUnknown => refusal::StartedWorkerReason::KeyMismatch,
+            ErrorKind::WorkerRevoked => refusal::StartedWorkerReason::Revoked,
+            ErrorKind::ProtocolTooOld | ErrorKind::ProtocolTooNew => {
+                refusal::StartedWorkerReason::ProtocolMismatch
+            }
+            ErrorKind::Timeout => refusal::StartedWorkerReason::LinkTimeout,
+            _ => refusal::StartedWorkerReason::HandshakeFailed,
         }
     };
     scryer_application::AppError::validation_refused(
-        reason,
+        reason.code(),
         format!("The started worker did not link: {error}"),
     )
 }
@@ -362,6 +613,27 @@ fn started_link_error(error: scryer_transcode_link::LinkError) -> scryer_applica
 #[cfg(test)]
 mod tests {
     use scryer_application::transcoding::{worker_logs, workers};
+
+    /// A started worker whose link timed out is told apart from one whose
+    /// handshake failed another way.
+    #[test]
+    fn a_started_workers_timed_out_link_has_its_own_reason() {
+        use scryer_application::transcoding::started_workers::refusal;
+        use scryer_transcode_link::{ErrorKind, LinkError};
+        for (kind, reason) in [
+            (
+                ErrorKind::Timeout,
+                refusal::StartedWorkerReason::LinkTimeout.code(),
+            ),
+            (
+                ErrorKind::Protocol,
+                refusal::StartedWorkerReason::HandshakeFailed.code(),
+            ),
+        ] {
+            let error = super::started_link_error(LinkError::new(kind, "synthetic"));
+            assert_eq!(error.validation_reason(), Some(reason));
+        }
+    }
 
     /// Scryer judges workers by protocol versions and bounds it keeps
     /// itself; they must be the link's.
@@ -382,10 +654,6 @@ mod tests {
         assert_eq!(
             worker_logs::MAX_BATCH_RECORDS,
             scryer_transcode_link::log::MAX_BATCH_RECORDS
-        );
-        assert_eq!(
-            workers::check_in::health::ALL,
-            scryer_transcode_link::checkin::codes::ALL
         );
         assert_eq!(
             workers::parked::MAX_PARKED_ERROR_BYTES,

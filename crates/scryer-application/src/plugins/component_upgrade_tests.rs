@@ -50,67 +50,122 @@ fn component_upgrade_catalog_replacements_must_preserve_publisher_source_and_ide
     }
 }
 
+/// Make an installation's stored bytes load as the component its own row
+/// describes.
+fn register_stored_component(h: &TestHarness, installation: &PluginInstallation) {
+    h.plugin_descriptor_loader.register(
+        AUTO_UPDATE_WASM_BYTES,
+        serde_json::from_str(installation.descriptor_json.as_deref().unwrap()).unwrap(),
+    );
+}
+
+/// A host that ships a built-in `alpha` indexer.
+fn provider_with_builtin_alpha() -> (MockPluginProvider, PluginDescriptor) {
+    let mut provider =
+        MockPluginProvider::new().with_builtin_provider("alpha", "Built-in Alpha", None);
+    let mut descriptor = make_runtime_plugin_load("alpha", "indexer", "alpha").descriptor;
+    descriptor.name = "Built-in Alpha".into();
+    provider
+        .builtin_descriptors
+        .insert("alpha".into(), descriptor.clone());
+    (provider, descriptor)
+}
+
+async fn assert_unchanged(h: &TestHarness, original: PluginInstallation, bytes: &[u8]) {
+    assert_eq!(
+        serde_json::to_value(
+            h.plugin_repo
+                .get_plugin_installation(&original.plugin_id)
+                .await
+                .unwrap()
+        )
+        .unwrap(),
+        serde_json::to_value(Some(original.clone())).unwrap()
+    );
+    assert_eq!(
+        h.plugin_repo
+            .get_plugin_installation_wasm_payload(&original.plugin_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .bytes,
+        bytes
+    );
+}
+
 #[tokio::test]
-async fn component_upgrade_preserves_identity_origin_and_disabled_preference_and_is_repeatable() {
+async fn an_unusable_catalog_override_of_a_builtin_reverts_to_the_builtin_and_is_repeatable() {
     for enabled in [false, true] {
-        let h = bootstrap_plugins(Some(MockPluginProvider::new()));
-        let mut original = official_catalog_installation("alpha", "0.1.0");
+        let (provider, builtin) = provider_with_builtin_alpha();
+        let h = bootstrap_plugins(Some(provider));
+        let mut original = official_catalog_installation("alpha", "9.9.9");
         original.is_enabled = enabled;
-        original.publisher = Some("original publisher".into());
-        original.source_repo = Some("original repository".into());
-        original.source_url = Some("https://example.test/original.wasm".into());
+        original.manifest_url = Some("https://example.test/manifest.json".into());
+        original.scryer_constraint = Some(">=0.0.1".into());
+        // The stored bytes are never registered, so the loader rejects them.
         seed_auto_update_installation(&h, original.clone()).await;
-        let mut replacement = make_runtime_plugin_load("alpha", "indexer", "alpha");
-        replacement.wasm_bytes = b"compatible replacement".to_vec();
-        h.plugin_descriptor_loader
-            .register(&replacement.wasm_bytes, replacement.descriptor.clone());
 
         assert!(
             h.app
-                .repair_plugin_component_installation(original.clone(), Some(replacement.clone()))
+                .repair_plugin_component_installation(original.clone())
                 .await
                 .unwrap()
         );
-        let repaired = h
-            .plugin_repo
-            .get_plugin_installation("alpha")
-            .await
-            .unwrap()
-            .unwrap();
+        let repaired = stored_installation(&h, "alpha").await;
         assert_eq!(repaired.id, original.id);
         assert_eq!(repaired.is_enabled, enabled);
-        assert_eq!(repaired.source_kind, original.source_kind);
-        assert_eq!(repaired.support_tier, original.support_tier);
-        assert_eq!(repaired.publisher, original.publisher);
-        assert_eq!(repaired.source_repo, original.source_repo);
-        assert_eq!(repaired.source_url, original.source_url);
         assert_eq!(repaired.installed_at, original.installed_at);
+        assert_eq!(repaired.name, "Built-in Alpha");
+        assert_eq!(repaired.version, "0.1.0");
+        assert_eq!(repaired.source_kind, PluginSourceKind::Bundled);
+        assert!(repaired.is_builtin);
+        assert_eq!(repaired.wasm_digest_algo, None);
+        assert_eq!(repaired.wasm_digest, None);
+        assert_eq!(repaired.artifact_digest, None);
+        assert_eq!(repaired.source_url, None);
+        assert_eq!(repaired.manifest_url, None);
+        assert_eq!(repaired.scryer_constraint, None);
         assert_eq!(
+            repaired.descriptor_json,
+            Some(serde_json::to_string(&builtin).unwrap())
+        );
+        assert!(
             h.plugin_repo
                 .get_plugin_installation_wasm_payload("alpha")
                 .await
                 .unwrap()
-                .unwrap()
-                .bytes,
-            replacement.wasm_bytes
+                .is_none(),
+            "a built-in stores no component"
         );
+
         assert!(
             !h.app
-                .repair_plugin_component_installation(repaired.clone(), Some(replacement))
+                .repair_plugin_component_installation(repaired.clone())
                 .await
                 .unwrap()
         );
         assert_eq!(
-            serde_json::to_value(
-                h.plugin_repo
-                    .get_plugin_installation("alpha")
-                    .await
-                    .unwrap()
-            )
-            .unwrap(),
-            serde_json::to_value(Some(repaired)).unwrap()
+            serde_json::to_value(stored_installation(&h, "alpha").await).unwrap(),
+            serde_json::to_value(repaired).unwrap()
         );
     }
+}
+
+#[tokio::test]
+async fn a_working_catalog_override_of_a_builtin_is_kept() {
+    let (provider, _) = provider_with_builtin_alpha();
+    let h = bootstrap_plugins(Some(provider));
+    let original = official_catalog_installation("alpha", "9.9.9");
+    seed_auto_update_installation(&h, original.clone()).await;
+    register_stored_component(&h, &original);
+
+    assert!(
+        !h.app
+            .repair_plugin_component_installation(original.clone())
+            .await
+            .unwrap()
+    );
+    assert_unchanged(&h, original, AUTO_UPDATE_WASM_BYTES).await;
 }
 
 #[tokio::test]
@@ -118,72 +173,56 @@ async fn component_upgrade_rejects_invalid_artifact_without_mutating_original() 
     let h = bootstrap_plugins(None);
     let original = official_catalog_installation("alpha", "0.1.0");
     seed_auto_update_installation(&h, original.clone()).await;
-    let replacement = make_runtime_plugin_load("alpha", "indexer", "alpha");
     // No descriptor registration: the runtime loader rejects these bytes.
     assert!(
         h.app
-            .repair_plugin_component_installation(original.clone(), Some(replacement))
+            .repair_plugin_component_installation(original.clone())
             .await
             .is_err()
     );
-    assert_eq!(
-        serde_json::to_value(
-            h.plugin_repo
-                .get_plugin_installation("alpha")
-                .await
-                .unwrap()
-        )
-        .unwrap(),
-        serde_json::to_value(Some(original)).unwrap()
-    );
-    assert_eq!(
-        h.plugin_repo
-            .get_plugin_installation_wasm_payload("alpha")
-            .await
-            .unwrap()
-            .unwrap()
-            .bytes,
-        AUTO_UPDATE_WASM_BYTES
-    );
+    assert_unchanged(&h, original, AUTO_UPDATE_WASM_BYTES).await;
 }
 
 #[tokio::test]
-async fn component_upgrade_does_not_replace_manual_installation_with_same_named_builtin() {
-    let h = bootstrap_plugins(None);
-    let mut original = make_installation("alpha", "0.1.0", false, true);
-    original.source_kind = PluginSourceKind::Manual;
-    h.plugin_repo
-        .create_plugin_installation(&original, Some(AUTO_UPDATE_WASM_BYTES))
-        .await
-        .unwrap();
-    let replacement = make_runtime_plugin_load("alpha", "indexer", "alpha");
-    h.plugin_descriptor_loader
-        .register(&replacement.wasm_bytes, replacement.descriptor.clone());
+async fn component_upgrade_does_not_replace_other_origins_with_a_same_named_builtin() {
+    for source_kind in [PluginSourceKind::Manual, PluginSourceKind::Community] {
+        let (provider, _) = provider_with_builtin_alpha();
+        let h = bootstrap_plugins(Some(provider));
+        let mut original = official_catalog_installation("alpha", "0.1.0");
+        original.source_kind = source_kind;
+        seed_auto_update_installation(&h, original.clone()).await;
+        assert!(
+            h.app
+                .repair_plugin_component_installation(original.clone())
+                .await
+                .is_err()
+        );
+        assert_unchanged(&h, original, AUTO_UPDATE_WASM_BYTES).await;
+    }
+}
+
+#[tokio::test]
+async fn component_upgrade_does_not_revert_to_a_builtin_with_another_plugin_id() {
+    let (provider, _) = provider_with_builtin_alpha();
+    let h = bootstrap_plugins(Some(provider));
+    let mut original = official_catalog_installation("alpha-fork", "0.1.0");
+    original.provider_type = "alpha".into();
+    seed_auto_update_installation(&h, original.clone()).await;
     assert!(
         h.app
-            .repair_plugin_component_installation(original.clone(), Some(replacement))
+            .repair_plugin_component_installation(original.clone())
             .await
             .is_err()
     );
-    assert_eq!(
-        serde_json::to_value(
-            h.plugin_repo
-                .get_plugin_installation("alpha")
-                .await
-                .unwrap()
-        )
-        .unwrap(),
-        serde_json::to_value(Some(original)).unwrap()
-    );
+    assert_unchanged(&h, original, AUTO_UPDATE_WASM_BYTES).await;
 }
 
 #[tokio::test]
 async fn component_upgrade_rejects_descriptor_mismatch_and_wrong_provider_family() {
     for wrong_family in [false, true] {
         let h = bootstrap_plugins(None);
-        let original = official_catalog_installation("alpha", "0.1.0");
-        seed_auto_update_installation(&h, original.clone()).await;
-        let mut replacement = make_runtime_plugin_load(
+        let mut original = official_catalog_installation("alpha", "0.1.0");
+        let persisted = make_runtime_plugin_load(
             "alpha",
             if wrong_family {
                 "notification"
@@ -191,34 +230,30 @@ async fn component_upgrade_rejects_descriptor_mismatch_and_wrong_provider_family
                 "indexer"
             },
             "alpha",
-        );
-        replacement.wasm_bytes = b"candidate".to_vec();
-        let mut embedded = replacement.descriptor.clone();
-        embedded.name = "different embedded metadata".into();
+        )
+        .descriptor;
+        original.descriptor_json = Some(serde_json::to_string(&persisted).unwrap());
+        seed_auto_update_installation(&h, original.clone()).await;
+        let mut embedded = persisted;
+        if !wrong_family {
+            embedded.name = "different embedded metadata".into();
+        }
         h.plugin_descriptor_loader
-            .register(&replacement.wasm_bytes, embedded);
+            .register(AUTO_UPDATE_WASM_BYTES, embedded);
         assert!(
             h.app
-                .repair_plugin_component_installation(original.clone(), Some(replacement))
+                .repair_plugin_component_installation(original.clone())
                 .await
                 .is_err()
         );
-        assert_eq!(
-            serde_json::to_value(
-                h.plugin_repo
-                    .get_plugin_installation("alpha")
-                    .await
-                    .unwrap()
-            )
-            .unwrap(),
-            serde_json::to_value(Some(original)).unwrap()
-        );
+        assert_unchanged(&h, original, AUTO_UPDATE_WASM_BYTES).await;
     }
 }
 
 #[tokio::test]
 async fn component_upgrade_blocker_survives_unrelated_mutation_and_clears_after_valid_repair() {
-    let h = bootstrap_plugins(None);
+    let (provider, _) = provider_with_builtin_alpha();
+    let h = bootstrap_plugins(Some(provider));
     let original = official_catalog_installation("alpha", "0.1.0");
     seed_auto_update_installation(&h, original.clone()).await;
     h.app
@@ -238,14 +273,12 @@ async fn component_upgrade_blocker_survives_unrelated_mutation_and_clears_after_
             .await
             .contains_key("alpha")
     );
-    let mut replacement = make_runtime_plugin_load("alpha", "indexer", "alpha");
-    replacement.wasm_bytes = b"replacement".to_vec();
-    h.plugin_descriptor_loader
-        .register(&replacement.wasm_bytes, replacement.descriptor.clone());
-    h.app
-        .repair_plugin_component_installation(original, Some(replacement))
-        .await
-        .unwrap();
+    assert!(
+        h.app
+            .repair_plugin_component_installation(original)
+            .await
+            .unwrap()
+    );
     h.app
         .finalize_runtime_plugin_mutation("indexer", false)
         .await
@@ -267,13 +300,13 @@ async fn component_upgrade_unrelated_mutation_preserves_incompatible_host_and_sd
         let h = bootstrap_plugins(None);
         let original = official_catalog_installation("alpha", "0.1.0");
         seed_auto_update_installation(&h, original.clone()).await;
-        let replacement = make_runtime_plugin_load("alpha", "indexer", "alpha");
-        h.plugin_descriptor_loader
-            .register(&replacement.wasm_bytes, replacement.descriptor.clone());
-        h.app
-            .repair_plugin_component_installation(original, Some(replacement))
-            .await
-            .unwrap();
+        register_stored_component(&h, &original);
+        assert!(
+            !h.app
+                .repair_plugin_component_installation(original)
+                .await
+                .unwrap()
+        );
         let mut installation = h
             .plugin_repo
             .get_plugin_installation("alpha")
@@ -367,7 +400,9 @@ async fn batched_provider_blockers_match_the_per_provider_lookup() {
     let h = bootstrap_plugins(None);
     let providers = ["beta", "  ALPHA  ", "gamma", "alpha", "", "delta"];
     assert_eq!(
-        h.app.plugin_component_blockers_for_providers(&providers).await,
+        h.app
+            .plugin_component_blockers_for_providers(&providers)
+            .await,
         vec![None; providers.len()],
         "no blockers means no reasons"
     );
@@ -390,7 +425,9 @@ async fn batched_provider_blockers_match_the_per_provider_lookup() {
         expected.push(h.app.plugin_component_blocker_for_provider(provider).await);
     }
     assert_eq!(
-        h.app.plugin_component_blockers_for_providers(&providers).await,
+        h.app
+            .plugin_component_blockers_for_providers(&providers)
+            .await,
         expected
     );
     assert_eq!(
@@ -491,4 +528,221 @@ async fn a_blocked_download_client_stops_reporting_stale_healthy() {
         "an unblocked client keeps its stored health"
     );
     assert!(configs[1].last_error.is_none());
+}
+
+/// The catalog's SIMD fixture for `alpha`, published at `version`.
+fn alpha_simd_catalog_json(version: &str) -> String {
+    alpha_baseline_and_simd_catalog_json().replace("\"1.0.0\"", &format!("\"{version}\""))
+}
+
+async fn harness_with_builtin_alpha_and_catalog(version: &str) -> TestHarness {
+    let (provider, _) = provider_with_builtin_alpha();
+    let h = bootstrap_plugins_inner(
+        Some(provider),
+        &["simd128"],
+        Some(MockSettingsStore::with_plugin_auto_update(true)),
+    );
+    h.plugin_repo
+        .store_raw_catalog_source(
+            CENTRAL_CATALOG_SOURCE_KEY,
+            "central",
+            Some(alpha_simd_catalog_json(version)),
+        )
+        .await;
+    h
+}
+
+async fn alpha_update_offered(h: &TestHarness) -> bool {
+    let listed = h.app.list_available_plugins(&admin()).await.unwrap();
+    assert_eq!(
+        listed
+            .iter()
+            .map(|plugin| plugin.id.as_str())
+            .collect::<Vec<_>>(),
+        ["alpha"]
+    );
+    listed[0].update_available
+}
+
+#[tokio::test]
+async fn a_native_builtin_is_never_offered_or_given_a_catalog_build() {
+    // The host's own `alpha` is 0.1.0: once a newer patch release, and once the
+    // same version as an artifact this host prefers.
+    for catalog_version in ["0.1.1", "0.1.0"] {
+        let h = harness_with_builtin_alpha_and_catalog(catalog_version).await;
+        let bundled = make_installation("alpha", "0.1.0", true, true);
+        h.plugin_repo
+            .installations
+            .lock()
+            .await
+            .push(bundled.clone());
+
+        assert!(!alpha_update_offered(&h).await, "catalog {catalog_version}");
+        assert_eq!(h.app.plugin_update_count(&admin()).await.unwrap(), 0);
+        assert!(auto_update_candidate_ids(&h).await.is_empty());
+
+        let report = h.app.run_scheduled_plugin_auto_update().await;
+        assert!(report.updated.is_empty());
+        assert!(report.failed.is_empty());
+        assert_eq!(report.error, None);
+        assert_eq!(
+            serde_json::to_value(stored_installation(&h, "alpha").await).unwrap(),
+            serde_json::to_value(bundled).unwrap()
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_operator_override_of_a_native_builtin_is_updated_like_any_download() {
+    let h = harness_with_builtin_alpha_and_catalog("0.1.1").await;
+    seed_auto_update_installation(&h, official_catalog_installation("alpha", "0.1.0")).await;
+
+    assert!(alpha_update_offered(&h).await);
+    assert_eq!(h.app.plugin_update_count(&admin()).await.unwrap(), 1);
+    assert_eq!(auto_update_candidate_ids(&h).await, ["alpha"]);
+}
+
+/// Indexers of `alpha` with a credential and limits, plus a child one of them
+/// manages.
+async fn seed_alpha_indexers(h: &TestHarness) -> serde_json::Value {
+    let mut parent = make_indexer_config("alpha");
+    parent.api_key_encrypted = Some("retained-test-credential".into());
+    parent.rate_limit_seconds = Some(7);
+    parent.max_requests_per_day = Some(100);
+    parent.last_error_message = Some("slow down".into());
+    let mut child = make_indexer_config("alpha");
+    child.managed_parent_config_id = Some(parent.id.clone());
+    child.managed_child_key = Some("child-1".into());
+    let mut configs = h.indexer_config_repo.store.lock().await;
+    configs.extend([parent, child]);
+    serde_json::to_value(&*configs).unwrap()
+}
+
+async fn stored_indexers(h: &TestHarness) -> serde_json::Value {
+    serde_json::to_value(&*h.indexer_config_repo.store.lock().await).unwrap()
+}
+
+#[tokio::test]
+async fn uninstalling_an_override_reverts_to_the_builtin_and_keeps_its_indexers() {
+    for source_kind in [PluginSourceKind::Downloaded, PluginSourceKind::Manual] {
+        for enabled in [true, false] {
+            let (provider, _) = provider_with_builtin_alpha();
+            let h = bootstrap_plugins(Some(provider));
+            let mut original = official_catalog_installation("alpha", "9.9.9");
+            original.source_kind = source_kind;
+            original.support_tier = PluginSupportTier::Unverified;
+            original.publisher = Some("someone".into());
+            original.is_enabled = enabled;
+            seed_auto_update_installation(&h, original.clone()).await;
+            let indexers = seed_alpha_indexers(&h).await;
+
+            h.app.uninstall_plugin(&admin(), "alpha").await.unwrap();
+
+            let reverted = stored_installation(&h, "alpha").await;
+            assert_eq!(reverted.id, original.id);
+            assert_eq!(reverted.name, "Built-in Alpha");
+            assert_eq!(reverted.version, "0.1.0");
+            assert_eq!(reverted.source_kind, PluginSourceKind::Bundled);
+            assert_eq!(reverted.support_tier, PluginSupportTier::Official);
+            assert_eq!(reverted.publisher, None);
+            assert!(reverted.is_builtin);
+            assert_eq!(reverted.is_enabled, enabled);
+            assert_eq!(stored_indexers(&h).await, indexers);
+            let expected: &[&str] = if enabled { &["alpha"] } else { &[] };
+            assert_eq!(
+                h.plugin_provider
+                    .as_ref()
+                    .unwrap()
+                    .available_provider_types(),
+                expected
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn uninstalling_another_plugin_for_a_builtin_provider_leaves_the_builtin_running() {
+    let (provider, _) = provider_with_builtin_alpha();
+    let h = bootstrap_plugins(Some(provider));
+    let builtin = make_installation("alpha", "0.1.0", true, true);
+    h.plugin_repo
+        .installations
+        .lock()
+        .await
+        .push(builtin.clone());
+    let mut other = official_catalog_installation("other-alpha", "9.9.9");
+    other.provider_type = "alpha".into();
+    seed_auto_update_installation(&h, other).await;
+    let indexers = seed_alpha_indexers(&h).await;
+
+    h.app
+        .uninstall_plugin(&admin(), "other-alpha")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        serde_json::to_value(h.plugin_repo.list_plugin_installations().await.unwrap()).unwrap(),
+        serde_json::to_value([builtin]).unwrap()
+    );
+    assert_eq!(stored_indexers(&h).await, indexers);
+    assert_eq!(
+        h.plugin_provider
+            .as_ref()
+            .unwrap()
+            .available_provider_types(),
+        ["alpha"]
+    );
+}
+
+#[tokio::test]
+async fn a_disabled_override_keeps_its_provider_off_after_a_reload() {
+    let (provider, _) = provider_with_builtin_alpha();
+    let h = bootstrap_plugins(Some(provider));
+    let mut disabled = official_catalog_installation("alpha", "9.9.9");
+    disabled.is_enabled = false;
+    seed_auto_update_installation(&h, disabled).await;
+
+    let report = h.app.load_runtime_plugins_at_boot().await.unwrap();
+
+    assert_eq!(report.disabled_builtins, ["alpha"]);
+    assert!(
+        h.plugin_provider
+            .as_ref()
+            .unwrap()
+            .available_provider_types()
+            .is_empty()
+    );
+}
+
+#[test]
+fn only_a_provider_nothing_enabled_serves_is_held_back() {
+    let ships = |plugin_type: &str, provider: &str| plugin_type == "indexer" && provider == "alpha";
+    let builtin = |enabled| make_installation("alpha", "0.1.0", true, enabled);
+    let override_build = |id: &str, enabled| {
+        let mut installation = official_catalog_installation(id, "9.9.9");
+        installation.provider_type = "alpha".into();
+        installation.is_enabled = enabled;
+        installation
+    };
+    let unrelated = {
+        let mut installation = official_catalog_installation("beta", "1.0.0");
+        installation.is_enabled = false;
+        installation
+    };
+    let held_back = |installations: &[PluginInstallation]| {
+        disabled_builtin_provider_types(installations, ships)
+    };
+
+    assert_eq!(held_back(&[builtin(false)]), ["alpha"]);
+    assert_eq!(held_back(&[override_build("alpha", false)]), ["alpha"]);
+    assert_eq!(
+        held_back(&[builtin(true), override_build("other-alpha", false)]),
+        Vec::<String>::new(),
+        "turning off a second plugin leaves the enabled built-in running"
+    );
+    assert_eq!(
+        held_back(&[override_build("alpha", true)]),
+        Vec::<String>::new()
+    );
+    assert_eq!(held_back(&[unrelated]), Vec::<String>::new());
 }

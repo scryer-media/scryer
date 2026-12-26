@@ -10,7 +10,7 @@
 
 use std::borrow::Cow;
 
-use quick_xml::{Reader, events::Event};
+use quick_xml::events::Event;
 use scryer_domain::PostedFileName;
 use serde::{Deserialize, Serialize};
 
@@ -55,15 +55,17 @@ pub struct GrabbedFileName {
 /// read as the download client reads it: bytes that are not UTF-8 as Latin-1,
 /// and HTML named entities decoded. An NZB that does not parse yields what was
 /// read before the fault.
+///
+/// One borrowed pass over the NZB already in memory (an NZB that is not UTF-8
+/// is converted once first); at most [`MAX_GRABBED_FILE_NAMES`] names are
+/// kept, so the result does not grow with the NZB.
 pub fn long_file_names_from_nzb(bytes: &[u8]) -> Vec<GrabbedFileName> {
-    let mut reader = Reader::from_reader(std::io::BufReader::new(
-        crate::nzb_text::Utf8OrLatin1::new(bytes),
-    ));
-    let mut buffer = Vec::new();
+    let text = crate::nzb_text::nzb_utf8(bytes);
+    let mut reader = scryer_codec::xml::reader(&text);
     let mut names = Vec::new();
     let mut current: Option<GrabbedFileName> = None;
     loop {
-        match reader.read_event_into(&mut buffer) {
+        match reader.read_event() {
             Ok(Event::Start(element)) | Ok(Event::Empty(element)) => {
                 match local_name(element.name().as_ref()) {
                     "file" => {
@@ -109,9 +111,8 @@ pub fn long_file_names_from_nzb(bytes: &[u8]) -> Vec<GrabbedFileName> {
                 }
             }
             Ok(Event::Eof) | Err(_) => break,
-            _ => {}
+            Ok(_) => {}
         }
-        buffer.clear();
     }
     names
 }
@@ -439,15 +440,16 @@ fn trim_trailing_part_info(subject: &str) -> &str {
     subject
 }
 
-fn attribute_text(attribute: &quick_xml::events::attributes::Attribute<'_>) -> String {
+/// An attribute's text with NZB entities resolved; borrowed from the NZB
+/// when nothing needed resolving.
+fn attribute_text<'a>(attribute: &quick_xml::events::attributes::Attribute<'a>) -> Cow<'a, str> {
     attribute
         .normalized_value_with(
             quick_xml::XmlVersion::Implicit1_0,
             1,
             crate::nzb_text::resolve_nzb_entity,
         )
-        .map(Cow::into_owned)
-        .unwrap_or_else(|_| attribute.value.clone().into_owned())
+        .unwrap_or_else(|_| attribute.value.clone())
 }
 
 fn local_name(name: &str) -> &str {

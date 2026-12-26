@@ -23,6 +23,8 @@
 //! admin credential, which counts as `server_admin` visibility.
 //! Each provider is an adapter arm, not a redesign.
 //!
+//! * [`watched_identities`] — what each viewer finished, by metadata-source
+//!   id, for titles Scryer does not hold.
 //! * [`reasons`] — the stable codes stored beside an incomplete sweep's
 //!   sentence.
 //!
@@ -37,6 +39,7 @@
 pub mod mapping;
 pub mod reasons;
 pub mod sync;
+pub mod watched_identities;
 
 pub use mapping::{
     EpisodeExternalIdIndex, EpisodeNumberIndex, MappedSignalSubject, SIGNAL_EXTERNAL_ID_SOURCES,
@@ -47,4 +50,9 @@ pub use mapping::{
 pub use sync::{
     MediaServerSignalSyncReport, MediaServerSignalSyncStatus, SIGNAL_SYNC_PROVIDERS,
     log_signal_sync_report, new_signal_id, signal_sync_summary,
+};
+pub use watched_identities::{
+    StoredWatchedIdentity, WATCHED_IDENTITY_RETENTION_DAYS, WatchedDiscoveryIdentities,
+    WatchedIdentity, WatchedIdentityKey, WatchedIdentitySource, WatchedMediaKind,
+    changed_watched_identities, watched_identities,
 };

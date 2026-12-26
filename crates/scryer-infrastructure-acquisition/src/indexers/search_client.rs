@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
 use scryer_application::{
     AppError, AppResult, BackgroundIndexerSearchStrategyState, DownloadSourceKind, EstimatedCost,
-    ExpectedValueHint, HashDomain, IndexerClient, IndexerConfigRepository,
+    ExpectedValueHint, HashDomain, IndexerCategoryFamily, IndexerClient, IndexerConfigRepository,
     IndexerErrorClassification, IndexerErrorOperation, IndexerErrorRepository,
     IndexerFirstPageGate, IndexerFirstPageVerdict, IndexerPluginProvider, IndexerQueryOutcome,
     IndexerResponseAttributes, IndexerRoutingPlan, IndexerRssCatchUp, IndexerSearchCandidateWrite,
@@ -28,13 +28,14 @@ use scryer_application::{
     SchedulerLease, SchedulerOperation, SchedulerPluginKind, SchedulerSnapshot,
     SchedulerSnapshotEntry, SchedulerSnapshotFilter, SearchLearningContext, SearchMode,
     UpstreamScheduler, blake3_identity_hex, escalation_backoff::indexer_backoff_ladder,
-    indexer_search_eligibility, indexer_search_identity, rss_poll_is_due,
+    facet_definition_by_id, facet_definitions, indexer_search_eligibility, indexer_search_identity,
+    rss_poll_is_due,
 };
 use scryer_domain::{
     IndexerCapsSearchNode, IndexerCapsSnapshot, IndexerConfig, IndexerProviderCapabilities,
     IndexerSearchInputCapability, NabTransportKind,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
@@ -619,6 +620,59 @@ struct ResolvedSearchCapabilities {
     query_only_reason: Option<&'static str>,
     transport_kind: Option<NabTransportKind>,
     caps_source: &'static str,
+}
+
+impl ResolvedSearchCapabilities {
+    /// Adds the AniDB id search an indexer's caps list, for a title that has
+    /// no TVDB, TMDB or IMDb id. AniDB numbers each cour of a series on its
+    /// own, so a title with one of those is searched by them alone.
+    fn with_anidb_id_from_caps(
+        mut self,
+        config: &IndexerConfig,
+        id_facet: &str,
+        ids: &HashMap<String, String>,
+    ) -> Self {
+        let has = |id_type: &str| ids.get(id_type).is_some_and(|id| !id.trim().is_empty());
+        if !has("anidb_id") || has("tvdb_id") || has("tmdb_id") || has("imdb_id") {
+            return self;
+        }
+        let Some(definition) = facet_definition_by_id(id_facet) else {
+            return self;
+        };
+        let Some(snapshot) = config
+            .nab_transport_kind()
+            .and_then(|_| stored_caps_snapshot(config))
+        else {
+            return self;
+        };
+        let (node, search_kind) =
+            caps_search_for_family(&snapshot, definition.indexer_category_family);
+        if search_kind != "tv" || !node_supports_param(node, "anidbid") {
+            return self;
+        }
+
+        let supported_ids = self
+            .caps
+            .supported_ids
+            .entry(id_facet.to_string())
+            .or_default();
+        for listed in [supported_ids, &mut self.caps.supported_external_ids] {
+            if !listed.iter().any(|id| id == "anidb_id") {
+                listed.push("anidb_id".to_string());
+            }
+        }
+        for input in [
+            IndexerSearchInputCapability::IdQuery,
+            IndexerSearchInputCapability::AggregateIdQuery,
+        ] {
+            if !self.caps.search_inputs.contains(&input) {
+                self.caps.search_inputs.push(input);
+            }
+        }
+        self.id_dispatch_mode = IdDispatchMode::Aggregate;
+        self.query_only_reason = None;
+        self
+    }
 }
 
 struct FilterStrategyContext<'a> {
@@ -2130,6 +2184,16 @@ impl SearchDiagnosticsContext {
     }
 }
 
+/// A caps snapshot as the search path hands it on, stamped with when it was
+/// fetched when it is fresh.
+#[derive(Serialize)]
+struct CachedCapsSnapshot<'a> {
+    #[serde(flatten)]
+    snapshot: &'a scryer_domain::IndexerCapsSnapshot,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cache_fetched_at: Option<String>,
+}
+
 /// Domain-separated BLAKE3 digest of a JSON value.
 ///
 /// Note the serialization is `serde_json::to_vec`, which with the workspace's
@@ -2137,7 +2201,12 @@ impl SearchDiagnosticsContext {
 /// reordered value yields a different digest, which only costs a reuse cache
 /// miss and a live search. The convergence ledger, where an order flap would
 /// force a re-sweep, canonicalizes instead.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "hashed bytes; the digest must not change with the encoder"
+)]
 fn digest_json(domain: HashDomain, value: &serde_json::Value) -> String {
+    // codec exception: hashed bytes; the digest must not change with the encoder.
     let bytes = serde_json::to_vec(value).unwrap_or_default();
     blake3_identity_hex(domain, String::from_utf8_lossy(&bytes))
 }
@@ -2443,7 +2512,10 @@ fn plain_rate_limit_cooldown(error: &AppError) -> Option<Option<std::time::Durat
 /// The answer of an indexer whose search or poll was not run because a local
 /// monthly limit refused it. Nothing was sent, so it carries no results and
 /// reports the refusal's code as the indexer's outcome.
-fn local_limit_response(indexer_id: &str, reason: Option<&'static str>) -> IndexerSearchResponse {
+fn local_limit_response(
+    indexer_id: &str,
+    reason: Option<scryer_application::IndexerUsageLimitReason>,
+) -> IndexerSearchResponse {
     IndexerSearchResponse {
         next_cursor: None,
         results: Vec::new(),
@@ -4128,6 +4200,18 @@ fn split_strategy_tiers(
     (primary, fallback)
 }
 
+/// Whether releases of the facet number episodes across the whole title.
+fn numbers_absolutely(facet: &str) -> bool {
+    facet_definition_by_id(facet).is_some_and(|definition| definition.uses_absolute_numbering)
+}
+
+/// Whether the facet's releases are also posted under a romanized name.
+fn is_posted_under_romanized_names(facet: &str) -> bool {
+    facet_definition_by_id(facet).is_some_and(|definition| {
+        definition.indexer_category_family == IndexerCategoryFamily::Anime
+    })
+}
+
 fn split_auto_strategy_tiers(
     facet: &str,
     strategies: Vec<SearchStrategy>,
@@ -4143,7 +4227,7 @@ fn split_auto_strategy_tiers(
     // running. Keeping a single strategy per tier would throw those query
     // forms away, so automatic anime search keeps the best strategy of every
     // numbering form in both tiers.
-    let keep_every_numbering_form = facet == "anime";
+    let keep_every_numbering_form = numbers_absolutely(facet);
 
     let mut primary_candidates = Vec::new();
     let mut fallback_candidates = Vec::new();
@@ -4884,7 +4968,7 @@ struct RssFeedCacheEntry {
     /// the request: the stable code of the refusal. The cell then holds an
     /// error only so waiting callers share the answer; nothing was sent, so it
     /// is not a failed poll.
-    local_limit: std::sync::OnceLock<&'static str>,
+    local_limit: std::sync::OnceLock<scryer_application::IndexerUsageLimitReason>,
 }
 
 impl RssFeedCacheEntry {
@@ -5195,16 +5279,18 @@ impl MultiIndexerSearchClient {
                 "search proceeding with cached or permissive indexer capabilities");
         }
         if let Some(snapshot) = resolved.snapshot {
-            let mut snapshot =
-                serde_json::to_value(snapshot).expect("capabilities are JSON serializable");
-            if matches!(
+            let cache_fetched_at = matches!(
                 resolved.source,
                 scryer_application::IndexerCapsSource::Fresh
                     | scryer_application::IndexerCapsSource::Refreshed
-            ) {
-                snapshot["cache_fetched_at"] = serde_json::json!(Utc::now().to_rfc3339());
-            }
-            resolved_config.caps_snapshot_json = serde_json::to_string(&snapshot).ok();
+            )
+            .then(|| Utc::now().to_rfc3339());
+            resolved_config.caps_snapshot_json =
+                scryer_codec::json::to_string(&CachedCapsSnapshot {
+                    snapshot: &snapshot,
+                    cache_fetched_at,
+                })
+                .ok();
         }
         (resolved_config, diagnostic)
     }
@@ -5845,14 +5931,23 @@ impl MultiIndexerSearchClient {
         if !config.enable_auto_search {
             return false;
         }
-        if config.last_error_code.as_deref() == Some("INDEXER_CAPS_REFRESH_FAILED") {
-            return false;
+        // A failed caps refresh keeps the indexer out of automatic search
+        // until its health recovers.
+        match super::last_error_code::IndexerLastErrorCode::of(config) {
+            Some(super::last_error_code::IndexerLastErrorCode::CapsRefreshFailed) => {
+                return false;
+            }
+            Some(
+                super::last_error_code::IndexerLastErrorCode::CapsRefreshDeferred
+                | super::last_error_code::IndexerLastErrorCode::Unknown,
+            )
+            | None => {}
         }
 
         let Some(raw) = config.managed_metadata_json.as_deref() else {
             return true;
         };
-        let Ok(metadata) = serde_json::from_str::<ManagedIndexerMetadata>(raw) else {
+        let Ok(metadata) = scryer_codec::json::from_str::<ManagedIndexerMetadata>(raw) else {
             return true;
         };
 
@@ -5970,12 +6065,7 @@ impl MultiIndexerSearchClient {
     }
 
     fn default_newznab_categories_for_facet(facet: &str) -> Option<Vec<String>> {
-        let categories = match facet {
-            "movie" => &["2000"][..],
-            "series" => &["5000"][..],
-            "anime" => &["5070"][..],
-            _ => &[][..],
-        };
+        let categories = facet_definition_by_id(facet)?.default_indexer_categories;
         (!categories.is_empty()).then(|| {
             categories
                 .iter()
@@ -7005,7 +7095,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            Some("movie") | Some("series") | Some("anime") => facet.unwrap(),
+            Some(value) if facet_definition_by_id(value).is_some() => facet.unwrap(),
             Some(other) => {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_SEARCH_FACET_UNSUPPORTED,
@@ -7026,7 +7116,7 @@ impl IndexerClient for MultiIndexerSearchClient {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            Some(value @ ("movie" | "series" | "anime")) => value.to_string(),
+            Some(value) if facet_definition_by_id(value).is_some() => value.to_string(),
             Some(other) => {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::ACQUISITION_ID_SEARCH_FACET_UNSUPPORTED,
@@ -7240,7 +7330,8 @@ impl IndexerClient for MultiIndexerSearchClient {
                 .plugin_provider
                 .capabilities_for_provider(&config.provider_type);
             let resolved_caps =
-                Self::resolve_search_capabilities(config, &static_caps, &facet, &id_search_facet);
+                Self::resolve_search_capabilities(config, &static_caps, &facet, &id_search_facet)
+                    .with_anidb_id_from_caps(config, &id_search_facet, &available_ids);
             let caps = resolved_caps.caps.clone();
 
             if is_rss_request && !caps.rss {
@@ -7557,7 +7648,8 @@ impl IndexerClient for MultiIndexerSearchClient {
                 .plugin_provider
                 .capabilities_for_provider(&config.provider_type);
             let resolved_caps =
-                Self::resolve_search_capabilities(config, &static_caps, &facet, &id_search_facet);
+                Self::resolve_search_capabilities(config, &static_caps, &facet, &id_search_facet)
+                    .with_anidb_id_from_caps(config, &id_search_facet, &available_ids);
             let caps = resolved_caps.caps.clone();
             debug!(
                 indexer = config.name.as_str(),
@@ -8023,7 +8115,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                                         {
                                             info!(
                                                 indexer = indexer_name.as_str(),
-                                                reason,
+                                                reason = reason.code(),
                                                 "RSS poll not run: local monthly limit"
                                             );
                                             let _ = cache_entry.local_limit.set(reason);
@@ -8208,7 +8300,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                     series_name,
                 }));
 
-                if facet == "anime"
+                if is_posted_under_romanized_names(&facet)
                     && let Some(alias_query) =
                         preferred_anime_alias_query(strategy_query, &tagged_aliases)
                 {
@@ -8477,7 +8569,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 let mut any_strategy_fired = false;
                 // Set when a local monthly limit refused a strategy's request
                 // before it left the process.
-                let mut local_limit_reason: Option<&'static str> = None;
+                let mut local_limit_reason: Option<scryer_application::IndexerUsageLimitReason> = None;
                 let mut all_strategies_complete = true;
                 let mut only_unattested_incompleteness = true;
                 let mut primary_attempted;
@@ -9473,7 +9565,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                     if any_strategy_fired {
                         info!(
                             indexer = indexer_name.as_str(),
-                            reason = scryer_application::error_reasons::indexer_query_budget::PARTLY_SEARCHED,
+                            reason = scryer_application::IndexerQueryBudgetReason::PartlySearched.code(),
                             next_slot_secs = wait.as_secs(),
                             result_count = collected_results.len(),
                             "indexer searched in part: over its query budget"
@@ -9499,7 +9591,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 if let Some(reason) = local_limit_reason {
                     info!(
                         indexer = indexer_name.as_str(),
-                        reason,
+                        reason = reason.code(),
                         "indexer search not run: local monthly limit"
                     );
                 }
@@ -9890,7 +9982,7 @@ impl IndexerClient for MultiIndexerSearchClient {
                 .is_none_or(|ids| ids.len() != 1)
         {
             return Err(AppError::validation_refused(
-                scryer_application::error_reasons::catalog::RAW_SEARCH_PAGE_REQUIRES_SINGLE_INDEXER,
+                scryer_application::CatalogReason::RawSearchPageRequiresSingleIndexer,
                 "A raw page read requires exactly one selected indexer",
             ));
         }
@@ -10412,7 +10504,7 @@ fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
             IdDispatchMode::LegacyAggregate | IdDispatchMode::Aggregate => eligible_ids.clone(),
             IdDispatchMode::QueryOnly => HashMap::new(),
         };
-        if id_facet == "anime" && !selected_ids.is_empty() {
+        if numbers_absolutely(id_facet) && !selected_ids.is_empty() {
             if let Some(absolute_episode) = structured_absolute_episode {
                 strategies.push(SearchStrategy {
                     request_query: String::new(),
@@ -10485,7 +10577,7 @@ fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
     // the text query without adding coordinates from a different numbering.
     let dashed_anime_title = query
         .rsplit_once(" - ")
-        .filter(|_| query_facet == "anime")
+        .filter(|_| numbers_absolutely(query_facet))
         .and_then(|(title, number)| {
             let (title, number) = (title.trim(), number.trim());
             (!title.is_empty()
@@ -10536,7 +10628,7 @@ fn build_strategies(p: &StrategyParams<'_>) -> Vec<SearchStrategy> {
         None
     } else if dashed_cour_name {
         Some(ANIME_COUR_NAME_TEXT_LABEL)
-    } else if query_facet == "anime"
+    } else if numbers_absolutely(query_facet)
         && (dashed_anime_episode || query_ends_with_absolute_number(query))
     {
         Some(ANIME_ABSOLUTE_TEXT_LABEL)
@@ -10648,20 +10740,29 @@ fn stored_caps_snapshot(config: &IndexerConfig) -> Option<IndexerCapsSnapshot> {
 fn supported_ids_from_caps_snapshot(
     snapshot: &IndexerCapsSnapshot,
 ) -> HashMap<String, Vec<String>> {
-    let mut supported_ids = HashMap::new();
+    facet_definitions()
+        .iter()
+        .filter_map(|definition| {
+            let (node, search_kind) =
+                caps_search_for_family(snapshot, definition.indexer_category_family);
+            let ids = actionable_ids_for_node(node, search_kind);
+            (!ids.is_empty()).then(|| (definition.id.to_string(), ids))
+        })
+        .collect()
+}
 
-    let movie_ids = actionable_ids_for_node(snapshot.movie_search.as_ref(), "movie");
-    if !movie_ids.is_empty() {
-        supported_ids.insert("movie".to_string(), movie_ids);
+/// The caps entry of the search function that serves a category family, and
+/// the kind of search it makes.
+fn caps_search_for_family(
+    snapshot: &IndexerCapsSnapshot,
+    family: IndexerCategoryFamily,
+) -> (Option<&IndexerCapsSearchNode>, &'static str) {
+    match family {
+        IndexerCategoryFamily::Movies => (snapshot.movie_search.as_ref(), "movie"),
+        IndexerCategoryFamily::Tv | IndexerCategoryFamily::Anime => {
+            (snapshot.tv_search.as_ref(), "tv")
+        }
     }
-
-    let tv_ids = actionable_ids_for_node(snapshot.tv_search.as_ref(), "tv");
-    if !tv_ids.is_empty() {
-        supported_ids.insert("series".to_string(), tv_ids.clone());
-        supported_ids.insert("anime".to_string(), tv_ids);
-    }
-
-    supported_ids
 }
 
 fn supported_external_ids_from_caps_snapshot(snapshot: &IndexerCapsSnapshot) -> Vec<String> {
@@ -10783,11 +10884,11 @@ fn node_supports_param(node: Option<&IndexerCapsSearchNode>, param: &str) -> boo
 }
 
 fn caps_snapshot_has_facet_query(snapshot: &IndexerCapsSnapshot, facet: &str) -> bool {
-    match facet {
-        "movie" => node_supports_param(snapshot.movie_search.as_ref(), "q"),
-        "series" | "anime" => node_supports_param(snapshot.tv_search.as_ref(), "q"),
-        _ => false,
-    }
+    let Some(definition) = facet_definition_by_id(facet) else {
+        return false;
+    };
+    let (node, _) = caps_search_for_family(snapshot, definition.indexer_category_family);
+    node_supports_param(node, "q")
 }
 
 fn caps_snapshot_has_generic_query(snapshot: &IndexerCapsSnapshot) -> bool {
@@ -11203,6 +11304,7 @@ fn release_carries_known_id(
         ("tvdb_id", attributes.tvdb_id.as_deref()),
         ("tmdb_id", attributes.tmdb_id.as_deref()),
         ("imdb_id", attributes.imdb_id.as_deref()),
+        ("anidb_id", attributes.anidb_id.as_deref()),
     ]
     .into_iter()
     .any(|(key, returned)| {
@@ -15266,7 +15368,7 @@ mod tests {
             calls: capped_calls.clone(),
             responder: StdArc::new(|_| {
                 Err(AppError::validation_refused(
-                    scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                    scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached,
                     "the monthly request limit for this indexer is reached",
                 ))
             }),
@@ -15322,8 +15424,7 @@ mod tests {
         assert_eq!(
             capped_outcome.outcome,
             IndexerSearchOutcome::LocalLimit {
-                reason:
-                    scryer_application::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                reason: scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into(),
             }
         );
         let capped_queries: Vec<bool> = fixture
@@ -15813,7 +15914,11 @@ mod tests {
         let calls = Arc::new(AtomicUsize::new(0));
         let mut unhealthy = mock_indexer_config();
         unhealthy.last_error_message = Some("diagnostic wording may change".into());
-        unhealthy.last_error_code = Some("INDEXER_CAPS_REFRESH_FAILED".into());
+        unhealthy.last_error_code = Some(
+            scryer_application::IndexerCapsReason::RefreshFailed
+                .code()
+                .into(),
+        );
         let client = MultiIndexerSearchClient::new(
             Arc::new(MockIndexerConfigRepository {
                 configs: vec![unhealthy],
@@ -16270,6 +16375,43 @@ mod tests {
                 && strategy.ids == ids
                 && strategy.absolute_episode == Some(21)
         }));
+    }
+
+    #[test]
+    fn an_anidb_id_listed_in_caps_is_used_only_for_a_title_without_another_id() {
+        let resolve = |tv_params: &[&str], ids: &[(&str, &str)]| {
+            let mut config = mock_indexer_config();
+            config.provider_type = "newznab".into();
+            config.caps_snapshot_json = Some(
+                serde_json::to_string(&prowlarr_caps_snapshot(&["q"], tv_params))
+                    .expect("serialize direct caps snapshot"),
+            );
+            let mut static_caps = anime_caps();
+            static_caps.supported_ids.clear();
+            let ids = ids
+                .iter()
+                .map(|(id_type, id)| (id_type.to_string(), id.to_string()))
+                .collect::<HashMap<_, _>>();
+            let resolved = MultiIndexerSearchClient::resolve_search_capabilities(
+                &config,
+                &static_caps,
+                "anime",
+                "anime",
+            )
+            .with_anidb_id_from_caps(&config, "anime", &ids);
+            filter_ids_for_types(&ids, resolved.caps.id_types_for_facet("anime"))
+        };
+        let listed = ["q", "tvdbid", "anidbid", "season", "ep"];
+
+        assert_eq!(
+            resolve(&listed, &[("anidb_id", "70001")]),
+            HashMap::from([("anidb_id".to_string(), "70001".to_string())])
+        );
+        assert_eq!(
+            resolve(&listed, &[("anidb_id", "70001"), ("tvdb_id", "900001")]),
+            HashMap::from([("tvdb_id".to_string(), "900001".to_string())])
+        );
+        assert!(resolve(&["q", "tvdbid", "season", "ep"], &[("anidb_id", "70001")]).is_empty());
     }
 
     #[test]
@@ -20850,8 +20992,10 @@ mod tests {
             .await
             .expect_err("a cursor cannot be shared across sources");
             assert_eq!(
-                error.validation_reason(),
-                Some(scryer_application::error_reasons::catalog::RAW_SEARCH_PAGE_REQUIRES_SINGLE_INDEXER)
+                error
+                    .validation_reason()
+                    .and_then(scryer_application::CatalogReason::parse),
+                Some(scryer_application::CatalogReason::RawSearchPageRequiresSingleIndexer)
             );
         }
         assert!(calls.lock().expect("calls").is_empty());
@@ -21367,7 +21511,7 @@ mod tests {
                 _: Option<&scryer_domain::ProxyConfig>,
             ) -> AppResult<Option<scryer_domain::IndexerCapsSnapshot>> {
                 Err(AppError::TemporaryUnavailable {
-                    reason: Some(scryer_application::error_reasons::indexer_caps::REFRESH_DEFERRED),
+                    reason: Some(scryer_application::IndexerCapsReason::RefreshDeferred.code()),
                     message: "Discovery deferred".into(),
                     retry_after: Some(std::time::Duration::from_secs(30)),
                     rate_limit_cooldown: scryer_application::RateLimitCooldownAction::None,
@@ -21392,7 +21536,7 @@ mod tests {
             page.caps,
             Some(scryer_application::IndexerCapsDiagnostic {
                 source: scryer_application::IndexerCapsSource::Stale,
-                reason: Some(scryer_application::error_reasons::indexer_caps::REFRESH_DEFERRED),
+                reason: Some(scryer_application::IndexerCapsReason::RefreshDeferred.code()),
                 retry_after: Some(std::time::Duration::from_secs(30)),
             })
         );
@@ -24709,6 +24853,94 @@ mod tests {
             true,
             &fallback
         ));
+    }
+
+    #[test]
+    fn each_facet_keeps_its_search_answers() {
+        let node = |params: &[&str]| {
+            Some(IndexerCapsSearchNode {
+                available: true,
+                supported_params: params.iter().map(|param| (*param).to_string()).collect(),
+                ..Default::default()
+            })
+        };
+        let movies_only = IndexerCapsSnapshot {
+            movie_search: node(&["q"]),
+            tv_search: node(&["season"]),
+            ..Default::default()
+        };
+        let tv_only = IndexerCapsSnapshot {
+            movie_search: node(&["imdbid"]),
+            tv_search: node(&["q"]),
+            ..Default::default()
+        };
+        // Facet, numbered across the title, romanized names, movie search, TV search.
+        for (facet, absolute, romanized, movie, tv) in [
+            ("movie", false, false, true, false),
+            ("series", false, false, false, true),
+            ("anime", true, true, false, true),
+            ("Anime", false, false, false, false),
+            ("other", false, false, false, false),
+        ] {
+            assert_eq!(numbers_absolutely(facet), absolute, "{facet}");
+            assert_eq!(is_posted_under_romanized_names(facet), romanized, "{facet}");
+            assert_eq!(
+                caps_snapshot_has_facet_query(&movies_only, facet),
+                movie,
+                "{facet}"
+            );
+            assert_eq!(
+                caps_snapshot_has_facet_query(&tv_only, facet),
+                tv,
+                "{facet}"
+            );
+        }
+    }
+
+    #[test]
+    fn each_facet_keeps_the_ids_its_search_function_takes() {
+        let node = |params: &[&str]| {
+            Some(IndexerCapsSearchNode {
+                available: true,
+                supported_params: params.iter().map(|param| (*param).to_string()).collect(),
+                ..Default::default()
+            })
+        };
+        let snapshot = IndexerCapsSnapshot {
+            movie_search: node(&["imdbid", "tmdbid"]),
+            tv_search: node(&["imdbid", "tvdbid"]),
+            ..Default::default()
+        };
+        let ids = |ids: [&str; 2]| ids.map(str::to_string).to_vec();
+        assert_eq!(
+            supported_ids_from_caps_snapshot(&snapshot),
+            HashMap::from([
+                ("movie".to_string(), ids(["tmdb_id", "imdb_id"])),
+                ("series".to_string(), ids(["tvdb_id", "imdb_id"])),
+                ("anime".to_string(), ids(["tvdb_id", "imdb_id"])),
+            ])
+        );
+        assert!(supported_ids_from_caps_snapshot(&IndexerCapsSnapshot::default()).is_empty());
+    }
+
+    #[test]
+    fn each_facet_keeps_its_default_categories() {
+        for (facet, routed, direct) in [
+            ("movie", Some("2000"), Some("2000")),
+            ("series", Some("5000"), Some("5000")),
+            ("anime", Some("5070"), Some("5000")),
+            ("other", None, None),
+        ] {
+            let list = |category: Option<&str>| category.map(|value| vec![value.to_string()]);
+            assert_eq!(
+                MultiIndexerSearchClient::default_newznab_categories_for_facet(facet),
+                list(routed)
+            );
+            assert_eq!(
+                MultiIndexerSearchClient::direct_nab_default_search_categories(facet),
+                list(direct)
+            );
+        }
     }
 
     #[test]

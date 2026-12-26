@@ -18,6 +18,7 @@ use crate::types::{
 use std::collections::HashSet;
 
 mod standby;
+pub use standby::StandbyReason;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum PendingGrabOutcome {
@@ -681,7 +682,10 @@ impl AppUseCase {
                         .services
                         .workflow
                         .pending_releases
-                        .expire_pending_release(&pr.id, "wanted_item_missing")
+                        .expire_pending_release(
+                            &pr.id,
+                            crate::RecordedReleaseDecisionCode::WantedItemMissing.as_str(),
+                        )
                         .await;
                 }
                 continue;
@@ -784,7 +788,10 @@ impl AppUseCase {
                             .services
                             .workflow
                             .pending_releases
-                            .expire_pending_release(&pr.id, "pending_release_rejected")
+                            .expire_pending_release(
+                                &pr.id,
+                                crate::RecordedReleaseDecisionCode::PendingReleaseRejected.as_str(),
+                            )
                             .await;
                     }
                     Ok(PendingGrabOutcome::SubmitRefused(RefusedSubmission {
@@ -863,7 +870,11 @@ impl AppUseCase {
                             .services
                             .workflow
                             .pending_releases
-                            .expire_pending_release(&pr.id, "pending_release_processing_error")
+                            .expire_pending_release(
+                                &pr.id,
+                                crate::RecordedReleaseDecisionCode::PendingReleaseProcessingError
+                                    .as_str(),
+                            )
                             .await;
                     }
                 }
@@ -975,7 +986,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", release.title_id),
                     )
                 })?;
@@ -997,7 +1008,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::acquisition::WANTED_ITEM_NOT_FOUND,
+                    crate::AcquisitionReason::WantedItemNotFound,
                     format!("wanted item {wanted_item_id}"),
                 )
             })?;
@@ -1012,7 +1023,7 @@ impl AppUseCase {
                 .map(|title| title.library_id)
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", wanted.title_id),
                     )
                 })?
@@ -1087,7 +1098,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", pr.title_id),
                 )
             })?;
@@ -1154,7 +1165,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", pr.title_id),
                 )
             })?;
@@ -1334,7 +1345,7 @@ impl AppUseCase {
         ) {
             if trigger == PendingGrabTrigger::StandbyOperator {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::standby::RELEASE_BLOCKLISTED,
+                    crate::StandbyReason::ReleaseBlocklisted,
                     "This release is on the title's blocklist",
                 ));
             }
@@ -1357,7 +1368,7 @@ impl AppUseCase {
             // cannot be read never blocks the operator's queue.
             if dl_snapshot.is_known_active(&pr.release_title) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::standby::ALREADY_ACTIVE,
+                    crate::StandbyReason::AlreadyActive,
                     "This release is already in the download queue",
                 ));
             }
@@ -1848,7 +1859,7 @@ impl AppUseCase {
             let delay_profiles = self.load_delay_profiles().await;
             if let Some(delay_decision) = crate::delay_profile::grab_time_delay_decision(
                 &delay_profiles,
-                &title.tags,
+                &title.legacy_tag_bag(),
                 &title.facet,
                 &title.library_id,
                 source_kind,

@@ -65,7 +65,7 @@ impl<'de> Deserialize<'de> for DownloadId {
     {
         let value = String::deserialize(deserializer)?;
         Self::parse(&value)
-            .ok_or_else(|| serde::de::Error::custom("expected a hyphenated UUID download ID"))
+            .ok_or_else(|| scryer_codec::json::refuse("expected a hyphenated UUID download ID"))
     }
 }
 
@@ -82,6 +82,15 @@ mod tests {
         assert_eq!(parsed.as_str(), UUID);
         assert_eq!(parsed.to_string(), UUID);
         assert_eq!(DownloadId::parse(&parsed.to_string()), Some(parsed));
+    }
+
+    #[test]
+    fn a_refused_id_says_what_was_expected_and_not_what_was_sent() {
+        let error = scryer_codec::json::from_str::<DownloadId>(r#""SABnzbd_nzo_abc""#).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "JSON does not match the expected shape: expected a hyphenated UUID download ID"
+        );
     }
 
     #[test]

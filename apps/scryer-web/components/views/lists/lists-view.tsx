@@ -37,6 +37,7 @@ import type {
 } from "@/lib/types/lists";
 import type { LibraryRecord } from "@/lib/types/titles";
 import { listParamInput, type AddListExclusionInput } from "@/lib/utils/lists";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 
 import { ExclusionsTable } from "./exclusions-table";
 import { FollowListDialog, type FollowListTarget } from "./follow-list-dialog";
@@ -233,7 +234,9 @@ export function ListsView(props: ListsViewProps) {
       id="lists-view"
       className="scry-scroll flex min-h-0 flex-1 overflow-y-auto bg-transparent [scrollbar-gutter:stable]"
     >
-      <div className="w-full px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+      <div
+        className={`w-full pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+      >
         <div
           ref={contentRef}
           className="mx-auto flex max-w-[1280px] flex-col gap-4"

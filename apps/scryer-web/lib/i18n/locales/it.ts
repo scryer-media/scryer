@@ -124,17 +124,26 @@ const it: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "Il proprietario della chiave API non esiste più.",
   "error.reason.API_KEY_VALUE_INVALID": "Chiave API non valida.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "A una chiave API si possono dare solo permessi che possiedi.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "Una chiave API non può gestire utenti o permessi.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "Una libreria scelta per questa chiave API non esiste.",
-  "error.reason.API_KEY_NOT_FOUND": "Non hai alcuna chiave API attiva con questo ID.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "A questa chiave API non è stato dato il permesso di farlo.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "A una chiave API si possono dare solo permessi che possiedi.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "Una chiave API non può gestire utenti o permessi.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Una libreria scelta per questa chiave API non esiste.",
+  "error.reason.API_KEY_NOT_FOUND":
+    "Non hai alcuna chiave API attiva con questo ID.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "A questa chiave API non è stato dato il permesso di farlo.",
   "apiKeys.permissions.selectEverything": "Seleziona tutto il possibile",
-  "apiKeys.permissions.description": "Una chiave può fare solo ciò che le viene concesso qui e ciò che puoi fare tu. Una chiave non può mai gestire utenti o permessi.",
+  "apiKeys.permissions.description":
+    "Una chiave può fare solo ciò che le viene concesso qui e ciò che puoi fare tu. Una chiave non può mai gestire utenti o permessi.",
   "apiKeys.permissions.mcpAccess": "Consenti MCP",
-  "apiKeys.permissions.mcpAccessDescription": "Consente agli assistenti IA di usare questa chiave tramite l'endpoint MCP di Scryer.",
-  "apiKeys.permissions.chooseSome": "Scegli almeno un permesso per questa chiave API.",
-  "apiKeys.permissions.unableToSave": "Impossibile salvare l'accesso di questa chiave API.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Consente agli assistenti IA di usare questa chiave tramite l'endpoint MCP di Scryer.",
+  "apiKeys.permissions.chooseSome":
+    "Scegli almeno un permesso per questa chiave API.",
+  "apiKeys.permissions.unableToSave":
+    "Impossibile salvare l'accesso di questa chiave API.",
   "apiKeys.permissions.fullAccess": "Accesso completo",
   "apiKeys.permissions.limited": "Limitata",
   "apiKeys.permissions.mcp": "MCP",
@@ -142,7 +151,8 @@ const it: LocaleDictionary = {
   "apiKeys.permissions.editTitle": "Accesso della chiave API",
   "apiKeys.permissions.editDescription": "Scegli cosa può fare «{{label}}».",
   "apiKeys.permissions.limitKey": "Limita questa chiave ai permessi scelti",
-  "apiKeys.permissions.limitKeyDescription": "A una chiave limitata non può essere ridato l'accesso completo.",
+  "apiKeys.permissions.limitKeyDescription":
+    "A una chiave limitata non può essere ridato l'accesso completo.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "L'avviso di aggiornamento dell'applicazione non è disponibile.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -193,6 +203,16 @@ const it: LocaleDictionary = {
     "L'accodamento di file aggiuntivi supporta solo ambiti di titolo e di singolo episodio.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "L'accodamento di file aggiuntivi per titolo supporta solo i titoli di film.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB non conosce questo ID AniDB.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB non ha una scheda utilizzabile per questa serie.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Al momento il servizio di metadati non aggiunge serie a partire da ID AniDB o MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Nessuna serie trovata per questo ID MyAnimeList.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "I metadati di questo anime sono ancora in fase di raccolta. Riprova più tardi.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "La ricerca della release migliore non è supportata per gli ambiti di collezione.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -638,6 +658,8 @@ const it: LocaleDictionary = {
     "Non è possibile usare la cartella {{folder}} delle impostazioni del client di download. Verifica che sia il percorso completo di una cartella esistente a cui Scryer può accedere.",
   "error.weaverVersionUnsupportedNamed":
     "I torrent richiedono Weaver {{requiredVersion}} o successivo; questo Weaver indica la versione {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Il client di download {{clientName}} non può accettare questa release: richiede una richiesta di {{requestBytes}} e il limite per questo client è {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Un collegamento creato nella destinazione non ha potuto essere verificato come l'origine e non è stato possibile rimuoverlo, quindi si trova ancora in {{leftBehindPath}}. L'origine è stata conservata; controlla quel percorso prima di riprovare.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -1737,6 +1759,8 @@ const it: LocaleDictionary = {
     "Questa cartella è già una radice di questa libreria. Mantieni la radice esistente invece di aggiungerla di nuovo.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Le librerie richiedono almeno una cartella radice.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Un titolo in questa libreria o radice ha un tipo di media che questa versione di Scryer non riesce a leggere, quindi non è possibile rimuoverla.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Un titolo sotto una radice in rimozione è occupato da uno spostamento o da un'eliminazione. Riprova al termine.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1821,6 +1845,8 @@ const it: LocaleDictionary = {
     "La destinazione è cambiata durante il confronto. L'origine è stata conservata; riprova quando i file non cambiano più.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "La copia nella destinazione non contiene più il contenuto che questo spostamento aveva verificato identico all'origine. L'origine è stata conservata; riprova per confrontare di nuovo i file.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Un titolo nella destinazione ha un tipo di media che questa versione di Scryer non riesce a leggere, quindi non è possibile spostarvi titoli.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "La destinazione non ha spazio libero sufficiente per questo file. L'origine è stata conservata; libera spazio e riprova.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -2628,6 +2654,8 @@ const it: LocaleDictionary = {
     "Questo plugin è bloccato su questa versione di Scryer, quindi non può essere testato.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "La decompressione brotli dei plugin non è compilata in questo target.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Questo plugin è integrato in Scryer e viene aggiornato insieme ad esso.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Questo è un plugin incluso; disinstalla eventuali versioni scaricate che lo sostituiscono prima di caricare una build locale.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -2686,6 +2714,10 @@ const it: LocaleDictionary = {
     "La sostituzione del componente ha cambiato l'identità del plugin.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "L'aggiornamento del plugin è bloccato dai componenti installati.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Il plugin dichiara dati conservati da Scryer, ma il suo componente non importa l'interfaccia che consente di accedervi.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Il componente del plugin importa l'interfaccia per i dati conservati da Scryer, ma il suo descrittore non li dichiara.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Il contenuto decompresso supera la dimensione massima.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -2999,6 +3031,14 @@ const it: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Episodio non trovato.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Per testare una regola per serie o anime è necessario un episodio.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "I tipi di media a cui è limitata questa regola non sono leggibili. Scegli i suoi tipi di media prima di attivarla.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "I tag a cui è limitata questa regola non sono leggibili. Scegli i suoi tag prima di attivarla.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Questa versione di Scryer non sa quando viene valutata questa regola, quindi non può essere attivata.",
+  "error.reason.RULE_FACET_INVALID":
+    "Scegli per questa regola solo tipi di media che Scryer conosce.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Impossibile creare il motore delle regole.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3087,8 +3127,14 @@ const it: LocaleDictionary = {
     "La versione non è una versione semantica valida.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "I voti non possono essere negativi.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Il link ai dettagli deve essere la pagina di un torrent su AnimeBytes o Nyaa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "L'info hash deve avere 40 cifre esadecimali o 32 caratteri base32.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Scegli per questo script solo tipi di media che Scryer conosce.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "I tipi di media a cui è limitato questo script non sono leggibili. Scegli i suoi tipi di media prima di attivarlo.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "La pianificazione dello script non è valida.",
   "error.reason.STANDBY_NOT_FOUND": "Questo candidato salvato non esiste più.",
@@ -3752,6 +3798,8 @@ const it: LocaleDictionary = {
     "Scryer usa già questa impostazione di rete, quindi non è necessario riavviare.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer non può riavviarsi da solo qui. Riavvialo nello stesso modo in cui lo hai avviato.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Scegli un paese tramite il suo codice di due lettere.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Il catalogo dei profili di ritardo non è valido.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -3760,6 +3808,8 @@ const it: LocaleDictionary = {
     "Il profilo di seeding non è valido.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Questo client di download non può eliminare i file di un download.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Questo client di download non può accettare questa release: la richiesta necessaria è più grande di quelle che Scryer invia a questo client.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Un'importazione sta ancora usando i file di questo download. Rimuovilo senza i file o riprova più tardi.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -3876,6 +3926,8 @@ const it: LocaleDictionary = {
   "error.fallback.failedToSave": "Impossibile salvare",
   "error.fallback.failedToUpdateFacetVisibility":
     "Impossibile aggiornare i tipi di media mostrati.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Impossibile aggiornare la visualizzazione dei titoli per adulti.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Impossibile aggiornare la preferenza Sponsor.",
   "error.fallback.importFailed": "Importazione non riuscita",
@@ -4433,6 +4485,26 @@ const it: LocaleDictionary = {
     "Impossibile salvare le impostazioni dei proxy attendibili.",
   "mediaInfo.discIntactImport":
     "L'immagine del disco viene importata come un unico file. Per gli episodi, mappa esplicitamente ogni titolo creato.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "I comandi del disco decidono che cosa riproduce questo titolo, quindi il suo contenuto non è noto.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Le parti di questo titolo non sono collegate nell'ordine in cui il disco le elenca, quindi l'ordine di riproduzione non è noto.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Questo titolo torna a una parte che ha già lasciato, quindi l'ordine di riproduzione non è noto.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "L'ultima parte di questo titolo rimanda all'interno del titolo stesso, quindi non ha una fine chiara.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Questo titolo ha più parti e più angoli di ripresa, quindi l'ordine di riproduzione non è noto.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Le parti di questo titolo hanno tracce o colori dei sottotitoli diversi, quindi non possono essere lette come un unico titolo.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Questo titolo si ferma su un'immagine fissa o non viene riprodotto in ordine.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "I comandi del disco possono cambiare ciò che questo titolo riproduce.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Gli angoli di ripresa di questo titolo sono interlacciati tra loro, quindi non si possono distinguere.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Una parte di questo titolo si ferma su un'immagine fissa o esegue un comando del disco.",
   "mediaInfo.discReviewRequired": "L'analisi del disco richiede una revisione",
   "mediaInfo.discImportMovie": "Importa film",
   "mediaInfo.discSkip": "Salta (non assegnato)",
@@ -4444,8 +4516,10 @@ const it: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "L'importazione automatica trattiene questo disco: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Scelta automatica",
-  "mediaInfo.discFolderMoreTitles":
-    "{{shown}} dei {{count}} titoli del disco sono abbastanza lunghi da essere il film; gli altri non sono elencati.",
+  "mediaInfo.discFolderListedTitles":
+    "{{count}} dei {{total}} titoli del disco sono abbastanza lunghi da essere il film; gli altri non sono elencati.",
+  "mediaInfo.discFolderListedTitles.one":
+    "{{count}} dei {{total}} titoli del disco è abbastanza lungo da essere il film; gli altri non sono elencati.",
   "mediaInfo.discFolderTitleFacts":
     "Capitoli {{chapters}} · Clip {{clips}} · Angolazioni {{angles}}",
   "mediaInfo.discFolderAudio": "Audio: {{tracks}}",
@@ -4854,6 +4928,9 @@ const it: LocaleDictionary = {
   "nav.requests": "Richieste",
   "requests.empty": "Nessuna richiesta in sospeso per questo filtro.",
   "requests.emptyMine": "Nessuna richiesta per questo filtro.",
+  "requests.requesterPreflightDeny": "Questa richiesta verrebbe rifiutata.",
+  "requests.requesterEmpty":
+    "Non hai ancora richiesto nulla. Trova qualcosa che vuoi guardare e richiedilo.",
   "requests.mode.admin": "Coda",
   "requests.mode.mine": "Mie",
   "requests.approve": "Approva",
@@ -4882,6 +4959,8 @@ const it: LocaleDictionary = {
   "nav.group.overview": "Panoramica",
   "nav.group.catalogs": "Cataloghi",
   "nav.group.discover": "Scopri",
+  "discovery.requesterEmpty":
+    "Qui non c'è ancora nulla da sfogliare. Cerca qualcosa da guardare e richiedilo.",
   "nav.group.requests": "Richieste",
   "nav.group.automation": "Automazione",
   "nav.group.integrations": "Integrazioni",
@@ -4987,6 +5066,21 @@ const it: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Prossime 72 ore",
   "dashboard.recycleBinDueNow": "Scade ora",
   "dashboard.recycleBinDueIn": "Tra {{hours}} h",
+  "dashboard.panel.transcodingDescription":
+    "File in transcodifica, quanti sono in attesa o non riusciti e quanti worker sono online.",
+  "dashboard.transcodingEmpty": "Nessuna transcodifica in corso o in attesa.",
+  "dashboard.transcodingOff": "La transcodifica è disattivata.",
+  "dashboard.transcodingWorkers": "Worker online: {{online}} di {{total}}",
+  "dashboard.moreRows": "E altri {{count}}",
+  "dashboard.discReading": "Lettura dischi",
+  "dashboard.panel.discReadingDescription":
+    "Dischi in lettura e in importazione, quelli che richiedono il tuo intervento e quelli in attesa di ispezione.",
+  "dashboard.discReadingEmpty": "Nessun disco in lettura o in importazione.",
+  "dashboard.discReadingMore":
+    "Altre importazioni sono elencate in Dischi ottici.",
+  "dashboard.discReadingWaiting": "In attesa di ispezione",
+  "dashboard.discReadingStart": "Avvia importazione",
+  "dashboard.discReadingInsert": "Reinserisci il disco",
   "dashboard.lifecycleUpcoming": "Prossime azioni del ciclo di vita",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Azioni che le regole del ciclo di vita attive stanno per eseguire, dalla più vicina. Aggiungi il pannello più volte per seguire azioni diverse.",
@@ -5070,7 +5164,7 @@ const it: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nuovi in streaming",
   "discovery.section.newOnPhysical": "Nuovi in Blu-ray",
-  "discovery.section.allTimeFavorites": "Preferiti di sempre",
+  "discovery.section.streamingFavorites": "Preferiti in streaming",
   "discovery.section.rightNow": "Adesso",
   "discovery.section.fromYourTaste": "Dai tuoi gusti",
   "settings.profile": "Profilo",
@@ -5674,6 +5768,8 @@ const it: LocaleDictionary = {
     "Client di download Weaver il cui Weaver non riconosce più Scryer: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
     "Client di download Weaver che ora portano a un Weaver diverso da quello a cui erano connessi: {{clients}}.",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Titoli: {{titles}}, librerie: {{libraries}} con un tipo di media che questa versione di Scryer non riesce a leggere. Non viene eseguita alcuna operazione e i loro file vengono lasciati al loro posto.",
   "jobs.triggerSource.manual": "Manuale",
   "jobs.triggerSource.scheduledStartup": "Avvio pianificato",
   "jobs.triggerSource.scheduledInterval": "Intervallo pianificato",
@@ -6206,6 +6302,7 @@ const it: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Le modifiche al client di download corrente andranno perse.",
   "settings.downloadClientUseSsl": "Usa SSL",
+  "settings.downloadClientOptionalField": "{{label}} (facoltativo)",
   "settings.downloadClientUrlBase": "URL base",
   "settings.downloadClientUrlPreview": "URL base calcolato",
   "settings.downloadClientCategory": "Categoria",
@@ -6477,12 +6574,27 @@ const it: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Abilita le funzionalità sperimentali",
   "settings.experimentalFeaturesHelp":
     "Mostra le funzionalità ancora in fase di completamento per tutti su questa istanza: lo spostamento dei titoli tra librerie e radici e le regole del ciclo di vita.",
+  "settings.discoveryCountryLabel": "Paese della scoperta",
+  "settings.discoveryCountryHelp":
+    "Il paese usato per gli elenchi della scoperta e per sapere dove guardare un titolo. La modifica aggiorna la scoperta.",
+  "settings.discoveryCountrySearch": "Cerca paesi...",
+  "settings.discoveryCountryNoMatch": "Nessun paese trovato",
+  "settings.discoveryCountryLoadFailed":
+    "Impossibile caricare il paese della scoperta. Ricarica la pagina per riprovare.",
+  "settings.discoveryCountrySaveFailed":
+    "Il paese della scoperta non è stato salvato.",
   "settings.personalizedDiscoveryLabel": "Scoperta personalizzata",
   "settings.personalizedDiscoveryHelp":
-    "Invia un riepilogo della tua libreria al gateway dei metadati in modo che Scoperta possa consigliare titoli in base a ciò che possiedi. Disattivala per limitare Scoperta ai feed pubblici.",
+    "Invia un riepilogo della tua libreria al gateway dei metadati in modo che Scoperta possa consigliare titoli in base a ciò che possiedi. I dati di visione NON vengono inviati al gateway: ciò che guardate tu e i tuoi utenti resta sul tuo server. Disattivala per limitare Scoperta ai feed pubblici.",
   "settings.hiddenSubsystemsLabel": "Funzionalità",
   "settings.hiddenSubsystemsHelp":
-    "Disattiva una funzionalità che qui nessuno usa per rimuoverla dai menu e dalla ricerca per tutti. Cambia solo ciò che viene mostrato: quello che è già configurato continua a funzionare e nulla viene eliminato.",
+    "Disattiva una funzionalità che qui nessuno usa per rimuoverla dai menu e dalla ricerca per tutti. Cambia solo ciò che viene mostrato: quello che è già configurato continua a funzionare e nulla viene eliminato. La transcodifica fa eccezione: mentre è disattivata, i nuovi worker non possono chiedere di collegarsi e Scryer non si annuncia sulla rete locale. Attivando la transcodifica si apre la porta a cui si collegano i worker; disattivandola, la porta non si chiude finché Scryer non viene riavviato.",
+  "settings.localNetworkAnnounceLabel": "Annuncia Scryer sulla rete locale",
+  "settings.localNetworkAnnounceHelp":
+    "L'app di transcodifica su un altro computer potrà trovare questo Scryer e proporne l'URL. Vale solo mentre la transcodifica è attiva. Uno Scryer in Docker di solito non si trova in questo modo: inserisci il suo URL nell'app.",
+  "settings.adultContentAllowedLabel": "Consenti contenuti per adulti",
+  "settings.adultContentAllowedHelp":
+    "Permette a ogni persona di scegliere se vedere i titoli per adulti in Scopri e nella ricerca. Nessuno li vede finché non attiva l'opzione anche nel proprio profilo. I titoli che hai già non sono interessati.",
   "settings.disabledFacetsLabel": "Tipi di media",
   "settings.disabledFacetsHelp":
     "Disattiva un tipo di media per tutti. Scompare da navigazione, Scopri, ricerca e selettori, e le sue ricerche, scansioni e aggiornamenti si fermano. I titoli che hai già restano raggiungibili.",
@@ -6566,11 +6678,31 @@ const it: LocaleDictionary = {
   "discovery.section.hideRequested": "Nascondi richiesti",
   "discovery.section.empty": "Nessun titolo corrisponde a questi filtri.",
   "discovery.section.loadMore": "Carica altri",
+  "discovery.panel.inLibrary": "Nella tua libreria",
+  "discovery.panel.watchTrailer": "Guarda il trailer",
+  "discovery.panel.becauseOf": "Suggerito per via di {{titles}}",
+  "discovery.panel.partOfCollection": "Parte di {{collection}}",
+  "discovery.panel.detailFailed":
+    "Impossibile caricare altre informazioni su questo titolo.",
+  "discovery.panel.seasonCount": "{{count}} stagioni",
+  "discovery.panel.titleUnavailable":
+    "La scoperta non ha ancora dettagli su questo titolo.",
+  "discovery.panel.collectionFilms": "Altro da {{collection}}",
+  "discovery.panel.collectionFilmsFailed":
+    "Impossibile caricare gli altri film.",
+  "discovery.panel.whereToWatch": "Dove guardare",
+  "discovery.panel.watchStream": "Streaming",
+  "discovery.panel.watchRent": "Noleggio",
+  "discovery.panel.watchBuy": "Acquisto",
+  "discovery.panel.watchAttribution":
+    "Dati sulla disponibilità forniti da JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Impossibile salvare la preferenza della griglia.",
+  "discovery.section.becauseYouWatched": "Perché hai guardato {{title}}",
   "discovery.section.fromYourWatchlist": "Dalla tua lista da guardare",
   "discovery.section.almostComplete": "Quasi completi",
   "discovery.section.nextAnimeSeason": "Prossima stagione anime",
+  "discovery.section.mostAnticipatedAnime": "Anime più attesi",
   "discovery.section.popularInAnime": "Popolari negli anime",
   "discovery.section.thisSeasonInAnime": "Questa stagione negli anime",
   "discovery.section.comingSoonMovies": "In arrivo: film",
@@ -6579,8 +6711,38 @@ const it: LocaleDictionary = {
   "discovery.section.topRated": "I più votati",
   "discovery.section.recommended": "Consigliati",
   "discovery.notInterested": "Non mi interessa",
+  "discovery.topReason.directRelation": "Correlato alla libreria",
+  "discovery.topReason.audienceOverlap": "I fan guardano anche",
+  "discovery.topReason.sameCollection": "Stessa collezione",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Stessi autori o collezione",
+  "discovery.topReason.similarTaste": "In linea con i gusti",
+  "discovery.topReason.sharedGenresAndTags": "Generi e tag simili",
+  "discovery.topReason.similarStory": "Trama simile",
+  "discovery.topReason.popular": "Popolare",
+  "discovery.topReason.charting": "In classifica",
+  "discovery.topReason.newRelease": "Nuova uscita",
+  "discovery.topReason.curated": "Lista curata",
   "discovery.hiddenTitles": "Titoli nascosti",
   "discovery.showHidden": "Mostra nascosti",
+  "discovery.dismissedToast": "“{{name}}” non ti verrà più suggerito.",
+  "discovery.undo": "Annulla",
+  "discovery.dismissFailed": "Impossibile nascondere il titolo.",
+  "discovery.restore": "Ripristina",
+  "discovery.restoreTitle": "Ripristina {{name}}",
+  "discovery.restoreAll": "Ripristina tutto",
+  "discovery.restoreFailed": "Impossibile ripristinare il titolo.",
+  "discovery.hiddenTitlesDescription":
+    "Titoli che non ti interessano. Se ne ripristini uno, potrà essere suggerito di nuovo.",
+  "discovery.hiddenTitlesEmpty": "Non hai nascosto alcun titolo.",
+  "discovery.hiddenTitlesFailed": "Impossibile caricare i titoli nascosti.",
+  "discovery.hideWatched": "Nascondi ciò che ho visto",
+  "discovery.hideWatchedHelp":
+    "I film che hai finito su un server multimediale collegato sono esclusi dai tuoi suggerimenti personali.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Questo titolo non è più in Scopri.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Troppi titoli alla volta. Prova con meno.",
   "discovery.updatePending": "Aggiornamento in sospeso",
   "discovery.updatePendingHint":
     "Le nuove modifiche alla libreria appariranno dopo la prossima sincronizzazione.",
@@ -6777,6 +6939,11 @@ const it: LocaleDictionary = {
   "search.unavailable": "Non disponibile",
   "search.configureAdd": "Configura opzioni di aggiunta",
   "search.request": "Richiedi",
+  "search.requesterPrompt": "Cerca qualcosa da guardare…",
+  "search.requesterHint":
+    "Digita almeno 2 caratteri di un titolo, poi richiedi ciò che vuoi guardare.",
+  "search.requesterNoMatches":
+    "Non lo trovi? Controlla l'ortografia o prova un altro titolo.",
   "search.requesting": "Richiesta…",
   "search.addConfigLibrary": "Libreria",
   "search.addConfigQualityProfile": "Profilo qualità",
@@ -6835,6 +7002,9 @@ const it: LocaleDictionary = {
   "label.dismiss": "Chiudi",
   "pwa.offline":
     "Sei offline. Alcune funzionalità potrebbero non essere disponibili.",
+  "pwa.updateAvailable":
+    "È pronta una nuova versione di Scryer. Ricarica la pagina per usarla.",
+  "pwa.reload": "Ricarica",
   "pwa.installApp": "Installa Scryer",
   "pwa.iosInstallHint":
     'Tocca il pulsante di condivisione e seleziona "Aggiungi alla schermata Home" per installare.',
@@ -7131,6 +7301,10 @@ const it: LocaleDictionary = {
     "La disponibilità predefinita dei film deve essere announced, in_cinemas o released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "L'ID del profilo di ritardo è obbligatorio.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "I tipi di media a cui è limitato questo profilo di ritardo non sono leggibili. Scegli i suoi tipi di media prima di attivarlo.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Scegli per questo profilo di ritardo solo tipi di media che Scryer conosce.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Un profilo di ritardo indica una libreria sconosciuta.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -7251,6 +7425,8 @@ const it: LocaleDictionary = {
     "Almeno un tipo di media deve restare visibile.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Almeno un tipo di media deve restare attivo.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "I contenuti per adulti non sono consentiti su questa istanza.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Questo tipo di media è disattivato per questa istanza.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -7737,6 +7913,18 @@ const it: LocaleDictionary = {
     "Il titolo possiede già un'altra cartella",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "La ricerca dei metadati non ha risolto l'ID esterno di questa cartella; la prossima scansione riproverà",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "I metadati di questo anime sono ancora in fase di raccolta; la prossima scansione controllerà di nuovo questa cartella",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Il servizio di metadati non ha potuto cercare ora l'ID di questa cartella; la prossima scansione riproverà",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB non ha una scheda utilizzabile per l'ID AniDB di questa cartella",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB non conosce l'ID AniDB di questa cartella",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Nessuna serie trovata per l'ID MyAnimeList di questa cartella",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Al momento il servizio di metadati non aggiunge serie a partire da ID AniDB o MyAnimeList",
   "tvdb.searchResults": "Risultati ricerca TVDB",
   "tvdb.searchPrompt": "Cerca su TVDB inserendo un titolo qui sopra.",
   "tvdb.searchByTvdb": "Cerca su TVDB",
@@ -7959,12 +8147,14 @@ const it: LocaleDictionary = {
     "In attesa di spazio libero nella cartella temporanea di transcodifica di Scryer.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "La codifica ha continuato a fallire: ffmpeg non si è fermato quando gli è stato chiesto. Il worker non accetta altre codifiche finché non termina.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "La codifica ha continuato a fallire: il campionamento delle immagini della sorgente, che indica se sono interlacciate, non è terminato in tempo.",
   "transcoding.job.reason.sourceInterlaced":
-    "Il video sorgente è interlacciato e una transcodifica non lo deinterlaccia ancora, quindi il lavoro non è stato avviato.",
+    "Il video sorgente è interlacciato. Una codifica con un profilo Esperto, o di una sorgente di durata sconosciuta, non viene deinterlacciata, quindi il lavoro non è stato avviato.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Il video sorgente è interlacciato ({{order}}) e una transcodifica non lo deinterlaccia ancora, quindi il lavoro non è stato avviato.",
+    "Il video sorgente è interlacciato ({{order}}). Una codifica con un profilo Esperto, o di una sorgente di durata sconosciuta, non viene deinterlacciata, quindi il lavoro non è stato avviato.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Il video sorgente è interlacciato: {{interlaced}} delle {{pictures}} immagini lette sono interlacciate. Una transcodifica non lo deinterlaccia ancora, quindi il lavoro non è stato avviato.",
+    "Il video sorgente è interlacciato: {{interlaced}} delle {{pictures}} immagini lette sono interlacciate. Una codifica con un profilo Esperto, o di una sorgente di durata sconosciuta, non viene deinterlacciata, quindi il lavoro non è stato avviato.",
   "transcoding.job.reason.sourceScanUnknown":
     "L'analisi non ha letto le immagini del video sorgente, quindi non può stabilire se sono interlacciate. Analizza di nuovo il file per chiarirlo.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -7987,10 +8177,34 @@ const it: LocaleDictionary = {
     "La coda di transcodifica è piena: contiene al massimo {{max}} lavori non terminati.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Il file non è ancora stato analizzato, quindi le sue tracce non sono note. Analizzalo prima.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "L'analisi di questo file proviene da una versione precedente e la nuova analisi non è riuscita: il file è danneggiato, termina in anticipo o non contiene video.",
+  "transcoding.job.reason.waitingForSource":
+    "In attesa di leggere il file di origine. Il lavoro parte appena il file può essere letto.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer non è riuscito a preparare questo lavoro. Resta in coda.",
+  "transcoding.job.sourceFolderAway":
+    "Il contenuto della sua cartella della libreria non può essere elencato. La sua condivisione potrebbe non essere montata.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Se il file non può ancora essere letto entro le {{time}}, il lavoro termina.",
+  "transcoding.job.reason.queueFromTitle":
+    "Rimetti il file in coda dal suo titolo.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Altri file sono ancora in lettura, quindi questo non è stato provato.",
+  "transcoding.job.sourceCause.missing":
+    "Il file non si trova nel suo percorso.",
+  "transcoding.job.sourceCause.unreachable":
+    "Il disco o la condivisione non risponde.",
+  "transcoding.job.sourceCause.timedOut":
+    "La lettura del file ha richiesto troppo tempo.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer non ha il permesso di leggere il file.",
+  "transcoding.job.sourceCause.io":
+    "Il disco o la condivisione ha avuto un errore durante la lettura del file.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Una transcodifica non può leggere il contenitore di questo file.",
   "transcoding.job.reason.nothingToChange":
-    "Questo è un profilo Remux, che copia solo dischi Blu-ray. Lascia un file multimediale così com’è.",
+    "Questo è un profilo Remux, che copia solo dischi Blu-ray e DVD. Lascia un file multimediale così com’è.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Gli argomenti video Esperto non indicano alcun encoder eseguito da una transcodifica. Indica un encoder AV1 o HEVC con -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -8069,6 +8283,14 @@ const it: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "In attesa dei lavori precedenti.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "In attesa che il suo worker si riconnetta.",
+  "transcoding.job.reason.waitingForDisc":
+    "In attesa che il suo disco venga reinserito nell'unità.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "In attesa del worker che ha la copia del suo disco.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "In attesa di spazio libero sul worker che ha la copia del suo disco.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "In attesa di leggere di nuovo il suo disco dopo un tentativo fallito.",
   "transcoding.job.reason.notWorthEncoding":
     "La transcodifica non è più piccola dell'originale, quindi non è stata aggiunta alla libreria.",
   "transcoding.job.reason.outputRejected":
@@ -8127,10 +8349,20 @@ const it: LocaleDictionary = {
     "Una parte del film del disco non ha le stesse tracce del resto, quindi non è stato creato alcun file del film. Il disco è rimasto com'era.",
   "transcoding.job.reason.discSourceChanged":
     "I file video del disco sono cambiati dopo che il lavoro è stato accodato, quindi non è stato creato alcun file del film. L'importazione è in attesa di revisione.",
+  "transcoding.job.reason.discCopyGone":
+    "Il worker non ha più la sua copia del disco, quindi non è stato creato alcun file. Rileggi il disco.",
+  "transcoding.job.reason.discTitleChanged":
+    "Il file del titolo sul worker è cambiato durante la codifica, quindi non è stato creato alcun file. Riprova l'importazione.",
+  "transcoding.job.reason.discCopyDamaged":
+    "La copia del disco sul worker è danneggiata, quindi non è stato creato alcun file. Rileggi il disco.",
   "transcoding.job.reason.discAppendFailed":
     "L'aggiunta di una parte del film del disco al file del film non è riuscita. Il disco è rimasto com'era.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Il film del disco ha il Dolby Vision, che non è stato possibile portare nel file del film: i suoi livelli non si sono potuti unire, oppure il profilo di transcodifica converte solo l'audio. Nessun file del film è stato creato. Il disco è rimasto com'era.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Una parte del titolo del DVD non contiene video, quindi non è stato creato alcun file. Il disco è stato lasciato com'era.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Nessuna delle tracce audio del titolo del DVD è presente nei suoi file video, quindi non è stato creato alcun file. Il disco è stato lasciato com'era.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Il Dolby Vision di questo file non può essere portato in questa codifica. I profili Dolby Vision 7 e 8 in HEVC si possono portare in AV1 o HEVC, il profilo 5 solo in HEVC. Scegli un profilo di transcodifica che mantenga l'HDR e scarti il Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -8143,6 +8375,10 @@ const it: LocaleDictionary = {
     "La sorgente è HDR, ma la sua analisi non dice se è PQ o HLG, quindi non può essere convertita in SDR.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 scrive il Dolby Vision di questo file solo con un display di mastering HDR10, e la sorgente non ne ha. L'originale è stato conservato. Scegli per questo titolo un profilo di transcodifica che mantenga l'HDR e scarti il Dolby Vision, oppure uno che codifichi in AV1.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg non è riuscito a posizionarsi sul punto di partenza nella sorgente, quindi l'output sarebbe iniziato nel momento sbagliato.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "Il posizionamento di ffmpeg nella sorgente è finito due volte oltre il momento richiesto, quindi i fotogrammi non sarebbero stati quelli richiesti.",
   "transcoding.job.reason.guardDolbyVision":
     "L'encoder non può scrivere il Dolby Vision: lo scrivono solo SVT-AV1, libaom e x265, a 10 bit.",
   "transcoding.job.phase.encoding": "Codifica",
@@ -8195,6 +8431,18 @@ const it: LocaleDictionary = {
   "activity.selectImportItem": "Seleziona elemento da importare",
   "activity.selectedImportCount": "{{count}} selezionati",
   "activity.importEmpty": "Nessun elemento da importare.",
+  "activity.activeImport.cancelling": "Annullamento in corso",
+  "activity.activeImport.phase.queued": "In coda per l'importazione",
+  "activity.activeImport.phase.extracting": "Estrazione",
+  "activity.activeImport.phase.placing": "Posizionamento",
+  "activity.activeImport.phase.copying": "Copia",
+  "activity.activeImport.phase.verifying": "Verifica",
+  "activity.activeImport.phase.finalizing": "Finalizzazione",
+  "activity.activeImport.showFewer": "Mostra meno importazioni attive",
+  "activity.activeImport.showMore":
+    "Mostra altre importazioni attive ({{count}})",
+  "activity.seeding.showFewer": "Mostra meno download in seeding",
+  "activity.seeding.showMore": "Mostra altri download in seeding ({{count}})",
   "activity.activityEmpty": "Nessun download attivo.",
   "activity.queueStale":
     "I dati della coda non sono aggiornati; viene mostrato l'ultimo aggiornamento riuscito.",
@@ -8264,6 +8512,13 @@ const it: LocaleDictionary = {
     "Vengono accodate solo le righe selezionate",
   "queue.manualImportSkipSelected": "Salta selezionati",
   "queue.manualImportAssignSelected": "Assegna destinazione ai selezionati…",
+  "queue.manualImportTargetFilterLabel": "Filtra destinazioni di importazione",
+  "queue.manualImportTargetListLabel": "Destinazione di importazione",
+  "queue.manualImportTargetNoMatches": "Nessuna destinazione corrispondente.",
+  "queue.manualImportTargetSelectPlaceholder": "Seleziona una destinazione…",
+  "queue.manualImportScanningFiles": "Scansione dei file…",
+  "queue.manualImportExtractingArchives":
+    "Estrazione degli archivi. Potrebbe richiedere un po' di tempo…",
   "queue.manualImportVerdict.UPGRADE": "Miglioramento",
   "queue.manualImportVerdict.EQUAL": "Stessa qualità",
   "queue.manualImportVerdict.DOWNGRADE": "Peggioramento",
@@ -8446,6 +8701,12 @@ const it: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Preparazione della diagnostica…",
   "system.diagnosticsBundle.helper":
     "Log, metriche e un riepilogo delle impostazioni in un unico file per il manutentore. Il pacchetto viene ripulito al meglio delle possibilità e si può condividere in sicurezza in un ticket Discord, ma è sconsigliato condividerlo nelle issue di GitHub o nei canali Discord pubblici.",
+  "system.logLevel.all": "Tutti i livelli",
+  "system.logLevel.warn": "Avviso",
+  "system.logLevel.info": "Informazioni",
+  "system.logLevel.debug": "Debug",
+  "system.logLevel.trace": "Traccia",
+  "system.copyEventJson": "Copia JSON dell'evento",
   "system.diagnosticsBundle.failed":
     "Impossibile scaricare il pacchetto diagnostico.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -8606,6 +8867,10 @@ const it: LocaleDictionary = {
     "Scartare le modifiche correnti alla regola?",
   "settings.ruleConfirmDiscardDescription":
     "Le modifiche correnti alla regola andranno perse.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "usa il campo dismesso input.release.guide_facts; aggiorna il codice sorgente della regola prima di abilitarla",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer ha disattivato questa regola per un motivo che questa versione non conosce.",
   "settings.ruleDescription": "Descrizione",
   "settings.ruleRegoSource": "Sorgente Rego",
   "settings.ruleAppliedFacets": "Tipi applicati",
@@ -8908,6 +9173,10 @@ const it: LocaleDictionary = {
     "Voti negativi sull'indexer. Un dato dell'annuncio dell'indexer fissato al momento dell'acquisizione; null quando l'indexer non riportava voti, e null per i file scansionati, adottati o importati prima che venissero conservate le istantanee degli annunci",
   "settings.refReleaseInfoHash":
     "Info hash BitTorrent v1 del torrent elencato, in 40 cifre esadecimali minuscole. Null per Usenet, per i torrent solo v2 e quando l'indexer non ne ha indicato alcuno",
+  "settings.refReleaseTracker":
+    "Tracker alla cui pagina del torrent rimanda l'annuncio: animebytes o nyaa. Null per ogni altro annuncio",
+  "settings.refReleaseTrackerTorrentId":
+    "Numero del torrent su quel tracker, come testo. Null ogni volta che tracker è null",
   "settings.refReleaseExtra":
     "Attributi dell'annuncio specifici dell'indexer (valori semplici e liste di valori), leggibili come input.release.extra.<key>. Dati dell'annuncio dell'indexer fissati al momento dell'acquisizione della release; un oggetto vuoto per i file scansionati, adottati o importati prima che venissero conservate le istantanee degli annunci, quindi ogni lettura di input.release.extra.<key> è undefined (non null) e un confronto come == null non corrisponde",
   "settings.refReleaseProtocol":
@@ -8936,6 +9205,8 @@ const it: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Voti positivi",
   "settings.ruleTestListingThumbsDown": "Voti negativi",
   "settings.ruleTestListingInfoHash": "Info hash",
+  "settings.ruleTestListingDetailsUrl": "Link ai dettagli (AnimeBytes o Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent sul tracker",
   "settings.ruleTestListingPasswordProtected": "Protetta da password",
   "settings.ruleTestListingUnknown": "Sconosciuto",
   "settings.ruleTestListingYes": "Sì",
@@ -10118,6 +10389,14 @@ const it: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Un amministratore ha disattivato questo tipo di media per tutti.",
   "profile.facetVisibilitySaved": "Preferenza dei tipi di media salvata.",
+  "profile.discoveryShowAdult":
+    "Mostra i titoli per adulti in Scopri e nella ricerca",
+  "profile.discoveryShowAdultDescription":
+    "I titoli per adulti sono esclusi da Scopri, dai suggerimenti e dalla ricerca dei titoli finché non attivi questa opzione. I titoli che hai già non sono interessati.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Un amministratore non ha consentito i contenuti per adulti su questa istanza.",
+  "profile.discoveryShowAdultSaved":
+    "Preferenza dei titoli per adulti salvata.",
   "profile.appearanceDescription":
     "Personalizza l'aspetto di Scryer per il tuo account.",
   "profile.highlightColor": "Colore di evidenziazione",
@@ -10308,6 +10587,29 @@ const it: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Aggiornamento rifiutato",
   "wanted.decision.pendingDelay": "Ritardo in attesa",
   "wanted.decision.alreadyActive": "Già attivo",
+  "wanted.decision.parseAmbiguous": "Nome della release ambiguo",
+  "wanted.decision.parseUnparseable": "Nome della release non riconosciuto",
+  "wanted.decision.numberingPackUnresolved":
+    "Episodi del pacchetto poco chiari",
+  "wanted.decision.episodeNotMonitored": "Episodio non monitorato",
+  "wanted.decision.acquisitionPaused": "Acquisizione in pausa",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Impossibile verificare lo stato dell'acquisizione",
+  "wanted.decision.negativeScore": "Punteggio negativo",
+  "wanted.decision.cutoffReached": "Soglia raggiunta",
+  "wanted.decision.properForOldFile":
+    "File esistente troppo vecchio per un PROPER",
+  "wanted.decision.queuedBetterOrEqual":
+    "Download di una release uguale o migliore in corso",
+  "wanted.decision.protocolDisabled":
+    "Protocollo disattivato dal profilo di ritardo",
+  "wanted.decision.downloadSourceGone": "Non più presente sull'indexer",
+  "wanted.decision.repackGroupMismatch": "REPACK di un altro gruppo",
+  "wanted.decision.movieAvailabilityBlocked":
+    "In attesa di disponibilità del film",
+  "wanted.decision.subtitlesOnly": "Solo sottotitoli, nessun video",
+  "wanted.decision.animeNumberingAmbiguous":
+    "Numerazione degli episodi ambigua",
   "wanted.decision.queuedItemBlocksUpgrade": "In attesa del download attuale",
   "wanted.decision.acceptInitial": "Accetta iniziale",
   "wanted.decision.acceptUpgrade": "Accetta aggiornamento",
@@ -10453,6 +10755,12 @@ const it: LocaleDictionary = {
   "pending.colDelayUntil": "Disponibile",
   "pending.colReason": "Motivo",
   "pending.colRole": "Ruolo",
+  "pending.reason.pendingDelay": "Trattenuta da un profilo di ritardo",
+  "pending.reason.minimumAge": "Sotto l'età minima per Usenet",
+  "pending.reason.releaseAgeUnknown": "Età della release sconosciuta",
+  "pending.reason.downloadClientUnavailable":
+    "Nessun client di download disponibile",
+  "pending.reason.ambiguousIdentity": "Corrispondenza incerta, da verificare",
   "pending.role.primary": "Principale",
   "pending.role.fallback": "Alternativa",
   "pending.status.needsReview": "Da revisionare",
@@ -10502,7 +10810,7 @@ const it: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Invia solo gli ID dei metadati (TMDB, TVDB, AniDB e simili) dei titoli nelle tue librerie al gateway dei metadati di Scryer, così Scoperta può consigliare titoli simili a quelli che hai.",
   "setup.privacyDiscoveryIsNot":
-    "I dati sono elaborati in forma anonima e non vengono conservati. Il gateway li tiene solo mentre prepara i tuoi consigli, poi li elimina. Non contengono mai informazioni che ti identificano personalmente.",
+    "I dati di visione NON vengono inviati al gateway: ciò che guardate tu e i tuoi utenti resta sul tuo server. I dati della libreria sono elaborati in forma anonima e non vengono conservati. Il gateway li tiene solo mentre prepara i tuoi consigli, poi li elimina. Non contengono mai informazioni che ti identificano personalmente.",
   "setup.privacySrrdbIs":
     "Quando un download da SABnzbd o NZBGet ha nomi di file offuscati, Scryer invia il checksum e la dimensione di ogni file video a srrdb.com per trovarne il nome reale.",
   "setup.privacySrrdbIsNot":
@@ -10618,7 +10926,7 @@ const it: LocaleDictionary = {
   "setup.addMediaFolder": "Aggiungi cartella",
   "setup.removeMediaFolder": "Rimuovi cartella",
   "setup.mediaPathsNoneChosen":
-    "Nessuna cartella scelta, quindi questa libreria mantiene le cartelle che ha.",
+    "Nessuna cartella scelta, quindi questa libreria resta com'è.",
   "setup.mediaPathNotReachable": "Non ancora raggiungibile",
   "setup.mediaPathsNotReachableWarning":
     "Alcuni percorsi multimediali non sono ancora raggiungibili. Sono stati salvati e possono essere modificati in seguito nelle Impostazioni.",
@@ -10642,6 +10950,7 @@ const it: LocaleDictionary = {
   "setup.summaryMediaPaths": "Percorsi media",
   "setup.summaryDownloadClient": "Client di download",
   "setup.summaryIndexer": "Indexer",
+  "setup.summarySkipped": "Saltato",
   "setup.next": "Avanti",
   "setup.back": "Indietro",
   "setup.finish": "Completa configurazione",
@@ -10705,6 +11014,9 @@ const it: LocaleDictionary = {
   "setup.instanceName": "Nome dell'istanza",
   "setup.unnamedInstance": "Istanza senza nome",
   "setup.removeInstance": "Rimuovi istanza",
+  "setup.prowlarrDiscoveryFailed":
+    "Individuazione degli indexer di Prowlarr non riuscita.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Test in corso…",
   "setup.couldntConnect": "Impossibile connettersi",
   "setup.enterUrlAndKey": "Inserisci URL e chiave API per verificare",
@@ -11970,6 +12282,8 @@ const it: LocaleDictionary = {
     "Quel percorso è già configurato come radice di un'altra libreria.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Quel percorso si sovrappone al cestino personalizzato: non deve contenere il cestino né trovarsi al suo interno.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Un titolo in una di queste radici ha un tipo di media che questa versione di Scryer non riesce a leggere, quindi la radice non può essere cambiata.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Un cambio di radice sposta sempre i file; «i file sono già lì» non è disponibile qui.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -12366,6 +12680,12 @@ const it: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Inviata in revisione",
   "requests.decisionOutcomeDeny": "Rifiutata da una regola",
   "requests.denyReason": "Rifiutata perché: {{reasons}}",
+  "requests.heldReason.titleDetails": "dettagli del titolo non disponibili",
+  "requests.heldReason.notCollected": "non ancora raccolto per questo titolo",
+  "requests.heldReason.libraryRecords": "dati della libreria non disponibili",
+  "requests.heldReason.watchlist": "lista da guardare non aggiornata",
+  "requests.heldReason.lists": "liste non disponibili",
+  "requests.heldReason.storage": "spazio libero sconosciuto",
   "requests.policyTagsLabel": "Riceverebbe i tag",
   "requests.voteApprove": "approva",
   "requests.voteDeny": "rifiuta",
@@ -14488,6 +14808,8 @@ const it: LocaleDictionary = {
   "uiText.line": "Riga",
   "uiText.streamLive": "In diretta",
   "uiText.streamDisconnected": "Disconnesso",
+  "uiText.liveTailNotice":
+    "La modalità in diretta mostra le ultime {{shown}} righe di {{buffered}} voci nel buffer. Metti in pausa o filtra per consultare altra cronologia.",
   "uiText.shown": "mostrate ·",
   "uiText.matching": "corrispondenti",
   "uiText.noLogsAvailableYet": "Ancora nessun log disponibile.",
@@ -14598,6 +14920,7 @@ const it: LocaleDictionary = {
   "calendar.library": "Libreria: {{library}}",
   "calendar.typeLabel": "Tipo: {{type}}",
   "calendar.notMonitored": "(Non monitorato)",
+  "calendar.watchOptionsFor": "Opzioni di visione per {{title}}",
   "calendar.dateAtTime": "{{date}} alle {{time}}",
   "oauth.ui.OAuth_application_updated": "Applicazione OAuth aggiornata.",
   "oauth.ui.OAuth_application_created": "Applicazione OAuth creata.",
@@ -14829,27 +15152,20 @@ const it: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Esegue uno script definito dall'utente secondo la propria pianificazione.",
   "jobs.builtinText.Manual_only": "Solo manuale",
-  "jobs.builtinText.Every_2_hours": "Ogni 2 ore",
-  "jobs.builtinText.Every_6_hours": "Ogni 6 ore",
-  "jobs.builtinText.Every_8_hours": "Ogni 8 ore",
-  "jobs.builtinText.Every_12_hours": "Ogni 12 ore",
-  "jobs.builtinText.Every_24_hours": "Ogni 24 ore",
-  "jobs.builtinText.Every_15_minutes": "Ogni 15 minuti",
-  "jobs.builtinText.Every_hour": "Ogni ora",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Ogni giorno all'ora locale configurata",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Valutatore dinamico di Scopri con esecuzione giornaliera di riserva",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "Ogni 30 minuti, 02:00–06:00 ora locale dell'host",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}, {{start}}–{{end}} ora locale dell'host",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Rivalutato durante la sincronizzazione RSS",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Cadenzato dallo scheduler per indexer (obiettivo 15 minuti)",
+  "jobs.scheduleText.indexerPaced":
+    "Cadenzato dallo scheduler per indexer (obiettivo {{minutes}} minuti)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "In base all'intervallo delle impostazioni dei sottotitoli",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "In base alle impostazioni di sincronizzazione degli overlay, 03:00–09:00 ora locale dell'host",
+  "jobs.scheduleText.overlaySettings":
+    "In base alle impostazioni di sincronizzazione degli overlay, {{start}}–{{end}} ora locale dell'host",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa di immagini in sospeso.",
   "providerConfig.Known_provider": "Provider noto",
@@ -14918,6 +15234,7 @@ const it: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Gestire i sottotitoli",
   "permissions.selectAll": "Seleziona tutto",
   "permissions.unselectAll": "Deseleziona tutto",
+  "permissions.includedBy": "Incluso in: {{permission}}",
   "permissions.facet.MOVIE": "Film",
   "permissions.facet.SERIES": "Serie",
   "permissions.facet.ANIME": "Anime",
@@ -14941,6 +15258,10 @@ const it: LocaleDictionary = {
     "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa della finestra notturna.",
   "jobs.artworkWait.scan":
     "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa delle scansioni della libreria.",
+  "jobs.artworkWait.retry":
+    "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa di un minuto per riprovare dopo un errore dell'attività.",
+  "jobs.artworkWait.repeatedErrors":
+    "Codifica le immagini in sospeso. Esegui ora ignora la finestra notturna. In attesa della prossima finestra o di nuove immagini dopo ripetuti errori dell'attività.",
   "auth.mfaVerify": "Verifica",
   "auth.mfaVerifying": "Verifica in corso",
   "oauth.authorizeClient": "Autorizza {{name}}",
@@ -15171,15 +15492,21 @@ const it: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Benvenuto in Scryer",
   "tours.onboarding.welcome.body":
     "Scryer trova, scarica e organizza i tuoi film, serie e anime. Ecco un breve giro; puoi saltarlo in qualsiasi momento.",
+  "tours.onboarding.welcome.requesterBody":
+    "Trova qualcosa da guardare e richiedilo. Ecco un breve giro; puoi saltarlo in qualsiasi momento.",
   "tours.onboarding.search.title": "Cerca qualsiasi cosa",
   "tours.onboarding.search.body":
     "Trova un titolo, un'impostazione o un'azione da qualsiasi punto. Premi ⌘K o Ctrl+K per aprire la ricerca dalla tastiera.",
+  "tours.onboarding.search.requesterBody":
+    "Trova un titolo da qualsiasi punto e richiedilo. Premi ⌘K o Ctrl+K per aprire la ricerca dalla tastiera.",
   "tours.onboarding.libraries.title": "Le tue librerie",
   "tours.onboarding.libraries.body":
     "Film, serie e anime hanno ciascuno una libreria: cosa hai, cosa manca e cosa sta arrivando.",
   "tours.onboarding.discover.title": "Scopri e richiedi",
   "tours.onboarding.discover.body":
     "Sfoglia suggerimenti basati sulle tue librerie, richiedi un titolo e segui ogni richiesta in Richieste.",
+  "tours.onboarding.discover.requesterBody":
+    "Sfoglia i suggerimenti, richiedi un titolo e segui ogni richiesta in Le mie richieste.",
   "tours.onboarding.lists.title": "Liste",
   "tours.onboarding.lists.body":
     "Segui liste di provider come Trakt o la tua watchlist di Plex. Scryer le mantiene sincronizzate e aggiunge o richiede i loro titoli per te.",
@@ -15517,28 +15844,17 @@ const it: LocaleDictionary = {
     "Nomi delle edizioni separati da virgole, per esempio Director's Cut, Extended. Lascia vuoto Mostra quando per mostrarlo per ogni edizione. Nascondi ha la precedenza.",
   "settings.overlays.genreValuesHelp":
     "Nomi dei generi come li mostra Scryer, separati da virgole, per esempio Science Fiction, Comedy. Lascia vuoto Mostra quando per mostrarlo per ogni genere. Nascondi ha la precedenza.",
-  "settings.overlays.badgeKindContentRating":
-    "Classificazione per età",
-  "settings.overlays.badgeKindNetwork":
-    "Rete",
-  "settings.overlays.badgeKindStudio":
-    "Studio",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "Originale di streaming",
-  "settings.overlays.badgeKindAspectRatio":
-    "Formato",
-  "settings.overlays.badgeKindFrameRate":
-    "Frequenza fotogrammi",
-  "settings.overlays.badgeKindBitDepth":
-    "Profondità di bit",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Lingua originale",
-  "settings.overlays.conditionFieldCountry":
-    "Paese",
-  "settings.overlays.conditionFieldUserTag":
-    "Tag",
-  "settings.overlays.conditionFieldList":
-    "Lista",
+  "settings.overlays.badgeKindContentRating": "Classificazione per età",
+  "settings.overlays.badgeKindNetwork": "Rete",
+  "settings.overlays.badgeKindStudio": "Studio",
+  "settings.overlays.badgeKindStreamingOriginal": "Originale di streaming",
+  "settings.overlays.badgeKindAspectRatio": "Formato",
+  "settings.overlays.badgeKindFrameRate": "Frequenza fotogrammi",
+  "settings.overlays.badgeKindBitDepth": "Profondità di bit",
+  "settings.overlays.conditionFieldOriginalLanguage": "Lingua originale",
+  "settings.overlays.conditionFieldCountry": "Paese",
+  "settings.overlays.conditionFieldUserTag": "Tag",
+  "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
     "Nomi come li mostra Scryer, separati da virgole, per esempio HBO, A24. Lascia vuoto Mostra quando per mostrarlo per ogni valore. Nascondi ha la precedenza.",
   "settings.overlays.codeValuesHelp":
@@ -15850,7 +16166,7 @@ const it: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Gli unici titoli lunghi di questo disco si fermano su un'immagine fissa o attendono un comando.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Questo disco non è un Blu-ray. Solo i dischi Blu-ray possono essere convertiti in un file di film.",
+    "Questo disco non è un Blu-ray né un DVD. Solo i dischi Blu-ray e DVD possono essere convertiti in un file di film.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Il disco viene trasformato in un file del film. L'importazione riprenderà al termine.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -16006,6 +16322,8 @@ const it: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Impossibile salvare la scelta del profilo qualità.",
   "qualityProfiles.title.useLibrary": "Usa l'impostazione della libreria",
+  "rename.blocked.episodeTypeUnknown":
+    "Questo file contiene un episodio di un tipo che questa versione di Scryer non conosce, quindi mantiene il nome attuale.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Non è stato possibile leggere i nomi dei profili qualità di questo titolo, quindi i suoi file mantengono i nomi attuali.",
   "settings.renameFunctionQualityProfileTitle": "Profilo qualità",
@@ -16034,6 +16352,11 @@ const it: LocaleDictionary = {
   "transcoding.localWorker.heading": "Worker di questa macchina",
   "transcoding.localWorker.notStarted": "Non ancora avviato",
   "transcoding.localWorker.restartingAt": "Si riavvia alle {{time}}.",
+  "transcoding.localWorker.restart": "Riavvia worker",
+  "transcoding.localWorker.restartStarted": "Il worker si sta riavviando.",
+  "transcoding.localWorker.restartConfirmTitle": "Riavviare il worker?",
+  "transcoding.localWorker.restartConfirm":
+    "Sta elaborando un lavoro. Il lavoro torna in coda e ricomincia dall'inizio.",
   "transcoding.localWorker.exit.ended": "Si è fermato.",
   "transcoding.localWorker.exit.usage":
     "Si è fermato: ha rifiutato gli argomenti con cui Scryer lo ha avviato.",
@@ -16043,10 +16366,18 @@ const it: LocaleDictionary = {
     "Si è fermato: la sua cartella di lavoro non è utilizzabile.",
   "transcoding.localWorker.exit.scratchLocked":
     "Si è fermato: un altro processo worker sta usando la sua cartella di lavoro.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Si è fermato: non è registrato presso Scryer.",
+  "transcoding.localWorker.exit.refused":
+    "Si è fermato: Scryer lo ha rifiutato.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Si è fermato: lo Scryer che ha risposto non è quello presso cui è stato registrato.",
   "transcoding.localWorker.exit.failed":
     "Si è fermato dopo un errore. Il log di Scryer contiene i dettagli.",
   "transcoding.localWorker.exit.killed":
     "È stato fermato bruscamente. Il log di Scryer contiene i dettagli.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer lo ha fermato: non ha risposto in tempo sul suo collegamento.",
   "transcoding.localWorker.exit.startFailed":
     "Non è stato possibile avviarlo. Il log di Scryer contiene i dettagli.",
   "transcoding.managedFfmpeg.title": "ffmpeg di Scryer",
@@ -16063,6 +16394,8 @@ const it: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Cerca aggiornamenti",
   "transcoding.managedFfmpeg.install": "Installa ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Aggiorna a {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "L'ffmpeg {{installed}} di Scryer è troppo vecchio per leggere dischi, mostrarne i menu o creare anteprime. Esegue ancora le altre transcodifiche. Aggiorna a {{required}} per i dischi.",
   "transcoding.managedFfmpeg.installStarted":
     "Installazione del ffmpeg di Scryer in background.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -16125,6 +16458,62 @@ const it: LocaleDictionary = {
     "ffmpeg {{version}} di Scryer è stato scaricato ma riporta una versione più vecchia di quella richiesta da Scryer, quindi non viene usato. Resta in uso {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Non è stato possibile installare ffmpeg di Scryer. I dettagli sono nel log del server.",
+  "transcoding.managedWorker.heading": "Worker di transcodifica",
+  "transcoding.managedWorker.install": "Installa worker {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Installazione del worker di transcodifica in background.",
+  "transcoding.managedWorker.updateStarted":
+    "Aggiornamento del worker di transcodifica in background.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Installa le nuove versioni del worker di transcodifica quando vengono pubblicate. Il worker installato resta in uso finché il nuovo non è verificato.",
+  "transcoding.managedWorker.binaryMissing":
+    "Il worker di questa versione manca. Reinstallalo per transcodificare di nuovo su questa macchina.",
+  "transcoding.managedWorker.waiting":
+    "I lavori di transcodifica per questa macchina attendono finché il worker non è installato.",
+  "transcoding.managedWorker.unavailable":
+    "Per questa piattaforma non viene compilato alcun worker di transcodifica.",
+  "transcoding.managedWorker.outdated":
+    "Il worker {{installed}} è precedente a {{required}}, la versione richiesta da questa versione di Scryer, quindi non viene avviato. Installa {{required}} per transcodificare su questa macchina.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Il worker di transcodifica non è installato.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "La transcodifica su questa macchina è disattivata, quindi non c'è alcun worker da riavviare.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer non ha una cartella di lavoro per la transcodifica, quindi il worker di questa macchina non può funzionare.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Un'installazione o un aggiornamento del worker di transcodifica è già in corso.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Il worker di transcodifica è già installato. Usa un aggiornamento per cambiarlo.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Non è nota alcuna versione più recente del worker di transcodifica.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Non è stato possibile scaricare la versione del worker di transcodifica. Riprova più tardi.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Non è stato possibile verificare la firma della versione del worker di transcodifica, quindi non è stato installato nulla.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer non riesce a leggere il manifesto della versione del worker di transcodifica, quindi non è stato installato nulla.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "L'archivio scaricato del worker di transcodifica non corrisponde alla sua versione, quindi non è stato installato nulla.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "L'archivio del worker di transcodifica contiene una voce non sicura, quindi non è stato installato nulla.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Un programma nell'archivio del worker di transcodifica non corrisponde alla sua versione, quindi non è stato installato nulla.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Non è stato possibile salvare il worker di transcodifica su questa macchina.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Questa build di Scryer non può verificare le versioni del worker di transcodifica, quindi non ne installa nessuna.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Questa build del worker di transcodifica richiede glibc {{required}} o successiva e questa macchina ha glibc {{host}}, quindi non è stato installato nulla.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Non è stato possibile installare il worker di transcodifica. Il log del server contiene i dettagli.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Il worker di transcodifica {{version}} è stato scaricato ma non si è avviato, quindi non è stato installato.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Il worker di transcodifica {{version}} è stato scaricato ma non si è avviato, quindi non viene usato. {{kept}} resta in uso.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Il worker di transcodifica {{version}} è stato scaricato ma riporta un'altra versione, quindi non è stato installato.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Il worker di transcodifica {{version}} è stato scaricato ma riporta un'altra versione, quindi non viene usato. {{kept}} resta in uso.",
   "transcoding.settings.addWindow": "Aggiungi fascia",
   "transcoding.settings.allowedAlways":
     "La transcodifica può essere eseguita ora.",
@@ -16144,7 +16533,7 @@ const it: LocaleDictionary = {
   "transcoding.settings.saved": "Impostazioni di transcodifica salvate.",
   "transcoding.settings.schedule": "Pianificazione",
   "transcoding.settings.scheduleHelp":
-    "La transcodifica viene eseguita solo in queste fasce, nell’ora locale di questa istanza.",
+    "La transcodifica viene eseguita solo in queste fasce, nell’ora locale di questa istanza. Un worker può avere una pianificazione propria.",
   "transcoding.settings.windowEnd": "Fine",
   "transcoding.settings.windowHelp":
     "Una fascia la cui fine non è dopo l’inizio supera la mezzanotte; lo stesso inizio e fine significano 24 ore piene dall’inizio.",
@@ -16180,13 +16569,13 @@ const it: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Ricodifica il video, l’audio o entrambi.",
   "transcoding.profile.kindHelp.REMUX":
-    "Copia un disco Blu-ray in un unico file MKV. Nulla viene ricodificato e gli altri file restano come sono.",
+    "Copia un disco Blu-ray o DVD in un unico file MKV. Nulla viene ricodificato e gli altri file restano come sono.",
   "transcoding.profile.videoOffHelp":
     "Disattivato copia il video senza modifiche.",
   "transcoding.profile.audioOffHelp":
     "Disattivato copia ogni traccia audio senza modifiche.",
   "transcoding.profile.appliesTo": "Si applica a",
-  "transcoding.profile.blurayDiscs": "Dischi Blu-ray",
+  "transcoding.profile.blurayDiscs": "Dischi Blu-ray e DVD",
   "transcoding.profile.remuxDiscs": "Copiati in un unico MKV",
   "transcoding.profile.otherFiles": "Ogni altro file",
   "transcoding.profile.otherFilesLeft": "Lasciato com’è",
@@ -16335,6 +16724,38 @@ const it: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR mantenuto, senza i metadati di mastering",
   "transcoding.record.hdr.TONE_MAPPED": "HDR convertito in SDR",
+  "transcoding.record.fields": "Interlacciamento",
+  "transcoding.record.fields.PROGRESSIVE": "Progressivo, lasciato invariato",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Film con flag di pulldown, lasciato invariato",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Film in telecine, telecine inverso alla frequenza del film",
+  "transcoding.record.fields.INTERLACED":
+    "Interlacciato, deinterlacciato alla frequenza dei campi",
+  "transcoding.record.fields.MIXED":
+    "Misto o incerto, deinterlacciato alla frequenza dei campi",
+  "transcoding.record.fields.UNKNOWN": "Sconosciuto a questa versione",
+  "transcoding.record.filmRate.APPLIED":
+    "Film con flag di pulldown, impostato alla frequenza del film",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Film con flag di pulldown, esito sconosciuto a questa versione",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Film con flag di pulldown, tempi della sorgente mantenuti: il primo fotogramma non ha un timestamp",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Film con flag di pulldown, tempi della sorgente mantenuti: un fotogramma non ha un timestamp",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Film con flag di pulldown, tempi della sorgente mantenuti: un fotogramma non è mostrato per 2 o 3 campi",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Film con flag di pulldown, tempi della sorgente mantenuti: un fotogramma non rientra nella frequenza del film",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Film con flag di pulldown, tempi della sorgente mantenuti: non è stato possibile leggere i timestamp dei fotogrammi",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Film con flag di pulldown, tempi della sorgente mantenuti: la lettura di tutti i fotogrammi ha richiesto troppo tempo",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Film con flag di pulldown, tempi della sorgente mantenuti: i confronti mantengono i tempi della sorgente",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Film con flag di pulldown, tempi della sorgente mantenuti: motivo sconosciuto a questa versione",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (fotogramma {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Uguale alla sorgente",
   "transcoding.record.sourceBitDepth": "Profondità di bit della sorgente",
   "transcoding.record.bits": "{{count}} bit",
@@ -16592,6 +17013,8 @@ const it: LocaleDictionary = {
     "La fascia {{window}} ha un orario di inizio o fine non valido.",
   "transcoding.refusal.windowWithoutDays":
     "La fascia {{window}} non ha giorni selezionati.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Qui si possono impostare solo le fasce proprie di un worker.",
   "transcoding.refusal.workerAlreadyRevoked": "Questo worker è già revocato.",
   "transcoding.refusal.workerLimitReached":
     "Puoi registrare al massimo {{max}} worker.",
@@ -16601,6 +17024,12 @@ const it: LocaleDictionary = {
     "Scryer avvia questo worker da solo. Modificalo dal suo host SSH o dall’impostazione del worker locale.",
   "transcoding.refusal.workerNameTaken":
     "Esiste già un worker con questo nome.",
+  "transcoding.refusal.pairingNotFound":
+    "Questo worker non è più in attesa. Collegalo di nuovo dalla sua app.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Questo computer è già registrato come worker. Rimuovilo dall'elenco per collegarlo di nuovo.",
+  "transcoding.refusal.pairingDisabled":
+    "I worker non possono collegarsi in questo modo finché la transcodifica è disattivata o Scryer non è in ascolto dei worker.",
   "transcoding.refusal.workerNotFound": "Questo worker non esiste più.",
   "transcoding.health.scratchNotWritable":
     "La cartella di lavoro non ha superato il test di scrittura.",
@@ -16615,10 +17044,26 @@ const it: LocaleDictionary = {
     "L’orologio del worker differisce da quello di Scryer più di quanto consenta la connessione.",
   "transcoding.health.sourceGuardUnavailable":
     "Il worker non è riuscito a proteggere il modo in cui ffmpeg legge i file sorgente, quindi non accetta lavori.",
+  "transcoding.health.probing":
+    "Il worker si sta avviando e sta ancora verificando la cartella di lavoro e ffmpeg. Riceverà lavori al termine delle verifiche.",
+  "transcoding.health.paused":
+    "Il worker è in pausa sulla sua macchina. Non riceverà nuovi lavori finché non verrà ripreso lì.",
   "transcoding.health.ffmpegTooOld":
     "L’ffmpeg {{release}} del worker è precedente a {{minimum}}, la versione più vecchia usata da Scryer, quindi non riceve lavori.",
   "transcoding.health.ffmpegReleaseUnknown":
     "L’ffmpeg del worker non riporta alcun numero di versione. Scryer richiede ffmpeg {{minimum}} o successivo, quindi non riceve lavori.",
+  "transcoding.pairing.title": "In attesa di collegarsi",
+  "transcoding.pairing.help":
+    "Apri l'app di transcodifica su un altro computer e inserisci l'URL di questo Scryer. L'app mostra un codice e attende qui per cinque minuti. Approvala solo se i codici coincidono.",
+  "transcoding.pairing.empty": "Nessun worker in attesa.",
+  "transcoding.pairing.loadFailed": "Impossibile caricare i worker in attesa.",
+  "transcoding.pairing.code": "Codice",
+  "transcoding.pairing.address": "Indirizzo",
+  "transcoding.pairing.timeLeft": "Tempo rimasto",
+  "transcoding.pairing.approveTitle": "Approvare questo worker?",
+  "transcoding.pairing.approveHelp":
+    "Approva solo se l'app mostra questo stesso codice. Il worker potrà poi collegarsi ed eseguire codifiche per Scryer.",
+  "transcoding.pairing.approved": "{{name}} è approvato e può collegarsi.",
   "transcoding.workers.title": "Worker",
   "transcoding.workers.help":
     "Un worker è una macchina che esegue codifiche ffmpeg per Scryer. Registralo qui, poi dagli il suo token.",
@@ -16632,13 +17077,29 @@ const it: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Dai questa stringa di registrazione al worker per collegarlo. Contiene l'indirizzo di collegamento di Scryer, l'impronta della sua chiave e un token. Viene mostrata solo ora, funziona una volta e scade se non viene usata.",
   "transcoding.workers.linkNotListening":
-    "Il collegamento dei worker non è in ascolto, quindi viene mostrato solo il token. Imposta SCRYER_TRANSCODE_LINK_BIND e SCRYER_TRANSCODE_LINK_ADDRESS e riavvia Scryer per emettere stringhe di registrazione.",
+    "Scryer non ha un indirizzo da dare a questo worker, quindi viene mostrato solo il token. Se Scryer è in ascolto dei worker, imposta SCRYER_TRANSCODE_LINK_ADDRESS e riavvia Scryer per emettere stringhe di registrazione.",
+  "transcoding.link.listening":
+    "I worker si collegano a Scryer sulla porta TCP {{port}}. Se Scryer è in esecuzione in Docker, pubblica anche quella porta.",
+  "transcoding.link.portInUse":
+    "I worker non possono collegarsi: un altro programma su questo server usa la porta TCP {{port}}. Libera la porta, poi disattiva e riattiva la transcodifica, oppure imposta un'altra porta in SCRYER_TRANSCODE_LINK_BIND e riavvia Scryer.",
+  "transcoding.link.settingInvalid":
+    "I worker non possono collegarsi: SCRYER_TRANSCODE_LINK_BIND o SCRYER_TRANSCODE_LINK_ADDRESS non è impostata correttamente. Correggila e riavvia Scryer.",
+  "transcoding.link.failed":
+    "I worker non possono collegarsi: Scryer non è riuscito ad aprire la porta per loro. Il log di Scryer ne indica il motivo.",
+  "transcoding.link.stopped":
+    "I worker non possono collegarsi: Scryer ha smesso di essere in ascolto. Finché la transcodifica è attiva, Scryer prova da solo a rimettersi in ascolto.",
   "transcoding.workers.disconnected": "Non connesso",
   "transcoding.workers.holdsJob": "Trattiene un lavoro",
   "transcoding.workers.tokenExpires": "Il token scade il {{time}}",
   "transcoding.workers.lastSeen": "Visto l’ultima volta il {{time}}",
+  "transcoding.workers.lastSeenLabel": "Visto l’ultima volta",
+  "transcoding.workers.linkProtocol": "Protocollo di collegamento",
+  "transcoding.workers.health": "Stato",
+  "transcoding.workers.healthOk": "Nessun problema segnalato",
+  "transcoding.workers.lastExit": "Ultimo arresto",
   "transcoding.workers.busy": "In codifica",
   "transcoding.workers.idle": "Inattivo",
+  "transcoding.workers.startingUp": "In avvio",
   "transcoding.workers.takesNoJobs": "Non riceve lavori",
   "transcoding.workers.rename": "Rinomina",
   "transcoding.workers.revoke": "Revoca",
@@ -16664,6 +17125,7 @@ const it: LocaleDictionary = {
   "transcoding.workers.memory": "Memoria",
   "transcoding.workers.scratch": "Spazio di lavoro",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} liberi su {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} conservati da letture di dischi",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Non trovato",
   "transcoding.workers.ffmpegNoRelease": "Nessun numero di versione",
@@ -16673,6 +17135,11 @@ const it: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Trovato nel percorso di sistema",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Build di Jellyfin",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Origine sconosciuta",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Build di Scryer",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Build di Scryer, troppo vecchia per dischi e menu",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Build esterna, niente dischi né menu",
   "transcoding.workers.encoders": "Encoder",
   "transcoding.workers.hardwareEncoders": "Encoder hardware",
   "transcoding.workers.standing.behind":
@@ -16842,7 +17309,7 @@ const it: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Attiva il proxy prima di attivare questo host.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Inserisci un nome di programma, come ffmpeg, o un percorso completo di al massimo {{max}} caratteri.",
+    "Inserisci un percorso completo di al massimo {{max}} caratteri, o lascia vuoto per l'ffmpeg fornito con il worker.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Inserisci una cartella sull'host per l'output della codifica.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16857,6 +17324,8 @@ const it: LocaleDictionary = {
     "Il worker usa una versione del collegamento che questo Scryer non supporta. Installa un scryer-transcode-worker corrispondente.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "L'handshake di collegamento del worker non è riuscito.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Il worker non ha risposto in tempo sul suo collegamento.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer non sta eseguendo questo worker.",
   "transcoding.refusal.sshWorkerStreamsMissing":
@@ -16873,6 +17342,11 @@ const it: LocaleDictionary = {
     "Il worker non ha potuto usare la cartella di lavoro.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Un altro worker sta usando la cartella di lavoro.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Il worker non è registrato presso Scryer.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer ha rifiutato il worker.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Lo Scryer che ha risposto non è quello presso cui il worker è stato registrato.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Qualcosa sull’host ha stampato del testo prima dell’avvio del worker, di solito un file di avvio della shell. Fai in modo che non stampi nulla quando non c’è un terminale.",
   "transcoding.refusal.sshWorkerFailed": "Il worker è terminato con un errore.",
@@ -16909,6 +17383,18 @@ const it: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Percorso in Scryer",
   "transcoding.mappings.hostPath": "Percorso su questa macchina",
   "transcoding.mappings.path": "Percorso",
+  "transcoding.workerSchedule.title": "Pianificazione di {{name}}",
+  "transcoding.workerSchedule.help":
+    "Quando questo worker può eseguire codifiche. Mettere in pausa la transcodifica ferma comunque tutti i worker e le letture dei dischi vengono eseguite in qualsiasi momento.",
+  "transcoding.workerSchedule.followInstance":
+    "Segui la pianificazione dell’istanza",
+  "transcoding.workerSchedule.ownWindows": "Fasce proprie",
+  "transcoding.workerSchedule.always": "Sempre consentito",
+  "transcoding.workerSchedule.noWindows":
+    "Ancora nessuna fascia: aggiungine almeno una.",
+  "transcoding.workerSchedule.outside": "Ora fuori dalla sua pianificazione",
+  "transcoding.workerSchedule.outsideUntil":
+    "Fuori dalla sua pianificazione fino a {{time}}",
   "transcoding.threads.open": "Thread CPU",
   "transcoding.threads.openCount": "Thread CPU: {{count}}",
   "transcoding.threads.title": "Thread CPU di {{name}}",
@@ -16951,10 +17437,10 @@ const it: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "Sono elencati solo i proxy tunnel SSH.",
   "transcoding.sshHosts.ffmpegPath": "Percorso di ffmpeg",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Un nome di programma nel PATH dell'host o un percorso completo. Lascia vuoto per ffmpeg.",
+    "Lascia vuoto per l'ffmpeg fornito con il worker. Qualsiasi altro ffmpeg richiede un percorso completo, non è supportato e non gestisce dischi né menu.",
   "transcoding.sshHosts.workerPath": "Percorso del worker",
   "transcoding.sshHosts.workerPathHelp":
-    "Il percorso completo dell'eseguibile scryer-transcode-worker sull'host, ad esempio /usr/local/bin/scryer-transcode-worker.",
+    "Il percorso completo dell'eseguibile scryer-transcode-worker sull'host, ad esempio /opt/scryer-transcode/scryer-transcode-worker. Tieni accanto il resto dell'archivio della versione, compresa la cartella ffmpeg.",
   "transcoding.sshHosts.scratchDir": "Cartella di lavoro",
   "transcoding.sshHosts.scratchDirHelp":
     "Una cartella sull'host in cui le codifiche scrivono il loro output.",
@@ -16999,33 +17485,46 @@ const it: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "Impossibile recuperare l'immagine in questo momento. Non è stato modificato nulla; riprova tra poco.",
   "wanted.tabSubtitles": "Sottotitoli",
-  "subtitleMissing.noItems": "A nessun file monitorato manca un sottotitolo desiderato.",
-  "subtitleMissing.loadFailed": "Impossibile caricare i file senza sottotitoli.",
+  "subtitleMissing.noItems":
+    "A nessun file monitorato manca un sottotitolo desiderato.",
+  "subtitleMissing.loadFailed":
+    "Impossibile caricare i file senza sottotitoli.",
   "subtitleMissing.totalCount": "File senza sottotitoli: {{count}}",
   "subtitleMissing.searchSelected": "Cerca selezionati ({{count}})",
   "subtitleMissing.searchAll": "Cerca tutti",
-  "subtitleMissing.searchAllHint": "Cerca in background i primi 1000 file di questo elenco.",
+  "subtitleMissing.searchAllHint":
+    "Cerca in background i primi 1000 file di questo elenco.",
   "subtitleMissing.selectPage": "Seleziona tutti i file di questa pagina",
   "subtitleMissing.selectFile": "Seleziona {{name}}",
   "subtitleMissing.columnFile": "File",
   "subtitleMissing.columnMissing": "Lingue mancanti",
   "subtitleMissing.stateSearchDue": "Ricerca prevista",
-  "subtitleMissing.stateNothingFound": "Ancora nessun risultato; nuova ricerca {{time}}",
-  "subtitleMissing.selectionInvalid": "Seleziona da uno a 1000 file di questo elenco.",
-  "subtitleMissing.alreadyRunning": "Una ricerca di sottotitoli è già in corso.",
+  "subtitleMissing.stateNothingFound":
+    "Ancora nessun risultato; nuova ricerca {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Seleziona da uno a 1000 file di questo elenco.",
+  "subtitleMissing.alreadyRunning":
+    "Una ricerca di sottotitoli è già in corso.",
   "subtitle.titleProfileHeading": "Profilo sottotitoli",
-  "subtitle.titleProfileHelp": "Le lingue dei sottotitoli cercate per questo titolo.",
+  "subtitle.titleProfileHelp":
+    "Le lingue dei sottotitoli cercate per questo titolo.",
   "subtitle.titleProfileFromLibrary": "Profilo della libreria",
   "subtitle.titleProfileFromLibraryNamed": "Profilo della libreria ({{name}})",
-  "subtitle.titleProfileSaveFailed": "Impossibile cambiare il profilo sottotitoli.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Questo elenco non è aggiornato. Ricaricalo.",
-  "settings.sub.upgradeEnabled": "Migliora i sottotitoli senza corrispondenza completa",
-  "settings.sub.upgradeEnabledHelp": "Ogni 12 ore cerca di nuovo un sottotitolo migliore per quelli scelti da Scryer senza corrispondenza completa e lo sostituisce solo con uno nettamente migliore. Il vecchio file va nel cestino; con il cestino disattivato non viene sostituito nulla. I sottotitoli che hai scelto, importato o modificato non vengono mai toccati.",
+  "subtitle.titleProfileSaveFailed":
+    "Impossibile cambiare il profilo sottotitoli.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Questo elenco non è aggiornato. Ricaricalo.",
+  "settings.sub.upgradeEnabled":
+    "Migliora i sottotitoli senza corrispondenza completa",
+  "settings.sub.upgradeEnabledHelp":
+    "Ogni 12 ore cerca di nuovo un sottotitolo migliore per quelli scelti da Scryer senza corrispondenza completa e lo sostituisce solo con uno nettamente migliore. Il vecchio file va nel cestino; con il cestino disattivato non viene sostituito nulla. I sottotitoli che hai scelto, importato o modificato non vengono mai toccati.",
   "settings.sub.upgradeWindowDays": "Cerca miglioramenti per (giorni)",
   "settings.recycleBinReasonSubtitleUpgrade": "Miglioramento sottotitolo",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Il periodo di miglioramento dei sottotitoli deve essere compreso tra 1 e 30 giorni.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Il periodo di miglioramento dei sottotitoli deve essere compreso tra 1 e 30 giorni.",
   "subtitle.tools.upload": "Carica sottotitolo",
-  "subtitle.tools.uploadHint": "Il sottotitolo viene salvato accanto al video con il nome di sottotitolo di Scryer. Un sottotitolo esistente non viene mai sostituito.",
+  "subtitle.tools.uploadHint":
+    "Il sottotitolo viene salvato accanto al video con il nome di sottotitolo di Scryer. Un sottotitolo esistente non viene mai sostituito.",
   "subtitle.tools.file": "File dei sottotitoli",
   "subtitle.tools.language": "Codice lingua",
   "subtitle.tools.uploaded": "Sottotitolo caricato.",
@@ -17034,7 +17533,8 @@ const it: LocaleDictionary = {
   "subtitle.tools.shift": "Sposta",
   "subtitle.tools.resync": "Risincronizza",
   "subtitle.tools.offsetMs": "Scostamento in millisecondi",
-  "subtitle.tools.previewOnly": "Solo anteprima. Il file su disco non viene modificato.",
+  "subtitle.tools.previewOnly":
+    "Solo anteprima. Il file su disco non viene modificato.",
   "subtitle.tools.runPreview": "Anteprima",
   "subtitle.tools.truncated": "Viene mostrato solo l'inizio del sottotitolo.",
   "subtitle.tools.shiftedCues": "Battute spostate: {{count}}",
@@ -17045,26 +17545,40 @@ const it: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Traccia incorporata {{number}}",
   "subtitle.tools.aligned": "Allineato con uno scostamento di {{offset}} ms.",
   "subtitle.tools.skip.alreadyInSync": "Il sottotitolo è già sincronizzato.",
-  "subtitle.tools.skip.offsetTooLarge": "Lo scostamento trovato supera il massimo consentito.",
-  "subtitle.tools.skip.audioUnreadable": "Non è stato possibile leggere la traccia audio.",
-  "subtitle.tools.skip.formatUnsupported": "Il motore di sincronizzazione non può leggere questo formato di sottotitoli.",
-  "subtitle.tools.skip.pluginMissing": "Il plugin di sincronizzazione dei sottotitoli non è installato o è troppo vecchio.",
-  "subtitle.tools.skip.noMatch": "Non è stato trovato un allineamento affidabile.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Lo scostamento trovato supera il massimo consentito.",
+  "subtitle.tools.skip.audioUnreadable":
+    "Non è stato possibile leggere la traccia audio.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Il motore di sincronizzazione non può leggere questo formato di sottotitoli.",
+  "subtitle.tools.skip.pluginMissing":
+    "Il plugin di sincronizzazione dei sottotitoli non è installato o è troppo vecchio.",
+  "subtitle.tools.skip.noMatch":
+    "Non è stato trovato un allineamento affidabile.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Sottotitolo non trovato.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Il file caricato è vuoto.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Non è stato possibile leggere il file caricato.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Non è stato possibile leggere il file caricato.",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Il sottotitolo supera 8 MiB.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Carica un sottotitolo SRT, ASS, SSA o WebVTT.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "Per questo file esiste già un sottotitolo con questa lingua e queste opzioni.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Si possono spostare solo sottotitoli SRT, WebVTT, ASS e SSA.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "Lo spostamento non può superare le dieci ore in nessuna direzione.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Questo riferimento non può essere usato per questo sottotitolo.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Scegli una traccia audio che abbia una lingua.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Carica un sottotitolo SRT, ASS, SSA o WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Per questo file esiste già un sottotitolo con questa lingua e queste opzioni.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Si possono spostare solo sottotitoli SRT, WebVTT, ASS e SSA.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Lo spostamento non può superare le dieci ore in nessuna direzione.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Questo riferimento non può essere usato per questo sottotitolo.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Scegli una traccia audio che abbia una lingua.",
   "settings.sub.cleanDownloaded": "Pulisci i sottotitoli scaricati e caricati",
-  "settings.sub.cleanDownloadedHelp": "Applica a un sottotitolo SRT scaricato o caricato le regole di un plugin di pulizia installato per la sua lingua prima di salvarlo. I sottotitoli già presenti sul disco non vengono modificati.",
+  "settings.sub.cleanDownloadedHelp":
+    "Applica a un sottotitolo SRT scaricato o caricato le regole di un plugin di pulizia installato per la sua lingua prima di salvarlo. I sottotitoli già presenti sul disco non vengono modificati.",
   "subtitle.generated": "Generato",
   "subtitle.generate.title": "Crea sottotitoli da sottotitoli immagine",
-  "subtitle.generate.hint": "Legge un sottotitolo PGS o VobSub e salva il testo riconosciuto accanto al video. Un file esistente non viene mai sostituito.",
+  "subtitle.generate.hint":
+    "Legge un sottotitolo PGS o VobSub e salva il testo riconosciuto accanto al video. Un file esistente non viene mai sostituito.",
   "subtitle.generate.none": "Questo file non ha sottotitoli immagine.",
   "subtitle.generate.source": "Sottotitolo immagine",
   "subtitle.generate.start": "Avvia",
@@ -17073,32 +17587,57 @@ const it: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Traccia",
   "subtitle.generate.kindSup": "File SUP",
   "subtitle.generate.kindIdxSub": "File IDX/SUB",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Quel sottotitolo immagine non è disponibile per questo file.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Questa traccia di sottotitoli immagine è memorizzata in un modo che non può essere letto.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "Impossibile leggere il sottotitolo immagine.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "Il sottotitolo immagine non contiene testo da riconoscere.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "Il sottotitolo immagine è troppo grande da elaborare.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Leggere questa traccia richiede una parte del video maggiore di quella consentita.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Nessun plugin installato può creare sottotitoli in questa lingua da questo sottotitolo immagine.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "I sottotitoli per questo file sono già in fase di creazione.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "Per questo file esiste già un sottotitolo con questa lingua e queste opzioni.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "Impossibile registrare il sottotitolo generato.",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Scegli la lingua del sottotitolo.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "Impossibile scaricare i dati di riconoscimento del plugin.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "Il descrittore del plugin dichiara risorse non valide.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Installa il plugin di sincronizzazione dei sottotitoli per risincronizzare i sottotitoli.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "La traccia incorporata va oltre la parte del video letta per una risincronizzazione. Scegli invece una traccia audio o un sottotitolo esterno.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Non è stato possibile salvare il sottotitolo. Riprova.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Quel sottotitolo immagine non è disponibile per questo file.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Questa traccia di sottotitoli immagine è memorizzata in un modo che non può essere letto.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Impossibile leggere il sottotitolo immagine.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Il sottotitolo immagine non contiene testo da riconoscere.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Il sottotitolo immagine è troppo grande da elaborare.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Leggere questa traccia richiede una parte del video maggiore di quella consentita.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Nessun plugin installato può creare sottotitoli in questa lingua da questo sottotitolo immagine.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "I sottotitoli per questo file sono già in fase di creazione.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Per questo file esiste già un sottotitolo con questa lingua e queste opzioni.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Impossibile registrare il sottotitolo generato.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Scegli la lingua del sottotitolo.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Impossibile scaricare i dati di riconoscimento del plugin.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Il descrittore del plugin dichiara risorse non valide.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Installa il plugin di sincronizzazione dei sottotitoli per risincronizzare i sottotitoli.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "La traccia incorporata va oltre la parte del video letta per una risincronizzazione. Scegli invece una traccia audio o un sottotitolo esterno.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Non è stato possibile salvare il sottotitolo. Riprova.",
   "subtitle.tools.apply": "Applica",
-  "subtitle.tools.applyConfirm": "Il file di sottotitoli attuale va nel cestino e questa versione ne prende il posto con lo stesso nome.",
-  "subtitle.tools.applied": "Sottotitolo modificato. Il vecchio file è nel cestino.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Spostamento o risincronizzazione del sottotitolo",
-  "error.reason.SUBTITLES_APPLY_BUSY": "Un'altra operazione sui sottotitoli sta lavorando su questo file. Riprova tra poco.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Il cestino è disattivato o non può ricevere file, quindi il vecchio sottotitolo non può essere conservato. Non è stato modificato nulla.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Il file di sottotitoli è cambiato durante l'applicazione. Non è stato sostituito nulla; rigenera l'anteprima.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Il sottotitolo resterebbe esattamente com'è.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Il motore di sincronizzazione non ha trovato una nuova temporizzazione, quindi non c'è nulla da applicare.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Il risultato non è più quello dell'anteprima. Genera di nuovo l'anteprima prima di applicare.",
+  "subtitle.tools.applyConfirm":
+    "Il file di sottotitoli attuale va nel cestino e questa versione ne prende il posto con lo stesso nome.",
+  "subtitle.tools.applied":
+    "Sottotitolo modificato. Il vecchio file è nel cestino.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Spostamento o risincronizzazione del sottotitolo",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "Un'altra operazione sui sottotitoli sta lavorando su questo file. Riprova tra poco.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Il cestino è disattivato o non può ricevere file, quindi il vecchio sottotitolo non può essere conservato. Non è stato modificato nulla.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Il file di sottotitoli è cambiato durante l'applicazione. Non è stato sostituito nulla; rigenera l'anteprima.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Il sottotitolo resterebbe esattamente com'è.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Il motore di sincronizzazione non ha trovato una nuova temporizzazione, quindi non c'è nulla da applicare.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Il risultato non è più quello dell'anteprima. Genera di nuovo l'anteprima prima di applicare.",
   "settings.groups.title": "Gruppi",
   "settings.groups.description":
     "Un gruppo dà ai suoi membri permessi in aggiunta a quelli del proprio account. Un gruppo aggiunge sempre e solo accesso.",
@@ -17160,22 +17699,28 @@ const it: LocaleDictionary = {
   "sso.clientSecret": "Segreto client",
   "sso.clientSecretKept": "Salvato. Lascia vuoto per mantenerlo.",
   "sso.requiredGroup": "Gruppo del provider richiesto",
-  "sso.requiredGroupHint": "Se vuoto, chiunque presso il provider può accedere.",
+  "sso.requiredGroupHint":
+    "Se vuoto, chiunque presso il provider può accedere.",
   "sso.callbackUrl": "URL di reindirizzamento per il provider",
-  "sso.callbackUrlMissing": "Imposta prima l'URL pubblico in Impostazioni → Generali.",
+  "sso.callbackUrlMissing":
+    "Imposta prima l'URL pubblico in Impostazioni → Generali.",
   "sso.addNewUsers": "Crea un account al primo accesso di una persona",
   "sso.startingGroups": "Gruppi per i nuovi account",
   "sso.requireSecondFactor": "Richiedi anche il secondo fattore di Scryer",
   "sso.caCertificate": "Certificato CA del provider (PEM, facoltativo)",
-  "sso.backChannelNote": "Imposta l'URL di logout back-channel del provider su /auth/oidc/backchannel-logout, così uscire lì termina anche le sessioni di Scryer. Le chiavi API non sono interessate.",
+  "sso.backChannelNote":
+    "Imposta l'URL di logout back-channel del provider su /auth/oidc/backchannel-logout, così uscire lì termina anche le sessioni di Scryer. Le chiavi API non sono interessate.",
   "sso.test": "Prova",
   "sso.testPassed": "Documento di discovery e chiavi del provider caricati.",
   "sso.testFailed": "Non è stato possibile verificare il provider.",
   "sso.saved": "Single sign-on salvato.",
   "sso.delete": "Rimuovi provider",
-  "sso.deleteConfirm": "Rimuovere il provider di single sign-on? Chi accede solo tramite esso avrà bisogno di un altro modo per accedere.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Conferma invece con l'app di autenticazione o la passkey.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Completa l'accesso nel browser in cui l'hai iniziato.",
+  "sso.deleteConfirm":
+    "Rimuovere il provider di single sign-on? Chi accede solo tramite esso avrà bisogno di un altro modo per accedere.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Conferma invece con l'app di autenticazione o la passkey.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Completa l'accesso nel browser in cui l'hai iniziato.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
     "Questo Weaver non supporta la connessione.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Impossibile raggiungere Weaver.",
@@ -17211,16 +17756,19 @@ const it: LocaleDictionary = {
   "error.reason.WEAVER_LINK_FAILED":
     "Scryer non è riuscito a completare la connessione.",
   "sso.issuerChangeTitle": "Cambiare l'emittente?",
-  "sso.issuerChangeConfirm": "Un nuovo emittente corrisponde ad altre persone. Tutti i collegamenti di single sign-on e tutte le appartenenze ai gruppi assegnate dal provider vengono rimossi.",
+  "sso.issuerChangeConfirm":
+    "Un nuovo emittente corrisponde ad altre persone. Tutti i collegamenti di single sign-on e tutte le appartenenze ai gruppi assegnate dal provider vengono rimossi.",
   "sso.linkedAccountCount": "Persone che perdono il single sign-on: {{count}}",
   "sso.mappings": "Associazioni dei gruppi",
-  "sso.mappingsHint": "Ogni gruppo del provider concede un gruppo di Scryer. Le nuove associazioni valgono dal prossimo accesso di ciascuno. Rimuovere un'associazione toglie solo l'accesso che concedeva; l'accesso assegnato a mano non cambia mai.",
+  "sso.mappingsHint":
+    "Ogni gruppo del provider concede un gruppo di Scryer. Le nuove associazioni valgono dal prossimo accesso di ciascuno. Rimuovere un'associazione toglie solo l'accesso che concedeva; l'accesso assegnato a mano non cambia mai.",
   "sso.mappingProviderGroup": "Gruppo del provider",
   "sso.mappingGroup": "Gruppo di Scryer",
   "sso.signInWith": "Accedi con {{name}}",
   "sso.signInFailed": "Il single sign-on non è stato completato. Riprova.",
   "sso.claimTitle": "Collega il tuo account",
-  "sso.claimDescription": "Accedi con {{name}} per collegarlo al tuo account Scryer esistente. Questo link funziona una sola volta.",
+  "sso.claimDescription":
+    "Accedi con {{name}} per collegarlo al tuo account Scryer esistente. Questo link funziona una sola volta.",
   "sso.confirmWith": "Conferma con {{name}}",
   "sso.linkWith": "Collega {{name}}",
   "sso.linkFailed": "Non è stato possibile avviare il collegamento.",
@@ -17228,43 +17776,72 @@ const it: LocaleDictionary = {
   "sso.claimLinkCreate": "Crea link di single sign-on",
   "sso.claimLinkFailed": "Non è stato possibile creare il link.",
   "sso.claimLinkCopied": "Link copiato.",
-  "sso.claimLinkHint": "Invia questo link monouso alla persona. Il suo prossimo single sign-on sarà collegato a questo account.",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Il single sign-on non è configurato.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Il single sign-on richiede l'URL pubblico. Impostalo in Impostazioni → Generali.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Inserisci un nome del provider di massimo 100 caratteri.",
+  "sso.claimLinkHint":
+    "Invia questo link monouso alla persona. Il suo prossimo single sign-on sarà collegato a questo account.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Il single sign-on non è configurato.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Il single sign-on richiede l'URL pubblico. Impostalo in Impostazioni → Generali.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Inserisci un nome del provider di massimo 100 caratteri.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Inserisci il segreto client.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "Il nome del gruppo richiesto non è valido.",
-  "error.reason.OIDC_GROUP_MAPPING_INVALID": "Questa associazione di gruppo non è valida.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "L'accesso ha richiesto troppo tempo o è stato avviato in un altro browser. Riprova.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "Troppi accessi in corso. Riprova tra poco.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Il nome del gruppo richiesto non è valido.",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "Questa associazione di gruppo non è valida.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "L'accesso ha richiesto troppo tempo o è stato avviato in un altro browser. Riprova.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Troppi accessi in corso. Riprova tra poco.",
   "error.reason.OIDC_RETURN_PATH_INVALID": "La pagina di ritorno non è valida.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "Nessun account Scryer è collegato a questo accesso. Chiedi un link a un amministratore.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "Questo account Scryer non può accedere.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Il tuo account del provider non è nel gruppo autorizzato ad accedere a Scryer.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Il tuo account del provider appartiene a troppi gruppi perché Scryer possa leggerli.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Questo link è scaduto o è già stato usato. Richiedine uno nuovo.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "Questo account del provider è già collegato a un altro account Scryer.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "Questo account Scryer è già collegato a un account del provider.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Conferma con l'account del provider collegato a questo account Scryer.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "Il provider non ha indicato quando hai effettuato l'accesso, quindi non può confermarti.",
-  "error.reason.OIDC_CODE_INVALID": "Questo accesso è scaduto. Accedi di nuovo.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Collega un account del provider nel tuo profilo prima di confermare con esso.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Nessun account Scryer è collegato a questo accesso. Chiedi un link a un amministratore.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Questo account Scryer non può accedere.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Il tuo account del provider non è nel gruppo autorizzato ad accedere a Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Il tuo account del provider appartiene a troppi gruppi perché Scryer possa leggerli.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Questo link è scaduto o è già stato usato. Richiedine uno nuovo.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Questo account del provider è già collegato a un altro account Scryer.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Questo account Scryer è già collegato a un account del provider.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Conferma con l'account del provider collegato a questo account Scryer.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Il provider non ha indicato quando hai effettuato l'accesso, quindi non può confermarti.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Questo accesso è scaduto. Accedi di nuovo.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Collega un account del provider nel tuo profilo prima di confermare con esso.",
   "settings.sub.ocrTitle": "OCR dei sottotitoli immagine",
-  "settings.sub.ocrEnabled": "Crea sottotitoli di testo dai sottotitoli immagine",
-  "settings.sub.ocrEnabledHelp": "Quando un file ha un sottotitolo PGS o VobSub in una lingua cercata, un plugin OCR installato lo legge e salva il testo accanto al video invece di cercare presso i provider. I file nuovi e migliorati vengono letti subito; i file già presenti nella libreria attendono l'esecuzione notturna.",
+  "settings.sub.ocrEnabled":
+    "Crea sottotitoli di testo dai sottotitoli immagine",
+  "settings.sub.ocrEnabledHelp":
+    "Quando un file ha un sottotitolo PGS o VobSub in una lingua cercata, un plugin OCR installato lo legge e salva il testo accanto al video invece di cercare presso i provider. I file nuovi e migliorati vengono letti subito; i file già presenti nella libreria attendono l'esecuzione notturna.",
   "settings.sub.ocrLanguages": "Lingue che può leggere: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Il plugin installato legge ogni lingua per cui ha un modello.",
+  "settings.sub.ocrLanguagesAny":
+    "Il plugin installato legge ogni lingua per cui ha un modello.",
   "settings.sub.ocrBacklogTime": "Ora di inizio notturna",
   "settings.sub.ocrBacklogHours": "Durata dell'esecuzione in ore",
-  "settings.sub.ocrBacklogHelp": "I file già presenti nella libreria vengono letti uno alla volta dall'ora di inizio fino al termine della durata dell'esecuzione. Gli altri attendono la notte successiva.",
-  "settings.sub.ocrModelNote": "Il primo file in una lingua scarica il modello per quella lingua, il che può richiedere qualche minuto.",
+  "settings.sub.ocrBacklogHelp":
+    "I file già presenti nella libreria vengono letti uno alla volta dall'ora di inizio fino al termine della durata dell'esecuzione. Gli altri attendono la notte successiva.",
+  "settings.sub.ocrModelNote":
+    "Il primo file in una lingua scarica il modello per quella lingua, il che può richiedere qualche minuto.",
   "settings.sub.ocrPluginRequiredTitle": "Plugin OCR necessario",
-  "settings.sub.ocrPluginRequiredDescription": "Installa {{plugin}} per creare sottotitoli di testo dai sottotitoli immagine.",
-  "settings.sub.ocrPluginUnavailable": "Il plugin OCR non è disponibile nel catalogo dei plugin.",
-  "settings.sub.ocrPluginDisabled": "Il plugin OCR è installato ma disattivato. Attivalo in Plugin per creare sottotitoli di testo dai sottotitoli immagine.",
-  "settings.sub.ocrPluginBlocked": "Impossibile installare il plugin OCR: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Installa {{plugin}} per creare sottotitoli di testo dai sottotitoli immagine.",
+  "settings.sub.ocrPluginUnavailable":
+    "Il plugin OCR non è disponibile nel catalogo dei plugin.",
+  "settings.sub.ocrPluginDisabled":
+    "Il plugin OCR è installato ma disattivato. Attivalo in Plugin per creare sottotitoli di testo dai sottotitoli immagine.",
+  "settings.sub.ocrPluginBlocked":
+    "Impossibile installare il plugin OCR: {{reason}}",
   "subtitle.tools.cleanup": "Correggi errori OCR",
-  "subtitle.tools.cleanupHelp": "Applica a questo sottotitolo le regole di un plugin di pulizia installato per la sua lingua e mostra un'anteprima del risultato. Applica lo conserva.",
+  "subtitle.tools.cleanupHelp":
+    "Applica a questo sottotitolo le regole di un plugin di pulizia installato per la sua lingua e mostra un'anteprima del risultato. Applica lo conserva.",
   "subtitle.tools.cleanupChanges": "Righe modificate: {{count}}",
   "subtitleMissing.ocrImmediate": "In attesa di OCR",
   "subtitleMissing.ocrBacklog": "OCR notturno",
@@ -17273,21 +17850,35 @@ const it: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Tutti gli stati OCR",
   "subtitleMissing.ocrNone": "Nessun OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "OCR dei sottotitoli immagine",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Crea sottotitoli di testo dalle tracce dei sottotitoli immagine dei file in attesa di OCR, uno alla volta, fino al termine della durata dell'esecuzione.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Ogni giorno all'ora di inizio dell'OCR, per la durata dell'OCR",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Crea sottotitoli di testo dalle tracce dei sottotitoli immagine dei file in attesa di OCR, uno alla volta, fino al termine della durata dell'esecuzione.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Ogni giorno all'ora di inizio dell'OCR, per la durata dell'OCR",
   "activity.jobs.services.subtitleOcrSchedule": "OCR dei sottotitoli immagine",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Interrotto al termine della durata dell'esecuzione; il resto attende l'esecuzione successiva",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Alcuni file non sono riusciti; per questi si cerca invece presso i provider",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "L'OCR dei sottotitoli immagine è disattivato nelle impostazioni dei sottotitoli.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Non è stato riconosciuto alcun testo in questo sottotitolo immagine.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Il sottotitolo riconosciuto supera la dimensione consentita.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "La lettura di questo sottotitolo immagine ha richiesto troppo tempo ed è stata interrotta.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "Il plugin OCR non è riuscito a creare sottotitoli da questo sottotitolo immagine.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Nessun plugin di pulizia installato ha regole per la lingua di questo sottotitolo.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Si possono pulire solo i sottotitoli SRT.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Il plugin di pulizia non è riuscito a pulire questo sottotitolo.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "L'ora di inizio dell'OCR deve essere un'ora del giorno nel formato HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "La durata dell'OCR deve essere compresa tra 1 e 24 ore.",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Interrotto al termine della durata dell'esecuzione; il resto attende l'esecuzione successiva",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Alcuni file non sono riusciti; per questi si cerca invece presso i provider",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "L'OCR dei sottotitoli immagine è disattivato nelle impostazioni dei sottotitoli.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Non è stato riconosciuto alcun testo in questo sottotitolo immagine.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Il sottotitolo riconosciuto supera la dimensione consentita.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "La lettura di questo sottotitolo immagine ha richiesto troppo tempo ed è stata interrotta.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "Il plugin OCR non è riuscito a creare sottotitoli da questo sottotitolo immagine.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Nessun plugin di pulizia installato ha regole per la lingua di questo sottotitolo.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Si possono pulire solo i sottotitoli SRT.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Il plugin di pulizia non è riuscito a pulire questo sottotitolo.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "L'ora di inizio dell'OCR deve essere un'ora del giorno nel formato HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "La durata dell'OCR deve essere compresa tra 1 e 24 ore.",
   "pairing.title": "Altri dispositivi",
   "pairing.addDevice": "Aggiungi un dispositivo",
   "pairing.instructions": "Scansiona il codice oppure apri questo indirizzo e inserisci il codice qui sotto.",
@@ -17448,6 +18039,826 @@ const it: LocaleDictionary = {
   "tvApp.seasonEmpty": "Ancora nessun episodio in questa stagione",
   "tvApp.searchNewFailed": "Impossibile cercare nuovi titoli",
   "tvApp.emptyHomeSearchNote": "Cerca un film o una serie da aggiungere.",
+  "label.scrollDownIn": "{{label}}: scorri in basso",
+  "title.metadataInactive": "Metadati non attivi",
+  "title.table.ratingScryer": "Valutazione Scryer",
+  "label.notApplicable": "Non applicabile",
+  "rulePacks.changesAdded": "Aggiunte ({{count}})",
+  "rulePacks.changesChanged": "Modificate ({{count}})",
+  "rulePacks.changesRemoved": "Rimosse ({{count}})",
+  "rulePacks.reviewChanges":
+    "Controlla le modifiche a {{name}} prima di applicarle.",
+  "rulePacks.removeConfirm":
+    "Rimuovere {{name}} e le sue regole tracciate? Le copie personalizzate restano.",
+  "manualImport.archivePluginRequired":
+    "Questa importazione è bloccata perché il download contiene archivi. Installa, aggiorna o attiva il plugin di estrazione archivi, poi importa di nuovo.",
+  "pending.status.waiting": "In attesa",
+  "pending.status.standby": "Di riserva",
+  "pending.status.processing": "In elaborazione",
+  "pending.status.superseded": "Sostituito",
+  "pending.status.expired": "Scaduto",
+  "pending.status.dismissed": "Ignorato",
+  "pending.phase.closed": "Chiuso",
+  "pending.phase.scheduled": "Pianificato",
+  "label.scrollRight": "Scorri a destra",
+  "label.scrollLeft": "Scorri a sinistra",
+  "transcoding.tab.optical": "Dischi ottici",
+  "activity.optical": "Dischi ottici",
+  "optical.settings.title": "Dischi ottici",
+  "optical.settings.help":
+    "Importa film ed episodi da dischi Blu-ray e DVD nell'unità di un worker di transcodifica.",
+  "optical.settings.needsPermission":
+    "Solo gli amministratori che gestiscono le impostazioni di sistema possono modificare le impostazioni dei dischi ottici.",
+  "optical.settings.saved": "Impostazioni dei dischi ottici salvate.",
+  "optical.settings.enabled": "Importa da dischi ottici",
+  "optical.settings.enabledHelp":
+    "Finché è disattivato, nessuna unità viene mostrata e nessun disco può essere letto.",
+  "optical.settings.autoFallback": "Ripiega su MakeMKV",
+  "optical.settings.autoFallbackHelp":
+    "Quando FreeMKV non riesce a leggere un disco, un worker con una registrazione MakeMKV prova MakeMKV da solo.",
+  "optical.settings.ejectAfterRead": "Espelli dopo la lettura",
+  "optical.settings.ejectAfterReadHelp":
+    "Apri il vassoio quando un disco è stato letto correttamente.",
+  "optical.workerDrives": "Unità ottiche",
+  "optical.driveNumber": "Unità {{number}}",
+  "optical.inspecting": "Ispezione in corso…",
+  "optical.noDrives": "Nessuna unità ottica collegata.",
+  "optical.noDrivesHelp":
+    "Le unità compaiono qui quando l'importazione da dischi ottici è attiva e un worker con un'unità si collega.",
+  "optical.driveState.EMPTY": "Nessun disco",
+  "optical.driveState.LOADING": "Caricamento disco",
+  "optical.driveState.READY": "Disco pronto",
+  "optical.driveState.READING": "Lettura in corso",
+  "optical.driveState.PERMISSION_DENIED": "Nessun accesso all'unità",
+  "optical.driveState.UNAVAILABLE": "Non risponde",
+  "optical.driveState.FAULTED": "Guasto dell'unità",
+  "optical.driveState.UNKNOWN": "Sconosciuto",
+  "optical.discFormat.UNKNOWN": "Altro formato",
+  "optical.refusal.disabled": "L'importazione da dischi ottici è disattivata.",
+  "optical.refusal.driveNotFound": "Quell'unità non è più collegata.",
+  "optical.refusal.driveBusy": "L'unità è occupata a leggere un disco.",
+  "optical.refusal.drivePermissionDenied":
+    "Il worker non ha accesso all'unità ottica.",
+  "optical.refusal.discChanged":
+    "Il disco nell'unità è cambiato. Ispezionalo di nuovo.",
+  "optical.refusal.discRemoved": "L'unità è vuota.",
+  "optical.refusal.anotherDisc":
+    "Nell'unità c'è un altro disco. Reinserisci il disco che questa importazione stava leggendo.",
+  "optical.refusal.discUnreadable": "Il disco non è leggibile.",
+  "optical.refusal.discCopyProtected":
+    "L'unità ha rifiutato di leggere i file informativi di questo disco a causa della sua protezione anticopia.",
+  "optical.refusal.discFormatUnsupported":
+    "Questo formato di disco non è supportato.",
+  "optical.refusal.navigationTooLarge":
+    "I file di navigazione del disco sono troppo grandi per essere letti.",
+  "optical.refusal.readerUnavailable":
+    "Nessun lettore di dischi disponibile sul worker.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV non può decifrare questo disco. Leggilo con un MakeMKV registrato oppure, per un Blu-ray, dai a FreeMKV un file delle chiavi.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV ha bisogno di una chiave di registrazione per leggere questo disco.",
+  "optical.refusal.readerCannotOpen":
+    "Il lettore non è riuscito ad aprire il disco.",
+  "optical.refusal.readerFailed": "Il lettore si è interrotto con un errore.",
+  "optical.refusal.workerScratchInsufficient":
+    "Il worker non ha spazio libero sufficiente per leggere il disco.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer non ha spazio libero sufficiente per ricevere il disco.",
+  "optical.refusal.workerDisconnected": "Il worker si è disconnesso.",
+  "optical.refusal.workerBusy":
+    "Il worker ha rifiutato perché era occupato con un'altra attività. Riprova.",
+  "optical.refusal.readIncomplete":
+    "La lettura si è interrotta prima della fine del disco.",
+  "optical.refusal.uploadFailed":
+    "La copia dal worker a Scryer non è riuscita. Riprova.",
+  "optical.refusal.readerStalled":
+    "Il lettore del disco non avanzava più. Pulisci il disco se necessario, poi riprova.",
+  "optical.refusal.workerFailed":
+    "Il worker dell'unità ha avuto un errore interno. Riprova.",
+  "optical.refusal.workerRefused":
+    "Il worker dell'unità ha rifiutato per un proprio problema. Controlla il worker, poi riprova.",
+  "optical.refusal.uploadVerificationFailed":
+    "La copia ricevuta dal worker non ha superato la verifica.",
+  "optical.refusal.selectionStale":
+    "I titoli del disco sono cambiati. Rivedi di nuovo la selezione.",
+  "optical.refusal.selectionTooLarge": "Sono selezionati troppi titoli.",
+  "optical.refusal.copyExpired": "La copia di questo disco è scaduta.",
+  "optical.refusal.previewUnavailable":
+    "Nessun worker connesso può creare anteprime. Collegane uno che usi l'ffmpeg di Scryer.",
+  "optical.refusal.previewLimit":
+    "Ci sono troppe anteprime in corso. Riprova tra poco.",
+  "optical.refusal.settingInvalid":
+    "Un percorso è troppo lungo o contiene caratteri di controllo.",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut":
+    "Il worker non ha finito in tempo di leggere i file di navigazione del disco.",
+  "optical.refusal.importNotFound":
+    "Questa importazione da disco non esiste più.",
+  "optical.refusal.importNotReady":
+    "Il disco non è ancora stato ispezionato oppure la sua lettura è già iniziata.",
+  "optical.refusal.importEnded":
+    "Questa importazione del disco è già terminata.",
+  "optical.refusal.cursorInvalid": "L'elenco è cambiato. Caricalo di nuovo.",
+  "optical.refusal.ejectFailed": "Impossibile aprire il cassetto dell'unità.",
+  "optical.refusal.workerDisabled":
+    "La lettura dei dischi è disattivata per questo worker.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Questo worker non può leggere dischi, mostrare menu o creare anteprime, perché non usa una build abbastanza recente dell'ffmpeg di Scryer. Aggiorna il worker e il suo ffmpeg e non impostare un altro ffmpeg.",
+  "optical.refusal.workerPaused":
+    "Il worker di questa unità è in pausa sulla sua macchina. Riprendilo lì, poi riprova.",
+  "optical.refusal.keyFileNameInvalid":
+    "Dai al file delle chiavi un semplice nome di file.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Questa non è una chiave di registrazione MakeMKV. Controlla che sia stata copiata per intero.",
+  "optical.refusal.keyFileEmpty": "Il file delle chiavi è vuoto.",
+  "optical.refusal.keyFileTooLarge":
+    "Un file delle chiavi può essere al massimo di 256 MiB.",
+  "optical.refusal.keyFileLimit":
+    "Scryer conserva al massimo 16 file delle chiavi. Rimuovine prima uno.",
+  "optical.refusal.keyFileNotFound":
+    "Quel file delle chiavi non è più conservato.",
+  "optical.refusal.keyFileUploadBusy":
+    "È in corso il caricamento di un altro file delle chiavi. Riprova al termine.",
+  "optical.refusal.menuPictureNotFound":
+    "Il menu del disco non ha questa immagine.",
+  "optical.refusal.previewNotFound": "L’importazione non ha questa anteprima.",
+  "optical.refusal.previewCannotBeRemade":
+    "Questa anteprima non può essere ricreata: la copia del disco non è più conservata.",
+  "optical.refusal.previewTimedOut": "L’anteprima non è stata creata in tempo.",
+  "optical.refusal.previewTicketInvalid":
+    "Questa clip non può più essere aperta. Aprila di nuovo.",
+  "optical.refusal.previewTicketExpired":
+    "L'accesso a questa clip è scaduto. Aprila di nuovo.",
+  "optical.drive.import": "Importa",
+  "optical.drive.viewImport": "Visualizza importazione",
+  "optical.drive.viewTitleImport": "Visualizza l'importazione di questo titolo",
+  "optical.drive.eject": "Espelli",
+  "optical.ejected": "Il cassetto dell'unità è stato aperto.",
+  "optical.importCancelled": "L'importazione del disco è stata annullata.",
+  "optical.imports.title": "Importazioni di dischi",
+  "optical.imports.empty": "Nessuna importazione di dischi per ora.",
+  "optical.importView.title": "Importazione del disco",
+  "optical.discImport.action": "Importa da disco",
+  "optical.discImport.chooseDrive": "Scegli l'unità che contiene il disco.",
+  "optical.discImport.noReadyDrive":
+    "Nessuna unità contiene un disco pronto per la lettura.",
+  "optical.discImport.titleHeading": "Importa un disco",
+  "optical.discImport.chooseTitle":
+    "Scegli il titolo della libreria in cui importare questo disco.",
+  "optical.discImport.titlePlaceholder": "Cerca nella libreria",
+  "optical.menu.pending":
+    "Il menu del disco viene mostrato quando il disco è stato copiato.",
+  "optical.menu.fetchingAhead":
+    "Recupero e disegno del menu del disco… Possono volerci molti minuti; nel frattempo si possono scegliere i titoli.",
+  "optical.menu.fetchingProtected":
+    "Lettura del menu protetto dal disco: {{read}} di {{total}}",
+  "optical.menu.aheadNoRegistration":
+    "Il menu viene mostrato dopo la copia. Può arrivare prima della copia se MakeMKV è registrato sul worker.",
+  "optical.menu.aheadLibraryMissing":
+    "Il menu viene mostrato dopo la copia: la libreria di MakeMKV non è installata sul worker.",
+  "optical.menu.aheadNoRoom":
+    "Il menu viene mostrato dopo la copia: il worker non ha abbastanza spazio libero per i file del menu.",
+  "optical.menu.aheadCopyProtected":
+    "Il menu viene mostrato dopo la copia: la protezione anticopia del disco ha impedito al worker di leggerlo prima.",
+  "optical.menu.aheadStalled":
+    "Il menu viene mostrato dopo la copia: il disco ha smesso di fornire dati mentre il worker leggeva il menu.",
+  "optical.menu.language": "Lingua del menu: {{language}}",
+  "optical.menu.java":
+    "Il menu di questo disco è un menu Java e non si sa che cosa riproducano le sue voci. Ordine di riproduzione, fotogrammi dei capitoli e clip restano disponibili.",
+  "optical.menu.partial":
+    "Impossibile mostrare per intero il menu di questo disco, quindi alcune pagine, voci o immagini possono mancare.",
+  "optical.menu.nothing":
+    "Il menu di questo disco non ha pagine con qualcosa da scegliere.",
+  "optical.menu.cutShort":
+    "Il disegno del menu di questo disco è stato interrotto prima di completarne una pagina.",
+  "optical.menu.damaged":
+    "Impossibile mostrare il menu di questo disco: un file necessario manca o è danneggiato.",
+  "optical.menu.scrambled":
+    "Impossibile mostrare il menu di questo disco: i suoi file sono ancora cifrati.",
+  "optical.menu.limit":
+    "Impossibile mostrare il menu di questo disco: richiede più memoria o tempo di quanto gliene venga dato.",
+  "optical.menu.none": "Questo disco non ha un menu.",
+  "optical.menu.unreadable":
+    "Impossibile leggere il menu del disco. Ordine di riproduzione, fotogrammi dei capitoli e clip restano disponibili.",
+  "optical.menu.page": "Pagina {{number}} di {{count}}",
+  "optical.menu.buttonLabel": "Pulsante {{number}}: {{action}}",
+  "optical.menu.opensPage": "Apre la pagina di menu {{number}}",
+  "optical.menu.heading": "Menu del disco",
+  "optical.menu.hint":
+    "Scegli un pulsante per selezionare il titolo che riproduce. I pulsanti che non selezionano nulla sono mostrati, ma non fanno nulla.",
+  "optical.menu.selectsTitle": "Seleziona {{title}}",
+  "optical.menu.selectsTitleChapter":
+    "Seleziona {{title}} dal capitolo {{chapter}}",
+  "optical.menu.audioTrack": "traccia audio {{number}}",
+  "optical.menu.subtitleTrack": "traccia sottotitoli {{number}}",
+  "optical.menu.angle": "angolazione {{number}}",
+  "optical.menu.playAll":
+    "Riproduce {{count}} titoli in sequenza e non seleziona nulla",
+  "optical.menu.playAllAs":
+    "Riproduce tutto come {{title}} e non seleziona nulla",
+  "optical.menu.titleNotOffered":
+    "Riproduce un titolo non offerto per l’importazione",
+  "optical.menu.selectsNothing": "Non seleziona nulla su questo disco",
+  "optical.menu.dependsOn.resume":
+    "Riprende il titolo in riproduzione all’apertura del menu",
+  "optical.menu.dependsOn.before":
+    "Ciò che riproduce dipende da cosa è stato scelto o riprodotto prima",
+  "optical.menu.dependsOn.random": "Riproduce qualcosa a caso",
+  "optical.menu.dependsOn.timer": "Ciò che riproduce dipende da un timer",
+  "optical.menu.dependsOn.selection":
+    "Ciò che riproduce dipende dal pulsante selezionato in un’altra pagina",
+  "optical.menu.dependsOn.position":
+    "Ciò che riproduce dipende da fin dove è stato riprodotto un titolo",
+  "optical.menu.dependsOn.unread":
+    "Non si sa cosa riproduce: una parte del menu non è leggibile",
+  "optical.menu.dependsOn.nowhere":
+    "Non porta da nessuna parte su questo disco",
+  "optical.menu.dependsOn.limit":
+    "Non si sa cosa riproduce: i suoi comandi sono troppo lunghi da seguire",
+  "optical.menu.dependsOn.unknown":
+    "Ciò che riproduce si decide solo durante la riproduzione del disco",
+  "optical.preview.showFrames": "Mostra fotogrammi dei capitoli",
+  "optical.preview.show": "Anteprima",
+  "optical.preview.hide": "Nascondi anteprima",
+  "optical.preview.notReadYet":
+    "Le anteprime sono disponibili dopo la lettura del disco.",
+  "optical.preview.titleNotCopiedYet":
+    "Anteprima disponibile dopo la copia di questo titolo dal disco.",
+  "optical.preview.readFailed":
+    "Impossibile leggere il disco, quindi non c’è una copia da cui creare le anteprime.",
+  "optical.preview.selectedTitlesOnly":
+    "Le anteprime richiedono una copia dell’intero disco. Questa importazione copia solo i titoli che scegli.",
+  "optical.preview.discOnWorker":
+    "Le anteprime richiedono una copia del disco in Scryer. Questo disco resta sul worker che lo ha letto.",
+  "optical.preview.waiting": "In attesa di un worker che crei anteprime…",
+  "optical.preview.running": "Creazione dell’anteprima…",
+  "optical.preview.failed": "Impossibile creare l’anteprima.",
+  "optical.preview.remake": "Crea di nuovo",
+  "optical.preview.gone": "Questa anteprima non è più conservata.",
+  "optical.preview.readIncomplete":
+    "Impossibile creare questa anteprima: alla copia del disco mancano file di cui ha bisogno.",
+  "optical.preview.sheet": "Fotogrammi, foglio {{number}}",
+  "optical.status.inspecting": "Ispezione in corso",
+  "optical.status.inspectionFailed": "Ispezione non riuscita",
+  "optical.status.inspected": "Ispezionato",
+  "optical.status.queued": "In coda",
+  "optical.status.reading": "Lettura in corso",
+  "optical.status.heldForDisc": "In attesa del disco",
+  "optical.status.waitingForWorker": "In attesa del worker",
+  "optical.status.readFailed": "Lettura non riuscita",
+  "optical.status.readPaused": "In pausa",
+  "optical.status.awaitingSelection": "Scegli i titoli",
+  "optical.status.importing": "Importazione in corso",
+  "optical.status.titleFailed": "Un titolo non è riuscito",
+  "optical.status.completed": "Completato",
+  "optical.status.cancelled": "Annullato",
+  "optical.status.expired": "Scaduto",
+  "optical.status.failed": "Non riuscito",
+  "optical.status.attentionUnknown": "Questa importazione richiede attenzione.",
+  "optical.progress.needsYou": "Richiede il tuo intervento",
+  "optical.progress.starting": "Avvio della lettura del disco sul worker",
+  "optical.progress.workerReadOf":
+    "Lettura del disco sul worker: {{read}} di {{total}}",
+  "optical.progress.checkingOf":
+    "Verifica dei dati letti sul worker: {{checked}} di {{total}}",
+  "optical.progress.copyOf": "Copia su Scryer: {{received}} di {{total}}",
+  "optical.progress.copySoFar": "Copia su Scryer: {{received}} finora",
+  "optical.progress.resuming":
+    "Ripresa della lettura precedente: {{received}} di {{total}} già ricevuti",
+  "optical.action.view": "Visualizza",
+  "optical.action.review": "Rivedi",
+  "optical.action.tryMakemkv": "Prova MakeMKV",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV contatta il suo produttore tramite la rete quando è in esecuzione, e Scryer non può disattivarlo.",
+  "optical.copy.heading": "Cosa copiare da un disco",
+  "optical.copy.settingHelp":
+    "Si usa se un'importazione non sceglie diversamente. Un disco che non può essere letto per titoli viene copiato per intero.",
+  "optical.copy.wholeDisc": "L'intero disco",
+  "optical.copy.wholeDiscHelp":
+    "Copia tutto il contenuto del disco. Puoi scegliere i titoli durante la lettura e anche dopo, senza il disco.",
+  "optical.place.worker":
+    "Il disco resta sul worker che lo legge. Il worker ne crea i titoli e invia solo quelli a Scryer.",
+  "optical.place.profileEncodes":
+    "L'intero disco viene inviato a Scryer perché il worker che lo legge non può codificare i suoi titoli con il profilo di qualità.",
+  "optical.place.discFormat":
+    "L'intero disco viene inviato a Scryer perché è un DVD.",
+  "optical.place.titlesNotChosen":
+    "L'intero disco viene inviato a Scryer perché nessun titolo è stato scelto prima della lettura.",
+  "optical.place.workerTooOld":
+    "L'intero disco viene inviato a Scryer perché la versione del worker non può creare titoli dalla propria copia.",
+  "optical.place.workerCannotCopy":
+    "L'intero disco viene inviato a Scryer perché il worker non può copiarne i titoli.",
+  "optical.place.alreadyStarted":
+    "L'intero disco viene inviato a Scryer perché una lettura precedente ne ha già inviato una parte.",
+  "optical.copy.selectedTitles": "Solo i titoli che scelgo (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Scegli i titoli prima della lettura. Il menu del disco, le immagini e le clip richiedono l'intero disco, e aggiungere un titolo in seguito richiede di nuovo il disco.",
+  "optical.copy.chosenBanner":
+    "Vengono letti solo i titoli che hai scelto. Aggiungere un altro titolo in seguito richiede di nuovo il disco.",
+  "optical.copy.scan": "Elenca i titoli",
+  "optical.copy.scanIntro":
+    "MakeMKV elenca prima i titoli che può leggere da questo disco. Per farlo apre il disco e impiega circa un minuto.",
+  "optical.copy.scanning": "MakeMKV sta elencando i titoli del disco…",
+  "optical.copy.scanFailed": "Impossibile elencare i titoli: {{reason}}",
+  "optical.copy.notOffered": "Titoli che non possono essere letti da soli",
+  "optical.copy.notOfferedHelp":
+    "Copia l'intero disco per importarli, ad esempio episodi che MakeMKV offre solo come un unico titolo lungo.",
+  "optical.copy.noneOffered":
+    "Nessun titolo di questo disco può essere letto da solo. Scegli l'intero disco per importarli.",
+  "optical.withheld.title": "Titoli che Scryer non può importare",
+  "optical.withheld.help":
+    "Questi titoli sono abbastanza lunghi da essere un episodio, quindi tra loro può esserci un episodio di questo disco.",
+  "optical.reader.ready": "{{reader}} pronto",
+  "optical.reader.missingExecutable": "{{reader}}: non installato",
+  "optical.reader.missingKeys": "{{reader}}: file delle chiavi mancante",
+  "optical.reader.missingRegistration": "{{reader}}: registrazione mancante",
+  "optical.import.disc": "Disco",
+  "optical.import.unlabelled": "Disco senza etichetta",
+  "optical.import.noTitle": "Nessun titolo scelto",
+  "optical.import.copyKeptUntil": "Copia conservata fino al {{date}}",
+  "optical.film.target": "Importazione in",
+  "optical.film.qualityProfile": "Profilo di qualità: {{profile}}",
+  "optical.film.readBanner":
+    "Puoi scegliere il titolo mentre il disco è ancora in lettura. L'importazione inizia quando la lettura è terminata e la scelta è confermata.",
+  "optical.film.readDone": "Il disco è stato letto.",
+  "optical.film.chooseTitle":
+    "Scegli quale titolo di questo disco è il film. Viene importato solo quel titolo.",
+  "optical.mapping.discTitle": "Titolo del disco",
+  "optical.mapping.episodes": "Episodi",
+  "optical.mapping.overlap": "Episodio anche su un altro titolo",
+  "optical.split.chaptersOf": "{{title}}, capitoli {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, capitolo {{chapters}}",
+  "optical.split.open": "Dividi per capitoli",
+  "optical.split.heading": "Dividi {{title}} per capitoli",
+  "optical.split.intro":
+    "Seleziona ogni capitolo in cui inizia un episodio. Ogni episodio diventa un file a sé.",
+  "optical.split.chapterAt": "Capitolo {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Inizio netto",
+  "optical.split.cutInside":
+    "Un episodio può iniziare qui, ma il taglio è meno netto.",
+  "optical.split.cutNotPossible":
+    "Un episodio non può iniziare qui: il disco non ha un taglio sicuro in questo capitolo.",
+  "optical.split.lastChapter": "Ultimo capitolo usato",
+  "optical.split.useWhole": "Usa l'intero titolo",
+  "optical.split.followMenu": "Dividi come il menu del disco",
+  "optical.split.listing": "Aggiornamento dei titoli…",
+  "optical.split.unused": "Capitoli non usati: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Diviso per capitoli. Assegna gli episodi alle parti qui sotto.",
+  "optical.split.cleared":
+    "Non più collegati, perché il loro titolo è stato diviso diversamente o non è più in elenco: {{episodes}}",
+  "optical.split.noMenu":
+    "Non diviso: il disco non ha un menu che mostri dove iniziano gli episodi.",
+  "optical.split.menuNotRead":
+    "Non ancora diviso: il menu del disco non è stato letto.",
+  "optical.split.noChapterButtons":
+    "Non diviso: nessun pulsante del menu del disco porta a un capitolo di questo titolo.",
+  "optical.split.startsUnclear":
+    "Non diviso: il menu del disco non mostra chiaramente dove inizia ogni episodio.",
+  "optical.split.separateTitles":
+    "Non diviso: il disco elenca gli episodi come titoli a sé.",
+  "optical.split.notSplittable":
+    "Questo titolo non può essere diviso per capitoli.",
+  "optical.mapping.partOf": "Elemento {{number}} di {{title}}",
+  "optical.mapping.playsParts":
+    "Riproduce i suoi {{count}} elementi uno dopo l'altro",
+  "optical.mapping.playAllNotOffered":
+    "Riproduci tutto: riproduce altri titoli del disco uno dopo l'altro e non viene importato. Assegna gli episodi a quei titoli.",
+  "optical.mapping.possiblePlayAll":
+    "Riproduce due dei titoli elencati uno dopo l'altro. Collega questo titolo oppure quei due.",
+  "optical.mapping.menuButton": "Pulsante del menu per {{title}}",
+  "optical.mapping.chooseEpisodes": "Episodi per {{title}}",
+  "optical.mapping.chooseEpisodesPlaceholder": "Scegli gli episodi",
+  "optical.mapping.playClip": "Riproduci clip",
+  "optical.makemkvKey.title": "Chiave di registrazione MakeMKV",
+  "optical.makemkvKey.help":
+    "Facoltativa. Viene inviata a ogni worker che legge dischi con MakeMKV e non ha una registrazione propria. La registrazione propria del worker ha la precedenza.",
+  "optical.makemkvKey.label": "Chiave di registrazione",
+  "optical.makemkvKey.note":
+    "Salvata in forma cifrata. Scryer non la mostra mai più.",
+  "optical.makemkvKey.set": "Una chiave di registrazione è salvata.",
+  "optical.makemkvKey.replace": "Sostituisci",
+  "optical.makemkvKey.savedStatus": "Chiave di registrazione MakeMKV salvata.",
+  "optical.makemkvKey.removedStatus":
+    "Chiave di registrazione MakeMKV rimossa.",
+  "optical.registration.worker": "Registrazione MakeMKV: quella del worker",
+  "optical.registration.scryer": "Registrazione MakeMKV: la chiave di Scryer",
+  "optical.registration.unregistered": "Registrazione MakeMKV: nessuna",
+  "optical.registration.unsupported":
+    "Registrazione MakeMKV: solo sul worker stesso, che non accetta chiavi da Scryer",
+  "optical.registration.unknown": "Registrazione MakeMKV: origine sconosciuta",
+  "optical.registration.keyUnused":
+    "MakeMKV usa la registrazione già presente sull'host del worker. La chiave in possesso del worker non viene usata.",
+  "optical.registration.enter": "Inserisci una chiave",
+  "optical.keyFiles.title": "I tuoi file di chiavi",
+  "optical.keyFiles.help":
+    "Facoltativo. I file di chiavi aggiunti vengono inviati a ogni worker che legge dischi, oltre a quelli che il worker ha già.",
+  "optical.keyFiles.never":
+    "Scryer non scarica mai chiavi. Vengono inviati solo i file aggiunti qui.",
+  "optical.keyFiles.add": "Aggiungi file di chiavi",
+  "optical.keyFiles.empty":
+    "Nessun file di chiavi aggiunto. I worker usano le chiavi che hanno già.",
+  "optical.keyFiles.added": "Aggiunto il {{date}}",
+  "optical.keyFiles.heldBy": "Presente sui worker: {{count}}",
+  "optical.keyFiles.unrecorded": "File di chiavi senza registrazione",
+  "optical.keyFiles.unrecordedHelp":
+    "Si trova nella cartella delle chiavi di Scryer ma non nel database, ad esempio dopo il ripristino di un backup precedente. Non viene inviato ai worker. Scryer lo conserva finché non lo rimuovi.",
+  "optical.keyFiles.addedStatus": "File delle chiavi aggiunto.",
+  "optical.keyFiles.removedStatus": "File delle chiavi rimosso.",
+  "optical.keyFiles.uploading":
+    "Caricamento del file delle chiavi… {{percent}}%",
+  "optical.workers.startedWithout":
+    "Questo worker è stato avviato senza lettura dei dischi, quindi non può essere attivato qui.",
+  "optical.workers.readDiscs": "Leggi dischi",
+  "optical.refusal.selectionLocked":
+    "Un titolo scelto è già in copia o è nella libreria, quindi la scelta non può più cambiare.",
+  "optical.refusal.selectionInvalid":
+    "Questi titoli non possono essere importati insieme. Scegli titoli presenti su questo disco, ciascuno una volta.",
+  "optical.refusal.episodesRequired":
+    "Assegna a ogni titolo scelto i suoi episodi, oppure escludilo.",
+  "optical.refusal.episodeChosenTwice":
+    "Questo titolo ha un episodio che ha anche un altro titolo. Assegna ogni episodio a un solo titolo.",
+  "optical.refusal.episodeNotInTitle":
+    "Un episodio di questo titolo non è tra gli episodi della serie. Scegli di nuovo i suoi episodi.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Gli episodi di questo titolo sono di stagioni diverse. Un titolo contiene episodi di una sola stagione.",
+  "optical.refusal.titlePlayAll":
+    "Questo titolo riproduce gli altri titoli scelti uno dopo l'altro. Escludilo.",
+  "optical.refusal.titleDuplicate":
+    "Questo titolo riproduce lo stesso contenuto di un altro titolo scelto. Scegline uno.",
+  "optical.refusal.titleUnsupported":
+    "Scryer non può copiare questo titolo: il lettore del disco non è riuscito a descriverne il contenuto. Escludilo.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer non è riuscito a seguire il modo in cui il disco riproduce questo titolo, quindi il suo contenuto non è noto.",
+  "optical.refusal.titleStill": "Questo titolo è un'immagine fissa.",
+  "optical.refusal.titleRepeatsClip":
+    "Questo titolo riproduce la stessa parte del disco più di una volta, come un ciclo dietro un menu.",
+  "optical.refusal.titleDeleted":
+    "Il titolo della libreria è stato eliminato prima che questo titolo venisse collocato.",
+  "optical.refusal.importCancelled":
+    "L'importazione è stata annullata prima che questo titolo venisse collocato.",
+  "optical.refusal.titleNotRetryable":
+    "Nessun titolo è terminato senza il suo file, quindi non c'è nulla da riprovare.",
+  "optical.refusal.readNotAcceptable":
+    "Nessun titolo scelto attende un file che la lettura non ha potuto leggere per intero, quindi non c'è alcuna lettura da accettare.",
+  "optical.refusal.noTranscodePolicy":
+    "Il profilo di qualità del titolo non ha una politica di transcodifica, quindi nessun titolo del disco può essere copiato.",
+  "optical.workers.title": "Lettura dei dischi",
+  "optical.workers.help":
+    "Se Scryer legge i dischi su ogni worker e quali lettori ha ogni worker.",
+  "optical.workers.empty": "Nessun worker connesso legge dischi.",
+  "optical.workers.unnamed": "Worker senza nome",
+  "optical.workers.builtIn": "Integrato",
+  "optical.title.running": "Copia in corso",
+  "optical.title.placed": "Nella libreria",
+  "optical.title.held": "Trattenuto",
+  "optical.title.failed": "Non riuscito",
+  "optical.title.cancelled": "Annullato",
+  "optical.import.chosenTitles": "Titoli scelti",
+  "optical.import.titlesPlaced": "{{placed}} di {{total}} nella libreria",
+  "optical.import.confirm": "Conferma scelta",
+  "optical.import.retry": "Riprova",
+  "optical.import.retryAll": "Riprova tutti",
+  "optical.import.unreadableHeld":
+    "Parte di questo titolo potrebbe non essere stata letta: {{files}}. Usa questa lettura così com'è, oppure pulisci il disco e leggilo di nuovo.",
+  "optical.import.readsDisagreeHeld":
+    "Due letture del disco hanno restituito dati diversi per: {{files}}. Usa la prima copia così com'è, oppure pulisci il disco e leggilo di nuovo.",
+  "optical.import.acceptRead": "Usa questa lettura",
+  "optical.import.acceptReadAll": "Usa la lettura per tutti",
+  "optical.import.unlistedTitle": "Un titolo che il disco non elenca più",
+  "optical.refusal.driveReadError":
+    "Non è stato possibile leggere una parte del disco. La causa può essere il disco (un graffio, una macchia o polvere) o l'unità stessa. Pulisci delicatamente il disco dal centro verso l'esterno e leggilo di nuovo. Se si ferma ancora, prova un'altra unità.",
+  "optical.refusal.readHashMismatch":
+    "Una parte di ciò che è stato letto non corrisponde ai checksum del disco. Rileggere il disco di solito risolve.",
+  "optical.refusal.readsDisagree":
+    "Due letture del disco hanno restituito dati diversi per lo stesso file.",
+  "optical.refusal.readerAuthRefused":
+    "L'unità non ha permesso al lettore di sbloccare questo disco. Leggilo di nuovo o scegli un altro lettore qui sotto.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV non è riuscito a stabilire quale unità contiene questo disco, quindi non è stato letto nulla. Rileggilo o scegli un altro lettore qui sotto.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV non offre questo titolo da solo. Copia l'intero disco per importarlo.",
+  "optical.refusal.titleTooLarge":
+    "Questo titolo è risultato più grande dello spazio riservato, quindi non è stato inviato. Rileggilo.",
+  "optical.refusal.titlesModeUnavailable":
+    "Il MakeMKV del worker non può leggere singoli titoli. Copia invece l'intero disco.",
+  "optical.refusal.titleScanRequired":
+    "Elenca prima i titoli del disco con MakeMKV.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV ha impiegato troppo tempo per elencare i titoli del disco. Riprova o copia l'intero disco.",
+  "optical.refusal.titleNotOffered":
+    "Un titolo scelto non può essere letto da solo. Scegline altri o copia l'intero disco.",
+  "optical.refusal.titleNotListed": "MakeMKV non elenca questo titolo.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV offre questo solo come parte di un titolo più lungo.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV elenca più di un titolo che potrebbe essere questo.",
+  "optical.refusal.titleClipsDiffer":
+    "La versione di questo titolo in MakeMKV riproduce file video diversi.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV fornisce troppo poche informazioni su questo titolo per leggerlo da solo.",
+  "optical.refusal.pieceRangeInvalid":
+    "Questi capitoli non sono in questo titolo.",
+  "optical.refusal.piecesOverlap":
+    "Due parti scelte del titolo hanno un capitolo in comune. Ogni capitolo può stare in una sola parte.",
+  "optical.refusal.pieceMultiAngle":
+    "Questo titolo ha più angolazioni e non può essere diviso.",
+  "optical.refusal.pieceCutInsideClip":
+    "Il disco non ha un taglio sicuro in uno di questi capitoli. Fai iniziare l'episodio da un altro capitolo.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer non riesce a stabilire dove inizia sul disco uno di questi capitoli. Scegli un altro capitolo.",
+  "optical.refusal.titlePartOfClip":
+    "Questo titolo riproduce solo una parte di un file video, che MakeMKV non può leggere da sola.",
+  "optical.refusal.titleReadError":
+    "Impossibile leggere il disco per questo titolo. Pulisci il disco e rileggilo.",
+  "optical.refusal.titleHashMismatch":
+    "Questo titolo non è arrivato come il worker lo ha letto. Rileggilo.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV non è riuscito a creare un file da questo titolo. Rileggilo o copia l'intero disco.",
+  "optical.refusal.titleNotRead":
+    "Questo titolo non è stato letto. Reinserisci il disco e rileggilo.",
+  "optical.refusal.workerCopyGone":
+    "Il worker non ha più la sua copia di questo disco. Reinserisci il disco e rileggilo.",
+  "optical.refusal.workerCopyDamaged":
+    "La copia di questo disco sul worker è danneggiata. Reinserisci il disco e rileggilo.",
+  "optical.read.stoppedTitle": "La lettura si è fermata prima della fine",
+  "optical.read.stoppedUnknown":
+    "La lettura si è fermata per un motivo che Scryer non è riuscito a identificare.",
+  "optical.read.nothingLost":
+    "Non si perde nulla: il disco e le tue scelte restano come sono e la lettura può ripartire.",
+  "optical.read.earlierKept":
+    "La lettura precedente è conservata con tutti i suoi file. Puoi ancora usarla per i titoli qui sotto o leggere di nuovo il disco.",
+  "optical.read.triedHeading": "Lettori provati",
+  "optical.read.triedFinished": "Completato",
+  "optical.read.triedSame": "Fermato per il motivo indicato sopra",
+  "optical.read.workerSaid": "Cosa ha segnalato il worker",
+  "optical.cause.driveCheck":
+    "Non è stato possibile controllare l'unità prima di iniziare la lettura.",
+  "optical.cause.navigation":
+    "Non è stato possibile leggere i file di navigazione del disco.",
+  "optical.cause.menuClips":
+    "Il worker non è riuscito a recuperare i file da cui viene disegnato il menu del disco.",
+  "optical.cause.scratchRoom":
+    "Il worker non aveva abbastanza spazio libero per copiare il disco.",
+  "optical.cause.rereadRoom":
+    "Il worker non aveva abbastanza spazio libero per copiare di nuovo il disco accanto ai file conservati.",
+  "optical.cause.scratchFolder":
+    "Il worker non è riuscito a preparare la sua cartella di lavoro.",
+  "optical.cause.notStarted":
+    "Questo lettore non può essere usato per questo disco, quindi non è stato avviato.",
+  "optical.cause.output":
+    "Il worker non è riuscito a interpretare quanto segnalato dal lettore.",
+  "optical.cause.message": "Il lettore si è fermato con un proprio messaggio.",
+  "optical.cause.error": "Il lettore ha segnalato un errore.",
+  "optical.cause.exited": "Il lettore si è chiuso con un errore.",
+  "optical.cause.killed": "Il sistema del worker ha terminato il lettore.",
+  "optical.cause.noEnd": "Il lettore si è fermato senza dire com'è finita.",
+  "optical.cause.noTree":
+    "Il lettore ha finito ma non ha lasciato una copia utilizzabile del disco.",
+  "optical.cause.imageNotUnpacked":
+    "Il worker non è riuscito a estrarre i file dalla copia del disco fatta dal lettore.",
+  "optical.cause.scanTimedOut":
+    "L'elenco dei titoli del disco ha richiesto troppo tempo.",
+  "optical.cause.scanTooLarge":
+    "L'elenco dei titoli del disco di MakeMKV era troppo grande o incompleto.",
+  "optical.cause.fileNotReported":
+    "Il lettore non ha mai segnalato come copiato uno dei file del disco.",
+  "optical.cause.fileIncomplete":
+    "Il lettore ha copiato solo una parte di un file.",
+  "optical.cause.fileMissing": "Nella copia del lettore manca un file.",
+  "optical.cause.fileAmbiguous":
+    "Il worker non è riuscito a capire quale file copiato sia quello necessario.",
+  "optical.cause.fileLength": "Un file copiato ha la dimensione sbagliata.",
+  "optical.cause.fileUnopened":
+    "Il worker non è riuscito ad aprire un file copiato.",
+  "optical.cause.folder":
+    "Il worker non è riuscito a cercare un file nella copia del lettore.",
+  "optical.cause.upload":
+    "Non è stato possibile inviare un file dal worker a Scryer.",
+  "optical.cause.fileKept":
+    "Il worker non è riuscito a rimuovere la sua copia di un file già inviato.",
+  "optical.cause.keptInUse":
+    "Il worker stava ancora usando i file conservati da un tentativo precedente di questa lettura.",
+  "optical.cause.damaged":
+    "Alcuni file contengono parti che il lettore non è riuscito a leggere.",
+  "optical.cause.unvouched":
+    "Tutti i file sono stati copiati, ma il lettore non può confermare che siano corretti.",
+  "optical.cause.readsDisagree":
+    "Due letture del disco hanno restituito dati diversi per alcuni file.",
+  "optical.cause.notHeld": "Il disco in lettura non era più nell'unità.",
+  "optical.cause.titleNotSent":
+    "Alcuni dei titoli scelti non sono stati copiati.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV non offre un singolo titolo che corrisponda a questo.",
+  "optical.cause.titleTooLarge":
+    "Il titolo è più grande dello spazio riservato.",
+  "optical.cause.titleNoFile":
+    "MakeMKV non ha prodotto alcun file per questo titolo.",
+  "optical.upload.refused": "Scryer ha rifiutato il file.",
+  "optical.upload.busy": "Scryer era troppo occupato per ricevere il file.",
+  "optical.upload.timedOut": "Scryer non ha risposto in tempo.",
+  "optical.upload.connection": "La connessione a Scryer non è riuscita.",
+  "optical.upload.sourceUnreadable":
+    "Il worker non è riuscito a leggere il file che stava inviando.",
+  "optical.upload.sourceDamaged":
+    "Il file che il worker aveva conservato per l'invio era cambiato da quando era stato letto dal disco.",
+  "optical.upload.storeFull":
+    "La cartella temporanea di transcodifica di Scryer è piena.",
+  "optical.upload.storeFailed":
+    "Scryer non è riuscito a scrivere nella sua cartella temporanea di transcodifica.",
+  "optical.upload.chunkMismatch":
+    "Una parte del file non è arrivata come era stata inviata.",
+  "optical.upload.incomplete": "Alcune parti del file non sono arrivate.",
+  "optical.upload.stopped": "Il worker ha interrotto l'invio.",
+  "optical.upload.workerFailed": "Il worker ha avuto un errore interno.",
+  "optical.fact.file": "File: {{file}}",
+  "optical.fact.affected": "Interessati: {{count}} di {{total}}",
+  "optical.fact.files": "File interessati: {{count}}",
+  "optical.fact.read": "Letti dal disco: {{read}} di {{total}}",
+  "optical.fact.expected": "Previsto: {{size}}",
+  "optical.fact.found": "Trovato: {{size}}",
+  "optical.fact.needed": "Necessario: {{size}}",
+  "optical.fact.free": "Libero: {{size}}",
+  "optical.fact.code": "Codice: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} di {{total}} erano arrivati a Scryer quando la lettura si è fermata.",
+  "optical.read.readerLabel": "Lettore per la prossima lettura",
+  "optical.read.readerAutomatic": "Automatico",
+  "optical.read.readerAutomaticHelp":
+    "Prima FreeMKV, poi MakeMKV quando il ripiego automatico è attivo.",
+  "optical.read.readerAlone": "Viene usato solo questo lettore, senza ripiego.",
+  "optical.read.again": "Leggi di nuovo",
+  "optical.attempt.of": "Tentativo {{attempt}} di {{most}}",
+  "optical.attempt.filesKept":
+    "File completati e conservati: {{finished}} di {{total}}",
+  "optical.attempt.nextAt": "Prossimo tentativo: {{time}}",
+  "optical.attempt.paused":
+    "Tutti i tentativi sono falliti. I file completati sono conservati: riprova per continuare da lì oppure annulla l'importazione.",
+  "optical.attempt.lastFailure": "Ultimo errore: {{reason}}",
+  "optical.read.hashesUnverified":
+    "Non è stato possibile verificare i checksum del disco in questa lettura, quindi i file sono stati letti senza tale verifica.",
+  "optical.disc.removable": "Il disco può essere rimosso.",
+  "optical.disc.ejected": "Il disco è stato espulso e può essere rimosso.",
+  "optical.disc.ejectFailed":
+    "Il disco non è stato espulso: {{reason}} Può essere rimosso a mano.",
+  "optical.mapping.intro":
+    "Assegna a ogni titolo del disco da importare i suoi episodi. I titoli senza episodio non vengono importati.",
+  "optical.mapping.season": "Stagione",
+  "optical.mapping.allSeasons": "Tutte le stagioni",
+  "optical.import.cancelDescription":
+    "La lettura si ferma e la copia letta finora dal disco viene rimossa. I titoli già inseriti nella tua libreria restano dove sono.",
+  "optical.import.keepImport": "Mantieni l'importazione",
+  "optical.mapping.confirmed":
+    "Questi episodi sono confermati per i titoli del disco.",
+  "optical.refusal.readUnvouched":
+    "Il lettore ha terminato senza segnalare problemi, ma non può confermare di aver letto questo titolo per intero.",
+  "optical.refusal.existingFilesUnanswered":
+    "Un episodio o film scelto ha già un file. Indica se sostituirlo.",
+  "optical.refusal.existingFileKept":
+    "La libreria ha già un file per questo titolo e la risposta era di conservarlo.",
+  "optical.refusal.dolbyVisionLost":
+    "Con questo profilo di qualità un titolo scelto perderebbe il Dolby Vision. Scegli un profilo che copia il video senza modifiche o escludi il titolo.",
+  "optical.refusal.profileNotEncodable":
+    "Nessun worker connesso può codificare con questo profilo di qualità. Collegane uno che possa farlo o scegli un altro profilo.",
+  "optical.refusal.titleFailed":
+    "Questo titolo non è riuscito e Scryer non ha registrato la causa. Riprova.",
+  "optical.status.titleHeld": "Un titolo richiede attenzione",
+  "optical.refusal.readNotDescrambled":
+    "Parte di ciò che è stato letto da questo disco è ancora cifrata e non si riprodurrà. Pulisci il disco e leggilo di nuovo.",
+  "optical.refusal.readIncompleteTitle":
+    "Ciò che è stato letto da questo disco finisce prima di questo titolo. Pulisci il disco e leggilo di nuovo.",
+  "optical.import.notDescrambledHeld":
+    "Parte di questo titolo è ancora cifrata e non si riprodurrà: {{files}}. Pulisci il disco e leggilo di nuovo, oppure usa questa lettura così com'è.",
+  "optical.import.incompleteHeld":
+    "Questa lettura finisce prima di questo titolo: {{files}}. Pulisci il disco e leggilo di nuovo, oppure usa questa lettura così com'è.",
+  "optical.evidence.vouched":
+    "Controllato: questo titolo è stato letto per intero.",
+  "optical.evidence.damaged":
+    "Controllato: parte di questo titolo è danneggiata.",
+  "optical.evidence.notDescrambled":
+    "Controllato: parte di questo titolo è ancora cifrata.",
+  "optical.evidence.incomplete": "Controllato: manca la fine di questo titolo.",
+  "optical.evidence.inconclusive":
+    "Controllato, ma non è certo che questo titolo sia stato letto per intero.",
+  "optical.evidence.badAt":
+    "{{size}} con errori, prima in {{file}} al settore {{sector}}.",
+  "optical.import.unvouchedHeld":
+    "Il lettore non ha segnalato problemi, ma non può confermare di aver letto questo titolo per intero: {{files}}. Usa questa lettura così com'è oppure leggi di nuovo il disco.",
+  "optical.film.inspectingNoTitle":
+    "Scegli il titolo della libreria a cui appartiene questo disco. Poi scegli che cosa importare dal disco.",
+  "optical.start.intro":
+    "Scegli che cosa importare, rispondi alle domande qui sotto e avvia. Dopo, Scryer chiederà qualcosa solo in caso di problemi.",
+  "optical.start.underWay":
+    "Le tue scelte sono salvate. Una volta letto il disco, i suoi titoli vengono codificati e importati da soli.",
+  "optical.start.series": "Leggi disco e importa titoli ({{count}})",
+  "optical.start.chosenTitles":
+    "Leggi solo questi titoli e importa ({{count}})",
+  "optical.start.film": "Leggi disco e importa film",
+  "optical.start.readOnly": "Leggi il disco ora, scegli i titoli dopo",
+  "optical.start.cannot":
+    "Questa importazione non può ancora iniziare. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Il profilo di transcodifica «{{profile}}» codifica in {{format}} e nessun worker connesso può farlo. Collegane uno che possa farlo o scegli un altro profilo di qualità.",
+  "optical.start.paused":
+    "La transcodifica è in pausa. Il disco può essere letto, ma i suoi titoli attendono la ripresa della transcodifica.",
+  "optical.start.scheduleOpens":
+    "La pianificazione della transcodifica di questo worker si apre {{time}}. Il disco può essere letto ora; i suoi titoli vengono codificati da quel momento.",
+  "optical.start.scheduleNever":
+    "La pianificazione della transcodifica di questo worker non consente mai la codifica. Il disco può essere letto, ma i suoi titoli attendono che la pianificazione venga modificata.",
+  "optical.answers.heading": "Domande per questa importazione",
+  "optical.answers.profileOfTitle": "Il profilo proprio del titolo",
+  "optical.answers.dolbyVision":
+    "Con questo profilo di qualità perderebbero il Dolby Vision: {{titles}}. Scegline uno che copia il video senza modifiche o escludi questi titoli.",
+  "optical.answers.unvouched":
+    "Usa la lettura se il lettore non segnala problemi",
+  "optical.answers.unvouchedHelp":
+    "Alcuni lettori non possono confermare di aver letto ogni file per intero. I titoli con danni segnalati ti aspettano comunque.",
+  "optical.answers.existing": "La libreria ha già un file per: {{titles}}",
+  "optical.answers.replace": "Sostituisci il file esistente",
+  "optical.answers.replaceHelp":
+    "Il vecchio file viene rimosso solo quando il nuovo è al suo posto, come in ogni aggiornamento.",
+  "optical.answers.keep": "Conserva il file esistente",
+  "optical.answers.keepHelp":
+    "Il titolo del disco non viene importato a meno che tu non cambi questa risposta.",
+  "optical.answers.given": "Le tue risposte",
+  "optical.answers.unvouchedHeld":
+    "Un titolo che il lettore non può confermare di aver letto per intero ti aspetta.",
+  "optical.answers.unvouchedUsed":
+    "Se il lettore non segnala problemi, la sua lettura viene usata.",
+  "optical.answers.unvouchedUsedBy":
+    "Se il lettore non segnala problemi, la sua lettura viene usata. Accettato da {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "I file esistenti vengono sostituiti.",
+  "optical.answers.existingKept": "I file esistenti vengono conservati.",
+  "optical.answers.save": "Salva risposte",
+  "optical.mapping.change": "Modifica",
+  "optical.mapping.notImported": "Non importato",
+  "optical.assign.episode": "Episodio da collegare",
+  "optical.assign.choose": "Scegli un episodio",
+  "optical.assign.allLinked": "Tutti gli episodi sono collegati",
+  "optical.assign.instructions":
+    "Scegli un episodio, poi naviga nel menu fino al pulsante che lo riproduce. Ogni clic lo collega e passa al prossimo episodio non collegato.",
+  "optical.assign.onTitle": "· su {{title}}",
+  "optical.assign.unlink": "Scollega",
+  "optical.assign.undo": "Annulla",
+  "optical.assign.linked": "{{episode}} è collegato a {{title}}.",
+  "optical.assign.added":
+    "{{title}} ora contiene {{others}} e {{episode}} insieme, come un unico file.",
+  "optical.assign.moved":
+    "{{episode}} è stato spostato da {{from}} a {{title}}.",
+  "optical.assign.already": "{{title}} contiene già {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} contiene episodi di un'altra stagione, e un titolo è un file in una cartella di stagione. Non è stato collegato nulla.",
+  "optical.assign.playAll":
+    "Questo pulsante riproduce tutti gli episodi in sequenza, quindi non può essere collegato a un solo episodio. Fai clic sul pulsante dell'episodio stesso.",
+  "optical.assign.listing":
+    "Aggiunta di {{title}} all'elenco prima di collegarlo…",
+  "optical.assign.notImportable":
+    "{{title}} non può essere importato, quindi non è stato collegato nulla.",
+  "optical.assign.unlinked": "{{episode}} non è più collegato.",
+  "optical.assign.undone": "Annullato: {{episode}} è tornato dov'era.",
+  "optical.assign.buttonHolds": "{{action}}; contiene {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests": "{{action}}; suggerimento: {{episode}}",
+  "optical.suggestions.suggested": "Suggerimento: {{episode}}",
+  "optical.suggestions.accept": "Accetta",
+  "optical.suggestions.acceptLabel":
+    "Collega {{episode}} a {{title}}, come suggerito",
+  "optical.suggestions.loading":
+    "Richiesta a TheDiscDB degli episodi contenuti nel disco…",
+  "optical.suggestions.noRecord": "TheDiscDB non ha episodi per questo disco.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB conosce questo disco, ma non come questa serie, quindi non suggerisce nulla.",
+  "optical.suggestions.noComparableId":
+    "I suggerimenti di TheDiscDB non sono disponibili: questa serie non ha un ID TMDB o IMDb in Scryer.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB non è raggiungibile. Verrà interrogato di nuovo alla prossima apertura di questa importazione.",
+  "optical.suggestions.available":
+    "TheDiscDB suggerisce episodi per i titoli di questo disco. Nulla viene collegato finché non accetti un suggerimento.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB conosce questo disco, ma nessuno dei suoi episodi corrisponde a quelli di questa serie.",
+  "optical.suggestions.sourceTheDiscDb": "da TheDiscDB",
+  "optical.suggestions.sourceMenuText": "dal menu del disco",
+  "optical.suggestions.sourceMenuPageLink": "da una pagina del menu del disco",
+  "optical.suggestions.sourceBoth": "da TheDiscDB e dal menu del disco",
+  "optical.suggestions.menuAvailable":
+    "Il testo dei pulsanti del menu del disco suggerisce episodi per i suoi titoli. Nulla viene collegato finché non accetti un suggerimento.",
+  "optical.suggestions.menuNoMatch":
+    "Il testo dei pulsanti del menu del disco non corrisponde chiaramente ai titoli degli episodi di questa serie.",
+  "optical.suggestions.menuNoTitles":
+    "Il menu del disco è stato letto, ma non si sa quali titoli riproducano i suoi pulsanti, quindi il suo testo non suggerisce nulla.",
+  "optical.suggestions.menuUnavailable":
+    "Il worker che ha disegnato il menu del disco non può leggere il testo dei suoi pulsanti.",
+  "optical.suggestions.menuFailed":
+    "Impossibile leggere il testo dei pulsanti del menu del disco.",
+  "optical.suggestions.useAll": "Usa i suggerimenti",
+  "optical.suggestions.used":
+    "Gli episodi suggeriti sono collegati ai titoli che non ne avevano.",
+  "optical.suggestions.undone":
+    "Annullato: i collegamenti suggeriti sono stati rimossi.",
   "networkShares.title": "Condivisioni di rete",
   "networkShares.help": "Scryer si collega direttamente a una condivisione su un NAS o un altro computer.",
   "networkShares.empty": "Nessuna condivisione di rete.",

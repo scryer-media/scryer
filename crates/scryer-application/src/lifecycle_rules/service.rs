@@ -1095,7 +1095,7 @@ impl AppUseCase {
             )
             .await;
         for title in &titles {
-            if title.facet != MediaFacet::Movie
+            if crate::facet_definition(&title.facet).has_episodes
                 && !episode_inventories_by_title.contains_key(&title.id)
             {
                 episode_inventories_by_title.insert(
@@ -1227,7 +1227,7 @@ impl AppUseCase {
                 let evaluation_files = evaluation.files_of(files);
                 let files = evaluation_files.as_ref();
                 let mut subjects = Vec::new();
-                if title.facet == MediaFacet::Movie {
+                if !crate::facet_definition(&title.facet).has_episodes {
                     if evaluates_titles {
                         subjects = self
                             .lifecycle_subjects_for_title(
@@ -1830,7 +1830,7 @@ impl AppUseCase {
                 .collect();
             for literal in tag_literals {
                 if undefined.contains(&literal.value) {
-                    let code = crate::error_reasons::catalog::NOT_DEFINED_TAG;
+                    let code = crate::CatalogReason::NotDefinedTag.code();
                     let mut diagnostic = ValidationDiagnostic::new(
                         code,
                         format!(
@@ -2078,7 +2078,12 @@ pub(crate) fn prepare_source(
     })?;
 
     let declared = LifecycleDeclaredActions::from_scan(&scan);
-    let declared_actions_json = declared.to_persisted_json();
+    let declared_actions_json = declared.to_persisted_json().map_err(|e| {
+        AppError::validation_refused(
+            crate::error_reasons::lifecycle::RULE_VALIDATION_FAILED,
+            format!("rule validation failed: the declared actions could not be stored: {e}"),
+        )
+    })?;
 
     Ok(PreparedSource {
         content_hash: content_hash(&rewritten),

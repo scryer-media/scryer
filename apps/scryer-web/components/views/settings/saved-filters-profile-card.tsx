@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { profileSavedFilterId } from "@/lib/utils/dom-ids";
 import { savedFilterConditionCount } from "@/lib/utils/saved-filter-conditions";
 import { PANEL_CLASS, PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 /** Longest name the server accepts for a saved filter. */
 const MAX_SAVED_FILTER_NAME_CHARS = 120;
@@ -46,6 +47,8 @@ const CARD_CLASS = `${PANEL_CLASS} space-y-4 p-5`;
 const savedFilterId = (item: SavedFilterRecord) => item.id;
 
 /** Settings > Profile card that lists and manages the user's saved filters. */
+const SECTION_ID = "settings-profile-saved-filters";
+
 export function SavedFiltersProfileCard() {
   const t = useTranslate();
   const client = useClient();
@@ -71,6 +74,7 @@ export function SavedFiltersProfileCard() {
       "WANTED",
       "CALENDAR",
       "HISTORY",
+      "FILES",
     ],
     [discoverable, facets],
   );
@@ -241,9 +245,17 @@ export function SavedFiltersProfileCard() {
     },
   });
 
+  // A link to this card opens the profile page at it.
+  const section = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    if (window.location.hash !== `#${SECTION_ID}`) return;
+    section.current?.scrollIntoView({ block: "start" });
+  }, []);
+
   return (
     <section
-      id="settings-profile-saved-filters"
+      ref={section}
+      id={SECTION_ID}
       className={CARD_CLASS}
       {...menuGesture}
     >
@@ -298,7 +310,7 @@ export function SavedFiltersProfileCard() {
                     {renaming === item.id ? (
                       <Input
                         id={profileSavedFilterId(item.id, "name")}
-                        autoFocus
+                        autoFocus={focusesFieldOnOpen()}
                         value={draft}
                         maxLength={MAX_SAVED_FILTER_NAME_CHARS}
                         aria-label={t("savedFilters.renameAria")}
@@ -349,7 +361,7 @@ export function SavedFiltersProfileCard() {
                             disabled={busy}
                             onClick={() => void toggleDefault(item, scope)}
                             className={cn(
-                              "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-50",
+                              "touch-target inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-50",
                               on
                                 ? "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.2)] text-[var(--scry-accent-text)]"
                                 : "border-[var(--scry-border2)] text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",

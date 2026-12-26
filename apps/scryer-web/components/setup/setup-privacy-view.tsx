@@ -2,6 +2,7 @@ import { ExternalLink, Lock, Upload, ShieldCheck } from "lucide-react";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Label } from "@/components/ui/label";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -95,7 +96,7 @@ export function SetupPrivacyView({ t, onNext, onBack }: SetupPrivacyViewProps) {
         </p>
       ) : null}
 
-      <div className="flex items-center justify-between pt-2">
+      <div className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-privacy-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>

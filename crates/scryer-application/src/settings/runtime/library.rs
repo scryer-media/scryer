@@ -1,7 +1,7 @@
 /// Monitoring choices a library of this facet may save as its default. The
 /// first entry is the built-in default used when nothing valid is saved.
 pub(crate) fn default_monitor_type_choices(facet: &MediaFacet) -> &'static [&'static str] {
-    if *facet == MediaFacet::Movie {
+    if !crate::facet_definition(facet).has_episodes {
         &["MONITORED", "UNMONITORED"]
     } else {
         &[
@@ -19,7 +19,7 @@ pub(crate) fn default_monitor_type_choices(facet: &MediaFacet) -> &'static [&'st
 fn validate_default_monitor_type(facet: &MediaFacet, value: &str) -> AppResult<()> {
     if !default_monitor_type_choices(facet).contains(&value) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::DEFAULT_MONITOR_TYPE_INVALID,
+            crate::LibraryReason::DefaultMonitorTypeInvalid,
             "Choose a monitoring default supported by this library",
         ));
     }
@@ -54,34 +54,6 @@ pub struct LibraryPathsSettings {
     pub series_path: String,
     pub anime_path: String,
 }
-fn library_path_key(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => MOVIES_PATH_KEY,
-        MediaFacet::Series => SERIES_PATH_KEY,
-        MediaFacet::Anime => ANIME_PATH_KEY,
-    }
-}
-fn root_folders_key(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => MOVIES_ROOT_FOLDERS_KEY,
-        MediaFacet::Series => SERIES_ROOT_FOLDERS_KEY,
-        MediaFacet::Anime => ANIME_ROOT_FOLDERS_KEY,
-    }
-}
-fn default_library_path(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => DEFAULT_MOVIE_LIBRARY_PATH,
-        MediaFacet::Series => DEFAULT_SERIES_LIBRARY_PATH,
-        MediaFacet::Anime => DEFAULT_ANIME_LIBRARY_PATH,
-    }
-}
-fn default_library_name(facet: &MediaFacet) -> &'static str {
-    match facet {
-        MediaFacet::Movie => "Movies",
-        MediaFacet::Series => "Series",
-        MediaFacet::Anime => "Anime",
-    }
-}
 fn normalize_root_folders(entries: Vec<RootFolderEntry>) -> AppResult<Vec<RootFolderEntry>> {
     let mut normalized = Vec::new();
     let mut seen_paths = HashSet::new();
@@ -90,7 +62,7 @@ fn normalize_root_folders(entries: Vec<RootFolderEntry>) -> AppResult<Vec<RootFo
     for entry in entries {
         let path = entry.path.trim().to_string();
         if path.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::ROOT_FOLDER_PATH_REQUIRED, "root folder path is required".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::RootFolderPathRequired, "root folder path is required".to_string()));
         }
         if !seen_paths.insert(path.clone()) {
             continue;
@@ -105,7 +77,7 @@ fn normalize_root_folders(entries: Vec<RootFolderEntry>) -> AppResult<Vec<RootFo
     }
 
     if normalized.is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::ROOT_REQUIRED, "at least one root folder is required".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::RootRequired, "at least one root folder is required".to_string()));
     }
 
     let default_index = default_index.unwrap_or(0);
@@ -157,22 +129,51 @@ fn root_folder_entries_to_library_root_drafts(
 }
 fn default_root_folder_entry(facet: &MediaFacet) -> RootFolderEntry {
     RootFolderEntry {
-        path: default_library_path(facet).to_string(),
+        path: crate::facet_definition(facet).settings.default_library_path.to_string(),
         is_default: true,
     }
 }
-fn default_path_from_root_folders(facet: &MediaFacet, root_folders: &[RootFolderEntry]) -> String {
+/// Which roots a default library starts with when none is stored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DefaultLibraryRoots {
+    /// The container image's own mount points.
+    ContainerPaths,
+    /// None: only the operator knows where their media is on this machine.
+    OperatorChooses,
+}
+
+impl DefaultLibraryRoots {
+    fn for_this_install() -> Self {
+        if crate::application_upgrade::runs_from_container_image() {
+            Self::ContainerPaths
+        } else {
+            Self::OperatorChooses
+        }
+    }
+
+    fn drafts(self, facet: &MediaFacet) -> AppResult<Vec<LibraryRootDraft>> {
+        match self {
+            Self::ContainerPaths => {
+                root_folder_entries_to_library_root_drafts(&[default_root_folder_entry(facet)])
+            }
+            Self::OperatorChooses => Ok(Vec::new()),
+        }
+    }
+}
+
+/// The default root's path, empty while no root is chosen.
+fn default_path_from_root_folders(root_folders: &[RootFolderEntry]) -> String {
     root_folders
         .iter()
         .find(|entry| entry.is_default)
         .or_else(|| root_folders.first())
         .map(|entry| entry.path.clone())
-        .unwrap_or_else(|| default_library_path(facet).to_string())
+        .unwrap_or_default()
 }
 fn is_bootstrap_default_root_set(facet: &MediaFacet, root_folders: &[RootFolderEntry]) -> bool {
     root_folders.len() == 1
         && normalize_root_path_for_compare(&root_folders[0].path)
-            == normalize_root_path_for_compare(default_library_path(facet))
+            == normalize_root_path_for_compare(crate::facet_definition(facet).settings.default_library_path)
 }
 
 pub fn is_bootstrap_default_library_root_set(library: &scryer_domain::Library) -> bool {
@@ -234,15 +235,16 @@ impl AppUseCase {
         source: &str,
         actor_id: Option<String>,
     ) -> AppResult<Vec<String>> {
+        let definition = crate::facet_definition(facet);
         let normalized = normalize_root_folders(root_folders.to_vec())?;
-        let default_path = default_path_from_root_folders(facet, &normalized);
+        let default_path = default_path_from_root_folders(&normalized);
 
         self.services
             .config
             .settings
             .upsert_setting_json(
                 SETTINGS_SCOPE_MEDIA,
-                root_folders_key(facet),
+                definition.settings.root_folders_key,
                 None,
                 encode_setting_json(&normalized)?,
                 source,
@@ -254,7 +256,7 @@ impl AppUseCase {
             .settings
             .upsert_setting_json(
                 SETTINGS_SCOPE_MEDIA,
-                library_path_key(facet),
+                definition.settings.library_path_key,
                 None,
                 encode_setting_json(&default_path)?,
                 source,
@@ -263,15 +265,18 @@ impl AppUseCase {
             .await?;
 
         Ok(vec![
-            root_folders_key(facet).to_string(),
-            library_path_key(facet).to_string(),
+            definition.settings.root_folders_key.to_string(),
+            definition.settings.library_path_key.to_string(),
         ])
     }
 }
 impl AppUseCase {
-    async fn ensure_default_facet_library(&self, facet: &MediaFacet) -> AppResult<()> {
-        let bootstrap_roots =
-            root_folder_entries_to_library_root_drafts(&[default_root_folder_entry(facet)])?;
+    async fn ensure_default_facet_library(
+        &self,
+        facet: &MediaFacet,
+        defaults: DefaultLibraryRoots,
+    ) -> AppResult<()> {
+        let bootstrap_roots = defaults.drafts(facet)?;
         let library = match self
             .services
             .catalog
@@ -287,7 +292,7 @@ impl AppUseCase {
                 let library = scryer_domain::Library {
                     id: scryer_domain::default_library_id_for_facet(facet),
                     facet: facet.clone(),
-                    name: default_library_name(facet).to_string(),
+                    name: crate::facet_definition(facet).label.to_string(),
                     slug: scryer_domain::default_library_slug_for_facet(facet).to_string(),
                     is_default: true,
                     roots: Vec::new(),
@@ -309,7 +314,7 @@ impl AppUseCase {
             }
         };
 
-        if !library.roots.is_empty() {
+        if !library.roots.is_empty() || bootstrap_roots.is_empty() {
             return Ok(());
         }
 
@@ -351,7 +356,7 @@ impl AppUseCase {
             .default_for_facet(facet.clone())
             .await?
         else {
-            return Err(AppError::not_found_reason(crate::error_reasons::settings::DEFAULT_LIBRARY_NOT_FOUND, format!(
+            return Err(AppError::not_found_reason(crate::SettingsReason::DefaultLibraryNotFound, format!(
                 "default {} library",
                 facet.as_str()
             )));
@@ -400,17 +405,18 @@ impl AppUseCase {
         &self,
         facet: &MediaFacet,
     ) -> AppResult<Option<Vec<RootFolderEntry>>> {
+        let definition = crate::facet_definition(facet);
         if let Some(raw) = self
             .read_setting_string_value_for_scope_explicit(
                 SETTINGS_SCOPE_MEDIA,
-                root_folders_key(facet),
+                definition.settings.root_folders_key,
                 None,
             )
             .await?
         {
             let trimmed = raw.trim();
             if !trimmed.is_empty() && trimmed != "[]" {
-                match serde_json::from_str::<Vec<RootFolderEntry>>(trimmed) {
+                match scryer_codec::json::from_str::<Vec<RootFolderEntry>>(trimmed) {
                     Ok(entries) if !entries.is_empty() => {
                         return normalize_root_folders(entries).map(Some);
                     }
@@ -427,7 +433,7 @@ impl AppUseCase {
         let Some(path) = self
             .read_setting_string_value_for_scope_explicit(
                 SETTINGS_SCOPE_MEDIA,
-                library_path_key(facet),
+                definition.settings.library_path_key,
                 None,
             )
             .await?
@@ -448,29 +454,62 @@ impl AppUseCase {
 }
 impl AppUseCase {
     pub async fn reconcile_default_library_roots(&self) -> AppResult<()> {
-        self.ensure_default_facet_libraries().await?;
+        self.reconcile_default_library_roots_with(DefaultLibraryRoots::for_this_install())
+            .await
+    }
 
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+    /// Whether `library` still holds only the container path a new database
+    /// is created with, on an install where the operator chooses the folder:
+    /// setup is not finished, the folder does not exist and no title uses it.
+    /// Anything an operator may have stored or used is kept.
+    async fn holds_unused_container_root(
+        &self,
+        library: &scryer_domain::Library,
+    ) -> AppResult<bool> {
+        if !is_bootstrap_default_library_root_set(library)
+            || self.setup_complete().await?
+            || self
+                .sole_missing_library_root(&library.facet, Some(&library.id))
+                .await?
+                .is_none()
+        {
+            return Ok(false);
+        }
+        let titles = self.services.catalog.libraries.root_title_counts().await?;
+        Ok(library
+            .roots
+            .iter()
+            .all(|root| titles.get(&root.id).copied().unwrap_or(0) == 0))
+    }
+
+    pub(crate) async fn reconcile_default_library_roots_with(
+        &self,
+        defaults: DefaultLibraryRoots,
+    ) -> AppResult<()> {
+        self.ensure_default_facet_libraries(defaults).await?;
+
+        for definition in crate::facet_definitions() {
+            let facet = &definition.facet;
             let library = self
                 .services
                 .catalog
                 .libraries
                 .default_for_facet(facet.clone())
                 .await?
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::DEFAULT_LIBRARY_NOT_FOUND, format!("default {} library", facet.as_str())))?;
+                .ok_or_else(|| AppError::not_found_reason(crate::SettingsReason::DefaultLibraryNotFound, format!("default {} library", facet.as_str())))?;
 
             let canonical_roots = root_folder_entries_from_library_roots(&library.roots);
-            let legacy_roots = self.read_legacy_root_folders_for_facet(&facet).await?;
+            let legacy_roots = self.read_legacy_root_folders_for_facet(facet).await?;
             let canonical_is_empty_or_bootstrap = canonical_roots.is_empty()
-                || is_bootstrap_default_root_set(&facet, &canonical_roots);
+                || is_bootstrap_default_root_set(facet, &canonical_roots);
             let legacy_roots_are_non_bootstrap = legacy_roots.as_ref().is_some_and(|roots| {
-                !roots.is_empty() && !is_bootstrap_default_root_set(&facet, roots)
+                !roots.is_empty() && !is_bootstrap_default_root_set(facet, roots)
             });
 
             if canonical_is_empty_or_bootstrap && legacy_roots_are_non_bootstrap {
                 let legacy_roots = legacy_roots.expect("checked legacy root presence");
                 self.update_default_library_roots_from_entries(
-                    &facet,
+                    facet,
                     &legacy_roots,
                     "startup_reconciliation",
                     None,
@@ -484,15 +523,33 @@ impl AppUseCase {
                 continue;
             }
 
-            let roots_to_mirror = if canonical_roots.is_empty() {
-                vec![default_root_folder_entry(&facet)]
-            } else {
-                canonical_roots
+            let roots_to_mirror = match defaults {
+                DefaultLibraryRoots::ContainerPaths if canonical_roots.is_empty() => {
+                    vec![default_root_folder_entry(facet)]
+                }
+                DefaultLibraryRoots::OperatorChooses if canonical_roots.is_empty() => continue,
+                DefaultLibraryRoots::OperatorChooses
+                    if self.holds_unused_container_root(&library).await? =>
+                {
+                    self.services
+                        .catalog
+                        .libraries
+                        .update(&library.id, library.name, library.slug, Vec::new())
+                        .await?;
+                    info!(
+                        facet = facet.as_str(),
+                        "left the default library without a root folder until one is chosen"
+                    );
+                    continue;
+                }
+                DefaultLibraryRoots::ContainerPaths | DefaultLibraryRoots::OperatorChooses => {
+                    canonical_roots
+                }
             };
 
             if roots_to_mirror != root_folder_entries_from_library_roots(&library.roots) {
                 self.update_default_library_roots_from_entries(
-                    &facet,
+                    facet,
                     &roots_to_mirror,
                     "startup_reconciliation",
                     None,
@@ -504,7 +561,7 @@ impl AppUseCase {
                 );
             } else {
                 self.mirror_default_library_roots_to_legacy_settings(
-                    &facet,
+                    facet,
                     &roots_to_mirror,
                     "startup_reconciliation",
                     None,
@@ -617,7 +674,7 @@ impl AppUseCase {
         library_id: Option<&str>,
         facet: &MediaFacet,
     ) -> AppResult<Option<bool>> {
-        let Some(key_name) = plexmatch_write_on_import_key(facet) else {
+        let Some(key_name) = crate::facet_definition(facet).settings.plexmatch_write_on_import_key else {
             return Ok(None);
         };
 
@@ -662,14 +719,14 @@ fn configured_request_quality_profile_ids(
 
 fn library_not_found(library_id: &str) -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::settings::LIBRARY_NOT_FOUND,
+        crate::SettingsReason::LibraryNotFound,
         format!("library {library_id}"),
     )
 }
 
 fn library_access_denied() -> AppError {
     AppError::unauthorized_reason(
-        crate::error_reasons::settings::LIBRARY_ACCESS_DENIED,
+        crate::SettingsReason::LibraryAccessDenied,
         "You do not have access to this library".to_string(),
     )
 }
@@ -856,7 +913,7 @@ impl AppUseCase {
             .find(|label| crate::is_reserved_title_tag(label))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::NOT_DEFINED_TAG,
+                crate::CatalogReason::NotDefinedTag,
                 format!("'{label}' is not a defined tag"),
             ));
         }
@@ -871,15 +928,22 @@ impl AppUseCase {
         label: &str,
         replacement: Option<&str>,
     ) -> AppResult<u64> {
-        let library_ids = self
-            .services
-            .catalog
-            .libraries
+        let libraries = &self.services.catalog.libraries;
+        let mut library_ids = libraries
             .list(None)
             .await?
             .into_iter()
             .map(|library| library.id)
             .collect::<Vec<_>>();
+        // A library whose facet cannot be read keeps its settings, so its tags
+        // follow the registry too.
+        library_ids.extend(
+            libraries
+                .list_unreadable()
+                .await?
+                .into_iter()
+                .map(|library| library.id),
+        );
         if library_ids.is_empty() {
             return Ok(0);
         }
@@ -900,7 +964,7 @@ impl AppUseCase {
             if !seen.insert(library_id.clone()) {
                 continue;
             }
-            let Ok(labels) = serde_json::from_str::<Vec<String>>(&raw_value) else {
+            let Ok(labels) = scryer_codec::json::from_str::<Vec<String>>(&raw_value) else {
                 continue;
             };
             if !labels.iter().any(|existing| existing == label) {
@@ -935,16 +999,15 @@ impl AppUseCase {
         Ok(changed)
     }
 
-    /// The library's default monitoring as a `scryer:monitor-type:` tag
-    /// value, for a new series or anime title whose add names no monitor
-    /// type. Movies are monitored by the add's own `monitored` flag, so they
+    /// The library's default monitoring as a monitor type code, for a new
+    /// series or anime title whose add names no monitor type. Movies are monitored by the add's own `monitored` flag, so they
     /// have none.
-    pub(crate) async fn new_title_default_monitor_type_tag_value(
+    pub(crate) async fn new_title_default_monitor_type_code(
         &self,
         library_id: &str,
         facet: &MediaFacet,
     ) -> AppResult<Option<String>> {
-        if *facet == MediaFacet::Movie {
+        if !crate::facet_definition(facet).has_episodes {
             return Ok(None);
         }
         let saved = self
@@ -1204,7 +1267,8 @@ impl AppUseCase {
             .libraries
             .get_by_id(library_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::LIBRARY_NOT_FOUND, format!("library {library_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::SettingsReason::LibraryNotFound, format!("library {library_id}")))?;
+        let definition = crate::facet_definition(&library.facet);
         self.require_library_management_permission(actor, &library.id)
             .await?;
 
@@ -1233,13 +1297,13 @@ impl AppUseCase {
             None => self.metadata_language().await,
         };
         let use_season_folders_override =
-            if matches!(library.facet, MediaFacet::Series | MediaFacet::Anime) {
+            if definition.has_episodes {
                 self.read_setting_bool_value_explicit(USE_SEASON_FOLDERS_KEY, Some(&library.id))
                     .await?
             } else {
                 None
             };
-        let use_season_folders = if matches!(library.facet, MediaFacet::Series | MediaFacet::Anime)
+        let use_season_folders = if definition.has_episodes
         {
             self.resolve_library_bool_setting(
                 USE_SEASON_FOLDERS_KEY,
@@ -1288,14 +1352,14 @@ impl AppUseCase {
         let scoring_persona = self
             .resolve_scoring_persona(Some(&library.id), Some(scope_id))
             .await?;
-        let filler_policy_override = if library.facet == MediaFacet::Anime {
+        let filler_policy_override = if definition.has_filler_policies {
             self.read_setting_string_value_explicit(ANIME_FILLER_POLICY_KEY, Some(&library.id))
                 .await?
                 .and_then(|value| normalize_optional_string(Some(value)))
         } else {
             None
         };
-        let filler_policy = if library.facet == MediaFacet::Anime {
+        let filler_policy = if definition.has_filler_policies {
             Some(
                 self.resolve_library_string_setting(
                     ANIME_FILLER_POLICY_KEY,
@@ -1308,14 +1372,14 @@ impl AppUseCase {
         } else {
             None
         };
-        let recap_policy_override = if library.facet == MediaFacet::Anime {
+        let recap_policy_override = if definition.has_filler_policies {
             self.read_setting_string_value_explicit(ANIME_RECAP_POLICY_KEY, Some(&library.id))
                 .await?
                 .and_then(|value| normalize_optional_string(Some(value)))
         } else {
             None
         };
-        let recap_policy = if library.facet == MediaFacet::Anime {
+        let recap_policy = if definition.has_filler_policies {
             Some(
                 self.resolve_library_string_setting(
                     ANIME_RECAP_POLICY_KEY,
@@ -1348,13 +1412,13 @@ impl AppUseCase {
             ),
             None => None,
         };
-        let inter_season_movies_override = if library.facet == MediaFacet::Anime {
+        let inter_season_movies_override = if definition.has_filler_policies {
             self.read_setting_bool_value_explicit(ANIME_INTER_SEASON_MOVIES_KEY, Some(&library.id))
                 .await?
         } else {
             None
         };
-        let inter_season_movies = if library.facet == MediaFacet::Anime {
+        let inter_season_movies = if definition.has_filler_policies {
             Some(
                 self.resolve_library_bool_setting(
                     ANIME_INTER_SEASON_MOVIES_KEY,
@@ -1367,7 +1431,7 @@ impl AppUseCase {
         } else {
             None
         };
-        let monitor_filler_movies_override = if library.facet == MediaFacet::Anime {
+        let monitor_filler_movies_override = if definition.has_filler_policies {
             self.read_setting_bool_value_explicit(
                 ANIME_MONITOR_FILLER_MOVIES_KEY,
                 Some(&library.id),
@@ -1376,7 +1440,7 @@ impl AppUseCase {
         } else {
             None
         };
-        let monitor_filler_movies = if library.facet == MediaFacet::Anime {
+        let monitor_filler_movies = if definition.has_filler_policies {
             Some(
                 self.resolve_library_bool_setting(
                     ANIME_MONITOR_FILLER_MOVIES_KEY,
@@ -1391,14 +1455,14 @@ impl AppUseCase {
         };
         let nfo_write_on_import_override = self
             .read_setting_bool_value_explicit(
-                nfo_write_on_import_key(&library.facet),
+                definition.settings.nfo_write_on_import_key,
                 Some(&library.id),
             )
             .await?;
         let nfo_write_on_import = self
             .resolve_nfo_write_on_import(Some(&library.id), &library.facet)
             .await?;
-        let plexmatch_write_on_import_override = match plexmatch_write_on_import_key(&library.facet)
+        let plexmatch_write_on_import_override = match definition.settings.plexmatch_write_on_import_key
         {
             Some(key_name) => {
                 self.read_setting_bool_value_explicit(key_name, Some(&library.id))
@@ -1444,7 +1508,7 @@ impl AppUseCase {
             .load_download_client_routing_override(&library.id)
             .await?;
         let (movie_availability_override, movie_availability) =
-            if library.facet == MediaFacet::Movie {
+            if definition.has_release_windows {
                 let overrides = self
                     .movie_availability_library_overrides(&library.id)
                     .await?;
@@ -1572,7 +1636,8 @@ impl AppUseCase {
             .libraries
             .get_by_id(library_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::LIBRARY_NOT_FOUND, format!("library {library_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::SettingsReason::LibraryNotFound, format!("library {library_id}")))?;
+        let definition = crate::facet_definition(&library.facet);
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
         let _profile_reference_guard = self
@@ -1585,12 +1650,12 @@ impl AppUseCase {
         let monitor_specials_key = crate::settings::keys::monitor_specials_key(&library.facet);
         if monitor_specials_key.is_none() && settings.monitor_specials.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+                crate::SettingsReason::MonitorSpecialsNotValidForMovies,
                 "monitor_specials is not valid for movie libraries".to_string(),
             ));
         }
-        if library.facet == MediaFacet::Movie && settings.plexmatch_write_on_import.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES, "plexmatch_write_on_import is only valid for series and anime libraries"
+        if definition.settings.plexmatch_write_on_import_key.is_none() && settings.plexmatch_write_on_import.is_some() {
+            return Err(AppError::validation_refused(crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnimeLibraries, "plexmatch_write_on_import is only valid for series and anime libraries"
                     .to_string()));
         }
 
@@ -1723,7 +1788,7 @@ impl AppUseCase {
         }
 
         if let Some(value) = settings.nfo_write_on_import {
-            let key_name = nfo_write_on_import_key(&library.facet);
+            let key_name = definition.settings.nfo_write_on_import_key;
             if self
                 .external_import_has_effective_explicit_setting(
                     key_name,
@@ -1751,7 +1816,7 @@ impl AppUseCase {
             }
         }
 
-        if let Some(key_name) = plexmatch_write_on_import_key(&library.facet)
+        if let Some(key_name) = definition.settings.plexmatch_write_on_import_key
             && let Some(value) = settings.plexmatch_write_on_import
         {
             if self
@@ -1930,7 +1995,8 @@ impl AppUseCase {
             .libraries
             .get_by_id(library_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::LIBRARY_NOT_FOUND, format!("library {library_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::SettingsReason::LibraryNotFound, format!("library {library_id}")))?;
+        let definition = crate::facet_definition(&library.facet);
         self.require_library_management_permission(actor, &library.id)
             .await?;
         let previous_indexer_routing = self
@@ -1942,14 +2008,13 @@ impl AppUseCase {
             .quality_profile_reference_lock
             .lock()
             .await;
-        let is_anime_library = library.facet == MediaFacet::Anime;
         let search_languages = crate::normalize_search_languages(
             settings.search_languages.clone().unwrap_or_default(),
         )?;
         let metadata_language_override = normalize_optional_string(settings.metadata_language.clone())
             .map(|value| {
                 crate::normalize_metadata_language_code(&value).ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::settings::METADATA_LANGUAGE_INVALID, format!("metadata language must be one of {}", crate::metadata_language_choices()))
+                    AppError::validation_refused(crate::SettingsReason::MetadataLanguageInvalid, format!("metadata language must be one of {}", crate::metadata_language_choices()))
                 })
             })
             .transpose()?;
@@ -1972,23 +2037,23 @@ impl AppUseCase {
         let monitor_specials_key = crate::settings::keys::monitor_specials_key(&library.facet);
         if monitor_specials_key.is_none() && settings.monitor_specials.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+                crate::SettingsReason::MonitorSpecialsNotValidForMovies,
                 "monitor_specials is not valid for movie libraries".to_string(),
             ));
         }
-        if !is_anime_library
+        if !definition.has_filler_policies
             && (settings.filler_policy.is_some()
                 || settings.recap_policy.is_some()
                 || settings.inter_season_movies.is_some()
                 || settings.monitor_filler_movies.is_some())
         {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY, "anime-specific settings require an anime library".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::AnimeSpecificSettingsRequireAnimeLibrary, "anime-specific settings require an anime library".to_string()));
         }
-        if library.facet == MediaFacet::Movie && settings.use_season_folders.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES, "season folders are only valid for series and anime libraries".to_string()));
+        if !definition.has_episodes && settings.use_season_folders.is_some() {
+            return Err(AppError::validation_refused(crate::SettingsReason::SeasonFoldersOnlyValidSeriesAnimeLibraries, "season folders are only valid for series and anime libraries".to_string()));
         }
-        if library.facet == MediaFacet::Movie && settings.plexmatch_write_on_import.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES, "plexmatch_write_on_import is only valid for series and anime libraries"
+        if definition.settings.plexmatch_write_on_import_key.is_none() && settings.plexmatch_write_on_import.is_some() {
+            return Err(AppError::validation_refused(crate::SettingsReason::PlexmatchWriteImportOnlyValidSeriesAnimeLibraries, "plexmatch_write_on_import is only valid for series and anime libraries"
                     .to_string()));
         }
         if let Some(value) = &settings.default_monitor_type {
@@ -1999,10 +2064,10 @@ impl AppUseCase {
         self.require_defined_default_title_tags(&default_title_tags)
             .await?;
         let movie_availability = settings.movie_availability.clone().normalized()?;
-        if library.facet != MediaFacet::Movie && !movie_availability.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY, "movie availability settings require a movie library".to_string()));
+        if !definition.has_release_windows && !movie_availability.is_empty() {
+            return Err(AppError::validation_refused(crate::SettingsReason::MovieAvailabilitySettingsRequireMovieLibrary, "movie availability settings require a movie library".to_string()));
         }
-        let movie_availability_before = if library.facet == MediaFacet::Movie {
+        let movie_availability_before = if definition.has_release_windows {
             Some(self.movie_availability_policies().await?)
         } else {
             None
@@ -2100,7 +2165,7 @@ impl AppUseCase {
                 .await?;
         }
 
-        if matches!(library.facet, MediaFacet::Series | MediaFacet::Anime) {
+        if definition.has_episodes {
             if let Some(value) = settings.use_season_folders {
                 self.upsert_scoped_system_setting_json(
                     USE_SEASON_FOLDERS_KEY,
@@ -2168,7 +2233,7 @@ impl AppUseCase {
                     .iter()
                     .find(|profile_id| !catalog_profile_ids.contains(*profile_id))
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::settings::REQUEST_QUALITY_PROFILE_UNKNOWN, format!(
+                    return Err(AppError::validation_refused(crate::SettingsReason::RequestQualityProfileUnknown, format!(
                         "unknown request quality profile {missing_profile_id}"
                     )));
                 }
@@ -2214,7 +2279,7 @@ impl AppUseCase {
             }
         }
 
-        if is_anime_library {
+        if definition.has_filler_policies {
             if let Some(policy) = normalize_optional_string(settings.filler_policy) {
                 self.upsert_scoped_system_setting_json(
                     ANIME_FILLER_POLICY_KEY,
@@ -2270,18 +2335,18 @@ impl AppUseCase {
 
         if let Some(value) = settings.nfo_write_on_import {
             self.upsert_scoped_system_setting_json(
-                nfo_write_on_import_key(&library.facet),
+                definition.settings.nfo_write_on_import_key,
                 &library.id,
                 &value,
                 Some(actor.id.clone()),
             )
             .await?;
         } else {
-            self.delete_scoped_system_setting(nfo_write_on_import_key(&library.facet), &library.id)
+            self.delete_scoped_system_setting(definition.settings.nfo_write_on_import_key, &library.id)
                 .await?;
         }
 
-        if let Some(key_name) = plexmatch_write_on_import_key(&library.facet) {
+        if let Some(key_name) = definition.settings.plexmatch_write_on_import_key {
             if let Some(value) = settings.plexmatch_write_on_import {
                 self.upsert_scoped_system_setting_json(
                     key_name,
@@ -2428,7 +2493,7 @@ impl AppUseCase {
             }
         }
 
-        let movie_availability_keys = if library.facet == MediaFacet::Movie {
+        let movie_availability_keys = if definition.has_release_windows {
             self.write_movie_availability_values(&library.id, &movie_availability, true, &actor.id)
                 .await?
         } else {
@@ -2453,13 +2518,13 @@ impl AppUseCase {
             crate::SERIES_MONITOR_SPECIALS_KEY.to_string(),
             ANIME_INTER_SEASON_MOVIES_KEY.to_string(),
             ANIME_MONITOR_FILLER_MOVIES_KEY.to_string(),
-            nfo_write_on_import_key(&library.facet).to_string(),
+            definition.settings.nfo_write_on_import_key.to_string(),
             IMPORT_MODE_KEY.to_string(),
             AFTER_FILE_DELETE_KEY.to_string(),
             INDEXER_ROUTING_SETTINGS_KEY.to_string(),
             DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY.to_string(),
         ];
-        if let Some(key_name) = plexmatch_write_on_import_key(&library.facet) {
+        if let Some(key_name) = definition.settings.plexmatch_write_on_import_key {
             changed_keys.push(key_name.to_string());
         }
         changed_keys.extend(movie_availability_keys);
@@ -2529,9 +2594,9 @@ impl AppUseCase {
         let anime_roots = self.root_folders_for_facet(&MediaFacet::Anime).await?;
 
         Ok(LibraryPathsSettings {
-            movie_path: default_path_from_root_folders(&MediaFacet::Movie, &movie_roots),
-            series_path: default_path_from_root_folders(&MediaFacet::Series, &series_roots),
-            anime_path: default_path_from_root_folders(&MediaFacet::Anime, &anime_roots),
+            movie_path: default_path_from_root_folders(&movie_roots),
+            series_path: default_path_from_root_folders(&series_roots),
+            anime_path: default_path_from_root_folders(&anime_roots),
         })
     }
 }

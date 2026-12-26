@@ -186,7 +186,7 @@ mod tests {
             .await
             .unwrap();
         sqlx::raw_sql(include_str!(
-            "../../../scryer/src/db/migrations/0401_weaver_links.sql"
+            "../../../scryer/src/db/migrations/0448_weaver_links.sql"
         ))
         .execute(&pool)
         .await

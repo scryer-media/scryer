@@ -63,12 +63,11 @@ pub(super) fn jsonb_column<T: DeserializeOwned>(
     column: &str,
     fallback: &str,
 ) -> AppResult<T> {
-    let value = row.opt_json(column)?;
-    match value {
-        Some(value) => serde_json::from_value(value),
-        None => serde_json::from_str(fallback),
+    match row.json_as(column)? {
+        Some(value) => Ok(value),
+        None => scryer_codec::json::from_str(fallback)
+            .map_err(|error| AppError::Repository(format!("invalid JSON in {column}: {error}"))),
     }
-    .map_err(|error| AppError::Repository(format!("invalid JSON in {column}: {error}")))
 }
 
 pub(super) fn json_column<T: DeserializeOwned>(
@@ -82,12 +81,12 @@ pub(super) fn json_column<T: DeserializeOwned>(
         .map(str::trim)
         .filter(|text| !text.is_empty())
         .unwrap_or(fallback);
-    serde_json::from_str(text)
+    scryer_codec::json::from_str(text)
         .map_err(|error| AppError::Repository(format!("invalid JSON in {column}: {error}")))
 }
 
 pub(super) fn json_arg<T: serde::Serialize>(value: &T) -> AppResult<SqlArg> {
-    serde_json::to_string(value)
+    scryer_codec::json::to_string(value)
         .map(SqlArg::Text)
         .map_err(|error| AppError::Repository(format!("failed to encode JSON column: {error}")))
 }
@@ -95,9 +94,7 @@ pub(super) fn json_arg<T: serde::Serialize>(value: &T) -> AppResult<SqlArg> {
 /// Native JSONB on PostgreSQL, serialized JSON text on SQLite. Older list
 /// columns remain text-backed on both engines and use `json_arg` instead.
 pub(super) fn jsonb_arg<T: serde::Serialize>(value: &T) -> AppResult<SqlArg> {
-    serde_json::to_value(value)
-        .map(SqlArg::Json)
-        .map_err(|error| AppError::Repository(format!("failed to encode JSON column: {error}")))
+    scryer_infrastructure_sql::json::json_arg(value)
 }
 
 pub(super) fn parse_or_repo_err<T>(

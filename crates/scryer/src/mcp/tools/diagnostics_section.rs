@@ -218,7 +218,7 @@ async fn harvest(context: &ToolContext) -> AppResult<DiagnosticsHarvest> {
 }
 
 fn insert_value(result: &mut Map<String, Value>, value: Value) {
-    let chars = serde_json::to_string(&value).map_or_default(|text| text.chars().count());
+    let chars = scryer_codec::json::to_string(&value).map_or_default(|text| text.chars().count());
     if chars > SECTION_BUDGET_CHARS {
         result.insert("value".into(), Value::Null);
         result.insert("withheld_for_size_chars".into(), json!(chars));

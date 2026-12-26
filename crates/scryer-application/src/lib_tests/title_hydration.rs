@@ -554,7 +554,7 @@ impl MetadataGateway for MovieTitleResolutionGateway {
                     redirected_from: None,
                     created: false,
                     external_ids: vec![],
-                    reason: "not found".to_string(),
+                    reason: crate::TitleResolutionReason::NotFound,
                 })
                 .collect());
         }
@@ -572,7 +572,7 @@ impl MetadataGateway for MovieTitleResolutionGateway {
                     redirected_from: self.redirected_from,
                     created: false,
                     external_ids: vec![],
-                    reason: String::new(),
+                    reason: crate::TitleResolutionReason::ExternalId,
                 })
             })
             .collect())

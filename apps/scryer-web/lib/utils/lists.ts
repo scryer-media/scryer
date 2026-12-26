@@ -392,8 +392,9 @@ export function listSyncRunOutcomeTone(outcome: ListSyncRunOutcome): ListTone {
   }
 }
 
+/** A generic label for a kind this build does not know. */
 export function listKindLabelKey(kind: Facet): string {
-  return `lists.kind.${camel(kind)}`;
+  return facetById(kind) ? `lists.kind.${camel(kind)}` : "label.unknown";
 }
 
 export type ListCoverageSegmentKey =

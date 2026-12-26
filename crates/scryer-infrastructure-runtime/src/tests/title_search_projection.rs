@@ -180,11 +180,7 @@ async fn assert_multilingual_projection(
             ("Över Atlanten", "dan"),
         ],
     );
-    scryer_domain::set_title_search_option(
-        &mut swedish.tags,
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX,
-        Some(vec!["Sailing Together".into()]),
-    );
+    swedish.options.search_aliases = vec!["Sailing Together".into()];
     TitleRepository::create(catalog, swedish).await?;
     match datastore {
         StoreDatastore::Sqlite { pool, .. } => {
@@ -702,5 +698,60 @@ async fn rebuild_gives_the_same_names_whatever_the_title_order() -> AppResult<()
     assert_eq!(aliases("Harbor Lights (Revival)"), vec!["harbor lights"]);
     // A head another title holds as its own name is never added.
     assert!(aliases("Quiet Meridian (Revival)").is_empty());
+    Ok(())
+}
+
+/// A title whose facet this build cannot read still answers with its names, so
+/// a release that could be it stays ambiguous, but no search offers it.
+#[tokio::test]
+async fn an_unreadable_title_keeps_its_names_and_stays_out_of_search() -> AppResult<()> {
+    let db = std::env::temp_dir().join(format!(
+        "scryer_title_search_unreadable_facet_{}.db",
+        Id::new().0
+    ));
+    let services = SqliteServices::new(db.to_string_lossy()).await?;
+    let (catalog, _index_dir) = super::title_store_with_fuzzy_index(&services).await;
+    for (id, name) in [("known", "Emberfall"), ("unreadable", "Emberfall")] {
+        let title = multilingual_title(id, name, Some("eng"), None, &[], &[]);
+        TitleRepository::create(&catalog, title).await?;
+    }
+    sqlx::query("UPDATE titles SET facet = 'synthetic-facet', year = 2031 WHERE id = 'unreadable'")
+        .execute(services.pool())
+        .await
+        .map_err(|error| AppError::Repository(error.to_string()))?;
+    scryer_infrastructure_library_search::rebuild_title_search_projection(services.pool()).await?;
+
+    let facets: Vec<String> = sqlx::query_scalar(
+        "SELECT facet FROM title_search_terms
+          WHERE title_id = 'unreadable' AND term_kind = 'name'",
+    )
+    .fetch_all(services.pool())
+    .await
+    .map_err(|error| AppError::Repository(error.to_string()))?;
+    assert_eq!(facets, ["synthetic-facet"]);
+
+    let keys = vec!["emberfall".to_string()];
+    let ids = |titles: Vec<Title>| titles.into_iter().map(|title| title.id).collect::<Vec<_>>();
+    assert_eq!(
+        ids(TitleRepository::find_titles_by_lookup_keys(&catalog, &keys).await?),
+        ["known"]
+    );
+    assert_eq!(
+        TitleRepository::lookup_keys_claimed_by_other_titles(&catalog, "known", &keys).await?,
+        keys
+    );
+    assert_eq!(
+        TitleRepository::unreadable_title_years_by_lookup_keys(&catalog, &keys).await?,
+        [Some(2031)]
+    );
+    for query in ["Emberfall", "Embrefall"] {
+        assert_eq!(
+            ids(TitleRepository::list(&catalog, None, Some(query.into())).await?),
+            ["known"],
+            "{query}"
+        );
+    }
+    services.pool().close().await;
+    let _ = std::fs::remove_file(&db);
     Ok(())
 }

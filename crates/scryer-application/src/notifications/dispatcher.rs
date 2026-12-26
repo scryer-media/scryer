@@ -1640,6 +1640,11 @@ async fn resolve_notification_media_files(
         }
     }
 
+    // A downloaded subtitle is a changed path for media servers to refresh, not
+    // a media file.
+    if matches!(event.payload, DomainEventPayload::SubtitleDownloaded(_)) {
+        return media_files;
+    }
     let paths = notification_media_update_paths(file_summary);
     if paths.is_empty() {
         return media_files;
@@ -1721,7 +1726,7 @@ async fn enrich_episode_media_file_associations(
         .services
         .library
         .media_files
-        .list_live_media_files_for_episode_ids(title_id, &episode_id_list)
+        .list_live_media_file_summaries_for_episode_ids(title_id, &episode_id_list)
         .await
     {
         Ok(scoped_files) => scoped_files,
@@ -1918,7 +1923,9 @@ fn title_payload_from_title(title: &Title) -> NotificationTitlePayload {
             title.background_source_url.as_deref(),
             title.background_url.as_deref(),
         ),
-        tags: title.tags.clone(),
+        // The labels and the settings as tag entries, the strings
+        // notification plugins have always received.
+        tags: title.legacy_tag_bag(),
         aliases: title_aliases(title),
         original_language: title.language.clone(),
         original_country: title.country.clone(),
@@ -1938,9 +1945,10 @@ fn notification_release_date(title: &Title) -> Option<String> {
     fn present(value: Option<&str>) -> Option<&str> {
         value.map(str::trim).filter(|value| !value.is_empty())
     }
-    let digital = match title.facet {
-        scryer_domain::MediaFacet::Movie => present(title.digital_release_date.as_deref()),
-        _ => None,
+    let digital = if crate::facet_definition(&title.facet).has_release_windows {
+        present(title.digital_release_date.as_deref())
+    } else {
+        None
     };
     digital
         .or_else(|| present(title.first_aired.as_deref()))
@@ -2258,6 +2266,8 @@ mod tests {
         background_source_url: Option<&str>,
     ) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Example Show".to_string(),
             facet: MediaFacet::Series,
@@ -2332,6 +2342,11 @@ mod tests {
         let payload = title_payload_from_title(&title);
         // A series premieres on its first-aired date.
         assert_eq!(payload.release_date.as_deref(), Some("2024-04-01"));
+        title.facet = MediaFacet::Anime;
+        assert_eq!(
+            title_payload_from_title(&title).release_date.as_deref(),
+            Some("2024-04-01")
+        );
         assert_eq!(payload.runtime_minutes, Some(24));
         assert_eq!(payload.studio.as_deref(), Some("Studio"));
         assert_eq!(payload.network.as_deref(), Some("Network"));
@@ -3678,7 +3693,7 @@ mod tests {
             None,
             DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: "scan-1".to_string(),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: 1,
                 title_match_completed: 0,
                 title_match_total_known: false,
@@ -3832,7 +3847,7 @@ mod tests {
             stream: scryer_domain::DomainEventStream::Global,
             payload: DomainEventPayload::LibraryScanProgressed(LibraryScanProgressedEventData {
                 session_id: "scan-unsupported".to_string(),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: 1,
                 title_match_completed: 0,
                 title_match_total_known: false,

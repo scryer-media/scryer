@@ -21,6 +21,7 @@
 //! [`AppUseCase::delete_title_by_policy`], whose fingerprint check is the same
 //! one the human deletion dialog uses.
 
+use execution_reason::ExecutionReason;
 use std::collections::{HashMap, HashSet};
 
 use chrono::{Duration, Utc};
@@ -225,128 +226,326 @@ pub(super) const EXECUTOR_DUE_EXPECTED_STATES: &[LifecycleCandidateState] = &[
 /// SCREAMING_SNAKE convention existed. A released code is never renamed, so
 /// this module keeps that one shape, and its test holds every code to it.
 pub mod execution_reason {
-    /// The rule was disarmed, disabled, left observe mode, or its gate went
-    /// down between selection and execution.
-    pub const RULE_NOT_ELIGIBLE: &str = "rule_not_eligible";
-    /// Fresh re-evaluation at execution time no longer matches.
-    pub const NO_MATCH_AT_EXECUTION: &str = "no_match_at_execution";
-    /// Fresh re-evaluation could not decide, or errored.
-    pub const UNKNOWN_AT_EXECUTION: &str = "unknown_at_execution";
-    /// A playback session on a configured media server is playing this title.
-    pub const PLAYBACK_HOLD: &str = "playback_hold";
-    /// A configured media server could not be asked about playback. Holds
-    /// destructive work only.
-    pub const PLAYBACK_UNKNOWN: &str = "playback_unknown";
-    /// A rule that reads a watch fact matched, and reading the subject's
-    /// items back from the media server found a play newer than the stored
-    /// facts, by an account the watch facts count.
-    pub const WATCH_RECHECK_NEWER_PLAY: &str = "watch_recheck_newer_play";
-    /// The media server's history names a play of the subject that the
-    /// stored facts credit to no account, such as one by an account that is
-    /// not linked to a Scryer user.
-    pub const WATCH_RECHECK_UNCREDITED_PLAY: &str = "watch_recheck_uncredited_play";
-    /// The subject's items could not be read back from the media server
-    /// before acting on a watch fact.
-    pub const WATCH_RECHECK_UNAVAILABLE: &str = "watch_recheck_unavailable";
-    /// A connected media server's library mapping has no item for the
-    /// subject (or one of its episodes with a file), so it could not be read
-    /// back there and no read was attempted.
-    pub const WATCH_RECHECK_UNMAPPED: &str = "watch_recheck_unmapped";
-    /// Reading the subject's items back from the media server found an item
-    /// a counted account has made a favourite since the stored favourites
-    /// were read, for a rule that reads a favourite fact.
-    pub const WATCH_RECHECK_NEWER_FAVORITE: &str = "watch_recheck_newer_favorite";
-    /// The title has a grab, download, or import in flight.
-    pub const ACTIVE_ACQUISITION: &str = "active_acquisition";
-    /// Acquisition activity could not be ruled out.
-    pub const ACQUISITION_UNKNOWN: &str = "acquisition_unknown";
-    /// A storage-pressure deletion owns the conservative global filesystem
-    /// guard. This is a hold because another worker will release it.
-    pub const STORAGE_DELETION_IN_PROGRESS: &str = "storage_deletion_in_progress";
-    /// The candidate's subject is not a level this build can act at.
-    pub const ACTION_NOT_FULLY_SUPPORTED: &str = "action_not_fully_supported";
-    /// The subject no longer exists in the catalog.
-    pub const TITLE_MISSING: &str = "title_missing";
-    /// A location operation owns the title (FR-084); the action retries once
-    /// the operation releases it.
-    pub const LOCATION_OPERATION_HOLD: &str = "location_operation_hold";
-    /// This rule's per-pass action-step allowance was spent by earlier
-    /// sequence steps. The candidate remains blocked for the next pass.
-    pub const PASS_ACTION_STEP_BUDGET: &str = "pass_action_step_budget";
-    /// The shared high-risk allowance was spent by earlier destructive
-    /// sequence steps. Reversible predecessors may still run in a later pass.
-    pub const PASS_HIGH_RISK_STEP_BUDGET: &str = "pass_high_risk_step_budget";
-    /// The action completed.
-    pub const ACTION_SUCCEEDED: &str = "action_succeeded";
-    /// The postcondition already held; nothing was mutated.
-    pub const ALREADY_SATISFIED: &str = "already_satisfied";
-    /// A transient failure was recorded; the candidate is due again.
-    pub const RETRY_PENDING: &str = "retry_pending";
-    /// The attempt budget is exhausted or the failure was terminal.
-    pub const ACTION_FAILED: &str = "action_failed";
-    /// An attempt's worker stopped before it finished; the abandoned lease was
-    /// reclaimed and its `running` action-run row closed out.
-    pub const LEASE_RECLAIMED: &str = "lease_reclaimed";
-    /// A tag the action writes is no longer in the title-tag registry — an
-    /// administrator deleted it after the rule was authored. The candidate
-    /// holds rather than failing: redefining the tag makes the rule work again,
-    /// and writing a label nothing defines would put the catalog in a state the
-    /// assignment path itself refuses.
-    pub const TAG_NOT_DEFINED: &str = "tag_not_defined";
-    /// Another rule in this same pass would write the opposite patch for the
-    /// same label on this title. Both candidates hold: whichever ran last would
-    /// win, so the outcome would depend on rule order rather than on what the
-    /// operator asked for, and that is an authoring mistake to surface rather
-    /// than a race to resolve.
-    pub const TAG_PATCH_CONFLICT: &str = "tag_patch_conflict";
-    /// Another rule recently did the opposite to this title's monitoring:
-    /// it monitored the title this rule would unmonitor or delete from, or
-    /// unmonitored or deleted from the title this rule would monitor. Acting
-    /// would undo the other rule's work, and the two would flip the title
-    /// every cycle, so whichever rule would act next holds instead.
-    pub const MONITORING_CONFLICT: &str = "monitoring_conflict";
-    /// A high-risk action on a season or episode subject whose files cannot
-    /// all be placed on that subject's episodes.
-    pub const AMBIGUOUS_EPISODE_FILE_COVERAGE: &str = "ambiguous_episode_file_coverage";
-    /// The quality profile the rule decided names no single configured
-    /// profile now: it was renamed or removed after the rule was saved, or two
-    /// profiles share the name.
-    pub const QUALITY_PROFILE_UNRESOLVED: &str = "quality_profile_unresolved";
-    /// What the rule decided for this subject cannot run as one sequence, such
-    /// as adding and removing the same tag, or a whole-title action decided
-    /// for a season or episode.
-    pub const ACTIONS_NOT_RUNNABLE: &str = "actions_not_runnable";
-    /// Fresh re-evaluation still matches but decides different actions than
-    /// the candidate carries. The next evaluation pass replaces the candidate.
-    pub const ACTIONS_CHANGED_AT_EXECUTION: &str = "actions_changed_at_execution";
-    /// The candidate carries an action its rule's current revision does not
-    /// declare. Nothing outside what the stored source can decide ever runs.
-    pub const ACTION_NOT_DECLARED: &str = "action_not_declared";
-    /// The rule decided actions that cannot be applied together, such as
-    /// monitoring and unmonitoring, both moves, or a move and a delete.
-    /// Nothing is applied.
-    pub const ACTIONS_CONFLICT: &str = "actions_conflict";
-    /// The library a move names is not one configured library of the title's
-    /// kind now: it was renamed or removed after the rule was saved, or two
-    /// libraries share the name.
-    pub const MOVE_LIBRARY_UNRESOLVED: &str = "move_library_unresolved";
-    /// The library a move names holds another kind of title.
-    pub const MOVE_LIBRARY_FACET_MISMATCH: &str = "move_library_facet_mismatch";
-    /// The root a move names is not a root of the title's library.
-    pub const MOVE_ROOT_NOT_IN_LIBRARY: &str = "move_root_not_in_library";
-    /// The move's plan was refused, or it went stale between the preview and
-    /// the start. The files stay where they are and the step retries.
-    pub const MOVE_REFUSED: &str = "move_refused";
-    /// The quality profile the candidate was decided for is no longer one of
-    /// the title's: it was removed or switched off since.
-    pub const QUALITY_PROFILE_GONE: &str = "quality_profile_gone";
-    /// The transcode profile the rule names is not a configured profile now:
-    /// it was renamed or removed after the rule was saved.
-    pub const TRANSCODE_PROFILE_UNRESOLVED: &str = "transcode_profile_unresolved";
-    /// A file of the subject could not be queued for the transcode, such as
-    /// when no encoder can run it or its source is not analyzed yet. The
-    /// files stay as they are and the step retries.
-    pub const TRANSCODE_REFUSED: &str = "transcode_refused";
+    /// A stored hold or state reason the executor writes: one variant per condition, each with its stable stored code.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub enum ExecutionReason {
+        /// The rule was disarmed, disabled, left observe mode, or its gate went
+        /// down between selection and execution.
+        RuleNotEligible,
+        /// Fresh re-evaluation at execution time no longer matches.
+        NoMatchAtExecution,
+        /// Fresh re-evaluation could not decide, or errored.
+        UnknownAtExecution,
+        /// A playback session on a configured media server is playing this title.
+        PlaybackHold,
+        /// A configured media server could not be asked about playback. Holds
+        /// destructive work only.
+        PlaybackUnknown,
+        /// A rule that reads a watch fact matched, and reading the subject's
+        /// items back from the media server found a play newer than the stored
+        /// facts, by an account the watch facts count.
+        WatchRecheckNewerPlay,
+        /// The media server's history names a play of the subject that the
+        /// stored facts credit to no account, such as one by an account that is
+        /// not linked to a Scryer user.
+        WatchRecheckUncreditedPlay,
+        /// The subject's items could not be read back from the media server
+        /// before acting on a watch fact.
+        WatchRecheckUnavailable,
+        /// A connected media server's library mapping has no item for the
+        /// subject (or one of its episodes with a file), so it could not be read
+        /// back there and no read was attempted.
+        WatchRecheckUnmapped,
+        /// Reading the subject's items back from the media server found an item
+        /// a counted account has made a favourite since the stored favourites
+        /// were read, for a rule that reads a favourite fact.
+        WatchRecheckNewerFavorite,
+        /// The title has a grab, download, or import in flight.
+        ActiveAcquisition,
+        /// Acquisition activity could not be ruled out.
+        AcquisitionUnknown,
+        /// A storage-pressure deletion owns the conservative global filesystem
+        /// guard. This is a hold because another worker will release it.
+        StorageDeletionInProgress,
+        /// The candidate's subject is not a level this build can act at.
+        ActionNotFullySupported,
+        /// The subject no longer exists in the catalog.
+        TitleMissing,
+        /// A location operation owns the title (FR-084); the action retries once
+        /// the operation releases it.
+        LocationOperationHold,
+        /// This rule's per-pass action-step allowance was spent by earlier
+        /// sequence steps. The candidate remains blocked for the next pass.
+        PassActionStepBudget,
+        /// The shared high-risk allowance was spent by earlier destructive
+        /// sequence steps. Reversible predecessors may still run in a later pass.
+        PassHighRiskStepBudget,
+        /// The action completed.
+        ActionSucceeded,
+        /// The postcondition already held; nothing was mutated.
+        AlreadySatisfied,
+        /// A transient failure was recorded; the candidate is due again.
+        RetryPending,
+        /// The attempt budget is exhausted or the failure was terminal.
+        ActionFailed,
+        /// An attempt's worker stopped before it finished; the abandoned lease was
+        /// reclaimed and its `running` action-run row closed out.
+        LeaseReclaimed,
+        /// A tag the action writes is no longer in the title-tag registry — an
+        /// administrator deleted it after the rule was authored. The candidate
+        /// holds rather than failing: redefining the tag makes the rule work again,
+        /// and writing a label nothing defines would put the catalog in a state the
+        /// assignment path itself refuses.
+        TagNotDefined,
+        /// Another rule in this same pass would write the opposite patch for the
+        /// same label on this title. Both candidates hold: whichever ran last would
+        /// win, so the outcome would depend on rule order rather than on what the
+        /// operator asked for, and that is an authoring mistake to surface rather
+        /// than a race to resolve.
+        TagPatchConflict,
+        /// A high-risk action on a season or episode subject whose files cannot
+        /// all be placed on that subject's episodes.
+        AmbiguousEpisodeFileCoverage,
+        /// The quality profile the rule decided names no single configured
+        /// profile now: it was renamed or removed after the rule was saved, or two
+        /// profiles share the name.
+        QualityProfileUnresolved,
+        /// The rule decided actions that cannot be applied together, such as
+        /// monitoring and unmonitoring, both moves, or a move and a delete.
+        /// Nothing is applied.
+        ActionsConflict,
+        /// The library a move names is not one configured library of the title's
+        /// kind now: it was renamed or removed after the rule was saved, or two
+        /// libraries share the name.
+        MoveLibraryUnresolved,
+        /// The library a move names holds another kind of title.
+        MoveLibraryFacetMismatch,
+        /// The root a move names is not a root of the title's library.
+        MoveRootNotInLibrary,
+        /// The move's plan was refused, or it went stale between the preview and
+        /// the start. The files stay where they are and the step retries.
+        MoveRefused,
+        /// What the rule decided for this subject cannot run as one sequence, such
+        /// as adding and removing the same tag, or a whole-title action decided
+        /// for a season or episode.
+        ActionsNotRunnable,
+        /// Fresh re-evaluation still matches but decides different actions than
+        /// the candidate carries. The next evaluation pass replaces the candidate.
+        ActionsChangedAtExecution,
+        /// The candidate carries an action its rule's current revision does not
+        /// declare. Nothing outside what the stored source can decide ever runs.
+        ActionNotDeclared,
+        /// Another rule recently did the opposite to this title's monitoring:
+        /// it monitored the title this rule would unmonitor or delete from, or
+        /// unmonitored or deleted from the title this rule would monitor. Acting
+        /// would undo the other rule's work, and the two would flip the title
+        /// every cycle, so whichever rule would act next holds instead.
+        MonitoringConflict,
+        /// The quality profile the candidate was decided for is no longer one of
+        /// the title's: it was removed or switched off since.
+        QualityProfileGone,
+        /// The transcode profile the rule names is not a configured profile now:
+        /// it was renamed or removed after the rule was saved.
+        TranscodeProfileUnresolved,
+        /// A file of the subject could not be queued for the transcode, such as
+        /// when no encoder can run it or its source is not analyzed yet. The
+        /// files stay as they are and the step retries.
+        TranscodeRefused,
+        /// Another worker holds the sequence step this candidate would run
+        /// next; the candidate is due again once it is released.
+        StepBusy,
+        /// The sequence's run was left open by a worker that stopped before it
+        /// finished, and was closed out as held.
+        Interrupted,
+    }
+
+    impl ExecutionReason {
+        /// Every variant, in the order the codes are listed.
+        pub const ALL: [Self; 41] = [
+            Self::RuleNotEligible,
+            Self::NoMatchAtExecution,
+            Self::UnknownAtExecution,
+            Self::PlaybackHold,
+            Self::PlaybackUnknown,
+            Self::WatchRecheckNewerPlay,
+            Self::WatchRecheckUncreditedPlay,
+            Self::WatchRecheckUnavailable,
+            Self::WatchRecheckUnmapped,
+            Self::WatchRecheckNewerFavorite,
+            Self::ActiveAcquisition,
+            Self::AcquisitionUnknown,
+            Self::StorageDeletionInProgress,
+            Self::ActionNotFullySupported,
+            Self::TitleMissing,
+            Self::LocationOperationHold,
+            Self::PassActionStepBudget,
+            Self::PassHighRiskStepBudget,
+            Self::ActionSucceeded,
+            Self::AlreadySatisfied,
+            Self::RetryPending,
+            Self::ActionFailed,
+            Self::LeaseReclaimed,
+            Self::TagNotDefined,
+            Self::TagPatchConflict,
+            Self::AmbiguousEpisodeFileCoverage,
+            Self::QualityProfileUnresolved,
+            Self::ActionsConflict,
+            Self::MoveLibraryUnresolved,
+            Self::MoveLibraryFacetMismatch,
+            Self::MoveRootNotInLibrary,
+            Self::MoveRefused,
+            Self::ActionsNotRunnable,
+            Self::ActionsChangedAtExecution,
+            Self::ActionNotDeclared,
+            Self::MonitoringConflict,
+            Self::QualityProfileGone,
+            Self::TranscodeProfileUnresolved,
+            Self::TranscodeRefused,
+            Self::StepBusy,
+            Self::Interrupted,
+        ];
+
+        /// The stable wire code.
+        pub const fn code(self) -> &'static str {
+            match self {
+                Self::RuleNotEligible => "rule_not_eligible",
+                Self::NoMatchAtExecution => "no_match_at_execution",
+                Self::UnknownAtExecution => "unknown_at_execution",
+                Self::PlaybackHold => "playback_hold",
+                Self::PlaybackUnknown => "playback_unknown",
+                Self::WatchRecheckNewerPlay => "watch_recheck_newer_play",
+                Self::WatchRecheckUncreditedPlay => "watch_recheck_uncredited_play",
+                Self::WatchRecheckUnavailable => "watch_recheck_unavailable",
+                Self::WatchRecheckUnmapped => "watch_recheck_unmapped",
+                Self::WatchRecheckNewerFavorite => "watch_recheck_newer_favorite",
+                Self::ActiveAcquisition => "active_acquisition",
+                Self::AcquisitionUnknown => "acquisition_unknown",
+                Self::StorageDeletionInProgress => "storage_deletion_in_progress",
+                Self::ActionNotFullySupported => "action_not_fully_supported",
+                Self::TitleMissing => "title_missing",
+                Self::LocationOperationHold => "location_operation_hold",
+                Self::PassActionStepBudget => "pass_action_step_budget",
+                Self::PassHighRiskStepBudget => "pass_high_risk_step_budget",
+                Self::ActionSucceeded => "action_succeeded",
+                Self::AlreadySatisfied => "already_satisfied",
+                Self::RetryPending => "retry_pending",
+                Self::ActionFailed => "action_failed",
+                Self::LeaseReclaimed => "lease_reclaimed",
+                Self::TagNotDefined => "tag_not_defined",
+                Self::TagPatchConflict => "tag_patch_conflict",
+                Self::AmbiguousEpisodeFileCoverage => "ambiguous_episode_file_coverage",
+                Self::QualityProfileUnresolved => "quality_profile_unresolved",
+                Self::ActionsConflict => "actions_conflict",
+                Self::MoveLibraryUnresolved => "move_library_unresolved",
+                Self::MoveLibraryFacetMismatch => "move_library_facet_mismatch",
+                Self::MoveRootNotInLibrary => "move_root_not_in_library",
+                Self::MoveRefused => "move_refused",
+                Self::ActionsNotRunnable => "actions_not_runnable",
+                Self::ActionsChangedAtExecution => "actions_changed_at_execution",
+                Self::ActionNotDeclared => "action_not_declared",
+                Self::MonitoringConflict => "monitoring_conflict",
+                Self::QualityProfileGone => "quality_profile_gone",
+                Self::TranscodeProfileUnresolved => "transcode_profile_unresolved",
+                Self::TranscodeRefused => "transcode_refused",
+                Self::StepBusy => "step_busy",
+                Self::Interrupted => "interrupted",
+            }
+        }
+
+        /// The variant a code names; `None` for a code this build does not know.
+        pub fn from_code(code: &str) -> Option<Self> {
+            Self::ALL.into_iter().find(|variant| variant.code() == code)
+        }
+    }
+
+    /// The code of [`ExecutionReason::RuleNotEligible`].
+    pub const RULE_NOT_ELIGIBLE: &str = ExecutionReason::RuleNotEligible.code();
+    /// The code of [`ExecutionReason::NoMatchAtExecution`].
+    pub const NO_MATCH_AT_EXECUTION: &str = ExecutionReason::NoMatchAtExecution.code();
+    /// The code of [`ExecutionReason::UnknownAtExecution`].
+    pub const UNKNOWN_AT_EXECUTION: &str = ExecutionReason::UnknownAtExecution.code();
+    /// The code of [`ExecutionReason::PlaybackHold`].
+    pub const PLAYBACK_HOLD: &str = ExecutionReason::PlaybackHold.code();
+    /// The code of [`ExecutionReason::PlaybackUnknown`].
+    pub const PLAYBACK_UNKNOWN: &str = ExecutionReason::PlaybackUnknown.code();
+    /// The code of [`ExecutionReason::WatchRecheckNewerPlay`].
+    pub const WATCH_RECHECK_NEWER_PLAY: &str = ExecutionReason::WatchRecheckNewerPlay.code();
+    /// The code of [`ExecutionReason::WatchRecheckUncreditedPlay`].
+    pub const WATCH_RECHECK_UNCREDITED_PLAY: &str =
+        ExecutionReason::WatchRecheckUncreditedPlay.code();
+    /// The code of [`ExecutionReason::WatchRecheckUnavailable`].
+    pub const WATCH_RECHECK_UNAVAILABLE: &str = ExecutionReason::WatchRecheckUnavailable.code();
+    /// The code of [`ExecutionReason::WatchRecheckUnmapped`].
+    pub const WATCH_RECHECK_UNMAPPED: &str = ExecutionReason::WatchRecheckUnmapped.code();
+    /// The code of [`ExecutionReason::WatchRecheckNewerFavorite`].
+    pub const WATCH_RECHECK_NEWER_FAVORITE: &str =
+        ExecutionReason::WatchRecheckNewerFavorite.code();
+    /// The code of [`ExecutionReason::ActiveAcquisition`].
+    pub const ACTIVE_ACQUISITION: &str = ExecutionReason::ActiveAcquisition.code();
+    /// The code of [`ExecutionReason::AcquisitionUnknown`].
+    pub const ACQUISITION_UNKNOWN: &str = ExecutionReason::AcquisitionUnknown.code();
+    /// The code of [`ExecutionReason::StorageDeletionInProgress`].
+    pub const STORAGE_DELETION_IN_PROGRESS: &str =
+        ExecutionReason::StorageDeletionInProgress.code();
+    /// The code of [`ExecutionReason::ActionNotFullySupported`].
+    pub const ACTION_NOT_FULLY_SUPPORTED: &str = ExecutionReason::ActionNotFullySupported.code();
+    /// The code of [`ExecutionReason::TitleMissing`].
+    pub const TITLE_MISSING: &str = ExecutionReason::TitleMissing.code();
+    /// The code of [`ExecutionReason::LocationOperationHold`].
+    pub const LOCATION_OPERATION_HOLD: &str = ExecutionReason::LocationOperationHold.code();
+    /// The code of [`ExecutionReason::PassActionStepBudget`].
+    pub const PASS_ACTION_STEP_BUDGET: &str = ExecutionReason::PassActionStepBudget.code();
+    /// The code of [`ExecutionReason::PassHighRiskStepBudget`].
+    pub const PASS_HIGH_RISK_STEP_BUDGET: &str = ExecutionReason::PassHighRiskStepBudget.code();
+    /// The code of [`ExecutionReason::ActionSucceeded`].
+    pub const ACTION_SUCCEEDED: &str = ExecutionReason::ActionSucceeded.code();
+    /// The code of [`ExecutionReason::AlreadySatisfied`].
+    pub const ALREADY_SATISFIED: &str = ExecutionReason::AlreadySatisfied.code();
+    /// The code of [`ExecutionReason::RetryPending`].
+    pub const RETRY_PENDING: &str = ExecutionReason::RetryPending.code();
+    /// The code of [`ExecutionReason::ActionFailed`].
+    pub const ACTION_FAILED: &str = ExecutionReason::ActionFailed.code();
+    /// The code of [`ExecutionReason::LeaseReclaimed`].
+    pub const LEASE_RECLAIMED: &str = ExecutionReason::LeaseReclaimed.code();
+    /// The code of [`ExecutionReason::TagNotDefined`].
+    pub const TAG_NOT_DEFINED: &str = ExecutionReason::TagNotDefined.code();
+    /// The code of [`ExecutionReason::TagPatchConflict`].
+    pub const TAG_PATCH_CONFLICT: &str = ExecutionReason::TagPatchConflict.code();
+    /// The code of [`ExecutionReason::MonitoringConflict`].
+    pub const MONITORING_CONFLICT: &str = ExecutionReason::MonitoringConflict.code();
+    /// The code of [`ExecutionReason::AmbiguousEpisodeFileCoverage`].
+    pub const AMBIGUOUS_EPISODE_FILE_COVERAGE: &str =
+        ExecutionReason::AmbiguousEpisodeFileCoverage.code();
+    /// The code of [`ExecutionReason::QualityProfileUnresolved`].
+    pub const QUALITY_PROFILE_UNRESOLVED: &str = ExecutionReason::QualityProfileUnresolved.code();
+    /// The code of [`ExecutionReason::ActionsNotRunnable`].
+    pub const ACTIONS_NOT_RUNNABLE: &str = ExecutionReason::ActionsNotRunnable.code();
+    /// The code of [`ExecutionReason::ActionsChangedAtExecution`].
+    pub const ACTIONS_CHANGED_AT_EXECUTION: &str =
+        ExecutionReason::ActionsChangedAtExecution.code();
+    /// The code of [`ExecutionReason::ActionNotDeclared`].
+    pub const ACTION_NOT_DECLARED: &str = ExecutionReason::ActionNotDeclared.code();
+    /// The code of [`ExecutionReason::ActionsConflict`].
+    pub const ACTIONS_CONFLICT: &str = ExecutionReason::ActionsConflict.code();
+    /// The code of [`ExecutionReason::MoveLibraryUnresolved`].
+    pub const MOVE_LIBRARY_UNRESOLVED: &str = ExecutionReason::MoveLibraryUnresolved.code();
+    /// The code of [`ExecutionReason::MoveLibraryFacetMismatch`].
+    pub const MOVE_LIBRARY_FACET_MISMATCH: &str = ExecutionReason::MoveLibraryFacetMismatch.code();
+    /// The code of [`ExecutionReason::MoveRootNotInLibrary`].
+    pub const MOVE_ROOT_NOT_IN_LIBRARY: &str = ExecutionReason::MoveRootNotInLibrary.code();
+    /// The code of [`ExecutionReason::MoveRefused`].
+    pub const MOVE_REFUSED: &str = ExecutionReason::MoveRefused.code();
+    /// The code of [`ExecutionReason::QualityProfileGone`].
+    pub const QUALITY_PROFILE_GONE: &str = ExecutionReason::QualityProfileGone.code();
+    /// The code of [`ExecutionReason::TranscodeProfileUnresolved`].
+    pub const TRANSCODE_PROFILE_UNRESOLVED: &str =
+        ExecutionReason::TranscodeProfileUnresolved.code();
+    /// The code of [`ExecutionReason::TranscodeRefused`].
+    pub const TRANSCODE_REFUSED: &str = ExecutionReason::TranscodeRefused.code();
+    /// The code of [`ExecutionReason::StepBusy`].
+    pub const STEP_BUSY: &str = ExecutionReason::StepBusy.code();
+    /// The code of [`ExecutionReason::Interrupted`].
+    pub const INTERRUPTED: &str = ExecutionReason::Interrupted.code();
 
     /// Every code above.
     pub const ALL: &[&str] = &[
@@ -389,11 +588,13 @@ pub mod execution_reason {
         QUALITY_PROFILE_GONE,
         TRANSCODE_PROFILE_UNRESOLVED,
         TRANSCODE_REFUSED,
+        STEP_BUSY,
+        INTERRUPTED,
     ];
 
     #[cfg(test)]
     mod tests {
-        use super::ALL;
+        use super::{ALL, ExecutionReason};
         use std::collections::BTreeSet;
 
         #[test]
@@ -413,7 +614,64 @@ pub mod execution_reason {
                     "{reason} has a stray underscore"
                 );
             }
-            assert_eq!(ALL.len(), 39);
+            assert_eq!(ALL.len(), 41);
+        }
+
+        #[test]
+        fn execution_reasons_keep_their_stored_codes() {
+            assert_eq!(ExecutionReason::ALL.len(), 41);
+            for reason in ExecutionReason::ALL {
+                assert_eq!(ExecutionReason::from_code(reason.code()), Some(reason));
+            }
+            assert_eq!(ExecutionReason::from_code("not_a_lifecycle_reason"), None);
+            let codes = ExecutionReason::ALL.map(ExecutionReason::code);
+            assert_eq!(
+                codes,
+                [
+                    "rule_not_eligible",
+                    "no_match_at_execution",
+                    "unknown_at_execution",
+                    "playback_hold",
+                    "playback_unknown",
+                    "watch_recheck_newer_play",
+                    "watch_recheck_uncredited_play",
+                    "watch_recheck_unavailable",
+                    "watch_recheck_unmapped",
+                    "watch_recheck_newer_favorite",
+                    "active_acquisition",
+                    "acquisition_unknown",
+                    "storage_deletion_in_progress",
+                    "action_not_fully_supported",
+                    "title_missing",
+                    "location_operation_hold",
+                    "pass_action_step_budget",
+                    "pass_high_risk_step_budget",
+                    "action_succeeded",
+                    "already_satisfied",
+                    "retry_pending",
+                    "action_failed",
+                    "lease_reclaimed",
+                    "tag_not_defined",
+                    "tag_patch_conflict",
+                    "ambiguous_episode_file_coverage",
+                    "quality_profile_unresolved",
+                    "actions_conflict",
+                    "move_library_unresolved",
+                    "move_library_facet_mismatch",
+                    "move_root_not_in_library",
+                    "move_refused",
+                    "actions_not_runnable",
+                    "actions_changed_at_execution",
+                    "action_not_declared",
+                    "monitoring_conflict",
+                    "quality_profile_gone",
+                    "transcode_profile_unresolved",
+                    "transcode_refused",
+                    "step_busy",
+                    "interrupted",
+                ]
+            );
+            assert_eq!(codes, *ALL);
         }
     }
 }
@@ -496,11 +754,11 @@ impl LifecycleSequencePassBudget {
         }
     }
 
-    pub(super) fn hold_reason_before_dispatch(&self, high_risk: bool) -> Option<&'static str> {
+    pub(super) fn hold_reason_before_dispatch(&self, high_risk: bool) -> Option<ExecutionReason> {
         if self.remaining_rule_steps == 0 {
-            Some(execution_reason::PASS_ACTION_STEP_BUDGET)
+            Some(ExecutionReason::PassActionStepBudget)
         } else if high_risk && self.remaining_high_risk_steps == 0 {
-            Some(execution_reason::PASS_HIGH_RISK_STEP_BUDGET)
+            Some(ExecutionReason::PassHighRiskStepBudget)
         } else {
             None
         }
@@ -546,7 +804,7 @@ pub(super) enum SafetyDecision {
     /// Act on this title, which every check has just seen fresh.
     Proceed(Box<Title>, Box<scryer_rules::lifecycle::LifecycleInput>),
     /// Refuse and block the candidate with this reason.
-    Hold(&'static str),
+    Hold(ExecutionReason),
     /// The subject stopped matching (or vanished); cancel the candidate.
     Cancel(&'static str),
     /// An exclusion now covers the subject.
@@ -568,7 +826,7 @@ pub(super) enum ActionResult {
     /// Capacity or another live execution fact became unknown after work had
     /// started. Keep the journal and remaining manifest for a later recheck.
     Held {
-        reason: &'static str,
+        reason: ExecutionReason,
         detail: serde_json::Value,
     },
 }
@@ -960,7 +1218,7 @@ impl AppUseCase {
             .map(|run| {
                 let title_name =
                     crate::lifecycle_rules::evaluation::lifecycle_title_name(&names, &run.title_id);
-                let subject_label = serde_json::from_str::<serde_json::Value>(&run.detail)
+                let subject_label = scryer_codec::json::from_str::<serde_json::Value>(&run.detail)
                     .ok()
                     .and_then(|detail| {
                         detail
@@ -1753,17 +2011,17 @@ impl AppUseCase {
             Err(AppError::NotFound(_) | AppError::NotFoundReason { .. }) => {
                 return SafetyDecision::Cancel(execution_reason::RULE_NOT_ELIGIBLE);
             }
-            Err(_) => return SafetyDecision::Hold(execution_reason::RULE_NOT_ELIGIBLE),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::RuleNotEligible),
         };
         let gates = match self.load_lifecycle_gates().await {
             Ok(gates) => gates,
-            Err(_) => return SafetyDecision::Hold(execution_reason::RULE_NOT_ELIGIBLE),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::RuleNotEligible),
         };
         if detail.refusal().is_some()
             || candidate.action_kind != ACTION_SEQUENCE_KIND
             || detail.revision.revision_number != candidate.revision_number
         {
-            return SafetyDecision::Hold(execution_reason::RULE_NOT_ELIGIBLE);
+            return SafetyDecision::Hold(ExecutionReason::RuleNotEligible);
         }
         // Only what the stored revision's source can decide ever runs. The
         // steps were built from the candidate's decided actions, which must
@@ -1771,19 +2029,19 @@ impl AppUseCase {
         let Some(decided) = super::declared_actions::decided_actions_from_json(
             candidate.decided_actions_json.as_deref(),
         ) else {
-            return SafetyDecision::Hold(execution_reason::ACTIONS_NOT_RUNNABLE);
+            return SafetyDecision::Hold(ExecutionReason::ActionsNotRunnable);
         };
         // The candidate's subject is the level its actions were decided at;
         // each decided action must be one the revision defines at that level.
         let Some(level) = super::evaluation::subject_level(&candidate.subject_kind) else {
-            return SafetyDecision::Hold(execution_reason::ACTION_NOT_FULLY_SUPPORTED);
+            return SafetyDecision::Hold(ExecutionReason::ActionNotFullySupported);
         };
         if decided
             .heads()
             .iter()
             .any(|head| !detail.declared_actions.defines_at(*head, level))
         {
-            return SafetyDecision::Hold(execution_reason::ACTION_NOT_DECLARED);
+            return SafetyDecision::Hold(ExecutionReason::ActionNotDeclared);
         }
         let high_risk = sequence
             .steps
@@ -1805,7 +2063,7 @@ impl AppUseCase {
                 gates.reversible_effects_enabled
             };
         if !still_eligible {
-            return SafetyDecision::Hold(execution_reason::RULE_NOT_ELIGIBLE);
+            return SafetyDecision::Hold(ExecutionReason::RuleNotEligible);
         }
 
         // (1b) Tag actions: the vocabulary has to still exist, and no sibling
@@ -1824,18 +2082,18 @@ impl AppUseCase {
             .collect();
         if !tag_labels.is_empty() {
             let Some(tag_conflicts) = tag_conflicts else {
-                return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution);
             };
             if tag_conflicts.contains(&candidate.title_id) {
-                return SafetyDecision::Hold(execution_reason::TAG_PATCH_CONFLICT);
+                return SafetyDecision::Hold(ExecutionReason::TagPatchConflict);
             }
             let tag_labels: Vec<String> = tag_labels.into_iter().cloned().collect();
             match self.undefined_title_tag_labels(&tag_labels).await {
                 Ok(undefined) if !undefined.is_empty() => {
-                    return SafetyDecision::Hold(execution_reason::TAG_NOT_DEFINED);
+                    return SafetyDecision::Hold(ExecutionReason::TagNotDefined);
                 }
                 Ok(_) => {}
-                Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
             }
         }
 
@@ -1847,7 +2105,7 @@ impl AppUseCase {
             .await
         {
             Ok(exclusions) => exclusions,
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         // (3) Fresh matcher re-evaluation on current facts.
         let title = match self
@@ -1859,7 +2117,7 @@ impl AppUseCase {
         {
             Ok(Some(title)) => title,
             Ok(None) => return SafetyDecision::Cancel(execution_reason::TITLE_MISSING),
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         // The rule's library scope is re-checked against the *fresh* rule and the
         // *fresh* title, for the same reason its arming is: scope is the blast
@@ -1881,7 +2139,7 @@ impl AppUseCase {
                         crate::lifecycle_rules::evaluation::candidate_reason::OUT_OF_SCOPE,
                     );
                 }
-                Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
             }
         }
         // The candidate is re-evaluated as the same evaluation it was decided
@@ -1894,7 +2152,7 @@ impl AppUseCase {
             .await
         {
             Ok(names) => names,
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         let evaluation = match self
             .lifecycle_title_evaluation_now(&title, &candidate.profile_slot, quality_profiles)
@@ -1917,7 +2175,7 @@ impl AppUseCase {
                     .await
                 {
                     Ok(steps) => steps,
-                    Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                    Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
                 };
                 match self
                     .lifecycle_switched_off_profile_evaluation(
@@ -1932,24 +2190,26 @@ impl AppUseCase {
                     Ok(None) => {
                         return SafetyDecision::Cancel(execution_reason::QUALITY_PROFILE_GONE);
                     }
-                    Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                    Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
                 }
             }
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         let action_subject = match candidate.subject_kind.as_str() {
-            "title" if title.facet == scryer_domain::MediaFacet::Movie => ActionSubjectKind::Movie,
+            "title" if !crate::facet_definition(&title.facet).has_episodes => {
+                ActionSubjectKind::Movie
+            }
             "title" => ActionSubjectKind::Show,
             "season" => ActionSubjectKind::Season,
             "episode" => ActionSubjectKind::Episode,
-            _ => return SafetyDecision::Hold(execution_reason::RULE_NOT_ELIGIBLE),
+            _ => return SafetyDecision::Hold(ExecutionReason::RuleNotEligible),
         };
         if sequence
             .steps
             .iter()
             .any(|step| !step.descriptor().supports_subject(action_subject))
         {
-            return SafetyDecision::Hold(execution_reason::ACTION_NOT_FULLY_SUPPORTED);
+            return SafetyDecision::Hold(ExecutionReason::ActionNotFullySupported);
         }
         // (3b) A location operation that owns the title. Every action waits
         // for it the way destructive work waits for playback and acquisition
@@ -1966,9 +2226,9 @@ impl AppUseCase {
         {
             Ok(None) => {}
             Ok(Some(_)) => {
-                return SafetyDecision::Hold(execution_reason::LOCATION_OPERATION_HOLD);
+                return SafetyDecision::Hold(ExecutionReason::LocationOperationHold);
             }
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         }
         // (3c) The title's lifecycle claims, for the fact builder below, so
         // preview, the scheduled pass, and this recheck all decide on one
@@ -1983,7 +2243,7 @@ impl AppUseCase {
             // A claim store Scryer cannot read is a hold for a high-risk
             // action, and unknown claim facts for everything else.
             Err(_) if high_risk => {
-                return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution);
             }
             Err(_) => None,
         };
@@ -1992,7 +2252,7 @@ impl AppUseCase {
             .await
         {
             Ok(files) => files,
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         let library = libraries
             .get(&title.library_id)
@@ -2015,7 +2275,7 @@ impl AppUseCase {
             .await
         {
             Ok(series_movies) => series_movies,
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         // A people lookup that fails holds, like every other unresolvable
         // signal on this path: re-evaluating on a fact snapshot Scryer could
@@ -2025,25 +2285,25 @@ impl AppUseCase {
             .await
         {
             Ok(requesters) => requesters,
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         let usernames = match self.lifecycle_usernames_by_id().await {
             Ok(usernames) => usernames,
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         // Watch signals are resolved on the same fail-closed terms: a gate or
         // signal read that errors holds, and a gate that is merely closed makes
         // every watch fact unknown, which holds any rule that reads one.
         let watch_context = match self.lifecycle_watch_context().await {
             Ok(context) => context,
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         let signals_by_title = match self
             .lifecycle_watch_signals_for_titles(&watch_context, std::slice::from_ref(&title))
             .await
         {
             Ok(signals) => signals,
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         let (watch_context, audience_by_title) = self
             .lifecycle_audience_plays_for_titles(&watch_context, std::slice::from_ref(&title))
@@ -2090,13 +2350,13 @@ impl AppUseCase {
             Err(AppError::NotFound(_) | AppError::NotFoundReason { .. }) => {
                 return SafetyDecision::Cancel(execution_reason::TITLE_MISSING);
             }
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         if subject.excluded_by(&title.id, &exclusions) {
             return SafetyDecision::Excluded;
         }
         if high_risk && candidate.subject_kind != "title" && subject.ambiguous_files {
-            return SafetyDecision::Hold(execution_reason::AMBIGUOUS_EPISODE_FILE_COVERAGE);
+            return SafetyDecision::Hold(ExecutionReason::AmbiguousEpisodeFileCoverage);
         }
         let sequence_delete_files_step_id = sequence
             .steps
@@ -2109,7 +2369,7 @@ impl AppUseCase {
                 .await
             {
                 Ok(checkpoint) => checkpoint,
-                Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
             }
         } else {
             None
@@ -2135,7 +2395,7 @@ impl AppUseCase {
         let title_subject = match title_subject {
             None => None,
             Some(Ok(title_subject)) => Some(title_subject),
-            Some(Err(_)) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Some(Err(_)) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         let source_reads = recheck_shared.source_reads;
         let storage_roots = match recheck_shared
@@ -2144,7 +2404,7 @@ impl AppUseCase {
             .await
         {
             Ok(roots) => roots,
-            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         let mut capacities = super::storage::LifecycleStorageCapacityMemo::default();
         // Re-read like everything else here: a title that joined a list since
@@ -2244,7 +2504,7 @@ impl AppUseCase {
                 scryer_rules::lifecycle::Observation::Known { .. }
             )
         {
-            return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+            return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution);
         }
         {
             let completed_steps = match self
@@ -2259,7 +2519,7 @@ impl AppUseCase {
                 .await
             {
                 Ok(steps) => steps,
-                Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
             };
             if let Err(reason) = self
                 .restore_sequence_own_effects(
@@ -2303,7 +2563,7 @@ impl AppUseCase {
                             && sibling.revision_number == candidate.revision_number
                     })
                     .collect(),
-                Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
             };
             if !siblings.is_empty() {
                 let mut reads = StartedDeleteReads::default();
@@ -2340,7 +2600,7 @@ impl AppUseCase {
                         }
                         Ok(None) => {}
                         Err(_) => {
-                            return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                            return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution);
                         }
                     }
                 }
@@ -2357,7 +2617,7 @@ impl AppUseCase {
                     None => None,
                     Some(Ok(title_subject)) => Some(title_subject),
                     Some(Err(_)) => {
-                        return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                        return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution);
                     }
                 };
                 let whole_profile = super::profile_evaluations::whole_title_evaluation(
@@ -2482,9 +2742,7 @@ impl AppUseCase {
                 if let Some(stored) = candidate.decided_actions_json.as_deref() {
                     let stored = super::declared_actions::decided_actions_from_json(Some(stored));
                     if stored.as_ref() != decision.as_ref().map(|decision| &decision.actions) {
-                        return SafetyDecision::Hold(
-                            execution_reason::ACTIONS_CHANGED_AT_EXECUTION,
-                        );
+                        return SafetyDecision::Hold(ExecutionReason::ActionsChangedAtExecution);
                     }
                 }
                 // The title now deciding an action that conflicts with this
@@ -2518,7 +2776,7 @@ impl AppUseCase {
                         )
                         .is_some()
                     {
-                        return SafetyDecision::Hold(execution_reason::ACTIONS_CONFLICT);
+                        return SafetyDecision::Hold(ExecutionReason::ActionsConflict);
                     }
                 }
                 // A quality profile's candidate holds when the whole-title
@@ -2531,7 +2789,7 @@ impl AppUseCase {
                 {
                     let Some(level) = super::evaluation::subject_level(&candidate.subject_kind)
                     else {
-                        return SafetyDecision::Hold(execution_reason::RULE_NOT_ELIGIBLE);
+                        return SafetyDecision::Hold(ExecutionReason::RuleNotEligible);
                     };
                     let whole = evaluator
                         .evaluate(whole_input)
@@ -2539,11 +2797,11 @@ impl AppUseCase {
                         .and_then(|result| result.records.into_iter().next())
                         .map(|record| record.decision);
                     let Some(whole) = whole else {
-                        return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                        return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution);
                     };
                     match whole.outcome {
                         LifecycleOutcome::Unknown => {
-                            return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                            return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution);
                         }
                         LifecycleOutcome::Match
                             if whole.actions.conflict().is_some()
@@ -2553,7 +2811,7 @@ impl AppUseCase {
                                 )
                                 .is_some() =>
                         {
-                            return SafetyDecision::Hold(execution_reason::ACTIONS_CONFLICT);
+                            return SafetyDecision::Hold(ExecutionReason::ActionsConflict);
                         }
                         _ => {}
                     }
@@ -2573,7 +2831,7 @@ impl AppUseCase {
                         )
                         .is_some()
                     {
-                        return SafetyDecision::Hold(execution_reason::ACTIONS_CONFLICT);
+                        return SafetyDecision::Hold(ExecutionReason::ActionsConflict);
                     }
                 }
             }
@@ -2581,7 +2839,7 @@ impl AppUseCase {
                 return SafetyDecision::Cancel(execution_reason::NO_MATCH_AT_EXECUTION);
             }
             Some(LifecycleOutcome::Unknown) | None => {
-                return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution);
             }
         }
 
@@ -2624,7 +2882,7 @@ impl AppUseCase {
                 {
                     Ok(mut stored) => stored.remove(&title.id).unwrap_or_default(),
                     Err(_) => {
-                        return SafetyDecision::Hold(execution_reason::WATCH_RECHECK_UNAVAILABLE);
+                        return SafetyDecision::Hold(ExecutionReason::WatchRecheckUnavailable);
                     }
                 }
             };
@@ -2649,7 +2907,7 @@ impl AppUseCase {
                 {
                     Ok(mut stored) => Some(stored.remove(&title.id).unwrap_or_default()),
                     Err(_) => {
-                        return SafetyDecision::Hold(execution_reason::WATCH_RECHECK_UNAVAILABLE);
+                        return SafetyDecision::Hold(ExecutionReason::WatchRecheckUnavailable);
                     }
                 }
             } else {
@@ -2692,7 +2950,7 @@ impl AppUseCase {
             info!(
                 rule_set_id = candidate.rule_set_id.as_str(),
                 title_id = title.id.as_str(),
-                reason = code,
+                reason = code.code(),
                 playback = playback.describe().as_str(),
                 "lifecycle action held for playback"
             );
@@ -2703,10 +2961,10 @@ impl AppUseCase {
         match self.title_has_active_acquisition(&candidate.title_id).await {
             Ok(LifecycleActivityCheck::Clear) => {}
             Ok(LifecycleActivityCheck::Active) => {
-                return SafetyDecision::Hold(execution_reason::ACTIVE_ACQUISITION);
+                return SafetyDecision::Hold(ExecutionReason::ActiveAcquisition);
             }
             Ok(LifecycleActivityCheck::Unknown { .. }) | Err(_) => {
-                return SafetyDecision::Hold(execution_reason::ACQUISITION_UNKNOWN);
+                return SafetyDecision::Hold(ExecutionReason::AcquisitionUnknown);
             }
         }
 
@@ -2784,13 +3042,13 @@ impl AppUseCase {
         input: &mut scryer_rules::lifecycle::LifecycleInput,
         effects: SequenceOwnEffects,
         evidence: OwnMonitoringEvidence<'_>,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), ExecutionReason> {
         if let Some(checkpoint) = deletion_checkpoint {
             checkpoint.restore_sequence_owned_file_deltas(input);
         }
         let sequence_hash = match sequence.content_hash() {
             Ok(hash) => hash,
-            Err(_) => return Err(execution_reason::RULE_NOT_ELIGIBLE),
+            Err(_) => return Err(ExecutionReason::RuleNotEligible),
         };
         for step in &sequence.steps {
             let Some(run) = completed_steps
@@ -2808,21 +3066,22 @@ impl AppUseCase {
                 &sequence_hash,
                 step,
             ) {
-                return Err(execution_reason::RULE_NOT_ELIGIBLE);
+                return Err(ExecutionReason::RuleNotEligible);
             }
-            let before = serde_json::from_str::<serde_json::Value>(&run.before_state_json)
+            let before = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json)
                 .map_err(|_| ())
                 .ok();
-            let provenance = serde_json::from_str::<serde_json::Value>(&run.provenance_json)
-                .map_err(|_| ())
-                .ok();
+            let provenance =
+                scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json)
+                    .map_err(|_| ())
+                    .ok();
             match step.kind {
                 crate::lifecycle_rules::LifecycleActionStepKind::Unmonitor => {
                     let crate::lifecycle_rules::LifecycleActionStepParameters::Unmonitor {
                         include_descendants,
                     } = &step.parameters
                     else {
-                        return Err(execution_reason::RULE_NOT_ELIGIBLE);
+                        return Err(ExecutionReason::RuleNotEligible);
                     };
                     let monitoring_changed = provenance
                         .as_ref()
@@ -2867,7 +3126,7 @@ impl AppUseCase {
                         // prerequisite immediately before every unlink.
                         Ok(false) => {}
                         Err(_) => {
-                            return Err(execution_reason::UNKNOWN_AT_EXECUTION);
+                            return Err(ExecutionReason::UnknownAtExecution);
                         }
                     }
                 }
@@ -2907,7 +3166,7 @@ impl AppUseCase {
                         }
                         Ok(false) => {}
                         Err(_) => {
-                            return Err(execution_reason::UNKNOWN_AT_EXECUTION);
+                            return Err(ExecutionReason::UnknownAtExecution);
                         }
                     }
                 }
@@ -3169,7 +3428,7 @@ impl AppUseCase {
                 let Some(fresh_title) = self.services.catalog.titles.get_by_id(&title.id).await?
                 else {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", title.id),
                     ));
                 };
@@ -3216,7 +3475,7 @@ impl AppUseCase {
             OwnMonitoringEvidence::Catalog if title_kind => {
                 let Some(fresh) = self.services.catalog.titles.get_by_id(&title.id).await? else {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", title.id),
                     ));
                 };
@@ -3504,7 +3763,10 @@ pub(crate) fn declared_candidate_sequence(
         return Err(execution_reason::ACTIONS_NOT_RUNNABLE);
     };
     let subject = match candidate.subject_kind.as_str() {
-        "title" if candidate.facet == scryer_domain::MediaFacet::Movie.as_str() => {
+        "title"
+            if crate::facet_definition_by_id(&candidate.facet)
+                .is_some_and(|definition| !definition.has_episodes) =>
+        {
             ActionSubjectKind::Movie
         }
         "title" => ActionSubjectKind::Show,

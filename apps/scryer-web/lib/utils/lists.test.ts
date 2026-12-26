@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Facet } from "../types/titles.ts";
 import {
+  listKindLabelKey,
   listMembershipMetadataLookup,
   listTitleWithoutYear,
   listMembershipReasonKey,
@@ -1567,4 +1569,11 @@ test("an inherited episode policy names what the route's library resolves it to"
       null,
     );
   }
+});
+
+test("a list kind has its own label, and an unknown one a generic label", () => {
+  assert.equal(listKindLabelKey("MOVIE"), "lists.kind.movie");
+  assert.equal(listKindLabelKey("SERIES"), "lists.kind.series");
+  assert.equal(listKindLabelKey("ANIME"), "lists.kind.anime");
+  assert.equal(listKindLabelKey("BOOK" as Facet), "label.unknown");
 });

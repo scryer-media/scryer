@@ -188,7 +188,7 @@ fn encrypt_credential(
     credential: &ListAccountCredential,
     key: Option<&EncryptionKey>,
 ) -> AppResult<String> {
-    let plain = serde_json::to_string(credential).map_err(|error| {
+    let plain = scryer_codec::json::to_string(credential).map_err(|error| {
         AppError::Repository(format!("failed to encode {CREDENTIAL_LABEL}: {error}"))
     })?;
     maybe_encrypt_value(key, &plain)
@@ -199,7 +199,7 @@ fn decrypt_credential(
     key: Option<&EncryptionKey>,
 ) -> AppResult<ListAccountCredential> {
     let plain = decrypt_value(key, stored, CREDENTIAL_LABEL, true)?;
-    serde_json::from_str(&plain)
+    scryer_codec::json::from_str(&plain)
         .map_err(|error| AppError::Repository(format!("invalid {CREDENTIAL_LABEL}: {error}")))
 }
 

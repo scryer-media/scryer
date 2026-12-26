@@ -73,6 +73,10 @@ import {
   hiddenFacetsToUiSettings,
 } from "@/lib/facets/visibility";
 import { useInstanceDisabledFacets } from "@/lib/facets/use-facets";
+import {
+  useInstanceFeatures,
+  useInstanceFeaturesLoaded,
+} from "@/lib/context/instance-features-context";
 import type { UiSettingsFacet } from "@/lib/types/settings";
 import {
   PANEL_CLASS,
@@ -95,6 +99,11 @@ type Props = {
   hiddenFacets: UiSettingsFacet[];
   savingHiddenFacets: boolean;
   onHiddenFacetsChange: (value: UiSettingsFacet[]) => void;
+  discoveryShowAdult: boolean;
+  /** True until the saved settings are known. */
+  discoveryShowAdultDisabled: boolean;
+  savingDiscoveryShowAdult: boolean;
+  onDiscoveryShowAdultChange: (value: boolean) => void;
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
@@ -272,6 +281,10 @@ export function SettingsProfileSection({
   hiddenFacets,
   savingHiddenFacets,
   onHiddenFacetsChange,
+  discoveryShowAdult,
+  discoveryShowAdultDisabled,
+  savingDiscoveryShowAdult,
+  onDiscoveryShowAdultChange,
   currentPassword,
   newPassword,
   confirmPassword,
@@ -339,6 +352,10 @@ export function SettingsProfileSection({
   onStartOidcLink,
 }: Props) {
   const t = useTranslate();
+  // While an administrator does not allow adult content the choice shows as off
+  // and cannot be turned on. What the user saved is kept.
+  const { adultContentAllowed } = useInstanceFeatures();
+  const instanceFeaturesLoaded = useInstanceFeaturesLoaded();
   const dateTimeFormat = useUiDateTimeFormat();
   const { resolvedTheme, theme } = useTheme();
   const [pendingTotpAction, setPendingTotpAction] =
@@ -578,7 +595,7 @@ export function SettingsProfileSection({
                   disabled={savingHighlightColor !== null || appearanceSaving}
                   onClick={() => onSelectHighlightColor(preset.value)}
                   className={cn(
-                    "relative size-8 shrink-0 rounded-[9px] border-0 outline-none transition",
+                    "touch-target relative size-8 shrink-0 rounded-[9px] border-0 outline-none transition",
                     "focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--scry-card2)]",
                     "disabled:cursor-not-allowed",
                     selected
@@ -649,6 +666,34 @@ export function SettingsProfileSection({
           saving={savingHiddenFacets}
           onChange={onHiddenFacetsChange}
         />
+        <div className={PROFILE_ROW_CARD_CLASS}>
+          <div className="space-y-1">
+            <div className="font-medium text-[var(--scry-ink2)]">
+              {t("profile.discoveryShowAdult")}
+            </div>
+            <p className={`${PROFILE_MUTED_TEXT_CLASS} max-w-xs`}>
+              {adultContentAllowed || !instanceFeaturesLoaded
+                ? t("profile.discoveryShowAdultDescription")
+                : t("profile.discoveryShowAdultNotAllowed")}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {savingDiscoveryShowAdult ? (
+              <LoadingMark className="h-4 w-4 text-[var(--scry-muted3)]" />
+            ) : null}
+            <SettingsToggleSwitch
+              id="settings-profile-discovery-show-adult"
+              checked={adultContentAllowed && discoveryShowAdult}
+              disabled={
+                !adultContentAllowed ||
+                discoveryShowAdultDisabled ||
+                savingDiscoveryShowAdult
+              }
+              onChange={onDiscoveryShowAdultChange}
+              ariaLabel={t("profile.discoveryShowAdult")}
+            />
+          </div>
+        </div>
       </div>
 
       <SavedFiltersProfileCard />
@@ -813,7 +858,7 @@ export function SettingsProfileSection({
             </div>
           ) : totpStatus?.enabled ? (
             <div className={`${PANEL_INSET_CLASS} space-y-3 p-4`}>
-              <div className="grid gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 text-sm text-[var(--scry-muted3)] sm:grid-cols-3">
                 <div>
                   <span className="text-[var(--scry-ink2)]">
                     {t("profile.totpEnabledAt")}:{" "}
@@ -839,7 +884,7 @@ export function SettingsProfileSection({
                   <div className="mb-2 text-sm font-medium">
                     {t("profile.totpRecoveryCodes")}
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {totpRecoveryCodes.map((code) => (
                       <code
                         id={selectorId(
@@ -1199,7 +1244,7 @@ export function SettingsProfileSection({
                 </div>
               )}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-link-jellyfin-username">
                   {t("profile.linkAccountUsername")}
@@ -1341,7 +1386,7 @@ export function SettingsProfileSection({
                 </Button>
               </div>
             ) : null}
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-link-emby-username">
                   {linkAccountEmbyMode === "CONNECT"
@@ -1610,7 +1655,7 @@ function ProfileFacetVisibility({
           {t("profile.facetVisibilityDescription")}
         </p>
       </div>
-      <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-col items-end gap-2 max-sm:gap-5">
         {FACET_REGISTRY.map((facet) => {
           const disabledByInstance = instanceDisabled.has(facet.id);
           const visible = !hidden.has(facet.id) && !disabledByInstance;

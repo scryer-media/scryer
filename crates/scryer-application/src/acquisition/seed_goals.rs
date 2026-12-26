@@ -286,7 +286,7 @@ impl SeedGoalResolver {
         else {
             return Ok(DEFAULT_FLOOR);
         };
-        Ok(serde_json::from_str::<Value>(raw_value.trim())
+        Ok(scryer_codec::json::from_str::<Value>(raw_value.trim())
             .ok()
             .and_then(|value| match value {
                 Value::Number(number) => number.as_i64(),
@@ -390,7 +390,7 @@ pub fn meets_minimum_seeders(
 /// stray managed-metadata blob is not Prowlarr's to interpret.
 fn prowlarr_managed_criteria(indexer: &IndexerConfig) -> Option<ProwlarrManagedSeedCriteria> {
     indexer.managed_parent_config_id.as_deref()?;
-    serde_json::from_str(indexer.managed_metadata_json.as_deref()?).ok()
+    scryer_codec::json::from_str(indexer.managed_metadata_json.as_deref()?).ok()
 }
 
 /// Builds the throwaway profile that carries Prowlarr's seed **goals** through
@@ -631,7 +631,7 @@ fn parse_setting_string(raw_value: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed == "null" {
         return None;
     }
-    match serde_json::from_str::<Value>(trimmed) {
+    match scryer_codec::json::from_str::<Value>(trimmed) {
         Ok(Value::Null) => None,
         Ok(Value::String(value)) => {
             let normalized = value.trim();

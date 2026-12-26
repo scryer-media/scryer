@@ -111,6 +111,28 @@ impl AppUseCase {
             info!("one-time title folder cleanup skipped: a location operation is unfinished");
             return Ok(report);
         }
+        // Everything below asks which titles, names and roots exist. One this
+        // version cannot read would be taken for absent, and its folder for a
+        // leftover.
+        if self
+            .services
+            .catalog
+            .titles
+            .title_counts()
+            .await?
+            .unreadable
+            > 0
+            || !self
+                .services
+                .catalog
+                .libraries
+                .list_unreadable()
+                .await?
+                .is_empty()
+        {
+            info!("one-time title folder cleanup skipped: a stored media type cannot be read");
+            return Ok(report);
+        }
         info!(
             roots = roots.len(),
             titles = recorded.len(),

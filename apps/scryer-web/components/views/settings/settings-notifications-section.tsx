@@ -64,6 +64,7 @@ import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { useFacets } from "@/lib/facets/use-facets";
+import { parseNotificationFacetScope } from "@/lib/utils/notification-facet-scope";
 
 type SettingsNotificationsSectionProps = {
   channels: NotificationChannel[];
@@ -150,36 +151,17 @@ function notificationScopeLabel(scope: string, t: Translate) {
   return translated === key ? humanizeSnakeCase(scope) : translated;
 }
 
-function isFacetScopeValue(value: string): value is Facet {
-  return FACET_SCOPE_OPTIONS.includes(value as Facet);
-}
-
-function parseFacetScopeIds(scopeId: string | null | undefined): Facet[] {
-  if (!scopeId) return [];
-
-  const selected = new Set<Facet>();
-  for (const token of scopeId.split(",")) {
-    const normalized = token.trim().toLowerCase();
-    if (isFacetScopeValue(normalized)) {
-      selected.add(normalized);
-    }
-  }
-
-  return FACET_SCOPE_OPTIONS.filter((facet) => selected.has(facet));
-}
-
 function formatResolvedTitleLabel(title: TitleRecord): string {
   return title.year ? `${title.name} (${title.year})` : title.name;
 }
 
-function titleOverviewHref(title: TitleRecord): string {
+/** Null for a title whose facet has no page in this build. */
+function titleOverviewHref(title: TitleRecord): string | null {
+  const view = viewFromFacet(title.facet);
+  if (!view) return null;
   const titleSlug = title.slug?.trim() || null;
   const librarySlug = title.librarySlug?.trim() || null;
-  const basePath = buildOverviewDetailPath(
-    viewFromFacet(title.facet),
-    librarySlug,
-    titleSlug,
-  );
+  const basePath = buildOverviewDetailPath(view, librarySlug, titleSlug);
   if (titleSlug && librarySlug) {
     return basePath;
   }
@@ -205,7 +187,7 @@ function notificationScopeIdLabel(
     return scopeId;
   }
 
-  const facets = parseFacetScopeIds(scopeId);
+  const facets = parseNotificationFacetScope(scopeId);
   if (facets.length === 0) {
     return scopeId;
   }
@@ -224,9 +206,13 @@ function DynamicConfigField({
   onChange: (key: string, value: string) => void;
   localPathStyle: LocalPathStyle | undefined;
 }) {
+  const t = useTranslate();
   const fieldId = selectorId("settings-notification-field", field.key);
   const help = field.helpText ? (
-    <InfoHelp text={field.helpText} ariaLabel={`About ${field.label}`} />
+    <InfoHelp
+      text={field.helpText}
+      ariaLabel={t("providerConfig.about", { label: field.label })}
+    />
   ) : null;
   const requiredMarker = field.required ? (
     <span aria-hidden="true" className="text-destructive">
@@ -721,6 +707,7 @@ export function SettingsNotificationsSection({
       >
         <div className="overflow-x-auto">
           <Table
+            stacked
             id="settings-notification-channels-table"
             {...targetMenuGesture}
           >
@@ -782,7 +769,9 @@ export function SettingsNotificationsSection({
                         </div>
                       ) : null}
                     </TableCell>
-                    <TableCell>
+                    <TableCell
+                      data-label={t("settings.notificationProviderType")}
+                    >
                       <PluginVisualLabel
                         providerType={target.providerType}
                         pluginType={
@@ -793,7 +782,10 @@ export function SettingsNotificationsSection({
                         label={providerLabel}
                       />
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("label.enabled")}
+                      className="text-center"
+                    >
                       {channel?.blockedReason ? (
                         // Still switched on, still configured, not running: a
                         // checkmark here would claim the opposite.
@@ -943,7 +935,7 @@ export function SettingsNotificationsSection({
                 className="space-y-3"
                 onSubmit={submitChannel}
               >
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <label>
                     <Label
                       className="mb-2 block"
@@ -1025,7 +1017,7 @@ export function SettingsNotificationsSection({
 
                 {selectedProviderFields.length > 0 ? (
                   <div className="space-y-3">
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       {selectedProviderFields
                         .filter((f) => f.fieldType !== "BOOL")
                         .map((field) => (
@@ -1080,7 +1072,7 @@ export function SettingsNotificationsSection({
                   <span className="text-sm">{t("label.enabled")}</span>
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-notification-channel-save"
                     type="submit"
@@ -1131,6 +1123,7 @@ export function SettingsNotificationsSection({
       >
         <div className="overflow-x-auto">
           <Table
+            stacked
             id="settings-notification-subscriptions-table"
             {...subscriptionMenuGesture}
           >
@@ -1188,14 +1181,14 @@ export function SettingsNotificationsSection({
                       )}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.notificationChannel")}>
                     {notificationTargetName(
                       notificationTargets,
                       sub.targetKind,
                       sub.targetId,
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.notificationScope")}>
                     {(() => {
                       const scopeIdLabel = notificationScopeIdLabel(
                         sub.scope,
@@ -1214,18 +1207,21 @@ export function SettingsNotificationsSection({
                       }
 
                       const title = subscriptionTitlesById[sub.scopeId];
+                      const titleHref = title ? titleOverviewHref(title) : null;
 
                       return (
                         <>
                           {notificationScopeLabel(sub.scope, t)}
                           {" ("}
-                          {title ? (
+                          {title && titleHref ? (
                             <Link
-                              to={titleOverviewHref(title)}
+                              to={titleHref}
                               className="underline-offset-4 hover:text-foreground hover:underline"
                             >
                               {formatResolvedTitleLabel(title)}
                             </Link>
+                          ) : title ? (
+                            formatResolvedTitleLabel(title)
                           ) : (
                             (scopeIdLabel ?? t("label.unknown"))
                           )}
@@ -1234,7 +1230,10 @@ export function SettingsNotificationsSection({
                       );
                     })()}
                   </TableCell>
-                  <TableCell className="text-center">
+                  <TableCell
+                    data-label={t("label.enabled")}
+                    className="text-center"
+                  >
                     <RenderBooleanIcon
                       value={sub.isEnabled}
                       label={`${t("label.enabled")}: ${subscriptionEventsLabel(sub)}`}
@@ -1324,7 +1323,7 @@ export function SettingsNotificationsSection({
                 className="space-y-3"
                 onSubmit={submitSubscription}
               >
-                <div className="grid gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <label>
                     <Label className="mb-2 block">
                       {t("settings.notificationEventType")}
@@ -1511,7 +1510,7 @@ export function SettingsNotificationsSection({
                   <span className="text-sm">{t("label.enabled")}</span>
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     id="settings-notification-subscription-save"
                     type="submit"

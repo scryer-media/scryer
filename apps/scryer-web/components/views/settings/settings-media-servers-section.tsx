@@ -452,7 +452,7 @@ export function SettingsMediaServersSection({
         flush
       >
         <div className="overflow-x-auto">
-          <Table id="settings-media-servers-table" {...menuGesture}>
+          <Table stacked id="settings-media-servers-table" {...menuGesture}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("label.name")}</TableHead>
@@ -479,22 +479,28 @@ export function SettingsMediaServersSection({
                   <TableCell className="font-medium">
                     {connection.displayName}
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.provider")}>
                     <span className="flex items-center gap-2">
                       <MediaServerProviderLogo provider={connection.provider} />
                       {providerLabel(connection.provider)}
                     </span>
                   </TableCell>
-                  <TableCell className="max-w-72 truncate">
+                  <TableCell
+                    data-label={t("settings.baseUrl")}
+                    className="max-w-72 truncate"
+                  >
                     {connection.baseUrl || "-"}
                   </TableCell>
-                  <TableCell className="text-center">
+                  <TableCell
+                    data-label={t("label.enabled")}
+                    className="text-center"
+                  >
                     <RenderBooleanIcon
                       value={connection.enabled}
                       label={`${t("label.enabled")}: ${connection.displayName}`}
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.capabilities")}>
                     <div className="flex flex-wrap gap-1.5">
                       {capabilityBadges(
                         connection,
@@ -510,7 +516,7 @@ export function SettingsMediaServersSection({
                       ))}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.credentials")}>
                     {connection.provider === "PLEX" ? (
                       connection.machineIdPresent ? (
                         <span className="inline-flex items-center gap-1 text-[var(--scry-success-text)]">
@@ -564,6 +570,7 @@ export function SettingsMediaServersSection({
                     )}
                   </TableCell>
                   <TableCell
+                    data-label={t("settings.watchHistory")}
                     id={selectorId(
                       "settings-media-server-watch-history",
                       connection.id,
@@ -688,7 +695,7 @@ export function SettingsMediaServersSection({
               className="space-y-4"
               onSubmit={submitConnection}
             >
-              <div className="grid gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <label>
                   <Label
                     className="mb-2 block"
@@ -972,7 +979,7 @@ export function SettingsMediaServersSection({
                               "uiText.theSelectedEmbyConnectUserMustBeALocalAdministratorForSetup",
                             )}
                           </p>
-                          <div className="grid gap-3 md:grid-cols-2">
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                             <label>
                               <Label
                                 className="mb-2 block"
@@ -1144,7 +1151,7 @@ export function SettingsMediaServersSection({
                       </ToggleGroupItem>
                     </ToggleGroup>
                   ) : null}
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     {(draft.provider === "JELLYFIN" &&
                       draft.jellyfinCredentialMode === "apiKey") ||
                     (draft.provider === "EMBY" &&
@@ -1328,7 +1335,7 @@ export function SettingsMediaServersSection({
                   <div className="font-medium">
                     {t("settings.mediaServerAuthCapabilities")}
                   </div>
-                  <div className="grid gap-3 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <label
                       className={cn(
                         "flex items-center gap-3",
@@ -1488,7 +1495,7 @@ export function SettingsMediaServersSection({
                 </div>
               ) : null}
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   id="settings-media-server-save"
                   type="submit"

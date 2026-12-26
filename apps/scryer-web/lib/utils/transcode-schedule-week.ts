@@ -120,3 +120,20 @@ export function segmentPercent(segment: DaySegment): {
     width: ((segment.end - segment.start) / DAY_MINUTES) * 100,
   };
 }
+
+/**
+ * The earliest time one of the schedules says it changes; null when none
+ * does.
+ */
+export function nextScheduleChange(
+  schedules: readonly { changesAt: string | null }[],
+): string | null {
+  let earliest: { at: number; value: string } | null = null;
+  for (const { changesAt } of schedules) {
+    if (!changesAt) continue;
+    const at = Date.parse(changesAt);
+    if (!Number.isFinite(at)) continue;
+    if (!earliest || at < earliest.at) earliest = { at, value: changesAt };
+  }
+  return earliest?.value ?? null;
+}

@@ -18,8 +18,8 @@ use serde::Serialize;
 use super::image_input::{
     ImageSubtitleCodec, ImageSubtitleSource, idx_streams_blocking, stage_image_input_blocking,
 };
+use super::orchestration::SubtitleFileFacts;
 use crate::disk::{Access, Disk, Replace};
-use crate::error_reasons::subtitles as reasons;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::subtitles::download::build_subtitle_path;
 use crate::subtitles::manual::{MAX_MANUAL_SUBTITLE_BYTES, remove_unrecorded_upload};
@@ -119,13 +119,13 @@ fn is_plain_name(name: &str) -> bool {
         && Path::new(name).file_name().is_some_and(|file| file == name)
 }
 
-fn is_matroska(media_file: &TitleMediaFile) -> bool {
-    match media_file.container_format.as_deref() {
+fn is_matroska<F: SubtitleFileFacts + ?Sized>(media_file: &F) -> bool {
+    match media_file.container_format() {
         Some(format) => {
             let format = format.to_ascii_lowercase();
             format.contains("matroska") || format == "webm" || format == "mkv"
         }
-        None => Path::new(&media_file.file_path)
+        None => Path::new(media_file.file_path())
             .extension()
             .and_then(|extension| extension.to_str())
             .is_some_and(|extension| {
@@ -139,15 +139,15 @@ fn is_matroska(media_file: &TitleMediaFile) -> bool {
 /// codec. Loose `.sup` files and `.idx` pairs are never chosen here: the
 /// first are not recorded, and a recorded pair already counts as its
 /// language.
-pub(crate) fn ocr_source_for(
-    media_file: &TitleMediaFile,
+pub(crate) fn ocr_source_for<F: SubtitleFileFacts + ?Sized>(
+    media_file: &F,
     wanted: &crate::subtitles::wanted::SubtitleLanguagePref,
 ) -> Option<(usize, ImageSubtitleCodec)> {
     if !is_matroska(media_file) {
         return None;
     }
     media_file
-        .subtitle_streams
+        .subtitle_streams()
         .iter()
         .enumerate()
         .find_map(|(ordinal, stream)| {
@@ -158,7 +158,7 @@ pub(crate) fn ocr_source_for(
 }
 
 fn source_invalid(message: impl Into<String>) -> AppError {
-    AppError::validation_refused(reasons::GENERATE_SOURCE_INVALID, message.into())
+    AppError::validation_refused(crate::SubtitleReason::GenerateSourceInvalid, message.into())
 }
 
 /// Whether `name` is a `.sup` file of the video `stem`: the stem, then
@@ -283,7 +283,7 @@ impl AppUseCase {
         let (mut media_file, title) = self.manual_media_file(actor, media_file_id).await?;
         if !self.subtitle_ocr_enabled().await? {
             return Err(AppError::validation_refused(
-                reasons::GENERATE_DISABLED,
+                crate::SubtitleReason::GenerateDisabled,
                 "image subtitle OCR is turned off in the subtitle settings",
             ));
         }
@@ -300,7 +300,7 @@ impl AppUseCase {
             })
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::GENERATE_LANGUAGE_REQUIRED,
+                    crate::SubtitleReason::GenerateLanguageRequired,
                     "choose the subtitle's language",
                 )
             })?;
@@ -315,7 +315,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::GENERATE_ALREADY_RUNNING,
+                    crate::SubtitleReason::GenerateAlreadyRunning,
                     "subtitles are already being made for this file",
                 )
             })?;
@@ -431,7 +431,7 @@ impl AppUseCase {
             .any(|record| stored_path_to_path_buf(&record.file_path) == dest)
         {
             return Err(AppError::validation_refused(
-                reasons::GENERATE_DESTINATION_TAKEN,
+                crate::SubtitleReason::GenerateDestinationTaken,
                 format!("a file already exists at {}", dest.display()),
             ));
         }
@@ -449,7 +449,7 @@ impl AppUseCase {
             .find(|generator| generator_serves(generator, codec, language))
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::GENERATE_GENERATOR_UNAVAILABLE,
+                    crate::SubtitleReason::GenerateGeneratorUnavailable,
                     format!(
                         "no installed plugin makes {language} subtitles from {} pictures",
                         codec.as_str()
@@ -509,7 +509,7 @@ impl AppUseCase {
         let language = crate::subtitles::normalize_subtitle_language_code(&wanted.code)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    reasons::GENERATE_LANGUAGE_REQUIRED,
+                    crate::SubtitleReason::GenerateLanguageRequired,
                     "the wanted language has no subtitle code",
                 )
             })?;
@@ -712,15 +712,15 @@ impl AppUseCase {
             // Recognition is the long part and its text is usable as it is,
             // so a cleanup that fails does not throw it away: the subtitle
             // is saved uncleaned and can be cleaned later.
-            match cleaner
-                .cleanup(&SubtitleCleanupInput {
-                    content: content.clone(),
-                    format: format.clone(),
-                    language: language.to_string(),
-                    source: SubtitleCleanupOrigin::Ocr,
-                })
-                .await
-            {
+            let recognised = SubtitleCleanupInput {
+                content: std::mem::take(&mut content).into(),
+                format: format.clone(),
+                language: language.to_string(),
+                source: SubtitleCleanupOrigin::Ocr,
+            };
+            let cleanup = cleaner.cleanup(&recognised).await;
+            content = recognised.content.into();
+            match cleanup {
                 Ok(cleaned)
                     if !cleaned.content.is_empty()
                         && cleaned.format.trim().eq_ignore_ascii_case(&format) =>
@@ -743,13 +743,13 @@ impl AppUseCase {
         }
         if content.is_empty() {
             return Err(AppError::validation_refused(
-                reasons::GENERATE_INPUT_EMPTY,
+                crate::SubtitleReason::GenerateInputEmpty,
                 "the generator returned no text",
             ));
         }
         if content.len() > MAX_MANUAL_SUBTITLE_BYTES {
             return Err(AppError::validation_refused(
-                reasons::GENERATE_OUTPUT_TOO_LARGE,
+                crate::SubtitleReason::GenerateOutputTooLarge,
                 format!("the generated subtitle is larger than {MAX_MANUAL_SUBTITLE_BYTES} bytes"),
             ));
         }
@@ -799,7 +799,7 @@ impl AppUseCase {
             .map_err(|error| {
                 if error.reason() == crate::disk::reason::DISK_DESTINATION_EXISTS {
                     return AppError::validation_refused(
-                        reasons::GENERATE_DESTINATION_TAKEN,
+                        crate::SubtitleReason::GenerateDestinationTaken,
                         format!("a file already exists at {}", dest.display()),
                     );
                 }
@@ -844,7 +844,7 @@ impl AppUseCase {
                 "generated subtitle could not be recorded"
             );
             return Err(AppError::validation_refused(
-                reasons::GENERATE_NOT_RECORDED,
+                crate::SubtitleReason::GenerateNotRecorded,
                 format!("the generated subtitle could not be recorded: {error}"),
             ));
         }
@@ -893,48 +893,69 @@ fn generator_serves(
 
 /// The codes the image subtitle generator plugins send beside the
 /// well-known ones, and the reason each one is.
-const GENERATOR_PLUGIN_CODES: &[(&str, &str)] = &[
+const GENERATOR_PLUGIN_CODES: &[(&str, crate::SubtitleReason)] = &[
     (
         "ocr_language_unsupported",
-        reasons::GENERATE_GENERATOR_UNAVAILABLE,
+        crate::SubtitleReason::GenerateGeneratorUnavailable,
     ),
-    ("ocr_language_missing", reasons::GENERATE_LANGUAGE_REQUIRED),
-    ("ocr_model_missing", reasons::GENERATE_RESOURCE_UNAVAILABLE),
-    ("ocr_model_invalid", reasons::GENERATE_RESOURCE_UNAVAILABLE),
-    ("ocr_input_invalid", reasons::GENERATE_INPUT_UNREADABLE),
-    ("ocr_input_too_large", reasons::GENERATE_INPUT_TOO_LARGE),
-    ("ocr_no_text", reasons::GENERATE_NO_TEXT),
-    ("output_too_large", reasons::GENERATE_OUTPUT_TOO_LARGE),
+    (
+        "ocr_language_missing",
+        crate::SubtitleReason::GenerateLanguageRequired,
+    ),
+    (
+        "ocr_model_missing",
+        crate::SubtitleReason::GenerateResourceUnavailable,
+    ),
+    (
+        "ocr_model_invalid",
+        crate::SubtitleReason::GenerateResourceUnavailable,
+    ),
+    (
+        "ocr_input_invalid",
+        crate::SubtitleReason::GenerateInputUnreadable,
+    ),
+    (
+        "ocr_input_too_large",
+        crate::SubtitleReason::GenerateInputTooLarge,
+    ),
+    ("ocr_no_text", crate::SubtitleReason::GenerateNoText),
+    (
+        "output_too_large",
+        crate::SubtitleReason::GenerateOutputTooLarge,
+    ),
 ];
 
 /// Why a generation failed, as a subtitle reason. A refusal keeps its own
-/// code; a plugin failure is classified by the code the plugin sent, once,
-/// here.
-pub(crate) fn generation_failure_reason(error: &AppError) -> &'static str {
+/// code, whichever area it is from; a plugin failure is classified by the
+/// code the plugin sent, once, here.
+pub(crate) fn generation_failure_reason(
+    error: &AppError,
+) -> crate::reason_codes::StoredReason<crate::SubtitleReason> {
     use crate::plugin_failure::PluginFailureReason;
     if let Some(reason) = error.validation_reason() {
-        return reason;
+        return crate::reason_codes::StoredReason::parse(reason);
     }
     let Some(failure) = error.plugin_failure() else {
-        return reasons::GENERATE_FAILED;
+        return crate::SubtitleReason::GenerateFailed.into();
     };
-    match &failure.reason {
-        PluginFailureReason::TimedOut => reasons::GENERATE_TIMED_OUT,
-        PluginFailureReason::Unsupported => reasons::GENERATE_GENERATOR_UNAVAILABLE,
+    let reason = match &failure.reason {
+        PluginFailureReason::TimedOut => crate::SubtitleReason::GenerateTimedOut,
+        PluginFailureReason::Unsupported => crate::SubtitleReason::GenerateGeneratorUnavailable,
         PluginFailureReason::PluginCode(_) => GENERATOR_PLUGIN_CODES
             .iter()
             .find(|(code, _)| {
                 PluginFailureReason::from_code(&scryer_plugin_sdk::PluginErrorCode::from(*code))
                     == failure.reason
             })
-            .map_or(reasons::GENERATE_FAILED, |(_, reason)| reason),
-        _ => reasons::GENERATE_FAILED,
-    }
+            .map_or(crate::SubtitleReason::GenerateFailed, |(_, reason)| *reason),
+        _ => crate::SubtitleReason::GenerateFailed,
+    };
+    reason.into()
 }
 
 fn generator_gone() -> AppError {
     AppError::validation_refused(
-        reasons::GENERATE_GENERATOR_UNAVAILABLE,
+        crate::SubtitleReason::GenerateGeneratorUnavailable,
         "the subtitle generator plugin is no longer installed",
     )
 }
@@ -1035,37 +1056,37 @@ mod tests {
         };
         assert_eq!(
             generation_failure_reason(&plugin("ocr_no_text")),
-            reasons::GENERATE_NO_TEXT
+            crate::SubtitleReason::GenerateNoText.into()
         );
         assert_eq!(
             generation_failure_reason(&plugin("ocr_model_missing")),
-            reasons::GENERATE_RESOURCE_UNAVAILABLE
+            crate::SubtitleReason::GenerateResourceUnavailable.into()
         );
         assert_eq!(
             generation_failure_reason(&plugin("ocr_language_unsupported")),
-            reasons::GENERATE_GENERATOR_UNAVAILABLE
+            crate::SubtitleReason::GenerateGeneratorUnavailable.into()
         );
         assert_eq!(
             generation_failure_reason(&plugin("something_new")),
-            reasons::GENERATE_FAILED
+            crate::SubtitleReason::GenerateFailed.into()
         );
         assert_eq!(
             generation_failure_reason(&AppError::plugin_host_failed(
                 PluginFailureReason::TimedOut,
                 "timed out"
             )),
-            reasons::GENERATE_TIMED_OUT
+            crate::SubtitleReason::GenerateTimedOut.into()
         );
         assert_eq!(
             generation_failure_reason(&AppError::validation_refused(
-                reasons::GENERATE_INPUT_TOO_LARGE,
+                crate::SubtitleReason::GenerateInputTooLarge,
                 "too large"
             )),
-            reasons::GENERATE_INPUT_TOO_LARGE
+            crate::SubtitleReason::GenerateInputTooLarge.into()
         );
         assert_eq!(
             generation_failure_reason(&AppError::Repository("disk".into())),
-            reasons::GENERATE_FAILED
+            crate::SubtitleReason::GenerateFailed.into()
         );
     }
 

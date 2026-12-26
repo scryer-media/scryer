@@ -1,9 +1,7 @@
 use std::collections::HashSet;
 
 use async_trait::async_trait;
-use quick_xml::Reader;
-use quick_xml::XmlVersion;
-use quick_xml::events::Event;
+use quick_xml::events::{BytesStart, Event};
 use reqwest::StatusCode;
 use scryer_application::{
     AppError, AppResult, EmbyApiKeyExchange, EmbyApiKeyExchangeCleanup, EmbyAvatar,
@@ -12,6 +10,9 @@ use scryer_application::{
     MediaServerCatalogItemKind, PlexServerDiscovery, PlexServerUser, VerifiedExternalIdentity,
     canonicalize_jellyfin_user_id,
 };
+use scryer_codec::json::lenient::{Id, List, Object, OptionalObject, Signed, Text};
+use scryer_codec::lenient_object;
+use scryer_codec::xml;
 use scryer_domain::{
     ExternalAccountProvider, ExternalId, MediaServerConnection, MediaServerProvider,
 };
@@ -20,11 +21,18 @@ use scryer_outbound_http::{generic_reqwest_client, no_redirect_reqwest_client};
 use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json};
 use crate::jellyfin::{self, JellyfinAuth};
 use serde::Deserialize;
-use serde_json::Value;
 use url::Url;
 
 pub(crate) const PLEX_BASE_URL: &str = "https://plex.tv";
 const SCRYER_PRODUCT: &str = "Scryer";
+/// An authentication reply, server info, an account or an API key list: each
+/// is kilobytes.
+const SMALL_JSON_RESPONSE_MAX_BYTES: usize = 4 * 1024 * 1024;
+/// A server's user list: a few KiB per user with policy and configuration,
+/// so this holds thousands of users.
+const USER_LIST_RESPONSE_MAX_BYTES: usize = 32 * 1024 * 1024;
+/// Plex resource and user listings: one element per server, device or user.
+const PLEX_XML_RESPONSE_MAX_BYTES: usize = 32 * 1024 * 1024;
 
 pub struct HttpExternalIdentityVerifier {
     client: reqwest::Client,
@@ -98,12 +106,12 @@ impl HttpExternalIdentityVerifier {
             }
         }
 
-        let keys = response
-            .json::<JellyfinApiKeyQueryResult>()
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("invalid Jellyfin API key list response: {error}"))
-            })?;
+        let keys: JellyfinApiKeyQueryResult =
+            scryer_outbound_http::read_json(response, SMALL_JSON_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("invalid Jellyfin API key list response: {error}"))
+                })?;
         Ok(keys
             .items
             .into_iter()
@@ -184,26 +192,27 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             }
         }
 
-        let account_json = account_response.json::<Value>().await.map_err(|error| {
-            AppError::Repository(format!("invalid Plex account response: {error}"))
+        let account: Object<PlexAccountResponse> =
+            scryer_outbound_http::read_json(account_response, SMALL_JSON_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("invalid Plex account response: {error}"))
+                })?;
+        let user = account.into_inner().user.into_inner().ok_or_else(|| {
+            AppError::Repository("Plex account response did not include a user".into())
         })?;
-        let user = account_json
-            .get("user")
-            .and_then(Value::as_object)
-            .ok_or_else(|| {
-                AppError::Repository("Plex account response did not include a user".into())
-            })?;
-        let external_user_id = json_value_string(user.get("id"))
-            .or_else(|| json_value_string(user.get("uuid")))
+        let title = scalar_text(user.title);
+        let external_user_id = scalar_text(user.id)
+            .or_else(|| scalar_text(user.uuid))
             .ok_or_else(|| {
                 AppError::Repository("Plex account response did not include a user id".into())
             })?;
-        let username = json_value_string(user.get("username"))
-            .or_else(|| json_value_string(user.get("title")))
-            .or_else(|| json_value_string(user.get("email")))
+        let username = scalar_text(user.username)
+            .or_else(|| title.clone())
+            .or_else(|| scalar_text(user.email))
             .unwrap_or_else(|| external_user_id.clone());
-        let display_name = json_value_string(user.get("title")).or_else(|| Some(username.clone()));
-        let avatar_url = json_value_string(user.get("thumb"));
+        let display_name = title.or_else(|| Some(username.clone()));
+        let avatar_url = scalar_text(user.thumb);
 
         if let Some(machine_id) = machine_id.map(str::trim).filter(|value| !value.is_empty()) {
             let resources_response = self
@@ -230,9 +239,12 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
                     )));
                 }
             }
-            let resources_xml = resources_response.text().await.map_err(|error| {
-                AppError::Repository(format!("invalid Plex resources response: {error}"))
-            })?;
+            let resources_xml =
+                scryer_outbound_http::read_text(resources_response, PLEX_XML_RESPONSE_MAX_BYTES)
+                    .await
+                    .map_err(|error| {
+                        AppError::Repository(format!("invalid Plex resources response: {error}"))
+                    })?;
             if !plex_resources_include_machine(&resources_xml, machine_id)? {
                 return Err(AppError::unauthorized_reason(
                     crate::error_reasons::IDENTITY_PLEX_SERVER_ACCESS_DENIED,
@@ -288,9 +300,12 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
                 )));
             }
         }
-        let resources_xml = resources_response.text().await.map_err(|error| {
-            AppError::Repository(format!("invalid Plex resources response: {error}"))
-        })?;
+        let resources_xml =
+            scryer_outbound_http::read_text(resources_response, PLEX_XML_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("invalid Plex resources response: {error}"))
+                })?;
         plex_server_discoveries(&resources_xml)
     }
 
@@ -345,12 +360,14 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             }
         }
 
-        let auth = response
-            .json::<JellyfinAuthResponse>()
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("invalid Jellyfin authentication response: {error}"))
-            })?;
+        let auth: JellyfinAuthResponse =
+            scryer_outbound_http::read_json(response, SMALL_JSON_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "invalid Jellyfin authentication response: {error}"
+                    ))
+                })?;
         // Read before `auth.user.name` is moved out below.
         // Reported, not enforced: linking a passwordless Jellyfin account is
         // allowed. Only the login use case refuses one.
@@ -377,37 +394,33 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
     }
 
     async fn detect_silo_server(&self, silo_api_url: &str) -> AppResult<Option<String>> {
+        #[derive(Deserialize)]
+        struct SiloSystemInfo {
+            #[serde(default)]
+            api_major: Option<i64>,
+        }
+        #[derive(Deserialize)]
+        struct SiloIdentity {
+            #[serde(default)]
+            server_id: Option<String>,
+        }
         let base = silo_api_url.trim().trim_end_matches('/');
-        let get = |path: &'static str| {
-            let url = format!("{base}{path}");
-            let client = self.client.clone();
-            async move {
-                let response = client
-                    .get(url)
-                    .header("Accept", "application/json")
-                    .send()
-                    .await
-                    .map_err(|error| {
-                        AppError::Repository(format!("failed to reach the Silo API: {error}"))
-                    })?;
-                if !response.status().is_success() {
-                    return Ok::<_, AppError>(None);
-                }
-                Ok(response.json::<serde_json::Value>().await.ok())
-            }
-        };
-        let Some(info) = get("/api/v2/system/info").await? else {
+        let Some(info) =
+            silo_get_json::<SiloSystemInfo>(&self.client, base, "/api/v2/system/info").await?
+        else {
             return Ok(None);
         };
-        if info.get("api_major").and_then(serde_json::Value::as_i64) != Some(2) {
+        if info.api_major != Some(2) {
             return Ok(None);
         }
-        let Some(identity) = get("/api/v2/system/identity").await? else {
+        let Some(identity) =
+            silo_get_json::<SiloIdentity>(&self.client, base, "/api/v2/system/identity").await?
+        else {
             return Ok(None);
         };
         Ok(identity
-            .get("server_id")
-            .and_then(serde_json::Value::as_str)
+            .server_id
+            .as_deref()
             .map(str::trim)
             .filter(|id| !id.is_empty())
             .map(str::to_string))
@@ -438,12 +451,12 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             )));
         }
 
-        let info = response
-            .json::<JellyfinPublicInfo>()
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("invalid Jellyfin system info response: {error}"))
-            })?;
+        let info: JellyfinPublicInfo =
+            scryer_outbound_http::read_json(response, SMALL_JSON_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("invalid Jellyfin system info response: {error}"))
+                })?;
         let product_name = info
             .product_name
             .as_deref()
@@ -540,12 +553,14 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             }
         }
 
-        let auth = response
-            .json::<JellyfinAuthResponse>()
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("invalid Jellyfin authentication response: {error}"))
-            })?;
+        let auth: JellyfinAuthResponse =
+            scryer_outbound_http::read_json(response, SMALL_JSON_RESPONSE_MAX_BYTES)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "invalid Jellyfin authentication response: {error}"
+                    ))
+                })?;
         if !auth
             .user
             .policy
@@ -646,28 +661,27 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             }
         }
 
-        let mut users = response
-            .json::<Vec<JellyfinUser>>()
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("invalid Jellyfin user list response: {error}"))
-            })?
-            .into_iter()
-            .map(|user| {
-                let avatar_url = jellyfin_user_avatar_url(
-                    &base_url,
-                    &user.id,
-                    user.primary_image_tag.as_deref(),
-                );
-                let username = user.name.unwrap_or_else(|| user.id.clone());
-                JellyfinServerUser {
-                    id: user.id,
-                    username: username.clone(),
-                    display_name: Some(username),
-                    avatar_url,
-                }
-            })
-            .collect::<Vec<_>>();
+        let mut users = scryer_outbound_http::read_json::<Vec<JellyfinUser>>(
+            response,
+            USER_LIST_RESPONSE_MAX_BYTES,
+        )
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("invalid Jellyfin user list response: {error}"))
+        })?
+        .into_iter()
+        .map(|user| {
+            let avatar_url =
+                jellyfin_user_avatar_url(&base_url, &user.id, user.primary_image_tag.as_deref());
+            let username = user.name.unwrap_or_else(|| user.id.clone());
+            JellyfinServerUser {
+                id: user.id,
+                username: username.clone(),
+                display_name: Some(username),
+                avatar_url,
+            }
+        })
+        .collect::<Vec<_>>();
         if let Some(search) = search.map(str::trim).filter(|value| !value.is_empty()) {
             let search = search.to_ascii_lowercase();
             users.retain(|user| {
@@ -757,7 +771,7 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
                 "failed to read Jellyfin identity response: {error}"
             )),
         })?;
-        let user = serde_json::from_slice::<JellyfinUser>(&body).map_err(|error| {
+        let user = scryer_codec::json::from_slice::<JellyfinUser>(&body).map_err(|error| {
             AppError::Repository(format!("invalid Jellyfin identity response: {error}"))
         })?;
         let verified_user_id = canonicalize_jellyfin_user_id(&user.id).ok_or_else(|| {
@@ -992,9 +1006,11 @@ impl ExternalIdentityVerifier for HttpExternalIdentityVerifier {
             }
         }
 
-        let users_xml = response.text().await.map_err(|error| {
-            AppError::Repository(format!("invalid Plex user list response: {error}"))
-        })?;
+        let users_xml = scryer_outbound_http::read_text(response, PLEX_XML_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!("invalid Plex user list response: {error}"))
+            })?;
         plex_server_users(&users_xml, search)
     }
 }
@@ -1106,15 +1122,57 @@ fn jellyfin_user_avatar_url(
     Some(image_url.to_string())
 }
 
-fn json_value_string(value: Option<&Value>) -> Option<String> {
-    match value? {
-        Value::String(value) => {
-            let value = value.trim();
-            (!value.is_empty()).then(|| value.to_string())
-        }
-        Value::Number(value) => Some(value.to_string()),
-        _ => None,
+/// Reads one Silo API document; an unreachable status or an answer of
+/// another shape means the URL is not a Silo server.
+async fn silo_get_json<T: serde::de::DeserializeOwned + Send + 'static>(
+    client: &reqwest::Client,
+    base: &str,
+    path: &str,
+) -> AppResult<Option<T>> {
+    let response = client
+        .get(format!("{base}{path}"))
+        .header("Accept", "application/json")
+        .send()
+        .await
+        .map_err(|error| AppError::Repository(format!("failed to reach the Silo API: {error}")))?;
+    if !response.status().is_success() {
+        return Ok(None);
     }
+    Ok(
+        scryer_outbound_http::read_json(response, SMALL_JSON_RESPONSE_MAX_BYTES)
+            .await
+            .ok(),
+    )
+}
+
+lenient_object! {
+    /// `users/account.json`: only the user fields Scryer reads. A `user` that is
+    /// not an object is reported as missing.
+    struct PlexAccountResponse (exact) {
+        user: OptionalObject<PlexAccountUser> = "user",
+    }
+}
+
+lenient_object! {
+    /// Plex sends ids as numbers and names as strings; each field takes either.
+    struct PlexAccountUser (exact) {
+        id: Id = "id",
+        uuid: Id = "uuid",
+        username: Id = "username",
+        title: Id = "title",
+        email: Id = "email",
+        thumb: Id = "thumb",
+    }
+}
+
+/// A Plex string (trimmed, non-empty) or number as text.
+fn scalar_text(value: Id) -> Option<String> {
+    let value = value.into_inner()?;
+    let trimmed = value.trim();
+    if trimmed.len() == value.len() {
+        return (!value.is_empty()).then_some(value);
+    }
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
 struct ParsedPlexServerUser {
@@ -1124,8 +1182,8 @@ struct ParsedPlexServerUser {
 
 fn plex_server_users(users_xml: &str, search: Option<&str>) -> AppResult<Vec<PlexServerUser>> {
     let mut users = Vec::new();
-    let mut reader = Reader::from_str(users_xml);
-    reader.config_mut().trim_text(true);
+    let mut reader = xml::reader_bounded(users_xml.as_bytes(), plex_xml_limits())
+        .map_err(|error| AppError::Repository(format!("invalid Plex users XML: {error}")))?;
     loop {
         match reader.read_event() {
             Ok(Event::Start(element)) | Ok(Event::Empty(element)) => {
@@ -1141,24 +1199,24 @@ fn plex_server_users(users_xml: &str, search: Option<&str>) -> AppResult<Vec<Ple
                     let attribute = attribute.map_err(|error| {
                         AppError::Repository(format!("invalid Plex users XML: {error}"))
                     })?;
-                    let value = attribute
-                        .normalized_value(XmlVersion::Implicit1_0)
-                        .map_err(|error| {
-                            AppError::Repository(format!("invalid Plex users XML: {error}"))
-                        })?
-                        .trim()
-                        .to_string();
+                    // Every value is decoded, so a malformed one anywhere on
+                    // the element fails the listing.
+                    let value = xml::attr_value(&attribute).map_err(|error| {
+                        AppError::Repository(format!("invalid Plex users XML: {error}"))
+                    })?;
+                    let value = value.trim();
                     if value.is_empty() {
                         continue;
                     }
-                    match attribute.key.as_ref() {
-                        "id" => id = Some(value),
-                        "username" => username = Some(value),
-                        "title" => title = Some(value),
-                        "email" => email = Some(value),
-                        "thumb" => thumb = Some(value),
-                        _ => {}
-                    }
+                    let slot = match attribute.key.as_ref() {
+                        "id" => &mut id,
+                        "username" => &mut username,
+                        "title" => &mut title,
+                        "email" => &mut email,
+                        "thumb" => &mut thumb,
+                        _ => continue,
+                    };
+                    *slot = Some(value.to_string());
                 }
 
                 let Some(id) = id else {
@@ -1217,8 +1275,8 @@ fn plex_server_users(users_xml: &str, search: Option<&str>) -> AppResult<Vec<Ple
 
 fn plex_server_discoveries(resources_xml: &str) -> AppResult<Vec<PlexServerDiscovery>> {
     let mut servers = Vec::new();
-    let mut reader = Reader::from_str(resources_xml);
-    reader.config_mut().trim_text(true);
+    let mut reader = xml::reader_bounded(resources_xml.as_bytes(), plex_xml_limits())
+        .map_err(|error| AppError::Repository(format!("invalid Plex resources XML: {error}")))?;
     loop {
         match reader.read_event() {
             Ok(Event::Start(element)) | Ok(Event::Empty(element)) => {
@@ -1262,9 +1320,7 @@ impl PendingPlexServerDiscovery {
     }
 }
 
-fn parse_plex_device(
-    element: &quick_xml::events::BytesStart<'_>,
-) -> AppResult<Option<PendingPlexServerDiscovery>> {
+fn parse_plex_device(element: &BytesStart<'_>) -> AppResult<Option<PendingPlexServerDiscovery>> {
     let mut machine_id = None;
     let mut name = None;
     let mut product = None;
@@ -1273,21 +1329,21 @@ fn parse_plex_device(
         let attribute = attribute.map_err(|error| {
             AppError::Repository(format!("invalid Plex resources XML: {error}"))
         })?;
-        let value = attribute
-            .normalized_value(XmlVersion::Implicit1_0)
-            .map_err(|error| AppError::Repository(format!("invalid Plex resources XML: {error}")))?
-            .trim()
-            .to_string();
+        let value = xml::attr_value(&attribute).map_err(|error| {
+            AppError::Repository(format!("invalid Plex resources XML: {error}"))
+        })?;
+        let value = value.trim();
         if value.is_empty() {
             continue;
         }
-        match attribute.key.as_ref() {
-            "machineIdentifier" | "clientIdentifier" => machine_id = Some(value),
-            "name" => name = Some(value),
-            "product" => product = Some(value),
-            "provides" => provides = Some(value),
-            _ => {}
-        }
+        let slot = match attribute.key.as_ref() {
+            "machineIdentifier" | "clientIdentifier" => &mut machine_id,
+            "name" => &mut name,
+            "product" => &mut product,
+            "provides" => &mut provides,
+            _ => continue,
+        };
+        *slot = Some(value.to_string());
     }
     if provides
         .as_deref()
@@ -1306,8 +1362,8 @@ fn parse_plex_device(
 }
 
 fn plex_resources_include_machine(resources_xml: &str, machine_id: &str) -> AppResult<bool> {
-    let mut reader = Reader::from_str(resources_xml);
-    reader.config_mut().trim_text(true);
+    let mut reader = xml::reader_bounded(resources_xml.as_bytes(), plex_xml_limits())
+        .map_err(|error| AppError::Repository(format!("invalid Plex resources XML: {error}")))?;
     loop {
         match reader.read_event() {
             Ok(Event::Start(element)) | Ok(Event::Empty(element)) => {
@@ -1319,11 +1375,9 @@ fn plex_resources_include_machine(resources_xml: &str, machine_id: &str) -> AppR
                         attribute.key.as_ref(),
                         "machineIdentifier" | "clientIdentifier"
                     ) {
-                        let value = attribute
-                            .normalized_value(XmlVersion::Implicit1_0)
-                            .map_err(|error| {
-                                AppError::Repository(format!("invalid Plex resources XML: {error}"))
-                            })?;
+                        let value = xml::attr_value(&attribute).map_err(|error| {
+                            AppError::Repository(format!("invalid Plex resources XML: {error}"))
+                        })?;
                         if value == machine_id {
                             return Ok(true);
                         }
@@ -1420,7 +1474,7 @@ async fn refresh_plex_paths(
     paths: &[&str],
 ) -> AppResult<()> {
     let server_url = plex_server_base_url(verifier, machine_id, token).await?;
-    let sections = plex_json(
+    let sections: PlexAnswer<PlexSections> = plex_json(
         &verifier.client,
         server_url
             .join("library/sections")
@@ -1429,7 +1483,7 @@ async fn refresh_plex_paths(
         CatalogScanLimits::STANDARD,
     )
     .await?;
-    let locations = plex_section_locations(&sections);
+    let locations = plex_section_locations(sections.into_container());
 
     for path in paths {
         let Some(section_key) = plex_section_for_path(&locations, path) else {
@@ -1462,26 +1516,19 @@ async fn refresh_plex_paths(
 }
 
 /// `(section key, configured location)` for every movie or show section.
-fn plex_section_locations(sections: &Value) -> Vec<(String, String)> {
+fn plex_section_locations(sections: PlexSections) -> Vec<(String, String)> {
     let mut locations = Vec::new();
-    for section in plex_entries(sections, "Directory") {
-        if !matches!(
-            section.get("type").and_then(Value::as_str),
-            Some("movie") | Some("show")
-        ) {
+    for section in sections.directories.into_inner() {
+        let section = section.into_inner();
+        if !section.is_video_library() {
             continue;
         }
-        let Some(key) = section.get("key").and_then(Value::as_str) else {
+        let Some(key) = section.key.into_inner() else {
             continue;
         };
-        for location in section
-            .get("Location")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default()
-        {
-            if let Some(path) = location.get("path").and_then(Value::as_str) {
-                locations.push((key.to_string(), path.trim().to_string()));
+        for location in section.locations.into_inner() {
+            if let Some(path) = location.into_inner().path.as_deref() {
+                locations.push((key.clone(), path.trim().to_string()));
             }
         }
     }
@@ -1577,11 +1624,13 @@ pub(crate) async fn discover_plex_server_base_url(
     if !response.status().is_success() {
         return Err(PlexServerDiscoveryFailure::Status(response.status()));
     }
-    let resources = response.text().await.map_err(|error| {
-        PlexServerDiscoveryFailure::Unreadable(AppError::Repository(format!(
-            "invalid Plex resources response: {error}"
-        )))
-    })?;
+    let resources = scryer_outbound_http::read_text(response, PLEX_XML_RESPONSE_MAX_BYTES)
+        .await
+        .map_err(|error| {
+            PlexServerDiscoveryFailure::Unreadable(AppError::Repository(format!(
+                "invalid Plex resources response: {error}"
+            )))
+        })?;
     let server_url = plex_server_url(&resources, machine_id)
         .map_err(PlexServerDiscoveryFailure::Unreadable)?
         .ok_or(PlexServerDiscoveryFailure::NoServerUri)?;
@@ -1658,7 +1707,7 @@ async fn scan_plex_catalog(
     limits: CatalogScanLimits,
 ) -> AppResult<Vec<MediaServerCatalogItem>> {
     let server_url = plex_server_base_url(verifier, machine_id, token).await?;
-    let sections = plex_json(
+    let sections: PlexAnswer<PlexSections> = plex_json(
         &verifier.client,
         server_url
             .join("library/sections")
@@ -1669,12 +1718,12 @@ async fn scan_plex_catalog(
     .await?;
     let mut catalog = Vec::new();
     let mut catalog_keys = HashSet::new();
-    for section in plex_entries(&sections, "Directory") {
-        let section_type = section.get("type").and_then(Value::as_str);
-        if !matches!(section_type, Some("movie") | Some("show")) {
+    for section in sections.into_container().directories.into_inner() {
+        let section = section.into_inner();
+        if !section.is_video_library() {
             continue;
         }
-        let Some(key) = section.get("key").and_then(Value::as_str) else {
+        let Some(key) = section.key.as_deref() else {
             continue;
         };
         let endpoint_name = if recent_only { "recentlyAdded" } else { "all" };
@@ -1685,7 +1734,7 @@ async fn scan_plex_catalog(
             plex_paginated_entries(&verifier.client, endpoint, token, recent_only, limits).await?;
         for value in values {
             let Some(item) =
-                hydrate_plex_catalog_item(&verifier.client, &server_url, token, &value, limits)
+                hydrate_plex_catalog_item(&verifier.client, &server_url, token, value, limits)
                     .await?
             else {
                 continue;
@@ -1720,7 +1769,7 @@ async fn scan_plex_catalog(
                 for episode in
                     plex_paginated_entries(&verifier.client, endpoint, token, false, limits)
                         .await?
-                        .iter()
+                        .into_iter()
                         .filter_map(plex_catalog_item)
                 {
                     if catalog_keys.insert((episode.kind, episode.provider_item_id.clone())) {
@@ -1737,7 +1786,7 @@ async fn hydrate_plex_catalog_item(
     client: &reqwest::Client,
     server_url: &Url,
     token: &str,
-    value: &Value,
+    value: PlexEntry,
     limits: CatalogScanLimits,
 ) -> AppResult<Option<MediaServerCatalogItem>> {
     let Some(item) = plex_catalog_item(value) else {
@@ -1763,10 +1812,14 @@ async fn plex_metadata_catalog_item(
     let endpoint = server_url
         .join(&format!("library/metadata/{provider_item_id}"))
         .map_err(|error| AppError::Repository(error.to_string()))?;
-    let metadata = plex_json(client, endpoint, token, limits).await?;
-    Ok(plex_entries(&metadata, "Metadata")
-        .first()
-        .and_then(plex_catalog_item))
+    let metadata: PlexAnswer<PlexMetadataPage> = plex_json(client, endpoint, token, limits).await?;
+    Ok(metadata
+        .into_container()
+        .metadata
+        .into_inner()
+        .into_iter()
+        .next()
+        .and_then(|entry| plex_catalog_item(entry.into_inner())))
 }
 
 async fn plex_paginated_entries(
@@ -1775,7 +1828,7 @@ async fn plex_paginated_entries(
     token: &str,
     single_page: bool,
     limits: CatalogScanLimits,
-) -> AppResult<Vec<Value>> {
+) -> AppResult<Vec<PlexEntry>> {
     const PAGE_SIZE: usize = 500;
     let mut start = 0usize;
     let mut entries = Vec::new();
@@ -1790,23 +1843,21 @@ async fn plex_paginated_entries(
             // Request them with each catalog page so full scans avoid one
             // metadata request per movie or series just to obtain GUIDs.
             .append_pair("includeGuids", "1");
-        let page = plex_json(client, page_url, token, limits).await?;
-        let page_entries = plex_entries(&page, "Metadata");
+        let page: PlexAnswer<PlexMetadataPage> = plex_json(client, page_url, token, limits).await?;
+        let page = page.into_container();
+        let page_entries = page.metadata.into_inner();
         let page_len = page_entries.len();
-        let container = page.get("MediaContainer");
-        let offset = container
-            .and_then(|container| json_value_usize(container.get("offset")))
-            .unwrap_or(start);
-        let total = container.and_then(|container| json_value_usize(container.get("totalSize")));
+        let offset = plex_count(page.offset).unwrap_or(start);
+        let total = plex_count(page.total_size);
         if start > 0 && offset < start {
             return Ok(entries);
         }
         pager.record_page(
             page_entries
                 .iter()
-                .map(|entry| json_value_string(entry.get("ratingKey"))),
+                .map(|entry| scalar_text(entry.0.rating_key.clone())),
         )?;
-        entries.extend(page_entries);
+        entries.extend(page_entries.into_iter().map(Object::into_inner));
         let next = offset.saturating_add(page_len);
         if single_page
             || page_len == 0
@@ -1820,24 +1871,20 @@ async fn plex_paginated_entries(
     }
 }
 
-fn json_value_usize(value: Option<&Value>) -> Option<usize> {
-    value
-        .and_then(|value| {
-            value
-                .as_u64()
-                .map(|value| value.to_string())
-                .or_else(|| value.as_str().map(str::to_string))
-        })?
-        .parse()
-        .ok()
+/// A Plex count sent as a non-negative integer or as its decimal text.
+fn plex_count(value: Id) -> Option<usize> {
+    value.into_inner()?.parse().ok()
 }
 
-async fn plex_json(
+async fn plex_json<T>(
     client: &reqwest::Client,
     url: Url,
     token: &str,
     limits: CatalogScanLimits,
-) -> AppResult<Value> {
+) -> AppResult<PlexAnswer<T>>
+where
+    T: serde::de::DeserializeOwned + Default + Send + 'static,
+{
     let response = client
         .get(url)
         .header("Accept", "application/json")
@@ -1851,64 +1898,128 @@ async fn plex_json(
             response.status()
         )));
     }
-    read_catalog_json(response, limits)
+    read_catalog_json::<Object<PlexAnswer<T>>>(response, limits)
         .await
+        .map(Object::into_inner)
         .map_err(|error| AppError::Repository(format!("invalid Plex catalog response: {error}")))
 }
 
-fn plex_entries(value: &Value, key: &str) -> Vec<Value> {
-    value
-        .get("MediaContainer")
-        .and_then(|container| container.get(key))
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default()
+/// A Plex JSON answer: everything sits under `MediaContainer`. An answer or
+/// container of another shape reads as empty.
+#[derive(Default)]
+pub(crate) struct PlexAnswer<T> {
+    container: Object<T>,
 }
 
-fn plex_catalog_item(value: &Value) -> Option<MediaServerCatalogItem> {
-    let kind = match value.get("type")?.as_str()? {
-        "movie" => MediaServerCatalogItemKind::Movie,
-        "show" => MediaServerCatalogItemKind::Series,
-        "episode" => MediaServerCatalogItemKind::Episode,
-        _ => return None,
-    };
+impl<'de, T: Deserialize<'de> + Default> Deserialize<'de> for PlexAnswer<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self {
+            container: scryer_codec::json::lenient::only_key(deserializer, "MediaContainer")?
+                .unwrap_or_default(),
+        })
+    }
+}
+
+impl<T> PlexAnswer<T> {
+    pub(crate) fn into_container(self) -> T {
+        self.container.into_inner()
+    }
+}
+
+lenient_object! {
+    /// `library/sections`: the server's libraries.
+    struct PlexSections (exact) {
+        directories: List<Object<PlexSection>> = "Directory",
+    }
+}
+
+lenient_object! {
+    struct PlexSection (exact) {
+        kind: Text = "type",
+        key: Text = "key",
+        locations: List<Object<PlexLocation>> = "Location",
+    }
+}
+
+impl PlexSection {
+    /// Movie and show sections; music and photo libraries are not scanned.
+    fn is_video_library(&self) -> bool {
+        matches!(self.kind.as_deref(), Some("movie" | "show"))
+    }
+}
+
+lenient_object! {
+    struct PlexLocation (exact) {
+        path: Text = "path",
+    }
+}
+
+lenient_object! {
+    /// One page of a section listing, `allLeaves`, or one item's metadata.
+    struct PlexMetadataPage (exact) {
+        metadata: List<Object<PlexEntry>> = "Metadata",
+        offset: Id = "offset",
+        total_size: Id = "totalSize",
+    }
+}
+
+lenient_object! {
+    /// One catalog entry with only the fields the scan reads.
+    #[derive(Debug)]
+    struct PlexEntry (exact) {
+        kind: Text = "type",
+        rating_key: Id = "ratingKey",
+        guids: List<Object<PlexGuid>> = "Guid",
+        guid: Text = "guid",
+        grandparent_rating_key: Id = "grandparentRatingKey",
+        parent_rating_key: Id = "parentRatingKey",
+        parent_index: Signed = "parentIndex",
+        index: Signed = "index",
+    }
+}
+
+lenient_object! {
+    #[derive(Debug)]
+    struct PlexGuid (exact) {
+        id: Text = "id",
+    }
+}
+
+/// The catalog kind of an entry's `type`; any other type is not catalogued.
+fn plex_catalog_kind(kind: &str) -> Option<MediaServerCatalogItemKind> {
+    match kind {
+        "movie" => Some(MediaServerCatalogItemKind::Movie),
+        "show" => Some(MediaServerCatalogItemKind::Series),
+        "episode" => Some(MediaServerCatalogItemKind::Episode),
+        _ => None,
+    }
+}
+
+fn plex_catalog_item(entry: PlexEntry) -> Option<MediaServerCatalogItem> {
+    let kind = plex_catalog_kind(entry.kind.as_deref()?)?;
     Some(MediaServerCatalogItem {
         kind,
-        provider_item_id: json_value_string(value.get("ratingKey"))?,
-        external_ids: plex_provider_ids(value.get("Guid"))
+        provider_item_id: scalar_text(entry.rating_key)?,
+        external_ids: plex_provider_ids(entry.guids)
             .into_iter()
-            .chain(
-                value
-                    .get("guid")
-                    .and_then(Value::as_str)
-                    .and_then(plex_external_id),
-            )
+            .chain(entry.guid.as_deref().and_then(plex_external_id))
             .collect(),
-        series_provider_item_id: value
-            .get("grandparentRatingKey")
-            .and_then(|value| json_value_string(Some(value))),
+        series_provider_item_id: scalar_text(entry.grandparent_rating_key),
         season_provider_item_id: (kind == MediaServerCatalogItemKind::Episode)
-            .then(|| json_value_string(value.get("parentRatingKey")))
+            .then(|| scalar_text(entry.parent_rating_key))
             .flatten(),
-        season_number: value
-            .get("parentIndex")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
-        episode_number: value
-            .get("index")
-            .and_then(Value::as_i64)
-            .map(|value| value as i32),
+        season_number: entry.parent_index.get().map(|value| value as i32),
+        episode_number: entry.index.get().map(|value| value as i32),
         episode_number_end: None,
     })
 }
 
-fn plex_provider_ids(value: Option<&Value>) -> Vec<ExternalId> {
-    value
-        .and_then(Value::as_array)
+fn plex_provider_ids(guids: List<Object<PlexGuid>>) -> Vec<ExternalId> {
+    guids
+        .into_inner()
         .into_iter()
-        .flatten()
-        .filter_map(|value| value.get("id").and_then(Value::as_str))
-        .filter_map(plex_external_id)
+        .filter_map(|guid| guid.into_inner().id.into_inner())
+        .filter_map(|id| plex_external_id(&id))
         .collect()
 }
 
@@ -1945,8 +2056,28 @@ pub(crate) fn media_server_url(value: &str) -> AppResult<Url> {
     Ok(url)
 }
 
+/// The XML bounds for a plex.tv answer: the body limit it was read within,
+/// and the standard depth.
+fn plex_xml_limits() -> xml::Limits {
+    xml::Limits {
+        max_bytes: PLEX_XML_RESPONSE_MAX_BYTES,
+        ..xml::Limits::DEFAULT
+    }
+}
+
+/// `uri` of a `<Connection>` element; an unreadable value is skipped.
+fn plex_connection_uri(element: &BytesStart<'_>) -> Option<String> {
+    element
+        .attributes()
+        .flatten()
+        .find(|attribute| attribute.key.as_ref() == "uri")
+        .and_then(|attribute| xml::attr_value(&attribute).ok())
+        .map(|value| value.into_owned())
+}
+
 pub(crate) fn plex_server_url(resources_xml: &str, machine_id: &str) -> AppResult<Option<String>> {
-    let mut reader = Reader::from_str(resources_xml);
+    let mut reader = xml::reader_bounded(resources_xml.as_bytes(), plex_xml_limits())
+        .map_err(|error| AppError::Repository(format!("invalid Plex resources XML: {error}")))?;
     let mut selected = false;
     let mut uris = Vec::new();
     loop {
@@ -1957,34 +2088,17 @@ pub(crate) fn plex_server_url(resources_xml: &str, machine_id: &str) -> AppResul
                         matches!(
                             attribute.key.as_ref(),
                             "machineIdentifier" | "clientIdentifier"
-                        ) && attribute
-                            .normalized_value(XmlVersion::Implicit1_0)
-                            .ok()
-                            .as_deref()
-                            == Some(machine_id)
+                        ) && xml::attr_value(&attribute).ok().as_deref() == Some(machine_id)
                     });
                 } else if selected
                     && element.name().as_ref() == "Connection"
-                    && let Some(uri) = element
-                        .attributes()
-                        .flatten()
-                        .find(|attribute| attribute.key.as_ref() == "uri")
-                        .and_then(|attribute| {
-                            attribute.normalized_value(XmlVersion::Implicit1_0).ok()
-                        })
-                        .map(|value| value.into_owned())
+                    && let Some(uri) = plex_connection_uri(&element)
                 {
                     uris.push(uri);
                 }
             }
             Ok(Event::Empty(element)) if selected && element.name().as_ref() == "Connection" => {
-                if let Some(uri) = element
-                    .attributes()
-                    .flatten()
-                    .find(|attribute| attribute.key.as_ref() == "uri")
-                    .and_then(|attribute| attribute.normalized_value(XmlVersion::Implicit1_0).ok())
-                    .map(|value| value.into_owned())
-                {
+                if let Some(uri) = plex_connection_uri(&element) {
                     uris.push(uri);
                 }
             }
@@ -2023,14 +2137,14 @@ mod tests {
 
     #[test]
     fn plex_episode_catalog_item_accepts_string_parent_rating_key() {
-        let item = plex_catalog_item(&json!({
+        let item = plex_catalog_item(plex_entry(json!({
             "type": "episode",
             "ratingKey": "episode-12",
             "grandparentRatingKey": "series-7",
             "parentRatingKey": "season-3",
             "parentIndex": 2,
             "index": 4
-        }))
+        })))
         .expect("episode should parse");
 
         assert_eq!(item.series_provider_item_id.as_deref(), Some("series-7"));
@@ -2041,13 +2155,13 @@ mod tests {
 
     #[test]
     fn plex_episode_without_a_parent_rating_key_carries_no_season_item() {
-        let item = plex_catalog_item(&json!({
+        let item = plex_catalog_item(plex_entry(json!({
             "type": "episode",
             "ratingKey": "episode-13",
             "grandparentRatingKey": "series-7",
             "parentIndex": 1,
             "index": 1
-        }))
+        })))
         .expect("episode should parse");
         assert!(item.season_provider_item_id.is_none());
     }
@@ -2060,7 +2174,7 @@ mod tests {
         );
         assert_eq!(plex_external_id("plex://movie/internal-id"), None);
         assert_eq!(
-            plex_provider_ids(Some(&json!([
+            plex_provider_ids(decode(json!([
                 { "id": "plex://movie/internal-id" },
                 { "id": "tmdb://550" }
             ]))),
@@ -2091,7 +2205,8 @@ mod tests {
                 ]
             }
         });
-        let locations = plex_section_locations(&sections);
+        let sections: PlexAnswer<PlexSections> = decode(sections);
+        let locations = plex_section_locations(sections.into_container());
         assert_eq!(locations.len(), 3, "music sections are not video libraries");
 
         assert_eq!(
@@ -2179,8 +2294,8 @@ mod tests {
 
         assert_eq!(entries.len(), 501);
         assert_eq!(
-            entries.last().and_then(|item| item.get("ratingKey")),
-            Some(&json!("500"))
+            entries.last().and_then(|item| item.rating_key.as_deref()),
+            Some("500")
         );
     }
 
@@ -2208,12 +2323,12 @@ mod tests {
             &generic_reqwest_client(),
             &server_url,
             "token",
-            &json!({
+            plex_entry(json!({
                 "type": "movie",
                 "ratingKey": "10",
                 "guid": "plex://movie/internal",
                 "Guid": [{ "id": "plex://movie/internal" }]
-            }),
+            })),
             CatalogScanLimits::STANDARD,
         )
         .await
@@ -2223,8 +2338,87 @@ mod tests {
         assert_eq!(item.external_ids, vec![ExternalId::new("tmdb", "550")]);
     }
 
+    /// Decodes a test fixture the way an answer body is decoded.
+    fn decode<T: serde::de::DeserializeOwned>(value: serde_json::Value) -> T {
+        let bytes = serde_json::to_vec(&value).expect("encode a fixture");
+        scryer_codec::json::from_slice(&bytes).expect("a lenient shape always decodes")
+    }
+
+    fn plex_entry(value: serde_json::Value) -> PlexEntry {
+        decode(value)
+    }
+
+    #[test]
+    fn a_plex_entry_keeps_todays_loose_shapes() {
+        // Keys as numbers or padded strings, indexes as text, guids of
+        // another shape: each is read exactly as before.
+        let item = plex_catalog_item(plex_entry(json!({
+            "type": "episode",
+            "ratingKey": 12,
+            "grandparentRatingKey": " 7 ",
+            "parentRatingKey": "  ",
+            "parentIndex": "2",
+            "index": 4,
+            "guid": 5,
+            "Guid": [{ "id": "tvdb://99" }, { "id": 3 }, "tmdb://1"]
+        })))
+        .expect("episode should parse");
+        assert_eq!(item.provider_item_id, "12");
+        assert_eq!(item.series_provider_item_id.as_deref(), Some("7"));
+        assert_eq!(item.season_provider_item_id, None);
+        assert_eq!(item.season_number, None);
+        assert_eq!(item.episode_number, Some(4));
+        assert_eq!(item.external_ids, vec![ExternalId::new("tvdb", "99")]);
+        assert!(
+            plex_catalog_item(plex_entry(json!({"type": "movie", "ratingKey": " "}))).is_none()
+        );
+        assert!(
+            plex_catalog_item(plex_entry(json!({"type": "artist", "ratingKey": "1"}))).is_none()
+        );
+    }
+
+    #[test]
+    fn plex_counts_take_an_integer_or_its_text() {
+        let page: PlexAnswer<PlexMetadataPage> = decode(json!({
+            "MediaContainer": { "offset": "500", "totalSize": 501, "Metadata": {} }
+        }));
+        let page = page.into_container();
+        assert_eq!(plex_count(page.offset), Some(500));
+        assert_eq!(plex_count(page.total_size), Some(501));
+        assert!(page.metadata.into_inner().is_empty());
+        for value in [json!(-1), json!(3.0), json!(" 5"), json!(true)] {
+            let page: PlexAnswer<PlexMetadataPage> =
+                decode(json!({ "MediaContainer": { "offset": value } }));
+            assert_eq!(plex_count(page.into_container().offset), None);
+        }
+        let not_a_container: PlexAnswer<PlexSections> = decode(json!({ "MediaContainer": [] }));
+        assert!(
+            not_a_container
+                .into_container()
+                .directories
+                .into_inner()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_plex_account_user_takes_numbers_and_padded_strings() {
+        let account: Object<PlexAccountResponse> = decode(json!({
+            "user": { "id": 42, "uuid": "u", "username": "  ", "title": " Name ", "thumb": [] }
+        }));
+        let user = account.into_inner().user.into_inner().expect("user");
+        assert_eq!(scalar_text(user.id).as_deref(), Some("42"));
+        assert_eq!(scalar_text(user.username), None);
+        assert_eq!(scalar_text(user.title).as_deref(), Some("Name"));
+        assert_eq!(scalar_text(user.thumb), None);
+        let account: Object<PlexAccountResponse> = decode(json!({ "user": "x" }));
+        assert!(account.into_inner().user.into_inner().is_none());
+        let account: Object<PlexAccountResponse> = decode(json!([1]));
+        assert!(account.into_inner().user.into_inner().is_none());
+    }
+
     /// A full Plex catalog page of synthetic movies, keyed from `first_key`.
-    fn plex_catalog_page(offset: Option<usize>, first_key: usize) -> Value {
+    fn plex_catalog_page(offset: Option<usize>, first_key: usize) -> serde_json::Value {
         let metadata = (first_key..first_key + 500)
             .map(|key| json!({ "type": "movie", "ratingKey": key.to_string() }))
             .collect::<Vec<_>>();
@@ -2884,5 +3078,16 @@ mod tests {
             result,
             Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
         );
+    }
+
+    #[test]
+    fn a_plex_answer_keeps_the_last_value_of_a_repeated_key() {
+        let answer: PlexAnswer<PlexSections> = scryer_codec::json::from_str(
+            r#"{"MediaContainer":{"Directory":[]},"MediaContainer":{"Directory":[{"type":"movie","key":"1","key":"2"}]}}"#,
+        )
+        .unwrap();
+        let sections = answer.into_container().directories.into_inner();
+        assert_eq!(sections.len(), 1);
+        assert_eq!(sections[0].0.key.as_deref(), Some("2"));
     }
 }

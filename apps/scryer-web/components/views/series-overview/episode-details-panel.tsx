@@ -60,8 +60,8 @@ export function EpisodeDetailsPanel({
       id={selectorId("series-overview-episode-details", episode.id)}
       className="space-y-3"
     >
-      <div className="flex items-start gap-4">
-        <div className="flex w-40 shrink-0 flex-col items-start gap-2 sm:w-48">
+      <div className="flex items-start gap-4 max-sm:flex-col max-sm:gap-3">
+        <div className="flex w-40 shrink-0 flex-col items-start gap-2 max-sm:w-full sm:w-48">
           {episodeImageUrl && !imageFailed ? (
             <img
               id={selectorId("series-overview-episode-still", episode.id)}

@@ -21,6 +21,7 @@ import {
 import { useExternalImportSetup } from "@/lib/hooks/use-external-import-setup";
 
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -378,7 +379,9 @@ export function SetupImportWizard({
 
       <div className="mt-6">{body}</div>
 
-      <div className="mt-6 flex items-center justify-between border-t border-[var(--scry-hover)] pt-5">
+      <div
+        className={`${SETUP_FOOTER_CLASS} mt-6 border-t border-[var(--scry-hover)] pt-5`}
+      >
         <SetupBackButton id={`setup-import-${stepId}-back`} onClick={back}>
           {t("setup.back")}
         </SetupBackButton>

@@ -52,7 +52,7 @@ import {
   matchesImportStatuses,
 } from "@/lib/utils/download-queue";
 
-type ActivityTab = Exclude<ActivitySection, "history" | "jobs">;
+type ActivityTab = Exclude<ActivitySection, "history" | "jobs" | "optical">;
 type SortConfigByTab = Record<ActivityTab, SortConfig>;
 
 const ACTIVITY_STATUS_OPTIONS: DownloadActivityStatus[] = [

@@ -69,6 +69,7 @@ export function LibraryAddedQualityProfiles({
 }) {
   const t = useTranslate();
   const client = useClient();
+  const view = viewFromFacet(facet);
   const [rows, setRows] = useState<AddedQualityProfileRow[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -278,12 +279,12 @@ export function LibraryAddedQualityProfiles({
       {error ? (
         <p role="alert" className="text-xs text-[var(--scry-danger-text)]">
           {error}
-          {templateLacksToken ? (
+          {templateLacksToken && view ? (
             <>
               {" "}
               <Link
                 id="library-added-quality-profiles-open-renaming"
-                to={buildViewPath(viewFromFacet(facet), undefined, "renaming")}
+                to={buildViewPath(view, undefined, "renaming")}
                 className="font-medium underline underline-offset-2"
               >
                 {t("qualityProfiles.library.openRenaming")}

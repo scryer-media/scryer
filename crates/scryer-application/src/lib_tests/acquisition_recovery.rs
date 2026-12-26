@@ -923,6 +923,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         .await
         .expect("record the live submission");
     *client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -993,7 +994,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         PendingGrabOutcome::QueueCovered { queued_release, reason, .. }
             if queued_release == "Lantern.Quay.2024.720p.WEB-DL-GRP"
                 && reason.reason_code()
-                    == Some(crate::error_reasons::admission::QUEUED_ITEM_BLOCKS_UPGRADE),
+                    == Some(crate::GrabAdmissionReason::QueuedItemBlocksUpgrade),
         "admission refuses the upgrade with the coded queue reason: {outcome:?}"
     );
     assert!(client.submitted_release_titles.lock().await.is_empty());
@@ -1780,7 +1781,7 @@ async fn import_gate_rejection_blocklists_under_its_own_reason_and_reopens_the_s
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: vec![verdict.to_string().into()],
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Fixture.Release.2020.1080p-GROUP".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -1935,7 +1936,7 @@ async fn fail_grab_from_indexer_a(kind: FailedGrabKind) -> (AppUseCase, String) 
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages,
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some(RELEASE.to_string()),
         indexer: None,
         added_at: None,
@@ -2162,7 +2163,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Failed.Release.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3072,7 +3073,7 @@ async fn tracked_download_failure_prefers_tracked_source_title_for_blocklist_ide
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("series".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Series),
         source_title: Some("Pals.S05.720p.BluRay.DD5.1.x264-NTb".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3327,7 +3328,7 @@ async fn parse_matched_observed_failed_download_does_not_blocklist_or_requeue() 
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("movie".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Movie),
         source_title: Some("Observed.Failure.Safety.2024.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -3608,7 +3609,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
         status: scryer_domain::TrackedDownloadStatus::Error,
         status_messages: Vec::new(),
         title_id: Some(title.id.clone()),
-        facet: Some("anime".to_string()),
+        facet: crate::RecordedFacet::Known(MediaFacet::Anime),
         source_title: Some("Season.Pack.Failure.Recovery.S07.1080p.WEB-DL".to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,
@@ -4119,6 +4120,7 @@ async fn acquisition_cycle_handles_a_failed_grab_older_than_the_newest_two_hundr
         .await
         .expect("record the oldest scope's submission");
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         title_id: Some(title.id.clone()),
         facet: Some("anime".to_string()),
         ..failed_history_item("grabbed-run-oldest-job", failed_release)
@@ -4437,6 +4439,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
         .expect("record failed collection submission");
 
     *download_client.history_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         title_id: Some(title.id.clone()),
         facet: Some("anime".to_string()),
         ..failed_history_item("shared-failed-season-pack", pack_title)
@@ -4714,6 +4717,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
         .expect("record active episode submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -4962,6 +4966,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
         .expect("record active season pack submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -7106,10 +7111,10 @@ async fn rss_priority_skips_alias_queries_without_discarding_obtained_candidates
     });
     let (app, mut title, _, _) =
         seed_recent_failed_season_pack_fixture_with_indexer(indexer.clone()).await;
-    title.tags.push(format!(
-        "{}Alternate Series",
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-    ));
+    title
+        .options
+        .search_aliases
+        .push("Alternate Series".to_string());
     let mut subject = app
         .resolve_release_search_subject_for_title(&title)
         .await
@@ -7185,10 +7190,10 @@ async fn rss_priority_skips_alias_queries_without_discarding_obtained_candidates
 #[tokio::test]
 async fn title_walk_shared_scoring_matches_isolated_scopes_and_linked_movie_inputs() {
     let (app, mut title, indexer) = seed_recent_failed_season_pack_fixture().await;
-    title.tags.push(format!(
-        "{}Alternate Series",
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-    ));
+    title
+        .options
+        .search_aliases
+        .push("Alternate Series".to_string());
     let reads = Arc::new(crate::acquisition::title_reads::TitleCatalogReads::new(
         &title.id,
     ));
@@ -7320,7 +7325,7 @@ async fn title_walk_preparation_refreshes_changed_profile_routing_and_blocklist(
     let app = app.with_test_overrides(|builder| builder.with_blocklist_repo(blocklist.clone()));
     let mut profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7566,7 +7571,7 @@ async fn chunked_scoring_decides_every_release_as_scoring_it_alone_does() {
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7681,7 +7686,7 @@ async fn a_capped_walk_search_scores_a_round_from_every_indexer() {
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7754,14 +7759,12 @@ async fn a_capped_walk_search_scores_a_round_from_every_indexer() {
 
 #[tokio::test]
 async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer() {
-    use crate::error_reasons::release_search as reasons;
-
     // The fixture's only enabled download client is an NZBGet instance, so
     // every torrent release is unroutable while NZB releases stay.
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7824,11 +7827,17 @@ async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer()
         HashMap::from([
             (
                 "indexer-a".to_string(),
-                std::collections::BTreeMap::from([(reasons::NO_TORRENT_CLIENT, 1)]),
+                std::collections::BTreeMap::from([(
+                    crate::ReleaseSearchReason::NoTorrentClient,
+                    1
+                )]),
             ),
             (
                 "indexer-b".to_string(),
-                std::collections::BTreeMap::from([(reasons::NO_TORRENT_CLIENT, 2)]),
+                std::collections::BTreeMap::from([(
+                    crate::ReleaseSearchReason::NoTorrentClient,
+                    2
+                )]),
             ),
         ]),
         "only torrents are dropped, counted per indexer under the missing capability"
@@ -7851,8 +7860,6 @@ async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer()
 
 #[tokio::test]
 async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_client() {
-    use crate::error_reasons::release_search as reasons;
-
     // NZBGet is the fixture's only usable client. An enabled client whose
     // plugin is not loaded must not read as "no torrent client configured".
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
@@ -7877,7 +7884,7 @@ async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_clien
         .unwrap();
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -7927,7 +7934,10 @@ async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_clien
         batch.unroutable_by_indexer,
         HashMap::from([(
             "indexer-a".to_string(),
-            std::collections::BTreeMap::from([(reasons::TORRENT_CLIENT_PLUGIN_UNAVAILABLE, 1)]),
+            std::collections::BTreeMap::from([(
+                crate::ReleaseSearchReason::TorrentClientPluginUnavailable,
+                1
+            )]),
         )]),
         "the torrent is counted under the plugin-unavailable code"
     );
@@ -7938,7 +7948,7 @@ async fn auto_scoring_counts_releases_set_aside_at_the_grab_limit_per_indexer() 
     let (app, title, _) = seed_recent_failed_season_pack_fixture().await;
     let profile = app
         .resolve_quality_profile(crate::app_usecase_discovery::QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(&title.library_id),
             imdb_id: None,
             tvdb_id: None,
@@ -12918,6 +12928,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
         .expect("record active movie submission");
 
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -15007,7 +15018,9 @@ async fn add_and_queue_reuse_reconciles_quality_profile_before_submission() {
         name: "Reconciled Queued Movie".into(),
         facet: MediaFacet::Movie,
         monitored: true,
-        tags: vec!["scryer:quality-profile:4k".to_string()],
+        options: scryer_domain::TitleOptions::from_tag_bag(&[
+            "scryer:quality-profile:4k".to_string()
+        ]),
         external_ids: vec![ExternalId::new("tvdb".to_string(), "765432".to_string())],
         ..Default::default()
     };
@@ -15044,19 +15057,9 @@ async fn add_and_queue_reuse_reconciles_quality_profile_before_submission() {
 
     assert!(outcome.reused_existing_title);
     assert_eq!(outcome.title.id, existing.title.id);
-    assert!(
-        outcome
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:1080p")
-    );
-    assert!(
-        !outcome
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:quality-profile:4k")
+    assert_eq!(
+        outcome.title.options.quality_profile_id.as_deref(),
+        Some("1080p")
     );
     assert_eq!(download_submissions.store.lock().await.len(), 1);
     assert_eq!(
@@ -15105,7 +15108,9 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
         slug: Some("reused-profiled-horizon".into()),
         facet: MediaFacet::Movie,
         monitored: true,
-        tags: vec!["scryer:quality-profile:4k".to_string()],
+        options: scryer_domain::TitleOptions::from_tag_bag(&[
+            "scryer:quality-profile:4k".to_string()
+        ]),
         external_ids: vec![ExternalId::new("tvdb".to_string(), "975310".to_string())],
         year: Some(2024),
         content_status: Some("Released".into()),
@@ -15142,13 +15147,7 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
         .expect("reuse should clear the explicit profile override");
     assert!(reused.reused_existing_title);
     assert_eq!(reused.title.id, existing.title.id);
-    assert!(
-        !reused
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with("scryer:quality-profile:"))
-    );
+    assert_eq!(reused.title.options.quality_profile_id, None);
     wanted_items
         .remember_title_facet(&reused.title.id, MediaFacet::Movie)
         .await;
@@ -15871,6 +15870,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
                 limit: 2,
                 offset: 2,
                 skip_total: false,
+                explanation: crate::ExplanationRead::Read,
             },
         )
         .await
@@ -15890,6 +15890,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
                 limit: 2,
                 offset: 2,
                 skip_total: true,
+                explanation: crate::ExplanationRead::Skip,
             },
         )
         .await
@@ -15912,6 +15913,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
                 limit: 2,
                 offset: 4,
                 skip_total: false,
+                explanation: crate::ExplanationRead::Read,
             },
         )
         .await
@@ -16511,11 +16513,17 @@ fn download_submit_retryability_is_decided_by_type_not_text() {
     // A monthly indexer limit is its own class: never "client unavailable",
     // never source-gone or ambiguous, and it keeps its code through the
     // downgrade helper. Only the three admission codes belong to it.
-    use crate::error_reasons::indexer_monthly_quota as quota;
     for refusal in [
-        AppError::validation_refused(quota::REQUEST_LIMIT_REACHED, "any wording"),
-        AppError::validation_refused(quota::GRAB_LIMIT_REACHED, ""),
-        AppError::temporary_unavailable_reason(quota::ACCOUNTING_UNAVAILABLE, "any wording", None),
+        AppError::validation_refused(
+            crate::IndexerMonthlyQuotaReason::RequestLimitReached,
+            "any wording",
+        ),
+        AppError::validation_refused(crate::IndexerMonthlyQuotaReason::GrabLimitReached, ""),
+        AppError::temporary_unavailable_reason(
+            crate::IndexerMonthlyQuotaReason::AccountingUnavailable,
+            "any wording",
+            None,
+        ),
     ] {
         let reason = refusal.reason();
         assert!(refusal.is_indexer_monthly_limit_refusal(), "{reason:?}");
@@ -16530,11 +16538,24 @@ fn download_submit_retryability_is_decided_by_type_not_text() {
         assert!(downgraded.is_indexer_monthly_limit_refusal(), "{reason:?}");
     }
     for other in [
-        AppError::validation_refused(quota::CONFIGURATION_INVALID, "out of range"),
-        AppError::Validation(quota::GRAB_LIMIT_REACHED.into()),
-        AppError::Repository(quota::REQUEST_LIMIT_REACHED.into()),
+        AppError::validation_refused(
+            crate::IndexerMonthlyQuotaReason::ConfigurationInvalid,
+            "out of range",
+        ),
+        AppError::Validation(
+            crate::IndexerMonthlyQuotaReason::GrabLimitReached
+                .code()
+                .into(),
+        ),
+        AppError::Repository(
+            crate::IndexerMonthlyQuotaReason::RequestLimitReached
+                .code()
+                .into(),
+        ),
         AppError::temporary_unavailable("indexer monthly limit reached", None),
-        AppError::download_submit_unavailable(quota::GRAB_LIMIT_REACHED),
+        AppError::download_submit_unavailable(
+            crate::IndexerMonthlyQuotaReason::GrabLimitReached.code(),
+        ),
     ] {
         assert!(!other.is_indexer_monthly_limit_refusal(), "{other:?}");
     }
@@ -19032,8 +19053,10 @@ async fn single_item_searches_wait_in_line_behind_a_running_search() {
         .await
         .unwrap_err();
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::acquisition::ANOTHER_SEARCH_RUNNING),
+        refused
+            .validation_reason()
+            .and_then(crate::AcquisitionReason::parse),
+        Some(crate::AcquisitionReason::AnotherSearchRunning),
         "a title-wide search keeps single admission"
     );
 
@@ -21295,6 +21318,7 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
         .await
         .expect("record the live episode submission");
     *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,

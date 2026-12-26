@@ -1,6 +1,6 @@
 [package]
 name = "scryer-infrastructure-runtime"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 publish = false
 
@@ -10,6 +10,7 @@ image-processing = ["scryer-infrastructure-library/image-processing"]
 runtime-backups = ["scryer-application/runtime-backups"]
 
 [dependencies]
+scryer-codec = { path = "../scryer-codec" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
@@ -25,7 +26,7 @@ scryer-infrastructure-configuration = { path = "../scryer-infrastructure-configu
 scryer-infrastructure-identity = { path = "../scryer-infrastructure-identity" }
 scryer-infrastructure-notifications = { path = "../scryer-infrastructure-notifications" }
 async-trait = { workspace = true }
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 blake3 = "1"
 chrono = { workspace = true }
 serde = { workspace = true }

@@ -1,5 +1,5 @@
 //! Local, bounded reference validation; this module never fetches a reference.
-use quick_xml::{Reader, events::Event};
+use quick_xml::events::Event;
 use scryer_domain::canonical_video_extension;
 use std::{
     io::{self, Read},
@@ -60,18 +60,20 @@ pub(crate) fn playlist_is_relocatable(path: &Path) -> io::Result<bool> {
     })
 }
 
+/// One borrowed pass over a playlist already capped at
+/// [`MAX_PLAYLIST_BYTES`]; nesting past 32 open elements holds the file.
 fn xml_references_are_remote(text: &str, asx: bool) -> bool {
-    let mut reader = Reader::from_str(text);
+    let mut reader = scryer_codec::xml::reader(text.as_bytes());
     let mut depth = 0usize;
     let mut roots = 0usize;
     let mut references = 0usize;
     loop {
         match reader.read_event() {
             Ok(event @ (Event::Start(_) | Event::Empty(_))) => {
-                let empty = matches!(event, Event::Empty(_));
-                let element = match &event {
-                    Event::Start(e) | Event::Empty(e) => e,
-                    _ => unreachable!(),
+                let (element, empty) = match &event {
+                    Event::Empty(e) => (e, true),
+                    Event::Start(e) => (e, false),
+                    _ => return false,
                 };
                 let name = element.name();
                 if depth == 0 {

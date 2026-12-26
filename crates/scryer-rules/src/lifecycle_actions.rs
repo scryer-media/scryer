@@ -750,7 +750,7 @@ pub fn scan_lifecycle_action_heads(
         &lifecycle::user_policy_path(rule_set_id),
         &RuntimeLimits::lifecycle_defaults(),
     )
-    .map_err(RulesError::Compilation)?;
+    .map_err(|detail| RulesError::SourceUnparsed { detail })?;
     Ok(scan_module(&module))
 }
 

@@ -326,3 +326,84 @@ pub(crate) fn tagged_alias_to_sdk(alias: scryer_domain::TaggedAlias) -> TaggedAl
         country: alias.country,
     }
 }
+
+/// The host's resolved caps as every indexer plugin receives them. The parser
+/// version and server title stay with the host.
+pub(crate) fn indexer_caps_to_sdk(caps: scryer_domain::IndexerCapsSnapshot) -> PluginSearchCaps {
+    let scryer_domain::IndexerCapsSnapshot {
+        parser_version: _,
+        searching_present,
+        server_title: _,
+        limits_default,
+        limits_max,
+        search,
+        tv_search,
+        movie_search,
+        music_search,
+        audio_search,
+        book_search,
+        categories,
+    } = caps;
+    PluginSearchCaps {
+        searching_present,
+        limits_default,
+        limits_max,
+        search: search.map(indexer_caps_node_to_sdk),
+        tv_search: tv_search.map(indexer_caps_node_to_sdk),
+        movie_search: movie_search.map(indexer_caps_node_to_sdk),
+        music_search: music_search.map(indexer_caps_node_to_sdk),
+        audio_search: audio_search.map(indexer_caps_node_to_sdk),
+        book_search: book_search.map(indexer_caps_node_to_sdk),
+        categories: indexer_category_model_to_sdk(categories),
+    }
+}
+
+fn indexer_caps_node_to_sdk(node: scryer_domain::IndexerCapsSearchNode) -> PluginCapsSearchNode {
+    let scryer_domain::IndexerCapsSearchNode {
+        available,
+        supported_params,
+        search_engine,
+    } = node;
+    PluginCapsSearchNode {
+        available,
+        supported_params,
+        search_engine,
+    }
+}
+
+fn indexer_category_model_to_sdk(
+    model: scryer_domain::IndexerCategoryModel,
+) -> IndexerCategoryModel {
+    let scryer_domain::IndexerCategoryModel {
+        value_kinds,
+        separate_anime_categories,
+        provider_category_metadata,
+        categories,
+    } = model;
+    IndexerCategoryModel {
+        value_kinds: value_kinds
+            .into_iter()
+            .map(indexer_category_value_kind_to_sdk)
+            .collect(),
+        separate_anime_categories,
+        provider_category_metadata,
+        categories: categories
+            .into_iter()
+            .map(|descriptor| IndexerCategoryDescriptor {
+                value: descriptor.value,
+                label: descriptor.label,
+                value_kind: indexer_category_value_kind_to_sdk(descriptor.value_kind),
+                facets: descriptor.facets,
+            })
+            .collect(),
+    }
+}
+
+fn indexer_category_value_kind_to_sdk(
+    kind: scryer_domain::IndexerCategoryValueKind,
+) -> IndexerCategoryValueKind {
+    match kind {
+        scryer_domain::IndexerCategoryValueKind::Numeric => IndexerCategoryValueKind::Numeric,
+        scryer_domain::IndexerCategoryValueKind::String => IndexerCategoryValueKind::String,
+    }
+}

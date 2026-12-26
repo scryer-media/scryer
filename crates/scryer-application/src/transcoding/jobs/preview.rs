@@ -275,7 +275,7 @@ mod tests {
         let error = preview("-c:v mpeg2video", "").unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(super::super::refusal::EXPERT_ENCODER_UNKNOWN)
+            Some(super::super::refusal::JobReason::ExpertEncoderUnknown.code())
         );
     }
 }

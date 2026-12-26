@@ -135,8 +135,15 @@ pub enum SqlArg {
     OptBool(Option<bool>),
     Timestamp(DateTime<Utc>),
     OptTimestamp(Option<DateTime<Utc>>),
+    /// A `serde_json::Value` for a JSON column. Kept for values that are
+    /// open JSON by nature; typed values bind through [`SqlArg::JsonText`]
+    /// (see `crate::json::json_arg`).
     Json(JsonValue),
     OptJson(Option<JsonValue>),
+    /// JSON text serialized by the codec from a typed value: TEXT on SQLite,
+    /// JSONB on Postgres.
+    JsonText(String),
+    OptJsonText(Option<String>),
     OptBytes(Option<Vec<u8>>),
     /// Optional bytes held once and shared by every argument list that binds
     /// them. Binds exactly as [`SqlArg::OptBytes`] does: a BLOB or BYTEA, and
@@ -297,45 +304,33 @@ impl SqlRuntime {
         rows: Vec<Vec<SqlArg>>,
         suffix: &str,
     ) -> AppResult<u64> {
-        if row_width == 0 {
-            return Err(AppError::Repository(
-                "execute_batch_insert requires row_width >= 1, received 0".to_string(),
-            ));
-        }
-
-        // Validate every row up front: nothing touches `tx` until all rows are
-        // known good, so a ragged row can never leave a partial batch behind.
-        for (index, row) in rows.iter().enumerate() {
-            if row.len() != row_width {
-                return Err(AppError::Repository(format!(
-                    "execute_batch_insert row {index} has {} bind(s), expected row_width {row_width}",
-                    row.len()
-                )));
-            }
-        }
-
-        if rows.is_empty() {
-            return Ok(0);
-        }
-
-        let rows_per_chunk = batch_rows_per_chunk(row_width);
         let mut total: u64 = 0;
-        let mut row_iter = rows.into_iter();
-        loop {
-            // Move (never clone) each chunk's binds into one flat argument Vec.
-            let mut args: Vec<SqlArg> = Vec::with_capacity(rows_per_chunk * row_width);
-            let mut chunk_rows = 0usize;
-            for row in row_iter.by_ref().take(rows_per_chunk) {
-                args.extend(row);
-                chunk_rows += 1;
-            }
-            if chunk_rows == 0 {
-                break;
-            }
+        for (chunk_rows, args) in batch_chunks("execute_batch_insert", row_width, rows)? {
             let sql = build_batch_insert_sql(insert_prefix, row_width, chunk_rows, suffix);
             total = total.saturating_add(tx.execute(&sql, &args).await?);
         }
         Ok(total)
+    }
+
+    /// [`Self::execute_batch_insert`]'s chunking for a statement that
+    /// returns rows (a `RETURNING` suffix): every chunk's rows, in chunk
+    /// order. The `VALUES` list goes between `prefix` and `suffix`, so it
+    /// may also feed a common table expression,
+    /// `WITH v(..) AS (` .. `) UPDATE .. FROM v ..`. The same validation and
+    /// atomicity hold: the caller's transaction covers every chunk.
+    pub async fn fetch_batch_values(
+        tx: &mut SqlTx<'_>,
+        prefix: &str,
+        row_width: usize,
+        rows: Vec<Vec<SqlArg>>,
+        suffix: &str,
+    ) -> AppResult<Vec<SqlRow>> {
+        let mut found = Vec::new();
+        for (chunk_rows, args) in batch_chunks("fetch_batch_values", row_width, rows)? {
+            let sql = build_batch_insert_sql(prefix, row_width, chunk_rows, suffix);
+            found.extend(Self::fetch_all(SqlExec::Tx(&mut *tx), &sql, &args).await?);
+        }
+        Ok(found)
     }
 
     pub async fn fetch_optional(
@@ -664,26 +659,20 @@ impl SqlRow {
         }
     }
 
+    /// A JSON column as an open `serde_json::Value`. Prefer
+    /// [`SqlRow::json_as`], which decodes straight into the type the caller
+    /// uses.
     pub fn opt_json(&self, column: &str) -> AppResult<Option<JsonValue>> {
+        self.json_as(column)
+    }
+
+    /// A JSON column decoded straight into `T` through the codec; `None` for
+    /// NULL or blank text. On Postgres a JSON or JSONB column is read as its
+    /// raw text, so no intermediate value is built.
+    pub fn json_as<T: serde::de::DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
         match self {
-            SqlRow::Sqlite(row) => {
-                let raw: Option<String> = row.try_get(column).map_err(repo_err)?;
-                match raw {
-                    Some(raw) if !raw.trim().is_empty() => {
-                        serde_json::from_str(&raw).map(Some).map_err(repo_err)
-                    }
-                    Some(_) | None => Ok(None),
-                }
-            }
-            SqlRow::Postgres(row) => {
-                if let Ok(raw) = row.try_get::<Option<Json<JsonValue>>, _>(column) {
-                    return Ok(raw.map(|value| value.0));
-                }
-                let raw: Option<String> = row.try_get(column).map_err(repo_err)?;
-                raw.filter(|value| !value.trim().is_empty())
-                    .map(|value| serde_json::from_str(&value).map_err(repo_err))
-                    .transpose()
-            }
+            SqlRow::Sqlite(row) => sqlite_row_json_as(row, column),
+            SqlRow::Postgres(row) => postgres_row_json_as(row, column),
         }
     }
 
@@ -717,6 +706,8 @@ fn bind_sqlite<'q>(mut query: SqliteQuery<'q>, values: &'q [SqlArg]) -> SqliteQu
             SqlArg::OptTimestamp(value) => query.bind(value.map(|value| value.to_rfc3339())),
             SqlArg::Json(value) => query.bind(value.to_string()),
             SqlArg::OptJson(value) => query.bind(value.as_ref().map(JsonValue::to_string)),
+            SqlArg::JsonText(value) => query.bind(value),
+            SqlArg::OptJsonText(value) => query.bind(value),
             SqlArg::OptBytes(value) => query.bind(value),
             SqlArg::OptSharedBytes(value) => query.bind(value.as_deref()),
         };
@@ -744,6 +735,8 @@ fn bind_postgres<'q>(mut query: PostgresQuery<'q>, values: &'q [SqlArg]) -> Post
             // args slice is serialized in place with no deep clone.
             SqlArg::Json(value) => query.bind(Json(value)),
             SqlArg::OptJson(value) => query.bind(value.as_ref().map(Json)),
+            SqlArg::JsonText(value) => query.bind(crate::json::JsonbText(value)),
+            SqlArg::OptJsonText(value) => query.bind(value.as_deref().map(crate::json::JsonbText)),
             SqlArg::OptBytes(value) => query.bind(value),
             SqlArg::OptSharedBytes(value) => query.bind(value.as_deref()),
         };
@@ -801,6 +794,47 @@ const BATCH_INSERT_MAX_BINDS: usize = 999;
 /// belt-and-braces guard against a future zero slipping past that contract.
 fn batch_rows_per_chunk(row_width: usize) -> usize {
     (BATCH_INSERT_MAX_BINDS / row_width.max(1)).max(1)
+}
+
+/// `rows` as statement chunks, `(rows in the chunk, their binds in one flat
+/// list)`. Every row is validated before any chunk is built, so a ragged row
+/// never leaves a partial batch behind; `row_width == 0` is refused. Empty
+/// `rows` makes no chunk.
+fn batch_chunks(
+    what: &str,
+    row_width: usize,
+    rows: Vec<Vec<SqlArg>>,
+) -> AppResult<Vec<(usize, Vec<SqlArg>)>> {
+    if row_width == 0 {
+        return Err(AppError::Repository(format!(
+            "{what} requires row_width >= 1, received 0"
+        )));
+    }
+    for (index, row) in rows.iter().enumerate() {
+        if row.len() != row_width {
+            return Err(AppError::Repository(format!(
+                "{what} row {index} has {} bind(s), expected row_width {row_width}",
+                row.len()
+            )));
+        }
+    }
+    let rows_per_chunk = batch_rows_per_chunk(row_width);
+    let mut chunks = Vec::with_capacity(rows.len().div_ceil(rows_per_chunk));
+    let mut row_iter = rows.into_iter();
+    loop {
+        // Move (never clone) each chunk's binds into one flat argument Vec.
+        let mut args: Vec<SqlArg> = Vec::with_capacity(rows_per_chunk * row_width);
+        let mut chunk_rows = 0usize;
+        for row in row_iter.by_ref().take(rows_per_chunk) {
+            args.extend(row);
+            chunk_rows += 1;
+        }
+        if chunk_rows == 0 {
+            break;
+        }
+        chunks.push((chunk_rows, args));
+    }
+    Ok(chunks)
 }
 
 /// Builds the `{insert_prefix} VALUES ({}, ..), ({}, ..) {suffix}` template for
@@ -1085,6 +1119,40 @@ fn repository_error_kind(error: &sqlx::Error) -> scryer_application::RepositoryE
         }
     }
     RepositoryErrorKind::Other
+}
+
+/// A stored JSON column decoded straight into `T` through the codec. NULL and
+/// blank text read as `None`.
+pub fn sqlite_row_json_as<T: serde::de::DeserializeOwned>(
+    row: &sqlx::sqlite::SqliteRow,
+    column: &str,
+) -> AppResult<Option<T>> {
+    let raw: Option<&str> = row.try_get(column).map_err(repo_err)?;
+    match raw {
+        Some(raw) if !raw.trim().is_empty() => crate::json::decode_stored_json(raw).map(Some),
+        Some(_) | None => Ok(None),
+    }
+}
+
+/// [`sqlite_row_json_as`] for Postgres: a JSON or JSONB column is decoded
+/// from the row's bytes without an intermediate value; a text column is
+/// decoded like SQLite's.
+pub fn postgres_row_json_as<T: serde::de::DeserializeOwned>(
+    row: &sqlx::postgres::PgRow,
+    column: &str,
+) -> AppResult<Option<T>> {
+    if let Ok(raw) = row.try_get::<Option<crate::json::JsonbRaw<'_>>, _>(column) {
+        return raw
+            .map(|raw| {
+                scryer_codec::json::from_slice_bounded(raw.0, crate::json::STORED_JSON_LIMITS)
+                    .map_err(repo_err)
+            })
+            .transpose();
+    }
+    let raw: Option<&str> = row.try_get(column).map_err(repo_err)?;
+    raw.filter(|value| !value.trim().is_empty())
+        .map(crate::json::decode_stored_json)
+        .transpose()
 }
 
 #[cfg(test)]

@@ -155,7 +155,7 @@ function MemberKeyForm(props: {
       <p className="text-[var(--scry-muted)]">
         {t("lists.accounts.key.private")}
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button id={`${props.id}-save`} type="submit" size="sm">
           {t("lists.accounts.connect")}
         </Button>
@@ -179,7 +179,7 @@ export function PersonalAccountConnections(props: ConnectionsProps) {
     null,
   );
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {props.providers
         .flatMap((provider) => {
           const linkedAccounts = props.accounts.filter(
@@ -530,7 +530,7 @@ export function PersonalAccounts(props: Props) {
       {selected ? (
         <div
           id="lists-accounts"
-          className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]"
+          className="grid grid-cols-1 gap-4 md:grid-cols-[220px_minmax(0,1fr)]"
         >
           <ProviderRail label={t("lists.catalog.providers")}>
             {entries.map((entry) => (
@@ -629,7 +629,7 @@ export function PersonalAccounts(props: Props) {
                       <p className="text-sm text-[var(--scry-muted)]">
                         {t("lists.accounts.unlinkHelp")}
                       </p>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           id={`lists-account-unlink-confirm-${account.id}`}
                           size="sm"

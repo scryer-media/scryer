@@ -44,7 +44,7 @@ impl crate::IndexerStatsTracker for GrabAdmissionProbe {
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if self.deny {
                 Err(AppError::validation_refused(
-                    crate::error_reasons::indexer_monthly_quota::GRAB_LIMIT_REACHED,
+                    crate::IndexerMonthlyQuotaReason::GrabLimitReached,
                     "monthly grab limit reached",
                 ))
             } else {
@@ -729,8 +729,10 @@ async fn exhausted_monthly_grab_limit_precedes_artifact_fetch_and_client_submiss
         .expect_err("the local monthly grab cap should refuse the submission");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::indexer_monthly_quota::GRAB_LIMIT_REACHED)
+        error
+            .validation_reason()
+            .and_then(crate::IndexerMonthlyQuotaReason::parse),
+        Some(crate::IndexerMonthlyQuotaReason::GrabLimitReached)
     );
     assert_eq!(admissions.attempts(), 1);
     assert_eq!(
@@ -1609,7 +1611,7 @@ async fn torrent_bilingual_release_names_are_not_archive_passwords() {
             info_hash_hint: None,
         },
         crate::ResolvedDownloadArtifact::TorrentFile {
-            bytes: vec![],
+            bytes: Default::default(),
             file_name: None,
             content_type: None,
             info_hash_hint: None,
@@ -4759,16 +4761,13 @@ async fn series_movie_wanted_subject_uses_parent_owner_when_title_facet_is_missi
 
     assert_eq!(search_title.facet, MediaFacet::Movie);
     assert_eq!(subject.title_id, title.id);
-    // The subject carries the parent title's own tags: the label it was added
-    // with and the library's default monitoring.
+    // The library's default monitoring is a setting of the title, not a label.
+    assert_eq!(title.tags, vec!["anime-hd".to_string()]);
     assert_eq!(
-        subject.title_tags,
-        vec![
-            "anime-hd".to_string(),
-            "scryer:monitor-type:futureepisodes".to_string(),
-        ]
+        title.options.monitor_type,
+        Some(scryer_domain::MonitorType::FutureEpisodes)
     );
-    assert_eq!(subject.title_tags, title.tags);
+    assert_eq!(subject.title_quality_profile_id, None);
     assert_eq!(subject.owner_facet, MediaFacet::Anime);
     assert_eq!(subject.search_facet, MediaFacet::Movie);
     assert_eq!(subject.category, "movie");
@@ -5094,12 +5093,12 @@ async fn editing_custom_search_aliases_reopens_covered_convergence() {
         .await;
     assert!(scope_is_converged(&app, &title, &subject).await);
 
-    // User-entered query names are persisted as reserved title tags. Old empty
-    // searches must not cover a newly corrected query after the next title walk.
-    title.tags.push(format!(
-        "{}Alternative Query Name",
-        scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-    ));
+    // User-entered query names are title settings. Old empty searches must
+    // not cover a newly corrected query after the next title walk.
+    title
+        .options
+        .search_aliases
+        .push("Alternative Query Name".to_string());
     assert!(
         !scope_is_converged(&app, &title, &subject).await,
         "old coverage must not suppress the corrected custom query"

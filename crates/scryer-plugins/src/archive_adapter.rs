@@ -30,7 +30,11 @@ pub struct WasmArchiveExtractorClient {
 }
 
 impl WasmArchiveExtractorClient {
-    pub fn new(wasm_bytes: Vec<u8>, descriptor: PluginDescriptor) -> AppResult<Self> {
+    pub fn new(
+        wasm_bytes: impl Into<Arc<Vec<u8>>>,
+        descriptor: PluginDescriptor,
+    ) -> AppResult<Self> {
+        let wasm_bytes = wasm_bytes.into();
         // Classify from the artifact, not the descriptor: a descriptor alone
         // cannot tell a component from the removed core-module build, and the
         // upgrade diagnostic belongs here rather than at first extraction. An
@@ -39,7 +43,7 @@ impl WasmArchiveExtractorClient {
         PluginRuntimeBacking::for_artifact(&descriptor, &wasm_bytes)
             .map_err(AppError::Repository)?;
         Ok(Self {
-            wasm_bytes: Arc::new(wasm_bytes),
+            wasm_bytes,
             enforced_limits: descriptor
                 .archive_extractor()
                 .is_some_and(|provider| provider.capabilities.enforced_limits),
@@ -88,6 +92,16 @@ impl ArchiveExtractorClient for WasmArchiveExtractorClient {
     }
 }
 
+/// The process request as the plugin reads it: the request's own fields, plus
+/// the top-level `limits` when the plugin enforces them.
+#[derive(serde::Serialize)]
+struct ArchiveProcessEnvelope<'a> {
+    #[serde(flatten)]
+    request: &'a ArchivePluginProcessRequest,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    limits: Option<ArchiveExtractionLimits>,
+}
+
 impl WasmArchiveExtractorClient {
     async fn invoke(
         &self,
@@ -96,15 +110,11 @@ impl WasmArchiveExtractorClient {
         budget: Duration,
     ) -> AppResult<(ArchivePluginProcessResponse, Duration)> {
         let prepared = PreparedArchiveRequest::new(request)?;
-        let mut envelope = serde_json::to_value(&prepared.request).map_err(|error| {
-            AppError::Repository(format!("failed to encode archive request: {error}"))
-        })?;
-        if self.enforced_limits {
-            envelope["limits"] = serde_json::to_value(limits).map_err(|error| {
-                AppError::Repository(format!("failed to encode archive limits: {error}"))
-            })?;
-        }
-        let input = serde_json::to_string(&envelope).map_err(|error| {
+        let envelope = ArchiveProcessEnvelope {
+            request: &prepared.request,
+            limits: self.enforced_limits.then_some(limits),
+        };
+        let input = scryer_codec::json::to_vec(&envelope).map_err(|error| {
             AppError::Repository(format!(
                 "failed to serialize archive process request: {error}"
             ))
@@ -329,6 +339,44 @@ mod tests {
         assert_eq!(
             guest_child_path(GUEST_SOURCE_ROOT, Path::new("./synthetic-pack.zip")),
             "/scryer/source/synthetic-pack.zip"
+        );
+    }
+
+    #[test]
+    fn archive_envelope_adds_limits_only_when_enforced() {
+        let request = ArchivePluginProcessRequest {
+            operation: ArchivePluginOperation::Inspect {
+                source_dir: "/scryer/source".to_string(),
+                archive_path: None,
+            },
+        };
+        let plain = scryer_codec::json::to_string(&ArchiveProcessEnvelope {
+            request: &request,
+            limits: None,
+        })
+        .unwrap();
+        assert_eq!(
+            plain,
+            scryer_codec::json::to_string(&request).unwrap(),
+            "without limits the envelope is the request itself"
+        );
+        let limited = scryer_codec::json::to_string(&ArchiveProcessEnvelope {
+            request: &request,
+            limits: Some(ArchiveExtractionLimits {
+                max_input_bytes: 1,
+                max_output_bytes: 2,
+                max_entries: 3,
+                max_directories: 4,
+                max_scratch_bytes: 5,
+            }),
+        })
+        .unwrap();
+        let expected_prefix = plain.strip_suffix('}').unwrap();
+        assert_eq!(
+            limited,
+            format!(
+                "{expected_prefix},\"limits\":{{\"max_input_bytes\":1,\"max_output_bytes\":2,\"max_entries\":3,\"max_directories\":4,\"max_scratch_bytes\":5}}}}"
+            )
         );
     }
 }

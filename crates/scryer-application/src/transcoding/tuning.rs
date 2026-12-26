@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::reason_codes::StoredReason;
 use crate::transcode_profiles::TranscodeLevel;
 use crate::transcoding::content::{ContentClassification, ContentType};
 use crate::transcoding::jobs::TranscodePlan;
@@ -17,37 +18,30 @@ pub const TABLE_VERSION: u32 = 3;
 
 /// Why the table changed nothing for a pass.
 pub mod reason {
-    /// The profile is Expert: its own settings are used as they are.
-    pub const EXPERT_PROFILE: &str = "TRANSCODE_TUNING_EXPERT_PROFILE";
-    /// The table has no adjustment for this encoder.
-    pub const NONE_FOR_ENCODER: &str = "TRANSCODE_TUNING_NONE_FOR_ENCODER";
-    /// The table has no adjustment for this encoder and content type.
-    pub const NONE_FOR_CONTENT: &str = "TRANSCODE_TUNING_NONE_FOR_CONTENT";
-    /// The profile does not choose encoder settings by content type.
-    pub const BY_CONTENT_OFF: &str = "TRANSCODE_TUNING_BY_CONTENT_OFF";
-    /// The profile copies the video, so there is no encode to tune.
-    pub const NO_VIDEO_ENCODE: &str = "TRANSCODE_TUNING_NO_VIDEO_ENCODE";
-    /// The file's title was not found when the job was queued, so its
-    /// content type is not known.
-    pub const CONTENT_UNKNOWN: &str = "TRANSCODE_TUNING_CONTENT_UNKNOWN";
-    /// A setting was left out: the run's ffmpeg is not Scryer's build, and
-    /// the setting's value is chosen for that build's encoder.
-    pub const NOT_SCRYER_FFMPEG: &str = "TRANSCODE_TUNING_NOT_SCRYER_FFMPEG";
-    /// A setting was left out: the run's executor does not read the pass
-    /// field that carries it.
-    pub const FIELD_NOT_READ: &str = "TRANSCODE_TUNING_FIELD_NOT_READ";
-
-    /// Every reason.
-    pub const ALL: &[&str] = &[
-        EXPERT_PROFILE,
-        NONE_FOR_ENCODER,
-        NONE_FOR_CONTENT,
-        BY_CONTENT_OFF,
-        NO_VIDEO_ENCODE,
-        CONTENT_UNKNOWN,
-        NOT_SCRYER_FFMPEG,
-        FIELD_NOT_READ,
-    ];
+    crate::reason_codes! {
+        /// Why a run is tuned as it is.
+        pub enum TuningReason {
+            /// The profile is Expert: its own settings are used as they are.
+            ExpertProfile => "TRANSCODE_TUNING_EXPERT_PROFILE",
+            /// The table has no adjustment for this encoder.
+            NoneForEncoder => "TRANSCODE_TUNING_NONE_FOR_ENCODER",
+            /// The table has no adjustment for this encoder and content type.
+            NoneForContent => "TRANSCODE_TUNING_NONE_FOR_CONTENT",
+            /// The profile does not choose encoder settings by content type.
+            ByContentOff => "TRANSCODE_TUNING_BY_CONTENT_OFF",
+            /// The profile copies the video, so there is no encode to tune.
+            NoVideoEncode => "TRANSCODE_TUNING_NO_VIDEO_ENCODE",
+            /// The file's title was not found when the job was queued, so its
+            /// content type is not known.
+            ContentUnknown => "TRANSCODE_TUNING_CONTENT_UNKNOWN",
+            /// A setting was left out: the run's ffmpeg is not Scryer's build, and
+            /// the setting's value is chosen for that build's encoder.
+            NotScryerFfmpeg => "TRANSCODE_TUNING_NOT_SCRYER_FFMPEG",
+            /// A setting was left out: the run's executor does not read the pass
+            /// field that carries it.
+            FieldNotRead => "TRANSCODE_TUNING_FIELD_NOT_READ",
+        }
+    }
 }
 
 /// The value x265's `--tune` takes from the table.
@@ -102,17 +96,17 @@ impl TunedSetting {
     /// setting reaches the encoder. SVT-AV1 values are chosen for the
     /// SVT-AV1-HDR encoder in Scryer's ffmpeg build, so they apply only on
     /// that build.
-    fn skip_reason(self, choices: RunChoices) -> Option<&'static str> {
+    fn skip_reason(self, choices: RunChoices) -> Option<reason::TuningReason> {
         match self {
             Self::X265Tune { .. } => None,
             Self::SvtAv1Tune { .. } | Self::SvtAv1VarianceBoostStrength { .. }
                 if !choices.scryer_ffmpeg =>
             {
-                Some(reason::NOT_SCRYER_FFMPEG)
+                Some(reason::TuningReason::NotScryerFfmpeg)
             }
             Self::SvtAv1Tune { .. } => None,
             Self::SvtAv1VarianceBoostStrength { .. } if !choices.variance_boost => {
-                Some(reason::FIELD_NOT_READ)
+                Some(reason::TuningReason::FieldNotRead)
             }
             Self::SvtAv1VarianceBoostStrength { .. } => None,
         }
@@ -277,7 +271,7 @@ pub struct Tuning {
     /// The record of each.
     pub changes: Vec<TuningChange>,
     /// Why nothing applies, when nothing does.
-    pub none_reason: Option<String>,
+    pub none_reason: Option<StoredReason<reason::TuningReason>>,
     /// The table's settings the run leaves out, each with why.
     pub skipped: Vec<TuningSkip>,
 }
@@ -287,9 +281,9 @@ pub struct Tuning {
 pub struct TuningSkip {
     /// The setting's stable name, as [`TunedSetting::name`].
     pub setting: String,
-    /// Why, one of [`reason::NOT_SCRYER_FFMPEG`] and
-    /// [`reason::FIELD_NOT_READ`].
-    pub reason: String,
+    /// Why, one of [`reason::TuningReason::NotScryerFfmpeg`] and
+    /// [`reason::TuningReason::FieldNotRead`].
+    pub reason: StoredReason<reason::TuningReason>,
 }
 
 impl TuningChange {
@@ -306,9 +300,9 @@ impl TuningChange {
 }
 
 impl Tuning {
-    fn none(reason: &str) -> Self {
+    fn none(reason: reason::TuningReason) -> Self {
         Self {
-            none_reason: Some(reason.to_string()),
+            none_reason: Some(reason.into()),
             ..Self::default()
         }
     }
@@ -320,13 +314,13 @@ impl Tuning {
 /// title.
 pub fn tune(input: &TuningInput, encoder: PlannedEncoder) -> Tuning {
     if input.expert {
-        return Tuning::none(reason::EXPERT_PROFILE);
+        return Tuning::none(reason::TuningReason::ExpertProfile);
     }
     let Some(table) = TableEncoder::of(encoder).filter(|_| has_cells_for(encoder)) else {
         return Tuning::none(if input.content.is_none() && !input.content_unknown {
-            reason::BY_CONTENT_OFF
+            reason::TuningReason::ByContentOff
         } else {
-            reason::NONE_FOR_ENCODER
+            reason::TuningReason::NoneForEncoder
         });
     };
     let content = input.content.as_ref().map(|content| content.content_type);
@@ -347,11 +341,11 @@ pub fn tune(input: &TuningInput, encoder: PlannedEncoder) -> Tuning {
     }
     if tuning.settings.is_empty() {
         return Tuning::none(if content.is_some() {
-            reason::NONE_FOR_CONTENT
+            reason::TuningReason::NoneForContent
         } else if input.content_unknown {
-            reason::CONTENT_UNKNOWN
+            reason::TuningReason::ContentUnknown
         } else {
-            reason::BY_CONTENT_OFF
+            reason::TuningReason::ByContentOff
         });
     }
     tuning
@@ -362,7 +356,7 @@ pub fn tune(input: &TuningInput, encoder: PlannedEncoder) -> Tuning {
 /// [`Tuning::skipped`] with why.
 pub fn for_pass(plan: &TranscodePlan, encoder: PlannedEncoder, choices: RunChoices) -> Tuning {
     if plan.video.is_none() {
-        return Tuning::none(reason::NO_VIDEO_ENCODE);
+        return Tuning::none(reason::TuningReason::NoVideoEncode);
     }
     let mut tuning = tune(&TuningInput::of(plan), encoder);
     for setting in std::mem::take(&mut tuning.settings) {
@@ -370,7 +364,7 @@ pub fn for_pass(plan: &TranscodePlan, encoder: PlannedEncoder, choices: RunChoic
             None => tuning.settings.push(setting),
             Some(why) => tuning.skipped.push(TuningSkip {
                 setting: setting.name().to_string(),
-                reason: why.to_string(),
+                reason: why.into(),
             }),
         }
     }
@@ -398,9 +392,9 @@ mod tests {
 
     #[test]
     fn reasons_are_distinct_and_prefixed() {
-        let set: HashSet<_> = reason::ALL.iter().collect();
-        assert_eq!(set.len(), reason::ALL.len());
-        for code in reason::ALL {
+        let set: HashSet<_> = reason::TuningReason::CODES.iter().collect();
+        assert_eq!(set.len(), reason::TuningReason::CODES.len());
+        for code in reason::TuningReason::CODES {
             assert!(code.starts_with("TRANSCODE_TUNING_"), "{code}");
         }
     }
@@ -435,8 +429,13 @@ mod tests {
                 x265_for_every_other_title()
             };
             assert_eq!(tuning.settings, expected, "{content:?}");
-            let none = (content != ContentType::Anime).then_some(reason::NONE_FOR_CONTENT);
-            assert_eq!(tuning.none_reason.as_deref(), none, "{content:?}");
+            let none =
+                (content != ContentType::Anime).then_some(reason::TuningReason::NoneForContent);
+            assert_eq!(
+                tuning.none_reason.as_ref().and_then(StoredReason::known),
+                none,
+                "{content:?}"
+            );
         }
         assert_eq!(
             tune(&input(ContentType::Anime), PlannedEncoder::X265).changes,
@@ -494,8 +493,8 @@ mod tests {
                 let tuning = tune(&input(content), encoder);
                 assert!(tuning.settings.is_empty(), "{encoder:?}");
                 assert_eq!(
-                    tuning.none_reason.as_deref(),
-                    Some(reason::NONE_FOR_ENCODER)
+                    tuning.none_reason.as_ref().and_then(StoredReason::known),
+                    Some(reason::TuningReason::NoneForEncoder)
                 );
             }
         }
@@ -509,7 +508,10 @@ mod tests {
         };
         let tuning = tune(&expert, PlannedEncoder::X265);
         assert!(tuning.settings.is_empty());
-        assert_eq!(tuning.none_reason.as_deref(), Some(reason::EXPERT_PROFILE));
+        assert_eq!(
+            tuning.none_reason.as_ref().and_then(StoredReason::known),
+            Some(reason::TuningReason::ExpertProfile)
+        );
     }
 
     #[test]
@@ -543,13 +545,17 @@ mod tests {
             assert_eq!(
                 tune(&TuningInput::default(), encoder)
                     .none_reason
-                    .as_deref(),
-                Some(reason::BY_CONTENT_OFF),
+                    .as_ref()
+                    .and_then(StoredReason::known),
+                Some(reason::TuningReason::ByContentOff),
                 "{encoder:?}"
             );
             assert_eq!(
-                tune(&unknown, encoder).none_reason.as_deref(),
-                Some(reason::NONE_FOR_ENCODER),
+                tune(&unknown, encoder)
+                    .none_reason
+                    .as_ref()
+                    .and_then(StoredReason::known),
+                Some(reason::TuningReason::NoneForEncoder),
                 "{encoder:?}"
             );
         }
@@ -559,9 +565,9 @@ mod tests {
     fn svt_av1_settings_need_scryer_ffmpeg_and_the_field() {
         let anime = TunedSetting::SvtAv1VarianceBoostStrength { value: 1 };
         let cases = [
-            (false, false, Some(reason::NOT_SCRYER_FFMPEG)),
-            (false, true, Some(reason::NOT_SCRYER_FFMPEG)),
-            (true, false, Some(reason::FIELD_NOT_READ)),
+            (false, false, Some(reason::TuningReason::NotScryerFfmpeg)),
+            (false, true, Some(reason::TuningReason::NotScryerFfmpeg)),
+            (true, false, Some(reason::TuningReason::FieldNotRead)),
             (true, true, None),
         ];
         for (scryer_ffmpeg, variance_boost, expected) in cases {
@@ -576,7 +582,7 @@ mod tests {
             };
             assert_eq!(
                 tune.skip_reason(choices),
-                (!scryer_ffmpeg).then_some(reason::NOT_SCRYER_FFMPEG)
+                (!scryer_ffmpeg).then_some(reason::TuningReason::NotScryerFfmpeg)
             );
             let x265 = TunedSetting::X265Tune {
                 value: X265TuneValue::Animation,

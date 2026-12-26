@@ -1,5 +1,7 @@
 use std::path::Path;
 
+// Value kept: the audit walks samples of every released event shape, open
+// JSON by nature.
 use serde_json::Value;
 
 const NUMBER_BUCKETS: &[i64] = &[0, 1, 10, 100, 1_000, 1_000_000];
@@ -72,7 +74,7 @@ pub fn load_sanitized_jsonl(path: &Path) -> Result<Vec<Vec<u8>>, String> {
         if line.trim().is_empty() {
             continue;
         }
-        let value: Value = serde_json::from_str(line).map_err(|error| {
+        let value: Value = scryer_codec::json::from_str(line).map_err(|error| {
             format!(
                 "sanitized corpus line {} is invalid JSON: {error}",
                 index + 1
@@ -81,7 +83,7 @@ pub fn load_sanitized_jsonl(path: &Path) -> Result<Vec<Vec<u8>>, String> {
         audit_sanitized_value(&value, "$").map_err(|error| {
             format!("sanitized corpus line {} failed audit: {error}", index + 1)
         })?;
-        samples.push(serde_json::to_vec(&value).map_err(|error| error.to_string())?);
+        samples.push(scryer_codec::json::to_vec(&value).map_err(|error| error.to_string())?);
     }
     if samples.is_empty() {
         return Err("sanitized corpus is empty".to_string());

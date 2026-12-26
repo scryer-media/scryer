@@ -68,7 +68,7 @@ pub(crate) fn require_directory_library_path(library_path: &str) -> AppResult<&P
     let root = Path::new(library_path);
     if !crate::fs_safety::settled_target_blocking(root)?.is(crate::disk::EntryKind::Directory) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PATH_NOT_DIRECTORY,
+            crate::LibraryReason::PathNotDirectory,
             format!("library path is not a directory: {library_path}"),
         ));
     }
@@ -129,26 +129,14 @@ pub(crate) async fn wait_for_projected_library_scan_session(
             .library_scan_tracker
             .get_session(session_id)
             .await
-            && (matches!(
-                session.status,
-                LibraryScanStatus::Failed | LibraryScanStatus::Canceled
-            ) || matches!(
-                session.status,
-                LibraryScanStatus::Completed | LibraryScanStatus::Warning
-            ) || session.is_ready_to_complete())
+            && (session.status.is_terminal() || session.is_ready_to_complete())
         {
             return Ok(session);
         }
 
         let projected_session = replay.advance(app).await?;
         if let Some(session) = projected_session
-            && (matches!(
-                session.status,
-                LibraryScanStatus::Failed | LibraryScanStatus::Canceled
-            ) || matches!(
-                session.status,
-                LibraryScanStatus::Completed | LibraryScanStatus::Warning
-            ) || session.is_ready_to_complete())
+            && (session.status.is_terminal() || session.is_ready_to_complete())
         {
             return Ok(session);
         }
@@ -156,26 +144,14 @@ pub(crate) async fn wait_for_projected_library_scan_session(
         match receiver.recv().await {
             Ok(session) => {
                 if session.session_id == session_id
-                    && (matches!(
-                        session.status,
-                        LibraryScanStatus::Failed | LibraryScanStatus::Canceled
-                    ) || matches!(
-                        session.status,
-                        LibraryScanStatus::Completed | LibraryScanStatus::Warning
-                    ) || session.is_ready_to_complete())
+                    && (session.status.is_terminal() || session.is_ready_to_complete())
                 {
                     return Ok(session);
                 }
             }
             Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
                 if let Some(session) = replay.advance(app).await?
-                    && (matches!(
-                        session.status,
-                        LibraryScanStatus::Failed | LibraryScanStatus::Canceled
-                    ) || matches!(
-                        session.status,
-                        LibraryScanStatus::Completed | LibraryScanStatus::Warning
-                    ) || session.is_ready_to_complete())
+                    && (session.status.is_terminal() || session.is_ready_to_complete())
                 {
                     return Ok(session);
                 }

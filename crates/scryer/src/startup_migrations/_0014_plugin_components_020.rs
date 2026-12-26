@@ -1,4 +1,4 @@
-use scryer_application::{AppUseCase, PluginInstallationRepository, RuntimePluginLoad};
+use scryer_application::{AppUseCase, PluginInstallationRepository};
 use scryer_infrastructure_runtime::DatastoreCustomizationStore;
 use scryer_infrastructure_sql::runtime::StoreDatastore;
 
@@ -42,22 +42,6 @@ pub(crate) async fn run_pass(
     store: &DatastoreCustomizationStore,
 ) -> Result<ComponentPassCounts, String> {
     journal::ensure(datastore).await?;
-    let mut bundled = Vec::new();
-    for asset in scryer_plugins::builtins::INDEXER_BUILTINS
-        .iter()
-        .chain(scryer_plugins::builtins::SUBTITLE_BUILTINS)
-        .chain(scryer_plugins::builtins::DOWNLOAD_CLIENT_BUILTINS)
-        .chain(scryer_plugins::builtins::NOTIFICATION_BUILTINS)
-    {
-        bundled.push(RuntimePluginLoad {
-            installation_id: None,
-            settings: Default::default(),
-            descriptor: serde_json::from_str(asset.descriptor_json)
-                .map_err(|error| error.to_string())?,
-            wasm_bytes: scryer_plugins::builtins::decode_builtin_wasm(*asset)?,
-            first_party: true,
-        });
-    }
     let installations = store
         .list_plugin_installations()
         .await
@@ -72,7 +56,8 @@ pub(crate) async fn run_pass(
             .get_plugin_installation_wasm_payload(&installation.plugin_id)
             .await
             .map_err(|error| error.to_string())?;
-        let original = serde_json::to_string(&installation).map_err(|error| error.to_string())?;
+        let original =
+            scryer_codec::json::to_string(&installation).map_err(|error| error.to_string())?;
         // Builtin seeding refreshes updated_at on every boot. Retain that
         // timestamp in the first journal snapshot without treating it as a
         // change to the artifact or its compatibility contract.
@@ -82,19 +67,12 @@ pub(crate) async fn run_pass(
             .as_object_mut()
             .ok_or("plugin installation metadata must be an object")?
             .remove("updated_at");
-        let builtin = bundled
-            .iter()
-            .find(|plugin| plugin.descriptor.id == installation.plugin_id)
-            .cloned();
-        let evidence = serde_json::to_vec(&(
+        let evidence = scryer_codec::json::to_vec(&(
             env!("CARGO_PKG_VERSION"),
             &compatibility_metadata,
             payload
                 .as_ref()
                 .map(|payload| scryer_application::plugin_wasm_blake3_digest(&payload.bytes)),
-            builtin
-                .as_ref()
-                .map(|builtin| scryer_application::plugin_wasm_blake3_digest(&builtin.wasm_bytes)),
         ))
         .map_err(|error| error.to_string())?;
         let digest = scryer_application::plugin_wasm_blake3_digest(&evidence);
@@ -112,7 +90,7 @@ pub(crate) async fn run_pass(
         )
         .await?;
         let mut outcome = app
-            .repair_plugin_component_installation(installation.clone(), builtin.clone())
+            .repair_plugin_component_installation(installation.clone())
             .await;
         // A stale catalog must not strand a recoverable upgrade. This refresh
         // is independent of scheduled auto-updates and attempted once per boot.
@@ -138,7 +116,7 @@ pub(crate) async fn run_pass(
                 }
             }
             outcome = app
-                .repair_plugin_component_installation(installation.clone(), builtin)
+                .repair_plugin_component_installation(installation.clone())
                 .await;
         }
         let replaced = matches!(outcome, Ok(true));

@@ -4,47 +4,49 @@ use axum::{
     http::{StatusCode, header},
     response::Response,
 };
-use scryer_application::{
-    AppError, RateLimitCooldownAction,
-    error_reasons::{indexer_clients as clients, raw_search},
-};
+use scryer_application::{AppError, IndexerClientReason, RateLimitCooldownAction, RawSearchReason};
 use scryer_infrastructure_acquisition::indexers::nab_caps::{write_json_error, write_xml_error};
 
 /// Compatibility failures use typed conditions, never provider error sentences.
 /// Only fixed protocol descriptions leave this boundary: upstream errors can
 /// contain credentials, request URLs, and private connection details.
 pub(super) fn error_response(error: &AppError, format: Format) -> Response {
-    let (status, code, description) = match error.reason() {
-        Some(clients::PROTOCOL_FORBIDDEN) => (
-            StatusCode::FORBIDDEN,
-            102,
-            "Insufficient privileges/not authorized",
-        ),
-        Some(clients::SEARCH_UNSUPPORTED) => {
-            (StatusCode::BAD_REQUEST, 203, "Function not available")
-        }
-        Some(clients::REQUEST_INVALID | clients::CATEGORY_INVALID | raw_search::OFFSET_INVALID) => {
-            (StatusCode::BAD_REQUEST, 201, "Incorrect parameter")
-        }
-        Some(raw_search::ALL_SOURCES_LIMITED) => {
-            (StatusCode::TOO_MANY_REQUESTS, 500, "Request limit reached")
-        }
-        _ => match error {
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => {
-                (StatusCode::UNAUTHORIZED, 100, "Incorrect user credentials")
+    let (status, code, description) =
+        match (IndexerClientReason::of(error), RawSearchReason::of(error)) {
+            (Some(IndexerClientReason::ProtocolForbidden), _) => (
+                StatusCode::FORBIDDEN,
+                102,
+                "Insufficient privileges/not authorized",
+            ),
+            (Some(IndexerClientReason::SearchUnsupported), _) => {
+                (StatusCode::BAD_REQUEST, 203, "Function not available")
             }
-            AppError::NewznabQuotaExceeded { .. } => {
+            (
+                Some(IndexerClientReason::RequestInvalid | IndexerClientReason::CategoryInvalid),
+                _,
+            )
+            | (_, Some(RawSearchReason::OffsetInvalid)) => {
+                (StatusCode::BAD_REQUEST, 201, "Incorrect parameter")
+            }
+            (_, Some(RawSearchReason::AllSourcesLimited)) => {
                 (StatusCode::TOO_MANY_REQUESTS, 500, "Request limit reached")
             }
-            AppError::TemporaryUnavailable {
-                rate_limit_cooldown,
-                ..
-            } if !matches!(rate_limit_cooldown, RateLimitCooldownAction::None) => {
-                (StatusCode::TOO_MANY_REQUESTS, 500, "Request limit reached")
-            }
-            _ => (StatusCode::SERVICE_UNAVAILABLE, 900, "Unknown error"),
-        },
-    };
+            _ => match error {
+                AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => {
+                    (StatusCode::UNAUTHORIZED, 100, "Incorrect user credentials")
+                }
+                AppError::NewznabQuotaExceeded { .. } => {
+                    (StatusCode::TOO_MANY_REQUESTS, 500, "Request limit reached")
+                }
+                AppError::TemporaryUnavailable {
+                    rate_limit_cooldown,
+                    ..
+                } if !matches!(rate_limit_cooldown, RateLimitCooldownAction::None) => {
+                    (StatusCode::TOO_MANY_REQUESTS, 500, "Request limit reached")
+                }
+                _ => (StatusCode::SERVICE_UNAVAILABLE, 900, "Unknown error"),
+            },
+        };
     let mut body = Vec::new();
     match format {
         Format::Xml => write_xml_error(&mut body, code, description),
@@ -85,7 +87,7 @@ mod tests {
     #[tokio::test]
     async fn rate_blocked_scope_uses_consumer_code_and_observed_retry_delay() {
         let error = AppError::temporary_unavailable_reason(
-            raw_search::ALL_SOURCES_LIMITED,
+            RawSearchReason::AllSourcesLimited,
             "private upstream detail",
             Some(std::time::Duration::from_millis(1501)),
         );
@@ -105,7 +107,7 @@ mod tests {
     async fn credential_and_source_errors_do_not_expose_internal_sentences() {
         for (error, status, code) in [
             (
-                AppError::unauthorized_reason(clients::KEY_INVALID, "apikey=secret"),
+                AppError::unauthorized_reason(IndexerClientReason::KeyInvalid, "apikey=secret"),
                 StatusCode::UNAUTHORIZED,
                 "100",
             ),
@@ -115,7 +117,10 @@ mod tests {
                 "900",
             ),
             (
-                AppError::validation_refused(clients::SEARCH_UNSUPPORTED, "private source config"),
+                AppError::validation_refused(
+                    IndexerClientReason::SearchUnsupported,
+                    "private source config",
+                ),
                 StatusCode::BAD_REQUEST,
                 "203",
             ),

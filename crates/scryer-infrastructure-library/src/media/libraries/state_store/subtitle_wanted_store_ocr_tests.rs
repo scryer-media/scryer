@@ -378,3 +378,91 @@ async fn the_wanted_page_by_ocr_state_is_served_by_its_index() {
         );
     }
 }
+
+/// A row whose facet this build cannot read is in no page, count or OCR pass,
+/// and the page after it goes on.
+#[tokio::test]
+async fn rows_with_an_unreadable_facet_are_in_no_read_that_pages_or_counts() {
+    let store = store().await;
+    let backlog = Some(SubtitleOcrState::Backlog);
+    store
+        .apply_subtitle_missing_changes(
+            &[
+                row("file-a", "movie", backlog),
+                row("file-b", "synthetic-facet", backlog),
+                row("file-c", "series", backlog),
+                row("file-d", "zz-facet", backlog),
+                row("file-e", "Anime", backlog),
+            ],
+            &[],
+        )
+        .await
+        .unwrap();
+    let libraries = ["library-1".to_string()];
+    let mut after = None;
+    let mut seen = Vec::new();
+    loop {
+        let page = store
+            .list_subtitle_missing_page(
+                &libraries,
+                SubtitleMissingOcrFilter::Any,
+                after.as_ref(),
+                2,
+            )
+            .await
+            .unwrap();
+        let Some(last) = page.last() else { break };
+        after = Some(SubtitleMissingPageCursor::from(&last.row));
+        seen.extend(page.into_iter().map(|entry| entry.row.media_file_id));
+    }
+    assert_eq!(seen, ["file-a", "file-c", "file-e"]);
+    assert_eq!(
+        store
+            .count_subtitle_missing(&libraries, SubtitleMissingOcrFilter::Any)
+            .await
+            .unwrap(),
+        3
+    );
+    let state = SubtitleOcrState::Backlog;
+    let listed = store
+        .list_subtitle_missing_by_ocr_state(state, &["movie".to_string()], None, 10)
+        .await
+        .unwrap();
+    assert_eq!(ids(&listed), ["file-c", "file-e"]);
+    assert_eq!(
+        store
+            .count_subtitle_missing_by_ocr_state(state)
+            .await
+            .unwrap(),
+        3
+    );
+}
+
+/// The unreadable rows are looked up once through an index, and the count of
+/// a library still reads only its own index.
+#[tokio::test]
+async fn the_unreadable_rows_are_read_once_from_an_index() {
+    let store = store().await;
+    let sql = format!(
+        "EXPLAIN QUERY PLAN SELECT COUNT(*) AS total FROM subtitle_missing
+          WHERE library_id IN ('library-1') AND monitored = {{}} AND {}",
+        super::READABLE_FACET_SQL
+    );
+    let plan = SqlRuntime::fetch_all(store.datastore.read_exec(), &sql, &[SqlArg::Bool(true)])
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.text("detail").unwrap())
+        .collect::<Vec<_>>();
+    let has = |parts: &[&str]| {
+        plan.iter()
+            .any(|step| parts.iter().all(|part| step.contains(part)))
+    };
+    assert!(!has(&["CORRELATED"]), "{plan:?}");
+    assert!(!has(&["SCAN"]), "{plan:?}");
+    assert!(
+        has(&["SEARCH subtitle_missing", "COVERING INDEX"]),
+        "{plan:?}"
+    );
+    assert!(has(&["SEARCH unreadable", "INDEX"]), "{plan:?}");
+}

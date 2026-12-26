@@ -118,7 +118,7 @@ async fn read(config: &DatastoreConfig) -> Result<Option<String>, String> {
     let Some(raw) = raw else {
         return Ok(None);
     };
-    serde_json::from_str::<Option<String>>(&raw)
+    scryer_codec::json::from_str::<Option<String>>(&raw)
         .map_err(|error| format!("the saved address is not readable JSON: {error}"))
 }
 

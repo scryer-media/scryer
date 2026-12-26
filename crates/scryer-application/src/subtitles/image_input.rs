@@ -9,7 +9,7 @@
 //! Three sources are read, never written:
 //!
 //! - a PGS or VobSub track of a Matroska file, copied by
-//!   [`scryer_matroska_join::image_track_stage`];
+//!   [`scryer_transcode_link::join::image_track_stage`];
 //! - a `.sup` file beside the video, already a PGS stream, copied as is
 //!   after its first segment header is checked;
 //! - an `.idx` and `.sub` pair beside the video. The `.sub` file is an MPEG
@@ -25,7 +25,6 @@ use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::disk::{Disk, DiskFile, Open, ScratchDir};
-use crate::error_reasons::subtitles as reasons;
 use crate::{AppError, AppResult};
 
 /// The largest staged stream: 512 MiB, the most a generator reads.
@@ -35,7 +34,7 @@ pub const MAX_STAGED_IMAGE_BYTES: u64 = 512 * 1024 * 1024;
 pub const MAX_IDX_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The largest staged VobSub header: the plugin SDK's own bound.
-pub const MAX_VOBSUB_HEADER_BYTES: usize = scryer_matroska_join::MAX_VOBSUB_HEADER_BYTES;
+pub const MAX_VOBSUB_HEADER_BYTES: usize = scryer_transcode_link::join::MAX_VOBSUB_HEADER_BYTES;
 
 /// The most `.idx` timestamp entries kept for one stream.
 const MAX_IDX_ENTRIES: usize = 500_000;
@@ -44,8 +43,8 @@ const MAX_IDX_ENTRIES: usize = 500_000;
 /// and the track's own blocks count as bytes, other blocks are passed over
 /// with a seek. Both bounds are far above any real file and stop only a
 /// hostile one.
-const EMBEDDED_BUDGET: scryer_matroska_join::TextTrackBudget =
-    scryer_matroska_join::TextTrackBudget {
+const EMBEDDED_BUDGET: scryer_transcode_link::join::TextTrackBudget =
+    scryer_transcode_link::join::TextTrackBudget {
         bytes: 4 << 30,
         elements: 1 << 30,
     };
@@ -131,21 +130,21 @@ pub fn stage_image_input_blocking(source: &ImageSubtitleSource) -> AppResult<Sta
 
 fn unreadable(what: impl std::fmt::Display) -> AppError {
     AppError::validation_refused(
-        reasons::GENERATE_INPUT_UNREADABLE,
+        crate::SubtitleReason::GenerateInputUnreadable,
         format!("the image subtitle could not be read: {what}"),
     )
 }
 
 fn too_large() -> AppError {
     AppError::validation_refused(
-        reasons::GENERATE_INPUT_TOO_LARGE,
+        crate::SubtitleReason::GenerateInputTooLarge,
         format!("the image subtitle is larger than {MAX_STAGED_IMAGE_BYTES} bytes"),
     )
 }
 
 fn empty() -> AppError {
     AppError::validation_refused(
-        reasons::GENERATE_INPUT_EMPTY,
+        crate::SubtitleReason::GenerateInputEmpty,
         "the image subtitle holds no pictures",
     )
 }
@@ -153,7 +152,7 @@ fn empty() -> AppError {
 fn open_read(path: &Path) -> AppResult<DiskFile> {
     Disk::process()
         .open_blocking(path, Open::read())
-        .map_err(|error| unreadable(error))
+        .map_err(unreadable)
 }
 
 /// A new file in the scratch directory, written through a hasher.
@@ -209,7 +208,7 @@ fn write_header(dir: &ScratchDir, header: &[u8]) -> AppResult<(PathBuf, u64)> {
 
 fn changed_since_scan() -> AppError {
     AppError::validation_refused(
-        reasons::GENERATE_SOURCE_INVALID,
+        crate::SubtitleReason::GenerateSourceInvalid,
         "the video is not the file that was last scanned; scan it again, then choose the track",
     )
 }
@@ -220,7 +219,7 @@ fn stage_embedded(
     ordinal: usize,
     expected_bytes: Option<u64>,
 ) -> AppResult<StagedImageInput> {
-    use scryer_matroska_join::{ImageCodec, ImageTrackError};
+    use scryer_transcode_link::join::{ImageCodec, ImageTrackError};
     let file = open_read(video)?;
     // Asked of the open file, so it costs no second look at the path.
     if let Some(expected) = expected_bytes {
@@ -231,9 +230,9 @@ fn stage_embedded(
     }
     let stream_path = dir.path().join(STREAM);
     let mut writer = StagedWriter::create(&stream_path)?;
-    let read = scryer_matroska_join::image_track_stage(
+    let read = scryer_transcode_link::join::image_track_stage(
         file,
-        &scryer_matroska_join::JoinLimits::default(),
+        &scryer_transcode_link::join::JoinLimits::default(),
         ordinal,
         MAX_STAGED_IMAGE_BYTES,
         EMBEDDED_BUDGET,
@@ -242,18 +241,18 @@ fn stage_embedded(
     .map_err(|error| match error {
         ImageTrackError::NoSuchTrack | ImageTrackError::NotImageTrack => {
             AppError::validation_refused(
-                reasons::GENERATE_SOURCE_INVALID,
+                crate::SubtitleReason::GenerateSourceInvalid,
                 "the chosen track is not a PGS or VobSub track of this video",
             )
         }
         ImageTrackError::Unsupported => AppError::validation_refused(
-            reasons::GENERATE_TRACK_UNSUPPORTED,
+            crate::SubtitleReason::GenerateTrackUnsupported,
             "the image track is stored in a way that is not read",
         ),
         ImageTrackError::Undecodable => unreadable("a stored picture does not decode"),
         ImageTrackError::ReadLimit { .. } | ImageTrackError::ElementLimit { .. } => {
             AppError::validation_refused(
-                reasons::GENERATE_READ_LIMIT,
+                crate::SubtitleReason::GenerateReadLimit,
                 "reading the track needs more of the video than generation reads",
             )
         }
@@ -307,7 +306,7 @@ fn stage_sup(dir: ScratchDir, path: &Path) -> AppResult<StagedImageInput> {
             .take(MAX_STAGED_IMAGE_BYTES - first.len() as u64 + 1),
         &mut writer,
     )
-    .map_err(|error| unreadable(error))?;
+    .map_err(unreadable)?;
     if copied + first.len() as u64 > MAX_STAGED_IMAGE_BYTES {
         return Err(too_large());
     }
@@ -916,7 +915,7 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
 
     #[test]
     fn an_embedded_track_is_read_only_from_the_video_that_was_catalogued() {
-        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack};
+        use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack};
         let mut pgs = SynthTrack::subtitles(1, 10);
         pgs.codec_id = "S_HDMV/PGS".into();
         let synth = SynthFile {
@@ -948,8 +947,10 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
 
         let error = stage_image_input_blocking(&source(Some(bytes.len() as u64 + 1))).unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(reasons::GENERATE_SOURCE_INVALID)
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::GenerateSourceInvalid)
         );
         assert_eq!(std::fs::read(&video).unwrap(), bytes);
     }
@@ -1004,8 +1005,10 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
         let error =
             stage_image_input_blocking(&ImageSubtitleSource::Sup { path: not_pgs }).unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(reasons::GENERATE_INPUT_UNREADABLE)
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::GenerateInputUnreadable)
         );
     }
 }

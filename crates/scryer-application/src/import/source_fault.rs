@@ -9,7 +9,7 @@ use scryer_domain::ImportSourceFault;
 
 use crate::disk::{PathFault, PathFaultCause};
 use crate::error_reasons::import::SOURCE_FAULT_FACT;
-use crate::{AppError, RefusalFact, RefusalFactValue};
+use crate::{AppError, ImportReason, RefusalFact, RefusalFactValue};
 
 /// The fault an import names for a cause the disk service gave.
 pub fn import_source_fault_of(cause: PathFaultCause) -> ImportSourceFault {
@@ -24,6 +24,24 @@ pub fn import_source_fault_of(cause: PathFaultCause) -> ImportSourceFault {
         PathFaultCause::SignInRefused => ImportSourceFault::SignInRefused,
         PathFaultCause::ShareNotFound => ImportSourceFault::ShareNotFound,
         PathFaultCause::Other => ImportSourceFault::Unreadable,
+    }
+}
+
+/// The import reason for a cause the disk service gave. Only the disk's or the
+/// server's own answer that nothing has the name says a file is missing: a
+/// share that is not connected says nothing about its files.
+pub fn import_read_reason_of(cause: PathFaultCause) -> ImportReason {
+    match cause {
+        PathFaultCause::Missing => ImportReason::FileNotFound,
+        PathFaultCause::AccessDenied => ImportReason::PermissionDenied,
+        PathFaultCause::ShareNotConnected
+        | PathFaultCause::HostUnreachable
+        | PathFaultCause::ConnectionRefused
+        | PathFaultCause::TimedOut
+        | PathFaultCause::ConnectionLost
+        | PathFaultCause::SignInRefused
+        | PathFaultCause::ShareNotFound
+        | PathFaultCause::Other => ImportReason::IoFailed,
     }
 }
 

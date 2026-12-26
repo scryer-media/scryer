@@ -487,7 +487,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
           episode.absoluteNumber,
         )}
         data-episode-id={episode.id}
-        className="@container rounded-lg border border-border bg-card/50 p-3"
+        className="@container rounded-lg border border-border bg-card/50 p-3 max-sm:p-2.5"
       >
         <div
           data-series-menu-item={registerItemMenu ? menuItemKey : undefined}
@@ -507,7 +507,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             disabled={!onSetEpisodeMonitored || episodeToggling}
             aria-label={t("title.episodeMonitored")}
             className={cn(
-              "mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
+              "touch-target mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
               cardDimClass,
               episodeToggling && "opacity-50",
               episode.monitored
@@ -552,7 +552,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             </div>
             <div
               className={cn(
-                "col-span-2 mt-2 flex flex-wrap gap-2 @md:col-span-1",
+                "col-span-2 mt-2 flex flex-wrap gap-2 max-sm:empty:hidden @md:col-span-1",
                 cardDimClass,
               )}
             >
@@ -578,7 +578,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
             </div>
             <div
               className={cn(
-                "col-span-2 mt-3 flex flex-col gap-2 empty:hidden @md:col-span-1 @md:col-start-2 @md:row-span-2 @md:row-start-2 @md:mt-2 @md:w-44 @lg:col-start-3 @lg:row-span-3 @lg:row-start-1 @lg:mt-0 @lg:w-48 @lg:self-center",
+                "col-span-2 mt-3 flex flex-col gap-2 empty:hidden max-sm:mt-2 max-sm:@max-md:flex-row max-sm:@max-md:flex-wrap @md:col-span-1 @md:col-start-2 @md:row-span-2 @md:row-start-2 @md:mt-2 @md:w-44 @lg:col-start-3 @lg:row-span-3 @lg:row-start-1 @lg:mt-0 @lg:w-48 @lg:self-center",
                 cardDimClass,
               )}
             >
@@ -593,7 +593,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                   type="button"
                   size="sm"
                   tone="auto"
-                  className="w-full"
+                  className="w-full max-sm:@max-md:w-auto max-sm:@max-md:flex-auto max-sm:@max-md:gap-1.5 max-sm:@max-md:px-2"
                   onClick={handleAutoSearchClick}
                   disabled={autoSearching}
                   leadingIcon={
@@ -616,13 +616,19 @@ export const EpisodeRow = React.memo(function EpisodeRow({
                     episode.absoluteNumber,
                   )}
                   type="button"
+                  aria-label={t("label.interactiveSearch")}
                   size="sm"
                   tone="search"
-                  className="w-full"
+                  className="w-full max-sm:@max-md:w-auto max-sm:@max-md:flex-auto max-sm:@max-md:gap-1.5 max-sm:@max-md:px-2"
                   onClick={handleOpenEpisodeSearch}
                   leadingIcon={<Search className="h-4 w-4" />}
                 >
-                  <span>{t("label.interactiveSearch")}</span>
+                  <span className="hidden max-sm:@max-md:inline">
+                    {t("label.interactive")}
+                  </span>
+                  <span className="max-sm:@max-md:hidden">
+                    {t("label.interactiveSearch")}
+                  </span>
                 </TextActionButton>
               ) : null}
             </div>
@@ -677,7 +683,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
               disabled={episodeToggling}
               aria-label={t("title.episodeMonitored")}
               className={cn(
-                "inline-flex size-6 translate-x-2 items-center justify-center rounded transition-colors",
+                "touch-target inline-flex size-6 translate-x-2 items-center justify-center rounded transition-colors",
                 episodeToggling && "opacity-50",
                 episode.monitored
                   ? "text-[var(--scry-success-text-soft)]"

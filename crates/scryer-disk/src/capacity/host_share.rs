@@ -94,6 +94,10 @@ fn unescaped(field: &str) -> String {
             }
         }
     }
+    // Lossy on purpose: the field is valid UTF-8 and the kernel escapes only
+    // a space, a tab, a line feed and a backslash, so every unescaped byte is
+    // ASCII and nothing is replaced. Only an escape the kernel never writes,
+    // a non-ASCII octal byte, could be.
     String::from_utf8_lossy(&out).into_owned()
 }
 

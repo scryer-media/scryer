@@ -49,7 +49,7 @@ pub(crate) fn verify_resolved_http_release(
 ) -> AppResult<()> {
     if resolved.item_id != listed.item_id {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::INDEXER_RESOLVED_DIFFERENT_ITEM,
+            crate::AcquisitionReason::IndexerResolvedDifferentItem,
             format!(
                 "the indexer resolved a different item ({} instead of {}); refusing to submit",
                 resolved.item_id, listed.item_id
@@ -58,7 +58,7 @@ pub(crate) fn verify_resolved_http_release(
     }
     if resolved.page_url != listed.page_url {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::INDEXER_RESOLVED_DIFFERENT_PAGE,
+            crate::AcquisitionReason::IndexerResolvedDifferentPage,
             format!(
                 "the indexer resolved a different page ({} instead of {}); refusing to submit",
                 resolved.page_url, listed.page_url

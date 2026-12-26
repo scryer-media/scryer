@@ -38,7 +38,7 @@ export function TitleOverviewPosterEdit({
         disabled={disabled}
         onClick={onEdit}
         className={cn(
-          "absolute inset-0 flex items-center justify-center rounded-[inherit] bg-black/0 text-white opacity-0 transition-[opacity,background-color] duration-150 motion-reduce:transition-none",
+          "touch-target absolute inset-0 flex items-center justify-center rounded-[inherit] bg-black/0 text-white opacity-0 transition-[opacity,background-color] duration-150 motion-reduce:transition-none",
           "hover:bg-black/40 hover:opacity-100 focus-visible:bg-black/40 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--scry-accent-ring)]",
           "disabled:pointer-events-none disabled:opacity-0",
           "[@media(hover:none)]:inset-auto [@media(hover:none)]:bottom-2 [@media(hover:none)]:right-2 [@media(hover:none)]:size-9 [@media(hover:none)]:rounded-full [@media(hover:none)]:bg-black/60 [@media(hover:none)]:opacity-100 [@media(hover:none)]:ring-1 [@media(hover:none)]:ring-white/25 [@media(hover:none)]:disabled:opacity-50",

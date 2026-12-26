@@ -218,7 +218,7 @@ impl TitleRepository for TestTitleRepo {
         _: &str,
         _: Option<String>,
         _: Option<MediaFacet>,
-        _: Option<Vec<String>>,
+        _: Option<scryer_domain::TitleSettingsPatch>,
         _: Option<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not needed in test".into()))
@@ -240,7 +240,6 @@ impl TitleRepository for TestTitleRepo {
         &self,
         _: &str,
         _: Vec<scryer_domain::ExternalId>,
-        _: Vec<String>,
     ) -> AppResult<Title> {
         Err(AppError::Repository("not needed in test".into()))
     }
@@ -1891,6 +1890,8 @@ fn test_facet_registry() -> FacetRegistry {
 
 fn build_title(id: &str, name: &str, facet: MediaFacet) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -2055,6 +2056,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
         client_id: "client-1".to_string(),
         client_type: "nzbget".to_string(),
         client_item: DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -2107,7 +2109,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
         status: TrackedDownloadStatus::Ok,
         status_messages: vec![],
         title_id: Some(title_id.to_string()),
-        facet: Some(facet.to_string()),
+        facet: crate::RecordedFacet::from_stored(Some(facet.to_string())),
         source_title: Some(release_title.to_string()),
         indexer: None,
         job_protocol: crate::tracked_downloads::DownloadJobProtocol::Unknown,

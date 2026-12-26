@@ -37,7 +37,9 @@ pub struct ListMovieTarget {
 #[derive(Clone, Debug, serde::Deserialize, PartialEq, Eq)]
 pub struct ListMovieParent {
     pub title_id: i64,
-    pub tvdb_id: i64,
+    /// Absent for a series TVDB does not list.
+    #[serde(default)]
+    pub tvdb_id: Option<i64>,
     pub name: String,
 }
 
@@ -70,14 +72,15 @@ pub struct ListChartItem {
 
 /// The gateway's kind vocabulary for a facet.
 pub fn gateway_kind(kind: &MediaFacet) -> &'static str {
-    match kind {
-        MediaFacet::Movie => "movie",
-        MediaFacet::Series => "series",
-        MediaFacet::Anime => "anime",
-    }
+    crate::facet_definition(kind).gateway_kind
 }
 
-fn list_kind(kind: &str) -> Option<ListMediaKind> {
+/// Whether the gateway files the facet's titles under its movie ids.
+fn is_movie_entity(kind: &MediaFacet) -> bool {
+    crate::facet_definition(kind).metadata_entity == crate::MetadataEntity::Movie
+}
+
+pub(super) fn list_kind(kind: &str) -> Option<ListMediaKind> {
     match kind.trim().to_ascii_lowercase().as_str() {
         "movie" => Some(ListMediaKind::Movie),
         "series" | "tv" | "show" => Some(ListMediaKind::Series),
@@ -298,7 +301,7 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
         let mut series = BTreeSet::new();
         for item in items.iter() {
             if let Some(id) = item.smg_title_id {
-                if item.kind == Some(MediaFacet::Movie) || item.series_movie.is_some() {
+                if item.kind.as_ref().is_some_and(is_movie_entity) || item.series_movie.is_some() {
                     movies.insert(id);
                 } else {
                     series.insert(id);
@@ -331,7 +334,7 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
                             poster_url: Some(metadata.poster_url)
                                 .filter(|url| !url.trim().is_empty()),
                             ratings: metadata.ratings.external_ratings,
-                            is_adult: metadata.canonical_tags.iter().any(|tag| tag.is_adult),
+                            is_adult: metadata.is_adult,
                             canonical_names: metadata
                                 .canonical_tags
                                 .iter()
@@ -378,7 +381,7 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
                             poster_url: Some(metadata.poster_url)
                                 .filter(|url| !url.trim().is_empty()),
                             ratings: metadata.ratings.external_ratings,
-                            is_adult: metadata.canonical_tags.iter().any(|tag| tag.is_adult),
+                            is_adult: metadata.is_adult,
                             canonical_names: metadata
                                 .canonical_tags
                                 .iter()
@@ -401,7 +404,8 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
             item.facts = item.smg_title_id.and_then(|id| {
                 facts
                     .get(&(
-                        item.kind == Some(MediaFacet::Movie) || item.series_movie.is_some(),
+                        item.kind.as_ref().is_some_and(is_movie_entity)
+                            || item.series_movie.is_some(),
                         id,
                     ))
                     .cloned()
@@ -451,7 +455,7 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
         let movie_ids = inputs
             .iter()
             .zip(&outputs)
-            .filter(|(input, output)| input.kind == MediaFacet::Movie && output.resolved)
+            .filter(|(input, output)| is_movie_entity(&input.kind) && output.resolved)
             .filter_map(|(_, output)| output.smg_title_id)
             .collect::<std::collections::BTreeSet<_>>()
             .into_iter()
@@ -479,7 +483,7 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
         let mut title_positions = Vec::new();
         let mut title_targets = Vec::new();
         for (position, (input, output)) in inputs.iter().zip(outputs.iter_mut()).enumerate() {
-            if input.kind == MediaFacet::Movie
+            if is_movie_entity(&input.kind)
                 && let Some(parents) = output.smg_title_id.and_then(|id| targets.get(&id))
             {
                 match parents.as_slice() {
@@ -487,7 +491,7 @@ impl<L: ListLibraryLookup> ListItemResolver for GatewayListItemResolver<L> {
                     [parent] => {
                         let target = scryer_domain::ListSeriesMovieTarget {
                             parent_smg_id: parent.title_id,
-                            parent_tvdb_id: parent.tvdb_id,
+                            parent_tvdb_id: parent.tvdb_id.filter(|id| *id > 0),
                             parent_name: parent.name.clone(),
                             link_id: None,
                         };

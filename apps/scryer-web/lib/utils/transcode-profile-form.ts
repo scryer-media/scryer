@@ -788,7 +788,7 @@ export function transcodeAudioSummary(
 
 /**
  * How a picker names a transcode profile. A Remux profile says so beside its
- * name, since it applies to Blu-ray discs only.
+ * name, since it applies to discs only.
  */
 export function transcodeProfileOptionLabel(
   profile: Pick<TranscodeProfile, "name" | "kind">,

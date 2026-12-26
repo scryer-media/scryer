@@ -1,66 +1,11 @@
-use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
+use crate::resolve::*;
 use chrono::Utc;
-use scryer_application::{AppError, UpdateScriptInterpreterSettings};
-use scryer_domain::{
-    AppPermission, ExecutionMode, Id, PostProcessingScript, ScriptLanguage, ScriptSchedule,
-    ScriptTrigger, ScriptType,
-};
-use std::path::Path;
+use graphql_turbo::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 
-use scryer_interface_core::{app_from_ctx, require_config_app_permission, to_gql_error};
-use scryer_interface_media::{mappers, types::*};
+use scryer_interface_media::types::*;
 
 #[derive(Default)]
 pub struct PostProcessingMutations;
-
-fn parse_script_type(value: &str) -> GqlResult<ScriptType> {
-    ScriptType::parse(value).ok_or_else(|| {
-        to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_SCRIPT_TYPE_INVALID,
-            format!("invalid post-processing script type: {value}"),
-        ))
-    })
-}
-
-fn parse_execution_mode(value: Option<ExecutionModeValue>) -> ExecutionMode {
-    value.map_or_default(ExecutionMode::from)
-}
-
-fn parse_schedule(input: ScriptScheduleInput) -> GqlResult<ScriptSchedule> {
-    input.into_domain().map_err(|field| {
-        to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_SCRIPT_SCHEDULE_INCOMPLETE,
-            format!("schedule is missing {field} for its kind"),
-        ))
-    })
-}
-
-fn require_inline_shell_acknowledgement(acknowledged: Option<bool>) -> GqlResult<()> {
-    if acknowledged == Some(true) {
-        return Ok(());
-    }
-    Err(to_gql_error(AppError::validation_refused(
-        scryer_interface_core::refusal::INTERFACE_SCRIPT_ACKNOWLEDGEMENT_REQUIRED,
-        "inline shell scripts require explicit acknowledgement",
-    )))
-}
-
-fn validate_file_script_content(script_content: &str) -> GqlResult<()> {
-    let path = script_content.trim();
-    if path.is_empty() {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_SCRIPT_PATH_REQUIRED,
-            "file post-processing script path is required",
-        )));
-    }
-    if !Path::new(path).is_absolute() {
-        return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_SCRIPT_PATH_NOT_ABSOLUTE,
-            "file post-processing script path must be absolute",
-        )));
-    }
-    Ok(())
-}
 
 #[Object]
 impl PostProcessingMutations {
@@ -93,7 +38,7 @@ impl PostProcessingMutations {
             description: input.description.unwrap_or_default(),
             script_type,
             script_content,
-            applied_facets: input.applied_facets.unwrap_or_default(),
+            applied_facets: StoredFacets::read(input.applied_facets.unwrap_or_default()),
             execution_mode,
             timeout_secs: input.timeout_secs.map(|v| v as i64).unwrap_or(300),
             priority: input.priority.unwrap_or(0),
@@ -142,7 +87,7 @@ impl PostProcessingMutations {
 
         let previous_script_type = script.script_type;
         let previous_script_content = script.script_content.clone();
-        let previous_enabled = script.enabled;
+        let previous_enabled = script.is_effective();
         let previous_language = script.language;
         let next_script_type = match input.script_type.as_deref() {
             Some(value) => Some(parse_script_type(value)?),
@@ -162,9 +107,8 @@ impl PostProcessingMutations {
         if let Some(script_content) = input.script_content {
             script.script_content = script_content;
         }
-        if let Some(applied_facets) = input.applied_facets {
-            script.applied_facets = applied_facets;
-        }
+        apply_submitted_script_reach(&mut script, input.applied_facets, input.enabled)
+            .map_err(to_gql_error)?;
         if let Some(execution_mode) = next_execution_mode {
             script.execution_mode = execution_mode;
         }
@@ -173,9 +117,6 @@ impl PostProcessingMutations {
         }
         if let Some(priority) = input.priority {
             script.priority = priority;
-        }
-        if let Some(enabled) = input.enabled {
-            script.enabled = enabled;
         }
         if let Some(debug) = input.debug {
             script.debug = debug;
@@ -203,7 +144,7 @@ impl PostProcessingMutations {
         let inline_content_changed = script.script_type == ScriptType::Inline
             && script.script_content != previous_script_content;
         let inline_enabled =
-            script.script_type == ScriptType::Inline && !previous_enabled && script.enabled;
+            script.script_type == ScriptType::Inline && !previous_enabled && script.is_effective();
         let inline_language_changed =
             script.script_type == ScriptType::Inline && script.language != previous_language;
         if inline_transition || inline_content_changed || inline_enabled || inline_language_changed

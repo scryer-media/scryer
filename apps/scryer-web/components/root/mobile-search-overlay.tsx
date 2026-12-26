@@ -1,5 +1,9 @@
 import { useFacets } from "@/lib/facets/use-facets";
+import { useGlobalSearchCopy } from "@/components/root/use-global-search-copy";
+import { useRequester } from "@/lib/context/requester-context";
+import { requestKeysForExternalIds } from "@/lib/utils/own-request-state";
 import * as React from "react";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import { Eraser, Search, X } from "lucide-react";
 import type { OverviewTitleTarget, ViewId } from "@/components/root/types";
 import {
@@ -62,15 +66,18 @@ import type {
 import { facetById } from "@/lib/facets/registry";
 import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
 import { useSearchContext } from "@/lib/context/search-context";
+import { discoveryTargetKeys } from "@/lib/utils/discovery-target-keys";
+import { metadataResultExternalIds } from "@/lib/utils/metadata-result-external-ids";
+import { useOpenDiscoveryTitle } from "@/lib/hooks/use-open-discovery-title";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { overviewTitlePath } from "@/lib/utils/routing";
 import { TourSearchInvitation } from "@/components/tours/tour-search-invitation";
 import { globalSearchMetadataResultId, selectorId } from "@/lib/utils/dom-ids";
 import {
-  AddToCatalogDialog,
-  EMPTY_SEARCH_RESULT,
-} from "@/components/root/add-to-catalog-dialog";
-import { RequestMediaDialog } from "@/components/root/request-media-dialog";
+  CatalogAddDialog,
+  CatalogRequestDialog,
+} from "@/components/root/catalog-action-dialogs";
+import type { CatalogDialogTarget } from "@/lib/utils/catalog-dialog-target";
 
 type MobileSearchOverlayProps = {
   canViewCatalog: boolean;
@@ -100,24 +107,8 @@ export function MobileSearchOverlay({
   } = searchState;
   const t = useTranslate();
   const itemMenu = useItemMenu();
-  const searchOverlayPlaceholder = canViewCatalog
-    ? t("search.overlayPlaceholder")
-    : t("search.overlayPlaceholderNoLibrary");
-  const searchSubtitle = canViewCatalog
-    ? t("search.subtitle")
-    : t("search.subtitleNoLibrary");
-  const searchMinimumQueryHint = canViewCatalog
-    ? t("search.minimumQueryHint")
-    : t("search.minimumQueryHintNoLibrary");
-  const searchEmptyHint = canViewCatalog
-    ? t("search.emptyHint")
-    : t("search.emptyHintNoLibrary");
-  const searchTipTitles = canViewCatalog
-    ? t("search.tipTitles")
-    : t("search.tipTitlesNoLibrary");
-  const searchTipTabs = canViewCatalog
-    ? t("search.tipTabs")
-    : t("search.tipTabsNoLibrary");
+  const requester = useRequester();
+  const searchCopy = useGlobalSearchCopy(canViewCatalog);
   const trimmedGlobalSearch = globalSearch.trim();
   const hasMinimumGlobalSearchQuery = trimmedGlobalSearch.length >= 2;
   const overlayRef = React.useRef<HTMLDivElement>(null);
@@ -131,16 +122,10 @@ export function MobileSearchOverlay({
   >([]);
   // `libraries` narrows the dialog to the libraries that may take the title;
   // absent, the dialog offers every library of the facet the viewer may use.
-  const [addDialogTarget, setAddDialogTarget] = React.useState<{
-    result: MetadataTvdbSearchItem;
-    facet: Facet;
-    libraries?: LibraryRecord[];
-  } | null>(null);
-  const [requestDialogTarget, setRequestDialogTarget] = React.useState<{
-    result: MetadataTvdbSearchItem;
-    facet: Facet;
-    libraries?: LibraryRecord[];
-  } | null>(null);
+  const [addDialogTarget, setAddDialogTarget] =
+    React.useState<CatalogDialogTarget | null>(null);
+  const [requestDialogTarget, setRequestDialogTarget] =
+    React.useState<CatalogDialogTarget | null>(null);
   const closingAfterSuccessfulActionRef = React.useRef(false);
   const setMobileSearchInputRef = React.useCallback(
     (node: HTMLInputElement | null) => {
@@ -158,6 +143,8 @@ export function MobileSearchOverlay({
     const timer = setTimeout(() => inputRef.current?.focus(), 50);
     return () => clearTimeout(timer);
   }, []);
+
+  useBackLayer(true, onClose);
 
   // Prevent body scroll while overlay is open
   React.useEffect(() => {
@@ -296,10 +283,10 @@ export function MobileSearchOverlay({
       (canViewCatalog && catalogSearchLoading) ||
       metadataSearchLoading;
     if (!trimmedGlobalSearch) {
-      return searchSubtitle;
+      return searchCopy.subtitle;
     }
     if (!hasMinimumGlobalSearchQuery && routeCommandResults.length === 0) {
-      return searchMinimumQueryHint;
+      return searchCopy.minimumQueryHint;
     }
     if (isLoading) {
       return t("search.statusLoading", { query: trimmedGlobalSearch });
@@ -324,8 +311,8 @@ export function MobileSearchOverlay({
     hasMinimumGlobalSearchQuery,
     metadataResultCount,
     metadataSearchLoading,
-    searchMinimumQueryHint,
-    searchSubtitle,
+    searchCopy.minimumQueryHint,
+    searchCopy.subtitle,
     searching,
     routeCommandResults.length,
     t,
@@ -404,14 +391,12 @@ export function MobileSearchOverlay({
     catalogConfigLoading,
     ensureCatalogConfigReady,
     isCatalogConfigReady,
-    resolveDefaultQualityProfileIdForFacet,
     addMetadataSearchResultToCatalog,
     requestMetadataSearchResult,
     isMetadataSearchResultInCatalog,
     catalogQualityProfileOptions,
     librariesByFacet,
     rootFoldersByFacet,
-    catalogAddDefaults,
     requestableLibrariesByFacet,
     setGlobalSearch,
     clearGlobalSearch,
@@ -631,26 +616,30 @@ export function MobileSearchOverlay({
     ) => {
       // The overlay stays up so a second title can go straight in; the success
       // toast owns the jump to the one that was just added.
-      const selectedLibrary = librariesByFacet[facet].find(
+      const selectedLibrary = (librariesByFacet[facet] ?? []).find(
         (library) => library.id === options.libraryId,
       );
+      const view = viewFromFacet(facet);
       return addMetadataSearchResultToCatalog(result, facet, options, {
         onViewInCatalog: (titleId) => {
           resetGlobalSearch();
           onClose();
-          onOpenOverview?.(viewFromFacet(facet), {
-            id: titleId,
-            slug: result.slug ?? null,
-            libraryId: selectedLibrary?.id ?? options.libraryId ?? null,
-            librarySlug: selectedLibrary?.slug ?? null,
-          });
+          if (view)
+            onOpenOverview?.(view, {
+              id: titleId,
+              slug: result.slug ?? null,
+              libraryId: selectedLibrary?.id ?? options.libraryId ?? null,
+              librarySlug: selectedLibrary?.slug ?? null,
+            });
         },
         titlePath: (titleId) =>
-          overviewTitlePath(viewFromFacet(facet), {
-            id: titleId,
-            slug: result.slug ?? null,
-            librarySlug: selectedLibrary?.slug ?? null,
-          }),
+          view
+            ? overviewTitlePath(view, {
+                id: titleId,
+                slug: result.slug ?? null,
+                librarySlug: selectedLibrary?.slug ?? null,
+              })
+            : null,
       });
     },
     [
@@ -690,34 +679,28 @@ export function MobileSearchOverlay({
     window.requestAnimationFrame(() => inputRef.current?.focus());
   }, [inputRef]);
 
-  const handleAddDialogOpenChange = React.useCallback(
-    (open: boolean) => {
-      if (open) {
-        return;
-      }
-      setAddDialogTarget(null);
-      // Adding no longer closes the overlay, so the caret always goes back to
-      // the search box ready for the next title.
-      restoreMobileSearchInputFocus();
-    },
-    [restoreMobileSearchInputFocus],
-  );
+  const handleAddDialogClose = React.useCallback(() => {
+    setAddDialogTarget(null);
+    // Adding no longer closes the overlay, so the caret always goes back to
+    // the search box ready for the next title.
+    restoreMobileSearchInputFocus();
+  }, [restoreMobileSearchInputFocus]);
 
-  const handleRequestDialogOpenChange = React.useCallback(
-    (open: boolean) => {
-      if (open) {
-        return;
-      }
-      setRequestDialogTarget(null);
-      if (closingAfterSuccessfulActionRef.current) {
-        closingAfterSuccessfulActionRef.current = false;
-        onClose();
-        return;
-      }
-      restoreMobileSearchInputFocus();
-    },
-    [onClose, restoreMobileSearchInputFocus],
-  );
+  const handleRequestDialogClose = React.useCallback(() => {
+    setRequestDialogTarget(null);
+    if (closingAfterSuccessfulActionRef.current) {
+      closingAfterSuccessfulActionRef.current = false;
+      onClose();
+      return;
+    }
+    restoreMobileSearchInputFocus();
+  }, [onClose, restoreMobileSearchInputFocus]);
+
+  const openDiscoveryTitle = useOpenDiscoveryTitle();
+  const closeSearchForTitle = React.useCallback(() => {
+    resetGlobalSearch();
+    onClose();
+  }, [onClose, resetGlobalSearch]);
 
   const handleRouteCommandSelect = React.useCallback(
     (item: RouteCommandItem) => {
@@ -768,8 +751,8 @@ export function MobileSearchOverlay({
       const presentation = buildCatalogResultPresentation({
         title,
         libraryMembers: catalogLibraryMembers,
-        manageableLibraries: librariesByFacet[facet],
-        requestableLibraries: requestableLibrariesByFacet[facet],
+        manageableLibraries: librariesByFacet[facet] ?? [],
+        requestableLibraries: requestableLibrariesByFacet[facet] ?? [],
         canAdd: catalogQualityProfileOptions.length > 0,
       });
       const searchItem = presentation.action
@@ -813,13 +796,15 @@ export function MobileSearchOverlay({
             presentation.members.find(
               (candidate) => candidate.id === library.titleId,
             ) ?? title;
+          const view = viewFromFacet(facet);
           resetGlobalSearch();
-          onOpenOverview?.(viewFromFacet(facet), {
-            id: member.id,
-            slug: member.slug ?? null,
-            libraryId: member.libraryId,
-            librarySlug: member.librarySlug ?? null,
-          });
+          if (view)
+            onOpenOverview?.(view, {
+              id: member.id,
+              slug: member.slug ?? null,
+              libraryId: member.libraryId,
+              librarySlug: member.librarySlug ?? null,
+            });
         },
       };
     },
@@ -888,23 +873,33 @@ export function MobileSearchOverlay({
     (result: MetadataTvdbSearchItem, facet: "MOVIE" | "SERIES" | "ANIME") => {
       const requestPresentation = buildMetadataResultRequestPresentation(
         result,
-        requestableLibrariesByFacet[facet],
+        requestableLibrariesByFacet[facet] ?? [],
+      );
+      const ownRequest = requester.presentationFor(
+        requestKeysForExternalIds(
+          metadataResultExternalIds(result, facet),
+          facet,
+        ),
+        requestPresentation.requestableLibraries,
       );
       const {
         actionTitle,
         disabled,
         isInCatalog,
+        isRequested,
         isUnavailable,
         opensRequestDialog,
       } = buildMetadataSearchActionState({
         isInCatalog: isMetadataSearchResultInCatalog(facet, result),
         canAdd:
           catalogQualityProfileOptions.length > 0 &&
-          (librariesByFacet[facet].length > 0 ||
-            rootFoldersByFacet[facet].some((rootFolder) =>
+          ((librariesByFacet[facet] ?? []).length > 0 ||
+            (rootFoldersByFacet[facet] ?? []).some((rootFolder) =>
               Boolean(rootFolder.path.trim()),
             )),
-        canRequest: requestPresentation.requestableLibraries.length > 0,
+        canRequest: ownRequest.requestableLibraries.length > 0,
+        ownRequestState: ownRequest.state,
+        requestOnly: requester.requestOnly,
         resultName: result.name,
         t,
       });
@@ -918,7 +913,7 @@ export function MobileSearchOverlay({
           setRequestDialogTarget({
             result,
             facet,
-            libraries: requestPresentation.requestableLibraries,
+            libraries: ownRequest.requestableLibraries,
           });
           return;
         }
@@ -927,21 +922,43 @@ export function MobileSearchOverlay({
       };
       const actionKind = isInCatalog
         ? "inCatalog"
-        : isUnavailable
-          ? "unavailable"
-          : opensRequestDialog
-            ? "request"
-            : "add";
+        : isRequested
+          ? "requested"
+          : isUnavailable
+            ? "unavailable"
+            : opensRequestDialog
+              ? "request"
+              : "add";
 
+      const targetKeys = isInCatalog
+        ? []
+        : discoveryTargetKeys(facet, metadataResultExternalIds(result, facet));
       return (
         <SearchMetadataPosterButton
           id={globalSearchMetadataResultId(facet, result)}
           key={`${facet}-${result.smgId ?? result.tvdbId ?? result.name}`}
           onClick={handleMetadataAction}
           onKeyDown={handleMobileSearchResultKeyDown}
+          onOpenDetails={
+            targetKeys.length > 0
+              ? () =>
+                  void openDiscoveryTitle(
+                    facet,
+                    targetKeys,
+                    closeSearchForTitle,
+                  )
+              : undefined
+          }
           disabled={disabled}
           actionKind={actionKind}
           actionTitle={actionTitle}
+          ownTitleState={
+            !requester.requestOnly
+              ? null
+              : isInCatalog
+                ? "IN_LIBRARY"
+                : ownRequest.state
+          }
           facet={facet}
           imdbId={result.imdbId}
           name={result.name}
@@ -955,8 +972,11 @@ export function MobileSearchOverlay({
       );
     },
     [
+      closeSearchForTitle,
+      openDiscoveryTitle,
       handleOpenAddDialog,
       handleMobileSearchResultKeyDown,
+      requester,
       isMetadataSearchResultInCatalog,
       catalogQualityProfileOptions.length,
       librariesByFacet,
@@ -1004,7 +1024,7 @@ export function MobileSearchOverlay({
           {!loading && hiddenItemCount > 0 ? (
             <button
               type="button"
-              className="text-xs font-medium text-[var(--scry-accent-ring)]"
+              className="touch-target text-xs font-medium text-[var(--scry-accent-ring)]"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 setActiveFilters([facet]);
@@ -1062,7 +1082,7 @@ export function MobileSearchOverlay({
       onKeyDown={handleMobileOverlayKeyDown}
     >
       <p id="mobile-global-search-description" className="sr-only">
-        {searchSubtitle}
+        {searchCopy.subtitle}
       </p>
       <p
         id="mobile-global-search-status"
@@ -1087,6 +1107,10 @@ export function MobileSearchOverlay({
           <Search className="h-[21px] w-[21px] shrink-0 text-[var(--scry-accent-ring)]" />
           <input
             type="search"
+            enterKeyHint="search"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             ref={setMobileSearchInputRef}
             value={globalSearch}
             onChange={(e) => setGlobalSearch(e.target.value)}
@@ -1096,8 +1120,8 @@ export function MobileSearchOverlay({
               WebkitAppearance: "none",
               background: "transparent",
             }}
-            placeholder={searchOverlayPlaceholder}
-            aria-label={searchOverlayPlaceholder}
+            placeholder={searchCopy.overlayPlaceholder}
+            aria-label={searchCopy.overlayPlaceholder}
             aria-controls="mobile-global-search-results-panel"
             aria-describedby="mobile-global-search-description mobile-global-search-status"
             autoComplete="off"
@@ -1124,7 +1148,7 @@ export function MobileSearchOverlay({
           ) : null}
           <kbd
             aria-hidden="true"
-            className="flex h-[30px] flex-none items-center rounded-[7px] border border-[var(--scry-kbdbd)] bg-[var(--scry-kbdbg)] px-2 text-[11px] font-medium leading-none text-[var(--scry-faint2)]"
+            className="flex h-[30px] flex-none items-center rounded-[7px] border border-[var(--scry-kbdbd)] max-sm:hidden no-hover:hidden bg-[var(--scry-kbdbg)] px-2 text-[11px] font-medium leading-none text-[var(--scry-faint2)]"
           >
             ESC
           </kbd>
@@ -1142,7 +1166,7 @@ export function MobileSearchOverlay({
 
         <div
           data-slot="mobile-global-search-tabs"
-          className="flex flex-wrap gap-x-1 gap-y-1 border-b border-[var(--scry-border)] px-[14px] py-2"
+          className="flex flex-wrap gap-x-1 gap-y-1 border-b border-[var(--scry-border)] px-[14px] py-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:py-0 max-sm:[scrollbar-width:none] max-sm:[&>button]:min-h-11 max-sm:[&>button]:shrink-0"
           role="group"
           aria-label={t("search.title")}
         >
@@ -1193,7 +1217,7 @@ export function MobileSearchOverlay({
                       {!catalogSearchLoading && hiddenCatalogResultCount > 0 ? (
                         <button
                           type="button"
-                          className="text-xs font-medium text-[var(--scry-accent-ring)]"
+                          className="touch-target text-xs font-medium text-[var(--scry-accent-ring)]"
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             setActiveFilters(["library"]);
@@ -1218,7 +1242,7 @@ export function MobileSearchOverlay({
                   ) : visibleCatalogResults.length === 0 ? (
                     <p className="rounded-[12px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-5 text-sm text-[var(--scry-muted3)]">
                       {!hasMinimumGlobalSearchQuery
-                        ? searchMinimumQueryHint
+                        ? searchCopy.minimumQueryHint
                         : t("search.noCatalogMatches")}
                     </p>
                   ) : (
@@ -1296,12 +1320,11 @@ export function MobileSearchOverlay({
               ) : null}
               <SearchFooterTip
                 canViewCatalog={canViewCatalog}
-                footerTip={t("search.footerTip")}
+                footerTip={searchCopy.footerTip}
                 searchTipsLabel={t("search.searchTips")}
                 surface="mobile"
                 tipIndexers={t("search.tipIndexers")}
-                tipTabs={searchTipTabs}
-                tipTitles={searchTipTitles}
+                tips={searchCopy.tips}
               />
             </div>
           ) : searching ? (
@@ -1312,8 +1335,8 @@ export function MobileSearchOverlay({
             <SearchEmptyState
               description={
                 !hasMinimumGlobalSearchQuery
-                  ? searchMinimumQueryHint
-                  : searchEmptyHint
+                  ? searchCopy.minimumQueryHint
+                  : searchCopy.noMatchesHint
               }
               icon={hasMinimumGlobalSearchQuery ? "searchX" : "search"}
               title={
@@ -1324,47 +1347,22 @@ export function MobileSearchOverlay({
             />
           ) : (
             <SearchEmptyState
-              description={searchEmptyHint}
+              description={searchCopy.emptyHint}
               icon="search"
-              title={searchOverlayPlaceholder}
+              title={searchCopy.overlayPlaceholder}
             />
           )}
         </div>
       </div>
-      <AddToCatalogDialog
-        open={addDialogTarget !== null}
-        onOpenChange={handleAddDialogOpenChange}
-        result={addDialogTarget?.result ?? EMPTY_SEARCH_RESULT}
-        facet={addDialogTarget?.facet ?? "SERIES"}
-        catalogQualityProfileOptions={catalogQualityProfileOptions}
-        catalogConfigLoading={
-          Boolean(addDialogTarget) &&
-          catalogConfigLoading &&
-          !isAddDialogConfigReady
-        }
-        defaultQualityProfileId={resolveDefaultQualityProfileIdForFacet(
-          addDialogTarget?.facet ?? "SERIES",
-        )}
-        manageableLibraries={
-          addDialogTarget?.libraries ??
-          librariesByFacet[addDialogTarget?.facet ?? "SERIES"]
-        }
-        rootFolderOptions={
-          rootFoldersByFacet[addDialogTarget?.facet ?? "SERIES"]
-        }
+      <CatalogAddDialog
+        target={addDialogTarget}
+        catalogConfigLoading={catalogConfigLoading && !isAddDialogConfigReady}
+        onClose={handleAddDialogClose}
         onAdd={handleAddDialogSubmit}
-        monitorSpecialsByFacet={catalogAddDefaults.monitorSpecials}
       />
-      <RequestMediaDialog
-        open={requestDialogTarget !== null}
-        onOpenChange={handleRequestDialogOpenChange}
-        result={requestDialogTarget?.result ?? EMPTY_SEARCH_RESULT}
-        facet={requestDialogTarget?.facet ?? "SERIES"}
-        requestableLibraries={
-          requestDialogTarget?.libraries ??
-          requestableLibrariesByFacet[requestDialogTarget?.facet ?? "SERIES"]
-        }
-        qualityProfileOptions={catalogQualityProfileOptions}
+      <CatalogRequestDialog
+        target={requestDialogTarget}
+        onClose={handleRequestDialogClose}
         onRequest={handleRequestDialogSubmit}
       />
       {itemMenu.element}

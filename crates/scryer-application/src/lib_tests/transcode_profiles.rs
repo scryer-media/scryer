@@ -47,13 +47,19 @@ async fn transcode_profiles_are_created_listed_and_named_uniquely() {
         .create_transcode_profile(&admin, draft("ARCHIVE"))
         .await
         .expect_err("a name differing only in case is taken");
-    assert_eq!(error.validation_reason(), Some(refusal::NAME_TAKEN));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::TranscodeProfileReason::NameTaken.code())
+    );
 
     let error = app
         .create_transcode_profile(&admin, draft(""))
         .await
         .expect_err("a blank name is refused");
-    assert_eq!(error.validation_reason(), Some(refusal::NAME_REQUIRED));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::TranscodeProfileReason::NameRequired.code())
+    );
 
     app.create_transcode_profile(&admin, draft("Animation"))
         .await
@@ -96,7 +102,10 @@ async fn a_revision_rises_only_when_what_the_profile_produces_changes() {
         .update_transcode_profile(&admin, "missing", draft("Missing"))
         .await
         .expect_err("an unknown id");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::TranscodeProfileReason::NotFound.code())
+    );
 }
 
 #[tokio::test]
@@ -130,7 +139,10 @@ async fn a_quality_profile_names_a_transcode_profile_as_data_only() {
         .delete_transcode_profile(&admin, &profile.id)
         .await
         .expect_err("a quality profile still uses it");
-    assert_eq!(error.validation_reason(), Some(refusal::IN_USE));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::TranscodeProfileReason::InUse.code())
+    );
     assert!(
         error
             .refusal_facts()
@@ -147,7 +159,10 @@ async fn a_quality_profile_names_a_transcode_profile_as_data_only() {
         )
         .await
         .expect_err("an unknown quality profile");
-    assert_eq!(error.reason(), Some(refusal::QUALITY_PROFILE_NOT_FOUND));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::TranscodeProfileReason::QualityProfileNotFound.code())
+    );
 
     let error = app
         .set_quality_profile_transcoding(
@@ -160,7 +175,10 @@ async fn a_quality_profile_names_a_transcode_profile_as_data_only() {
         )
         .await
         .expect_err("an unknown transcode profile");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::TranscodeProfileReason::NotFound.code())
+    );
 
     let error = app
         .set_quality_profile_transcoding(
@@ -172,7 +190,7 @@ async fn a_quality_profile_names_a_transcode_profile_as_data_only() {
         .expect_err("keep or delete has no default");
     assert_eq!(
         error.validation_reason(),
-        Some(refusal::ORIGINAL_NOT_CHOSEN)
+        Some(refusal::TranscodeProfileReason::OriginalNotChosen.code())
     );
     assert_eq!(
         app.list_quality_profile_transcodings(&admin)
@@ -200,7 +218,10 @@ async fn a_quality_profile_names_a_transcode_profile_as_data_only() {
         .delete_transcode_profile(&admin, &profile.id)
         .await
         .expect_err("already gone");
-    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::TranscodeProfileReason::NotFound.code())
+    );
 }
 
 #[tokio::test]
@@ -274,7 +295,7 @@ async fn a_choice_for_an_unsaved_built_in_quality_profile_is_refused() {
         .expect_err("the built-in default is not saved");
     assert_eq!(
         error.validation_reason(),
-        Some(refusal::QUALITY_PROFILE_NOT_SAVED)
+        Some(refusal::TranscodeProfileReason::QualityProfileNotSaved.code())
     );
     assert!(
         app.list_quality_profile_transcodings(&admin)
@@ -365,7 +386,10 @@ async fn expert_arguments_take_the_system_settings_permission() {
         .create_transcode_profile(&catalog_only, expert())
         .await
         .expect_err("catalog settings alone may not write Expert");
-    assert_eq!(error.reason(), Some(refusal::EXPERT_NOT_PERMITTED));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::TranscodeProfileReason::ExpertNotPermitted.code())
+    );
     let created = app
         .create_transcode_profile(&admin, expert())
         .await
@@ -377,7 +401,10 @@ async fn expert_arguments_take_the_system_settings_permission() {
         .update_transcode_profile(&catalog_only, &created.id, renamed)
         .await
         .expect_err("still Expert");
-    assert_eq!(error.reason(), Some(refusal::EXPERT_NOT_PERMITTED));
+    assert_eq!(
+        error.reason(),
+        Some(refusal::TranscodeProfileReason::ExpertNotPermitted.code())
+    );
 
     // Lowering it to Simple, then deleting it, takes catalog settings only.
     let lowered = app
@@ -399,4 +426,64 @@ async fn expert_arguments_take_the_system_settings_permission() {
     app.delete_transcode_profile(&catalog_only, &second.id)
         .await
         .expect("deleting takes catalog settings only");
+}
+
+/// A disc read for a title that inherits its quality profile copies with
+/// the profile the title resolves to, as acquisition does; a profile with no
+/// transcode policy is refused with its code, named or inherited.
+#[tokio::test]
+async fn a_disc_read_for_an_inheriting_title_uses_the_profile_it_resolves_to() {
+    let (app, admin) = bootstrap();
+    app.save_quality_profile_settings(
+        &admin,
+        crate::SaveQualityProfileSettings {
+            profiles: vec![
+                crate::builtin_default_quality_profile(),
+                test_quality_profile("synthetic-other"),
+            ],
+            replace_existing: true,
+            global_profile_id: Some(crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID.to_string()),
+            category_selections: Vec::new(),
+            global_scoring_persona: None,
+            category_persona_selections: Vec::new(),
+        },
+    )
+    .await
+    .expect("quality profiles saved");
+    let title = super::make_due_hydration_title("title-synthetic", MediaFacet::Movie, 1);
+
+    let error = app
+        .optical_quality_profile(&title, None)
+        .await
+        .expect_err("the inherited profile has no transcode policy yet");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::optical::refusal::OpticalReason::NoTranscodePolicy.code())
+    );
+
+    let profile = app
+        .create_transcode_profile(&admin, draft("Archive"))
+        .await
+        .expect("created");
+    app.set_quality_profile_transcoding(
+        &admin,
+        crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID,
+        Some((profile.id.clone(), Some(TranscodeOriginal::Keep))),
+    )
+    .await
+    .expect("stored");
+    assert_eq!(
+        app.optical_quality_profile(&title, None)
+            .await
+            .expect("the inherited profile copies discs"),
+        crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID
+    );
+    let error = app
+        .optical_quality_profile(&title, Some("synthetic-other"))
+        .await
+        .expect_err("a named profile without a policy");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::optical::refusal::OpticalReason::NoTranscodePolicy.code())
+    );
 }

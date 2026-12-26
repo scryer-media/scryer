@@ -4626,7 +4626,7 @@ where
     if !respect_title_monitoring {
         if app.location_owned_title_ids().await?.contains(title_id) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::TITLE_BEING_MOVED_SEARCH_UNAVAILABLE,
+                crate::AcquisitionReason::TitleBeingMovedSearchUnavailable,
                 "This title is being moved. Search is available when the move finishes.",
             ));
         }
@@ -4635,7 +4635,7 @@ where
             .is_some_and(|keys| !keys.is_empty() && keys.iter().all(|key| excluded.contains(key)))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING,
+                crate::AcquisitionReason::MatchingEpisodesPausedAlreadyDownloading,
                 "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
             ));
         }
@@ -4648,7 +4648,7 @@ where
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {title_id}"),
             )
         })?;
@@ -4743,13 +4743,13 @@ where
         .all(|target| excluded.contains(&target.scope_key))
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING,
+            crate::AcquisitionReason::MatchingEpisodesPausedAlreadyDownloading,
             "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
         ));
     }
     if app.location_owned_title_ids().await?.contains(title_id) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::TITLE_BEING_MOVED_SEARCH_UNAVAILABLE,
+            crate::AcquisitionReason::TitleBeingMovedSearchUnavailable,
             "This title is being moved. Search is available when the move finishes.",
         ));
     }
@@ -4956,7 +4956,7 @@ async fn process_single_target(
     let item = &mut item;
     if item.status == AcquisitionScopeStatus::Paused {
         return Err(AppError::validation_refused(
-            crate::error_reasons::acquisition::PAUSED_WHILE_SEARCH_WAITING,
+            crate::AcquisitionReason::PausedWhileSearchWaiting,
             "Acquisition was paused while this search was waiting. Resume it before searching.",
         ));
     }
@@ -5191,7 +5191,7 @@ async fn process_single_target(
     // A season-scoped walk skips it: a whole-series release answers for seasons
     // the operator never asked about.
     if target.media_type == "episode"
-        && title.facet != MediaFacet::Movie
+        && crate::facet_definition(&title.facet).has_episodes
         && session.options.season_filter.is_none()
         && let Some(target_episode) = episode.as_ref()
         && cycle.begin_title_pack(&profile_title_key(&title.id, profile_slot))
@@ -5978,7 +5978,7 @@ async fn process_single_target(
             )
         });
         let review_explanation = match &shared {
-            Some(explanation) => Some(explanation.as_str().to_owned()),
+            Some(explanation) => scryer_codec::json::to_string(explanation).ok(),
             None => serialize_decision_explanation(candidate),
         };
         app.park_pending_release_for_review(
@@ -6137,7 +6137,7 @@ async fn process_single_target(
                     | ReleaseAutoDecisionCode::ReleaseAgeUnknown
             ) {
                 let scoring_json = candidate.quality_profile_decision.as_ref().map(|decision| {
-                    serde_json::to_string(
+                    scryer_codec::json::to_string(
                         &decision
                             .scoring_log
                             .iter()
@@ -6168,7 +6168,7 @@ async fn process_single_target(
                     if matches!(decision_code, ReleaseAutoDecisionCode::ReleaseAgeUnknown) {
                         crate::delay_profile::resolve_delay_profile(
                             &delay_profiles,
-                            &search_title.tags,
+                            &search_title.legacy_tag_bag(),
                             &search_title.facet,
                             &search_title.library_id,
                         )

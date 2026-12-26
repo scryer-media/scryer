@@ -89,7 +89,7 @@ async fn transcoding_schedule_refusals_name_the_window() {
         .expect_err("a window without days");
     assert_eq!(
         error.validation_reason(),
-        Some(refusal::WINDOW_WITHOUT_DAYS)
+        Some(refusal::ScheduleReason::WindowWithoutDays.code())
     );
     assert_eq!(
         window_index(&error),
@@ -108,7 +108,7 @@ async fn transcoding_schedule_refusals_name_the_window() {
         .expect_err("a start that is not a time");
     assert_eq!(
         error.validation_reason(),
-        Some(refusal::WINDOW_TIME_INVALID)
+        Some(refusal::ScheduleReason::WindowTimeInvalid.code())
     );
     assert_eq!(
         window_index(&error),
@@ -128,7 +128,10 @@ async fn transcoding_schedule_refusals_name_the_window() {
         )
         .await
         .expect_err("too many windows");
-    assert_eq!(error.validation_reason(), Some(refusal::TOO_MANY_WINDOWS));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::ScheduleReason::TooManyWindows.code())
+    );
 
     // Nothing refused was stored.
     let read = app.get_transcode_settings(&admin).await.expect("read");

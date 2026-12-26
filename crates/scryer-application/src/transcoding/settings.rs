@@ -82,12 +82,12 @@ impl AppUseCase {
         let values = vec![
             (
                 TRANSCODE_PAUSED_KEY.to_string(),
-                serde_json::to_string(&input.paused)
+                scryer_codec::json::to_string(&input.paused)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
             ),
             (
                 TRANSCODE_SCHEDULE_KEY.to_string(),
-                serde_json::to_string(&schedule)
+                scryer_codec::json::to_string(&schedule)
                     .map_err(|error| AppError::Repository(error.to_string()))?,
             ),
         ];
@@ -103,6 +103,8 @@ impl AppUseCase {
             .await?;
 
         self.ring_transcode_queue();
+        // A worker on the instance schedule may run at other times now.
+        self.transcode_queue().note_workers_changed();
         self.emit_configuration_changed_event(
             actor,
             "transcode_settings",
@@ -119,10 +121,11 @@ impl AppUseCase {
     }
 }
 
-fn schedule_refusal((problem, index): (ScheduleProblem, usize)) -> AppError {
+/// The refusal of a schedule with a problem in one of its windows.
+pub(super) fn schedule_refusal((problem, index): (ScheduleProblem, usize)) -> AppError {
     match problem {
         ScheduleProblem::TooManyWindows => AppError::validation_refused_with_facts(
-            refusal::TOO_MANY_WINDOWS,
+            refusal::ScheduleReason::TooManyWindows.code(),
             format!("A transcoding schedule holds at most {MAX_WINDOWS} windows."),
             vec![RefusalFact::new(
                 refusal::MAX_WINDOWS_FACT,
@@ -130,7 +133,7 @@ fn schedule_refusal((problem, index): (ScheduleProblem, usize)) -> AppError {
             )],
         ),
         ScheduleProblem::NoDays => AppError::validation_refused_with_facts(
-            refusal::WINDOW_WITHOUT_DAYS,
+            refusal::ScheduleReason::WindowWithoutDays.code(),
             format!("Transcoding window {} names no day.", index + 1),
             vec![RefusalFact::new(
                 refusal::WINDOW_INDEX_FACT,
@@ -138,7 +141,7 @@ fn schedule_refusal((problem, index): (ScheduleProblem, usize)) -> AppError {
             )],
         ),
         ScheduleProblem::TimeInvalid => AppError::validation_refused_with_facts(
-            refusal::WINDOW_TIME_INVALID,
+            refusal::ScheduleReason::WindowTimeInvalid.code(),
             format!(
                 "Transcoding window {} needs a start and end time between 00:00 and 23:59.",
                 index + 1

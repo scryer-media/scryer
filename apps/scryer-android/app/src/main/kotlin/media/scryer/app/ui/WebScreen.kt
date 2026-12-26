@@ -81,8 +81,8 @@ class WebScreen(
     }
 
     /**
-     * The remote's Back. The page is asked first, so a dialog or menu that is
-     * open closes and the page stays. Otherwise goes one page back, and calls
+     * Back, from the remote or the phone. The page is asked first, so what is
+     * open over it closes and the page stays. Otherwise goes one page back, and calls
      * [onNone] when there is none and the screen should close.
      */
     fun back(onNone: () -> Unit) {
@@ -173,9 +173,8 @@ class WebScreen(
     }
 
     private companion object {
-        /** True when the page used the press; a page without the hook says no. */
-        const val ASK_PAGE_BACK =
-            "(function(){try{return window.scryerRemoteBack?window.scryerRemoteBack()===true:false}catch(e){return false}})()"
+        /** True when the page used the press. A page without the hook, or one that fails, answers anything else. */
+        const val ASK_PAGE_BACK = "window.scryerBack?.()"
 
         /** The page's colours as [Look.fromPage] reads them; a page without the hook gives none. */
         const val ASK_PAGE_LOOK =

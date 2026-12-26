@@ -3,7 +3,7 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 
 use async_trait::async_trait;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
+use base64_simd::STANDARD;
 use scryer_application::subtitles::missing::rebuild_scope;
 use scryer_application::{
     AppError, AppResult, BACKUP_TABLE_CATALOG, BLOB_MARKER_BASE64, BLOB_MARKER_TYPE,
@@ -11,6 +11,9 @@ use scryer_application::{
     BackupStagingTablesDir, BackupTableClassification, EXPORT_BATCH_SIZE, LogicalBackupExporter,
     backup_table_part_filename, prepare_backup_restore_payload,
 };
+// Backup rows are per-table column maps whose columns are known only at run
+// time, so a row is an open JSON object. Bytes are read and written through
+// the codec.
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::{Column, Row, TypeInfo, ValueRef};
@@ -516,7 +519,7 @@ impl TablePartWriter {
             strip_nonportable_backup_fields(table, object);
         }
         self.line_buffer.clear();
-        serde_json::to_writer(&mut self.line_buffer, &value).map_err(|error| {
+        scryer_codec::json::to_writer(&mut self.line_buffer, &value).map_err(|error| {
             AppError::Repository(format!("failed to encode backup row for {table}: {error}"))
         })?;
         self.line_buffer.push(b'\n');
@@ -898,7 +901,7 @@ fn encode_blob_value(bytes: &[u8]) -> JsonValue {
     );
     object.insert(
         BLOB_MARKER_BASE64.to_string(),
-        JsonValue::String(STANDARD.encode(bytes)),
+        JsonValue::String(STANDARD.encode_to_string(bytes)),
     );
     JsonValue::Object(object)
 }
@@ -1123,10 +1126,10 @@ fn bind_json_value<'q>(
                         "backup blob payload is missing base64 bytes",
                     )
                 })?;
-            let bytes = STANDARD.decode(encoded).map_err(|error| {
+            let bytes = STANDARD.decode_to_vec(encoded).map_err(|_| {
                 AppError::validation_refused(
                     crate::error_reasons::DATASTORE_BACKUP_BLOB_BASE64_INVALID,
-                    format!("backup blob payload is invalid base64: {error}"),
+                    "backup blob payload is invalid base64".to_string(),
                 )
             })?;
             query.bind(bytes)
@@ -1644,7 +1647,7 @@ mod tests {
                         strip_nonportable_backup_fields(table, object);
                     }
                     line_buffer.clear();
-                    serde_json::to_writer(&mut line_buffer, &value).map_err(|error| {
+                    scryer_codec::json::to_writer(&mut line_buffer, &value).map_err(|error| {
                         AppError::Repository(format!(
                             "failed to encode backup row for {table}: {error}"
                         ))

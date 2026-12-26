@@ -1,8 +1,9 @@
 pub const DEFAULT_MOVIE_AVAILABILITY: &str = "released";
 pub const DEFAULT_MOVIE_RELEASE_MARKET: &str = "US";
 
-/// Assigned ISO 3166-1 alpha-2 country codes used for regional release dates.
-fn is_movie_release_market(market: &str) -> bool {
+/// The assigned ISO 3166-1 alpha-2 country code equal to `code`, which must
+/// already be in upper case.
+fn assigned_country_code(code: &str) -> Option<&'static str> {
     const COUNTRIES: &str = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ \
         BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ \
         CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ \
@@ -17,7 +18,7 @@ fn is_movie_release_market(market: &str) -> bool {
         VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW";
     COUNTRIES
         .split_ascii_whitespace()
-        .any(|code| code == market)
+        .find(|assigned| *assigned == code)
 }
 
 fn normalize_movie_default_availability(value: &str) -> AppResult<String> {
@@ -25,16 +26,16 @@ fn normalize_movie_default_availability(value: &str) -> AppResult<String> {
     if matches!(value.as_str(), "announced" | "in_cinemas" | "released") {
         Ok(value)
     } else {
-        Err(AppError::validation_refused(crate::error_reasons::settings::DEFAULT_MOVIE_AVAILABILITY_INVALID, "default movie availability must be announced, in_cinemas, or released"))
+        Err(AppError::validation_refused(crate::SettingsReason::DefaultMovieAvailabilityInvalid, "default movie availability must be announced, in_cinemas, or released"))
     }
 }
 
 fn normalize_movie_release_market(value: &str) -> AppResult<String> {
     let market = value.trim().to_ascii_uppercase();
-    if is_movie_release_market(&market) {
+    if assigned_country_code(&market).is_some() {
         Ok(market)
     } else {
-        Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_RELEASE_MARKET_INVALID, "movie release market must be a two-letter ISO-3166 country code"))
+        Err(AppError::validation_refused(crate::SettingsReason::MovieReleaseMarketInvalid, "movie release market must be a two-letter ISO-3166 country code"))
     }
 }
 

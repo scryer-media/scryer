@@ -20,8 +20,8 @@ use scryer_application::overlays::{
     PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat,
     StoredTemplateDrawing, overlay_code,
 };
-use scryer_application::{AppResult, ContentCertification, TitleImageKind};
-use scryer_domain::ListScope;
+use scryer_application::{AppResult, TitleImageKind};
+use scryer_domain::{ListScope, MediaFacet};
 
 use crate::media::canonical_tags::load_title_metadata_ratings;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
@@ -118,16 +118,68 @@ fn bind_placeholders(count: usize) -> String {
         .join(", ")
 }
 
-/// ` AND t.facet NOT IN (...)` for `excluded_facets`, or nothing.
-fn excluded_facet_filter(excluded_facets: &[String]) -> String {
-    if excluded_facets.is_empty() {
+/// A title `t` whose stored facet this build can read.
+const READABLE_TITLE_FACET_SQL: &str = "LOWER(t.facet) IN ('anime', 'movie', 'series')";
+
+/// A title `t` whose library's facet this build can read, or that is in no
+/// library. The libraries are read once per statement.
+const READABLE_LIBRARY_FACET_SQL: &str = "(t.library_id IS NULL OR t.library_id NOT IN (
+         SELECT unreadable.id FROM libraries unreadable
+          WHERE LOWER(unreadable.facet) NOT IN ('anime', 'movie', 'series')))";
+
+/// Finds one row when a title or a library has a facet this build cannot
+/// read. The titles' facet index is entered only in the gaps between the
+/// readable facets, so no title of a readable one is visited, and the read
+/// stops at the first row. The libraries are few.
+pub const UNREADABLE_FACET_EXISTS_SQL: &str = "SELECT 1 AS found FROM titles unreadable_title
+      WHERE (unreadable_title.facet < 'anime'
+             OR (unreadable_title.facet > 'anime' AND unreadable_title.facet < 'movie')
+             OR (unreadable_title.facet > 'movie' AND unreadable_title.facet < 'series')
+             OR unreadable_title.facet > 'series')
+        AND LOWER(unreadable_title.facet) NOT IN ('anime', 'movie', 'series')
+      UNION ALL
+     SELECT 1 AS found FROM libraries unreadable_library
+      WHERE LOWER(unreadable_library.facet) NOT IN ('anime', 'movie', 'series')
+      LIMIT 1";
+
+/// The titles overlays work on: the facet of the title and of its library
+/// can be read, and the title's is none of `excluded_facets`.
+fn worked_facets(excluded_facets: &[MediaFacet]) -> String {
+    let excluded = if excluded_facets.is_empty() {
         String::new()
     } else {
         format!(
             " AND t.facet NOT IN ({})",
             bind_placeholders(excluded_facets.len())
         )
-    }
+    };
+    format!("{READABLE_TITLE_FACET_SQL} AND {READABLE_LIBRARY_FACET_SQL}{excluded}")
+}
+
+/// [`worked_facets`] behind an ` AND`.
+fn worked_facet_filter(excluded_facets: &[MediaFacet]) -> String {
+    format!(" AND {}", worked_facets(excluded_facets))
+}
+
+/// The binds of a facet list.
+fn facet_args(facets: &[MediaFacet]) -> impl Iterator<Item = SqlArg> + '_ {
+    facets
+        .iter()
+        .map(|facet| SqlArg::Text(facet.as_str().to_string()))
+}
+
+/// Whether this build cannot read the facet of a title or of its library.
+fn facet_unreadable(row: &SqlRow) -> AppResult<bool> {
+    let unreadable =
+        |facet: Option<String>| facet.is_some_and(|facet| MediaFacet::from_stored(&facet).is_err());
+    Ok(unreadable(row.opt_text("facet")?) || unreadable(row.opt_text("library_facet")?))
+}
+
+/// The facet of a title, where this build can read it.
+fn title_facet(row: &SqlRow) -> AppResult<Option<MediaFacet>> {
+    Ok(row
+        .opt_text("facet")?
+        .and_then(|facet| MediaFacet::from_stored(&facet).ok()))
 }
 
 /// The binds of a countdown walk of one library: the flag, the cursor, the
@@ -136,14 +188,14 @@ fn countdown_walk_args(
     library_id: &str,
     after_title_id: Option<&str>,
     limit: usize,
-    excluded_facets: &[String],
+    excluded_facets: &[MediaFacet],
 ) -> Vec<SqlArg> {
     let mut args = vec![
         SqlArg::Bool(true),
         SqlArg::Text(after_title_id.unwrap_or("").to_string()),
         SqlArg::Text(library_id.to_string()),
     ];
-    args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+    args.extend(facet_args(excluded_facets));
     args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
     args
 }
@@ -199,6 +251,23 @@ fn same_image_address(left: Option<&str>, right: Option<&str>) -> bool {
 fn is_remote_url(url: &str) -> bool {
     let url = url.trim();
     url.starts_with("https://") || url.starts_with("http://")
+}
+
+/// `items` with one entry per key, the last of each, in the order each key
+/// first appears.
+fn last_per_key<'a, T>(items: &'a [T], key: impl Fn(&'a T) -> &'a str) -> Vec<&'a T> {
+    let mut at: HashMap<&'a str, usize> = HashMap::with_capacity(items.len());
+    let mut kept: Vec<&'a T> = Vec::with_capacity(items.len());
+    for item in items {
+        match at.get(key(item)) {
+            Some(&index) => kept[index] = item,
+            None => {
+                at.insert(key(item), kept.len());
+                kept.push(item);
+            }
+        }
+    }
+    kept
 }
 
 /// The presented poster route a title shows while it carries an overlay
@@ -551,7 +620,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 Ok(PosterOverlayLibraryConfig {
                     library_id: row.text("id")?,
                     library_name: row.text("name")?,
-                    facet: row.text("facet")?,
+                    facet: MediaFacet::from_stored(&row.text("facet")?),
                     enabled: row.opt_bool("enabled")?.unwrap_or(false),
                     episodes_enabled: row.opt_bool("episodes_enabled")?.unwrap_or(false),
                     template_id: row.opt_text("template_id")?,
@@ -796,7 +865,10 @@ impl PosterOverlayRepository for PosterOverlayStore {
         let titles = self
             .fetch_by_ids(
                 "SELECT t.id, t.name, t.library_id, t.facet, t.content_status, t.poster_url,
-                        t.network, t.studio, t.language, t.country, t.tags,
+                        (SELECT l.facet FROM libraries l WHERE l.id = t.library_id)
+                            AS library_facet,
+                        t.network, t.studio, t.language, t.country,
+                        (SELECT labels FROM title_label_lists WHERE title_id = t.id) AS tags,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
                           WHERE x.title_id = t.id AND (x.source || '') = 'tmdb') AS tmdb_id,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
@@ -888,12 +960,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
             {
                 facts.add_maker(&maker);
             }
-            if let Some(tags) = title.opt_json("tags")?
-                && let Some(tags) = tags.as_array()
-            {
-                for tag in tags.iter().filter_map(|tag| tag.as_str()) {
-                    facts.add_user_tag(tag);
-                }
+            for label in title.json_as::<Vec<String>>("tags")?.unwrap_or_default() {
+                facts.add_user_tag(&label);
             }
             title_facts.insert(title.text("id")?, facts);
         }
@@ -905,33 +973,33 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .collect::<Vec<_>>();
         countries.push(SqlArg::Text("UK".to_string()));
         let country_binds = vec!["{}"; countries.len()].join(", ");
+        let mut last_rating: Option<(String, i64)> = None;
         for row in self
             .fetch_by_ids(
                 &format!(
-                    "SELECT title_id, country, certifications_json
-                       FROM title_content_ratings
+                    "SELECT title_id, sort_index, country, value
+                       FROM title_content_certifications
                       WHERE country IN ({country_binds}) AND title_id IN ({{ids}})
-                      ORDER BY title_id, sort_index"
+                      ORDER BY title_id, sort_index, position"
                 ),
                 &countries,
                 &found,
             )
             .await?
         {
-            let Some(facts) = title_facts.get_mut(&row.text("title_id")?) else {
+            let certification = row.text("value")?;
+            if certification.trim().is_empty() {
                 continue;
-            };
-            // A row that does not decode shows no rating rather than failing
-            // the page.
-            let certifications: Vec<ContentCertification> =
-                serde_json::from_str(&row.text("certifications_json")?).unwrap_or_default();
-            if let Some(certification) = certifications
-                .iter()
-                .map(|certification| certification.value.trim())
-                .find(|value| !value.is_empty())
-            {
-                facts.add_certification(&row.text("country")?, certification);
             }
+            // A rating shows its first certification that says something.
+            let rating = (row.text("title_id")?, row.i64("sort_index")?);
+            if last_rating.as_ref() == Some(&rating) {
+                continue;
+            }
+            if let Some(facts) = title_facts.get_mut(&rating.0) {
+                facts.add_certification(&row.text("country")?, &certification);
+            }
+            last_rating = Some(rating);
         }
         // A movie's production companies, in SMG's order; the key leads with
         // `title_id`.
@@ -998,7 +1066,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
                             .filter(|url| is_remote_url(url)),
                     },
                     poster_source_etag: title.opt_text("source_etag")?,
-                    facet: title.opt_text("facet")?,
+                    facet: title_facet(&title)?,
+                    facet_unreadable: facet_unreadable(&title)?,
                     content_status: title.opt_text("content_status")?,
                     ratings: ratings
                         .remove(&title_id)
@@ -1032,6 +1101,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
         let titles = self
             .fetch_by_ids(
                 "SELECT t.id, t.library_id, t.facet,
+                        (SELECT l.facet FROM libraries l WHERE l.id = t.library_id)
+                            AS library_facet,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
                           WHERE x.title_id = t.id AND (x.source || '') = 'tmdb') AS tmdb_id,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
@@ -1060,7 +1131,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     library_id: title.opt_text("library_id")?,
                     overlay_enabled: title.opt_bool("enabled")?.unwrap_or(false),
                     episode_template_id: title.opt_text("episode_template_id")?,
-                    facet: title.opt_text("facet")?,
+                    facet: title_facet(&title)?,
+                    facet_unreadable: facet_unreadable(&title)?,
                     tmdb_id: title.opt_text("tmdb_id")?,
                     tvdb_id: title.opt_text("tvdb_id")?,
                     imdb_id: title.opt_text("imdb_id")?,
@@ -1070,20 +1142,21 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .collect()
     }
 
+    async fn has_unreadable_facets(&self) -> AppResult<bool> {
+        Ok(
+            SqlRuntime::fetch_optional(self.read(), UNREADABLE_FACET_EXISTS_SQL, &[])
+                .await?
+                .is_some(),
+        )
+    }
+
     async fn list_enabled_title_ids(
         &self,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
-        let facet_filter = if excluded_facets.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " AND t.facet NOT IN ({})",
-                bind_placeholders(excluded_facets.len())
-            )
-        };
+        let facet_filter = worked_facet_filter(excluded_facets);
         // The CROSS JOIN keeps SQLite walking the titles' primary key in id
         // order, checking each title's library by its primary key, so a page
         // stops after `limit` rows. Joined the other way it reads every title
@@ -1102,7 +1175,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             SqlArg::Bool(true),
             SqlArg::Text(after_title_id.unwrap_or("").to_string()),
         ];
-        args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+        args.extend(facet_args(excluded_facets));
         args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
         SqlRuntime::fetch_all(self.read(), &sql, &args)
             .await?
@@ -1209,7 +1282,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         library_id: &str,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         // Walks idx_poster_overlay_state_served_countdown (served_countdown,
         // title_id); the library and facet checks are a primary-key lookup
@@ -1225,7 +1298,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 AND t.library_id = {{}}{}
               ORDER BY s.title_id
               LIMIT {{}}",
-            excluded_facet_filter(excluded_facets)
+            worked_facet_filter(excluded_facets)
         );
         let args = countdown_walk_args(library_id, after_title_id, limit, excluded_facets);
         SqlRuntime::fetch_all(self.read(), &sql, &args)
@@ -1240,7 +1313,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         library_id: &str,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<String>> {
         // Walks idx_poster_overlay_episode_masters_render_countdown
         // (render_countdown, title_id); the GROUP BY folds a title's episodes
@@ -1257,7 +1330,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
               GROUP BY m.title_id
               ORDER BY m.title_id
               LIMIT {{}}",
-            excluded_facet_filter(excluded_facets)
+            worked_facet_filter(excluded_facets)
         );
         let args = countdown_walk_args(library_id, after_title_id, limit, excluded_facets);
         SqlRuntime::fetch_all(self.read(), &sql, &args)
@@ -1269,7 +1342,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
 
     async fn list_frozen_countdown_title_ids(
         &self,
-        frozen_facets: &[String],
+        frozen_facets: &[MediaFacet],
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<String>> {
@@ -1316,7 +1389,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         for _ in 0..3 {
             args.push(SqlArg::Bool(true));
             args.push(SqlArg::Text(after_title_id.unwrap_or("").to_string()));
-            args.extend(frozen_facets.iter().cloned().map(SqlArg::Text));
+            args.extend(facet_args(frozen_facets));
             args.push(limit.clone());
         }
         args.push(limit);
@@ -1385,10 +1458,13 @@ impl PosterOverlayRepository for PosterOverlayStore {
             let pinned = decode(
                 SqlRuntime::fetch_all(
                     self.read(),
-                    "SELECT t.id, t.name
-                       FROM titles t
-                       JOIN poster_overlay_state s ON s.title_id = t.id
-                      WHERE t.id = {} AND s.original_path IS NOT NULL",
+                    &format!(
+                        "SELECT t.id, t.name
+                           FROM titles t
+                           JOIN poster_overlay_state s ON s.title_id = t.id
+                          WHERE t.id = {{}} AND s.original_path IS NOT NULL
+                            AND {READABLE_TITLE_FACET_SQL}"
+                    ),
                     &[SqlArg::Text(title_id.to_string())],
                 )
                 .await?,
@@ -1416,6 +1492,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                   WHERE s.title_id {side} {{}}
                     AND s.original_path IS NOT NULL
                     AND ({{}} = '' OR t.facet = {{}})
+                    AND {READABLE_TITLE_FACET_SQL}
                   ORDER BY s.title_id
                   LIMIT {{}}"
             );
@@ -1468,7 +1545,10 @@ impl PosterOverlayRepository for PosterOverlayStore {
             let pinned = decode(
                 SqlRuntime::fetch_all(
                     self.read(),
-                    &format!("SELECT {columns} {joins} WHERE em.episode_id = {{}} AND {ready}"),
+                    &format!(
+                        "SELECT {columns} {joins} WHERE em.episode_id = {{}} AND {ready}
+                                AND {READABLE_TITLE_FACET_SQL}"
+                    ),
                     &[SqlArg::Text(episode_id.to_string())],
                 )
                 .await?,
@@ -1490,6 +1570,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 "SELECT {columns} {joins}
                   WHERE em.episode_id {side} {{}} AND {ready}
                     AND ({{}} = '' OR t.facet = {{}})
+                    AND {READABLE_TITLE_FACET_SQL}
                   ORDER BY em.episode_id
                   LIMIT {{}}"
             );
@@ -1539,11 +1620,14 @@ impl PosterOverlayRepository for PosterOverlayStore {
             let pinned = decode(
                 SqlRuntime::fetch_all(
                     self.read(),
-                    "SELECT t.id, t.name, t.poster_local_path, t.poster_url
-                       FROM titles t
-                      WHERE t.id = {}
-                        AND (t.poster_local_path IS NOT NULL
-                             OR COALESCE(t.poster_url, '') <> '')",
+                    &format!(
+                        "SELECT t.id, t.name, t.poster_local_path, t.poster_url
+                           FROM titles t
+                          WHERE t.id = {{}}
+                            AND (t.poster_local_path IS NOT NULL
+                                 OR COALESCE(t.poster_url, '') <> '')
+                            AND {READABLE_TITLE_FACET_SQL}"
+                    ),
                     &[SqlArg::Text(title_id.to_string())],
                 )
                 .await?,
@@ -1567,6 +1651,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     AND (t.poster_local_path IS NOT NULL
                          OR COALESCE(t.poster_url, '') <> '')
                     AND ({{}} = '' OR t.facet = {{}})
+                    AND {READABLE_TITLE_FACET_SQL}
                   ORDER BY t.id
                   LIMIT {{}}"
             );
@@ -1606,26 +1691,75 @@ impl PosterOverlayRepository for PosterOverlayStore {
         states: &[PosterOverlayState],
         presented: &[(String, String)],
     ) -> AppResult<()> {
+        if states.is_empty() && presented.is_empty() {
+            return Ok(());
+        }
         let now = Utc::now();
-        let mut statements = states
+        // A title saved twice is written once, as its last state, as one
+        // statement each in order would leave it; one statement may not
+        // touch a row twice.
+        let states = last_per_key(states, |state| state.title_id.as_str());
+        let presented = last_per_key(presented, |(title_id, _)| title_id.as_str());
+        let state_rows: Vec<Vec<SqlArg>> = states
             .iter()
             .map(|state| {
-                (
-                    // A title deleted in the meantime is skipped. A row first
-                    // written while its library has overlays off is marked
-                    // for housekeeping; an existing row keeps its mark, which
-                    // only the library switch changes.
-                    "INSERT INTO poster_overlay_state
+                vec![
+                    SqlArg::Text(state.title_id.clone()),
+                    SqlArg::OptText(state.original_path.clone()),
+                    SqlArg::OptText(state.original_hash.clone()),
+                    SqlArg::OptText(state.source_identity.clone()),
+                    SqlArg::OptText(state.input_hash.clone()),
+                    SqlArg::OptText(state.output_hash.clone()),
+                    SqlArg::OptText(state.template_version.clone()),
+                    SqlArg::OptText(state.fields_json.clone()),
+                    SqlArg::OptTimestamp(state.rendered_at),
+                    SqlArg::OptText(state.last_error.clone()),
+                    SqlArg::Bool(state.countdown_only),
+                    SqlArg::Bool(serves_countdown(state)),
+                    SqlArg::Timestamp(now),
+                ]
+            })
+            .collect();
+        let presented_rows: Vec<Vec<SqlArg>> = presented
+            .iter()
+            .map(|(title_id, version)| {
+                vec![
+                    SqlArg::Text(title_id.clone()),
+                    SqlArg::Text(overlay_poster_path(title_id, version)),
+                ]
+            })
+            .collect();
+        let rows = Arc::new((state_rows, presented_rows));
+        SqlRuntime::run_in_transaction(&self.datastore, "save_poster_overlay_states", move |tx| {
+            let rows = rows.clone();
+            Box::pin(async move {
+                let (state_rows, presented_rows) = rows.as_ref();
+                // A title deleted in the meantime is skipped. A row first
+                // written while its library has overlays off is marked for
+                // housekeeping; an existing row keeps its mark, which only the
+                // library switch changes.
+                SqlRuntime::execute_batch_insert(
+                    &mut *tx,
+                    "WITH v (title_id, original_path, original_hash, source_identity, input_hash,
+                             output_hash, template_version, fields_json, rendered_at, last_error,
+                             countdown_only, served_countdown, updated_at) AS (",
+                    13,
+                    state_rows.clone(),
+                    ") INSERT INTO poster_overlay_state
                         (title_id, original_path, original_hash, source_identity, input_hash,
                          output_hash, template_version, fields_json, rendered_at, last_error,
                          countdown_only, served_countdown, updated_at, purge_marked_at)
-                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                     SELECT v.title_id, v.original_path, v.original_hash, v.source_identity,
+                            v.input_hash, v.output_hash, v.template_version, v.fields_json,
+                            v.rendered_at, v.last_error, v.countdown_only, v.served_countdown,
+                            v.updated_at,
                             CASE WHEN EXISTS (
                                 SELECT 1 FROM titles t
                                   JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
-                                 WHERE t.id = {} AND pol.enabled = {})
-                                 THEN NULL ELSE {} END
-                      WHERE EXISTS (SELECT 1 FROM titles WHERE id = {})
+                                 WHERE t.id = v.title_id AND pol.enabled = TRUE)
+                                 THEN NULL ELSE v.updated_at END
+                       FROM v
+                      WHERE EXISTS (SELECT 1 FROM titles WHERE id = v.title_id)
                      ON CONFLICT (title_id) DO UPDATE SET
                         original_path = excluded.original_path,
                         original_hash = excluded.original_hash,
@@ -1638,41 +1772,22 @@ impl PosterOverlayRepository for PosterOverlayStore {
                         last_error = excluded.last_error,
                         countdown_only = excluded.countdown_only,
                         served_countdown = excluded.served_countdown,
-                        updated_at = excluded.updated_at"
-                        .to_string(),
-                    vec![
-                        SqlArg::Text(state.title_id.clone()),
-                        SqlArg::OptText(state.original_path.clone()),
-                        SqlArg::OptText(state.original_hash.clone()),
-                        SqlArg::OptText(state.source_identity.clone()),
-                        SqlArg::OptText(state.input_hash.clone()),
-                        SqlArg::OptText(state.output_hash.clone()),
-                        SqlArg::OptText(state.template_version.clone()),
-                        SqlArg::OptText(state.fields_json.clone()),
-                        SqlArg::OptTimestamp(state.rendered_at),
-                        SqlArg::OptText(state.last_error.clone()),
-                        SqlArg::Bool(state.countdown_only),
-                        SqlArg::Bool(serves_countdown(state)),
-                        SqlArg::Timestamp(now),
-                        SqlArg::Text(state.title_id.clone()),
-                        SqlArg::Bool(true),
-                        SqlArg::Timestamp(now),
-                        SqlArg::Text(state.title_id.clone()),
-                    ],
+                        updated_at = excluded.updated_at",
                 )
+                .await?;
+                SqlRuntime::execute_batch_insert(
+                    tx,
+                    "WITH p (id, poster_local_path) AS (",
+                    2,
+                    presented_rows.clone(),
+                    ") UPDATE titles SET poster_local_path = p.poster_local_path
+                       FROM p WHERE titles.id = p.id",
+                )
+                .await?;
+                Ok(())
             })
-            .collect::<Vec<_>>();
-        statements.extend(presented.iter().map(|(title_id, version)| {
-            (
-                "UPDATE titles SET poster_local_path = {} WHERE id = {}".to_string(),
-                vec![
-                    SqlArg::Text(overlay_poster_path(title_id, version)),
-                    SqlArg::Text(title_id.clone()),
-                ],
-            )
-        }));
-        self.write_all("save_poster_overlay_states", statements)
-            .await
+        })
+        .await
     }
 
     async fn delete_states(&self, title_ids: &[String]) -> AppResult<()> {
@@ -1812,7 +1927,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         &self,
         after_title_id: Option<&str>,
         limit: usize,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
         library_id: Option<&str>,
     ) -> AppResult<Vec<String>> {
         // The library is compared as an expression so the walk stays on the
@@ -1823,14 +1938,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         } else {
             ""
         };
-        let facet_filter = if excluded_facets.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " AND t.facet NOT IN ({})",
-                bind_placeholders(excluded_facets.len())
-            )
-        };
+        let facet_filter = worked_facet_filter(excluded_facets);
         // Planned like `list_enabled_title_ids`: the titles' primary key in
         // id order, each title's library checked by its primary key. One
         // library's titles are found on the same walk; no sort either way.
@@ -1848,7 +1956,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             SqlArg::Text(after_title_id.unwrap_or("").to_string()),
         ];
         args.extend(library_id.map(|id| SqlArg::Text(id.to_string())));
-        args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+        args.extend(facet_args(excluded_facets));
         args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
         SqlRuntime::fetch_all(self.read(), &sql, &args)
             .await?
@@ -1860,18 +1968,11 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn list_episode_master_candidates(
         &self,
         title_ids: &[String],
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
         now: chrono::DateTime<Utc>,
         limit: usize,
     ) -> AppResult<Vec<EpisodeMasterCandidate>> {
-        let facet_filter = if excluded_facets.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " AND t.facet NOT IN ({})",
-                bind_placeholders(excluded_facets.len())
-            )
-        };
+        let facet_filter = worked_facet_filter(excluded_facets);
         // Each title and its library row by primary key, the titles'
         // episodes through `idx_episodes_title`, each one's master row by
         // its primary key, and the file check through
@@ -1903,7 +2004,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             );
             let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
             args.push(SqlArg::Bool(true));
-            args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+            args.extend(facet_args(excluded_facets));
             args.push(SqlArg::Timestamp(now));
             args.push(SqlArg::I64(i64::try_from(remaining).unwrap_or(i64::MAX)));
             for row in SqlRuntime::fetch_all(self.read(), &sql, &args).await? {
@@ -1925,18 +2026,11 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn list_due_episode_master_retries(
         &self,
         after: Option<&(chrono::DateTime<Utc>, String)>,
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
         now: chrono::DateTime<Utc>,
         limit: usize,
     ) -> AppResult<Vec<EpisodeMasterDueRetry>> {
-        let facet_filter = if excluded_facets.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " AND t.facet NOT IN ({})",
-                bind_placeholders(excluded_facets.len())
-            )
-        };
+        let facet_filter = worked_facet_filter(excluded_facets);
         let after_filter = if after.is_some() {
             " AND (em.retry_after, em.episode_id) > ({}, {})"
         } else {
@@ -1968,7 +2062,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             args.push(SqlArg::Text(episode_id.clone()));
         }
         args.push(SqlArg::Bool(true));
-        args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+        args.extend(facet_args(excluded_facets));
         args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
         SqlRuntime::fetch_all(self.read(), &sql, &args)
             .await?
@@ -2114,16 +2208,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn list_episode_overlay_candidates(
         &self,
         title_ids: &[String],
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<EpisodeOverlayCandidate>> {
-        let facet_filter = if excluded_facets.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " AND t.facet NOT IN ({})",
-                bind_placeholders(excluded_facets.len())
-            )
-        };
+        let facet_filter = worked_facet_filter(excluded_facets);
         // Each title and its library row by primary key, the titles'
         // episodes through `idx_episodes_title`, each one's master row by its
         // primary key and the file check through
@@ -2145,7 +2232,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 )"
         );
         let mut before = vec![SqlArg::Bool(true)];
-        before.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+        before.extend(facet_args(excluded_facets));
         self.fetch_by_ids(&sql, &before, title_ids)
             .await?
             .iter()
@@ -2484,16 +2571,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn remove_episode_masters_without_file(
         &self,
         title_ids: &[String],
-        excluded_facets: &[String],
+        excluded_facets: &[MediaFacet],
     ) -> AppResult<Vec<(String, String)>> {
-        let facet_filter = if excluded_facets.is_empty() {
-            String::new()
-        } else {
-            format!(
-                "t.facet NOT IN ({}) AND ",
-                bind_placeholders(excluded_facets.len())
-            )
-        };
+        let worked = worked_facets(excluded_facets);
         // The titles' episodes through `idx_episodes_title`, each one's
         // master row by its primary key, its title row by primary key, and
         // the file check through `idx_file_episode_map_episode`. Whether an
@@ -2504,12 +2584,12 @@ impl PosterOverlayRepository for PosterOverlayStore {
                FROM episodes e
                JOIN poster_overlay_episode_masters em ON em.episode_id = e.id
                JOIN titles t ON t.id = e.title_id
-              WHERE {facet_filter}e.title_id IN ({{ids}})
+              WHERE {worked} AND e.title_id IN ({{ids}})
                 AND NOT EXISTS (
                     SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id
                 )"
         );
-        let facets: Vec<SqlArg> = excluded_facets.iter().cloned().map(SqlArg::Text).collect();
+        let facets: Vec<SqlArg> = facet_args(excluded_facets).collect();
         let found = self
             .fetch_by_ids(&sql, &facets, title_ids)
             .await?
@@ -2775,7 +2855,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         &self,
         after: Option<(&str, &str, &str)>,
         limit: usize,
-        frozen_facets: &[String],
+        frozen_facets: &[MediaFacet],
     ) -> AppResult<Vec<PosterPushState>> {
         let (after_connection, after_title, after_item) = after.unwrap_or(("", "", ""));
         // A title of a facet turned off gets its original back; the facet is
@@ -2799,7 +2879,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             SqlArg::Bool(false),
             SqlArg::Bool(false),
         ];
-        args.extend(frozen_facets.iter().cloned().map(SqlArg::Text));
+        args.extend(facet_args(frozen_facets));
         args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
         SqlRuntime::fetch_all(
             self.read(),

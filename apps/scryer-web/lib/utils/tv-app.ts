@@ -4,6 +4,8 @@
  * settings or the network, so it is all checked by plain tests.
  */
 
+import type { DownloadDisplayState } from "../types/download-queue.ts";
+
 /** The TV screens live under one root; everything else is the full app. */
 export const TV_APP_ROOT = "/tv";
 
@@ -85,43 +87,10 @@ export const TV_ACTIVITY_FILTERS = [
   "WARNING",
 ] as const;
 
-/** What a download is doing, as the server names it. */
-export const TV_DOWNLOAD_STATES = [
-  "QUEUED",
-  "DOWNLOADING",
-  "PAUSED",
-  "POST_PROCESSING",
-  "COMPLETED",
-  "IMPORTED_SEEDING",
-  "FAILED",
-  "WARNING",
-  "IMPORTING",
-] as const;
-export type TvDownloadState = (typeof TV_DOWNLOAD_STATES)[number];
-
-/** The state a server value names; null for one this build does not know. */
-export function tvDownloadState(value: string): TvDownloadState | null {
-  return (TV_DOWNLOAD_STATES as readonly string[]).includes(value)
-    ? (value as TvDownloadState)
-    : null;
-}
-
-export const TV_DOWNLOAD_STATE_KEYS: Record<TvDownloadState, string> = {
-  QUEUED: "queue.state.queued",
-  DOWNLOADING: "queue.state.downloading",
-  PAUSED: "queue.state.paused",
-  POST_PROCESSING: "queue.state.postProcessing",
-  COMPLETED: "queue.state.completed",
-  IMPORTED_SEEDING: "queue.state.importedSeeding",
-  FAILED: "queue.state.failed",
-  WARNING: "queue.state.warning",
-  IMPORTING: "queue.state.importing",
-};
-
 /** How a download's row is coloured. */
 export type TvDownloadTone = "active" | "done" | "idle" | "warn" | "bad";
 
-export function tvDownloadTone(state: TvDownloadState): TvDownloadTone {
+export function tvDownloadTone(state: DownloadDisplayState): TvDownloadTone {
   switch (state) {
     case "DOWNLOADING":
     case "POST_PROCESSING":
@@ -132,10 +101,17 @@ export function tvDownloadTone(state: TvDownloadState): TvDownloadTone {
       return "done";
     case "QUEUED":
     case "PAUSED":
+    case "IMPORT_PENDING":
+    case "IGNORED":
+    case "REMOVING":
+    case "UNKNOWN":
       return "idle";
     case "WARNING":
+    case "IMPORT_BLOCKED":
       return "warn";
     case "FAILED":
+    case "IMPORT_FAILED":
+    case "REMOVE_FAILED":
       return "bad";
   }
 }

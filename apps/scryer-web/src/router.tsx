@@ -13,6 +13,7 @@ import {
 } from "@/components/setup/setup-intro";
 import { InitialAuthenticationGate } from "@/components/setup/initial-authentication-gate";
 import { TranslateContext } from "@/lib/context/translate-context";
+import { installBackLayers } from "@/lib/navigation/browser-back-layers";
 import { useLanguage } from "@/lib/hooks/use-language";
 import { getRuntimeBasePath } from "@/lib/runtime-config";
 import { resolveAppRoute } from "@/lib/utils/routing";
@@ -73,6 +74,8 @@ function ShellRoute() {
   );
 }
 
+const backLayers = installBackLayers();
+
 export const router = createBrowserRouter(
   [
     {
@@ -131,3 +134,5 @@ export const router = createBrowserRouter(
       : getRuntimeBasePath(),
   },
 );
+
+backLayers.connect(router);

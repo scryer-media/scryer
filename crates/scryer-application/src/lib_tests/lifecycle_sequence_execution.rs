@@ -2839,8 +2839,10 @@ async fn a_rule_runs_on_the_default_schedule_until_one_is_chosen() {
         .await
         .expect_err("an interval below the floor is refused");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::scripts::SCHEDULE_INVALID)
+        refused
+            .validation_reason()
+            .and_then(crate::ScriptReason::parse),
+        Some(crate::ScriptReason::ScheduleInvalid)
     );
     let refused = fixture
         .app
@@ -2855,8 +2857,10 @@ async fn a_rule_runs_on_the_default_schedule_until_one_is_chosen() {
         .await
         .expect_err("an impossible time is refused");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::scripts::SCHEDULE_INVALID)
+        refused
+            .validation_reason()
+            .and_then(crate::ScriptReason::parse),
+        Some(crate::ScriptReason::ScheduleInvalid)
     );
 
     super::lifecycle_rules::set_rule_state(

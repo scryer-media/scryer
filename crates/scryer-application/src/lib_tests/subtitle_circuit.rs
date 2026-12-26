@@ -363,7 +363,7 @@ fn provider_config(provider_type: &str) -> SubtitleProviderConfig {
         name: provider_type.to_string(),
         provider_type: provider_type.to_string(),
         config_json: "{}".to_string(),
-        enabled_facets: vec!["movie".to_string(), "series".to_string()],
+        enabled_facets: scryer_domain::StoredFacets::read(["movie", "series"]),
         is_enabled: true,
         last_health_status: None,
         last_error: None,

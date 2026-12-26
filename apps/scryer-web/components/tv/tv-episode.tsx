@@ -5,6 +5,7 @@ import { useClient } from "urql";
 import { facetById } from "@/lib/facets/registry";
 import { resolveFacetId } from "@/lib/facets/visibility";
 import { tvSeasonPlacesQuery } from "@/lib/graphql/queries";
+import type { EpisodeMediaAvailability } from "@/lib/utils/episode-media-availability";
 import {
   selectBackdropVariantUrl,
   selectMediaImageVariantUrl,
@@ -21,7 +22,7 @@ import {
 export type TvCalendarItem = TvCalendarEntry & {
   imageUrl: string | null;
   titleBackgroundUrl: string | null;
-  mediaAvailability: { state: string };
+  mediaAvailability: Pick<EpisodeMediaAvailability, "state">;
 };
 
 export type TvCalendarData = { calendarEpisodes?: TvCalendarItem[] | null };

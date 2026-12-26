@@ -1,4 +1,4 @@
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+use base64_simd::STANDARD as BASE64;
 use chrono::{DateTime, Utc};
 use scryer_application::{AppError, AppResult, restore_resets_hydration_derived_state};
 use scryer_domain::MediaFacet;
@@ -6,6 +6,8 @@ use scryer_infrastructure_library::media::libraries::state_store::ReleaseDecisio
 use scryer_infrastructure_sql::domain_event_payload::{
     DomainEventPayloadEncoder, derive_domain_event_projections,
 };
+// Restored rows are per-table column maps normalized key by key, so a row is
+// an open JSON object. Bytes are read through the codec.
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
@@ -218,14 +220,14 @@ fn normalize_release_decision_import_object(
         .unwrap_or("<unknown>");
     let encoded = (|| -> AppResult<Vec<u8>> {
         let explanation = legacy_json_value(explanation, "release_decisions.explanation_json")?;
-        let compact = serde_json::to_string(&explanation).map_err(|error| {
+        let compact = scryer_codec::json::to_string(&explanation).map_err(|error| {
             AppError::validation_refused(
                 crate::error_reasons::DATASTORE_RESTORED_EXPLANATION_COMPACTION_FAILED,
                 format!("failed to compact restored release explanation: {error}"),
             )
         })?;
         encoder
-            .encode_serialized(&compact)
+            .encode(Some(&compact))
             .map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::DATASTORE_RESTORED_EXPLANATION_INVALID,
@@ -257,7 +259,7 @@ fn normalize_release_decision_import_object(
 
 fn legacy_json_value(value: JsonValue, field: &str) -> AppResult<JsonValue> {
     match value {
-        JsonValue::String(value) => serde_json::from_str(&value).map_err(|error| {
+        JsonValue::String(value) => scryer_codec::json::from_str(&value).map_err(|error| {
             AppError::validation_refused(
                 crate::error_reasons::DATASTORE_RESTORED_JSON_INVALID,
                 format!("restored {field} is invalid JSON: {error}"),
@@ -289,7 +291,7 @@ fn blob_value(bytes: &[u8]) -> JsonValue {
         ),
         (
             "base64".to_string(),
-            JsonValue::String(BASE64.encode(bytes)),
+            JsonValue::String(BASE64.encode_to_string(bytes)),
         ),
     ]))
 }
@@ -557,9 +559,10 @@ fn sqlite_bool_value(value: Option<&JsonValue>) -> Option<JsonValue> {
 fn logical_json_value(value: &JsonValue) -> Option<JsonValue> {
     match value {
         JsonValue::Null => None,
-        JsonValue::String(value) => {
-            Some(serde_json::from_str(value).unwrap_or_else(|_| JsonValue::String(value.clone())))
-        }
+        JsonValue::String(value) => Some(
+            scryer_codec::json::from_str(value)
+                .unwrap_or_else(|_| JsonValue::String(value.clone())),
+        ),
         value => Some(value.clone()),
     }
 }
@@ -679,7 +682,7 @@ impl RestoreRowReaderState {
                 if line.trim().is_empty() {
                     return Ok(None);
                 }
-                let value: JsonValue = serde_json::from_str(&line).map_err(|error| {
+                let value: JsonValue = scryer_codec::json::from_str(&line).map_err(|error| {
                     AppError::validation_refused(
                         crate::error_reasons::DATASTORE_BACKUP_ROW_INVALID,
                         format!("invalid backup row for {table}:{line_number}: {error}"),
@@ -741,16 +744,16 @@ impl InsertStatements {
 mod tests {
     use std::collections::BTreeMap;
 
-    use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+    use base64_simd::STANDARD as BASE64;
     use chrono::TimeZone;
     use serde_json::{Map as JsonMap, Value as JsonValue, json};
 
     use super::{
         DomainEventPayloadEncoder, ImportColumnKind, ImportColumnRule,
-        ReleaseDecisionExplanationEncoder, blob_value, legacy_json_value,
-        normalize_domain_event_import_object, normalize_import_object_for_target,
-        normalize_release_decision_import_object, normalize_title_import_object,
-        strip_nonportable_backup_fields, validate_restore_manifest_table_set,
+        ReleaseDecisionExplanationEncoder, blob_value, normalize_domain_event_import_object,
+        normalize_import_object_for_target, normalize_release_decision_import_object,
+        normalize_title_import_object, strip_nonportable_backup_fields,
+        validate_restore_manifest_table_set,
     };
 
     #[test]
@@ -885,7 +888,7 @@ mod tests {
         assert!(matches!(
             &error,
             scryer_application::AppError::ValidationRefused { reason, .. }
-                if *reason == scryer_application::error_reasons::security::BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG
+                if scryer_application::SecurityReason::parse(reason) == Some(scryer_application::SecurityReason::BackupBundleTableSetDoesNotMatchCurrentRestoreCatalog)
         ));
         assert!(error.to_string().contains("rule_pack_installations"));
     }
@@ -1042,19 +1045,29 @@ mod tests {
         };
         let fetched = JsonValue::String("2026-05-14T00:00:00Z".to_string());
 
-        let anime = title("anime", fetched.clone());
-        assert_eq!(anime.get("metadata_fetched_at"), Some(&fetched));
-        assert_eq!(
-            anime.get("metadata_hydration_next_attempt_at"),
-            Some(&JsonValue::String(now.to_rfc3339()))
-        );
-        assert_eq!(
-            anime.get("metadata_hydration_attempt_count"),
-            Some(&json!(0))
-        );
+        // Every facet's artwork catalog is reset, and anime's numbering
+        // bridge too.
+        for facet in ["movie", "series", "anime"] {
+            let hydrated = title(facet, fetched.clone());
+            assert_eq!(
+                hydrated.get("metadata_fetched_at"),
+                Some(&fetched),
+                "{facet}"
+            );
+            assert_eq!(
+                hydrated.get("metadata_hydration_next_attempt_at"),
+                Some(&JsonValue::String(now.to_rfc3339())),
+                "{facet}"
+            );
+            assert_eq!(
+                hydrated.get("metadata_hydration_attempt_count"),
+                Some(&json!(0)),
+                "{facet}"
+            );
+        }
 
         for untouched in [
-            title("series", fetched.clone()),
+            title("series", JsonValue::Null),
             title("anime", JsonValue::Null),
         ] {
             assert_eq!(
@@ -1308,8 +1321,8 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(
-            serde_json::from_str::<JsonValue>(&decoded).unwrap(),
-            explanation
+            decoded,
+            r#"{"quality_profile_decision":{"scoring_log":[{"code":"quality_tier","delta":10}]}}"#
         );
     }
 
@@ -1363,13 +1376,20 @@ mod tests {
             JsonValue::String("not-json".to_string()),
         ];
         let mut shared = ReleaseDecisionExplanationEncoder::new();
-        for explanation in explanations {
-            let expected = legacy_json_value(explanation.clone(), "explanation_json")
-                .ok()
-                .and_then(|value| serde_json::to_string(&value).ok())
-                .and_then(|compact| encode_release_decision_explanation(Some(&compact)).ok())
-                .flatten()
-                .map_or(JsonValue::Null, |bytes| blob_value(&bytes));
+        for (index, explanation) in explanations.into_iter().enumerate() {
+            // Only the explanation-shaped document restores; every other
+            // one is not an explanation and restores as null.
+            let expected = if index == 1 {
+                blob_value(
+                    &encode_release_decision_explanation(Some(
+                        r#"{"quality_profile_decision":{"scoring_log":[{"code":"quality_tier","delta":10}]}}"#,
+                    ))
+                    .unwrap()
+                    .unwrap(),
+                )
+            } else {
+                JsonValue::Null
+            };
             let mut object =
                 JsonMap::from_iter([("explanation_json".to_string(), explanation.clone())]);
             normalize_release_decision_import_object(&mut object, &mut shared).unwrap();
@@ -1426,6 +1446,8 @@ mod tests {
             .and_then(|object| object.get("base64"))
             .and_then(JsonValue::as_str)
             .expect("blob marker should contain base64");
-        BASE64.decode(encoded).expect("blob marker should decode")
+        BASE64
+            .decode_to_vec(encoded)
+            .expect("blob marker should decode")
     }
 }

@@ -26,7 +26,7 @@ impl EpisodePackImportPlan {
     }
 }
 
-/// How many standard episodes the catalog lists in each regular season,
+/// How many regular episodes the catalog lists in each regular season,
 /// counted from the episodes pack planning reads once per download. Specials
 /// (season 0) are never counted.
 #[derive(Default)]
@@ -38,7 +38,7 @@ impl RegularSeasonEpisodeCounts {
     fn from_catalog(catalog_episodes: &[scryer_domain::Episode]) -> Self {
         let mut by_season = HashMap::new();
         for episode in catalog_episodes {
-            if episode.episode_type != scryer_domain::EpisodeType::Standard {
+            if !episode.episode_type.takes_regular_place() {
                 continue;
             }
             if let Some(season) = catalog_episode_season(episode).filter(|season| *season > 0) {
@@ -277,7 +277,7 @@ fn verified_episode_pack(
             let episodes: Vec<_> = catalog_episodes
                 .iter()
                 .filter(|episode| catalog_episode_season(episode) == Some(season))
-                .filter(|episode| episode.episode_type == scryer_domain::EpisodeType::Standard)
+                .filter(|episode| episode.episode_type.takes_regular_place())
                 .cloned()
                 .collect();
             let numbers: Option<HashSet<_>> = episodes.iter().map(catalog_episode_number).collect();
@@ -711,7 +711,7 @@ fn reconcile_pack_member_from_scene_numbering(
         .iter()
         .filter(|episode| {
             expected_episode_ids.contains(&episode.id)
-                && episode.episode_type == scryer_domain::EpisodeType::Standard
+                && episode.episode_type.takes_regular_place()
                 && catalog_episode_number(episode) == Some(*episode_number)
                 && catalog_episode_season(episode)
                     .is_some_and(|season| declared_seasons.contains(&season))
@@ -720,8 +720,10 @@ fn reconcile_pack_member_from_scene_numbering(
         .cloned()
         .collect();
     match candidates.as_slice() {
-        [episode] => ScopedPackMemberReconciliation::Resolved(episode.id.clone()),
-        [] => ScopedPackMemberReconciliation::Unresolved,
+        [episode] if episode.episode_type.is_known() => {
+            ScopedPackMemberReconciliation::Resolved(episode.id.clone())
+        }
+        [] | [_] => ScopedPackMemberReconciliation::Unresolved,
         _ => ScopedPackMemberReconciliation::Ambiguous,
     }
 }
@@ -842,7 +844,7 @@ fn plan_episode_pack_member(
     };
 
     plan_parsed_pack_identity(
-        title.facet == scryer_domain::MediaFacet::Anime,
+        crate::facet_definition(&title.facet).uses_absolute_numbering,
         &identity,
         absolute_source,
         folder_season,
@@ -1504,13 +1506,13 @@ fn numbering_candidate_is_proven(
     let mut resolved = fixed_ids.clone();
     resolved.extend(candidate_ids.iter().cloned());
 
-    let catalog_standard: HashSet<_> = catalog
+    let catalog_regular: HashSet<_> = catalog
         .iter()
-        .filter(|episode| episode.episode_type == scryer_domain::EpisodeType::Standard)
+        .filter(|episode| episode.episode_type.takes_regular_place())
         .filter(|episode| catalog_episode_season(episode) == Some(season))
         .map(|episode| episode.id.clone())
         .collect();
-    if !catalog_standard.is_empty() && resolved == catalog_standard {
+    if !catalog_regular.is_empty() && resolved == catalog_regular {
         return true;
     }
 
@@ -1562,6 +1564,21 @@ fn hold_duplicate_pack_episode_mappings(drafts: &mut [PlannedMemberDraft]) {
     }
 }
 
+/// Whether an episode of this type imports only when the pack's declared
+/// seasons cover it. Extras ride along with any pack; a type this version
+/// does not know is not taken for an extra.
+fn pack_must_vouch_for(episode_type: scryer_domain::EpisodeType) -> bool {
+    use scryer_domain::EpisodeType;
+    match episode_type {
+        EpisodeType::Standard | EpisodeType::Unknown => true,
+        EpisodeType::Special
+        | EpisodeType::Official
+        | EpisodeType::Ova
+        | EpisodeType::Ona
+        | EpisodeType::Alternate => false,
+    }
+}
+
 fn finalize_pack_member_disposition(
     draft: PlannedMemberDraft,
     pack: &VerifiedEpisodePack,
@@ -1570,7 +1587,7 @@ fn finalize_pack_member_disposition(
         PlannedMemberDraft::Resolved(episodes) => {
             let outside_declared = episodes.iter().any(|episode| {
                 (pack.exact_episode_ids.is_some()
-                    || episode.episode_type == scryer_domain::EpisodeType::Standard)
+                    || pack_must_vouch_for(episode.episode_type))
                     && !pack.vouches_for(episode)
             });
             if outside_declared {
@@ -1867,7 +1884,7 @@ mod series_plan_tests {
         let mut title = scene_pack_title();
         title.name = "Show C -Foo Bar Baz-".into();
         title.facet = scryer_domain::MediaFacet::Anime;
-        title.tags = vec!["scryer:search-aliases:Show C".into()];
+        title.assign_from_tag_bag(&["scryer:search-aliases:Show C".into()]);
         let catalog: Vec<_> = (1..=13)
             .map(|n| catalog_episode(&format!("ep-{n}"), n, n))
             .collect();
@@ -1908,7 +1925,7 @@ mod series_plan_tests {
                 "{filename}"
             );
             let mut without_alias = title.clone();
-            without_alias.tags.clear();
+            without_alias.options.search_aliases.clear();
             assert_matches!(
                 plan(&without_alias),
                 PlannedMemberDraft::Hold {
@@ -1988,19 +2005,16 @@ mod series_plan_tests {
 
     #[test]
     fn issue_624_pack_members_may_drop_the_apostrophe_of_the_title() {
-        for (name, tags) in [
+        for (name, aliases) in [
             ("Lantern's Keeper", vec![]),
             ("Lantern\u{2019}s Keeper", vec![]),
             ("Lantern\u{02bc}s Keeper", vec![]),
             // An unrelated search alias does not take the match away.
-            (
-                "Lantern's Keeper",
-                vec!["scryer:search-aliases:Harbor Watch".to_string()],
-            ),
+            ("Lantern's Keeper", vec!["Harbor Watch".to_string()]),
         ] {
             let mut title = scene_pack_title();
             title.name = name.into();
-            title.tags = tags;
+            title.options.search_aliases = aliases;
             for member in [
                 "Lanterns.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
                 "Lantern's.Keeper.S01E03.1080p.WEB-DL-GRP.mkv",
@@ -2018,15 +2032,63 @@ mod series_plan_tests {
     }
 
     #[test]
+    fn pack_members_may_write_the_ampersand_of_the_title_as_a_word() {
+        for (name, language, members) in [
+            (
+                "Lantern's Copper & Slate",
+                None,
+                vec![
+                    "Lanterns.Copper.and.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+                    "Lantern's.Copper.and.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+                    "Lanterns Copper and Slate/Season 01/S01E03.mkv",
+                ],
+            ),
+            (
+                "Copper & Slate",
+                Some("de"),
+                vec![
+                    "Copper.und.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+                    "Copper.and.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+                ],
+            ),
+        ] {
+            let mut title = scene_pack_title();
+            title.name = name.into();
+            title.metadata_language = language.map(str::to_string);
+            for member in members {
+                let draft = member_draft(&title, member);
+                assert_eq!(
+                    resolved_ids(&draft),
+                    Some(vec!["ep-3".to_string()]),
+                    "{name}: {member}: {draft:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_ampersand_is_only_the_conjunction_of_the_names_own_language() {
+        let mut title = scene_pack_title();
+        title.name = "Copper & Slate".into();
+        for member in [
+            // German `und` is not a spelling of an untagged name's `&`.
+            "Copper.und.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+            "Copper.and.Slate.Harbor.S01E03.1080p.WEB-DL-GRP.mkv",
+            "Other.Copper.and.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+            "Copper.or.Slate.S01E03.1080p.WEB-DL-GRP.mkv",
+        ] {
+            let draft = member_draft(&title, member);
+            assert!(is_title_mismatch(&draft), "{member}: {draft:?}");
+        }
+    }
+
+    #[test]
     fn issue_624_only_the_whole_name_without_its_apostrophe_matches() {
         let mut title = scene_pack_title();
         title.name = "Lantern's Keeper".into();
         // An unrelated search alias changes none of them.
-        for tags in [
-            vec![],
-            vec!["scryer:search-aliases:Harbor Watch".to_string()],
-        ] {
-            title.tags = tags;
+        for aliases in [vec![], vec!["Harbor Watch".to_string()]] {
+            title.options.search_aliases = aliases;
             for member in [
                 "Lanterns.Keeper.2.S01E03.1080p.WEB-DL-GRP.mkv",
                 "Lanterns.Keepers.S01E03.1080p.WEB-DL-GRP.mkv",
@@ -2214,7 +2276,7 @@ mod series_plan_tests {
             }
             // A custom alias does not take away a match on the catalog name.
             let mut with_alias = title.clone();
-            with_alias.tags = vec!["scryer:search-aliases:Alias Name".into()];
+            with_alias.assign_from_tag_bag(&["scryer:search-aliases:Alias Name".into()]);
             let context = crate::build_release_parse_context_for_title(&with_alias, &catalog, None);
             for (name, expected) in names {
                 let parsed = crate::parse_release_metadata_for_target(name, &context);
@@ -3127,6 +3189,8 @@ mod series_plan_tests {
 
     fn anime_pack_title() -> scryer_domain::Title {
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Lantern Verge".to_string(),
             facet: scryer_domain::MediaFacet::Anime,
@@ -3458,6 +3522,58 @@ mod series_plan_tests {
         assert_matches!(
             finalize_pack_member_disposition(PlannedMemberDraft::Resolved(vec![special]), &pack,),
             PlannedEpisodeMemberDisposition::Hold { .. }
+        );
+    }
+
+    /// A season with an episode of an unknown type is as long as it is with a
+    /// standard one there, so its other members are judged alike.
+    #[test]
+    fn an_unknown_episode_type_leaves_the_season_its_length() {
+        let standard: Vec<_> = (1..=3)
+            .map(|number| catalog_episode(&format!("ep-{number}"), number, number))
+            .collect();
+        let mut untyped = standard.clone();
+        untyped[2].episode_type = scryer_domain::EpisodeType::Unknown;
+        let season = catalog_episode_season(&standard[0]).expect("a numbered season");
+        let resolved: HashSet<_> = standard.iter().map(|episode| episode.id.clone()).collect();
+        for catalog in [&standard, &untyped] {
+            assert_eq!(
+                RegularSeasonEpisodeCounts::from_catalog(catalog).by_season,
+                HashMap::from([(season, 3)])
+            );
+            assert!(numbering_candidate_is_proven(
+                &resolved,
+                &HashSet::new(),
+                season,
+                catalog,
+                None
+            ));
+        }
+    }
+
+    #[test]
+    fn a_pack_member_of_an_unknown_episode_type_is_held() {
+        let pack = VerifiedEpisodePack {
+            declared_seasons: Some(HashSet::from([3])),
+            exact_episode_ids: None,
+            is_extras_release: false,
+            allows_leading_numbers: true,
+        };
+        let member = |episode_type| {
+            let mut episode = catalog_episode_in_season("ep-extra", 3, 27, 27);
+            episode.episode_type = episode_type;
+            finalize_pack_member_disposition(PlannedMemberDraft::Resolved(vec![episode]), &pack)
+        };
+        assert_matches!(
+            member(scryer_domain::EpisodeType::Special),
+            PlannedEpisodeMemberDisposition::Import { .. }
+        );
+        assert_matches!(
+            member(scryer_domain::EpisodeType::Unknown),
+            PlannedEpisodeMemberDisposition::Hold {
+                reason_code: "episode_outside_declared_pack_seasons",
+                ..
+            }
         );
     }
 

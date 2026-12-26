@@ -27,7 +27,12 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
 import { useAuth, type AuthUser } from "@/lib/hooks/use-auth";
 import { usePermissions } from "@/lib/hooks/use-permissions";
 import {
@@ -50,6 +55,7 @@ import {
   useInstanceFeatures,
   useInstanceFeaturesLoaded,
 } from "@/lib/context/instance-features-context";
+import { AppUpdatePrompt } from "@/components/root/app-update-prompt";
 import { RootHeader } from "@/components/root/root-header";
 import { buildRouteCommands } from "@/components/root/route-commands";
 import { JobRunProvider } from "@/components/root/job-run-provider";
@@ -66,6 +72,7 @@ import { IconButton } from "@/components/ui/icon-button";
 
 import { useGlobalStatusToast } from "@/lib/hooks/use-global-status-toast";
 import { useLanguage } from "@/lib/hooks/use-language";
+import { useSetupCheck } from "@/lib/hooks/use-setup-check";
 import { ScryerGraphqlProvider } from "@/lib/graphql/urql-provider";
 import { backendClient } from "@/lib/graphql/urql-client";
 import { useOnlineStatus } from "@/lib/hooks/use-online-status";
@@ -92,7 +99,6 @@ import type {
   SystemSection,
   WantedSection,
 } from "@/components/root/types";
-import type { Facet } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { formatUiDate } from "@/lib/utils/date-format";
 import {
@@ -171,6 +177,12 @@ const NotFoundPage = lazy(() => import("@/src/pages/not-found"));
 const ActivityContainer = lazy(() =>
   import("@/components/containers/activity-container").then((m) => ({
     default: m.ActivityContainer,
+  })),
+);
+
+const OpticalDiscsContainer = lazy(() =>
+  import("@/components/containers/optical-discs-container").then((m) => ({
+    default: m.OpticalDiscsContainer,
   })),
 );
 
@@ -417,6 +429,28 @@ const ApiExplorerContainer = lazy(
   () => import("@/components/containers/api-explorer-container"),
 );
 
+const TitleCollectionEmptyState = lazy(() =>
+  import("@/components/views/media-content/title-table-shared").then((m) => ({
+    default: m.TitleCollectionEmptyState,
+  })),
+);
+
+/**
+ * Sends a view that is not a catalog to the first visible catalog, or says
+ * there is nothing to show when no catalog is visible.
+ */
+function CatalogRedirect({ view }: { view: string }) {
+  const t = useTranslate();
+  const target = useCatalogFacets().redirectFor(view);
+  return target ? (
+    <Navigate replace to={buildViewPath(target as ViewId)} />
+  ) : (
+    <div className="flex min-h-[18rem] items-center justify-center px-6 py-12">
+      <TitleCollectionEmptyState t={t} />
+    </div>
+  );
+}
+
 function MainContent({
   view,
   overviewTitleId,
@@ -524,6 +558,10 @@ function MainContent({
     if (!canAccessActivity) {
       return <ViewLoadingFallback />;
     }
+    // Optical drives are for anyone who resolves imports.
+    if (activitySection === "optical" && canResolveImports) {
+      return <OpticalDiscsContainer key="activity-optical" />;
+    }
     // Download activity and history are privileged; a caller who can only
     // resolve imports lands on the import queue instead.
     if (!canViewLibraryInternals) {
@@ -539,10 +577,13 @@ function MainContent({
         />
       );
     }
+    // Without import rights the optical page has nothing to show.
+    const downloadSection =
+      activitySection === "optical" ? "activity" : activitySection;
     return (
       <ActivityContainer
-        key={`activity-${activitySection}`}
-        activitySection={activitySection}
+        key={`activity-${downloadSection}`}
+        activitySection={downloadSection}
         canManageSystemSettings={canManageSystemSettings}
       />
     );
@@ -682,6 +723,11 @@ function MainContent({
       />
     );
   }
+  // Only a catalog is left. A view no facet owns has none to show.
+  const facet = facetForView(view);
+  if (!facet) {
+    return <CatalogRedirect view={view} />;
+  }
   const effectiveContentSettingsSection = canAccessMediaSettingsSection(
     contentSettingsSection,
     canManageConfig,
@@ -699,6 +745,7 @@ function MainContent({
     <MediaContentContainer
       key={`${view}-${effectiveContentSettingsSection}`}
       view={view}
+      facet={facet}
       contentSettingsSection={effectiveContentSettingsSection}
       canManageConfig={canManageConfig}
       canManageSystemSettings={canManageSystemSettings}
@@ -718,6 +765,16 @@ function MainContent({
   );
 }
 
+/** Setup on a television left for Weaver's approval: its answer goes back. */
+function takeTvSetupResumePath(): string | null {
+  const resume = tvSetupResumePath(
+    window.sessionStorage.getItem(TV_SETUP_RESUME_KEY) != null,
+    window.location.search,
+  );
+  if (resume) window.sessionStorage.removeItem(TV_SETUP_RESUME_KEY);
+  return resume;
+}
+
 export default function HomePage() {
   const { serviceRestarting } = useBackendRestarting();
   const {
@@ -729,7 +786,6 @@ export default function HomePage() {
     adoptSession,
   } = useAuth();
   const navigate = useNavigate();
-  const [setupChecked, setSetupChecked] = useState(false);
 
   useEffect(() => {
     if (
@@ -748,40 +804,10 @@ export default function HomePage() {
     serviceRestarting,
   ]);
 
-  // Check if setup wizard needs to run (first-run detection).
-  useEffect(() => {
-    if (serviceRestarting || authLoading || !user || setupChecked) return;
-    // Setup on a television left for Weaver's approval: its answer goes back.
-    const resume = tvSetupResumePath(
-      window.sessionStorage.getItem(TV_SETUP_RESUME_KEY) != null,
-      window.location.search,
-    );
-    if (resume) {
-      window.sessionStorage.removeItem(TV_SETUP_RESUME_KEY);
-      navigate(resume, { replace: true });
-      return;
-    }
-    (async () => {
-      try {
-        const { data } = await import("@/lib/graphql/urql-client").then((mod) =>
-          mod.backendClient
-            .query(
-              `query SetupStatus { setupStatus { setupComplete } }`,
-              {},
-              { requestPolicy: "network-only" },
-            )
-            .toPromise(),
-        );
-        if (data?.setupStatus?.setupComplete === false) {
-          navigate("/setup", { replace: true });
-          return;
-        }
-      } catch {
-        // If the query fails (e.g., old backend), skip the check
-      }
-      setSetupChecked(true);
-    })();
-  }, [authLoading, user, setupChecked, navigate, serviceRestarting]);
+  const setupChecked = useSetupCheck(
+    !serviceRestarting && !authLoading && user != null,
+    takeTvSetupResumePath,
+  );
 
   if (serviceRestarting) {
     return <BackendRestartOverlay />;
@@ -1035,10 +1061,8 @@ function AuthenticatedHomePage({
     }
   }, []);
 
-  const activeFacet = useMemo<Facet>(
-    () => facetForView(view)?.id ?? "MOVIE",
-    [view],
-  );
+  // The facet whose catalog is open; null on every other page.
+  const activeFacet = facetForView(view)?.id ?? null;
   const queueFacet = activeFacet;
 
   // The Files page's filters are its own: they stay behind on the way out.
@@ -1423,6 +1447,7 @@ function AuthenticatedHomePage({
     [t, facetVisibility.facets],
   );
   const {
+    requestOnly,
     canViewCatalog,
     canManageTitle,
     canRequestMedia,
@@ -1564,6 +1589,7 @@ function AuthenticatedHomePage({
       canManageSystemSettings,
       canManageCatalogSettings,
       canManageLibrarySettings,
+      requestOnly,
     );
     // The catalog a user lands on must be one they have not hidden.
     const facet = facetForView(route.view)?.id;
@@ -1580,6 +1606,7 @@ function AuthenticatedHomePage({
     canResolveImports,
     canRequestMedia,
     canViewCatalog,
+    requestOnly,
   ]);
 
   const navigateToAccessibleDefault = useCallback(() => {
@@ -1678,7 +1705,6 @@ function AuthenticatedHomePage({
     if (
       !routeIsCanonical ||
       !isMediaView(view) ||
-      facetVisibility.isVisible(view) ||
       (contentSettingsSection !== "overview" &&
         contentSettingsSection !== "files") ||
       parsedOverviewSlug ||
@@ -1687,11 +1713,8 @@ function AuthenticatedHomePage({
     ) {
       return;
     }
-    const facet = facetForView(view)?.id;
-    const target = facet
-      ? facetById(facetVisibility.visibleOr(facet))?.viewId
-      : undefined;
-    if (target && target !== view) {
+    const target = facetVisibility.redirectFor(view);
+    if (target) {
       navigate(buildViewPath(target as ViewId), { replace: true });
     }
   }, [
@@ -1733,6 +1756,12 @@ function AuthenticatedHomePage({
 
     navigateToAccessibleDefault();
   }, [canAccessLists, navigateToAccessibleDefault, routeIsCanonical, view]);
+
+  useEffect(() => {
+    if (routeIsCanonical && view === "api-explorer" && requestOnly) {
+      navigateToAccessibleDefault();
+    }
+  }, [navigateToAccessibleDefault, requestOnly, routeIsCanonical, view]);
 
   useEffect(() => {
     if (!routeIsCanonical || view !== "activity" || canAccessActivity) {
@@ -1798,7 +1827,7 @@ function AuthenticatedHomePage({
       return;
     }
 
-    if (canRequestMedia) {
+    if (canRequestMedia && !requestOnly) {
       navigateTo("requests");
       return;
     }
@@ -1823,6 +1852,7 @@ function AuthenticatedHomePage({
     contentSettingsSection,
     navigateTo,
     navigateToAccessibleDefault,
+    requestOnly,
     routeIsCanonical,
     view,
   ]);
@@ -1863,6 +1893,11 @@ function AuthenticatedHomePage({
       return;
     }
 
+    if (requestOnly) {
+      navigateToAccessibleDefault();
+      return;
+    }
+
     navigateTo(
       "settings",
       defaultSettingsSection(
@@ -1878,6 +1913,8 @@ function AuthenticatedHomePage({
     canManageUserAccounts,
     canManageUsers,
     navigateTo,
+    navigateToAccessibleDefault,
+    requestOnly,
     routeIsCanonical,
     settingsSection,
     view,
@@ -1912,6 +1949,7 @@ function AuthenticatedHomePage({
             {serviceRestarting && <BackendRestartOverlay />}
             <Suspense fallback={<ViewLoadingFallback />}>
               <LibraryScanProgressProvider>
+                <AppUpdatePrompt />
                 {/* Every signed-in user receives job events: the server sends
                     a system manager every run and anyone else only the runs
                     they started and may still see. */}
@@ -1928,7 +1966,7 @@ function AuthenticatedHomePage({
                         uiLanguage={uiLanguage}
                       >
                         <TourProvider user={authenticatedUser}>
-                          {smgVersionCompatibilityNotice ? (
+                          {smgVersionCompatibilityNotice && !requestOnly ? (
                             <SmgUpgradeBanner
                               notice={smgVersionCompatibilityNotice}
                               t={t}
@@ -1936,6 +1974,7 @@ function AuthenticatedHomePage({
                           ) : null}
 
                           {showSmgScryerUpdateReminder &&
+                          !requestOnly &&
                           smgScryerUpdateNotice &&
                           updateNoticeMatchesRunningVersion ? (
                             <SmgScryerUpdateBanner

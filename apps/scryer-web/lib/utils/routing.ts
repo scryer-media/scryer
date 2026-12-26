@@ -394,10 +394,12 @@ export function indexerSettingsTabFromPath(
 export const TRANSCODING_SECTION_PATH: Record<TranscodingSection, string> = {
   settings: "",
   profiles: "profiles",
+  optical: "optical",
 };
 
 const TRANSCODING_SECTION_BY_SEGMENT: Record<string, TranscodingSection> = {
   profiles: "profiles",
+  optical: "optical",
 };
 
 export function buildTranscodingPath(section: TranscodingSection): string {
@@ -453,6 +455,7 @@ export const ACTIVITY_SECTION_PATH: Record<ActivitySection, string> = {
   activity: "activity",
   import: "import",
   history: "history",
+  optical: "optical",
 };
 
 /** Query parameters that open one history row: its title and its event. */
@@ -1069,7 +1072,7 @@ export function resolveAppRoute(
     const section = normalizedSegments[1] ?? "activity";
     if (
       rawSegments.length > 2 ||
-      !["activity", "import", "history"].includes(section)
+      !["activity", "import", "history", "optical"].includes(section)
     ) {
       return { kind: "not-found" };
     }
@@ -1142,7 +1145,7 @@ export function resolveAppRoute(
     }
 
     const settingsSection = AUTOMATION_SETTINGS_BY_SEGMENT[section];
-    // The Transcoding page carries its profiles pane as a third segment.
+    // The Transcoding page carries its other panes as a third segment.
     if (settingsSection === "transcoding" && rawSegments.length === 3) {
       const pane = TRANSCODING_SECTION_BY_SEGMENT[normalizedSegments[2] ?? ""];
       if (!pane) {
@@ -1389,13 +1392,19 @@ export function readEnableFormLoginIntent(state: unknown): boolean {
 
 /// The query parameter that names one item a list page opens on arrival: the
 /// Quality Profiles page opens that profile's editor, the lifecycle rules
-/// list that rule's editor. An id the page does not hold leaves the list as
-/// it is.
+/// list that rule's editor, the Optical discs page that import. An id a
+/// settings page does not hold leaves the list as it is; the Optical discs
+/// page says the import does not exist.
 export const OPEN_ITEM_PARAM = "open";
 
 /// Address of the Quality Profiles page with one profile's editor open.
 export function qualityProfilePath(id: string): string {
   return `${buildViewPath("settings", "qualityProfiles")}?${OPEN_ITEM_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/// Address of Activity's Optical discs page with one disc import open.
+export function opticalImportPath(id: string): string {
+  return `/activity/${ACTIVITY_SECTION_PATH.optical}?${OPEN_ITEM_PARAM}=${encodeURIComponent(id)}`;
 }
 
 /// Address of the lifecycle rules list with one rule's editor open.

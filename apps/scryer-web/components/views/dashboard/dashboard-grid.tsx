@@ -45,6 +45,7 @@ import {
   resetMyDashboardLayoutMutation,
   setMyDashboardLayoutMutation,
 } from "@/lib/graphql/mutations";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import type { UiSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
@@ -53,7 +54,6 @@ import {
   DASHBOARD_COLUMNS,
   DASHBOARD_MARGIN,
   DASHBOARD_PANELS,
-  DASHBOARD_PANEL_KINDS,
   DASHBOARD_ROW_HEIGHT,
   appendDashboardPanel,
   changedDashboardBreakpoints,
@@ -66,6 +66,7 @@ import {
   effectiveDashboardLayouts,
   isInstancedDashboardPanelKind,
   newDashboardPanelId,
+  offeredDashboardPanelKinds,
   placeDashboardPanel,
   removeDashboardPanel,
   sameDashboardItems,
@@ -1056,6 +1057,10 @@ function DashboardPanelTray({
   onAddPanel: (kind: DashboardPanelKind) => void;
 }) {
   const t = useTranslate();
+  const kinds = offeredDashboardPanelKinds(
+    useTranscodingAvailable(),
+    isKindPlaced,
+  );
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
@@ -1071,7 +1076,7 @@ function DashboardPanelTray({
           </SheetDescription>
         </SheetHeader>
         <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">
-          {DASHBOARD_PANEL_KINDS.map((panelId) => {
+          {kinds.map((panelId) => {
             const Icon = DASHBOARD_PANEL_ICONS[panelId];
             const spec = DASHBOARD_PANELS[panelId];
             const title = t(spec.titleKey);

@@ -43,13 +43,12 @@ export type SetupMediaPathValidationState = {
   unavailable: boolean;
 };
 
-/** What the step shows before the libraries have been read. */
-export function bootstrapSetupMediaRoots(): SetupMediaRoots {
-  return {
-    movies: [{ path: "/data/movies", isDefault: true }],
-    series: [{ path: "/data/series", isDefault: true }],
-    anime: [{ path: "/data/anime", isDefault: true }],
-  };
+/**
+ * What the step shows before the libraries have been read: no folder. The
+ * server decides which folders an install starts with, if any.
+ */
+export function emptySetupMediaRoots(): SetupMediaRoots {
+  return { movies: [], series: [], anime: [] };
 }
 
 export function setupMediaLibraries(
@@ -79,11 +78,11 @@ export function setupMediaLibraries(
   return result;
 }
 
-/** The roots each facet shows: its library's, or the bootstrap default. */
+/** The roots each facet shows: its library's, or none until one is chosen. */
 export function setupMediaRootsFromLibraries(
   libraries: SetupMediaLibraries,
 ): SetupMediaRoots {
-  const roots = bootstrapSetupMediaRoots();
+  const roots = emptySetupMediaRoots();
   for (const field of SETUP_MEDIA_PATH_FIELDS) {
     const library = libraries[field];
     if (library && library.roots.length > 0) roots[field] = library.roots;
@@ -151,8 +150,8 @@ export type SetupRootSave = {
 
 /**
  * Whether the rows were never seeded from the stored libraries while a
- * default library has stored roots. Saving them would send the bootstrap rows
- * as the full root list and drop the stored roots, so the step must show the
+ * default library has stored roots. Saving them would send the rows as the
+ * full root list and drop the stored roots, so the step must show the
  * stored roots first instead of saving.
  */
 export function setupRootsNeedStoredRoots(

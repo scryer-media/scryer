@@ -1,0 +1,8 @@
+# What a read of an import's disc can copy, and what it copies unless its
+# start says otherwise. Variables: {"importId": "..."}
+query OpticalCopyChoices($importId: ID!) {
+  opticalCopyChoices(importId: $importId) {
+    default
+    available
+  }
+}

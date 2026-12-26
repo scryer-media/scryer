@@ -991,13 +991,13 @@ async fn form_login_prevents_demoting_or_deleting_the_last_usable_full_admin() {
         .await
         .unwrap_err();
     assert_eq!(
-        demotion.reason(),
-        Some(crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR)
+        crate::SecurityReason::of(&demotion),
+        Some(crate::SecurityReason::CannotDemoteLastFullAdministrator)
     );
     let deletion = app.delete_user(&actor, &full_admin.id).await.unwrap_err();
     assert_eq!(
-        deletion.reason(),
-        Some(crate::error_reasons::security::CANNOT_DELETE_LAST_FULL_ADMINISTRATOR)
+        crate::SecurityReason::of(&deletion),
+        Some(crate::SecurityReason::CannotDeleteLastFullAdministrator)
     );
     let stored = app
         .load_user_authorization(&full_admin)
@@ -1037,7 +1037,7 @@ async fn permission_changes_close_the_users_live_connections() {
     app.set_user_app_permissions(&actor, &user.id, AppPermissionMask::MANAGE_LISTS)
         .await
         .expect("change app permissions");
-    assert_eq!(*revoker.0.lock().unwrap(), [user.id.clone()]);
+    assert_eq!(*revoker.0.lock().unwrap(), std::slice::from_ref(&user.id));
 
     app.set_user_login_enabled(&actor, &user.id, false, false)
         .await
@@ -1048,5 +1048,18 @@ async fn permission_changes_close_the_users_live_connections() {
     assert_eq!(
         *revoker.0.lock().unwrap(),
         [user.id.clone(), user.id.clone(), user.id.clone()]
+    );
+}
+
+/// Before any library is stored, the default library of every facet stands in.
+#[tokio::test]
+async fn an_administrator_sees_every_facet_in_order_before_any_library_is_stored() {
+    let (app, admin) = bootstrap();
+    let app = app.with_test_overrides(|services| {
+        services.with_libraries(Arc::new(MockLibraryRepo::with_libraries(Vec::new())))
+    });
+    assert_eq!(
+        app.viewable_facets(&admin).await.expect("viewable facets"),
+        [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
     );
 }

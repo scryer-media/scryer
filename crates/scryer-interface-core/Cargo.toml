@@ -1,10 +1,10 @@
 [package]
 name = "scryer-interface-core"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 
 [dependencies]
-async-graphql = { workspace = true }
+graphql-turbo = { workspace = true, features = ["dataloader", "resolvers", "serde_json", "tokio"] }
 scryer-application = { path = "../scryer-application" }
 scryer-domain = { path = "../scryer-domain" }
 tokio = { workspace = true }

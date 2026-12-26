@@ -19,6 +19,7 @@ pub(super) fn seed_row(id: &str, path: &Path, title_id: &str) -> TitleMediaFile 
     TitleMediaFile {
         analysis_details: Default::default(),
         analysis_attempt: None,
+        analysis_attempt_of_this_source: false,
         id: id.to_string(),
         title_id: title_id.to_string(),
         episode_id: None,
@@ -32,7 +33,7 @@ pub(super) fn seed_row(id: &str, path: &Path, title_id: &str) -> TitleMediaFile 
         source_signature_value: None,
         content_hashes: None,
         quality_label: None,
-        scan_status: "scanned".into(),
+        scan_status: crate::MediaFileScanStatus::Scanned,
         created_at: String::new(),
         video_codec: None,
         video_width: None,
@@ -664,8 +665,9 @@ async fn cancellation_preserves_completed_progress_and_retries_the_remaining_fil
         app.run_full_hash_backfill_with_options(FullHashBackfillOptions::unthrottled())
             .await
             .unwrap_err()
-            .validation_reason(),
-        Some(crate::error_reasons::location::FULL_HASH_BACKFILL_ALREADY_RUNNING)
+            .validation_reason()
+            .and_then(crate::LocationReason::parse),
+        Some(crate::LocationReason::FullHashBackfillAlreadyRunning)
     );
     // Other scheduler work can run while the hash job is deliberately parked.
     app.runtime.acquisition.acquisition_wake.notify_one();
@@ -809,8 +811,8 @@ async fn a_size_mismatch_is_refused_without_reading_the_file() {
     let failure = &summary.failures[0];
     assert_eq!(failure.media_file_id, seeded[0].id);
     assert_eq!(
-        failure.reason_code.as_deref(),
-        Some(crate::error_reasons::location::BACKFILL_SIZE_MISMATCH)
+        failure.reason_code,
+        Some(crate::LocationReason::BackfillSizeMismatch.into())
     );
     assert!(hashed_ids(&media_files).await.is_empty());
 
@@ -1363,7 +1365,7 @@ mod network_share {
                     row.id.clone(),
                     row.file_path.clone(),
                     row.size_bytes,
-                    row.scan_status.clone(),
+                    row.scan_status.code().to_string(),
                 )
             })
             .collect()
@@ -1427,7 +1429,13 @@ mod network_share {
 
             assert_eq!((away.hashed, away.failed), (0, 1), "{:?}", away.failures);
             assert_eq!(away.skipped_unavailable, 1, "the share is asked once");
-            assert_eq!(away.failures[0].reason_code.as_deref(), Some(reason));
+            assert_eq!(
+                away.failures[0]
+                    .reason_code
+                    .as_ref()
+                    .map(|reason| reason.code()),
+                Some(reason)
+            );
             assert_eq!(
                 away.stop_reason,
                 Some(FullHashBackfillStopReason::QueueDrained)
@@ -1454,7 +1462,10 @@ mod network_share {
 
         assert_eq!(summary.failed, 1);
         assert_eq!(
-            summary.failures[0].reason_code.as_deref(),
+            summary.failures[0]
+                .reason_code
+                .as_ref()
+                .map(|reason| reason.code()),
             Some(reasons::NETWORK_SHARE_NOT_CONNECTED)
         );
         assert!(hashed_ids(&media_files).await.is_empty());
@@ -1482,7 +1493,10 @@ mod network_share {
 
         assert_eq!((summary.hashed, summary.failed), (1, 1));
         assert_eq!(
-            summary.failures[0].reason_code.as_deref(),
+            summary.failures[0]
+                .reason_code
+                .as_ref()
+                .map(|reason| reason.code()),
             Some(reasons::NETWORK_SHARE_ACCESS_DENIED)
         );
         assert_eq!(hashed_ids(&media_files).await, vec!["file-001"]);

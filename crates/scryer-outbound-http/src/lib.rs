@@ -1,3 +1,4 @@
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 #[cfg(any(target_os = "android", test))]
 mod android_roots;
 
@@ -92,6 +93,10 @@ pub fn describe_outbound_http_metrics() {
     metrics::describe_counter!(
         "scryer_outbound_http_429_total",
         "Outbound HTTP 429 responses received, labelled by rate-limit scope, request label and the source of the retry-after hint."
+    );
+    metrics::describe_counter!(
+        "scryer_outbound_http_body_rejected_total",
+        "Response bodies refused while being read or decoded, labelled by reason: read_failed, too_large, invalid_utf8, decode_failed or decode_aborted."
     );
 }
 
@@ -1426,6 +1431,56 @@ pub enum BoundedBodyError {
     Read(#[source] reqwest::Error),
 }
 
+/// The most a response body's buffer reserves before any of the body arrives.
+const BODY_FIRST_RESERVATION_BYTES: usize = 64 * 1024;
+
+/// How much to reserve for a body the server says is `declared` bytes long.
+/// The figure is the server's claim, so it never reserves more than
+/// [`BODY_FIRST_RESERVATION_BYTES`]; the rest is reserved as bytes arrive.
+fn first_body_reservation(declared: Option<u64>) -> usize {
+    declared.map_or_default(|length| {
+        usize::try_from(length).map_or(BODY_FIRST_RESERVATION_BYTES, |length| {
+            length.min(BODY_FIRST_RESERVATION_BYTES)
+        })
+    })
+}
+
+/// How far past the bytes in hand a body's buffer may grow toward its declared
+/// length, as a factor.
+const BODY_GROWTH_FACTOR: usize = 8;
+
+/// The capacity to grow a body's buffer to when it must hold `needed` bytes:
+/// the declared length divided by [`BODY_GROWTH_FACTOR`] as often as still
+/// fits `needed`. The grown capacity stays within that factor of the bytes
+/// that arrived, and the last move, straight to the declared length, copies at most
+/// that fraction of the body. `None` when no declared length covers `needed`.
+fn grown_body_capacity(declared: Option<u64>, needed: usize) -> Option<usize> {
+    let mut capacity = usize::try_from(declared?)
+        .ok()
+        .filter(|declared| *declared >= needed)?;
+    while capacity / BODY_GROWTH_FACTOR >= needed.max(1) {
+        capacity /= BODY_GROWTH_FACTOR;
+    }
+    Some(capacity)
+}
+
+/// Appends the next piece of a response body, growing the buffer the way
+/// [`read_body_bounded`] documents. `declared` is the length the server stated.
+pub fn append_body_piece(body: &mut Vec<u8>, piece: &[u8], declared: Option<u64>) {
+    let needed = body.len().saturating_add(piece.len());
+    if needed > body.capacity() {
+        let capacity = if body.capacity() == 0 {
+            Some(first_body_reservation(declared).max(needed))
+        } else {
+            grown_body_capacity(declared, needed)
+        };
+        if let Some(capacity) = capacity {
+            body.reserve_exact(capacity - body.len());
+        }
+    }
+    body.extend_from_slice(piece);
+}
+
 /// Reads a response body whole, refusing it as soon as it passes `limit`
 /// bytes.
 ///
@@ -1434,6 +1489,10 @@ pub enum BoundedBodyError {
 /// header, so a small compressed body that expands past the limit is refused
 /// while it is read, never after it is held in memory. A declared length past
 /// the limit is refused before any of the body is read.
+///
+/// The buffer reserves up to 64 KiB of the declared length before any byte
+/// arrives. Only growth past that first reservation is held to
+/// [`BODY_GROWTH_FACTOR`] times the bytes in hand.
 pub async fn read_body_bounded(
     mut response: Response,
     limit: usize,
@@ -1442,14 +1501,194 @@ pub async fn read_body_bounded(
     if declared.is_some_and(|length| length > limit as u64) {
         return Err(BoundedBodyError::TooLarge { limit });
     }
-    let mut body = Vec::with_capacity(declared.map_or_default(|length| length as usize));
+    let mut body = Vec::with_capacity(first_body_reservation(declared));
     while let Some(chunk) = response.chunk().await.map_err(BoundedBodyError::Read)? {
         if body.len().saturating_add(chunk.len()) > limit {
             return Err(BoundedBodyError::TooLarge { limit });
         }
-        body.extend_from_slice(&chunk);
+        append_body_piece(&mut body, &chunk, declared);
     }
     Ok(body)
+}
+
+/// Why a response body could not be read and decoded.
+///
+/// Every decode of a response body goes through [`read_json`], [`read_text`],
+/// [`read_body_with`] or [`read_body_bounded`], so this is the one place a
+/// body failure is told apart. Callers match the variant, never the text.
+#[derive(Debug, Error)]
+pub enum BodyDecodeError {
+    /// The connection failed while the body was read.
+    #[error("failed to read response body: {0}")]
+    Read(#[source] reqwest::Error),
+    /// The body is larger than the caller's limit.
+    #[error("response body is larger than {limit} bytes")]
+    TooLarge { limit: usize },
+    /// The body was read whole but is not valid UTF-8.
+    #[error("response body is not valid UTF-8")]
+    InvalidUtf8,
+    /// The body was read whole but does not decode to the expected JSON.
+    #[error("response body is not the expected JSON: {0}")]
+    Json(#[source] scryer_codec::json::JsonError),
+    /// The off-runtime decode of a large body stopped before it finished.
+    #[error("response body decode did not finish")]
+    DecodeAborted,
+}
+
+impl BodyDecodeError {
+    /// The codec's classification when the body failed to decode as JSON.
+    pub fn json_kind(&self) -> Option<scryer_codec::json::JsonErrorKind> {
+        match self {
+            Self::Json(error) => Some(error.kind()),
+            Self::Read(_) | Self::TooLarge { .. } | Self::InvalidUtf8 | Self::DecodeAborted => None,
+        }
+    }
+
+    fn metric_reason(&self) -> &'static str {
+        match self {
+            Self::Read(_) => "read_failed",
+            Self::TooLarge { .. } => "too_large",
+            Self::InvalidUtf8 => "invalid_utf8",
+            Self::Json(_) => "decode_failed",
+            Self::DecodeAborted => "decode_aborted",
+        }
+    }
+}
+
+impl From<BoundedBodyError> for BodyDecodeError {
+    fn from(error: BoundedBodyError) -> Self {
+        match error {
+            BoundedBodyError::TooLarge { limit } => Self::TooLarge { limit },
+            BoundedBodyError::Read(error) => Self::Read(error),
+        }
+    }
+}
+
+/// Bodies at or under this size decode on the calling task; larger ones
+/// decode on the blocking pool so a big answer does not stall the runtime.
+const INLINE_BODY_DECODE_MAX_BYTES: usize = 512 * 1024;
+
+fn record_body_rejected(error: &BodyDecodeError) {
+    counter!(
+        "scryer_outbound_http_body_rejected_total",
+        "reason" => error.metric_reason()
+    )
+    .increment(1);
+}
+
+/// Reads a response body within `limit` bytes and decodes it as JSON into
+/// `T` in one pass over the bytes.
+///
+/// `limit` is required: pick it from what the endpoint can legitimately
+/// return, well above any real answer.
+pub async fn read_json<T>(response: Response, limit: usize) -> Result<T, BodyDecodeError>
+where
+    T: serde::de::DeserializeOwned + Send + 'static,
+{
+    let body = read_body_bounded(response, limit).await.map_err(|error| {
+        let error = BodyDecodeError::from(error);
+        record_body_rejected(&error);
+        error
+    })?;
+    decode_json_body(body).await
+}
+
+/// Decodes a body already read with [`read_body_bounded`] as JSON into `T`,
+/// for a caller that also keeps the bytes (a cache, say). A large body
+/// decodes on the blocking pool. `body` is the bytes or a shared handle to
+/// them (`Vec<u8>`, `Arc<Vec<u8>>`, `Arc<[u8]>`).
+pub async fn decode_json_body<T, B>(body: B) -> Result<T, BodyDecodeError>
+where
+    T: serde::de::DeserializeOwned + Send + 'static,
+    B: std::ops::Deref + Send + 'static,
+    B::Target: AsRef<[u8]>,
+{
+    let result = if (*body).as_ref().len() <= INLINE_BODY_DECODE_MAX_BYTES {
+        decode_json::<T>((*body).as_ref())
+    } else {
+        tokio::task::spawn_blocking(move || decode_json::<T>((*body).as_ref()))
+            .await
+            .unwrap_or(Err(BodyDecodeError::DecodeAborted))
+    };
+    if let Err(error) = &result {
+        record_body_rejected(error);
+    }
+    result
+}
+
+/// Reads a response body within `limit` bytes as UTF-8 text, for a caller
+/// that hands it to an XML reader or another text parser. The bytes become
+/// the string without a copy; invalid UTF-8 is refused, never replaced.
+pub async fn read_text(response: Response, limit: usize) -> Result<String, BodyDecodeError> {
+    let result = async {
+        let body = read_body_bounded(response, limit).await?;
+        scryer_codec::text::utf8_owned(body).map_err(|_| BodyDecodeError::InvalidUtf8)
+    }
+    .await;
+    if let Err(error) = &result {
+        record_body_rejected(error);
+    }
+    result
+}
+
+/// Reads a response body within `limit` bytes and hands the bytes to
+/// `decode`, so the decoded value may borrow from the body instead of copying
+/// out of it. Use [`decode_json`] inside `decode` for a borrowed JSON decode.
+pub async fn read_body_with<R>(
+    response: Response,
+    limit: usize,
+    decode: impl FnOnce(&[u8]) -> R,
+) -> Result<R, BodyDecodeError> {
+    match read_body_bounded(response, limit).await {
+        Ok(body) => Ok(decode(&body)),
+        Err(error) => {
+            let error = BodyDecodeError::from(error);
+            record_body_rejected(&error);
+            Err(error)
+        }
+    }
+}
+
+/// Decodes a body already read by [`read_body_with`] or
+/// [`read_body_bounded`]. `T` may borrow from `body`.
+pub fn decode_json<'a, T: serde::Deserialize<'a>>(body: &'a [u8]) -> Result<T, BodyDecodeError> {
+    scryer_codec::json::from_slice(body).map_err(BodyDecodeError::Json)
+}
+
+/// The first bytes of a response body, read for a diagnostic preview.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BodyPrefix {
+    /// At most the requested number of bytes from the start of the body.
+    pub bytes: Vec<u8>,
+    /// Whether the body continued past `bytes`, or its declared length did.
+    pub truncated: bool,
+}
+
+/// Reads at most `limit` bytes from the start of a response body and drops
+/// the rest, for a log preview of an answer that is not decoded.
+pub async fn read_body_prefix(
+    mut response: Response,
+    limit: usize,
+) -> Result<BodyPrefix, reqwest::Error> {
+    let declared = response.content_length();
+    let mut bytes = Vec::new();
+    let mut truncated = false;
+    while bytes.len() < limit {
+        let Some(chunk) = response.chunk().await? else {
+            break;
+        };
+        let remaining = limit - bytes.len();
+        if chunk.len() > remaining {
+            bytes.extend_from_slice(&chunk[..remaining]);
+            truncated = true;
+            break;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    if bytes.len() == limit && declared.is_none_or(|length| length > limit as u64) {
+        truncated = true;
+    }
+    Ok(BodyPrefix { bytes, truncated })
 }
 
 #[derive(Debug, Error)]
@@ -3024,63 +3263,158 @@ fn send_blocking_reqwest_request_with_cooldown_policy_inner(
 ) -> Result<reqwest::blocking::Response, BlockingOutboundHttpError> {
     let (request_client, request) = request.build_split();
     let mut request = request?;
-    let has_destination_override = destination_cooldown_override.is_some();
-    let destination =
-        destination_cooldown_override.or_else(|| destination_key_from_url(request.url()));
-    let host = host_key_from_url(request.url());
-
-    if let Some(destination) = destination.as_ref() {
-        if let Some(remaining) = registry.active_destination_cooldown(destination) {
-            // No budget still means a bounded wait: this thread is blocked for
-            // every second of it, and a recorded cooldown can run for hours.
-            let max_wait = max_cooldown_wait.unwrap_or_else(default_max_inline_cooldown_wait);
-            if remaining > max_wait {
-                return Err(BlockingOutboundHttpError::CooldownBudgetExceeded {
-                    destination: destination.clone(),
-                    remaining,
-                    budget: max_wait,
-                });
-            }
-            if deadline.is_some_and(|deadline| {
-                remaining >= deadline.saturating_duration_since(std::time::Instant::now())
-            }) {
-                return Err(BlockingOutboundHttpError::DeadlineExceeded);
-            }
-        }
-        let _ = registry.wait_for_destination_if_needed_blocking(destination);
-    }
-    if let Some(host) = host.as_ref() {
-        match deadline {
-            Some(deadline) => registry
-                .acquire_host_rps_blocking_until(host, deadline)
-                .map_err(|()| BlockingOutboundHttpError::DeadlineExceeded)?,
-            None => registry.acquire_host_rps_blocking(host),
-        };
-    }
-    if let Some(deadline) = deadline {
-        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        if remaining.is_zero() {
-            return Err(BlockingOutboundHttpError::DeadlineExceeded);
-        }
+    let admission = BlockingAdmission::wait(
+        registry,
+        request.url(),
+        max_cooldown_wait,
+        destination_cooldown_override,
+        deadline,
+    )?;
+    if let Some(remaining) = admission.remaining {
         *request.timeout_mut() = Some(remaining);
     }
 
     observe_dispatch()?;
     let response = request_client.execute(request)?;
-    let response_destination = if has_destination_override {
-        destination
-    } else {
-        destination_key_from_url(response.url()).or(destination)
-    };
-    if let Some(destination) = response_destination {
-        if response.status() == StatusCode::TOO_MANY_REQUESTS {
-            let (delay, source) = retry_after_delay(response.headers(), Duration::from_secs(1));
+    admission.record(
+        registry,
+        response.url(),
+        response.status(),
+        response.headers(),
+    );
+    Ok(response)
+}
+
+/// Sends an async client's request from a thread that may block, under the
+/// gates, the accounting and the errors of
+/// [`send_blocking_reqwest_request_with_cooldown_policy_until_and_dispatch_observer`].
+///
+/// It exists for request bodies written in pieces. The blocking client reports
+/// such a body as failed when the server answers before it has read all of it,
+/// and loses the answer; the async client returns the answer. `runtime` drives
+/// the request and must outlive the response. The caller must not be inside an
+/// async runtime.
+pub fn send_reqwest_request_on_runtime_with_cooldown_policy_and_dispatch_observer<F>(
+    runtime: &tokio::runtime::Runtime,
+    registry: &RateLimitRegistry,
+    request: RequestBuilder,
+    max_cooldown_wait: Option<Duration>,
+    destination_cooldown_override: Option<DestinationKey>,
+    deadline: Option<std::time::Instant>,
+    observe_dispatch: F,
+) -> Result<Response, BlockingOutboundHttpError>
+where
+    F: FnOnce() -> Result<(), BlockingOutboundHttpError>,
+{
+    let (request_client, request) = request.build_split();
+    let mut request = request?;
+    let admission = BlockingAdmission::wait(
+        registry,
+        request.url(),
+        max_cooldown_wait,
+        destination_cooldown_override,
+        deadline,
+    )?;
+    if let Some(remaining) = admission.remaining {
+        *request.timeout_mut() = Some(remaining);
+    }
+
+    observe_dispatch()?;
+    // `execute` arms the request's timer when it is called, so the call itself has
+    // to happen inside the runtime.
+    let response = runtime.block_on(async { request_client.execute(request).await })?;
+    admission.record(
+        registry,
+        response.url(),
+        response.status(),
+        response.headers(),
+    );
+    Ok(response)
+}
+
+/// The local gates one request from a blocking thread has passed.
+struct BlockingAdmission {
+    destination: Option<DestinationKey>,
+    has_destination_override: bool,
+    /// What the deadline leaves for the request itself.
+    remaining: Option<Duration>,
+}
+
+impl BlockingAdmission {
+    fn wait(
+        registry: &RateLimitRegistry,
+        url: &reqwest::Url,
+        max_cooldown_wait: Option<Duration>,
+        destination_cooldown_override: Option<DestinationKey>,
+        deadline: Option<std::time::Instant>,
+    ) -> Result<Self, BlockingOutboundHttpError> {
+        let has_destination_override = destination_cooldown_override.is_some();
+        let destination = destination_cooldown_override.or_else(|| destination_key_from_url(url));
+        let host = host_key_from_url(url);
+
+        if let Some(destination) = destination.as_ref() {
+            if let Some(remaining) = registry.active_destination_cooldown(destination) {
+                // No budget still means a bounded wait: this thread is blocked for
+                // every second of it, and a recorded cooldown can run for hours.
+                let max_wait = max_cooldown_wait.unwrap_or_else(default_max_inline_cooldown_wait);
+                if remaining > max_wait {
+                    return Err(BlockingOutboundHttpError::CooldownBudgetExceeded {
+                        destination: destination.clone(),
+                        remaining,
+                        budget: max_wait,
+                    });
+                }
+                if deadline.is_some_and(|deadline| {
+                    remaining >= deadline.saturating_duration_since(std::time::Instant::now())
+                }) {
+                    return Err(BlockingOutboundHttpError::DeadlineExceeded);
+                }
+            }
+            let _ = registry.wait_for_destination_if_needed_blocking(destination);
+        }
+        if let Some(host) = host.as_ref() {
+            match deadline {
+                Some(deadline) => registry
+                    .acquire_host_rps_blocking_until(host, deadline)
+                    .map_err(|()| BlockingOutboundHttpError::DeadlineExceeded)?,
+                None => registry.acquire_host_rps_blocking(host),
+            };
+        }
+        let remaining =
+            deadline.map(|deadline| deadline.saturating_duration_since(std::time::Instant::now()));
+        if remaining.is_some_and(|remaining| remaining.is_zero()) {
+            return Err(BlockingOutboundHttpError::DeadlineExceeded);
+        }
+        Ok(Self {
+            destination,
+            has_destination_override,
+            remaining,
+        })
+    }
+
+    /// Records what the answer says about the destination.
+    fn record(
+        self,
+        registry: &RateLimitRegistry,
+        response_url: &reqwest::Url,
+        status: StatusCode,
+        headers: &HeaderMap,
+    ) {
+        let destination = if self.has_destination_override {
+            self.destination
+        } else {
+            destination_key_from_url(response_url).or(self.destination)
+        };
+        let Some(destination) = destination else {
+            return;
+        };
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            let (delay, source) = retry_after_delay(headers, Duration::from_secs(1));
             let _ = registry.record_destination_cooldown_blocking(&destination, delay, source);
         } else {
             registry.note_destination_success(&destination);
         }
     }
-    Ok(response)
 }
 
 #[derive(Debug, Error)]
@@ -6380,6 +6714,54 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_declared_body_length_reserves_no_more_than_the_first_figure() {
+        for (declared, reserved) in [
+            (None, 0),
+            (Some(0), 0),
+            (Some(512), 512),
+            (Some(65_536), 65_536),
+            (Some(65_537), 65_536),
+            (Some(256 * 1024 * 1024), 65_536),
+            (Some(u64::MAX), 65_536),
+        ] {
+            assert_eq!(first_body_reservation(declared), reserved, "{declared:?}");
+        }
+    }
+
+    #[test]
+    fn a_body_grows_toward_its_declared_length_in_bounded_steps() {
+        const MIB: usize = 1024 * 1024;
+        for (declared, needed, grown) in [
+            (Some(64 * MIB as u64), 65_537, Some(131_072)),
+            (Some(64 * MIB as u64), MIB, Some(MIB)),
+            (Some(64 * MIB as u64), MIB + 1, Some(8 * MIB)),
+            (Some(64 * MIB as u64), 8 * MIB + 1, Some(64 * MIB)),
+            (Some(100_000), 65_537, Some(100_000)),
+            (Some(10), 11, None),
+            (None, 65_537, None),
+        ] {
+            assert_eq!(
+                grown_body_capacity(declared, needed),
+                grown,
+                "{declared:?} {needed}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn bounded_body_grows_past_its_first_reservation() {
+        let sent: Vec<u8> = (0..=u8::MAX).cycle().take(300_000).collect();
+        let url = spawn_raw_http_server(sent.clone()).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        assert_eq!(response.content_length(), Some(300_000));
+        let body = read_body_bounded(response, 300_000)
+            .await
+            .expect("fits exactly");
+        assert!(body == sent, "the body arrives whole");
+        assert_eq!(body.capacity(), 300_000);
+    }
+
     #[tokio::test]
     async fn bounded_body_refuses_an_unlengthed_body_once_it_passes_the_limit() {
         let (url, _) = spawn_http_server(vec![chunked_response(&["abcd", "efgh", "i"])]).await;
@@ -6399,6 +6781,164 @@ mod tests {
             .await
             .expect_err("declared past the limit");
         assert_matches!(error, BoundedBodyError::TooLarge { limit: 8 });
+    }
+
+    #[derive(Debug, PartialEq, serde::Deserialize)]
+    struct DecodedAnswer {
+        value: u32,
+    }
+
+    #[derive(Debug, PartialEq, serde::Deserialize)]
+    struct BorrowedAnswer<'a> {
+        name: &'a str,
+    }
+
+    /// Serves one answer whose body is raw bytes, which need not be UTF-8.
+    async fn spawn_raw_http_server(body: Vec<u8>) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener should bind");
+        let address = listener.local_addr().expect("listener should have addr");
+        tokio::spawn(async move {
+            let Ok((mut stream, _)) = listener.accept().await else {
+                return;
+            };
+            if read_request(&mut stream).await.is_err() {
+                return;
+            }
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(head.as_bytes()).await;
+            let _ = stream.write_all(&body).await;
+            let _ = stream.shutdown().await;
+        });
+        format!("http://{address}/test")
+    }
+
+    #[tokio::test]
+    async fn read_json_decodes_a_typed_answer() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], r#"{"value":7}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let answer: DecodedAnswer = read_json(response, 64).await.expect("valid answer");
+        assert_eq!(answer, DecodedAnswer { value: 7 });
+    }
+
+    #[tokio::test]
+    async fn read_json_refuses_an_answer_past_the_limit() {
+        let (url, _) = spawn_http_server(vec![chunked_response(&[r#"{"value":"#, "7}"])]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_json::<DecodedAnswer>(response, 8)
+            .await
+            .expect_err("past the limit");
+        assert_matches!(error, BodyDecodeError::TooLarge { limit: 8 });
+        assert_eq!(error.json_kind(), None);
+    }
+
+    #[tokio::test]
+    async fn read_json_reports_the_codec_kind_for_a_wrong_shape() {
+        let (url, _) =
+            spawn_http_server(vec![http_response(200, &[], r#"{"value":"seven"}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_json::<DecodedAnswer>(response, 64)
+            .await
+            .expect_err("a string is not a number");
+        assert_eq!(
+            error.json_kind(),
+            Some(scryer_codec::json::JsonErrorKind::Data)
+        );
+    }
+
+    #[tokio::test]
+    async fn read_json_reports_the_codec_kind_for_broken_syntax() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], r#"{"value":nope}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_json::<DecodedAnswer>(response, 64)
+            .await
+            .expect_err("not JSON");
+        assert_eq!(
+            error.json_kind(),
+            Some(scryer_codec::json::JsonErrorKind::Syntax)
+        );
+    }
+
+    #[tokio::test]
+    async fn read_json_decodes_a_large_answer_off_the_runtime() {
+        let padding = " ".repeat(INLINE_BODY_DECODE_MAX_BYTES + 1);
+        let body = format!(r#"{{"value":9}}{padding}"#);
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], &body)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let answer: DecodedAnswer = read_json(response, body.len())
+            .await
+            .expect("large valid answer");
+        assert_eq!(answer, DecodedAnswer { value: 9 });
+    }
+
+    #[tokio::test]
+    async fn read_text_refuses_invalid_utf8() {
+        let url = spawn_raw_http_server(vec![b'o', b'k', 0xff, 0xfe]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_text(response, 64).await.expect_err("not UTF-8");
+        assert_matches!(error, BodyDecodeError::InvalidUtf8);
+    }
+
+    #[tokio::test]
+    async fn read_text_returns_valid_utf8_whole() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], "<a>é</a>")]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        assert_eq!(read_text(response, 64).await.expect("UTF-8"), "<a>é</a>");
+    }
+
+    #[tokio::test]
+    async fn read_body_with_lets_the_decoded_value_borrow_the_body() {
+        let (url, _) =
+            spawn_http_server(vec![http_response(200, &[], r#"{"name":"borrowed"}"#)]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let name = read_body_with(response, 64, |body| {
+            decode_json::<BorrowedAnswer<'_>>(body).map(|answer| answer.name.len())
+        })
+        .await
+        .expect("read within the limit")
+        .expect("decodes borrowing the body");
+        assert_eq!(name, "borrowed".len());
+    }
+
+    #[tokio::test]
+    async fn read_body_with_refuses_a_body_past_the_limit() {
+        let (url, _) = spawn_http_server(vec![http_response(200, &[], "abcdefghi")]).await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let error = read_body_with(response, 8, |body| body.len())
+            .await
+            .expect_err("declared past the limit");
+        assert_matches!(error, BodyDecodeError::TooLarge { limit: 8 });
+    }
+
+    #[tokio::test]
+    async fn body_prefix_keeps_the_start_and_marks_the_rest_truncated() {
+        let (url, _) = spawn_http_server(vec![
+            chunked_response(&["abcd", "efgh"]),
+            http_response(200, &[], "abc"),
+        ])
+        .await;
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let prefix = read_body_prefix(response, 6).await.expect("prefix");
+        assert_eq!(
+            prefix,
+            BodyPrefix {
+                bytes: b"abcdef".to_vec(),
+                truncated: true
+            }
+        );
+        let response = generic_reqwest_client().get(&url).send().await.unwrap();
+        let prefix = read_body_prefix(response, 6).await.expect("prefix");
+        assert_eq!(
+            prefix,
+            BodyPrefix {
+                bytes: b"abc".to_vec(),
+                truncated: false
+            }
+        );
     }
 
     fn bound_url_socket_addr(url: &str) -> SocketAddr {
@@ -6451,10 +6991,12 @@ impl ProwlarrRefusal {
             read_body_bounded(response, Self::BODY_LIMIT),
         )
         .await;
+        // Prowlarr answers in UTF-8 JSON; a body that is not UTF-8 says no
+        // known reason.
         self.note(
             body.ok()
                 .and_then(Result::ok)
-                .and_then(|body| prowlarr_refusal_reason(&String::from_utf8_lossy(&body))),
+                .and_then(|body| prowlarr_refusal_reason(scryer_codec::text::utf8(&body).ok()?)),
         );
     }
 

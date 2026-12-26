@@ -607,7 +607,7 @@ async fn stage_same_filesystem_file(
         let resolved = Resolved::of(source, destination).await;
         if resolved.one_path() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
+                crate::LocationReason::SourceDestinationSamePath,
                 "source and destination are the same path",
             ));
         }
@@ -675,7 +675,7 @@ pub(super) fn unproven_link_answer(
             after: LinkAfter::NotRemoved,
             ..
         }) => Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::location::UNPROVEN_LINK_NOT_REMOVED,
+            crate::LocationReason::UnprovenLinkNotRemoved,
             format!(
                 "the link made at {} could not be proven and could not be removed; the source was kept",
                 destination.display()
@@ -696,7 +696,7 @@ pub(super) fn unproven_link_answer(
         ))),
         // Another file at the name, removed, already gone or left alone.
         Some(_) => Err(AppError::validation_refused(
-            crate::error_reasons::location::SOURCE_CHANGED_DURING_FILE_PLACEMENT,
+            crate::LocationReason::SourceChangedDuringFilePlacement,
             "source changed during file placement",
         )),
     }
@@ -773,7 +773,7 @@ pub(super) async fn shared_inode(
 
 pub(super) fn one_entry_refusal() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
+        crate::LocationReason::SourceDestinationSamePath,
         "source and destination are one directory entry under two spellings",
     )
 }
@@ -1024,7 +1024,7 @@ impl<'a> RootMoveReconciler<'a> {
     fn title(&self, title_id: &str) -> AppResult<&RootMoveTitleExecution> {
         self.plan.title(title_id).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::location::CONFIRMED_PLAN_NO_INSTRUCTIONS_TITLE,
+                crate::LocationReason::ConfirmedPlanNoInstructionsTitle,
                 format!("the confirmed plan has no instructions for title {title_id}"),
             )
         })
@@ -1059,7 +1059,7 @@ impl<'a> RootMoveReconciler<'a> {
     ) -> AppResult<()> {
         let merges = self.merges.ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::location::MERGE_UNAVAILABLE,
+                crate::LocationReason::MergeUnavailable,
                 format!(
                     "\"{}\" merges into {destination_title_id}, but no merge engine is configured",
                     planned.title_name
@@ -1086,7 +1086,7 @@ impl<'a> RootMoveReconciler<'a> {
         if plan.is_blocked() {
             return Err(AppError::validation_refused(
                 plan.summary
-                    .refusal_reason(crate::error_reasons::location::MERGE_UNAVAILABLE),
+                    .refusal_reason(crate::LocationReason::MergeUnavailable),
                 format!(
                     "\"{}\" can no longer merge into {destination_title_id}: {}",
                     planned.title_name,
@@ -1218,7 +1218,7 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                 .await
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::location::VERIFICATION_MISMATCH,
+                    crate::LocationReason::VerificationMismatch,
                     "A file changed before the catalog update. Its source was preserved; retry to compare it again.",
                 ));
             }
@@ -1417,7 +1417,7 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                     .await
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP,
+                        crate::LocationReason::FileChangedBeforeSourceCleanup,
                         "A file changed before source cleanup. The source was preserved; retry to compare it again.",
                     ));
                 }
@@ -1447,7 +1447,7 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                     .proof_supports_disposal(operation.verification_depth, version_check(put_back))
                     .await?
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::location::DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE, "The destination copy no longer holds the content this move proved identical to the source. The source was preserved; retry to compare the files again."
+                    return Err(AppError::validation_refused(crate::LocationReason::DestinationCopyNoLongerHoldsContentMoveProvedIdenticalSource, "The destination copy no longer holds the content this move proved identical to the source. The source was preserved; retry to compare the files again."
                             ));
                 }
                 // Equal bytes do not show two entries: the source goes by
@@ -1478,7 +1478,7 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                 let source = stored_path_to_path_buf(&file.source_path);
                 if source == file.destination() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
+                        crate::LocationReason::SourceDestinationSamePath,
                         "source and destination are the same path",
                     ));
                 }
@@ -1512,7 +1512,7 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                 Some(EntryKind::File | EntryKind::Symlink)
             ) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::location::SOURCE_CHANGED_BEFORE_CLEANUP,
+                    crate::LocationReason::SourceChangedBeforeCleanup,
                     "Source changed before cleanup; preserved it.",
                 ));
             }
@@ -1558,14 +1558,14 @@ impl TitleReconciler for RootMoveReconciler<'_> {
                     ) =>
                     {
                         return Err(AppError::validation_refused(
-                            crate::error_reasons::location::SOURCE_CHANGED_BEFORE_CLEANUP,
+                            crate::LocationReason::SourceChangedBeforeCleanup,
                             "Source changed before cleanup; preserved it.",
                         ));
                     }
                     None => return Err(AppError::Repository(named.absence().into())),
                     Some(true) if !named.is(EntryKind::File) => {
                         return Err(AppError::validation_refused(
-                            crate::error_reasons::location::SOURCE_CHANGED_BEFORE_CLEANUP,
+                            crate::LocationReason::SourceChangedBeforeCleanup,
                             "Source changed before cleanup; preserved it.",
                         ));
                     }
@@ -1617,7 +1617,7 @@ impl TitleReconciler for RootMoveReconciler<'_> {
             };
             if record.source_path != file.source_path || check != crate::disk::Check::Same {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP,
+                    crate::LocationReason::SourceDestinationChangedBeforeCleanup,
                     "Source or destination changed before cleanup; preserved the source.",
                 ));
             }
@@ -1756,7 +1756,7 @@ fn set_aside_source_kept(source: &Path, at: &Path) -> AppError {
             source.display(),
             at.display()
         ),
-        reason: crate::error_reasons::location::SET_ASIDE_SOURCE_NOT_PUT_BACK,
+        reason: crate::LocationReason::SetAsideSourceNotPutBack.code(),
         facts: vec![crate::RefusalFact {
             key: crate::error_reasons::location::LEFT_BEHIND_PATH_FACT,
             value: crate::RefusalFactValue::Text(at.display().to_string()),
@@ -1780,7 +1780,7 @@ pub(super) async fn tell_entries_apart(
 ) -> AppResult<()> {
     if Resolved::of(source, destination).await.one_path() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::location::SOURCE_DESTINATION_SAME_PATH,
+            crate::LocationReason::SourceDestinationSamePath,
             "The source and destination are the same path.",
         ));
     }
@@ -1857,7 +1857,7 @@ async fn entries_apart(
             Err(set_aside_source_kept(source, &at))
         }
         AsideRemoval::DestinationChanged => Err(AppError::validation_refused(
-            crate::error_reasons::location::FILE_CHANGED_WHILE_BEING_COMPARED,
+            crate::LocationReason::FileChangedWhileBeingCompared,
             "A file changed while it was being compared. The source was preserved; try again when the files are no longer changing.",
         )),
         other => Err(AppError::Repository(format!(
@@ -1972,7 +1972,7 @@ async fn remove_copied_source(
         AsideRemoval::Removed => Ok(true),
         AsideRemoval::SameEntry => one_entry(),
         AsideRemoval::DestinationChanged => Err(AppError::validation_refused(
-            crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP,
+            crate::LocationReason::SourceDestinationChangedBeforeCleanup,
             "Source or destination changed before cleanup; preserved the source.",
         )),
         AsideRemoval::PutBackFailed { at, error } | AsideRemoval::SetAsideMoved { at, error } => {
@@ -2114,7 +2114,7 @@ async fn retire_unnumbered_link_source(
 ) -> AppResult<()> {
     let changed = || {
         AppError::validation_refused(
-            crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP,
+            crate::LocationReason::SourceDestinationChangedBeforeCleanup,
             format!(
                 "source or destination changed before cleanup: {}",
                 source_path

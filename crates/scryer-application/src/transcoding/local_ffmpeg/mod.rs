@@ -1,11 +1,12 @@
-//! "Transcode on this machine": the managed ffmpeg Scryer installs, and
-//! the switch and thread setting of the transcode worker Scryer runs on its
-//! own machine.
+//! "Transcode on this machine": the managed ffmpeg and transcode worker
+//! Scryer installs, and the switch and thread setting of the worker it runs
+//! on its own machine.
 //!
-//! The worker itself is [`crate::transcoding::local_worker`]: a child
-//! process of Scryer's own executable, served as any worker is, under the
-//! executor id [`LOCAL_EXECUTOR_ID`]. It runs while the switch is on, a
-//! managed ffmpeg is installed and Scryer has a transcode scratch folder.
+//! The worker itself is [`crate::transcoding::local_worker`]: the managed
+//! worker's binary as a child process, served as any worker is, under the
+//! executor id [`LOCAL_EXECUTOR_ID`]. It runs while the switch is on, the
+//! managed ffmpeg and worker are installed and Scryer has a transcode
+//! scratch folder.
 
 pub mod install;
 pub mod probe;
@@ -18,7 +19,7 @@ use std::path::PathBuf;
 
 use tracing::info;
 
-pub use binaries::{InMemoryManagedFfmpeg, ManagedFfmpeg, NoManagedFfmpeg};
+pub use binaries::{InMemoryManagedBinary, ManagedBinary, NoManagedBinary};
 
 use crate::transcoding::threads::ExecutorThreads;
 use crate::{AppError, AppResult, AppUseCase, User};
@@ -40,7 +41,7 @@ pub fn is_local(executor_id: &str) -> bool {
 /// The refusal for storage mappings on the local ffmpeg.
 pub fn no_storage_mappings() -> AppError {
     AppError::validation_refused(
-        refusal::NO_STORAGE_MAPPINGS,
+        refusal::LocalFfmpegReason::NoStorageMappings.code(),
         "Scryer's own ffmpeg reads each source where Scryer stores it; it takes no storage mappings.",
     )
 }
@@ -57,12 +58,23 @@ pub struct LocalFfmpegSettings {
 }
 
 /// What Scryer keeps in memory about its own machine as an executor.
-#[derive(Default)]
 pub struct LocalRuns {
     /// Installs and updates of the managed ffmpeg.
     pub(crate) install: install::InstallState,
+    /// Installs and updates of the managed worker.
+    pub(crate) worker_install: install::InstallState,
     /// The local transcode worker's supervisor.
     pub(crate) worker: std::sync::Arc<crate::transcoding::local_worker::LocalWorker>,
+}
+
+impl Default for LocalRuns {
+    fn default() -> Self {
+        Self {
+            install: install::InstallState::new(release::Product::Ffmpeg),
+            worker_install: install::InstallState::new(release::Product::Worker),
+            worker: Default::default(),
+        }
+    }
 }
 
 impl AppUseCase {
@@ -81,7 +93,11 @@ impl AppUseCase {
     }
 
     pub(crate) fn managed_ffmpeg(&self) -> Option<PathBuf> {
-        self.services.config.managed_ffmpeg.active_ffmpeg()
+        self.services.config.managed_ffmpeg.active()
+    }
+
+    pub(crate) fn managed_worker(&self) -> Option<PathBuf> {
+        self.services.config.managed_worker.active()
     }
 
     /// The local ffmpeg's settings.
@@ -107,9 +123,9 @@ impl AppUseCase {
     }
 
     /// Turn the local ffmpeg on or off. It may be turned on before a managed
-    /// ffmpeg is installed: it takes jobs once one is. It cannot be turned on
-    /// on a small host. Turning it off leaves a running job to the
-    /// dispatcher, which puts it back in the queue.
+    /// ffmpeg is installed: it takes jobs once one is. Turning it on installs
+    /// the managed worker when it is not in place. Turning it off leaves a
+    /// running job to the dispatcher, which puts it back in the queue.
     pub async fn set_transcode_local_ffmpeg_enabled(
         &self,
         actor: &User,
@@ -123,12 +139,15 @@ impl AppUseCase {
         if enabled {
             self.ensure_transcoding_allowed()?;
         }
-        let value = serde_json::to_string(&enabled)
+        let value = scryer_codec::json::to_string(&enabled)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.store_local_ffmpeg_setting(actor, LOCAL_FFMPEG_ENABLED_KEY, value)
             .await?;
         // The next dispatch pass starts or stops the local worker.
         self.ring_transcode_queue();
+        if enabled {
+            self.ensure_managed_worker().await;
+        }
         info!(
             enabled,
             "saved whether Scryer's own ffmpeg takes transcode jobs"
@@ -142,7 +161,7 @@ impl AppUseCase {
         actor: &User,
         threads: ExecutorThreads,
     ) -> AppResult<()> {
-        let value = serde_json::to_string(&threads.stored())
+        let value = scryer_codec::json::to_string(&threads.stored())
             .map_err(|error| AppError::Repository(error.to_string()))?;
         self.store_local_ffmpeg_setting(actor, LOCAL_FFMPEG_CPU_THREADS_KEY, value)
             .await?;
@@ -154,7 +173,7 @@ impl AppUseCase {
         self.sync_started_worker(LOCAL_EXECUTOR_ID, threads).await
     }
 
-    async fn store_local_ffmpeg_setting(
+    pub(crate) async fn store_local_ffmpeg_setting(
         &self,
         actor: &User,
         key: &str,

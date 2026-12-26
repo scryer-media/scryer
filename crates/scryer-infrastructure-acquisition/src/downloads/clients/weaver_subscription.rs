@@ -23,16 +23,20 @@ use scryer_application::{
 };
 use scryer_domain::{CompletedDownload, DownloadClientConfig, DownloadQueueItem};
 use serde_json::{Value, json};
-use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
+use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message, Utf8Bytes};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
 use super::weaver::{
-    WeaverCredential, WeaverDocuments, WeaverDownloadClient, WeaverProtocol, WeaverQueueItem,
-    WeaverQueueState, WeaverTorrent, weaver_item_to_queue_item,
+    WeaverCredential, WeaverDocuments, WeaverDownloadClient, WeaverErrorCode, WeaverProtocol,
+    WeaverQueueItem, WeaverQueueState, WeaverTorrent, weaver_item_to_queue_item,
     weaver_torrent_to_completed_download,
 };
 use crate::graphql::weaver as graphql_docs;
+
+#[path = "weaver_subscription_frame.rs"]
+mod frame;
+use frame::{SubscriptionId, WsFrameType};
 
 /// `torrentRowUpdates` takes at most this many ids. Torrents past it are
 /// still read by every snapshot, event and reconcile tick; only their pushed
@@ -96,36 +100,43 @@ const QUEUE_EVENTS_QUERY: &str = r#"
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct QueueSnapshotsPayload {
-    queue_snapshots: QueueSnapshotPayload,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct QueueSnapshotPayload {
     items: Vec<WeaverQueueItem>,
 }
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct QueueEventsPayload {
-    queue_events: QueueEventPayload,
-}
-
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct QueueEventPayload {
     cursor: String,
-    kind: String,
+    kind: WeaverQueueEventKind,
     #[serde(default)]
     item_id: Option<u64>,
     item: Option<WeaverQueueItem>,
 }
 
-#[derive(Debug, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct TorrentRowUpdatesPayload {
-    torrent_row_updates: TorrentRowUpdatePayload,
+/// What one Weaver queue event reports, as Weaver's `QueueEventKind` names it.
+/// A kind this build does not know reads as `Unknown` and is handled like a
+/// change to the item it carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum WeaverQueueEventKind {
+    /// A job was added to the queue.
+    ItemCreated,
+    /// A job changed state.
+    ItemStateChanged,
+    /// A job made progress.
+    ItemProgress,
+    /// A job needs attention.
+    ItemAttention,
+    /// A job finished.
+    ItemCompleted,
+    /// A job left the queue; the event may carry only its id.
+    ItemRemoved,
+    /// The global state changed, or many jobs changed at once.
+    GlobalStateChanged,
+    /// A kind newer than this build.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -136,6 +147,25 @@ struct TorrentRowUpdatePayload {
     #[serde(default)]
     removed_ids: Vec<u64>,
 }
+
+/// The bounds on one subscription message. A queue snapshot carries every
+/// job in Weaver's live queue at about 0.75 KiB per job as selected here, so
+/// 10,000 queued jobs make a 7.5 MiB message; tungstenite's own 16 MiB frame
+/// cap would refuse a queue past about 22,000 jobs. A message may be as
+/// large as a listing reply and no larger: the JSON decoder's own cap, about
+/// 350,000 jobs. Frames get the same cap so a server that sends a snapshot
+/// as one frame is not refused below it. The buffers grow with what arrives;
+/// nothing is reserved up front.
+fn subscription_socket_config() -> tokio_tungstenite::tungstenite::protocol::WebSocketConfig {
+    let max = scryer_codec::json::Limits::DEFAULT.max_bytes;
+    tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(max))
+        .max_frame_size(Some(max))
+}
+
+/// Messages longer than this are decoded off the async runtime. Every frame
+/// but a snapshot of a large queue sits below it.
+const OFF_RUNTIME_FRAME_BYTES: usize = 64 * 1024;
 
 /// Number of consecutive WebSocket failures before falling back to HTTP polling.
 const POLL_FALLBACK_THRESHOLD: u32 = 3;
@@ -611,13 +641,22 @@ impl<'a> WsMessageState<'a> {
     /// Apply one queue event; true when the set of held torrent jobs changed.
     fn apply_event(
         &mut self,
-        kind: &str,
+        kind: WeaverQueueEventKind,
         item_id: Option<u64>,
         item: Option<&WeaverQueueItem>,
     ) -> bool {
-        if kind == "ITEM_REMOVED" {
-            let id = item.map(|item| item.id).or(item_id);
-            return id.is_some_and(|id| self.torrent_jobs.remove(&id).is_some());
+        match kind {
+            WeaverQueueEventKind::ItemRemoved => {
+                let id = item.map(|item| item.id).or(item_id);
+                return id.is_some_and(|id| self.torrent_jobs.remove(&id).is_some());
+            }
+            WeaverQueueEventKind::ItemCreated
+            | WeaverQueueEventKind::ItemStateChanged
+            | WeaverQueueEventKind::ItemProgress
+            | WeaverQueueEventKind::ItemAttention
+            | WeaverQueueEventKind::ItemCompleted
+            | WeaverQueueEventKind::GlobalStateChanged
+            | WeaverQueueEventKind::Unknown => {}
         }
         let Some(item) = item else {
             return false;
@@ -640,7 +679,7 @@ impl<'a> WsMessageState<'a> {
 
 fn snapshot_subscribe_message(documents: WeaverDocuments) -> Value {
     json!({
-        "id": "snapshot",
+        "id": SubscriptionId::SNAPSHOT,
         "type": "subscribe",
         "payload": {
             "query": match documents {
@@ -658,7 +697,7 @@ fn snapshot_subscribe_message(documents: WeaverDocuments) -> Value {
 
 fn events_subscribe_message(documents: WeaverDocuments, after: Option<&str>) -> Value {
     json!({
-        "id": "events",
+        "id": SubscriptionId::EVENTS,
         "type": "subscribe",
         "payload": {
             "query": match documents {
@@ -781,7 +820,13 @@ async fn run_authenticated_subscription(
         request = request.with_header("Authorization", format!("Bearer {bearer}"));
     }
 
-    let (ws_stream, _response) = match tokio_tungstenite::connect_async(request).await {
+    let (ws_stream, _response) = match tokio_tungstenite::connect_async_with_config(
+        request,
+        Some(subscription_socket_config()),
+        false,
+    )
+    .await
+    {
         Ok(pair) => pair,
         Err(e) => {
             return SubscriptionOutcome::ConnectError(format!("WebSocket connect failed: {e}"));
@@ -839,14 +884,14 @@ async fn run_authenticated_subscription(
             );
         }
     };
-    let ack_json: Value = match serde_json::from_str(ack_text) {
-        Ok(v) => v,
+    let ack = match frame::decode_frame(ack_text) {
+        Ok(frame) => frame,
         Err(e) => return SubscriptionOutcome::ConnectError(format!("invalid ack json: {e}")),
     };
-    let msg_type = ack_json.get("type").and_then(Value::as_str).unwrap_or("");
-    if msg_type != "connection_ack" {
+    if ack.kind != WsFrameType::ConnectionAck {
         return SubscriptionOutcome::ConnectError(format!(
-            "expected connection_ack, got {msg_type}"
+            "expected connection_ack, got {:?}",
+            ack.kind
         ));
     }
 
@@ -893,14 +938,9 @@ async fn run_authenticated_subscription(
 
         match msg {
             Message::Text(text) => {
-                if let Err(e) = handle_ws_message(
-                    text.as_ref(),
-                    &mut write,
-                    bridge_client,
-                    ingest,
-                    &mut message_state,
-                )
-                .await
+                if let Err(e) =
+                    handle_ws_message(text, &mut write, bridge_client, ingest, &mut message_state)
+                        .await
                 {
                     return SubscriptionOutcome::Disconnected(e);
                 }
@@ -916,8 +956,21 @@ async fn run_authenticated_subscription(
     }
 }
 
+/// Decodes one subscription message, off the async runtime when it is
+/// large enough to hold a worker thread up.
+async fn decode_ws_message(text: Utf8Bytes) -> Result<frame::WsFrame, String> {
+    let decoded = if text.len() > OFF_RUNTIME_FRAME_BYTES {
+        tokio::task::spawn_blocking(move || frame::decode_frame(text.as_str()))
+            .await
+            .map_err(|e| format!("ws message decode did not finish: {e}"))?
+    } else {
+        frame::decode_frame(text.as_str())
+    };
+    decoded.map_err(|e| format!("invalid ws message json: {e}"))
+}
+
 async fn handle_ws_message<S>(
-    text: &str,
+    text: Utf8Bytes,
     write: &mut futures_util::stream::SplitSink<S, Message>,
     bridge_client: &WeaverSubscriptionBridgeClient,
     ingest: &TrackedDownloadSnapshotIngestHandle,
@@ -927,33 +980,39 @@ where
     S: futures_util::Sink<Message> + Unpin,
     <S as futures_util::Sink<Message>>::Error: std::fmt::Display,
 {
-    let json: Value =
-        serde_json::from_str(text).map_err(|e| format!("invalid ws message json: {e}"))?;
-    let msg_type = json.get("type").and_then(Value::as_str).unwrap_or("");
+    let frame = decode_ws_message(text).await?;
 
-    match msg_type {
-        "next" => {
-            let subscription_id = json.get("id").and_then(Value::as_str).unwrap_or("");
+    // Weaver no longer holds the events after this position. It says so in an
+    // `error` frame or in a `next` frame, and may or may not end the stream
+    // after it. Every form ends this connection with the position dropped, so
+    // the reconnect reads the whole queue again and follows events from there.
+    if frame.id == SubscriptionId::Events && frame.payload.has_error(WeaverErrorCode::CursorExpired)
+    {
+        state.stream.last_cursor = None;
+        warn!(
+            client_id = bridge_client.client_id.as_str(),
+            "weaver queueEvents position expired; dropping it and rereading the queue"
+        );
+        return Err("queueEvents position expired".into());
+    }
+
+    match frame.kind {
+        WsFrameType::Next => {
+            let subscription_id = frame.id;
             // `data: null` carries nothing to apply.
-            let payload = json
-                .get("payload")
-                .and_then(|p| p.get("data"))
-                .filter(|data| !data.is_null())
-                .cloned();
-
-            if let Some(payload) = payload {
+            if let Some(data) = frame.payload.into_data() {
                 match subscription_id {
-                    "snapshot" => {
-                        let mut parsed: QueueSnapshotsPayload = serde_json::from_value(payload)
-                            .map_err(|e| format!("invalid queueSnapshots payload: {e}"))?;
+                    SubscriptionId::Snapshot => {
+                        let mut snapshot = data.queue_snapshots.ok_or_else(|| {
+                            format!(
+                                "invalid queueSnapshots payload: {}",
+                                frame::missing_root("queueSnapshots")
+                            )
+                        })?;
                         if state.stream.documents == WeaverDocuments::NzbOnly {
-                            parsed
-                                .queue_snapshots
-                                .items
-                                .iter_mut()
-                                .for_each(mark_nzb_only);
+                            snapshot.items.iter_mut().for_each(mark_nzb_only);
                         }
-                        let jobs = &parsed.queue_snapshots.items;
+                        let jobs = &snapshot.items;
                         let items = map_weaver_items(bridge_client, jobs);
                         let prefetched = torrent_completed_downloads(bridge_client, jobs);
                         publish_authoritative_weaver_snapshot(
@@ -966,30 +1025,37 @@ where
                         state.replace_torrent_jobs(jobs);
                         sync_torrent_row_subscription(write, state).await?;
                     }
-                    "events" => {
-                        let mut parsed: QueueEventsPayload = serde_json::from_value(payload)
-                            .map_err(|e| format!("invalid queueEvents payload: {e}"))?;
+                    SubscriptionId::Events => {
+                        let mut event = data.queue_events.ok_or_else(|| {
+                            format!(
+                                "invalid queueEvents payload: {}",
+                                frame::missing_root("queueEvents")
+                            )
+                        })?;
                         if state.stream.documents == WeaverDocuments::NzbOnly
-                            && let Some(item) = parsed.queue_events.item.as_mut()
+                            && let Some(item) = event.item.as_mut()
                         {
                             mark_nzb_only(item);
                         }
-                        state.stream.last_cursor = Some(parsed.queue_events.cursor.clone());
-                        let kind = parsed.queue_events.kind.as_str();
-                        let item = parsed.queue_events.item.as_ref();
+                        state.stream.last_cursor = Some(event.cursor.clone());
+                        let kind = event.kind;
+                        let item = event.item.as_ref();
                         if let Some(item) = item
                             && should_publish_weaver_terminal_delta(kind, item)
                         {
                             publish_weaver_terminal_delta(bridge_client, ingest, item).await;
                         }
-                        if state.apply_event(kind, parsed.queue_events.item_id, item) {
+                        if state.apply_event(kind, event.item_id, item) {
                             sync_torrent_row_subscription(write, state).await?;
                         }
                     }
-                    TORRENT_ROWS_SUBSCRIPTION_ID => {
-                        let parsed: TorrentRowUpdatesPayload = serde_json::from_value(payload)
-                            .map_err(|e| format!("invalid torrentRowUpdates payload: {e}"))?;
-                        let update = parsed.torrent_row_updates;
+                    SubscriptionId::TorrentRows => {
+                        let update = data.torrent_row_updates.ok_or_else(|| {
+                            format!(
+                                "invalid torrentRowUpdates payload: {}",
+                                frame::missing_root("torrentRowUpdates")
+                            )
+                        })?;
                         let changed = update
                             .torrents
                             .into_iter()
@@ -1008,21 +1074,20 @@ where
                             sync_torrent_row_subscription(write, state).await?;
                         }
                     }
-                    _ => {
-                        debug!(subscription_id, "ignoring unknown subscription id");
+                    SubscriptionId::Other => {
+                        debug!("ignoring unknown subscription id");
                     }
                 }
             }
         }
-        "ping" => {
+        WsFrameType::Ping => {
             let _ = write
                 .send(Message::Text(json!({"type": "pong"}).to_string().into()))
                 .await;
         }
-        "error" => {
-            let subscription_id = json.get("id").and_then(Value::as_str).unwrap_or("");
-            let payload = json.get("payload");
-            if subscription_id == TORRENT_ROWS_SUBSCRIPTION_ID {
+        WsFrameType::Error => {
+            let payload = &frame.payload;
+            if frame.id == SubscriptionId::TorrentRows {
                 // The queue stream still carries every torrent row; the next
                 // change to the held torrent jobs opens this one again.
                 warn!(?payload, "weaver torrentRowUpdates subscription refused");
@@ -1032,15 +1097,15 @@ where
             warn!(?payload, "weaver subscription error");
             return Err("subscription error from server".into());
         }
-        "complete" => {
-            if json.get("id").and_then(Value::as_str) == Some(TORRENT_ROWS_SUBSCRIPTION_ID) {
+        WsFrameType::Complete => {
+            if frame.id == SubscriptionId::TorrentRows {
                 state.subscribed_torrent_ids.clear();
                 return Ok(());
             }
             return Err("subscription completed by server".into());
         }
-        _ => {
-            debug!(msg_type, "ignoring unknown graphql-ws message type");
+        WsFrameType::ConnectionAck | WsFrameType::Other => {
+            debug!(kind = ?frame.kind, "ignoring unknown graphql-ws message type");
         }
     }
 
@@ -1054,14 +1119,26 @@ fn mark_nzb_only(item: &mut WeaverQueueItem) {
 
 /// A torrent whose content is ready is complete for import while it seeds,
 /// so its state changes publish like a completion.
-fn should_publish_weaver_terminal_delta(kind: &str, item: &WeaverQueueItem) -> bool {
-    kind == "ITEM_COMPLETED"
-        || (kind == "ITEM_STATE_CHANGED"
-            && (item.state == WeaverQueueState::Failed
+fn should_publish_weaver_terminal_delta(
+    kind: WeaverQueueEventKind,
+    item: &WeaverQueueItem,
+) -> bool {
+    match kind {
+        WeaverQueueEventKind::ItemCompleted => true,
+        WeaverQueueEventKind::ItemStateChanged => {
+            item.state == WeaverQueueState::Failed
                 || item
                     .torrent
                     .as_ref()
-                    .is_some_and(|torrent| torrent.content_ready)))
+                    .is_some_and(|torrent| torrent.content_ready)
+        }
+        WeaverQueueEventKind::ItemCreated
+        | WeaverQueueEventKind::ItemProgress
+        | WeaverQueueEventKind::ItemAttention
+        | WeaverQueueEventKind::ItemRemoved
+        | WeaverQueueEventKind::GlobalStateChanged
+        | WeaverQueueEventKind::Unknown => false,
+    }
 }
 
 /// The stamped completed rows of the content-ready torrents among `jobs`.
@@ -1331,17 +1408,77 @@ mod tests {
     #[test]
     fn failed_item_state_change_is_a_terminal_delta() {
         assert!(should_publish_weaver_terminal_delta(
-            "ITEM_STATE_CHANGED",
+            WeaverQueueEventKind::ItemStateChanged,
             &queue_item(42, WeaverQueueState::Failed),
         ));
         assert!(!should_publish_weaver_terminal_delta(
-            "ITEM_STATE_CHANGED",
+            WeaverQueueEventKind::ItemStateChanged,
             &queue_item(42, WeaverQueueState::Downloading),
         ));
         assert!(should_publish_weaver_terminal_delta(
-            "ITEM_COMPLETED",
+            WeaverQueueEventKind::ItemCompleted,
             &queue_item(42, WeaverQueueState::Completed),
         ));
+    }
+
+    #[test]
+    fn subscription_messages_are_capped_at_the_listing_bound() {
+        let config = subscription_socket_config();
+        assert_eq!(config.max_message_size, Some(256 * 1024 * 1024));
+        assert_eq!(config.max_frame_size, Some(256 * 1024 * 1024));
+    }
+
+    #[tokio::test]
+    async fn large_and_small_messages_decode_alike() {
+        let item = |id: u64| {
+            json!({
+                "id": id,
+                "name": "Synthetic Show Case3",
+                "originalTitle": "Synthetic.Show.Case3.1080p.WEB-DL.AV1-GRP",
+                "state": "DOWNLOADING",
+                "progressPercent": 1.0,
+                "totalBytes": 100_u64,
+                "attributes": [],
+                "createdAt": "2024-01-01T00:00:00Z"
+            })
+        };
+        for count in [1_u64, 400] {
+            let items = (1..=count).map(item).collect::<Vec<_>>();
+            let text = json!({
+                "type": "next",
+                "id": "snapshot",
+                "payload": { "data": { "queueSnapshots": { "items": items } } }
+            })
+            .to_string();
+            assert_eq!(text.len() > OFF_RUNTIME_FRAME_BYTES, count > 1, "{count}");
+            let snapshot = decode_ws_message(text.into())
+                .await
+                .expect("frame")
+                .payload
+                .into_data()
+                .and_then(|data| data.queue_snapshots)
+                .expect("queueSnapshots");
+            assert_eq!(snapshot.items.len() as u64, count);
+            assert_eq!(snapshot.items.last().map(|item| item.id), Some(count));
+            for (index, decoded) in snapshot.items.iter().enumerate() {
+                assert_eq!(decoded.id, index as u64 + 1);
+                assert_eq!(decoded.name, "Synthetic Show Case3");
+                assert_eq!(
+                    decoded.original_title.as_deref(),
+                    Some("Synthetic.Show.Case3.1080p.WEB-DL.AV1-GRP")
+                );
+                assert_eq!(decoded.state, WeaverQueueState::Downloading);
+                assert_eq!(decoded.progress_percent, 1.0);
+                assert_eq!(decoded.total_bytes, 100);
+                assert!(decoded.attributes.is_empty());
+                assert_eq!(decoded.created_at.to_rfc3339(), "2024-01-01T00:00:00+00:00");
+            }
+        }
+        let malformed = format!(
+            r#"{{"type":"next","id":"snapshot","payload":{{"data":5}},"pad":"{}"}}"#,
+            "x".repeat(OFF_RUNTIME_FRAME_BYTES)
+        );
+        assert!(decode_ws_message(malformed.into()).await.is_err());
     }
 
     /// Weaver's `name` is its parsed title, with the group, resolution and
@@ -1352,31 +1489,35 @@ mod tests {
         assert!(QUEUE_SNAPSHOTS_QUERY.contains("originalTitle"));
         assert!(QUEUE_EVENTS_QUERY.contains("originalTitle"));
 
-        let parsed: QueueSnapshotsPayload = serde_json::from_value(json!({
-            "queueSnapshots": {
-                "items": [{
-                    "id": 7,
-                    "name": "Synthetic Show Case2",
-                    "originalTitle": "Synthetic.Show.Case2.720p.WEB-DL.AV1-GRP",
-                    "state": "DOWNLOADING",
-                    "error": null,
-                    "progressPercent": 10.0,
-                    "totalBytes": 100_u64,
-                    "category": "anime",
-                    "attributes": [],
-                    "clientRequestId": null,
-                    "outputDir": null,
-                    "createdAt": "2024-01-01T00:00:00Z",
-                    "completedAt": null,
-                    "attention": null
-                }],
-                "latestCursor": "1"
-            }
-        }))
+        let data: frame::FrameData = scryer_codec::json::from_str(
+            &json!({
+                "queueSnapshots": {
+                    "items": [{
+                        "id": 7,
+                        "name": "Synthetic Show Case2",
+                        "originalTitle": "Synthetic.Show.Case2.720p.WEB-DL.AV1-GRP",
+                        "state": "DOWNLOADING",
+                        "error": null,
+                        "progressPercent": 10.0,
+                        "totalBytes": 100_u64,
+                        "category": "anime",
+                        "attributes": [],
+                        "clientRequestId": null,
+                        "outputDir": null,
+                        "createdAt": "2024-01-01T00:00:00Z",
+                        "completedAt": null,
+                        "attention": null
+                    }],
+                    "latestCursor": "1"
+                }
+            })
+            .to_string(),
+        )
         .expect("snapshot payload should parse");
+        let snapshot = data.queue_snapshots.expect("queueSnapshots");
         let bridge = WeaverSubscriptionBridgeClient::from_config(&test_config())
             .expect("bridge client should parse");
-        let item = bridge.map_queue_item(&parsed.queue_snapshots.items[0]);
+        let item = bridge.map_queue_item(&snapshot.items[0]);
         assert_eq!(item.title_name, "Synthetic.Show.Case2.720p.WEB-DL.AV1-GRP");
     }
 
@@ -1755,21 +1896,25 @@ mod tests {
     fn the_torrent_row_set_follows_queue_events_and_is_capped() {
         let mut stream = BridgeStreamState::default();
         let mut state = WsMessageState::new(&mut stream);
-        assert!(state.apply_event("ITEM_ADDED", None, Some(&torrent_queue_item(9, false))));
+        assert!(state.apply_event(
+            WeaverQueueEventKind::ItemCreated,
+            None,
+            Some(&torrent_queue_item(9, false))
+        ));
         // The same torrent again does not change the set.
         assert!(!state.apply_event(
-            "ITEM_STATE_CHANGED",
+            WeaverQueueEventKind::ItemStateChanged,
             None,
             Some(&torrent_queue_item(9, true))
         ));
         // NZB jobs never enter it.
         assert!(!state.apply_event(
-            "ITEM_ADDED",
+            WeaverQueueEventKind::Unknown,
             None,
             Some(&queue_item(10, WeaverQueueState::Queued))
         ));
         // A removal carries the id alone.
-        assert!(state.apply_event("ITEM_REMOVED", Some(9), None));
+        assert!(state.apply_event(WeaverQueueEventKind::ItemRemoved, Some(9), None));
         assert!(state.wanted_torrent_ids().is_empty());
 
         let jobs = (1..=600)
@@ -1786,11 +1931,11 @@ mod tests {
     #[test]
     fn a_content_ready_torrent_state_change_publishes_like_a_completion() {
         assert!(should_publish_weaver_terminal_delta(
-            "ITEM_STATE_CHANGED",
+            WeaverQueueEventKind::ItemStateChanged,
             &torrent_queue_item(9, true)
         ));
         assert!(!should_publish_weaver_terminal_delta(
-            "ITEM_STATE_CHANGED",
+            WeaverQueueEventKind::ItemStateChanged,
             &torrent_queue_item(9, false)
         ));
     }
@@ -1825,7 +1970,7 @@ mod tests {
             }}}
         });
         handle_ws_message(
-            &snapshot.to_string(),
+            snapshot.to_string().into(),
             &mut write,
             &bridge,
             &ingest,
@@ -1869,9 +2014,15 @@ mod tests {
                 "torrents": [torrent_row(91, true, true)]
             }}}
         });
-        handle_ws_message(&row.to_string(), &mut write, &bridge, &ingest, &mut state)
-            .await
-            .expect("row handled");
+        handle_ws_message(
+            row.to_string().into(),
+            &mut write,
+            &bridge,
+            &ingest,
+            &mut state,
+        )
+        .await
+        .expect("row handled");
         let update = rx.recv().await.expect("torrent row delta");
         assert!(matches!(update.scope, TrackedDownloadSnapshotScope::Delta));
         assert_eq!(
@@ -1889,7 +2040,7 @@ mod tests {
             }}}
         });
         handle_ws_message(
-            &removed.to_string(),
+            removed.to_string().into(),
             &mut write,
             &bridge,
             &ingest,
@@ -1901,6 +2052,107 @@ mod tests {
         assert_eq!(sent.len(), 2);
         assert_eq!(sent[1]["id"], TORRENT_ROWS_SUBSCRIPTION_ID);
         assert_eq!(sent[1]["type"], "complete");
+    }
+
+    // ── An event position Weaver no longer holds ────────────────────────
+
+    /// Handles `frame` on a connection holding position "41"; returns what
+    /// the handler answered and the position kept for the next connect.
+    async fn handle_at_position(frame: Value) -> (Result<(), String>, Option<String>) {
+        let bridge = WeaverSubscriptionBridgeClient::from_config(&test_config())
+            .expect("bridge client should parse");
+        let (tx, _rx) = tokio::sync::mpsc::channel(1);
+        let ingest = TrackedDownloadSnapshotIngestHandle::new(tx);
+        let (mut write, _read) = RecordingSocket::default().split();
+        let mut stream = BridgeStreamState {
+            last_cursor: Some("41".to_string()),
+            documents: WeaverDocuments::Torrents,
+        };
+        let mut state = WsMessageState::new(&mut stream);
+        let handled = handle_ws_message(
+            frame.to_string().into(),
+            &mut write,
+            &bridge,
+            &ingest,
+            &mut state,
+        )
+        .await;
+        (handled, stream.last_cursor)
+    }
+
+    fn weaver_errors(code: &str) -> Value {
+        json!([{
+            "message": "synthetic refusal",
+            "path": ["queueEvents"],
+            "extensions": { "code": code }
+        }])
+    }
+
+    #[tokio::test]
+    async fn an_error_frame_for_an_expired_cursor_drops_the_position_and_reconnects() {
+        let (handled, position) = handle_at_position(json!({
+            "id": "events", "type": "error", "payload": weaver_errors("CURSOR_EXPIRED")
+        }))
+        .await;
+        assert!(handled.is_err(), "the connection ends");
+        assert_eq!(position, None);
+        let resubscribe = events_subscribe_message(WeaverDocuments::NzbOnly, position.as_deref());
+        assert_eq!(resubscribe["payload"]["variables"]["after"], Value::Null);
+    }
+
+    // A newer Weaver follows this frame with `complete`. The position is gone
+    // before that arrives, and a `complete` alone would have kept it.
+    #[tokio::test]
+    async fn an_expired_cursor_ahead_of_complete_drops_the_position_and_reconnects() {
+        let (handled, position) = handle_at_position(json!({
+            "id": "events", "type": "next",
+            "payload": { "data": null, "errors": weaver_errors("CURSOR_EXPIRED") }
+        }))
+        .await;
+        assert!(handled.is_err(), "the connection ends");
+        assert_eq!(position, None);
+
+        let (handled, position) =
+            handle_at_position(json!({ "id": "events", "type": "complete" })).await;
+        assert!(handled.is_err(), "the connection ends");
+        assert_eq!(position.as_deref(), Some("41"));
+    }
+
+    // An older Weaver keeps the stream open after the error, so this frame is
+    // the only sign. The code is read before the data, whatever shape that has.
+    #[tokio::test]
+    async fn an_expired_cursor_on_a_stream_left_open_drops_the_position_and_reconnects() {
+        for payload in [
+            json!({ "errors": weaver_errors("CURSOR_EXPIRED") }),
+            json!({ "data": {}, "errors": weaver_errors("CURSOR_EXPIRED") }),
+            json!({ "data": { "queueEvents": null }, "errors": weaver_errors("CURSOR_EXPIRED") }),
+        ] {
+            let (handled, position) = handle_at_position(json!({
+                "id": "events", "type": "next", "payload": payload.clone()
+            }))
+            .await;
+            assert!(handled.is_err(), "the connection ends: {payload}");
+            assert_eq!(position, None, "{payload}");
+        }
+    }
+
+    #[tokio::test]
+    async fn another_error_code_keeps_the_position() {
+        let (handled, position) = handle_at_position(json!({
+            "id": "events", "type": "error", "payload": weaver_errors("CURSOR_INVALID")
+        }))
+        .await;
+        assert!(handled.is_err(), "the connection ends");
+        assert_eq!(position.as_deref(), Some("41"));
+
+        // In a `next` frame without data it is passed over, as before.
+        let (handled, position) = handle_at_position(json!({
+            "id": "events", "type": "next",
+            "payload": { "data": null, "errors": weaver_errors("STORAGE_NOT_ANSWERING") }
+        }))
+        .await;
+        assert!(handled.is_ok(), "the connection stays");
+        assert_eq!(position.as_deref(), Some("41"));
     }
 
     async fn bridge_reporting(
@@ -2031,9 +2283,15 @@ mod tests {
         let mut state = WsMessageState::new(&mut stream);
 
         let empty = json!({ "id": "snapshot", "type": "next", "payload": { "data": null } });
-        handle_ws_message(&empty.to_string(), &mut write, &bridge, &ingest, &mut state)
-            .await
-            .expect("a frame without data keeps the connection");
+        handle_ws_message(
+            empty.to_string().into(),
+            &mut write,
+            &bridge,
+            &ingest,
+            &mut state,
+        )
+        .await
+        .expect("a frame without data keeps the connection");
 
         let snapshot = json!({
             "id": "snapshot",
@@ -2058,7 +2316,7 @@ mod tests {
             }}}
         });
         handle_ws_message(
-            &snapshot.to_string(),
+            snapshot.to_string().into(),
             &mut write,
             &bridge,
             &ingest,

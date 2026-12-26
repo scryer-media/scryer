@@ -11,11 +11,98 @@ use scryer_domain::{
     DomainExternalIds, ExecutionMode, Id, MediaFacet, NewDomainEvent,
     PostProcessingCompletedEventData, PostProcessingResult, PostProcessingScript,
     PostProcessingScriptRun, ScriptRunStatus, ScriptSchedule, ScriptTrigger, ScriptType,
-    TitleContextSnapshot, User,
+    StoredFacets, TitleContextSnapshot, User,
 };
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+/// Why a change to a post-processing script was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScriptRefusal {
+    /// A submitted facet list names a facet Scryer does not know.
+    FacetInvalid,
+    /// The script's stored facets cannot be read, so it cannot be turned on
+    /// until facets are chosen for it.
+    FacetsUnreadable,
+}
+
+impl ScriptRefusal {
+    pub const ALL: &'static [Self] = &[Self::FacetInvalid, Self::FacetsUnreadable];
+
+    /// The stable code clients read.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::FacetInvalid => "SCRIPTS_FACET_INVALID",
+            Self::FacetsUnreadable => "SCRIPTS_FACETS_UNREADABLE",
+        }
+    }
+
+    /// The refusal a code names, or `None` for a code this build does not know.
+    pub fn parse(code: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|refusal| refusal.code() == code)
+    }
+
+    const fn message(self) -> &'static str {
+        match self {
+            Self::FacetInvalid => "a script's facets must be movie, series or anime",
+            Self::FacetsUnreadable => {
+                "this script's stored facets cannot be read; choose its facets before enabling it"
+            }
+        }
+    }
+
+    fn into_app_error(self) -> AppError {
+        AppError::validation_refused(self.code(), self.message())
+    }
+}
+
+/// The stored form of a script's facets. An unknown facet is refused, because
+/// the script would never run for it. One the script already holds may stay, so
+/// it does not block an unrelated edit.
+fn submitted_script_facets(
+    submitted: StoredFacets,
+    stored: &StoredFacets,
+) -> crate::AppResult<StoredFacets> {
+    let refused = submitted
+        .iter()
+        .any(|entry| entry.known().is_none() && !stored.iter().any(|held| held == entry));
+    if refused {
+        return Err(ScriptRefusal::FacetInvalid.into_app_error());
+    }
+    Ok(submitted)
+}
+
+/// Apply submitted facets and the submitted switch to a stored script; `None`
+/// leaves the value as it is. While the stored facets cannot be read the script
+/// is shown off with no facets, so an empty list or an off switch submitted for
+/// it says nothing and both stored values stay. Once facets are chosen it is on
+/// only if the same submission turns it on.
+pub fn apply_submitted_script_reach(
+    script: &mut PostProcessingScript,
+    applied_facets: Option<Vec<String>>,
+    enabled: Option<bool>,
+) -> crate::AppResult<()> {
+    let was_unreadable = script.facets_unreadable();
+    if let Some(submitted) = applied_facets
+        && !(was_unreadable && submitted.is_empty())
+    {
+        script.applied_facets = StoredFacets::read(submitted);
+    }
+    match enabled {
+        Some(true) if script.facets_unreadable() => {
+            return Err(ScriptRefusal::FacetsUnreadable.into_app_error());
+        }
+        _ if script.facets_unreadable() => {}
+        Some(enabled) => script.enabled = enabled,
+        None if was_unreadable => script.enabled = false,
+        None => {}
+    }
+    Ok(())
+}
 
 /// Context passed from the import pipeline into post-processing.
 /// All fields that the caller already has are included here so the
@@ -166,7 +253,9 @@ impl AppUseCase {
     ) -> crate::AppResult<PostProcessingScript> {
         self.require_script_trigger_permission(actor, script.trigger)
             .await?;
-        let script = normalize_script_trigger(script)?;
+        let mut script = normalize_script_trigger(script)?;
+        script.applied_facets =
+            submitted_script_facets(script.applied_facets, &StoredFacets::default())?;
         let created = self
             .services
             .customization
@@ -217,11 +306,13 @@ impl AppUseCase {
             .await?;
         if script.trigger != stored.trigger {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCRIPT_S_TRIGGER_CANNOT_CHANGED_AFTER_CREATED,
+                crate::ImportReason::ScriptSTriggerCannotChangedAfterCreated,
                 "a script's trigger cannot be changed after it is created".to_string(),
             ));
         }
-        let script = normalize_script_trigger(script)?;
+        let mut script = normalize_script_trigger(script)?;
+        script.applied_facets =
+            submitted_script_facets(script.applied_facets, &stored.applied_facets)?;
         let updated = self
             .services
             .customization
@@ -280,6 +371,9 @@ impl AppUseCase {
         let mut script = self.load_post_processing_script(id).await?;
         self.require_script_trigger_permission(actor, script.trigger)
             .await?;
+        if script.facets_unreadable() {
+            return Err(ScriptRefusal::FacetsUnreadable.into_app_error());
+        }
         script.enabled = !script.enabled;
         script.updated_at = Utc::now();
         let updated = self
@@ -308,7 +402,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::import::SCRIPT_NOT_FOUND,
+                    crate::ImportReason::ScriptNotFound,
                     format!("script {id} not found"),
                 )
             })
@@ -326,7 +420,7 @@ fn normalize_script_trigger(
         ScriptTrigger::Schedule => {
             let schedule = script.schedule.as_mut().ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::import::SCHEDULED_SCRIPTS_REQUIRE_SCHEDULE,
+                    crate::ImportReason::ScheduledScriptsRequireSchedule,
                     "scheduled scripts require a schedule".to_string(),
                 )
             })?;
@@ -374,7 +468,7 @@ pub async fn run_post_processing(ctx: PostProcessingContext) -> crate::AppResult
         .services
         .customization
         .pp_scripts
-        .list_enabled_for_facet(facet_str)
+        .list_enabled_for_facet(&ctx.facet)
         .await?;
 
     if scripts.is_empty() {
@@ -383,7 +477,7 @@ pub async fn run_post_processing(ctx: PostProcessingContext) -> crate::AppResult
 
     // Build the JSON metadata payload once for all scripts.
     let env_payload = build_script_env_payload(&ctx, facet_str);
-    let env_json = serde_json::to_string(&env_payload).unwrap_or_default();
+    let env_json = script_env_json(&env_payload);
     let interpreters = ctx.app.script_interpreter_config().await;
 
     // Partition by execution mode.
@@ -440,6 +534,15 @@ pub async fn run_post_processing(ctx: PostProcessingContext) -> crate::AppResult
     }
 
     Ok(())
+}
+
+/// The metadata payload as the text a script receives.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "handed to the operator's script, whose parser sees the same number spellings every earlier release wrote"
+)]
+fn script_env_json(payload: &serde_json::Value) -> String {
+    serde_json::to_string(payload).unwrap_or_default()
 }
 
 fn build_script_env_payload(ctx: &PostProcessingContext, facet_str: &str) -> serde_json::Value {
@@ -698,5 +801,51 @@ async fn persist_run_record(app: &AppUseCase, run: PostProcessingScriptRun) {
             title_id = ?title_id,
             "failed to record post-processing script run"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn refusal_codes_are_distinct_prefixed_and_read_back() {
+        let codes: BTreeSet<_> = ScriptRefusal::ALL.iter().map(|it| it.code()).collect();
+        assert_eq!(codes.len(), ScriptRefusal::ALL.len());
+        for refusal in ScriptRefusal::ALL {
+            assert!(refusal.code().starts_with("SCRIPTS_"));
+            assert_eq!(ScriptRefusal::parse(refusal.code()), Some(*refusal));
+        }
+        assert_eq!(ScriptRefusal::parse("SCRIPTS_SOMETHING_ELSE"), None);
+    }
+
+    #[test]
+    fn a_script_takes_known_facets_and_keeps_an_unknown_one_it_already_holds() {
+        let list = |values: &[&str]| StoredFacets::read(values.iter().copied());
+        let none = StoredFacets::default();
+        assert_eq!(
+            submitted_script_facets(list(&["Movie", "anime"]), &none)
+                .unwrap()
+                .to_strings(),
+            ["movie", "anime"]
+        );
+        assert!(
+            submitted_script_facets(list(&[]), &none)
+                .unwrap()
+                .is_empty()
+        );
+
+        let error = submitted_script_facets(list(&["movie", "unknown"]), &none).unwrap_err();
+        assert_eq!(error.reason(), Some("SCRIPTS_FACET_INVALID"));
+
+        let stored = list(&["unknown"]);
+        assert_eq!(
+            submitted_script_facets(list(&["unknown", "movie"]), &stored)
+                .unwrap()
+                .to_strings(),
+            ["unknown", "movie"]
+        );
+        assert!(submitted_script_facets(list(&["other"]), &stored).is_err());
     }
 }

@@ -36,6 +36,8 @@ async fn seed_title(ctx: &TestContext, id: &str) {
 
 async fn seed_title_in_library(ctx: &TestContext, id: &str, library_id: &str) {
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: "Test Title".to_string(),
         facet: MediaFacet::Movie,
@@ -264,7 +266,11 @@ async fn direct_wanted_item_lookup_requires_access_to_item_library() {
 
     let error = ctx
         .app
-        .get_wanted_item(&viewer, &wanted.id)
+        .get_wanted_item(
+            &viewer,
+            &wanted.id,
+            scryer_application::ExplanationRead::Read,
+        )
         .await
         .expect_err("viewer should not see another library wanted item");
     assert_matches!(

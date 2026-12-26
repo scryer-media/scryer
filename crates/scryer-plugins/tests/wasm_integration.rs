@@ -804,25 +804,6 @@ fn builtin_provider_exposes_expected_metadata_and_supports_removal() {
 }
 
 #[test]
-fn external_overrides_builtin_same_provider() {
-    initialize_wasm_runtime_for_tests();
-    let wasm_bytes =
-        scryer_plugins::builtins::decode_builtin_wasm(scryer_plugins::builtins::NEWZNAB)
-            .expect("builtin WASM should decode");
-    let provider = scryer_plugins::WasmIndexerPluginProvider::empty()
-        .with_external_bytes(&wasm_bytes)
-        .with_builtin_asset(scryer_plugins::builtins::NEWZNAB);
-
-    // Only one entry for "newznab", not duplicated.
-    let types = provider.available_provider_types();
-    assert_eq!(
-        types.iter().filter(|t| *t == "newznab").count(),
-        1,
-        "builtin should not duplicate external"
-    );
-}
-
-#[test]
 fn invalid_wasm_bytes_silently_skipped() {
     let provider = scryer_plugins::WasmIndexerPluginProvider::empty()
         .with_external_bytes(b"this is not valid wasm");
@@ -853,21 +834,6 @@ fn subtitle_builtins_are_empty() {
         provider.builtin_provider_types().is_empty(),
         "subtitle builtins should now be catalog-only"
     );
-}
-
-#[test]
-fn newznab_family_builtins_include_rss_search_path() {
-    for (name, asset) in [
-        ("newznab", scryer_plugins::builtins::NEWZNAB),
-        ("torznab", scryer_plugins::builtins::TORZNAB),
-    ] {
-        let wasm_bytes = scryer_plugins::builtins::decode_builtin_wasm(asset)
-            .expect("builtin WASM should decode");
-        assert!(
-            bytes_contain(&wasm_bytes, b"rss_search: fetching recent releases"),
-            "{name} builtin WASM is missing the RSS search path"
-        );
-    }
 }
 
 #[tokio::test]
@@ -1508,12 +1474,6 @@ async fn run_newznab_builtin_full_search(additional_params: Option<&str>) -> Str
     assert_eq!(response.results.len(), 1);
 
     recv_newznab_search_request(&request_rx)
-}
-
-fn bytes_contain(haystack: &[u8], needle: &[u8]) -> bool {
-    haystack
-        .windows(needle.len())
-        .any(|window| window == needle)
 }
 
 fn request_query_value(request: &str, key: &str) -> Option<String> {

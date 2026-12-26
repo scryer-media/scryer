@@ -171,6 +171,23 @@ fn saturating_u16(value: usize) -> u16 {
     u16::try_from(value).unwrap_or(u16::MAX)
 }
 
+/// Whether a probed file's audio tracks speak two or more languages.
+///
+/// Read from the tracks themselves, tag first and track title second. A track
+/// whose language is unknown counts for nothing, so a second untagged track (an
+/// audio description, a commentary) does not make a file dual audio.
+pub(crate) fn file_has_dual_language_audio(audio_streams: &[crate::AudioStreamDetail]) -> bool {
+    let mut first: Option<String> = None;
+    for code in audio_streams.iter().flat_map(resolved_track_languages) {
+        match &first {
+            None => first = Some(code),
+            Some(seen) if *seen != code => return true,
+            Some(_) => {}
+        }
+    }
+    false
+}
+
 /// The audio languages a probed file carries, for ranking.
 ///
 /// Per-track tags win, then track titles. When any track stays unresolved, or
@@ -215,6 +232,60 @@ pub(crate) fn file_audio_languages(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn track(language: Option<&str>, name: Option<&str>) -> crate::AudioStreamDetail {
+        crate::AudioStreamDetail {
+            codec: Some("aac".into()),
+            profile: None,
+            channels: Some(6),
+            language: language.map(str::to_owned),
+            name: name.map(str::to_owned),
+            bitrate_kbps: None,
+        }
+    }
+
+    #[test]
+    fn dual_audio_needs_two_distinct_track_languages() {
+        for (tracks, expected) in [
+            (vec![track(None, None), track(None, None)], false),
+            (
+                vec![track(Some("und"), None), track(Some("und"), None)],
+                false,
+            ),
+            (
+                vec![track(Some("eng"), None), track(Some("en"), None)],
+                false,
+            ),
+            (
+                vec![track(Some("eng"), None), track(None, Some("Commentary"))],
+                false,
+            ),
+            (vec![track(Some("eng"), None)], false),
+            (vec![], false),
+            (
+                vec![track(Some("jpn"), None), track(Some("eng"), None)],
+                true,
+            ),
+            (
+                vec![track(None, Some("Japanese")), track(None, Some("English"))],
+                true,
+            ),
+            (
+                vec![
+                    track(Some("eng"), None),
+                    track(None, None),
+                    track(Some("fra"), None),
+                ],
+                true,
+            ),
+        ] {
+            assert_eq!(
+                file_has_dual_language_audio(&tracks),
+                expected,
+                "{tracks:?}"
+            );
+        }
+    }
 
     fn prefs(preferred: &[&str], optional: &[&str]) -> AudioLanguagePreferences {
         AudioLanguagePreferences {

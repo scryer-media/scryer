@@ -1,5 +1,5 @@
-//! Checking JSON text the way a parse into a [`serde_json::Value`] checks it,
-//! without building the value.
+//! Checking JSON text the way the codec's parse into a
+//! [`serde_json::Value`] checks it, without building the value.
 //!
 //! A writer that already holds a value, or text it wrote from one, can learn
 //! whether a value parse of that text would succeed — and so skip the parse —
@@ -19,16 +19,22 @@ pub enum ValueParseShape {
     /// parse expands in place (and may reject). Only a full parse can say what
     /// such text becomes.
     ExpandsRawValue,
+    /// The text may hold a negative zero, which a codec parse reads as
+    /// `0.0`; a parse and rewrite would not give the text back. Flagged on
+    /// any `-0` outside the walk, so it can also mark text that holds none.
+    MayHoldNegativeZero,
 }
 
 /// Walks `json` with the tokenizer and the string, number, nesting-depth and
-/// trailing-data checks a `serde_json::from_slice::<Value>` call runs, and
-/// fails exactly where that call fails — except for text it reports as
+/// trailing-data checks a `scryer_codec::json::from_slice::<Value>` call runs,
+/// and fails exactly where that call fails — except for text it reports as
 /// [`ValueParseShape::ExpandsRawValue`], which needs that call to decide.
-pub fn check_value_parse(json: &[u8]) -> Result<ValueParseShape, serde_json::Error> {
-    serde_json::from_slice::<Walked>(json).map(|walked| {
+pub fn check_value_parse(json: &[u8]) -> Result<ValueParseShape, scryer_codec::json::JsonError> {
+    scryer_codec::json::from_slice::<Walked>(json).map(|walked| {
         if walked.expands_raw_value {
             ValueParseShape::ExpandsRawValue
+        } else if json.windows(2).any(|pair| pair == b"-0") {
+            ValueParseShape::MayHoldNegativeZero
         } else {
             ValueParseShape::Plain
         }
@@ -180,13 +186,20 @@ mod tests {
             too_deep_objects.into_bytes(),
         ];
         for sample in samples {
-            let value = serde_json::from_slice::<Value>(&sample);
+            let value = scryer_codec::json::from_slice::<Value>(&sample);
             let walked = check_value_parse(&sample);
             match (&value, &walked) {
-                (Ok(_), Ok(ValueParseShape::Plain)) => {}
-                (Err(value), Err(walked)) => {
-                    assert_eq!(value.to_string(), walked.to_string(), "{sample:?}")
-                }
+                (Ok(_), Ok(ValueParseShape::Plain | ValueParseShape::MayHoldNegativeZero)) => {}
+                (Err(value), Err(walked)) => assert_eq!(
+                    (value.kind(), value.line(), value.column(), value.offset()),
+                    (
+                        walked.kind(),
+                        walked.line(),
+                        walked.column(),
+                        walked.offset()
+                    ),
+                    "{sample:?}"
+                ),
                 _ => panic!("{sample:?}: value parse {value:?}, walk {walked:?}"),
             }
         }
@@ -208,6 +221,20 @@ mod tests {
         // Only the first key of an object is classified.
         assert_eq!(
             check_value_parse(br#"{"a":1,"$serde_json::private::RawValue":"[1]"}"#).unwrap(),
+            ValueParseShape::Plain
+        );
+    }
+
+    #[test]
+    fn negative_zero_is_left_to_a_full_parse() {
+        for sample in [&br#"{"seed_ratio":-0.0}"#[..], br#"[-0]"#, br#"{"a":"-0"}"#] {
+            assert_eq!(
+                check_value_parse(sample).unwrap(),
+                ValueParseShape::MayHoldNegativeZero
+            );
+        }
+        assert_eq!(
+            check_value_parse(br#"{"seed_ratio":0.0,"n":-1}"#).unwrap(),
             ValueParseShape::Plain
         );
     }

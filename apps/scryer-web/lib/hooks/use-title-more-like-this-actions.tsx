@@ -3,25 +3,21 @@ import { useNavigate } from "react-router";
 import { useClient } from "urql";
 
 import {
-  AddToCatalogDialog,
-  EMPTY_SEARCH_RESULT,
-} from "@/components/root/add-to-catalog-dialog";
-import { RequestMediaDialog } from "@/components/root/request-media-dialog";
+  CatalogAddDialog,
+  CatalogRequestDialog,
+} from "@/components/root/catalog-action-dialogs";
 import type { TitleMoreLikeThisStripActions } from "@/components/views/title-more-like-this-strip";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useSearchContext } from "@/lib/context/search-context";
+import { viewFromFacet } from "@/lib/facets/helpers";
 import { useDiscoveryItemFacet, useFacets } from "@/lib/facets/use-facets";
 import { useTranslate } from "@/lib/context/translate-context";
 import { titleRouteTargetQuery } from "@/lib/graphql/queries";
-import type { CatalogDiscoveryItem, Facet } from "@/lib/types";
+import type { CatalogDiscoveryItem } from "@/lib/types";
+import type { CatalogDialogTarget } from "@/lib/utils/catalog-dialog-target";
 import { metadataResultForDiscoveryItem } from "@/lib/utils/discovery-actions";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
 import type { ViewId } from "@/components/root/types";
-
-type DiscoveryDialogTarget = {
-  result: ReturnType<typeof metadataResultForDiscoveryItem>;
-  facet: Facet;
-};
 
 type TitleRouteTarget = {
   id: string;
@@ -42,19 +38,6 @@ type UseTitleMoreLikeThisActionsOptions = {
     addedTitleId: string | null;
   }) => Promise<void> | void;
 };
-
-function viewForFacet(facet: string | null | undefined): ViewId | null {
-  switch (facet?.trim().toLowerCase()) {
-    case "movie":
-      return "movies";
-    case "series":
-      return "series";
-    case "anime":
-      return "anime";
-    default:
-      return null;
-  }
-}
 
 function routePathForTitle(target: TitleRouteTarget, view: ViewId): string {
   const slug = target.slug?.trim() || null;
@@ -92,9 +75,9 @@ export function useTitleMoreLikeThisActions({
     [discoveryFacet, hiddenFacets],
   );
   const [addDialogTarget, setAddDialogTarget] =
-    React.useState<DiscoveryDialogTarget | null>(null);
+    React.useState<CatalogDialogTarget | null>(null);
   const [requestDialogTarget, setRequestDialogTarget] =
-    React.useState<DiscoveryDialogTarget | null>(null);
+    React.useState<CatalogDialogTarget | null>(null);
 
   const canAddItem = React.useCallback(
     (item: CatalogDiscoveryItem) => {
@@ -170,7 +153,7 @@ export function useTitleMoreLikeThisActions({
           throw error;
         }
         const target = data?.title as TitleRouteTarget | null | undefined;
-        const view = viewForFacet(target?.facet);
+        const view = viewFromFacet(target?.facet);
         if (!target || !view) {
           setGlobalStatus(t("status.apiError"), { level: "ERROR" });
           return;
@@ -186,11 +169,6 @@ export function useTitleMoreLikeThisActions({
     [client, navigate, setGlobalStatus, t],
   );
 
-  const addFacet = addDialogTarget?.facet ?? "MOVIE";
-  const addResult = addDialogTarget?.result ?? EMPTY_SEARCH_RESULT;
-  const requestFacet = requestDialogTarget?.facet ?? "MOVIE";
-  const requestResult = requestDialogTarget?.result ?? EMPTY_SEARCH_RESULT;
-
   return {
     stripProps: {
       canAddItem,
@@ -200,23 +178,10 @@ export function useTitleMoreLikeThisActions({
     },
     dialogs: (
       <>
-        <AddToCatalogDialog
-          open={addDialogTarget !== null}
-          onOpenChange={(open) => {
-            if (!open) {
-              setAddDialogTarget(null);
-            }
-          }}
-          result={addResult}
-          facet={addFacet}
-          catalogQualityProfileOptions={search.catalogQualityProfileOptions}
+        <CatalogAddDialog
+          target={addDialogTarget}
           catalogConfigLoading={search.catalogConfigLoading}
-          defaultQualityProfileId={search.resolveDefaultQualityProfileIdForFacet(
-            addFacet,
-          )}
-          manageableLibraries={search.librariesByFacet[addFacet] ?? []}
-          rootFolderOptions={search.rootFoldersByFacet[addFacet] ?? []}
-          monitorSpecialsByFacet={search.catalogAddDefaults.monitorSpecials}
+          onClose={() => setAddDialogTarget(null)}
           onAdd={async (result, facet, options) => {
             const titleId = await search.addMetadataSearchResultToCatalog(
               result,
@@ -229,19 +194,9 @@ export function useTitleMoreLikeThisActions({
             return titleId;
           }}
         />
-        <RequestMediaDialog
-          open={requestDialogTarget !== null}
-          onOpenChange={(open) => {
-            if (!open) {
-              setRequestDialogTarget(null);
-            }
-          }}
-          result={requestResult}
-          facet={requestFacet}
-          requestableLibraries={
-            search.requestableLibrariesByFacet[requestFacet] ?? []
-          }
-          qualityProfileOptions={search.catalogQualityProfileOptions}
+        <CatalogRequestDialog
+          target={requestDialogTarget}
+          onClose={() => setRequestDialogTarget(null)}
           onRequest={async (result, facet, options) => {
             const accepted = await search.requestMetadataSearchResult(
               result,

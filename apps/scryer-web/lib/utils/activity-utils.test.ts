@@ -28,6 +28,7 @@ type DeriveQueueRowPresentation = (
 
 let server: ViteDevServer;
 let deriveQueueRowPresentation: DeriveQueueRowPresentation;
+let activityUtils: typeof import("./activity-utils.ts");
 
 before(async () => {
   server = await createServer({
@@ -37,6 +38,7 @@ before(async () => {
     logLevel: "silent",
   });
   const module = await server.ssrLoadModule("/lib/utils/activity-utils.ts");
+  activityUtils = module as typeof import("./activity-utils.ts");
   deriveQueueRowPresentation =
     module.deriveQueueRowPresentation as DeriveQueueRowPresentation;
 });
@@ -416,4 +418,64 @@ test("retry now is offered only when the server offers it", () => {
     translate,
   );
   assert.equal(waiting.canRetryImportNow, true);
+});
+
+test("a state this client does not know gets the neutral look and asks for nothing", () => {
+  const row = deriveQueueRowPresentation(
+    blockedItem({ displayState: "UNKNOWN", state: "DOWNLOADING" }),
+    translate,
+  );
+  assert.equal(row.statusLabel, "queue.state.unknown");
+  assert.equal(row.statusBadgeKey, "UNKNOWN");
+  assert.equal(
+    activityUtils.queueStateClasses.UNKNOWN,
+    "border-border bg-muted text-card-foreground",
+  );
+  assert.equal(
+    activityUtils.getProgressBarColor("UNKNOWN"),
+    "bg-muted-foreground",
+  );
+});
+
+test("each tab ranks its own states and sorts the rest last", () => {
+  const { activityStatusRank } = activityUtils;
+  assert.deepEqual(
+    (
+      [
+        "IMPORTING",
+        "IMPORT_PENDING",
+        "IMPORT_BLOCKED",
+        "IMPORT_FAILED",
+      ] as const
+    ).map((state) => activityStatusRank("import", state)),
+    [0, 1, 2, 3],
+  );
+  assert.deepEqual(
+    (
+      ["DOWNLOADING", "QUEUED", "PAUSED", "POST_PROCESSING", "WARNING"] as const
+    ).map((state) => activityStatusRank("activity", state)),
+    [0, 1, 2, 3, 4],
+  );
+  assert.equal(activityStatusRank("import", "DOWNLOADING"), 99);
+  assert.equal(activityStatusRank("activity", "UNKNOWN"), 99);
+});
+
+test("a row being imported or removed cannot be deleted", () => {
+  const { canDeleteImportItem } = activityUtils;
+  assert.equal(
+    canDeleteImportItem(blockedItem({ displayState: "IMPORTING" })),
+    false,
+  );
+  assert.equal(
+    canDeleteImportItem(blockedItem({ displayState: "REMOVING" })),
+    false,
+  );
+  assert.equal(
+    canDeleteImportItem(blockedItem({ displayState: "IMPORT_BLOCKED" })),
+    true,
+  );
+  assert.equal(
+    canDeleteImportItem(blockedItem({ displayState: "UNKNOWN" })),
+    true,
+  );
 });

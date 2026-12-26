@@ -8,6 +8,18 @@ use scryer_domain::{
 use super::UserPermissionSets;
 use crate::{AppError, AppResult, AppUseCase};
 
+crate::reason_codes! {
+    /// Every reason a permission check can refuse with.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum AuthorizationReason {
+        /// You do not have permission to perform this action.
+        ActionPermissionDenied => "AUTHORIZATION_ACTION_PERMISSION_DENIED",
+        /// You do not have access to this library.
+        LibraryAccessDenied => "AUTHORIZATION_LIBRARY_ACCESS_DENIED",
+    }
+}
+
 /// What a set grants on every library: its all-libraries mask, and every
 /// library permission if the set grants Manage Permissions.
 fn everywhere(set: &PermissionSet) -> LibraryPermissionMask {
@@ -127,6 +139,18 @@ pub(crate) fn effective_library_access_anywhere(
     allowed(&unnamed, "")
 }
 
+/// A caller whose permissions are loaded and are none.
+#[cfg(test)]
+pub(crate) fn caller_without_permissions(username: &str) -> User {
+    User {
+        authorization: UserAuthorization {
+            loaded: true,
+            ..Default::default()
+        },
+        ..User::new_admin(username)
+    }
+}
+
 /// The one administrator: every app permission, and every library
 /// permission on every library. Accounts and Scryer's own caller are built
 /// from this alone.
@@ -193,9 +217,9 @@ pub(crate) fn privileged_library_access(
 fn default_library_ids(facet: Option<MediaFacet>) -> Vec<String> {
     match facet {
         Some(facet) => vec![scryer_domain::default_library_id_for_facet(&facet)],
-        None => [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
-            .into_iter()
-            .map(|facet| scryer_domain::default_library_id_for_facet(&facet))
+        None => crate::facet_definitions()
+            .iter()
+            .map(|definition| scryer_domain::default_library_id_for_facet(&definition.facet))
             .collect(),
     }
 }
@@ -288,7 +312,7 @@ impl AppUseCase {
             Err(super::key_limits::outside_key_permissions())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                crate::AuthorizationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ))
         }
@@ -307,7 +331,7 @@ impl AppUseCase {
             Ok(())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                crate::AuthorizationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ))
         }
@@ -348,7 +372,7 @@ impl AppUseCase {
             Ok(())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                crate::AuthorizationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ))
         }
@@ -367,7 +391,7 @@ impl AppUseCase {
             Err(super::key_limits::outside_key_permissions())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ))
         }
@@ -428,9 +452,10 @@ impl AppUseCase {
         // Before any library row exists the built-in default libraries stand
         // in, as they do for every other permission check.
         let candidates = if libraries.is_empty() {
-            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
-                .into_iter()
-                .map(|facet| {
+            crate::facet_definitions()
+                .iter()
+                .map(|definition| {
+                    let facet = definition.facet.clone();
                     let id = scryer_domain::default_library_id_for_facet(&facet);
                     (facet, id)
                 })
@@ -442,15 +467,16 @@ impl AppUseCase {
                 .collect()
         };
         let mut viewable = Vec::new();
-        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        for definition in crate::facet_definitions() {
+            let facet = &definition.facet;
             let usable = candidates.iter().any(|(library_facet, library_id)| {
-                *library_facet == facet
+                library_facet == facet
                     && CATALOG_PERMISSIONS.iter().any(|permission| {
                         effective_library_permission(&authorization, library_id, *permission)
                     })
             });
             if usable {
-                viewable.push(facet);
+                viewable.push(facet.clone());
             }
         }
         Ok(viewable)
@@ -516,7 +542,7 @@ impl AppUseCase {
             Ok(())
         } else {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ))
         }
@@ -534,7 +560,7 @@ impl AppUseCase {
         let library_ids = self.privileged_library_ids(actor, facet).await?;
         if library_ids.is_empty() {
             Err(AppError::unauthorized_reason(
-                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                crate::AuthorizationReason::LibraryAccessDenied,
                 "You do not have access to this library".to_string(),
             ))
         } else {

@@ -17,13 +17,15 @@ pub const MAX_CPU_THREADS: u16 = scryer_transcode_command::MAX_THREADS;
 
 /// Stable names for the conditions a thread setting is refused on.
 pub mod refusal {
-    /// The count is below 1 or above the most an executor may be given.
-    pub const OUT_OF_BOUNDS: &str = "TRANSCODE_THREADS_OUT_OF_BOUNDS";
-    /// A count was sent with the automatic setting, or none with a count.
-    pub const COUNT_MISMATCH: &str = "TRANSCODE_THREADS_COUNT_MISMATCH";
-
-    /// Every reason owned by thread settings.
-    pub const ALL: &[&str] = &[OUT_OF_BOUNDS, COUNT_MISMATCH];
+    crate::reason_codes! {
+        /// Why an executor's thread count was refused.
+        pub enum ThreadsReason {
+            /// The count is below 1 or above the most an executor may be given.
+            OutOfBounds => "TRANSCODE_THREADS_OUT_OF_BOUNDS",
+            /// A count was sent with the automatic setting, or none with a count.
+            CountMismatch => "TRANSCODE_THREADS_COUNT_MISMATCH",
+        }
+    }
 
     /// The most CPU threads an executor may be given.
     pub const MAX_THREADS_FACT: &str = "maxThreads";
@@ -83,7 +85,7 @@ pub fn checked_threads(input: ExecutorThreadsInput) -> AppResult<ExecutorThreads
             .map(ExecutorThreads::Count)
             .ok_or_else(|| {
                 AppError::validation_refused_with_facts(
-                    refusal::OUT_OF_BOUNDS,
+                    refusal::ThreadsReason::OutOfBounds.code(),
                     format!("A thread count is from 1 to {MAX_CPU_THREADS}."),
                     vec![RefusalFact::new(
                         refusal::MAX_THREADS_FACT,
@@ -92,11 +94,11 @@ pub fn checked_threads(input: ExecutorThreadsInput) -> AppResult<ExecutorThreads
                 )
             }),
         (true, Some(_)) => Err(AppError::validation_refused(
-            refusal::COUNT_MISMATCH,
+            refusal::ThreadsReason::CountMismatch.code(),
             "The automatic thread setting takes no count.",
         )),
         (false, None) => Err(AppError::validation_refused(
-            refusal::COUNT_MISMATCH,
+            refusal::ThreadsReason::CountMismatch.code(),
             "A thread count needs a number of threads.",
         )),
     }
@@ -151,7 +153,7 @@ mod tests {
     #[test]
     fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
         let mut unique = BTreeSet::new();
-        for reason in refusal::ALL {
+        for reason in refusal::ThreadsReason::CODES {
             assert!(reason.starts_with("TRANSCODE_THREADS_"), "{reason}");
             assert!(
                 reason
@@ -188,17 +190,17 @@ mod tests {
         for count in [0, -1, 1025, i64::MAX] {
             assert_eq!(
                 reason(checked_threads(input(false, Some(count)))),
-                Some(refusal::OUT_OF_BOUNDS),
+                Some(refusal::ThreadsReason::OutOfBounds.code()),
                 "{count}"
             );
         }
         assert_eq!(
             reason(checked_threads(input(true, Some(8)))),
-            Some(refusal::COUNT_MISMATCH)
+            Some(refusal::ThreadsReason::CountMismatch.code())
         );
         assert_eq!(
             reason(checked_threads(input(false, None))),
-            Some(refusal::COUNT_MISMATCH)
+            Some(refusal::ThreadsReason::CountMismatch.code())
         );
     }
 

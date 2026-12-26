@@ -407,7 +407,7 @@ impl InMemoryIndexerStatsTracker {
             Ok(Some(row)) => row
                 .text("value_json")
                 .ok()
-                .and_then(|value| serde_json::from_str::<Option<String>>(&value).ok())
+                .and_then(|value| scryer_codec::json::from_str::<Option<String>>(&value).ok())
                 .flatten(),
             Ok(None) => None,
             Err(error) => {
@@ -924,22 +924,21 @@ fn usage_limit_reached(
     kind: MonthlyUsageKind,
     window: UsageWindow,
 ) -> scryer_application::AppError {
-    use scryer_application::error_reasons::{indexer_daily_quota, indexer_monthly_quota};
-    let (reason, message) = match (window, kind) {
+    let (reason, message): (scryer_application::IndexerUsageLimitReason, _) = match (window, kind) {
         (UsageWindow::Month, MonthlyUsageKind::Request) => (
-            indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+            scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into(),
             "This indexer's locally configured monthly request limit has been reached.",
         ),
         (UsageWindow::Month, MonthlyUsageKind::Grab) => (
-            indexer_monthly_quota::GRAB_LIMIT_REACHED,
+            scryer_application::IndexerMonthlyQuotaReason::GrabLimitReached.into(),
             "This indexer's locally configured monthly grab limit has been reached.",
         ),
         (UsageWindow::Day, MonthlyUsageKind::Request) => (
-            indexer_daily_quota::REQUEST_LIMIT_REACHED,
+            scryer_application::IndexerDailyQuotaReason::RequestLimitReached.into(),
             "This indexer's locally configured daily request limit has been reached.",
         ),
         (UsageWindow::Day, MonthlyUsageKind::Grab) => (
-            indexer_daily_quota::GRAB_LIMIT_REACHED,
+            scryer_application::IndexerDailyQuotaReason::GrabLimitReached.into(),
             "This indexer's locally configured daily grab limit has been reached.",
         ),
     };
@@ -952,26 +951,26 @@ fn usage_accounting_unavailable(
     kind: MonthlyUsageKind,
     limits: Option<UsageLimits>,
 ) -> scryer_application::AppError {
-    use scryer_application::error_reasons::{indexer_daily_quota, indexer_monthly_quota};
     let daily_only = limits.is_some_and(|limits| limits.monthly.is_none());
-    let (reason, message) = match (daily_only, kind) {
-        (false, MonthlyUsageKind::Request) => (
-            indexer_monthly_quota::ACCOUNTING_UNAVAILABLE,
-            "Monthly indexer request usage could not be durably checked; request was refused.",
-        ),
-        (false, MonthlyUsageKind::Grab) => (
-            indexer_monthly_quota::ACCOUNTING_UNAVAILABLE,
-            "Monthly indexer grab usage could not be durably checked; grab was refused.",
-        ),
-        (true, MonthlyUsageKind::Request) => (
-            indexer_daily_quota::ACCOUNTING_UNAVAILABLE,
-            "Daily indexer request usage could not be durably checked; request was refused.",
-        ),
-        (true, MonthlyUsageKind::Grab) => (
-            indexer_daily_quota::ACCOUNTING_UNAVAILABLE,
-            "Daily indexer grab usage could not be durably checked; grab was refused.",
-        ),
-    };
+    let (reason, message): (scryer_application::IndexerUsageLimitReason, _) =
+        match (daily_only, kind) {
+            (false, MonthlyUsageKind::Request) => (
+                scryer_application::IndexerMonthlyQuotaReason::AccountingUnavailable.into(),
+                "Monthly indexer request usage could not be durably checked; request was refused.",
+            ),
+            (false, MonthlyUsageKind::Grab) => (
+                scryer_application::IndexerMonthlyQuotaReason::AccountingUnavailable.into(),
+                "Monthly indexer grab usage could not be durably checked; grab was refused.",
+            ),
+            (true, MonthlyUsageKind::Request) => (
+                scryer_application::IndexerDailyQuotaReason::AccountingUnavailable.into(),
+                "Daily indexer request usage could not be durably checked; request was refused.",
+            ),
+            (true, MonthlyUsageKind::Grab) => (
+                scryer_application::IndexerDailyQuotaReason::AccountingUnavailable.into(),
+                "Daily indexer grab usage could not be durably checked; grab was refused.",
+            ),
+        };
     scryer_application::AppError::temporary_unavailable_reason(reason, message, None)
 }
 
@@ -1182,8 +1181,13 @@ mod tests {
             .with_timezone(&Utc)
     }
 
-    fn refusal(result: scryer_application::AppResult<()>) -> Option<&'static str> {
-        result.err().and_then(|error| error.reason())
+    fn refusal(
+        result: scryer_application::AppResult<()>,
+    ) -> Option<scryer_application::IndexerUsageLimitReason> {
+        result.err().map(|error| {
+            scryer_application::IndexerUsageLimitReason::of(&error)
+                .expect("a refusal by a usage limit")
+        })
     }
 
     async fn monthly_usage_rows(pool: &SqlitePool) -> i64 {
@@ -1240,10 +1244,6 @@ mod tests {
 
     #[tokio::test]
     async fn a_reached_daily_limit_carries_the_daily_code_and_resets_at_utc_midnight() {
-        use scryer_application::error_reasons::{
-            indexer_daily_quota as daily, indexer_monthly_quota as monthly,
-        };
-
         let pool = monthly_quota_pool().await;
         sqlx::query(
             "INSERT INTO indexers (id, max_requests_per_month, max_requests_per_day, max_grabs_per_day)
@@ -1261,7 +1261,7 @@ mod tests {
         );
         assert_eq!(
             refusal(tracker.admit_monthly_grab("idx-daily", day_one).await),
-            Some(daily::GRAB_LIMIT_REACHED)
+            Some(scryer_application::IndexerDailyQuotaReason::GrabLimitReached.into())
         );
         assert!(tracker.monthly_grab_refusal_remembered("idx-daily", day_one));
         assert_eq!(
@@ -1270,12 +1270,12 @@ mod tests {
         );
         assert_eq!(
             refusal(tracker.admit_monthly_request("idx-daily", day_one).await),
-            Some(daily::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerDailyQuotaReason::RequestLimitReached.into())
         );
         // Remembered refusals keep the daily code without asking again.
         assert_eq!(
             refusal(tracker.admit_monthly_request_blocking("idx-daily", day_one)),
-            Some(daily::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerDailyQuotaReason::RequestLimitReached.into())
         );
 
         // The next UTC day admits again; the monthly limit still applies.
@@ -1293,7 +1293,7 @@ mod tests {
         let day_four = utc("2026-03-13T08:00:00Z");
         assert_eq!(
             refusal(tracker.admit_monthly_request("idx-daily", day_four).await),
-            Some(monthly::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
         let (requests, day_requests): (i64, i64) = sqlx::query_as(
             "SELECT request_count, day_request_count FROM indexer_monthly_usage
@@ -1307,8 +1307,6 @@ mod tests {
 
     #[tokio::test]
     async fn a_reached_monthly_limit_is_refused_from_memory_until_the_month_or_limit_changes() {
-        use scryer_application::error_reasons::indexer_monthly_quota as reason;
-
         let pool = monthly_quota_pool().await;
         // Not hydrated: the first admission loads the limits itself.
         let tracker = monthly_tracker(&pool);
@@ -1324,7 +1322,7 @@ mod tests {
         );
         assert_eq!(
             refusal(tracker.admit_monthly_request("idx-capped", march).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
 
         // Park the usage table: a further statement could only fail, which
@@ -1336,12 +1334,12 @@ mod tests {
         for _ in 0..3 {
             assert_eq!(
                 refusal(tracker.admit_monthly_request("idx-capped", march).await),
-                Some(reason::REQUEST_LIMIT_REACHED)
+                Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
             );
         }
         assert_eq!(
             refusal(tracker.admit_monthly_request_blocking("idx-capped", march)),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
         sqlx::query("ALTER TABLE parked_usage RENAME TO indexer_monthly_usage")
             .execute(&pool)
@@ -1360,7 +1358,7 @@ mod tests {
         );
         assert_eq!(
             refusal(tracker.admit_monthly_request("idx-capped", april).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
 
         // So is a changed limit.
@@ -1373,7 +1371,7 @@ mod tests {
         );
         assert_eq!(
             refusal(tracker.admit_monthly_request("idx-capped", april).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
         let counted: i64 = sqlx::query_scalar(
             "SELECT request_count FROM indexer_monthly_usage WHERE indexer_id = 'idx-capped'",
@@ -1386,8 +1384,6 @@ mod tests {
 
     #[tokio::test]
     async fn a_reached_request_limit_refuses_a_grab_before_it_is_counted() {
-        use scryer_application::error_reasons::indexer_monthly_quota as reason;
-
         let pool = monthly_quota_pool().await;
         sqlx::query("UPDATE indexers SET max_grabs_per_month = 5 WHERE id = 'idx-capped'")
             .execute(&pool)
@@ -1409,7 +1405,11 @@ mod tests {
             None,
             "a grab is admitted while requests remain"
         );
-        for expected in [None, None, Some(reason::REQUEST_LIMIT_REACHED)] {
+        for expected in [
+            None,
+            None,
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into()),
+        ] {
             assert_eq!(
                 refusal(tracker.admit_monthly_request("idx-capped", march).await),
                 expected
@@ -1425,7 +1425,7 @@ mod tests {
             .expect("usage table should be parked");
         assert_eq!(
             refusal(tracker.admit_monthly_grab("idx-capped", march).await),
-            Some(reason::REQUEST_LIMIT_REACHED),
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into()),
             "the fetch is already known to be refused, so the grab is too"
         );
         sqlx::query("ALTER TABLE parked_usage RENAME TO indexer_monthly_usage")
@@ -1447,8 +1447,6 @@ mod tests {
 
     #[tokio::test]
     async fn a_remembered_refusal_answers_whether_a_grab_would_be_refused() {
-        use scryer_application::error_reasons::indexer_monthly_quota as reason;
-
         let pool = monthly_quota_pool().await;
         sqlx::query("UPDATE indexers SET max_grabs_per_month = 1 WHERE id = 'idx-capped'")
             .execute(&pool)
@@ -1481,7 +1479,7 @@ mod tests {
         );
         assert_eq!(
             refusal(tracker.admit_monthly_grab("idx-capped", march).await),
-            Some(reason::GRAB_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::GrabLimitReached.into())
         );
 
         assert!(tracker.monthly_grab_refusal_remembered("idx-capped", march));
@@ -1501,7 +1499,11 @@ mod tests {
         );
 
         // A reached request limit refuses a grab too.
-        for expected in [None, None, Some(reason::REQUEST_LIMIT_REACHED)] {
+        for expected in [
+            None,
+            None,
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into()),
+        ] {
             assert_eq!(
                 refusal(tracker.admit_monthly_request("idx-capped", march).await),
                 expected
@@ -1513,8 +1515,6 @@ mod tests {
 
     #[tokio::test]
     async fn a_monthly_limit_that_cannot_be_checked_refuses_the_request() {
-        use scryer_application::error_reasons::indexer_monthly_quota as reason;
-
         let pool = monthly_quota_pool().await;
         let tracker = monthly_tracker(&pool);
         let at = utc("2026-03-10T12:00:00Z");
@@ -1526,7 +1526,7 @@ mod tests {
         // Waiting on the database from a runtime thread is refused, not run.
         assert_eq!(
             refusal(tracker.admit_monthly_request_blocking("idx-capped", at)),
-            Some(reason::ACCOUNTING_UNAVAILABLE)
+            Some(scryer_application::IndexerMonthlyQuotaReason::AccountingUnavailable.into())
         );
 
         sqlx::query("ALTER TABLE indexer_monthly_usage RENAME TO parked_usage")
@@ -1535,7 +1535,7 @@ mod tests {
             .expect("usage table should be parked");
         assert_eq!(
             refusal(tracker.admit_monthly_request("idx-capped", at).await),
-            Some(reason::ACCOUNTING_UNAVAILABLE)
+            Some(scryer_application::IndexerMonthlyQuotaReason::AccountingUnavailable.into())
         );
 
         // The failure is not remembered as a reached limit.
@@ -1557,11 +1557,11 @@ mod tests {
         let tracker = monthly_tracker(&unreadable);
         assert_eq!(
             refusal(tracker.admit_monthly_request("idx-capped", at).await),
-            Some(reason::ACCOUNTING_UNAVAILABLE)
+            Some(scryer_application::IndexerMonthlyQuotaReason::AccountingUnavailable.into())
         );
         assert_eq!(
             refusal(tracker.admit_monthly_grab("idx-capped", at).await),
-            Some(reason::ACCOUNTING_UNAVAILABLE)
+            Some(scryer_application::IndexerMonthlyQuotaReason::AccountingUnavailable.into())
         );
     }
 

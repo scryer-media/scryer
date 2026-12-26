@@ -1410,7 +1410,7 @@ fn a_better_candidate_waits_while_the_queued_release_blocks_submission() {
         );
         assert_eq!(
             rejection.reason.reason_code(),
-            Some(crate::error_reasons::admission::QUEUED_ITEM_BLOCKS_UPGRADE)
+            Some(crate::GrabAdmissionReason::QueuedItemBlocksUpgrade)
         );
         assert_eq!(rejection.reason.deciding_step(), None);
     }
@@ -1590,7 +1590,7 @@ fn a_pack_overlapping_a_live_queued_episode_waits_for_it() {
         );
         assert_eq!(
             rejection.reason.reason_code(),
-            Some(crate::error_reasons::admission::QUEUED_ITEM_BLOCKS_UPGRADE)
+            Some(crate::GrabAdmissionReason::QueuedItemBlocksUpgrade)
         );
     }
 
@@ -2637,7 +2637,7 @@ fn upgrade_above_archival_quality_is_refused() {
     ));
     assert_eq!(
         rejection.reason.reason_code(),
-        Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY)
+        Some(crate::GrabAdmissionReason::AboveArchivalQuality)
     );
 }
 

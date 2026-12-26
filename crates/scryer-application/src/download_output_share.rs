@@ -5,7 +5,6 @@
 //! holds the same share itself, under the folder its files appear in.
 
 use crate::disk::network_shares::NetworkShareRecord;
-use crate::error_reasons::import as reasons;
 use crate::{AppError, AppResult, AppUseCase, RemotePathMappingOutcome};
 use scryer_domain::{CompletedDownload, DestDirOrigin, DownloadOutputShare};
 
@@ -225,7 +224,7 @@ impl ShareCleanupRefusal {
                 "how the payload's location was found is unknown; retaining the files"
             }
         };
-        AppError::validation_refused(reasons::PAYLOAD_SHARE_LOCATION_UNRESOLVED, message)
+        AppError::validation_refused(crate::ImportReason::PayloadShareLocationUnresolved, message)
     }
 }
 

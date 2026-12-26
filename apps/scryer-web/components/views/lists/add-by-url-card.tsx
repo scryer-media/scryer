@@ -63,7 +63,7 @@ export function AddByUrlCard({
     <form
       id="lists-add-by-url"
       onSubmit={(event) => void submit(event)}
-      className="space-y-2 rounded-[12px] border border-[var(--scry-border3)] bg-[var(--scry-surf)] p-4"
+      className="space-y-2 rounded-[12px] border border-[var(--scry-border3)] bg-[var(--scry-surf)] p-4 max-sm:p-3"
     >
       <label
         htmlFor="lists-add-by-url-input"

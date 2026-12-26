@@ -5,11 +5,15 @@ use std::assert_matches;
 use std::collections::BTreeMap;
 
 use scryer_application::{ListPluginProvider, RuntimePluginLoad};
+use scryer_plugin_sdk::command::PluginCommandResponse;
 use scryer_plugin_sdk::{
-    ListCredential, ListPluginFetchRequest, PluginDescriptor, PluginResult, ProviderDescriptor,
+    ListCredential, ListPluginFetchRequest, PluginDescriptor, PluginError, PluginErrorCode,
+    PluginResult, ProviderDescriptor,
 };
 
 use super::*;
+use crate::held_guest_tests::{FAULT, GuestReply, GuestWorld, HeldPart, HeldStep, guest};
+use crate::held_payload_contract::HeldPayloadRefusal;
 use crate::wasmtime_host::list_component_host::tests as list_fixtures;
 use crate::wasmtime_host::subtitle_component_host::tests as fixtures;
 
@@ -320,4 +324,137 @@ fn a_reload_keeps_the_fetch_pacing() {
     provider.reload(WasmListPluginProvider::empty());
     let after = provider.inner.read().unwrap().pacer.next_call.clone();
     assert!(Arc::ptr_eq(&before, &after));
+}
+
+/// A client of a guest that runs `steps` in every operation, and answers
+/// `failed` when the host refuses one.
+fn held_client(
+    host_held_payload: bool,
+    steps: &[HeldStep<'_>],
+    failed: &str,
+) -> Arc<dyn ListProviderClient> {
+    let descriptor = descriptor(serde_json::json!({
+        "provider_type": "fixture-lists",
+        "allowed_hosts": ["127.0.0.1"],
+        "capabilities": { "host_held_payload": host_held_payload },
+    }));
+    let reply = list_fixtures::fetch_response_json("held");
+    let plugin = RuntimePluginLoad {
+        wasm_bytes: guest(
+            GuestWorld::List,
+            &descriptor,
+            steps,
+            GuestReply::whole(&reply),
+            failed,
+        ),
+        ..runtime_plugin(descriptor)
+    };
+    WasmListPluginProvider::empty()
+        .with_runtime_plugin(plugin)
+        .client_for_provider("fixture-lists", &BTreeMap::new())
+        .expect("the guest builds a client")
+}
+
+fn refused() -> PluginError {
+    PluginError {
+        code: PluginErrorCode::Permanent,
+        public_message: format!("refused {FAULT}"),
+        debug_message: None,
+        retry_after_seconds: None,
+        details: None,
+    }
+}
+
+/// The body is payload 0. The guest reads it in pieces, and writes what it read
+/// to payload 1 to show that it can.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_fetch_can_keep_a_response_on_the_host() {
+    let server = wiremock::MockServer::start().await;
+    wiremock::Mock::given(wiremock::matchers::method("GET"))
+        .respond_with(wiremock::ResponseTemplate::new(200).set_body_bytes(vec![b' '; 200_000]))
+        .expect(1)
+        .mount(&server)
+        .await;
+    wiremock::Mock::given(wiremock::matchers::method("POST"))
+        .and(wiremock::matchers::body_bytes(vec![b' '; 200_000]))
+        .respond_with(wiremock::ResponseTemplate::new(200))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let url = format!("{}/list", server.uri());
+    let failed = serde_json::to_string(&PluginCommandResponse::new(PluginCommandResult::List(
+        PluginListCommandResult::Fetch(PluginResult::Err(refused())),
+    )))
+    .expect("the reply serializes");
+    let client = held_client(
+        true,
+        &[
+            HeldStep::Http {
+                url: &url,
+                body: &[],
+                max_response_bytes: None,
+            },
+            HeldStep::Create,
+            HeldStep::Copy { from: 0, to: 1 },
+            HeldStep::Http {
+                url: &url,
+                body: &[HeldPart::Payload(1)],
+                max_response_bytes: None,
+            },
+        ],
+        &failed,
+    );
+
+    let PluginResult::Ok(response) = client.fetch(fetch_request(None)).await.expect("a reply")
+    else {
+        panic!("the host refused a step");
+    };
+    assert_eq!(response.items[0].item_key, "held");
+    server.verify().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_health_check_holds_no_payload() {
+    let failed = serde_json::to_string(&PluginCommandResponse::new(PluginCommandResult::List(
+        PluginListCommandResult::Health(PluginResult::Err(refused())),
+    )))
+    .expect("the reply serializes");
+    let client = held_client(true, &[HeldStep::Create], &failed);
+
+    let PluginResult::Err(error) = client.health().await.expect("a reply") else {
+        panic!("the interface must not be available");
+    };
+    assert_eq!(error.public_message, "refused aa");
+}
+
+#[test]
+fn a_held_payload_declaration_must_match_the_component() {
+    let declared = descriptor(serde_json::json!({
+        "provider_type": "fixture-lists",
+        "capabilities": { "host_held_payload": true },
+    }));
+    // The fixture speaks 1.0.
+    assert_eq!(
+        WasmListPluginProvider::prepare_runtime_plugin_record(runtime_plugin(declared.clone()))
+            .err()
+            .as_deref(),
+        Some(HeldPayloadRefusal::DeclaredNotImported.to_string().as_str())
+    );
+    let undeclared = descriptor(serde_json::json!({ "provider_type": "fixture-lists" }));
+    let importing = RuntimePluginLoad {
+        wasm_bytes: guest(
+            GuestWorld::List,
+            &undeclared,
+            &[HeldStep::Create],
+            GuestReply::whole("{}"),
+            FAULT,
+        ),
+        ..runtime_plugin(undeclared)
+    };
+    assert_eq!(
+        WasmListPluginProvider::prepare_runtime_plugin_record(importing)
+            .err()
+            .as_deref(),
+        Some(HeldPayloadRefusal::ImportedNotDeclared.to_string().as_str())
+    );
 }

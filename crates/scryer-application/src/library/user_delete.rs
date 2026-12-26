@@ -627,9 +627,8 @@ impl AppUseCase {
         let requested_libraries = title_ids
             .iter()
             .filter_map(|title_id| {
-                titles_by_id
-                    .get(title_id)
-                    .map(|title| (title.library_id.clone(), title.facet.clone()))
+                let title = titles_by_id.get(title_id)?;
+                Some((title.library_id.clone(), title.facet.clone().ok()?))
             })
             .collect::<HashSet<_>>();
         let mut root_folders_by_library = HashMap::new();
@@ -809,12 +808,17 @@ impl AppUseCase {
         root_folders_by_library: &HashMap<String, Result<Vec<RootFolderEntry>, String>>,
         tracked_title_folders: &[TrackedTitleFolder],
     ) -> AppResult<DeletePreview> {
-        let title = titles_by_id.get(title_id).cloned().ok_or_else(|| {
-            AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
-                format!("title {}", title_id),
-            )
-        })?;
+        // A title whose facet cannot be read is not found either: it is only
+        // listed so that its folder is protected.
+        let (title, facet) = titles_by_id
+            .get(title_id)
+            .and_then(|title| Some((title.clone(), title.facet.clone().ok()?)))
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::CatalogReason::TitleNotFound,
+                    format!("title {}", title_id),
+                )
+            })?;
         self.require_library_permission(
             actor,
             &title.library_id,
@@ -861,7 +865,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                            crate::CatalogReason::TitleNotFound,
                             format!("title {}", title.title_id),
                         )
                     })?;
@@ -878,7 +882,7 @@ impl AppUseCase {
             .build_delete_manifest(UserDeleteContext::Title(TitleDeleteContext {
                 title_id: title.title_id,
                 title_name: title.title_name,
-                facet: title.facet,
+                facet,
                 folder_path,
                 root_folders,
                 other_titles,
@@ -1013,7 +1017,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", file.title_id),
                 )
             })?;
@@ -1420,7 +1424,7 @@ impl AppUseCase {
             .all(|episode_id| episode_id.trim().is_empty())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::EPISODE_ID_REQUIRED,
+                crate::LibraryReason::EpisodeIdRequired,
                 "at least one episode id is required",
             ));
         }
@@ -1432,7 +1436,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1531,7 +1535,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {title_id}"),
                     )
                 })?;
@@ -1600,7 +1604,7 @@ impl AppUseCase {
         for entry in &manifest.entries {
             if entry.delete_kind == DeletePathKind::Directory {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES,
+                    crate::LibraryReason::ScopedPolicyDeletionCannotRemoveDirectories,
                     "scoped policy deletion cannot remove directories",
                 ));
             }
@@ -1635,7 +1639,7 @@ impl AppUseCase {
                 .find(|expected| expected.path == entry.path)
             else {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::LIFECYCLE_DELETION_TARGETS_CHANGED,
+                    crate::LibraryReason::LifecycleDeletionTargetsChanged,
                     "lifecycle deletion targets changed; re-evaluation required",
                 ));
             };
@@ -1643,14 +1647,14 @@ impl AppUseCase {
                 || !policy_path_still_holds(&entry.path, entry.delete_kind, &expected.proof).await
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED,
+                    crate::LibraryReason::LifecycleDeletionFileChanged,
                     "lifecycle deletion file changed; re-evaluation required",
                 ));
             }
         }
         if manifest.entries.len() == plan.paths.len() && manifest.fingerprint != plan.fingerprint {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::LIFECYCLE_DELETION_FINGERPRINT_CHANGED,
+                crate::LibraryReason::LifecycleDeletionFingerprintChanged,
                 "lifecycle deletion fingerprint changed",
             ));
         }
@@ -1954,7 +1958,7 @@ impl AppUseCase {
         if !cfg!(unix) {
             // The persisted non-Unix version does not identify a file after a move.
             return Err(AppError::validation_refused(
-                crate::error_reasons::media::RECYCLE_UNSUPPORTED_PLATFORM,
+                crate::MediaReason::RecycleUnsupportedPlatform,
                 "recycling a reported file is not available on this platform",
             ));
         }
@@ -2120,11 +2124,18 @@ impl AppUseCase {
         crate::fs_safety::remove_file_safely_if_exists(&copy.path).await
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the receipt finishes a recycle that was cut short, and its writer stays the one every stored receipt was written with. Read back decoded, never compared as text"
+    )]
     async fn store_media_issue_recycle_receipt(
         &self,
         issue_id: &str,
         receipt: &crate::recycle_bin::MediaIssueRemovalReceipt,
     ) -> AppResult<()> {
+        // serde_json on purpose: the receipt finishes a recycle that was cut
+        // short, and its writer stays the one every stored receipt was
+        // written with. Read back decoded, never compared as text.
         let json = serde_json::to_string(receipt).map_err(|error| {
             AppError::Repository(format!("could not encode the recycle receipt: {error}"))
         })?;
@@ -2260,7 +2271,7 @@ impl AppUseCase {
         // goes to the bin.
         if !config.enabled || !config.cleanup_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
+                crate::LibraryReason::RecycleBinPathUnsafe,
                 "the recycle bin is unavailable; the download copy was preserved",
             ));
         }
@@ -2403,7 +2414,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::EXTERNAL_SUBTITLE_NOT_FOUND,
+                    crate::LibraryReason::ExternalSubtitleNotFound,
                     format!("external subtitle {}", external_subtitle_id),
                 )
             })?;
@@ -2413,7 +2424,10 @@ impl AppUseCase {
                 || subtitle.provider.as_deref().is_none_or(str::is_empty)
                 || subtitle.provider_file_id.is_none())
         {
-            return Err(AppError::validation_refused(crate::error_reasons::library::ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED, "only provider-backed downloaded subtitles can be blocklisted"));
+            return Err(AppError::validation_refused(
+                crate::LibraryReason::OnlyProviderBackedDownloadedSubtitlesBlocklisted,
+                "only provider-backed downloaded subtitles can be blocklisted",
+            ));
         }
 
         let title = self
@@ -2424,7 +2438,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", subtitle.title_id),
                 )
             })?;
@@ -2453,7 +2467,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::EXTERNAL_SUBTITLE_NOT_FOUND,
+                    crate::LibraryReason::ExternalSubtitleNotFound,
                     format!("external subtitle {}", external_subtitle_id),
                 )
             })?;
@@ -2673,7 +2687,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -2694,7 +2708,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title_id),
                 )
             })?;
@@ -2817,7 +2831,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::MEDIA_FILE_NOT_FOUND,
+                    crate::LibraryReason::MediaFileNotFound,
                     format!("media file {}", file_id),
                 )
             })?;
@@ -2843,7 +2857,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {}", media_file.title_id),
                     )
                 })?,
@@ -2870,7 +2884,7 @@ impl AppUseCase {
                 };
                 if source_path == owned_path || !source_path.starts_with(&owned_path) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::library::RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER,
+                        crate::LibraryReason::RecordedMediaPathOutsideTitleSOwnedFolder,
                         "recorded media path is outside its title's owned folder",
                     ));
                 }
@@ -2914,7 +2928,7 @@ impl AppUseCase {
                     && crate::folder_ownership::stored_title_folders_overlap(&owned_folder, &folder)
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::library::TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE,
+                        crate::LibraryReason::TitleFolderOverlapsAnotherTitle,
                         "title folder overlaps another title; refusing media deletion",
                     ));
                 }
@@ -2986,7 +3000,10 @@ impl AppUseCase {
                     }
                     let resolved = crate::folder_ownership::resolved_folder_identity(&path)?;
                     if resolved == owned_path || !resolved.starts_with(&owned_path) {
-                        return Err(AppError::validation_refused(crate::error_reasons::library::RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER, "recorded subtitle path is outside its title's owned folder"));
+                        return Err(AppError::validation_refused(
+                            crate::LibraryReason::RecordedSubtitlePathOutsideTitleSOwnedFolder,
+                            "recorded subtitle path is outside its title's owned folder",
+                        ));
                     }
                     crate::fs_safety::refuse_share_links_below_blocking(&owned_path, &resolved)?;
                     kept.push(subtitle_path);
@@ -3018,7 +3035,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::library::EXTERNAL_SUBTITLE_NOT_FOUND,
+                    crate::LibraryReason::ExternalSubtitleNotFound,
                     format!("external subtitle {}", subtitle_download_id),
                 )
             })?;
@@ -3030,7 +3047,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", subtitle.title_id),
                 )
             })?;
@@ -3115,11 +3132,11 @@ fn implied_title_folder(
         let path = normalize_absolute_path(&stored_path_to_path_buf(raw_path))?;
         let mut folder = path.parent().map(Path::to_path_buf).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::library::RECORDED_MEDIA_PATH_NO_FOLDER,
+                crate::LibraryReason::RecordedMediaPathNoFolder,
                 "recorded media path has no folder",
             )
         })?;
-        if *facet == MediaFacet::Movie {
+        if !crate::facet_definition(facet).has_episodes {
             if let Some(disc_root) = folder.ancestors().find(|ancestor| {
                 ancestor
                     .file_name()
@@ -3161,7 +3178,7 @@ fn implied_title_folder(
     }
     implied.ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::library::TITLE_NO_RECORDED_MEDIA,
+            crate::LibraryReason::TitleNoRecordedMedia,
             "title has no recorded media",
         )
     })
@@ -3189,7 +3206,11 @@ async fn ensure_owned_title_delete_boundary(
                 error @ (AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. }),
-            ) if title.facet == MediaFacet::Movie => title_delete_boundary_error(error),
+            ) if crate::facet_definition(&title.facet).metadata_entity
+                == crate::MetadataEntity::Movie =>
+            {
+                title_delete_boundary_error(error)
+            }
             Err(error) => return Err(title_delete_boundary_error(error)),
         };
     // Discovery cannot distinguish a movie's disc folders from nested titles.
@@ -3520,7 +3541,7 @@ fn ensure_leaf_paths_within_roots(
     for path in paths {
         let Some(parent) = path.parent() else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::DELETE_TARGET_PARENT_REQUIRED,
+                crate::LibraryReason::DeleteTargetParentRequired,
                 format!(
                     "refusing to delete {label} {} because it has no parent directory",
                     path.display()
@@ -3529,7 +3550,7 @@ fn ensure_leaf_paths_within_roots(
         };
         if path.file_name().is_none() || !path_is_under_any_root(parent, &normalized_roots) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::DELETE_TARGET_OUTSIDE_ROOTS,
+                crate::LibraryReason::DeleteTargetOutsideRoots,
                 format!(
                     "refusing to delete {label} {} because it is outside the configured root folders",
                     path.display()
@@ -3557,7 +3578,7 @@ pub(crate) fn normalize_root_folders(
         normalized.push(
             normalize_absolute_path(&stored_path_to_path_buf(&entry.path)).map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::library::CONFIGURED_ROOT_FOLDER_INVALID,
+                    crate::LibraryReason::ConfiguredRootFolderInvalid,
                     format!(
                         "configured {} root folder {} is invalid: {error}",
                         facet.as_str(),
@@ -3569,7 +3590,7 @@ pub(crate) fn normalize_root_folders(
     }
     if normalized.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::NO_ROOT_FOLDERS_UNAVAILABLE,
+            crate::LibraryReason::NoRootFoldersUnavailable,
             format!(
                 "no configured {} root folders are available for safe deletion",
                 facet.as_str()
@@ -3582,7 +3603,7 @@ pub(crate) fn normalize_root_folders(
 fn normalize_absolute_path(path: &Path) -> AppResult<PathBuf> {
     if !path.is_absolute() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::library::PATH_INVALID,
+            crate::LibraryReason::PathInvalid,
             format!("path must be absolute: {}", path.display()),
         ));
     }
@@ -3596,7 +3617,7 @@ fn normalize_absolute_path(path: &Path) -> AppResult<PathBuf> {
             Component::ParentDir => {
                 if !normalized.pop() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::library::PATH_CANNOT_ESCAPE_ROOT,
+                        crate::LibraryReason::PathCannotEscapeRoot,
                         format!("path cannot escape its root: {}", path.display()),
                     ));
                 }
@@ -3694,7 +3715,7 @@ fn collect_leaf_manifest_entries(paths: BTreeSet<PathBuf>) -> AppResult<Vec<Dele
         let kind = known_kind(&path, reading)?;
         if kind == EntryKind::Directory {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::DELETE_TARGET_NOT_FILE,
+                crate::LibraryReason::DeleteTargetNotFile,
                 format!(
                     "refusing to delete directory path {} from a single-file delete flow",
                     path.display()
@@ -4398,6 +4419,63 @@ mod tests {
             assert!(share.file_bytes(kept).is_some(), "{kept}");
         }
         assert_share_title_neighbours(&share);
+    }
+
+    /// Only a movie's own files may sit in folders that read as nested
+    /// titles; the same layout under a series or anime title is refused.
+    #[tokio::test]
+    async fn only_a_movie_delete_accepts_owned_nested_media_folders() {
+        let mut accepted = Vec::new();
+        for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+            let root = tempfile::tempdir().unwrap();
+            let mut context = TitleDeleteContext {
+                facet,
+                ..multi_disc_context(root.path())
+            };
+            let folder = root.path().join("Movie");
+            // A folder that reads as another title, unlike the disc folders.
+            let nested = folder.join("Other Title/movie.mkv");
+            std::fs::create_dir_all(nested.parent().unwrap()).unwrap();
+            std::fs::write(&nested, b"owned media").unwrap();
+            context.recorded_paths.push(path_to_stored_string(&nested));
+            let manifest = build_title_delete_manifest(context.clone()).unwrap();
+            accepted.push(
+                ensure_owned_title_delete_boundary(&context, &folder, &[], &manifest)
+                    .await
+                    .is_ok(),
+            );
+            for path in context.recorded_paths {
+                assert_eq!(std::fs::read(path).unwrap(), b"owned media");
+            }
+        }
+        assert_eq!(accepted, [true, false, false]);
+    }
+
+    #[test]
+    fn a_title_folder_is_implied_above_a_movie_disc_or_an_episodic_season() {
+        let implied = |path: &str| {
+            [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime].map(|facet| {
+                path_to_stored_string(
+                    implied_title_folder(&facet, &[path.to_string()], &[]).unwrap(),
+                )
+            })
+        };
+        assert_eq!(
+            implied("/media/Lantern/BDMV/STREAM/00001.m2ts"),
+            [
+                "/media/Lantern",
+                "/media/Lantern/BDMV/STREAM",
+                "/media/Lantern/BDMV/STREAM"
+            ]
+        );
+        assert_eq!(
+            implied("/media/Lantern/Season 1/Lantern.mkv"),
+            [
+                "/media/Lantern/Season 1",
+                "/media/Lantern",
+                "/media/Lantern"
+            ]
+        );
     }
 
     #[tokio::test]

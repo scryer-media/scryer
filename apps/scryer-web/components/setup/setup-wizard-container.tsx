@@ -29,7 +29,7 @@ import { useSetupRulePacks } from "@/lib/hooks/use-setup-rule-packs";
 import { localPathStyleFromRuntimeValue } from "@/lib/utils/local-path-style";
 import {
   addSetupRoot,
-  bootstrapSetupMediaRoots,
+  emptySetupMediaRoots,
   plannedSetupRootSaves,
   removeSetupRoot,
   replaceSetupRoot,
@@ -63,6 +63,11 @@ import { SetupMediaPathsView } from "./setup-media-paths-view";
 import { SetupDownloadClientView } from "./setup-download-client-view";
 import { SetupIndexerView } from "./setup-indexer-view";
 import { SetupSummaryView } from "./setup-summary-view";
+import {
+  withSetupStepOutcome,
+  type SetupStepOutcomes,
+  type SetupSummaryStep,
+} from "@/lib/utils/setup-step-outcomes";
 import SetupImportWizard from "./setup-import-wizard";
 import { SetupPluginsView } from "./setup-plugins-view";
 import { SetupRestoreView } from "./setup-restore-view";
@@ -136,6 +141,17 @@ export function SetupWizardContainer({
       });
     },
     [wizardPath, setSearchParams],
+  );
+
+  const [stepOutcomes, setStepOutcomes] = useState<SetupStepOutcomes>({});
+  const leaveStep = useCallback(
+    (step: SetupSummaryStep, outcome: "saved" | "skipped", next: number) => {
+      setStepOutcomes((current) =>
+        withSetupStepOutcome(current, step, outcome),
+      );
+      goToStep(next);
+    },
+    [goToStep],
   );
 
   // The import wizard numbers its own steps from Connect (1). The container
@@ -213,9 +229,8 @@ export function SetupWizardContainer({
   const [personaSaving, setPersonaSaving] = useState(false);
 
   // ── Step 5 (fresh): Media Paths ─────────────────────────────────────
-  const [mediaRoots, setMediaRoots] = useState<SetupMediaRoots>(
-    bootstrapSetupMediaRoots,
-  );
+  const [mediaRoots, setMediaRoots] =
+    useState<SetupMediaRoots>(emptySetupMediaRoots);
   const [mediaPathsSaving, setMediaPathsSaving] = useState(false);
   const [mediaPathsError, setMediaPathsError] = useState<string | null>(null);
   const [invalidMediaPaths, setInvalidMediaPaths] = useState<string[]>([]);
@@ -225,8 +240,8 @@ export function SetupWizardContainer({
   // already has and saves only the libraries that were changed.
   const mediaLibraries = useRef<Promise<SetupMediaLibraries> | null>(null);
   const mediaRootsEdited = useRef(false);
-  // Whether the rows show the stored roots. Until they do, they are the
-  // bootstrap folders, and saving them would replace the stored roots.
+  // Whether the rows show the stored roots. Until they do, saving them would
+  // replace the stored roots.
   const mediaRootsSeeded = useRef(false);
 
   const loadMediaLibraries = useCallback(() => {
@@ -401,7 +416,7 @@ export function SetupWizardContainer({
       try {
         await saveSetupQualityPrefs(client, facetPrefs);
 
-        goToStep(nextStep);
+        leaveStep("quality", "saved", nextStep);
       } catch (err) {
         console.warn("Failed to save quality preferences, continuing", err);
         goToStep(nextStep);
@@ -409,7 +424,7 @@ export function SetupWizardContainer({
         setPersonaSaving(false);
       }
     },
-    [client, facetPrefs, goToStep],
+    [client, facetPrefs, goToStep, leaveStep],
   );
 
   // ── Media paths save ────────────────────────────────────────────────
@@ -484,7 +499,7 @@ export function SetupWizardContainer({
           } else if (unavailable) {
             toast.warning(t("setup.mediaPathsVerificationUnavailable"));
           }
-          goToStep(6);
+          leaveStep("mediaPaths", "saved", 6);
         },
       });
     } catch (err) {
@@ -505,7 +520,7 @@ export function SetupWizardContainer({
     } finally {
       setMediaPathsSaving(false);
     }
-  }, [client, goToStep, loadMediaLibraries, mediaRoots, t]);
+  }, [client, leaveStep, loadMediaLibraries, mediaRoots, t]);
 
   // ── Complete setup ──────────────────────────────────────────────────
   const navigateAfterSetup = useCallback(() => {
@@ -563,20 +578,20 @@ export function SetupWizardContainer({
   return (
     <div
       className={cn(
-        "mx-auto flex min-h-screen w-full flex-col items-center justify-center px-4 py-10",
+        "mx-auto flex min-h-screen w-full flex-col items-center justify-center px-4 py-10 max-sm:px-3 max-sm:pt-[calc(env(safe-area-inset-top)+1.25rem)] max-sm:pb-[calc(env(safe-area-inset-bottom)+1.25rem)]",
         shellMaxWidth,
       )}
     >
       {wizardPath !== "import" ? (
-        <div className="setup-intro-header mb-8 flex items-center">
+        <div className="setup-intro-header mb-8 flex max-sm:mb-5 items-center">
           <div ref={headerLogoRef} className="setup-intro-logo">
-            <ScryerLogo className="h-20 w-20" />
+            <ScryerLogo className="h-20 w-20 max-sm:h-14 max-sm:w-14" />
           </div>
         </div>
       ) : null}
 
       {currentStep > 0 && (
-        <div className="mb-8 w-full">
+        <div className="mb-8 w-full max-sm:mb-5">
           <SetupProgressBar
             currentStep={progressStep}
             stepLabels={stepLabels}
@@ -638,7 +653,7 @@ export function SetupWizardContainer({
           }
           onNext={() => saveFacetQualityPrefs(5)}
           onBack={() => goToStep(3)}
-          onSkip={() => goToStep(5)}
+          onSkip={() => leaveStep("quality", "skipped", 5)}
           saving={personaSaving}
         />
       )}
@@ -663,7 +678,7 @@ export function SetupWizardContainer({
           }
           onNext={saveMediaPaths}
           onBack={() => goToStep(4)}
-          onSkip={() => goToStep(6)}
+          onSkip={() => leaveStep("mediaPaths", "skipped", 6)}
           saving={mediaPathsSaving}
           error={mediaPathsError}
           invalidPaths={invalidMediaPaths}
@@ -703,9 +718,11 @@ export function SetupWizardContainer({
           localPathStyle={dcLocalPathStyle}
           onDraftChange={handleDcDraftChange}
           onTestConnection={dcSaved ? testDownloadClient : handleDcTestAndSave}
-          onNext={() => goToStep(8)}
+          onNext={() => leaveStep("downloadClient", "saved", 8)}
           onBack={() => goToStep(6)}
-          onSkip={() => goToStep(8)}
+          onSkip={() =>
+            leaveStep("downloadClient", dcSaved ? "saved" : "skipped", 8)
+          }
           testing={dcTesting}
           testResult={dcTestResult}
           saving={dcSaving}
@@ -725,9 +742,9 @@ export function SetupWizardContainer({
           onProviderTypeChange={handleIdxProviderTypeChange}
           onConfigValueChange={handleIdxConfigValueChange}
           onTestConnection={idxSaved ? testIndexer : handleIdxTestAndSave}
-          onNext={() => goToStep(9)}
+          onNext={() => leaveStep("indexer", "saved", 9)}
           onBack={() => goToStep(7)}
-          onSkip={() => goToStep(9)}
+          onSkip={() => leaveStep("indexer", idxSaved ? "saved" : "skipped", 9)}
           testing={idxTesting}
           testResult={idxTestResult}
           saving={idxSaving}
@@ -747,6 +764,7 @@ export function SetupWizardContainer({
             dcSavedName ?? (dcDraft.name || dcDraft.clientType)
           }
           indexerName={idxName || idxProviderType}
+          stepOutcomes={stepOutcomes}
           onFinish={finishSetup}
           onBack={() => goToStep(8)}
           finishing={finishing}

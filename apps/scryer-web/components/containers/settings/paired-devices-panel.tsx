@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useClient } from "urql";
+import { LoadingMark } from "@/components/common/loading-mark";
 import { Panel } from "@/components/common/panel";
 import { TotpQrCode } from "@/components/common/totp-qr-code";
 import { Button } from "@/components/ui/button";
@@ -110,13 +111,22 @@ export function PairedDevicesPanel() {
   if (!ownScreen) return null;
 
   const address = offer?.addresses[0] ?? null;
+  const loading = devices == null && error == null;
   const code = offer?.state === "CODE" ? offer.code : null;
 
   return (
     <Panel id="settings-paired-devices" title={t("pairing.title")}>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0 space-y-3">
-          {devices == null ? null : devices.length === 0 ? (
+          {loading ? (
+            <p
+              role="status"
+              className="flex items-center gap-2 text-[var(--scry-ink3)]"
+            >
+              <LoadingMark className="h-4 w-4" />
+              {t("label.loading")}
+            </p>
+          ) : devices == null ? null : devices.length === 0 ? (
             <p className="text-[var(--scry-ink3)]">{t("pairing.noDevices")}</p>
           ) : (
             <ul
@@ -159,7 +169,7 @@ export function PairedDevicesPanel() {
           <h3 className="font-medium text-[var(--scry-ink)]">
             {t("pairing.addDevice")}
           </h3>
-          {offer?.state === "PAUSED" ? (
+          {offer == null ? null : offer.state === "PAUSED" ? (
             <p className="text-[var(--scry-warning-text)]">
               {t("pairing.paused", { time: countdownText(remaining) })}
             </p>

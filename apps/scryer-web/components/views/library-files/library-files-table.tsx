@@ -129,7 +129,7 @@ function SortableHead({
         id={selectorId("library-files-sort", column)}
         type="button"
         onClick={() => onSort(column)}
-        className="inline-flex min-h-8 max-w-full items-center gap-1 text-left text-xs leading-4 font-bold uppercase tracking-[0.05em] transition-colors hover:text-[var(--scry-muted2)]"
+        className="touch-target inline-flex min-h-8 max-w-full items-center gap-1 text-left text-xs leading-4 font-bold uppercase tracking-[0.05em] transition-colors hover:text-[var(--scry-muted2)]"
       >
         <span className="min-w-0 break-words">{label}</span>
         <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />

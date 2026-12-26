@@ -23,7 +23,6 @@ export type FacetDefinition = {
 
   folderSettingKey: string;
   rootFoldersKey: string;
-  defaultLibraryPath: string;
   renameTemplateKey: string;
 
   hasEpisodes: boolean;
@@ -46,7 +45,6 @@ export const FACET_REGISTRY: FacetDefinition[] = [
     overviewLabelKey: "title.manageMovies",
     folderSettingKey: "movies.path",
     rootFoldersKey: "movies.root_folders",
-    defaultLibraryPath: "/data/movies",
     renameTemplateKey: "rename.template.movie.global",
     hasEpisodes: false,
     defaultMonitorType: "MONITORED",
@@ -64,7 +62,6 @@ export const FACET_REGISTRY: FacetDefinition[] = [
     overviewLabelKey: "title.manageSeries",
     folderSettingKey: "series.path",
     rootFoldersKey: "series.root_folders",
-    defaultLibraryPath: "/data/series",
     renameTemplateKey: "rename.template.series.global",
     hasEpisodes: true,
     defaultMonitorType: "FUTURE_EPISODES",
@@ -82,7 +79,6 @@ export const FACET_REGISTRY: FacetDefinition[] = [
     overviewLabelKey: "title.manageAnime",
     folderSettingKey: "anime.path",
     rootFoldersKey: "anime.root_folders",
-    defaultLibraryPath: "/data/anime",
     renameTemplateKey: "rename.template.anime.global",
     hasEpisodes: true,
     defaultMonitorType: "FUTURE_EPISODES",
@@ -125,13 +121,4 @@ export function facetByMetadataKey(
   metadataKey: MetadataFacetKey,
 ): FacetDefinition | undefined {
   return FACETS_BY_METADATA_KEY.get(metadataKey);
-}
-
-export function metadataFacetGraphqlValue(
-  metadataFacet: string | null | undefined,
-): Facet {
-  const metadataKey = (metadataFacet ?? "")
-    .trim()
-    .toLowerCase() as MetadataFacetKey;
-  return facetByMetadataKey(metadataKey)?.id ?? "SERIES";
 }

@@ -2,6 +2,8 @@ use super::*;
 
 pub(super) fn fixture_title(id: &str, name: &str, year: Option<i32>) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.into(),
         library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
         name: name.into(),

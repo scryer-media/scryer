@@ -154,19 +154,19 @@ impl AppUseCase {
             .await?;
 
         if settings.poll_interval_seconds < 1 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE, "acquisition poll interval must be at least 1 second".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::AcquisitionPollIntervalOutOfRange, "acquisition poll interval must be at least 1 second".to_string()));
         }
         if settings.walk_interval_seconds < 1 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE, "acquisition walk interval must be at least 1 second".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::AcquisitionWalkIntervalOutOfRange, "acquisition walk interval must be at least 1 second".to_string()));
         }
         if settings.long_tail_backfill_max_scopes_per_cycle < 1 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE, "convergence per-cycle scope ceiling must be at least 1".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::ConvergencePerCycleScopeCeilingOutOfRange, "convergence per-cycle scope ceiling must be at least 1".to_string()));
         }
         if settings.long_tail_reconverge_days < 0 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE, "re-converge backstop cannot be negative".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::ReConvergeBackstopCannotNegative, "re-converge backstop cannot be negative".to_string()));
         }
         if !STALLED_TORRENT_TIMEOUT_HOURS_RANGE.contains(&settings.stalled_torrent_timeout_hours) {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::STALLED_TORRENT_TIMEOUT_OUT_OF_RANGE, "stalled torrent timeout must be between 1 and 720 hours".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::StalledTorrentTimeoutOutOfRange, "stalled torrent timeout must be between 1 and 720 hours".to_string()));
         }
 
         self.upsert_system_setting_json(

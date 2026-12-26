@@ -187,6 +187,27 @@ async fn list_movie_targets_deduplicate_and_use_bounded_http_batches() {
 }
 
 #[tokio::test]
+async fn a_parent_series_without_a_tvdb_id_does_not_fail_the_batch() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(query_param("operationName", "ListMovieTargets"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "data": {"listMovieTargets": [
+                {"movie_id": 1, "parents": [{"title_id": 41, "tvdb_id": null, "name": "Fixture A"}]},
+                {"movie_id": 2, "parents": [{"title_id": 42, "tvdb_id": 0, "name": "Fixture B"}]},
+                {"movie_id": 3, "parents": [{"title_id": 43, "tvdb_id": 900003, "name": "Fixture C"}]}
+            ]}
+        })))
+        .mount(&server)
+        .await;
+    let client = unsigned_client(format!("{}/graphql", server.uri()));
+    let targets = client.list_movie_targets(&[1, 2, 3]).await.unwrap();
+    assert_eq!(targets.len(), 3);
+    assert_eq!(targets[0].parents[0].tvdb_id, None);
+    assert_eq!(targets[2].parents[0].tvdb_id, Some(900003));
+}
+
+#[tokio::test]
 async fn list_movie_targets_never_treat_incomplete_or_failed_responses_as_standalone() {
     for body in [
         json!({"data": {"listMovieTargets": []}}),

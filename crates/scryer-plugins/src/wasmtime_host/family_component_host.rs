@@ -30,7 +30,13 @@ use std::time::Duration;
 
 use wasmtime_wasi::p2::pipe::MemoryOutputPipe;
 
+use crate::http_body::HttpBody;
+use crate::plugin_http_host::{HostHttpError, HostHttpErrorKind, PluginHttpRequest};
 use crate::wasmtime_host::command_host::{CommandHost, CommandHostError};
+use crate::wasmtime_host::held_payload::{
+    ComposedHead, ComposedHttpError, GuestBodyPart, HeldPayloads,
+};
+use crate::wasmtime_host::host_call_wire::{GuestHttpRequest, GuestHttpResponse};
 
 /// Describe runs reuse the 10s describe budget of every other backing.
 pub(crate) const DESCRIBE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -71,7 +77,7 @@ pub(crate) async fn dispatch_host_call(
     request: Vec<u8>,
 ) -> Result<Vec<u8>, HostCallError> {
     let command_host = command_host.clone();
-    match tokio::task::spawn_blocking(move || command_host.call_bytes(&request)).await {
+    match tokio::task::spawn_blocking(move || command_host.call_bytes(request)).await {
         Ok(Ok(response)) => Ok(response),
         Ok(Err(error)) => {
             let failure = match &error {
@@ -90,13 +96,47 @@ pub(crate) async fn dispatch_host_call(
 /// Execute the common HTTP service without flattening its typed host failure.
 pub(crate) async fn dispatch_http_request(
     command_host: &CommandHost,
-    request: scryer_plugin_sdk::host::PluginHttpRequest,
-) -> Result<scryer_plugin_sdk::host::PluginHttpResponse, crate::plugin_http_host::HostHttpErrorKind>
-{
+    request: GuestHttpRequest,
+) -> Result<GuestHttpResponse, HostHttpErrorKind> {
     let command_host = command_host.clone();
-    tokio::task::spawn_blocking(move || command_host.http_request(request))
+    run_http(move || command_host.http_request(request)).await
+}
+
+/// Service one typed guest HTTP request whose body the host puts together from
+/// the guest's own bytes and the payloads held for this command. `send` runs on
+/// the blocking pool.
+pub(crate) async fn dispatch_composed_http_request<R: Send + 'static>(
+    command_host: &CommandHost,
+    payloads: &HeldPayloads,
+    mut head: ComposedHead,
+    parts: Vec<GuestBodyPart>,
+    send: impl FnOnce(&CommandHost, PluginHttpRequest, Option<HttpBody>) -> Result<R, HostHttpError>
+    + Send
+    + 'static,
+) -> Result<R, ComposedHttpError> {
+    let body = head.compose_body(payloads, parts).inspect_err(|error| {
+        if let ComposedHttpError::PartsTooLarge { supplied_bytes } = error {
+            command_host.note_request_too_large(*supplied_bytes);
+        }
+    })?;
+    let request = PluginHttpRequest {
+        url: head.url,
+        method: Some(head.method),
+        headers: head.headers.into_iter().collect(),
+    };
+    let command_host = command_host.clone();
+    run_http(move || send(&command_host, request, body))
         .await
-        .map_err(|_| crate::plugin_http_host::HostHttpErrorKind::Transport)?
+        .map_err(ComposedHttpError::Transport)
+}
+
+/// Run one blocking request off the async worker.
+async fn run_http<R: Send + 'static>(
+    send: impl FnOnce() -> Result<R, HostHttpError> + Send + 'static,
+) -> Result<R, HostHttpErrorKind> {
+    tokio::task::spawn_blocking(send)
+        .await
+        .map_err(|_| HostHttpErrorKind::Transport)?
         .map_err(|error| {
             if let Some(reason) = error.reason {
                 tracing::debug!(reason, "plugin HTTP request refused by local indexer quota");
@@ -120,7 +160,8 @@ pub(crate) enum HostCallError {
 pub(crate) fn tail_of(pipe: &MemoryOutputPipe) -> String {
     let bytes = pipe.contents();
     let start = bytes.len().saturating_sub(STDERR_TAIL_BYTES);
-    String::from_utf8_lossy(&bytes[start..]).into_owned()
+    // The cut can split a character; lossy is the intent for a diagnostic.
+    scryer_codec::text::utf8_lossy(&bytes[start..]).into_owned()
 }
 
 pub(crate) fn stderr_suffix(stderr_tail: &str) -> String {

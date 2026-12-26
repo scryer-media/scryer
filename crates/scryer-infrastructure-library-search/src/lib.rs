@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{MediaFacet, TaggedAlias, Title, title_spelling};
+use scryer_infrastructure_sql::json::decode_stored_json;
 use sqlx::{Postgres, QueryBuilder, Row, Sqlite, SqlitePool, Transaction};
 
 const TERM_KIND_NAME: &str = "name";
@@ -77,16 +78,14 @@ impl ResolvedTitleSearch {
             }
             fuzzy::TermSourceDialect::Sqlite => "SELECT value FROM json_each({})",
         };
-        let ids = serde_json::Value::from(
-            self.ranks
-                .iter()
-                .map(|(id, _)| id.as_str())
-                .collect::<Vec<_>>(),
-        );
-        (
-            format!("{title_id_column} IN ({matched})"),
-            vec![ids.to_string()],
-        )
+        let ids = self
+            .ranks
+            .iter()
+            .map(|(id, _)| id.as_str())
+            .collect::<Vec<_>>();
+        // A list of strings always encodes.
+        let ids = scryer_codec::json::to_string(&ids).unwrap_or_else(|_| "[]".into());
+        (format!("{title_id_column} IN ({matched})"), vec![ids])
     }
 }
 
@@ -126,13 +125,9 @@ pub async fn resolve_title_match_ranks(
 /// [`resolve_title_match_ranks`]'s answer as one argument: an array of
 /// `[title_id, rank]` pairs.
 pub fn title_match_ranks_json(ranks: &[(String, i64)]) -> String {
-    serde_json::Value::from(
-        ranks
-            .iter()
-            .map(|(title_id, rank)| serde_json::json!([title_id, rank]))
-            .collect::<Vec<_>>(),
-    )
-    .to_string()
+    // Each pair encodes as a two-element array; strings and integers always
+    // encode.
+    scryer_codec::json::to_string(ranks).unwrap_or_else(|_| "[]".into())
 }
 
 /// A `SELECT` of `title_id, rank` rows over one [`title_match_ranks_json`]
@@ -216,10 +211,50 @@ pub struct TitleSearchTerm {
     pub derived: bool,
 }
 
+/// The facet a title's names are filed under.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProjectedFacet {
+    Known(MediaFacet),
+    /// A facet this build cannot read, exactly as the title stores it. Its
+    /// names are kept, so a release that could be this title stays ambiguous,
+    /// but the search index leaves them out.
+    Unreadable(String),
+}
+
+impl ProjectedFacet {
+    fn from_stored(stored: String) -> Self {
+        match MediaFacet::from_stored(&stored) {
+            Ok(facet) => Self::Known(facet),
+            Err(_) => Self::Unreadable(stored),
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Known(facet) => facet.as_str(),
+            Self::Unreadable(stored) => stored,
+        }
+    }
+
+    /// Whether the reference bundle's scene names are for this title.
+    fn has_scene_names(&self) -> bool {
+        matches!(self, Self::Known(facet) if scryer_application::facet_definition(facet).has_episodes)
+    }
+
+    /// The facet whose written forms the title's names take. An unreadable one
+    /// takes a film's, the widest set, so every name it might answer to counts.
+    fn written_as(&self) -> &MediaFacet {
+        match self {
+            Self::Known(facet) => facet,
+            Self::Unreadable(_) => &MediaFacet::Movie,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct TitleSearchProjectionSource {
     pub title_id: String,
-    pub facet: MediaFacet,
+    pub facet: ProjectedFacet,
     pub name: String,
     pub sort_title: Option<String>,
     pub slug: Option<String>,
@@ -246,7 +281,7 @@ impl From<&Title> for TitleSearchProjectionSource {
         let title = title.with_custom_search_aliases();
         Self {
             title_id: title.id.clone(),
-            facet: title.facet.clone(),
+            facet: ProjectedFacet::Known(title.facet.clone()),
             name: title.name.clone(),
             sort_title: title.sort_title.clone(),
             slug: title.slug.clone(),
@@ -373,9 +408,12 @@ pub fn build_title_search_plan(facet: Option<MediaFacet>, query: &str) -> Option
         .take(MAX_TYPO_QUERY_TOKENS)
         .map(str::to_string)
         .collect::<Vec<_>>();
-    let facets = facet
-        .map(|facet| vec![facet])
-        .unwrap_or_else(|| vec![MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]);
+    let facets = facet.map(|facet| vec![facet]).unwrap_or_else(|| {
+        scryer_application::facet_definitions()
+            .iter()
+            .map(|definition| definition.facet.clone())
+            .collect()
+    });
 
     Some(TitleSearchPlan {
         normalized_query,
@@ -745,7 +783,7 @@ fn bridge_cour_aliases_from_json(title_id: &str, seasons_json: Option<String>) -
     let Some(seasons_json) = seasons_json else {
         return Vec::new();
     };
-    match serde_json::from_str::<Vec<scryer_domain::AnimeCommunitySeason>>(&seasons_json) {
+    match decode_stored_json::<Vec<scryer_domain::AnimeCommunitySeason>>(&seasons_json) {
         Ok(seasons) => scryer_domain::AnimeNumberingBridge {
             seasons,
             ..Default::default()
@@ -809,7 +847,7 @@ async fn derived_names(
     let own = own_names(source);
     let own_refs = own.iter().map(String::as_str).collect::<Vec<_>>();
     let mut added = Vec::new();
-    if let Some(tvdb_id) = source.tvdb_id.filter(|_| source.facet != MediaFacet::Movie) {
+    if let Some(tvdb_id) = source.tvdb_id.filter(|_| source.facet.has_scene_names()) {
         let rows = sqlx::query(
             "SELECT name, scene_season FROM scene_numbering_names
               WHERE tvdb_id = ? ORDER BY ordinal",
@@ -845,8 +883,9 @@ async fn derived_names(
     let heads = scryer_application::aside_heads(&names);
     let held = held_elsewhere(&mut *connection, &source.title_id, "literal_term", &heads).await?;
     added.extend(scryer_application::written_forms_for_title(
-        &source.facet,
+        source.facet.written_as(),
         &names,
+        &own_name_languages(source),
         |head| held.contains(head),
     ));
     Ok(added)
@@ -860,7 +899,7 @@ async fn derived_names_pg(
     let own = own_names(source);
     let own_refs = own.iter().map(String::as_str).collect::<Vec<_>>();
     let mut added = Vec::new();
-    if let Some(tvdb_id) = source.tvdb_id.filter(|_| source.facet != MediaFacet::Movie) {
+    if let Some(tvdb_id) = source.tvdb_id.filter(|_| source.facet.has_scene_names()) {
         let rows = sqlx::query(
             "SELECT name, scene_season FROM scene_numbering_names
               WHERE tvdb_id = $1 ORDER BY ordinal",
@@ -898,11 +937,28 @@ async fn derived_names_pg(
     let held =
         held_elsewhere_pg(&mut *connection, &source.title_id, "literal_term", &heads).await?;
     added.extend(scryer_application::written_forms_for_title(
-        &source.facet,
+        source.facet.written_as(),
         &names,
+        &own_name_languages(source),
         |head| held.contains(head),
     ));
     Ok(added)
+}
+
+/// The language of each of [`own_names`], in the same order: untagged names
+/// are in the title's metadata language, tagged aliases in their own.
+fn own_name_languages(source: &TitleSearchProjectionSource) -> Vec<Option<&str>> {
+    std::iter::repeat_n(
+        source.metadata_language.as_deref(),
+        1 + source.aliases.len(),
+    )
+    .chain(
+        source
+            .tagged_aliases
+            .iter()
+            .map(|alias| Some(alias.language.as_str())),
+    )
+    .collect()
 }
 
 fn own_names(source: &TitleSearchProjectionSource) -> Vec<String> {
@@ -1060,9 +1116,7 @@ impl<'a> PageDerivation<'a> {
         let shows = sources
             .iter()
             .map(|source| {
-                let tvdb_id = source
-                    .tvdb_id
-                    .filter(|_| source.facet != MediaFacet::Movie)?;
+                let tvdb_id = source.tvdb_id.filter(|_| source.facet.has_scene_names())?;
                 let rows = scene_rows.get(&tvdb_id).cloned().unwrap_or_default();
                 let show = scene_show(tvdb_id, rows.into_iter());
                 (!show.names.is_empty()).then_some(show)
@@ -1079,7 +1133,7 @@ impl<'a> PageDerivation<'a> {
     fn tvdb_ids(sources: &[TitleSearchProjectionSource]) -> Vec<i64> {
         let mut ids = sources
             .iter()
-            .filter(|source| source.facet != MediaFacet::Movie)
+            .filter(|source| source.facet.has_scene_names())
             .filter_map(|source| source.tvdb_id)
             .collect::<Vec<_>>();
         ids.sort_unstable();
@@ -1131,9 +1185,12 @@ impl<'a> PageDerivation<'a> {
         for (index, source) in self.sources.iter().enumerate() {
             let names = self.names(index, own_names(source));
             let refs = names.iter().map(String::as_str).collect::<Vec<_>>();
-            let forms = scryer_application::written_forms_for_title(&source.facet, &refs, |head| {
-                held_by_other(literal_owners, &source.title_id, head)
-            });
+            let forms = scryer_application::written_forms_for_title(
+                source.facet.written_as(),
+                &refs,
+                &own_name_languages(source),
+                |head| held_by_other(literal_owners, &source.title_id, head),
+            );
             self.added[index].extend(forms);
         }
         self.added
@@ -1965,7 +2022,8 @@ pub async fn rebuild_title_search_projection_pg(pool: &sqlx::PgPool) -> AppResul
 macro_rules! rebuild_title_select {
     ($where:literal) => {
         concat!(
-            "SELECT id, name, facet, sort_title, slug, aliases, tagged_aliases_json, tags, ",
+            "SELECT id, name, facet, sort_title, slug, aliases, tagged_aliases_json, ",
+            "(SELECT aliases FROM title_search_alias_lists WHERE title_id = titles.id) AS search_aliases, ",
             "metadata_language, year, external_ids FROM titles ",
             $where
         )
@@ -2573,15 +2631,13 @@ async fn stamp_collation_version_pg(connection: &mut sqlx::PgConnection) -> AppR
     Ok(())
 }
 
-fn aliases_with_user_tags(mut aliases: Vec<String>, tags: Vec<String>) -> AppResult<Vec<String>> {
-    for tag in tags {
-        if let Some(value) = tag.strip_prefix(scryer_domain::SEARCH_ALIASES_TAG_PREFIX)
-            && !value.is_empty()
-        {
-            aliases.push(value.to_owned());
-        }
-    }
-    Ok(aliases)
+/// The catalog's aliases followed by the operator's own search aliases.
+fn aliases_with_search_aliases(
+    mut aliases: Vec<String>,
+    search_aliases: Vec<String>,
+) -> Vec<String> {
+    aliases.extend(search_aliases.into_iter().filter(|alias| !alias.is_empty()));
+    aliases
 }
 
 fn projection_source_from_row(
@@ -2599,27 +2655,27 @@ fn projection_source_from_row(
         title_id: row
             .try_get("id")
             .map_err(|err| AppError::Repository(err.to_string()))?,
-        facet: MediaFacet::parse(&facet_raw).unwrap_or_default(),
+        facet: ProjectedFacet::from_stored(facet_raw),
         name: row
             .try_get("name")
             .map_err(|err| AppError::Repository(err.to_string()))?,
         sort_title: row.try_get("sort_title").unwrap_or(None),
         slug: row.try_get("slug").unwrap_or(None),
-        aliases: aliases_with_user_tags(
-            serde_json::from_str(&aliases_json)
-                .map_err(|err| AppError::Repository(err.to_string()))?,
-            serde_json::from_str(
-                &row.try_get::<String, _>("tags")
-                    .unwrap_or_else(|_| "[]".into()),
-            )
-            .map_err(|err| AppError::Repository(err.to_string()))?,
-        )?,
-        tagged_aliases: serde_json::from_str(&tagged_aliases_json)
-            .map_err(|err| AppError::Repository(err.to_string()))?,
+        aliases: aliases_with_search_aliases(
+            decode_stored_json(&aliases_json)?,
+            decode_stored_json(
+                // SQLite reads NULL as "" unless the read allows for it.
+                row.try_get::<Option<String>, _>("search_aliases")
+                    .map_err(|err| AppError::Repository(err.to_string()))?
+                    .as_deref()
+                    .unwrap_or("[]"),
+            )?,
+        ),
+        tagged_aliases: decode_stored_json(&tagged_aliases_json)?,
         metadata_language: row.try_get("metadata_language").unwrap_or(None),
         year: row.try_get("year").unwrap_or(None),
         tvdb_id: tvdb_id_of(
-            &serde_json::from_str::<Vec<scryer_domain::ExternalId>>(
+            &decode_stored_json::<Vec<scryer_domain::ExternalId>>(
                 &row.try_get::<String, _>("external_ids")
                     .unwrap_or_else(|_| "[]".into()),
             )
@@ -2629,15 +2685,19 @@ fn projection_source_from_row(
 }
 
 /// PostgreSQL keeps `aliases` and `tagged_aliases_json` as `jsonb`, so they
-/// decode as a JSON value rather than as a string.
+/// are read as the column's JSON text and decoded straight to `T`.
 fn pg_json_column<T: serde::de::DeserializeOwned + Default>(
     row: &sqlx::postgres::PgRow,
     column: &str,
 ) -> AppResult<T> {
-    let Ok(value) = row.try_get::<serde_json::Value, _>(column) else {
+    let Ok(raw) = row.try_get::<scryer_infrastructure_sql::json::JsonbRaw<'_>, _>(column) else {
         return Ok(T::default());
     };
-    serde_json::from_value(value).map_err(|err| AppError::Repository(err.to_string()))
+    scryer_codec::json::from_slice_bounded(
+        raw.0,
+        scryer_infrastructure_sql::json::STORED_JSON_LIMITS,
+    )
+    .map_err(|err| AppError::Repository(err.to_string()))
 }
 
 fn projection_source_from_pg_row(
@@ -2651,16 +2711,16 @@ fn projection_source_from_pg_row(
         title_id: row
             .try_get("id")
             .map_err(|err| AppError::Repository(err.to_string()))?,
-        facet: MediaFacet::parse(&facet_raw).unwrap_or_default(),
+        facet: ProjectedFacet::from_stored(facet_raw),
         name: row
             .try_get("name")
             .map_err(|err| AppError::Repository(err.to_string()))?,
         sort_title: row.try_get("sort_title").unwrap_or(None),
         slug: row.try_get("slug").unwrap_or(None),
-        aliases: aliases_with_user_tags(
+        aliases: aliases_with_search_aliases(
             pg_json_column(row, "aliases")?,
-            pg_json_column(row, "tags")?,
-        )?,
+            pg_json_column(row, "search_aliases")?,
+        ),
         tagged_aliases: pg_json_column(row, "tagged_aliases_json")?,
         metadata_language: row.try_get("metadata_language").unwrap_or(None),
         year: row.try_get("year").unwrap_or(None),
@@ -2679,7 +2739,7 @@ mod tests {
     fn linguistic_projection_preserves_spelling_and_language_provenance() {
         let source = TitleSearchProjectionSource {
             title_id: "local-show".into(),
-            facet: MediaFacet::Series,
+            facet: ProjectedFacet::Known(MediaFacet::Series),
             name: "Over the Atlantic".into(),
             sort_title: None,
             slug: None,

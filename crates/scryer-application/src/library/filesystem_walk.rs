@@ -3,7 +3,7 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
 use crate::disk::{Disk, DiskError, EntryKind, ListedFile, PathFault, PathFaultCause};
-use crate::fs_safety::ShareRefusal;
+use crate::fs_safety::share_fault_reason;
 use crate::{AppError, AppResult};
 use scryer_domain::is_standalone_video_file as is_video_file;
 
@@ -94,7 +94,7 @@ impl From<WalkFailure> for AppError {
                 message,
                 cause,
                 on_share: true,
-            } => Self::validation_refused(ShareRefusal::of(cause).reason(), message),
+            } => Self::validation_refused(share_fault_reason(cause), message),
             WalkFailure::Unread { message, .. } => Self::Repository(message),
             WalkFailure::Stopped(error) => error,
         }

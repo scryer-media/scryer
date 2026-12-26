@@ -48,6 +48,9 @@ use crate::media_server_signals::mapping::{
     ScryerLibraryPaths, TitleExternalIdIndex, is_foreign_item, resolve_subject_with_episode_ids,
 };
 use crate::media_server_signals::reasons;
+use crate::media_server_signals::watched_identities::{
+    WATCHED_IDENTITY_RETENTION_DAYS, watched_identities,
+};
 use crate::ports::{
     AudiencePlay, MediaServerSignalReader, ProviderPlayedItem, SignalReadFailure, SignalRosterLink,
     TitleExternalIdLookup,
@@ -293,13 +296,8 @@ impl AppUseCase {
         // Where Scryer keeps files, read once for the sweep. Without it no
         // played file can be shown to lie outside Scryer's libraries, so an
         // unmatched movie with a file path then keeps the read incomplete.
-        let library_roots = match self.services.catalog.libraries.list(None).await {
-            Ok(libraries) => Some(
-                libraries
-                    .into_iter()
-                    .flat_map(|library| library.roots.into_iter().map(|root| root.path))
-                    .collect::<Vec<_>>(),
-            ),
+        let library_roots = match self.all_library_root_paths().await {
+            Ok(roots) => Some(roots),
             Err(error) => {
                 warn!(
                     error = %error,
@@ -395,7 +393,28 @@ impl AppUseCase {
             .await;
         }
 
+        self.prune_watched_identities(Utc::now()).await;
+
         Ok(report)
+    }
+
+    /// Remove watched identities no sweep has seen within the retention.
+    /// Only discovery reads them, so a failure is logged and never the job's.
+    async fn prune_watched_identities(&self, now: chrono::DateTime<Utc>) {
+        let Some(unseen_since) =
+            now.checked_sub_signed(chrono::Duration::days(WATCHED_IDENTITY_RETENTION_DAYS))
+        else {
+            return;
+        };
+        if let Err(error) = self
+            .services
+            .integrations
+            .media_server_signals
+            .prune_watched_identities(unseen_since)
+            .await
+        {
+            warn!(error = %error, "could not remove expired watched identities");
+        }
     }
 
     /// Sweep one enabled connection. Never returns an error: everything that
@@ -911,6 +930,29 @@ impl AppUseCase {
             .await
             .map_err(|error| store_failure("could not store signals", error))?;
 
+        // Discovery's record of what was finished. The watch gate never reads
+        // it, so failing to store it does not make the read incomplete; the
+        // next sweep writes whatever this one could not.
+        if let Err(error) = self
+            .services
+            .integrations
+            .media_server_signals
+            .merge_watched_identities(
+                &connection.id,
+                external_user_id,
+                scryer_user_id,
+                &watched_identities(&items),
+                observed_at,
+            )
+            .await
+        {
+            warn!(
+                connection_id = connection.id.as_str(),
+                error = %error,
+                "could not store watched identities; discovery may suggest titles already watched"
+            );
+        }
+
         Ok(ParticipantOutcome {
             written,
             unmapped,
@@ -1018,12 +1060,12 @@ impl AppUseCase {
             let Some(lookup) = lookups.get(matched.lookup_index) else {
                 continue;
             };
-            if scryer_domain::LibraryNumbering::from_title_tags(&matched.title.tags)
+            if matched.title.options.effective_library_numbering()
                 == scryer_domain::LibraryNumbering::Community
             {
                 community_titles.insert(
                     matched.title.id.clone(),
-                    scryer_domain::library_layout_applied(&matched.title.tags),
+                    matched.title.options.library_layout_applied,
                 );
             }
             index

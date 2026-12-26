@@ -94,6 +94,30 @@ fn new_job_run_operation(run: &JobRunRecord) -> NewWorkflowOperation {
     }
 }
 
+/// The tests of the failed runs of `job_keys` nobody dismissed, and their
+/// arguments.
+///
+/// The status and dismissal tests are literal, so a statement with them
+/// matches the partial index of undismissed failures, which is walked in
+/// start-time order. The job and owner tests are expressions, so their own
+/// indexes do not compete with it.
+fn undismissed_failures(job_keys: &[JobKey], actor_user_id: Option<&str>) -> (String, Vec<SqlArg>) {
+    let mut tests = format!(
+        "job_key IS NOT NULL AND status = 'failed' AND dismissed_at IS NULL
+           AND (job_key || '') IN ({})",
+        vec!["{}"; job_keys.len()].join(", ")
+    );
+    let mut args: Vec<SqlArg> = job_keys
+        .iter()
+        .map(|key| SqlArg::Text(key.as_str().to_owned()))
+        .collect();
+    if let Some(actor_user_id) = actor_user_id {
+        tests.push_str(" AND (actor_user_id || '') = {}");
+        args.push(SqlArg::Text(actor_user_id.to_owned()));
+    }
+    (tests, args)
+}
+
 #[async_trait]
 impl JobRunRepository for WorkflowOperationStore {
     async fn accept_private_job(
@@ -606,24 +630,8 @@ impl JobRunRepository for WorkflowOperationStore {
         if job_keys.is_empty() {
             return Ok(Vec::new());
         }
-        // The status and dismissal tests are literal, so the statement
-        // matches the partial index of undismissed failures, which is walked
-        // in start-time order. The job and owner tests are expressions, so
-        // their own indexes do not compete with it.
-        let mut sql = format!(
-            "SELECT * FROM workflow_operations
-             WHERE job_key IS NOT NULL AND status = 'failed' AND dismissed_at IS NULL
-               AND (job_key || '') IN ({})",
-            vec!["{}"; job_keys.len()].join(", ")
-        );
-        let mut args: Vec<SqlArg> = job_keys
-            .iter()
-            .map(|key| SqlArg::Text(key.as_str().to_owned()))
-            .collect();
-        if let Some(actor_user_id) = actor_user_id {
-            sql.push_str(" AND (actor_user_id || '') = {}");
-            args.push(SqlArg::Text(actor_user_id.to_owned()));
-        }
+        let (tests, mut args) = undismissed_failures(job_keys, actor_user_id);
+        let mut sql = format!("SELECT * FROM workflow_operations WHERE {tests}");
         sql.push_str(" ORDER BY started_at DESC, id DESC LIMIT {}");
         args.push(SqlArg::I64(limit.min(i64::MAX as usize) as i64));
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
@@ -631,6 +639,27 @@ impl JobRunRepository for WorkflowOperationStore {
             .into_iter()
             .map(|row| workflow_operation_from_row(&row).and_then(job_run_record_from_workflow))
             .collect()
+    }
+
+    async fn count_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64> {
+        if job_keys.is_empty() {
+            return Ok(0);
+        }
+        let (tests, args) = undismissed_failures(job_keys, actor_user_id);
+        let sql = format!(
+            "SELECT CAST(COUNT(*) AS BIGINT) AS failures FROM workflow_operations WHERE {tests}"
+        );
+        let failures = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .first()
+            .map(|row| row.i64("failures"))
+            .transpose()?
+            .unwrap_or(0);
+        Ok(u64::try_from(failures).unwrap_or(0))
     }
 
     async fn dismiss_failed_job_runs(

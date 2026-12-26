@@ -290,6 +290,8 @@ async fn configure_default_library_root(
 async fn add_movie_title(ctx: &TestContext, id: &str, name: &str, media_root: &str) -> Title {
     let root_folder_id = configure_default_library_root(ctx, MediaFacet::Movie, media_root).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -356,6 +358,8 @@ async fn add_series_title_with_runtime(
 ) -> Title {
     let root_folder_id = configure_default_library_root(ctx, MediaFacet::Series, media_root).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Series,
@@ -1034,7 +1038,10 @@ async fn import_movie_ogm_from_direct_file_persists_native_analysis() {
         .await
         .expect("list imported OGM movie");
     assert_eq!(media_files.len(), 1);
-    assert_eq!(media_files[0].scan_status, "scanned");
+    assert_eq!(
+        media_files[0].scan_status,
+        scryer_application::MediaFileScanStatus::Scanned
+    );
     assert_eq!(media_files[0].container_format.as_deref(), Some("ogm"));
     assert_eq!(
         media_files[0].video_codec,
@@ -1095,7 +1102,10 @@ async fn import_series_ogm_from_directory_links_episode_with_native_analysis() {
         media_files[0].episode_id.as_deref(),
         Some(episode.id.as_str())
     );
-    assert_eq!(media_files[0].scan_status, "scanned");
+    assert_eq!(
+        media_files[0].scan_status,
+        scryer_application::MediaFileScanStatus::Scanned
+    );
     assert_eq!(media_files[0].container_format.as_deref(), Some("ogm"));
     assert_eq!(
         media_files[0].video_codec,
@@ -1237,7 +1247,10 @@ async fn import_movie_strm_file_is_treated_as_video_artifact() {
         .await
         .expect("list media files");
     assert_eq!(media_files.len(), 1);
-    assert_eq!(media_files[0].scan_status, "scanned");
+    assert_eq!(
+        media_files[0].scan_status,
+        scryer_application::MediaFileScanStatus::Scanned
+    );
     assert_eq!(media_files[0].container_format.as_deref(), Some("strm"));
     assert_eq!(media_files[0].video_height, Some(1080));
     assert_eq!(media_files[0].video_width, Some(1920));
@@ -2490,7 +2503,10 @@ async fn manual_import_series_persists_media_analysis_and_acquisition_score() {
     assert_eq!(media_files.len(), 1);
     let imported = &media_files[0];
     assert_eq!(imported.episode_id.as_deref(), Some(episode.id.as_str()));
-    assert_eq!(imported.scan_status, "scanned");
+    assert_eq!(
+        imported.scan_status,
+        scryer_application::MediaFileScanStatus::Scanned
+    );
     assert!(imported.acquisition_score.is_some());
     assert!(imported.duration_seconds.is_some());
     assert!(imported.video_codec.is_some());
@@ -3074,6 +3090,7 @@ fn tracked_movie_download(
         client_id: completed.client_id.clone(),
         client_type: completed.client_type.clone(),
         client_item: scryer_domain::DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -3126,7 +3143,7 @@ fn tracked_movie_download(
         status: scryer_domain::TrackedDownloadStatus::Ok,
         status_messages: vec![],
         title_id: Some(title_id.to_string()),
-        facet: Some("movie".to_string()),
+        facet: scryer_application::RecordedFacet::Known(scryer_domain::MediaFacet::Movie),
         source_title: None,
         indexer: None,
         job_protocol: scryer_application::tracked_downloads::DownloadJobProtocol::Unknown,

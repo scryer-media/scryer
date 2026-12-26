@@ -104,7 +104,7 @@ pub(super) struct ScopedDeletionCheckpoint {
 
 impl ScopedDeletionCheckpoint {
     fn from_detail(detail: &str) -> Option<Self> {
-        serde_json::from_str::<Self>(detail)
+        scryer_codec::json::from_str::<Self>(detail)
             .ok()
             .filter(|checkpoint| checkpoint.scoped_deletion == 1)
     }
@@ -115,13 +115,22 @@ impl ScopedDeletionCheckpoint {
 /// were already removed, and the next pass resumes from it: a hold that
 /// returns the journal itself is written as is, a hold with its own detail is
 /// kept inside the journal, and a run without a journal takes the detail.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the deletion journal is the only record of which targets a running deletion has removed, and its writer stays the one every stored journal was written with. Read back decoded, never compared as text"
+)]
 pub(super) fn record_hold_detail(run: &mut LifecycleActionRun, hold_detail: &serde_json::Value) {
-    let hold_is_journal = serde_json::from_value::<ScopedDeletionCheckpoint>(hold_detail.clone())
-        .is_ok_and(|checkpoint| checkpoint.scoped_deletion == 1);
+    let hold_is_journal =
+        <ScopedDeletionCheckpoint as serde::Deserialize>::deserialize(hold_detail)
+            .is_ok_and(|checkpoint| checkpoint.scoped_deletion == 1);
     if !hold_is_journal
         && let Some(mut journal) = ScopedDeletionCheckpoint::from_detail(&run.detail)
     {
         journal.hold = Some(hold_detail.clone());
+        // serde_json on purpose: the deletion journal is the only record of
+        // which targets a running deletion has removed, and its writer stays
+        // the one every stored journal was written with. Read back decoded,
+        // never compared as text.
         if let Ok(detail) = serde_json::to_string(&journal) {
             run.detail = detail;
             return;
@@ -325,7 +334,7 @@ impl AppUseCase {
         else {
             return Ok(None);
         };
-        let checkpoint: ScopedDeletionCheckpoint = serde_json::from_str(&run.detail)
+        let checkpoint: ScopedDeletionCheckpoint = scryer_codec::json::from_str(&run.detail)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         if run.rule_set_id != candidate.rule_set_id
             || run.revision_number != candidate.revision_number
@@ -441,7 +450,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", title.id),
                 )
             })?;
@@ -506,7 +515,7 @@ impl AppUseCase {
             .map(|file| (file.id.clone(), file))
             .collect();
         let mut disqualified_file_ids = HashSet::new();
-        if title.facet == scryer_domain::MediaFacet::Movie {
+        if !crate::facet_definition(&title.facet).has_episodes {
             let mut owned: Vec<_> = files.into_values().collect();
             owned.sort_by(|left, right| left.id.cmp(&right.id));
             return Ok(owned);
@@ -702,7 +711,7 @@ impl AppUseCase {
 
         let Some(fresh_title) = self.services.catalog.titles.get_by_id(&title.id).await? else {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                crate::CatalogReason::TitleNotFound,
                 format!("title {}", title.id),
             ));
         };
@@ -729,6 +738,10 @@ impl AppUseCase {
                 .all(|episode| episode.title_id == title.id && !episode.monitored))
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the deletion journal is the only record of which targets a running deletion has removed, and its writer stays the one every stored journal was written with. Read back decoded, never compared as text"
+    )]
     async fn save_scoped_deletion_checkpoint(
         &self,
         run: &mut LifecycleActionRun,
@@ -736,6 +749,10 @@ impl AppUseCase {
     ) -> AppResult<()> {
         // Progress supersedes any hold the journal carried from a past pass.
         checkpoint.hold = None;
+        // serde_json on purpose: the deletion journal is the only record of
+        // which targets a running deletion has removed, and its writer stays
+        // the one every stored journal was written with. Read back decoded,
+        // never compared as text.
         run.detail = serde_json::to_string(checkpoint)
             .map_err(|error| AppError::Repository(error.to_string()))?;
         // The run remains Running; this is durable progress, not a success report.
@@ -782,7 +799,7 @@ impl AppUseCase {
             // the subject's current files must all be among them (below).
             Some(checkpoint) => checkpoint,
             None => {
-                let retention_inventory = if title.facet != scryer_domain::MediaFacet::Movie {
+                let retention_inventory = if crate::facet_definition(&title.facet).has_episodes {
                     Some(self.lifecycle_load_title_episode_inventory(title).await?)
                 } else {
                     None
@@ -861,7 +878,7 @@ impl AppUseCase {
                 self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                     .await?;
                 return Ok(ActionResult::Held {
-                    reason: execution_reason::STORAGE_DELETION_IN_PROGRESS,
+                    reason: super::action_execution::execution_reason::ExecutionReason::StorageDeletionInProgress,
                     detail: serde_json::to_value(checkpoint)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                 });
@@ -880,7 +897,7 @@ impl AppUseCase {
                     self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                         .await?;
                     return Ok(ActionResult::Held {
-                        reason: execution_reason::STORAGE_DELETION_IN_PROGRESS,
+                        reason: super::action_execution::execution_reason::ExecutionReason::StorageDeletionInProgress,
                         detail: serde_json::to_value(checkpoint)
                             .map_err(|error| AppError::Repository(error.to_string()))?,
                     });
@@ -925,8 +942,11 @@ impl AppUseCase {
         // still runs, and a file that changes again is refused again.
         for file in checkpoint.files.iter_mut().filter(|file| {
             !file.completed
-                && file.error_reason.as_deref()
-                    == Some(crate::error_reasons::library::LIFECYCLE_DELETION_FILE_CHANGED)
+                && file
+                    .error_reason
+                    .as_deref()
+                    .and_then(crate::LibraryReason::parse)
+                    == Some(crate::LibraryReason::LifecycleDeletionFileChanged)
         }) {
             let Some(earlier) = file.plan.as_ref() else {
                 continue;
@@ -1041,7 +1061,7 @@ impl AppUseCase {
                         });
                     }
                     SafetyDecision::Hold(reason) => {
-                        checkpoint.files[index].record_reason(reason);
+                        checkpoint.files[index].record_reason(reason.code());
                         self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                             .await?;
                         return Ok(ActionResult::Held {
@@ -1236,7 +1256,8 @@ mod hold_detail_tests {
 
         record_hold_detail(&mut run, &hold);
 
-        let mut kept: serde_json::Value = serde_json::from_str(&run.detail).expect("parse detail");
+        let mut kept: serde_json::Value =
+            scryer_codec::json::from_str(&run.detail).expect("parse detail");
         assert_eq!(kept["hold"], hold);
         kept.as_object_mut().expect("journal object").remove("hold");
         let original =
@@ -1256,7 +1277,8 @@ mod hold_detail_tests {
 
         record_hold_detail(&mut run, &progressed);
 
-        let written: serde_json::Value = serde_json::from_str(&run.detail).expect("parse detail");
+        let written: serde_json::Value =
+            scryer_codec::json::from_str(&run.detail).expect("parse detail");
         assert_eq!(written["files"][0]["completed"], true);
         assert!(written.get("hold").is_none(), "{written}");
     }
@@ -1269,7 +1291,7 @@ mod hold_detail_tests {
         record_hold_detail(&mut run, &hold);
 
         assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&run.detail).expect("parse detail"),
+            scryer_codec::json::from_str::<serde_json::Value>(&run.detail).expect("parse detail"),
             hold
         );
     }

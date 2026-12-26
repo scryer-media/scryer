@@ -459,8 +459,10 @@ async fn an_oauth_client_does_not_read_stored_permissions() {
 
 #[tokio::test]
 async fn a_device_pairs_with_the_code_on_the_screen_until_it_is_removed() {
-    use scryer_application::identity::paired_devices::{PairedBrowser, PairedPlatform};
-    use scryer_application::identity::pairing::{PairingOffer, PairingRefusal};
+    use scryer_application::identity::paired_devices::{
+        PairedBrowser, PairedPlatform, PairingRefusal,
+    };
+    use scryer_application::identity::pairing::PairingOffer;
 
     const LAPTOP: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
 

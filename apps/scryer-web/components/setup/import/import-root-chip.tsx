@@ -14,6 +14,7 @@ import {
   isRootRemapped,
   type ImportRoot,
 } from "@/lib/hooks/use-external-import-setup";
+import { cn } from "@/lib/utils";
 
 import { ImportInstancePill } from "./import-instance-pill";
 
@@ -34,6 +35,14 @@ interface ImportRootChipProps {
 const MONO: CSSProperties = {
   fontFamily: "var(--font-code)",
 };
+
+/** The path's place in the chip: on a phone, a line of its own at the end. */
+const PATH_REGION_CLASS =
+  "inline-flex min-w-0 items-center max-sm:order-last max-sm:basis-full";
+
+/** One line, cut to fit; on a phone the whole path, wrapped anywhere. */
+const PATH_TEXT_CLASS =
+  "truncate max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]";
 
 /**
  * Draggable source-root chip. Two variants:
@@ -97,12 +106,11 @@ export function ImportRootChip({
         blockDragRef.current = false;
         onDragEnd?.(e);
       }}
+      className={cn(
+        "inline-flex items-center py-0 pl-0.5 pr-2 max-sm:h-auto max-sm:flex-wrap max-sm:gap-y-2 max-sm:py-1.5",
+        library ? "h-9 gap-x-[7px]" : "h-10 gap-x-2",
+      )}
       style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: library ? 7 : 8,
-        height: library ? 36 : 40,
-        padding: "0 8px 0 2px",
         borderRadius: library ? 10 : 11,
         background: "var(--scry-bg)",
         border: "1px solid var(--scry-border2)",
@@ -172,13 +180,7 @@ export function ImportRootChip({
       ) : library ? (
         <span
           title={pathTitle}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 4,
-            flex: 1,
-            minWidth: 0,
-          }}
+          className={cn(PATH_REGION_CLASS, "flex-1 gap-1 max-sm:px-1.5")}
         >
           {remapped ? (
             <ArrowLeftRight
@@ -187,13 +189,11 @@ export function ImportRootChip({
             />
           ) : null}
           <span
+            className={PATH_TEXT_CLASS}
             style={{
               ...MONO,
               fontSize: 12,
               color: remapped ? "var(--scry-accent-text)" : "var(--scry-ink2)",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
             }}
           >
             {effective}
@@ -202,23 +202,21 @@ export function ImportRootChip({
       ) : (
         <span
           title={pathTitle}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 5,
-            minWidth: 0,
-          }}
+          className={cn(
+            PATH_REGION_CLASS,
+            "gap-[5px] max-sm:flex-wrap max-sm:px-1.5",
+          )}
         >
           {remapped ? (
             <>
               <span
+                className={PATH_TEXT_CLASS}
                 style={{
                   ...MONO,
                   fontSize: 11.5,
                   color: "var(--scry-faint3)",
                   textDecoration: "line-through",
                   textDecorationColor: "var(--scry-faint4)",
-                  whiteSpace: "nowrap",
                 }}
               >
                 {root.arrRootPath}
@@ -228,11 +226,11 @@ export function ImportRootChip({
                 style={{ color: "var(--scry-accent-text)", flex: "none" }}
               />
               <span
+                className={PATH_TEXT_CLASS}
                 style={{
                   ...MONO,
                   fontSize: 13,
                   color: "var(--scry-accent-text)",
-                  whiteSpace: "nowrap",
                 }}
               >
                 {effective}
@@ -240,11 +238,11 @@ export function ImportRootChip({
             </>
           ) : (
             <span
+              className={PATH_TEXT_CLASS}
               style={{
                 ...MONO,
                 fontSize: 13,
                 color: "var(--scry-ink2)",
-                whiteSpace: "nowrap",
               }}
             >
               {effective}
@@ -258,6 +256,7 @@ export function ImportRootChip({
         <button
           type="button"
           title={t("setup.remap")}
+          className="touch-target max-sm:ml-auto"
           onClick={onRemap}
           style={{
             display: "inline-flex",
@@ -315,17 +314,17 @@ function ManualPathRegion({
       <button
         type="button"
         onClick={onBrowse}
+        className={cn(
+          "touch-target h-7 max-w-[220px] text-left max-sm:mx-1.5 max-sm:h-auto max-sm:min-h-10 max-sm:max-w-none max-sm:py-1.5",
+          PATH_REGION_CLASS,
+        )}
         aria-label={t("setup.manualRootPathAria")}
         aria-invalid={invalid || undefined}
         title={value || t("setup.chooseFolder")}
         style={{
           ...MONO,
-          display: "inline-flex",
-          alignItems: "center",
           gap: 6,
-          maxWidth: 220,
-          height: 28,
-          padding: "0 9px",
+          paddingInline: 9,
           borderRadius: 7,
           border: `1px solid ${invalid ? "var(--scry-baccent)" : "var(--scry-border2)"}`,
           background: "var(--scry-page2)",
@@ -338,26 +337,22 @@ function ManualPathRegion({
           size={13}
           style={{ flex: "none", color: "var(--scry-faint)" }}
         />
-        <span
-          style={{
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
+        <span className={PATH_TEXT_CLASS}>
           {value || t("setup.chooseFolder")}
         </span>
       </button>
-      <IconButton
-        type="button"
-        label={t("setup.removeSourceRoot")}
-        onClick={onRemove}
-        appearance="ghost"
-        tone="delete"
-        className="h-6 w-6 flex-none rounded-[7px] text-[var(--scry-faint)] hover:text-[var(--scry-danger-text-soft)]"
-      >
-        <X className="h-3.5 w-3.5" />
-      </IconButton>
+      <span className="inline-flex max-sm:ml-auto">
+        <IconButton
+          type="button"
+          label={t("setup.removeSourceRoot")}
+          onClick={onRemove}
+          appearance="ghost"
+          tone="delete"
+          className="h-6 w-6 flex-none rounded-[7px] text-[var(--scry-faint)] hover:text-[var(--scry-danger-text-soft)]"
+        >
+          <X className="h-3.5 w-3.5" />
+        </IconButton>
+      </span>
     </>
   );
 }

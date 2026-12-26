@@ -1303,3 +1303,67 @@ async fn atomic_global_settings_patch_rolls_back_an_earlier_gate_on_later_failur
     services.pool().close().await;
     let _ = std::fs::remove_file(db);
 }
+
+/// The MakeMKV registration key is stored sealed, reads back whole, and is
+/// refused where it could only be stored in the clear.
+#[tokio::test]
+async fn the_makemkv_key_is_only_ever_stored_encrypted() {
+    const KEY: &str = "T-synthetic-fixture-key";
+    const SETTING: &str = scryer_application::optical::makemkv_key::SETTING;
+    let (services, _db) = temp_services("optical_makemkv_key").await;
+    let settings = SettingsStore::new(services.datastore(), services.encryption_key_state());
+    let define = |is_sensitive| crate::types::SettingDefinitionSeed {
+        category: "transcoding".into(),
+        scope: "system".into(),
+        key_name: SETTING.into(),
+        data_type: "string".into(),
+        default_value_json: "null".into(),
+        is_sensitive,
+        validation_json: None,
+    };
+    let save = || {
+        settings.upsert_setting_value("system", SETTING, None, format!("\"{KEY}\""), "user", None)
+    };
+    settings
+        .batch_ensure_setting_definitions(vec![define(true)])
+        .await
+        .unwrap();
+    assert!(save().await.is_err(), "no encryption key, no write");
+    services
+        .set_encryption_key(crate::encryption::EncryptionKey::from_bytes([19; 32]))
+        .await
+        .unwrap();
+    save().await.unwrap();
+    let every: Vec<String> = sqlx::query_scalar("SELECT value_json FROM settings_values")
+        .fetch_all(services.pool())
+        .await
+        .unwrap();
+    assert!(every.iter().all(|value| !value.contains(KEY)));
+    let stored: Vec<String> = sqlx::query_scalar(
+        "SELECT v.value_json FROM settings_values v
+           JOIN settings_definitions d ON d.id = v.setting_definition_id
+          WHERE d.key_name = ?",
+    )
+    .bind(SETTING)
+    .fetch_all(services.pool())
+    .await
+    .unwrap();
+    assert_eq!(stored.len(), 1);
+    let sealed: String = serde_json::from_str(&stored[0]).unwrap();
+    assert!(crate::encryption::is_encrypted(&sealed));
+    let read = scryer_application::SettingsRepository::get_setting_json(
+        &settings, "system", SETTING, None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(read, Some(format!("\"{KEY}\"")));
+
+    settings
+        .batch_ensure_setting_definitions(vec![define(false)])
+        .await
+        .unwrap();
+    assert!(
+        save().await.is_err(),
+        "a definition that seals nothing takes no key"
+    );
+}

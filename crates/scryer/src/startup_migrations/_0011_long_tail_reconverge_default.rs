@@ -14,7 +14,9 @@ async fn read_state(settings_store: Arc<SettingsStore>) -> String {
         .await
         .ok()
         .flatten()
-        .and_then(|record| serde_json::from_str::<String>(&record.effective_value_json).ok())
+        .and_then(|record| {
+            scryer_codec::json::from_str::<String>(&record.effective_value_json).ok()
+        })
         .unwrap_or_default()
 }
 
@@ -24,7 +26,7 @@ async fn mark_completed(settings_store: Arc<SettingsStore>) -> Result<(), String
             SETTINGS_SCOPE_SYSTEM,
             MIGRATION_STATE_KEY,
             None,
-            serde_json::to_string(STATE_COMPLETED).map_err(|error| error.to_string())?,
+            scryer_codec::json::to_string(STATE_COMPLETED).map_err(|error| error.to_string())?,
             "system",
             None,
         )
@@ -54,7 +56,7 @@ pub(crate) async fn migrate(settings_store: Arc<SettingsStore>) -> Result<(), St
         let explicit_zero = record
             .value_json
             .as_deref()
-            .and_then(|value| serde_json::from_str::<i64>(value).ok())
+            .and_then(|value| scryer_codec::json::from_str::<i64>(value).ok())
             == Some(0);
         if system_written && explicit_zero {
             settings_store

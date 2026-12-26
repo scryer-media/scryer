@@ -4,38 +4,149 @@ use std::path::Path;
 use chrono::Utc;
 use scryer_domain::MediaFacet;
 
+use crate::library::linked_adoption::LinkedFolderReason;
 use crate::library_scan_metadata::{
     METADATA_TYPE_MOVIE, METADATA_TYPE_SERIES, MetadataSearchResults,
     PreparedMovieLibraryScanCandidate, PreparedSeriesLibraryScanCandidate,
     build_library_scan_unmatched_search_attempts, library_scan_unmatched_reason_code,
-    movie_candidate_year_hint_variants,
+    movie_candidate_year_hint_variants, series_id_lookup_reason,
 };
+use crate::reason_codes::StoredReason;
 use crate::{
     AppResult, AppUseCase, LibraryScanUnmatchedItem, LibraryScanUnmatchedSearchAttempt,
-    PendingImportStatus,
+    PendingImportStatus, TitleResolutionReason,
 };
 
-pub(crate) const LIBRARY_SCAN_SKIPPED_UNUSABLE_TITLE_EVIDENCE: &str =
-    "skipped_unusable_title_evidence";
-/// The scanned folder is an organizing folder, a mixed layout, or lies inside
-/// a linked folder; it cannot be bound to a title as-is.
-pub(crate) const LIBRARY_SCAN_INVALID_TITLE_BOUNDARY: &str = "library_scan_invalid_title_boundary";
-pub(crate) const LIBRARY_SCAN_SKIPPED_FILE_METADATA_UNREADABLE: &str =
-    "skipped_file_metadata_unreadable";
-pub(crate) const LIBRARY_SCAN_TITLE_ALREADY_OWNS_ANOTHER_FOLDER: &str =
-    "title_already_owns_another_folder";
-/// A user took this folder away from the title that owned it (FR-007, SC-008).
-///
-/// The displaced title keeps its identity, monitoring, and history but owns no
-/// folder, so it surfaces in the same unmatched/repair experience a scan uses —
-/// with a reason that says a person did this, not a failed match.
-pub(crate) const LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER: &str =
-    "folder_ownership_changed_by_user";
-/// A title's first scan found files that could be named in either its
-/// official or its community numbering. Its files wait, unlinked, until a
-/// person chooses the numbering they follow.
-pub(crate) const LIBRARY_SCAN_LIBRARY_LAYOUT_CHOICE_REQUIRED: &str =
-    "library_layout_choice_required";
+crate::reason_codes! {
+    /// Why a scan left a file or folder for a person to settle.
+    pub enum LibraryScanReason {
+        /// The folder or file name gives no usable title.
+        SkippedUnusableTitleEvidence => "skipped_unusable_title_evidence",
+        /// The scanned folder is an organizing folder, a mixed layout, or lies
+        /// inside a linked folder; it cannot be bound to a title as-is.
+        InvalidTitleBoundary => "library_scan_invalid_title_boundary",
+        /// The file's media metadata could not be read.
+        SkippedFileMetadataUnreadable => "skipped_file_metadata_unreadable",
+        /// The title the folder matched already owns a different folder.
+        TitleAlreadyOwnsAnotherFolder => "title_already_owns_another_folder",
+        /// The bound title's own folder record is not a valid title folder.
+        /// Reported when an item is listed, never stored.
+        InvalidTitleFolderOwnership => "invalid_title_folder_ownership",
+        /// A user took this folder away from the title that owned it.
+        ///
+        /// The displaced title keeps its identity, monitoring, and history but
+        /// owns no folder, so it surfaces in the same unmatched/repair
+        /// experience a scan uses, with a reason that says a person did this,
+        /// not a failed match.
+        FolderOwnershipChangedByUser => "folder_ownership_changed_by_user",
+        /// A title's first scan found files that could be named in either its
+        /// official or its community numbering. Its files wait, unlinked,
+        /// until a person chooses the numbering they follow.
+        LibraryLayoutChoiceRequired => "library_layout_choice_required",
+        /// An id-anchored candidate never falls back to a title-text search,
+        /// so an empty result set means SMG could not resolve *that id* yet,
+        /// not that nothing matched the folder's name. The next scan retries
+        /// the id.
+        MetadataIdLookupUnresolved => "metadata_id_lookup_unresolved",
+        /// The metadata search returned nothing.
+        NoMetadataSearchResults => "no_metadata_search_results",
+        /// The metadata search returned titles, none of them acceptable.
+        NoAcceptableMetadataMatch => "no_acceptable_metadata_match",
+        /// Nothing matched. Only in rows an earlier version stored.
+        NoMetadataMatch => "no_metadata_match",
+        /// The metadata search failed.
+        MetadataSearchFailed => "metadata_search_failed",
+        /// The matched title could not be created.
+        TitleCreateFromSearchFailed => "title_create_from_search_failed",
+        /// The matched title's own folder could not be told from the scanned
+        /// one.
+        TitleFolderBoundaryUnresolved => "title_folder_boundary_unresolved",
+        /// The file names an episode the title does not have.
+        EpisodeLookupFailed => "episode_lookup_failed",
+        /// The file names no episode.
+        EpisodeIdentityMissing => "episode_identity_missing",
+        /// The file's number means different episodes in different anime
+        /// numberings.
+        AnimeNumberingAmbiguous => "anime_numbering_ambiguous",
+        /// The episodes an anime pack holds could not be told.
+        UnresolvedPackScope => "unresolved_pack_scope",
+        /// The file matches more than one of the series' linked movies.
+        SeriesMovieAmbiguous => "series_movie_ambiguous",
+    }
+}
+
+crate::reason_union! {
+    /// Why a scanned file or folder is a pending or ignored import.
+    pub enum PendingImportReason {
+        /// The scan could not place it.
+        Scan(LibraryScanReason),
+        /// The metadata gateway has no title for its anime id.
+        AnimeId(AnimeIdLookupReason),
+        /// Its linked folder could not be converted.
+        LinkedFolder(LinkedFolderReason),
+    }
+}
+
+/// A pending import's reason as its row holds it.
+pub type StoredPendingImportReason = StoredReason<PendingImportReason>;
+
+crate::reason_codes! {
+    /// Why the metadata gateway has no title for a folder's AniDB or
+    /// MyAnimeList id.
+    pub enum AnimeIdLookupReason {
+        /// The gateway is collecting the series' record.
+        Pending => "LIBRARY_SCAN_ANIME_PENDING",
+        /// The gateway could not answer for the id this time.
+        GatewayUnavailable => "LIBRARY_SCAN_GATEWAY_UNAVAILABLE",
+        /// AniDB has the id but no usable record behind it.
+        AnidbRecordUnavailable => "LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE",
+        /// AniDB has no such id.
+        AnidbIdUnknown => "LIBRARY_SCAN_ANIDB_ID_UNKNOWN",
+        /// No series is known by the MyAnimeList id.
+        MalIdUnknown => "LIBRARY_SCAN_MAL_ID_UNKNOWN",
+        /// The gateway does not create series from anime ids at the moment.
+        AnimeCreateDisabled => "LIBRARY_SCAN_ANIME_CREATE_DISABLED",
+    }
+}
+
+impl AnimeIdLookupReason {
+    /// The reason behind the gateway's answer for an anime id. `None` for an
+    /// answer that says nothing about anime ids: the folder then keeps the
+    /// general unresolved-id reason.
+    pub(crate) const fn from_resolution(reason: TitleResolutionReason) -> Option<Self> {
+        match reason {
+            TitleResolutionReason::AnimePending => Some(Self::Pending),
+            // The limit is on how many series one request may start.
+            TitleResolutionReason::TemporarilyUnavailable | TitleResolutionReason::CreateLimit => {
+                Some(Self::GatewayUnavailable)
+            }
+            TitleResolutionReason::AniDbRecordUnavailable => Some(Self::AnidbRecordUnavailable),
+            TitleResolutionReason::AniDbUnknown => Some(Self::AnidbIdUnknown),
+            TitleResolutionReason::MalUnknown => Some(Self::MalIdUnknown),
+            TitleResolutionReason::AnimeCreateDisabled => Some(Self::AnimeCreateDisabled),
+            TitleResolutionReason::Id
+            | TitleResolutionReason::ExternalId
+            | TitleResolutionReason::Created
+            | TitleResolutionReason::NotFound
+            | TitleResolutionReason::KindMismatch
+            | TitleResolutionReason::CreateDisabled
+            | TitleResolutionReason::TmdbNotFound
+            | TitleResolutionReason::Unknown => None,
+        }
+    }
+
+    /// Whether the folder waits for an answer that is still to come, rather
+    /// than having failed to match.
+    pub(crate) const fn is_held(self) -> bool {
+        match self {
+            Self::Pending | Self::GatewayUnavailable => true,
+            Self::AnidbRecordUnavailable
+            | Self::AnidbIdUnknown
+            | Self::MalIdUnknown
+            | Self::AnimeCreateDisabled => false,
+        }
+    }
+}
 
 #[derive(Clone, Debug)]
 struct MovieUnmatchedScanRecord {
@@ -43,7 +154,7 @@ struct MovieUnmatchedScanRecord {
     display_name: String,
     query: String,
     year_hint: Option<u32>,
-    reason: &'static str,
+    reason: LibraryScanReason,
     search_attempts: Vec<LibraryScanUnmatchedSearchAttempt>,
     size_bytes: Option<i64>,
 }
@@ -62,7 +173,7 @@ struct LibraryScanUnmatchedItemArgs {
     display_name: String,
     query: String,
     year_hint: Option<u32>,
-    reason_code: String,
+    reason_code: StoredPendingImportReason,
     error_message: Option<String>,
     search_attempts: Vec<LibraryScanUnmatchedSearchAttempt>,
     /// File size when the scanner has a concrete file in hand. Folder-shaped
@@ -174,7 +285,7 @@ pub(crate) fn build_movie_unmatched_scan_item(
     library_path: &str,
     candidate: &PreparedMovieLibraryScanCandidate,
     batch_search_results: &MetadataSearchResults,
-    reason_override: Option<&str>,
+    reason_override: Option<LibraryScanReason>,
     error_message: Option<String>,
 ) -> LibraryScanUnmatchedItem {
     let record = build_movie_unmatched_scan_record(candidate, batch_search_results);
@@ -192,7 +303,7 @@ pub(crate) fn build_movie_unmatched_scan_item(
             display_name: record.display_name,
             query: record.query,
             year_hint: record.year_hint,
-            reason_code: reason_override.unwrap_or(record.reason).to_string(),
+            reason_code: reason_override.unwrap_or(record.reason).into(),
             error_message,
             search_attempts: record.search_attempts,
             size_bytes: record.size_bytes,
@@ -211,7 +322,7 @@ pub(crate) fn build_series_unmatched_scan_item(
     library_path: &str,
     candidate: &PreparedSeriesLibraryScanCandidate,
     batch_search_results: &MetadataSearchResults,
-    reason_override: Option<&str>,
+    reason_override: Option<LibraryScanReason>,
     error_message: Option<String>,
 ) -> LibraryScanUnmatchedItem {
     let search_attempts = build_library_scan_unmatched_search_attempts(
@@ -221,9 +332,17 @@ pub(crate) fn build_series_unmatched_scan_item(
         candidate.identity_hint.as_ref(),
         batch_search_results,
     );
-    let reason_code = reason_override.unwrap_or_else(|| {
-        library_scan_unmatched_reason_code(candidate.identity_hint.as_ref(), &search_attempts)
-    });
+    let reason: PendingImportReason = match reason_override {
+        Some(reason) => reason.into(),
+        None => match series_id_lookup_reason(candidate, batch_search_results) {
+            Some(reason) => reason.into(),
+            None => library_scan_unmatched_reason_code(
+                candidate.identity_hint.as_ref(),
+                &search_attempts,
+            )
+            .into(),
+        },
+    };
 
     build_library_scan_unmatched_item(
         LibraryScanUnmatchedScope {
@@ -239,7 +358,7 @@ pub(crate) fn build_series_unmatched_scan_item(
             display_name: series_unmatched_display_name(candidate),
             query: candidate.query.clone(),
             year_hint: candidate.year_hint,
-            reason_code: reason_code.to_string(),
+            reason_code: reason.into(),
             error_message,
             search_attempts,
             // Series candidates are folder-shaped, so there is no single file
@@ -263,7 +382,7 @@ pub(crate) fn build_title_bound_unmatched_scan_item(
     display_name: &str,
     query: &str,
     year_hint: Option<u32>,
-    reason_code: &str,
+    reason_code: LibraryScanReason,
     size_bytes: Option<i64>,
 ) -> LibraryScanUnmatchedItem {
     build_library_scan_unmatched_item(
@@ -280,7 +399,7 @@ pub(crate) fn build_title_bound_unmatched_scan_item(
             display_name: display_name.to_string(),
             query: query.to_string(),
             year_hint,
-            reason_code: reason_code.to_string(),
+            reason_code: reason_code.into(),
             error_message: None,
             search_attempts: Vec::new(),
             size_bytes,
@@ -296,7 +415,7 @@ pub(crate) struct IgnoredLibraryScanItemArgs<'a> {
     pub display_name: &'a str,
     pub query: &'a str,
     pub year_hint: Option<u32>,
-    pub reason_code: &'a str,
+    pub reason_code: StoredPendingImportReason,
     pub error_message: Option<String>,
     pub size_bytes: Option<i64>,
 }
@@ -320,7 +439,7 @@ pub(crate) fn build_ignored_library_scan_item(
             display_name: args.display_name.to_string(),
             query: args.query.to_string(),
             year_hint: args.year_hint,
-            reason_code: args.reason_code.to_string(),
+            reason_code: args.reason_code,
             error_message: args.error_message,
             search_attempts: Vec::new(),
             size_bytes: args.size_bytes,
@@ -738,4 +857,72 @@ pub(crate) async fn reconcile_title_scan_unmatched_items(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reason_codes_are_distinct_and_read_back() {
+        let reasons = LibraryScanReason::ALL
+            .iter()
+            .map(|reason| PendingImportReason::from(*reason))
+            .chain(
+                AnimeIdLookupReason::ALL
+                    .iter()
+                    .map(|reason| (*reason).into()),
+            )
+            .chain(
+                LinkedFolderReason::ALL
+                    .iter()
+                    .map(|reason| (*reason).into()),
+            )
+            .collect::<Vec<_>>();
+        let codes = reasons
+            .iter()
+            .map(|reason| reason.code())
+            .collect::<HashSet<_>>();
+        assert_eq!(codes.len(), reasons.len());
+        for reason in reasons {
+            assert_eq!(PendingImportReason::parse(reason.code()), Some(reason));
+        }
+    }
+
+    #[test]
+    fn a_code_no_build_knows_is_kept_as_written() {
+        for code in ["LIBRARY_SCAN_FIXTURE", "", " no_metadata_match"] {
+            let stored = StoredPendingImportReason::parse(code);
+            assert_eq!(stored.known(), None, "{code:?}");
+            assert_eq!(stored.code(), code);
+        }
+    }
+
+    #[test]
+    fn stored_scan_reason_codes_keep_their_text() {
+        assert_eq!(
+            LibraryScanReason::CODES,
+            [
+                "skipped_unusable_title_evidence",
+                "library_scan_invalid_title_boundary",
+                "skipped_file_metadata_unreadable",
+                "title_already_owns_another_folder",
+                "invalid_title_folder_ownership",
+                "folder_ownership_changed_by_user",
+                "library_layout_choice_required",
+                "metadata_id_lookup_unresolved",
+                "no_metadata_search_results",
+                "no_acceptable_metadata_match",
+                "no_metadata_match",
+                "metadata_search_failed",
+                "title_create_from_search_failed",
+                "title_folder_boundary_unresolved",
+                "episode_lookup_failed",
+                "episode_identity_missing",
+                "anime_numbering_ambiguous",
+                "unresolved_pack_scope",
+                "series_movie_ambiguous",
+            ]
+        );
+    }
 }

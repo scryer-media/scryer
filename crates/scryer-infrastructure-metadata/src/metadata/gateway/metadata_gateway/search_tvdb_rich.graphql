@@ -19,7 +19,6 @@ query SearchTvdbRich(
         source
         kind
         id
-        key
       }
       name
       imdb_id

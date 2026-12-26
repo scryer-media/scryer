@@ -54,6 +54,15 @@ pub const SCRYER_PRODUCT: ProductDescriptor = ProductDescriptor {
     http_operation_timeout: scryer_outbound_http::LONG_RUNNING_HTTP_OPERATION_TIMEOUT,
 };
 
+/// The value of the package variable the container image sets.
+const CONTAINER_IMAGE_PACKAGE: &str = "docker";
+
+/// Whether Scryer runs from its container image.
+pub(crate) fn runs_from_container_image() -> bool {
+    std::env::var_os(SCRYER_PRODUCT.package_env)
+        .is_some_and(|package| package == CONTAINER_IMAGE_PACKAGE)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

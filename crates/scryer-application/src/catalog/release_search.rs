@@ -12,6 +12,46 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 use uuid::Uuid;
 
+crate::reason_codes! {
+    /// Why a title search removed an indexer's releases before scoring them.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum ReleaseSearchReason {
+        /// No enabled download client accepts Usenet releases (NZB files or links).
+        NoUsenetClient => "RELEASE_SEARCH_NO_USENET_CLIENT",
+        /// No enabled download client accepts torrent releases (torrent files or magnets).
+        NoTorrentClient => "RELEASE_SEARCH_NO_TORRENT_CLIENT",
+        /// No enabled download client accepts direct HTTP downloads.
+        NoHttpClient => "RELEASE_SEARCH_NO_HTTP_CLIENT",
+        /// No loaded download client accepts Usenet releases, and an enabled
+        /// client's plugin is blocked or uninstalled.
+        UsenetClientPluginUnavailable => "RELEASE_SEARCH_USENET_CLIENT_PLUGIN_UNAVAILABLE",
+        /// No loaded download client accepts torrent releases, and an enabled
+        /// client's plugin is blocked or uninstalled.
+        TorrentClientPluginUnavailable => "RELEASE_SEARCH_TORRENT_CLIENT_PLUGIN_UNAVAILABLE",
+        /// No loaded download client accepts direct HTTP downloads, and an
+        /// enabled client's plugin is blocked or uninstalled.
+        HttpClientPluginUnavailable => "RELEASE_SEARCH_HTTP_CLIENT_PLUGIN_UNAVAILABLE",
+        /// An automatic search set a release aside because its indexer has used
+        /// its whole grab allowance.
+        IndexerGrabQuotaExhausted => "RELEASE_SEARCH_INDEXER_GRAB_QUOTA_EXHAUSTED",
+    }
+}
+
+crate::reason_codes! {
+    /// Why an interactive search did not wait for an indexer's query budget.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum IndexerQueryBudgetReason {
+        /// The indexer's next request slot lay beyond the longest wait an
+        /// interactive search allows, so nothing was sent to it.
+        NotSearched => "INDEXER_QUERY_BUDGET_NOT_SEARCHED",
+        /// Some of the indexer's requests were sent; the next slot for the rest
+        /// lay beyond the longest wait an interactive search allows.
+        PartlySearched => "INDEXER_QUERY_BUDGET_PARTLY_SEARCHED",
+    }
+}
+
 /// Preparation belongs to one walk; scope-specific inputs remain on each call.
 #[derive(Default)]
 pub(crate) struct WalkSearchContext {
@@ -80,7 +120,7 @@ pub(crate) struct PreparedReleaseScoringInputs {
 /// Releases one indexer returned that scoring removed because no enabled
 /// download client accepts their source kind, counted by the reason code for
 /// the missing client family.
-pub type UnroutableReleaseCounts = std::collections::BTreeMap<&'static str, usize>;
+pub type UnroutableReleaseCounts = std::collections::BTreeMap<ReleaseSearchReason, usize>;
 
 /// What one scoring pass produced, plus the releases it had to set aside
 /// because nothing could download them.
@@ -146,7 +186,7 @@ pub(crate) fn normalize_setting_string_value(raw_value: &str) -> Option<String> 
     if trimmed.is_empty() || trimmed == INHERIT_QUALITY_PROFILE_VALUE {
         return None;
     }
-    let Ok(parsed) = serde_json::from_str::<Value>(trimmed) else {
+    let Ok(parsed) = scryer_codec::json::from_str::<Value>(trimmed) else {
         return Some(trimmed.to_string());
     };
     match parsed {
@@ -567,9 +607,8 @@ fn retain_routable_releases(
     has_http_client: bool,
     has_unavailable_client_plugin: bool,
 ) -> HashMap<String, UnroutableReleaseCounts> {
-    use crate::error_reasons::release_search as reasons;
     let mut unroutable: HashMap<String, UnroutableReleaseCounts> = HashMap::new();
-    let pick = |no_client: &'static str, plugin_unavailable: &'static str| {
+    let pick = |no_client: ReleaseSearchReason, plugin_unavailable: ReleaseSearchReason| {
         if has_unavailable_client_plugin {
             plugin_unavailable
         } else {
@@ -582,21 +621,21 @@ fn retain_routable_releases(
                 if !has_usenet_client =>
             {
                 pick(
-                    reasons::NO_USENET_CLIENT,
-                    reasons::USENET_CLIENT_PLUGIN_UNAVAILABLE,
+                    ReleaseSearchReason::NoUsenetClient,
+                    ReleaseSearchReason::UsenetClientPluginUnavailable,
                 )
             }
             Some(DownloadSourceKind::TorrentFile | DownloadSourceKind::MagnetUri)
                 if !has_torrent_client =>
             {
                 pick(
-                    reasons::NO_TORRENT_CLIENT,
-                    reasons::TORRENT_CLIENT_PLUGIN_UNAVAILABLE,
+                    ReleaseSearchReason::NoTorrentClient,
+                    ReleaseSearchReason::TorrentClientPluginUnavailable,
                 )
             }
             Some(DownloadSourceKind::HttpResource) if !has_http_client => pick(
-                reasons::NO_HTTP_CLIENT,
-                reasons::HTTP_CLIENT_PLUGIN_UNAVAILABLE,
+                ReleaseSearchReason::NoHttpClient,
+                ReleaseSearchReason::HttpClientPluginUnavailable,
             ),
             _ => return true,
         };
@@ -626,7 +665,7 @@ fn log_unroutable_releases(
                     caller = caller_label,
                     indexer_id = indexer_id.as_str(),
                     removed = *count,
-                    reason = *missing_client,
+                    reason = missing_client.code(),
                     "removed search results no available download client accepts"
                 );
             } else {
@@ -634,7 +673,7 @@ fn log_unroutable_releases(
                     caller = caller_label,
                     indexer_id = indexer_id.as_str(),
                     removed = *count,
-                    reason = *missing_client,
+                    reason = missing_client.code(),
                     "removed search results no available download client accepts"
                 );
             }
@@ -655,7 +694,7 @@ fn log_quota_exhausted_releases(
             caller = caller_label,
             indexer_id = indexer_id.as_str(),
             set_aside = *count,
-            reason = crate::error_reasons::release_search::INDEXER_GRAB_QUOTA_EXHAUSTED,
+            reason = ReleaseSearchReason::IndexerGrabQuotaExhausted.code(),
             "set aside search results from an indexer at its grab limit"
         );
     }
@@ -1321,7 +1360,8 @@ impl IncompleteIndexerReason {
     /// Whether the indexer answered part of the search before its query
     /// budget stopped the rest; its results are kept.
     pub fn is_partly_searched(&self) -> bool {
-        self.code == Some(crate::error_reasons::indexer_query_budget::PARTLY_SEARCHED)
+        self.code.and_then(IndexerQueryBudgetReason::parse)
+            == Some(IndexerQueryBudgetReason::PartlySearched)
     }
 
     /// Whether an indexer that delivered rows still counts as answered with
@@ -1335,7 +1375,8 @@ impl IncompleteIndexerReason {
     /// Whether the indexer was never asked because its query budget had no
     /// slot within the wait an interactive search allows.
     pub fn is_not_searched_for_query_budget(&self) -> bool {
-        self.code == Some(crate::error_reasons::indexer_query_budget::NOT_SEARCHED)
+        self.code.and_then(IndexerQueryBudgetReason::parse)
+            == Some(IndexerQueryBudgetReason::NotSearched)
     }
 }
 impl std::ops::Deref for IncompleteIndexerReason {
@@ -1446,11 +1487,11 @@ pub(crate) fn incomplete_indexer_reason(
         IndexerSearchOutcome::Partial {
             reason: Some(IndexerSearchIncompleteReason::QueryBudgetExhausted),
             ..
-        } => Some(crate::error_reasons::indexer_query_budget::NOT_SEARCHED),
+        } => Some(IndexerQueryBudgetReason::NotSearched.code()),
         IndexerSearchOutcome::Partial {
             reason: Some(IndexerSearchIncompleteReason::QueryBudgetPartial),
             ..
-        } => Some(crate::error_reasons::indexer_query_budget::PARTLY_SEARCHED),
+        } => Some(IndexerQueryBudgetReason::PartlySearched.code()),
         _ => None,
     };
     Some(IncompleteIndexerReason {
@@ -1680,7 +1721,7 @@ fn auto_mode_enabled_for_structured_collapse(config: &IndexerConfig) -> bool {
     let Some(raw) = config.managed_metadata_json.as_deref() else {
         return true;
     };
-    let Ok(metadata) = serde_json::from_str::<ManagedIndexerAutoModeMetadata>(raw) else {
+    let Ok(metadata) = scryer_codec::json::from_str::<ManagedIndexerAutoModeMetadata>(raw) else {
         return true;
     };
 
@@ -2088,14 +2129,14 @@ impl AppUseCase {
             let scored_title = self.services.catalog.titles.get_by_id(title_id).await?;
             let Some(scored_title) = scored_title else {
                 return Err(AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id} for release scoring"),
                 ));
             };
             let delay_profiles = self.load_delay_profiles().await;
             let delay_profile = crate::delay_profile::resolve_delay_profile(
                 &delay_profiles,
-                &scored_title.tags,
+                &scored_title.legacy_tag_bag(),
                 &scored_title.facet,
                 &scored_title.library_id,
             );
@@ -2332,7 +2373,7 @@ impl AppUseCase {
             id_search_facet,
             newznab_categories,
             title_id,
-            title_tags,
+            title_quality_profile_id,
             library_id,
             caller_label,
             mode,
@@ -2362,7 +2403,7 @@ impl AppUseCase {
             return Err(AppError::canceled("indexer search canceled"));
         }
         let quality_profile_lookup = QualityProfileLookup {
-            title_tags,
+            title_quality_profile_id,
             library_id,
             imdb_id: imdb_id.as_deref(),
             tvdb_id: tvdb_id.as_deref(),
@@ -3190,7 +3231,7 @@ impl AppUseCase {
                 id_search_facet: subject.id_search_facet.clone(),
                 newznab_categories: subject.newznab_categories.clone(),
                 title_id: subject.title_id.as_str(),
-                title_tags: &subject.title_tags,
+                title_quality_profile_id: subject.title_quality_profile_id.as_deref(),
                 library_id: Some(title.library_id.as_str()),
                 caller_label,
                 mode,
@@ -3207,7 +3248,7 @@ impl AppUseCase {
                 // the derived movie record, whose facet and year both come from the
                 // movie. Reading the year and the facet gate off the same record is
                 // what keeps a series year from ever being sent as a release year.
-                year: (title.facet == MediaFacet::Movie)
+                year: (!crate::facet_definition(&title.facet).has_episodes)
                     .then_some(title.year)
                     .flatten(),
                 tagged_aliases: &tagged_aliases,
@@ -3271,7 +3312,7 @@ impl AppUseCase {
             return Ok(Vec::new());
         }
         let quality_profile_lookup = QualityProfileLookup {
-            title_tags: &subject.title_tags,
+            title_quality_profile_id: subject.title_quality_profile_id.as_deref(),
             library_id: Some(title.library_id.as_str()),
             imdb_id: subject.imdb_id.as_deref(),
             tvdb_id: subject.tvdb_id.as_deref(),
@@ -3505,7 +3546,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -3563,7 +3604,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -3581,13 +3622,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::SERIES_MOVIE_NOT_FOUND,
+                    crate::CatalogReason::SeriesMovieNotFound,
                     format!("series movie {series_movie_link_id}"),
                 )
             })?;
         if link.series_title_id != title.id {
             return Err(AppError::validation_refused(
-                crate::error_reasons::catalog::SERIES_MOVIE_DOES_NOT_BELONG_TITLE,
+                crate::CatalogReason::SeriesMovieDoesNotBelongTitle,
                 "series movie does not belong to title",
             ));
         }
@@ -3645,7 +3686,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -3859,7 +3900,8 @@ pub(crate) fn is_release_blocklisted(
 
 #[derive(Clone, Copy)]
 pub(crate) struct QualityProfileLookup<'a> {
-    pub(crate) title_tags: &'a [String],
+    /// The title's own quality profile, if it names one.
+    pub(crate) title_quality_profile_id: Option<&'a str>,
     pub(crate) library_id: Option<&'a str>,
     pub(crate) imdb_id: Option<&'a str>,
     pub(crate) tvdb_id: Option<&'a str>,
@@ -3879,7 +3921,7 @@ pub(crate) struct ReleaseSearchRequest<'a> {
     pub(crate) id_search_facet: Option<MediaFacet>,
     pub(crate) newznab_categories: Vec<String>,
     pub(crate) title_id: &'a str,
-    pub(crate) title_tags: &'a [String],
+    pub(crate) title_quality_profile_id: Option<&'a str>,
     pub(crate) library_id: Option<&'a str>,
     pub(crate) caller_label: &'a str,
     pub(crate) mode: SearchMode,
@@ -3980,15 +4022,10 @@ impl AppUseCase {
         let category_scope_id = self.quality_profile_scope_id(lookup);
 
         let title_profile_id = lookup
-            .title_tags
-            .iter()
-            .find(|t| t.starts_with("scryer:quality-profile:"))
-            .map(|t| {
-                t.trim_start_matches("scryer:quality-profile:")
-                    .trim()
-                    .to_string()
-            })
-            .filter(|value| !value.is_empty() && value != QUALITY_PROFILE_INHERIT_VALUE);
+            .title_quality_profile_id
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && *value != QUALITY_PROFILE_INHERIT_VALUE)
+            .map(str::to_owned);
 
         let category_profile_id = self
             .read_setting_string_value_explicit(
@@ -4023,7 +4060,7 @@ impl AppUseCase {
             let profile = crate::settings::runtime::quality_profile_by_id(&catalog, &profile_id)?
                 .cloned()
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG, format!(
+                    AppError::validation_refused(crate::CatalogReason::ConfiguredQualityProfileMissingCatalog, format!(
                         "configured quality profile '{profile_id}' from {} is missing from the catalog",
                         source.as_str()
                     ))
@@ -4036,7 +4073,7 @@ impl AppUseCase {
         }
 
         if !catalog.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::NO_QUALITY_PROFILE_NOT_CONFIGURED, "no quality profile is configured; choose a global, category, library, or title profile"
+            return Err(AppError::validation_refused(crate::CatalogReason::NoQualityProfileNotConfigured, "no quality profile is configured; choose a global, category, library, or title profile"
                     .to_string()));
         }
 
@@ -4120,12 +4157,11 @@ impl AppUseCase {
     ) -> Option<String> {
         if let Some(value) = lookup.category_hint {
             let normalized = value.to_ascii_lowercase();
-            match normalized.as_str() {
-                "movie" => return Some("movie".to_string()),
-                "series" => return Some("series".to_string()),
-                "anime" => return Some("anime".to_string()),
-                "5070" => return Some("series".to_string()),
-                _ => {}
+            if let Some(definition) = crate::facet_definition_by_id(&normalized) {
+                return Some(definition.id.to_string());
+            }
+            if normalized == "5070" {
+                return Some("series".to_string());
             }
         }
 
@@ -4232,7 +4268,7 @@ impl AppUseCase {
         scope_id: &str,
         raw_json: &str,
     ) -> Option<IndexerRoutingPlan> {
-        let parsed: Value = match serde_json::from_str(raw_json) {
+        let parsed: Value = match scryer_codec::json::from_str(raw_json) {
             Ok(value) => value,
             Err(_) => return None,
         };
@@ -4429,7 +4465,7 @@ mod structured_dispatch_query_tests {
             IndexerSearchOutcome::Unsupported,
             IndexerSearchOutcome::BackedOff { until: None },
             IndexerSearchOutcome::LocalLimit {
-                reason: "SYNTHETIC_LOCAL_LIMIT",
+                reason: crate::IndexerMonthlyQuotaReason::RequestLimitReached.into(),
             },
             IndexerSearchOutcome::ClientUnavailable {
                 reason: "SYNTHETIC_CLIENT_UNAVAILABLE",
@@ -4701,6 +4737,8 @@ mod localized_query_tests {
 
     fn title_with(aliases: Vec<TaggedAlias>) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Harbor Lantern".to_string(),
             facet: MediaFacet::Anime,
@@ -4831,10 +4869,7 @@ mod localized_query_tests {
             alias("Ein Hafenlicht", "de-DE"),
             alias("ハーバーランタン", "ja"),
         ]);
-        title.tags = vec![format!(
-            "{}Harbor Lamp",
-            scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-        )];
+        title.options.search_aliases = vec!["Harbor Lamp".to_string()];
         assert_eq!(
             localized_search_names(&title, &languages(&["deu", "eng", "fra"])),
             vec![

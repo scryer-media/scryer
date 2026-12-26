@@ -25,6 +25,7 @@ import type {
   UseExternalImportSetupReturn,
 } from "@/lib/hooks/use-external-import-setup";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 interface SetupImportConnectViewProps {
   wizard: UseExternalImportSetupReturn;
@@ -68,7 +69,7 @@ const FIELD_LABEL_STYLE: CSSProperties = {
 };
 
 const MONO_INPUT_CLASS =
-  "h-[38px] rounded-md font-[family-name:var(--font-code)] text-[12.5px] text-[var(--scry-ink2)]";
+  "h-[38px] pointer-coarse:h-10 rounded-md font-[family-name:var(--font-code)] text-[12.5px] text-[var(--scry-ink2)]";
 
 export function SetupImportConnectView({
   wizard,
@@ -128,28 +129,30 @@ export function SetupImportConnectView({
       ) : null}
       <div
         data-r="conngrid"
-        className="grid items-start gap-4"
-        style={{
-          marginTop: 26,
-          gridTemplateColumns: `repeat(${shownColumns.length}, minmax(0, 1fr))`,
-        }}
+        className="grid items-start gap-4 max-sm:gap-6 sm:[grid-template-columns:repeat(var(--import-columns),minmax(0,1fr))]"
+        style={
+          {
+            marginTop: 26,
+            "--import-columns": shownColumns.length,
+          } as CSSProperties
+        }
       >
         {shownColumns.map((column) => {
           const instances = instancesByKind(column.kind);
           return (
             <div
               key={column.kind}
-              className="flex flex-col gap-3"
+              className="flex min-w-0 flex-col gap-3"
               data-slot="import-connect-column"
               data-kind={column.kind}
             >
               {/* Column header — product logo + name. */}
-              <div className="flex flex-col items-center gap-2.5 text-center">
+              <div className="flex items-center gap-2.5 text-center sm:flex-col">
                 <img
                   src={productLogoUrl(column.kind) ?? undefined}
                   alt=""
                   aria-hidden
-                  style={{ width: 64, height: 64, objectFit: "contain" }}
+                  className="size-10 object-contain sm:size-16"
                 />
                 <span
                   style={{
@@ -255,7 +258,7 @@ function InstanceCard({
       }}
     >
       {/* Top row: status dot + name (+ rename) + remove. */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 pointer-coarse:gap-5">
         <span
           aria-hidden
           style={{
@@ -269,7 +272,7 @@ function InstanceCard({
         />
         {editingName ? (
           <Input
-            autoFocus
+            autoFocus={focusesFieldOnOpen()}
             value={inst.name}
             placeholder={t("setup.instanceName")}
             onChange={(e) => onName(e.target.value)}
@@ -279,7 +282,7 @@ function InstanceCard({
                 e.currentTarget.blur();
               }
             }}
-            className="h-7 flex-1 rounded-md text-[13.5px] font-semibold text-[var(--scry-ink2)]"
+            className="h-7 pointer-coarse:h-10 flex-1 rounded-md text-[13.5px] font-semibold text-[var(--scry-ink2)]"
             style={{
               border: "1px solid var(--scry-accent)",
               background: "var(--scry-chip)",
@@ -324,7 +327,7 @@ function InstanceCard({
 
       {/* URL field. */}
       <div>
-        <label style={FIELD_LABEL_STYLE}>URL</label>
+        <label style={FIELD_LABEL_STYLE}>{t("setup.importInstanceUrl")}</label>
         <Input
           id={fieldId("url")}
           value={inst.baseUrl}
@@ -339,7 +342,7 @@ function InstanceCard({
 
       {/* API Key field. */}
       <div>
-        <div className="mb-[5px] flex items-center justify-between gap-3">
+        <div className="mb-[5px] flex items-center justify-between gap-3 pointer-coarse:mt-4 pointer-coarse:mb-3">
           <label style={{ ...FIELD_LABEL_STYLE, marginBottom: 0 }}>
             {t("apiExplorer.apiKey")}
           </label>
@@ -348,7 +351,7 @@ function InstanceCard({
               href={apiKeyHelpUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+              className="touch-target inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
             >
               {t("setup.findApiKey")}
               <ExternalLink className="h-3 w-3" />

@@ -1196,11 +1196,7 @@ async fn an_inherited_main_profile_is_described_by_the_one_it_resolves_to() {
         "acquisition takes the library's default"
     );
     assert!(
-        !fixture
-            .title
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with(crate::lifecycle_rules::facts::QUALITY_PROFILE_TAG_PREFIX)),
+        fixture.title.options.quality_profile_id.is_none(),
         "the title names no quality profile of its own"
     );
     let (main_path, main_file) = fixture
@@ -1266,17 +1262,11 @@ async fn main_resolves_as_acquisition_resolves_it_at_every_level() {
     let fixture = profiles_fixture("Synthetic Resolve Harbor", MediaFacet::Movie, None).await;
     let library = fixture.title.library_id.clone();
     let facet = MediaFacet::Movie.as_str();
+    // The title's own value is set as given, `__inherit__` included, so both
+    // resolvers are held to treating that value as no profile of its own.
     let with_tag = |value: Option<&str>| {
         let mut title = fixture.title.clone();
-        title.tags.retain(|tag| {
-            !tag.starts_with(crate::lifecycle_rules::facts::QUALITY_PROFILE_TAG_PREFIX)
-        });
-        if let Some(value) = value {
-            title.tags.push(format!(
-                "{}{value}",
-                crate::lifecycle_rules::facts::QUALITY_PROFILE_TAG_PREFIX
-            ));
-        }
+        title.options.quality_profile_id = value.map(str::to_owned);
         title
     };
     // (case, the title's own tag, library, facet, global, what main is)

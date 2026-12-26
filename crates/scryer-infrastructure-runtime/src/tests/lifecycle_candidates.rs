@@ -1240,7 +1240,7 @@ fn decided_candidate(
 }
 
 fn decided_json(actions: DecidedActions) -> Option<String> {
-    Some(scryer_application::lifecycle_rules::decided_actions_to_json(&actions))
+    Some(scryer_application::lifecycle_rules::decided_actions_to_json(&actions).unwrap())
 }
 
 #[tokio::test]

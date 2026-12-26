@@ -1,0 +1,52 @@
+# The disc's titles to choose from, one page at a time; with ids, only those.
+# Variables: {"importId": "...", "first": 50, "after": null, "ids": null}; before the
+# read, add "titleId" to list them as for that library title. For a series, add
+# "pieces": [{"titleId": "1", "firstChapters": [1, 6, 11], "lastChapter": null}] to
+# say where a title's episodes start; "firstChapters": [] keeps it whole.
+query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!], $titleId: ID, $pieces: [OpticalTitlePiecesInput!]) {
+  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids, titleId: $titleId, pieces: $pieces) {
+    holdReasonCode
+    automaticTitleId
+    titleCount
+    titles {
+      id
+      durationSeconds
+      chapterCount
+      clipCount
+      angleCount
+      audioTracks {
+        language
+        codec
+        channels
+      }
+      subtitleTracks {
+        language
+      }
+      sameClipsAs
+      partOf {
+        titleId
+        item
+        chapters {
+          first
+          last
+        }
+      }
+      partCount
+      playAll
+      possiblePlayAll
+      pieceOrigin
+      unusedChapters {
+        first
+        last
+      }
+      chapters {
+        number
+        start
+        cut
+      }
+      splitStatus
+    }
+    endCursor
+    hasNextPage
+  }
+}

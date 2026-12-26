@@ -1,3 +1,4 @@
+import { Hint } from "@/components/common/hint";
 import * as React from "react";
 import { useClient } from "urql";
 import { Link, useNavigate } from "react-router";
@@ -50,7 +51,10 @@ import type {
 } from "@/lib/types/subtitles";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { normalizeJobRun } from "@/lib/utils/job-runs";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import {
+  STACKED_CONTROLS_HEADER_CLASS,
+  TABLE_FRAME_CLASS,
+} from "@/lib/utils/panel-styles";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
 import { subtitleMissingSearchErrorMessage } from "@/lib/utils/episode-subtitle-search";
 
@@ -430,6 +434,10 @@ export function SubtitleMissingView({
               {t("subtitleMissing.searchAll")}
             </Button>
           </div>
+          {/* No tooltip opens on touch, so the button's help is shown there. */}
+          <p className="hidden w-full text-xs text-[var(--scry-muted)] no-hover:block">
+            {t("subtitleMissing.searchAllHint")}
+          </p>
         </div>
 
         {items.length === 0 && !loading ? (
@@ -441,8 +449,8 @@ export function SubtitleMissingView({
             {...(onOpenItemMenu ? menuGesture : undefined)}
             className={TABLE_FRAME_CLASS}
           >
-            <Table>
-              <TableHeader>
+            <Table stacked>
+              <TableHeader className={STACKED_CONTROLS_HEADER_CLASS}>
                 <TableRow>
                   <TableHead className="w-10">
                     <Checkbox
@@ -457,6 +465,12 @@ export function SubtitleMissingView({
                         )
                       }
                     />
+                    <span
+                      aria-hidden="true"
+                      className="ms-2 align-middle text-xs sm:hidden"
+                    >
+                      {t("subtitleMissing.selectPage")}
+                    </span>
                   </TableHead>
                   <TableHead>{t("label.title")}</TableHead>
                   <TableHead>{t("subtitleMissing.columnFile")}</TableHead>
@@ -478,7 +492,7 @@ export function SubtitleMissingView({
                         onOpenItemMenu ? ITEM_MENU_HOLD_CLASS : undefined
                       }
                     >
-                      <TableCell>
+                      <TableCell stack="lead">
                         <Checkbox
                           size="table"
                           aria-label={t("subtitleMissing.selectFile", {
@@ -499,11 +513,17 @@ export function SubtitleMissingView({
                           item.titleName
                         )}
                       </TableCell>
-                      <TableCell className="max-w-[360px] truncate text-xs text-muted-foreground">
+                      <TableCell
+                        data-label={t("subtitleMissing.columnFile")}
+                        className="max-w-[360px] truncate text-xs text-muted-foreground"
+                      >
                         {item.fileName}
                       </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
+                      <TableCell
+                        data-label={t("subtitleMissing.columnMissing")}
+                        className="max-sm:text-xs"
+                      >
+                        <div className="flex flex-wrap gap-1 max-sm:content-start">
                           {item.missing.map((language) => (
                             <span
                               key={`${language.code}:${language.hearingImpairedMode}:${language.forced}`}
@@ -514,11 +534,14 @@ export function SubtitleMissingView({
                           ))}
                         </div>
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell
+                        data-label={t("label.status")}
+                        className="text-xs text-muted-foreground"
+                      >
                         {item.ocrState ? (
-                          <span
+                          <Hint
                             className="mb-1 inline-block rounded bg-[var(--scry-inset)] px-1.5 py-0.5 font-medium"
-                            title={
+                            hint={
                               item.ocrState === "FAILED" &&
                               item.ocrFailureReason &&
                               Object.hasOwn(
@@ -534,7 +557,7 @@ export function SubtitleMissingView({
                             }
                           >
                             {t(OCR_STATE_KEYS[item.ocrState])}
-                          </span>
+                          </Hint>
                         ) : null}
                         {/* A file waiting for OCR is not searched. */}
                         {item.ocrState === "IMMEDIATE" ||

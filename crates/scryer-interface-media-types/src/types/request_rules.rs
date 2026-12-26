@@ -10,8 +10,8 @@
 //! carry a vote, and a [`RequestRuleDecision`] read by its own requester comes
 //! back with `votes` emptied.
 
-use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, SimpleObject};
 
 use super::{DiscoveryContentRatingPayload, ExternalIdInput, MonitorTypeValue};
 
@@ -43,6 +43,81 @@ pub enum RequestVoteValue {
     Manual,
     /// The rule ran and had no opinion.
     Abstain,
+}
+
+/// Who a decision's reason code comes from.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum RequestReasonKindValue {
+    /// The rule's author wrote the code.
+    Rule,
+    /// Scryer held the rule because it could not read a fact the rule uses.
+    Hold,
+}
+
+/// What Scryer could not read, so it held the rules that use it.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum RequestHoldReasonValue {
+    /// A snapshot group the enrichment could not establish.
+    MetadataUnavailable,
+    /// The source has not been read for this title yet.
+    NotYetCollected,
+    /// A catalog read failed.
+    CatalogUnavailable,
+    /// The requester's created titles could not be counted.
+    RequesterTitlesUnavailable,
+    /// The requester's earlier requests could not be read.
+    RequestHistoryUnavailable,
+    /// The requester's leases could not be read.
+    LifecycleClaimsUnavailable,
+    /// The draft's quality profile could not be read.
+    QualityProfileUnavailable,
+    /// A watch-later list has not completed a sync, or its last one failed.
+    WatchlistNotSynced,
+    /// A watch-later list's last sync is older than its freshness window.
+    WatchlistStale,
+    /// The list store could not be read.
+    ListStoreUnreadable,
+    /// The list exclusion store could not be read.
+    ListExclusionsUnavailable,
+    /// The target library has no usable root.
+    StorageRootUnavailable,
+    /// No capacity sample of the root since startup.
+    StorageNotSampled,
+    /// The root's capacity sample is older than two sampling intervals.
+    StorageSampleStale,
+    /// The root's newest capacity sample could not read the filesystem.
+    StorageCapacityUnavailable,
+}
+
+/// Why a decision is a fallback rather than a rule's own approve or deny.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum RequestFallbackValue {
+    /// The rule voted `manual` in its own source.
+    RuleManual,
+    /// The host held the rule because a fact it reads was unobservable.
+    Held,
+    /// A rule failed to evaluate (compile fault, timeout, malformed output).
+    Error,
+    /// Nothing voted, and the requester holds no Auto-Approve permission.
+    NoRuleMatched,
+    /// No rule decided, and the requester's Auto-Approve permission approved. A
+    /// verdict no rule reached is a fallback like any other, and naming it is what
+    /// lets the trace, the pre-flight and the requests view say the permission
+    /// approved rather than showing an approval with nothing behind it.
+    LibraryPermission,
+    /// The rules would have approved, but two of them set one shaping head to
+    /// different values, so a person picks.
+    ShapingConflict,
+    /// The rules would have approved, but a shaping value cannot apply to this
+    /// request: a quality profile that no longer exists, a monitor value the
+    /// facet does not have, or an audio language Scryer does not know.
+    ShapingInvalid,
+    /// Report rules disagreed: one marked the file bad and another rejected the
+    /// report, or one rule did both, so a person decides.
+    ReportConflict,
 }
 
 /// What produced a lifecycle claim.
@@ -99,24 +174,6 @@ pub enum MediaIssueRemediationValue {
     /// Mark the file bad, recycle it, and search for a replacement. Recycling
     /// needs an operator's confirmation.
     RecycleAndSearch,
-}
-
-impl From<scryer_domain::MediaIssueRemediation> for MediaIssueRemediationValue {
-    fn from(value: scryer_domain::MediaIssueRemediation) -> Self {
-        match value {
-            scryer_domain::MediaIssueRemediation::MarkBad => Self::MarkBad,
-            scryer_domain::MediaIssueRemediation::RecycleAndSearch => Self::RecycleAndSearch,
-        }
-    }
-}
-
-impl From<MediaIssueRemediationValue> for scryer_domain::MediaIssueRemediation {
-    fn from(value: MediaIssueRemediationValue) -> Self {
-        match value {
-            MediaIssueRemediationValue::MarkBad => Self::MarkBad,
-            MediaIssueRemediationValue::RecycleAndSearch => Self::RecycleAndSearch,
-        }
-    }
 }
 
 /// What one report rule said about a sample bad-file report.
@@ -332,6 +389,7 @@ pub struct RequestRuleSetDetail {
     pub revision: RequestRuleRevision,
     /// The visual builder's stored document, or null when the rule was not
     /// written with the builder. Read only by the single rule set query.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub builder_model: Option<Json<serde_json::Value>>,
 }
 
@@ -362,8 +420,14 @@ pub struct RequestRuleValidationPayload {
 /// Rule bodies never reach this surface.
 #[derive(SimpleObject, Clone)]
 pub struct RequestPreflightReason {
-    /// Stable reason code the rule emitted.
+    /// Stable reason code the rule emitted, or the one Scryer held it for; see
+    /// `kind`.
     pub code: String,
+    /// Whether the rule's author or Scryer itself wrote `code`.
+    pub kind: RequestReasonKindValue,
+    /// What Scryer could not read. Null when `kind` is `RULE`, and for a hold
+    /// whose code this version does not know.
+    pub hold_reason: Option<RequestHoldReasonValue>,
     /// Name of the rule that emitted it.
     pub rule_name: String,
 }
@@ -421,8 +485,12 @@ pub struct RequestRuleDecision {
     /// Why the decision fell back rather than following a rule's own
     /// `approve` or `deny`: `rule_manual`, `held`, `error`, `no_rule_matched`,
     /// `library_permission` (the Auto-Approve permission approved),
-    /// `shaping_conflict` or `shaping_invalid`. Null when a rule decided.
+    /// `shaping_conflict`, `shaping_invalid` or `report_conflict`. Null when a
+    /// rule decided.
     pub fallback_reason: Option<String>,
+    /// `fallbackReason` as a closed set. Null when a rule decided, and for a
+    /// code this version does not know.
+    pub fallback: Option<RequestFallbackValue>,
     /// Per-rule votes. **Empty for a requester reading their own request's
     /// decision**, who sees `reasons` instead.
     pub votes: Vec<RequestRuleVote>,
@@ -465,6 +533,7 @@ pub struct RequestRulePreviewPayload {
     /// everything the rule emitted.
     pub undefined_tags: Vec<String>,
     /// The exact document the rule saw.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub input_document: Json<serde_json::Value>,
     /// What a report rule said about the sample report; null for a request
     /// rule.
@@ -499,6 +568,8 @@ pub struct RequestPreflightPayload {
     /// outright. It carries no rule internals: it names the shape of the
     /// fallback, never a vote.
     pub fallback_reason: Option<String>,
+    /// `fallbackReason` as a closed set. Null when a rule decided outright.
+    pub fallback: Option<RequestFallbackValue>,
     /// What an approval would be changed to, or null when nothing would be.
     /// Never carries a notification.
     pub shaping: Option<RequestShaping>,
@@ -609,6 +680,7 @@ pub struct CreateRequestRuleSetInput {
     pub library_ids: Option<Vec<String>>,
     /// The visual builder's document, stored as given: a JSON object of at
     /// most 64 KiB. Omitted or null stores none.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub builder_model: Option<Json<serde_json::Value>>,
 }
 
@@ -621,7 +693,8 @@ pub struct UpdateRequestRuleSourceInput {
     pub rego_source: String,
     /// The visual builder's document: a JSON object of at most 64 KiB.
     /// Omitted keeps the stored one; null clears it.
-    pub builder_model: async_graphql::MaybeUndefined<Json<serde_json::Value>>,
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
+    pub builder_model: graphql_turbo::MaybeUndefined<Json<serde_json::Value>>,
 }
 
 /// Renames and re-scopes a rule set without touching its source, so no

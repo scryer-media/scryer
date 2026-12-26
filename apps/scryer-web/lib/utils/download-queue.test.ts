@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { DownloadQueueItem } from "../types/download-queue.ts";
 import * as downloadQueue from "./download-queue.ts";
+import { attentionReasonCodeFromWire } from "./download-queue-wire.ts";
 
 function queueItem(
   overrides: Partial<DownloadQueueItem> = {},
@@ -120,7 +121,7 @@ test("a wait for another import of the client job is translated by its code", ()
 
 test("an unreadable source shows its label instead of the server's sentences", () => {
   const item = queueItem({
-    attentionReasonCode: "import_source_snapshot_unavailable",
+    attentionReasonCode: "UNKNOWN",
     attentionReason: "changed server wording",
     importErrorMessage: "changed server wording",
     trackedStatusMessages: ["changed server wording"],
@@ -192,7 +193,7 @@ test("a stalled torrent translates its code instead of the tracked sentence", ()
   for (const code of [
     "DOWNLOAD_FAILURE_STALLED",
     "DOWNLOAD_FAILURE_STALLED_ENTRY_KEPT",
-  ]) {
+  ] as const) {
     const item = queueItem({
       attentionReasonCode: code,
       attentionReason: "changed server wording",
@@ -214,9 +215,10 @@ test("import blocks translate the code and suppress duplicated server prose", ()
     "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE",
     "IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE",
     "IMPORT_DESTINATION_PARENT_CHANGED",
+    "IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE",
     "IMPORT_DISC_TITLE_UNCLEAR",
     "IMPORT_DISC_FORMAT_UNSUPPORTED",
-  ]) {
+  ] as const) {
     const item = queueItem({
       attentionReasonCode: code,
       attentionReason: "changed server wording",
@@ -232,7 +234,7 @@ test("import blocks translate the code and suppress duplicated server prose", ()
 
 test("unknown queue codes preserve explanations and code changes invalidate equality", () => {
   const item = queueItem({
-    attentionReasonCode: "HTTP_FUTURE",
+    attentionReasonCode: attentionReasonCodeFromWire("HTTP_FUTURE"),
     attentionReason: "future explanation",
     trackedStatusMessages: ["future explanation"],
   });
@@ -243,7 +245,7 @@ test("unknown queue codes preserve explanations and code changes invalidate equa
   assert.equal(
     downloadQueue.sameDownloadQueueItem(item, {
       ...item,
-      attentionReasonCode: "HTTP_OTHER",
+      attentionReasonCode: "HTTP_RELEASE_REMOVED",
     }),
     false,
   );

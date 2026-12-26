@@ -1,0 +1,11 @@
+# Save the optical disc settings; send all four fields. Needs the
+# operator's yes. Variables: {"input": {"enabled": true, "autoFallback": false, "ejectAfterRead": false,
+# "copyMode": "WHOLE_DISC"}}
+mutation UpdateOpticalSettings($input: UpdateOpticalSettingsInput!) {
+  updateOpticalSettings(input: $input) {
+    enabled
+    autoFallback
+    ejectAfterRead
+    copyMode
+  }
+}

@@ -10,15 +10,15 @@ fn a_worker_with_three_parked_jobs_takes_work_and_one_with_four_does_not() {
     let refused = worker_accepts_dispatch(4).expect_err("four parked jobs");
     assert_eq!(
         refused.validation_reason(),
-        Some(refusal::TOO_MANY_PARKED_JOBS)
+        Some(refusal::WorkerReason::TooManyParkedJobs.code())
     );
     assert_eq!(
         dispatch_refusal_reason(4),
-        Some(refusal::TOO_MANY_PARKED_JOBS)
+        Some(refusal::WorkerReason::TooManyParkedJobs)
     );
     assert_eq!(
         dispatch_refusal_reason(64),
-        Some(refusal::TOO_MANY_PARKED_JOBS)
+        Some(refusal::WorkerReason::TooManyParkedJobs)
     );
 }
 

@@ -3,8 +3,21 @@
 
 use sqlx::SqlitePool;
 
-use super::{MigrationHookContext, MigrationProgress, embedded_catalog};
+use super::{
+    MigrationHookContext, MigrationProgress, MigrationProgressSnapshot, MigrationStage,
+    RowProgress, embedded_catalog,
+};
 use crate::MigrationMode;
+
+fn between_steps(completed: usize, total: usize) -> MigrationProgressSnapshot {
+    MigrationProgressSnapshot {
+        stage: MigrationStage::Schema,
+        completed,
+        total,
+        current: None,
+        rows: None,
+    }
+}
 
 async fn pool_at_version(version: i64) -> SqlitePool {
     let pool = sqlx::sqlite::SqlitePoolOptions::new()
@@ -51,7 +64,7 @@ async fn upgrade_counts_every_pending_migration() {
     );
 
     run_with_progress(&pool, &progress).await;
-    assert_eq!(progress.snapshot(), Some((expected, expected)));
+    assert_eq!(progress.snapshot(), Some(between_steps(expected, expected)));
 }
 
 #[tokio::test]
@@ -65,14 +78,50 @@ async fn up_to_date_database_reports_no_progress() {
 }
 
 #[test]
-fn clones_share_counts_and_never_report_past_the_total() {
+fn clones_share_state_and_never_report_past_the_total() {
     let reader = MigrationProgress::default();
     let writer = reader.clone();
-    writer.begin(2);
-    assert_eq!(reader.snapshot(), Some((0, 2)));
-    writer.complete_one();
-    assert_eq!(reader.snapshot(), Some((1, 2)));
-    writer.complete_one();
-    writer.complete_one();
-    assert_eq!(reader.snapshot(), Some((2, 2)));
+    writer.begin(MigrationStage::Schema, 2);
+    assert_eq!(reader.snapshot(), Some(between_steps(0, 2)));
+
+    writer.begin_step("title labels");
+    writer.begin_rows(10);
+    writer.advance_rows(7);
+    assert_eq!(
+        reader.snapshot(),
+        Some(MigrationProgressSnapshot {
+            current: Some("title labels".to_owned()),
+            rows: Some(RowProgress {
+                completed: 7,
+                total: 10,
+            }),
+            ..between_steps(0, 2)
+        })
+    );
+    writer.advance_rows(7);
+    assert_eq!(
+        reader.snapshot().and_then(|snapshot| snapshot.rows),
+        Some(RowProgress {
+            completed: 10,
+            total: 10,
+        })
+    );
+
+    writer.complete_step();
+    assert_eq!(reader.snapshot(), Some(between_steps(1, 2)));
+    writer.complete_step();
+    writer.complete_step();
+    assert_eq!(reader.snapshot(), Some(between_steps(2, 2)));
+}
+
+#[test]
+fn a_stage_or_step_with_nothing_to_do_reports_nothing() {
+    let progress = MigrationProgress::default();
+    progress.begin(MigrationStage::Schema, 1);
+    progress.begin_step("title labels");
+    progress.begin_rows(0);
+    assert_eq!(progress.snapshot().and_then(|snapshot| snapshot.rows), None);
+
+    progress.begin(MigrationStage::Application, 0);
+    assert_eq!(progress.snapshot(), None);
 }

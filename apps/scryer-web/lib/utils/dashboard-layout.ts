@@ -98,12 +98,19 @@ export const DASHBOARD_PANEL_KINDS = [
   "active-queue",
   "recycle-bin",
   "lifecycle-upcoming",
+  "transcoding",
+  "disc-reading",
 ] as const;
 
 export type DashboardPanelKind = (typeof DASHBOARD_PANEL_KINDS)[number];
 
 const INSTANCED_PANEL_KINDS: ReadonlySet<DashboardPanelKind> = new Set([
   "lifecycle-upcoming",
+]);
+/** Kinds that show transcoding, offered only where transcoding is. */
+const TRANSCODING_PANEL_KINDS: ReadonlySet<DashboardPanelKind> = new Set([
+  "transcoding",
+  "disc-reading",
 ]);
 const INSTANCE_SEPARATOR = "--";
 const INSTANCE_SUFFIX_PATTERN = /^[a-z0-9]{1,16}$/;
@@ -224,6 +231,18 @@ export const DASHBOARD_PANELS: Readonly<
     min: { XS: size(1, 5), SM: size(3, 5), MD: size(4, 5), LG: size(3, 5) },
     tiers: LIST_TIERS,
   },
+  transcoding: {
+    titleKey: "transcoding.title",
+    descriptionKey: "dashboard.panel.transcodingDescription",
+    min: { XS: size(1, 5), SM: size(3, 5), MD: size(4, 5), LG: size(3, 5) },
+    tiers: LIST_TIERS,
+  },
+  "disc-reading": {
+    titleKey: "dashboard.discReading",
+    descriptionKey: "dashboard.panel.discReadingDescription",
+    min: { XS: size(1, 5), SM: size(3, 5), MD: size(4, 5), LG: size(3, 5) },
+    tiers: LIST_TIERS,
+  },
 };
 
 const item = (
@@ -311,6 +330,22 @@ export function isInstancedDashboardPanelKind(
   kind: DashboardPanelKind,
 ): boolean {
   return INSTANCED_PANEL_KINDS.has(kind);
+}
+
+/**
+ * The kinds the edit tray lists. Without transcoding, its panels are listed
+ * only while placed, so they can still be told apart and removed.
+ */
+export function offeredDashboardPanelKinds(
+  transcodingAvailable: boolean,
+  isPlaced: (kind: DashboardPanelKind) => boolean,
+): DashboardPanelKind[] {
+  return DASHBOARD_PANEL_KINDS.filter(
+    (kind) =>
+      transcodingAvailable ||
+      !TRANSCODING_PANEL_KINDS.has(kind) ||
+      isPlaced(kind),
+  );
 }
 
 /**

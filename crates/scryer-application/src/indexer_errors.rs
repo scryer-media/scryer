@@ -160,13 +160,15 @@ impl IndexerErrorRecorder for NullIndexerErrorRecorder {
     }
 }
 
+/// The `code` attribute of the first `<error>` element, read in one borrowed
+/// pass over the captured body. The body is already bounded by the capture
+/// that read it; a document that stops being XML ends the search.
 fn newznab_error_code(body: &[u8]) -> Option<u16> {
-    use quick_xml::{Reader, events::Event};
+    use quick_xml::events::Event;
 
-    let mut reader = Reader::from_reader(body);
-    let mut buffer = Vec::new();
+    let mut reader = scryer_codec::xml::reader(body);
     loop {
-        match reader.read_event_into(&mut buffer) {
+        match reader.read_event() {
             Ok(Event::Start(element)) | Ok(Event::Empty(element))
                 if element.name().as_ref().eq_ignore_ascii_case("error") =>
             {
@@ -178,7 +180,7 @@ fn newznab_error_code(body: &[u8]) -> Option<u16> {
                 return None;
             }
             Ok(Event::Eof) | Err(_) => return None,
-            _ => buffer.clear(),
+            Ok(_) => {}
         }
     }
 }
@@ -290,7 +292,7 @@ mod tests {
         CapturedIndexerHttpResponse {
             status,
             headers: Vec::new(),
-            body: body.as_ref().to_vec(),
+            body: body.as_ref().to_vec().into(),
         }
     }
 
@@ -361,6 +363,21 @@ mod tests {
     }
 
     #[test]
+    fn newznab_error_code_reads_the_first_error_element_only() {
+        assert_eq!(
+            newznab_error_code(br#"<rss><channel><Error Code="101">x</Error></channel></rss>"#),
+            Some(101)
+        );
+        assert_eq!(
+            newznab_error_code(br#"<error description="no code"/><error code="100"/>"#),
+            None
+        );
+        assert_eq!(newznab_error_code(br#"{"error":"not xml"}"#), None);
+        assert_eq!(newznab_error_code(br#"<rss><a></b></rss>"#), None);
+        assert_eq!(newznab_error_code(br#"<error code="abc"/>"#), None);
+    }
+
+    #[test]
     fn sensitive_headers_are_redacted_without_changing_header_shape() {
         let mut response = CapturedIndexerHttpResponse {
             status: 401,
@@ -374,7 +391,7 @@ mod tests {
                     value: b"10".to_vec(),
                 },
             ],
-            body: vec![0, 255],
+            body: vec![0, 255].into(),
         };
         redact_indexer_response_headers(&mut response);
         assert!(response.headers[0].value.is_empty());

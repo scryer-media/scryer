@@ -166,12 +166,8 @@ impl OverlayTitleFacts {
             .or_insert_with(|| certification.to_string());
     }
 
-    /// Add one of the title's tags. Structured `scryer:` entries are not
-    /// tags the operator named and are left out.
+    /// Add one of the operator's labels on the title.
     pub fn add_user_tag(&mut self, label: &str) {
-        if label.trim_start().starts_with(STRUCTURED_TAG_PREFIX) {
-            return;
-        }
         push_token(&mut self.user_tags, genre_token(label));
     }
 
@@ -271,10 +267,6 @@ impl OverlayStreamingOriginal {
         })
     }
 }
-
-/// The reserved namespace of structured per-title settings in a title's
-/// tags.
-const STRUCTURED_TAG_PREFIX: &str = "scryer:";
 
 fn push_token(tokens: &mut Vec<String>, token: String) {
     if !token.is_empty() && !tokens.contains(&token) {
@@ -544,7 +536,6 @@ mod tests {
         facts.add_certification("ZZ", "X");
         facts.add_certification("DE", " ");
         facts.add_user_tag("4k remaster");
-        facts.add_user_tag("scryer:release-numbering:absolute");
         facts.add_user_tag("4K Remaster");
         facts.add_list("IMDb Top 250");
         assert_eq!(

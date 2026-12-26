@@ -138,7 +138,7 @@ export function SystemServicesCard() {
       ) : (
         <ul
           id="system-services-list"
-          className="-mb-px grid sm:grid-cols-2 xl:grid-cols-3"
+          className="-mb-px grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
         >
           {sorted.map((service) => (
             <ServiceRow key={service.key} service={service} />

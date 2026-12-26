@@ -367,9 +367,11 @@ impl AppUseCase {
                 .services
                 .catalog
                 .titles
-                .get_by_id(title_id)
+                .list_library_ids_for_titles(&[title_id.to_string()])
                 .await?
-                .map(|title| title.library_id),
+                .into_iter()
+                .next()
+                .map(|(_, library_id)| library_id),
             None => None,
         };
 
@@ -1028,7 +1030,7 @@ impl AppUseCase {
         let facet = facet.ok_or_else(|| {
             "replacement media file row is missing and the title is gone".to_string()
         })?;
-        if facet == scryer_domain::MediaFacet::Movie {
+        if crate::facet_definition(&facet).title_files == crate::TitleFiles::OnePrimary {
             return self
                 .newest_live_movie_file(upgrades, title_id, original_file_id, media_root_path)
                 .await;
@@ -1387,6 +1389,7 @@ impl AppUseCase {
         }
         let preflight_traces_purged = self.purge_preflight_request_rule_traces().await;
         self.purge_expired_transcode_worker_enrolments().await;
+        self.expire_optical_imports().await;
         self.purge_ended_transcode_jobs(
             general_settings.keep_history_forever,
             history_retention_days,
@@ -1832,7 +1835,21 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         title_ids.sort();
         title_ids.dedup();
-        let titles_by_id = self.recycle_entry_titles_by_id(title_ids).await?;
+        let titles_by_id = self.recycle_entry_titles_by_id(title_ids.clone()).await?;
+        // A title whose facet cannot be read is missing above but still has a
+        // library, which decides who may see and purge its entries.
+        title_ids.retain(|title_id| !titles_by_id.contains_key(title_id));
+        let unread_title_libraries = if title_ids.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .catalog
+                .titles
+                .list_library_ids_for_titles(&title_ids)
+                .await?
+                .into_iter()
+                .collect::<HashMap<_, _>>()
+        };
 
         let mut items = Vec::new();
         for (entry, retention_days) in all_entries {
@@ -1844,7 +1861,10 @@ impl AppUseCase {
             let Some(library) = resolve_recycle_entry_library_with_title(
                 &entry,
                 &roots,
-                title.map(|(library_id, _, _)| library_id.as_str()),
+                title
+                    .map(|(library_id, _, _)| library_id)
+                    .or_else(|| unread_title_libraries.get(entry.manifest.title_id.as_deref()?))
+                    .map(String::as_str),
             ) else {
                 continue;
             };
@@ -2555,7 +2575,7 @@ impl AppUseCase {
         };
         if !clear_bad_file {
             return Err(AppError::validation_refused_with_facts(
-                crate::error_reasons::media::RESTORE_MATCHES_BAD_FILE,
+                crate::MediaReason::RestoreMatchesBadFile,
                 "this recycled file was marked bad for its title; confirm to restore it and clear the mark",
                 vec![crate::RefusalFact::new(
                     crate::media_issues::BAD_FILE_ENTRY_ID_FACT,
@@ -2609,7 +2629,7 @@ impl AppUseCase {
         let Ok(Some(title)) = self.services.catalog.titles.get_by_id(title_id).await else {
             return unchanged(original_path);
         };
-        let numbering = scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
+        let numbering = title.options.effective_library_numbering();
         if numbering != scryer_domain::LibraryNumbering::Community {
             return unchanged(original_path);
         }
@@ -4447,21 +4467,21 @@ mod tests {
             .map(|row| probe_label(&probe_orphan_media_file(row, &mut root_checks)))
             .collect::<Vec<_>>();
         assert_eq!(actual, expected);
-        let empty_reason = crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_EMPTY;
+        let empty_reason = crate::FsSafetyReason::ConfiguredMediaRootEmpty;
         let mut required = vec![
             "present".to_string(),
             "orphan".to_string(),
             format!("refused:{empty_reason}"),
             format!(
                 "refused:{}",
-                crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_UNAVAILABLE
+                crate::FsSafetyReason::ConfiguredMediaRootUnavailable
             ),
             format!("refused:{}", crate::delete_refusal::PATH_OUTSIDE_ROOTS),
         ];
         if cfg!(unix) {
             required.push(format!(
                 "refused:{}",
-                crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_SYMLINK
+                crate::FsSafetyReason::ConfiguredMediaRootSymlink
             ));
         }
         for label in &required {
@@ -4513,7 +4533,7 @@ mod tests {
         );
         let refused_empty = format!(
             "refused:{}",
-            crate::error_reasons::fs_safety::CONFIGURED_MEDIA_ROOT_EMPTY
+            crate::FsSafetyReason::ConfiguredMediaRootEmpty
         );
         assert!(
             labels[first_refused..]

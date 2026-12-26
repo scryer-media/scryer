@@ -101,7 +101,7 @@ pub fn provider_config_values_from_json_with_fields(
     let Some(raw) = raw else {
         return Vec::new();
     };
-    let Ok(Value::Object(object)) = serde_json::from_str::<Value>(raw) else {
+    let Ok(Value::Object(object)) = scryer_codec::json::from_str::<Value>(raw) else {
         return Vec::new();
     };
 
@@ -702,7 +702,8 @@ pub fn indexer_caps_categories(
     let Some(snapshot_json) = caps_snapshot_json else {
         return Vec::new();
     };
-    let Ok(snapshot) = serde_json::from_str::<scryer_domain::IndexerCapsSnapshot>(snapshot_json)
+    let Ok(snapshot) =
+        scryer_codec::json::from_str::<scryer_domain::IndexerCapsSnapshot>(snapshot_json)
     else {
         return Vec::new();
     };
@@ -884,7 +885,7 @@ fn redact_indexer_config_json(
     let Some(raw) = config_json else {
         return (None, Vec::new());
     };
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else {
+    let Ok(value) = scryer_codec::json::from_str::<serde_json::Value>(&raw) else {
         return (Some(raw), Vec::new());
     };
     let Some(object) = value.as_object() else {
@@ -1021,7 +1022,7 @@ pub fn provider_config_values_to_string_map(
     values: Vec<ProviderConfigValueInput>,
 ) -> scryer_application::AppResult<std::collections::BTreeMap<String, String>> {
     let json = provider_config_values_to_json(values)?;
-    let object = serde_json::from_str::<serde_json::Map<String, Value>>(&json)
+    let object = scryer_codec::json::from_str::<serde_json::Map<String, Value>>(&json)
         .map_err(|error| scryer_application::AppError::Repository(error.to_string()))?;
     Ok(object
         .into_iter()
@@ -1097,7 +1098,7 @@ pub fn from_subtitle_provider_config(
         .map(|field| field.key.as_str())
         .collect::<std::collections::HashSet<_>>();
 
-    let has_config = serde_json::from_str::<Value>(&config.config_json)
+    let has_config = scryer_codec::json::from_str::<Value>(&config.config_json)
         .ok()
         .is_some_and(|value| match value {
             Value::Object(map) => !map.is_empty(),
@@ -1105,7 +1106,7 @@ pub fn from_subtitle_provider_config(
             _ => true,
         });
 
-    let stored_secret_keys = serde_json::from_str::<Value>(&config.config_json)
+    let stored_secret_keys = scryer_codec::json::from_str::<Value>(&config.config_json)
         .ok()
         .and_then(|value| match value {
             Value::Object(map) => Some(map),
@@ -1136,8 +1137,9 @@ pub fn from_subtitle_provider_config(
         stored_secret_keys,
         enabled_facets: config
             .enabled_facets
-            .iter()
-            .filter_map(|facet| MediaFacetValue::parse(facet))
+            .known()
+            .cloned()
+            .map(MediaFacetValue::from_domain)
             .collect(),
         is_enabled: config.is_enabled,
         last_health_status: config.last_health_status,
@@ -1170,7 +1172,7 @@ pub(super) fn stored_secret_keys_from_config_json(
         .filter(|field| field.field_type == ConfigFieldType::Password)
         .map(|field| field.key.as_str())
         .collect::<std::collections::HashSet<_>>();
-    let Ok(Value::Object(object)) = serde_json::from_str::<Value>(raw) else {
+    let Ok(Value::Object(object)) = scryer_codec::json::from_str::<Value>(raw) else {
         return Vec::new();
     };
     let mut keys = object

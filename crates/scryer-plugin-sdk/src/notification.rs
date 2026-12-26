@@ -123,6 +123,10 @@ pub struct PluginNotificationTargetResult {
     pub error: Option<String>,
 }
 
+// Plugin wire contract: the SDK is compiled into plugins, which do not link
+// the codec. An `allow`, not an `expect`: a build outside this workspace has no
+// such ban, and an `expect` with nothing to expect is itself reported.
+#[allow(clippy::disallowed_methods)]
 pub fn to_script_environment(request: &PluginNotificationRequest) -> BTreeMap<String, String> {
     let mut env = BTreeMap::new();
     env.insert(

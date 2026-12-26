@@ -1,5 +1,5 @@
-import type { DownloadQueueItem } from "@/lib/types";
-import { normalizeQueueState } from "./download-queue.ts";
+import type { DownloadDisplayState, DownloadQueueItem } from "@/lib/types";
+import { downloadDisplayStateFromWire } from "./download-queue-wire.ts";
 
 /**
  * The slice of a queue item the catalog download indicator cares about. Kept as
@@ -17,20 +17,31 @@ export type PendingDownloadActivityInput = Pick<
 >;
 
 /**
- * Display states that mean "work is still pending for this title" — everything
+ * Display states that mean "work is still pending for this title": everything
  * from sitting in the client queue through the import finishing.
  *
- * Deliberately excluded: `paused` (user parked it), `import_blocked` /
- * `import_failed` / `failed` / `remove_failed` (needs a human, not progress),
- * `removing` (being torn down), and `completed` / `ignored` (historical).
+ * `PAUSED` is out because the user parked it, the blocked and failed states
+ * need a human rather than progress, `REMOVING` is being torn down, and the
+ * completed ones are history.
  */
-const PENDING_CATALOG_DOWNLOAD_DISPLAY_STATES: ReadonlySet<string> = new Set([
-  "queued",
-  "downloading",
-  "post_processing",
-  "import_pending",
-  "importing",
-]);
+const IS_PENDING: Record<DownloadDisplayState, boolean> = {
+  QUEUED: true,
+  DOWNLOADING: true,
+  POST_PROCESSING: true,
+  IMPORT_PENDING: true,
+  IMPORTING: true,
+  PAUSED: false,
+  COMPLETED: false,
+  IMPORTED_SEEDING: false,
+  FAILED: false,
+  WARNING: false,
+  IMPORT_BLOCKED: false,
+  IMPORT_FAILED: false,
+  IGNORED: false,
+  REMOVING: false,
+  REMOVE_FAILED: false,
+  UNKNOWN: false,
+};
 
 /**
  * True when a queue item represents live work that should surface as a
@@ -39,9 +50,9 @@ const PENDING_CATALOG_DOWNLOAD_DISPLAY_STATES: ReadonlySet<string> = new Set([
 export function isPendingDownloadQueueItem(
   item: PendingDownloadActivityInput,
 ): boolean {
-  return PENDING_CATALOG_DOWNLOAD_DISPLAY_STATES.has(
-    normalizeQueueState(item.displayState),
-  );
+  return IS_PENDING[
+    downloadDisplayStateFromWire(item.displayState.trim().toUpperCase())
+  ];
 }
 
 export function isPendingCatalogDownloadQueueItem(

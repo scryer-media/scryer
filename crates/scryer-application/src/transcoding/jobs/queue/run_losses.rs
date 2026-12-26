@@ -5,7 +5,7 @@
 //! away too long counts toward [`LOST_RUN_LIMIT`] losses in a row; the next
 //! run waits a doubling time after each. A run that kept new finished
 //! segments starts the count over. Past the limit the job fails with
-//! [`refusal::RUNS_KEPT_BEING_LOST`].
+//! [`refusal::JobReason::RunsKeptBeingLost`].
 //!
 //! A running job whose worker has been away for [`WORKER_AWAY_LIMIT`] goes
 //! back to the queue for another worker. The old worker is told to drop it
@@ -14,7 +14,7 @@
 //!
 //! Scryer may die [`SCRYER_DEATHS_ALLOWED`] times under one part of a job;
 //! the next death under that part fails the job with
-//! [`refusal::DIED_WITH_SCRYER`].
+//! [`refusal::JobReason::DiedWithScryer`].
 
 use std::collections::HashMap;
 use std::time::Duration as StdDuration;
@@ -193,14 +193,14 @@ impl AppUseCase {
         if count >= LOST_RUN_LIMIT {
             let facts = vec![
                 RefusalFact::new(refusal::LOST_RUNS_FACT, count.to_string()),
-                RefusalFact::new(refusal::PASS_END_FACT, why.code.clone()),
+                RefusalFact::new(refusal::PASS_END_FACT, why.reason.code()),
             ];
             return self
                 .end_transcode_job(
                     state,
                     job_id,
                     TranscodeJobState::Failed,
-                    Some(refusal::RUNS_KEPT_BEING_LOST),
+                    Some(refusal::JobReason::RunsKeptBeingLost.into()),
                     facts,
                     why.detail,
                     "the transcode job's runs kept being lost to their host or connection",
@@ -232,7 +232,7 @@ impl AppUseCase {
 /// back to the queue.
 pub(super) fn worker_away_reason(away: StdDuration) -> RequeueReason {
     RequeueReason {
-        code: refusal::WORKER_AWAY_TOO_LONG.to_string(),
+        reason: refusal::JobReason::WorkerAwayTooLong.into(),
         facts: vec![RefusalFact::new(
             refusal::AWAY_SECONDS_FACT,
             away.as_secs().to_string(),
@@ -243,16 +243,22 @@ pub(super) fn worker_away_reason(away: StdDuration) -> RequeueReason {
 
 /// Count one more death of Scryer under `phase` on the job. Returns the
 /// count, and whether it is past [`SCRYER_DEATHS_ALLOWED`].
-pub(super) fn count_scryer_death(job: &mut TranscodeJob, phase: &str) -> (u32, bool) {
+pub(super) fn count_scryer_death(
+    job: &mut TranscodeJob,
+    phase: refusal::InProcessPhase,
+) -> (u32, bool) {
     let deaths = &mut job.ledger.scryer_deaths;
-    let count = match deaths.iter_mut().find(|deaths| deaths.phase == phase) {
+    let count = match deaths
+        .iter_mut()
+        .find(|deaths| deaths.phase.known() == Some(phase))
+    {
         Some(held) => {
             held.count = held.count.saturating_add(1);
             held.count
         }
         None => {
             deaths.push(TranscodePhaseDeaths {
-                phase: phase.to_string(),
+                phase: phase.into(),
                 count: 1,
             });
             1

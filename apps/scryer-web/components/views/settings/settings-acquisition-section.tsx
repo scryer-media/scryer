@@ -149,7 +149,7 @@ export function SettingsAcquisitionSection({
 
       <Panel
         title={t("settings.acquisitionConvergence")}
-        bodyClassName="grid gap-x-10 gap-y-6 md:grid-cols-2"
+        bodyClassName="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2"
       >
         <NumberField
           id="settings-acquisition-poll-interval"

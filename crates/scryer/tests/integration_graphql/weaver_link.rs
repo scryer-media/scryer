@@ -64,7 +64,7 @@ async fn run(
     query: String,
 ) -> (Value, Option<String>) {
     let mut request =
-        async_graphql::Request::new(query).data(RequestPublicOrigin(origin.map(str::to_string)));
+        graphql_turbo::Request::new(query).data(RequestPublicOrigin(origin.map(str::to_string)));
     if let Some(actor) = actor {
         request = request.data(actor.clone());
     }

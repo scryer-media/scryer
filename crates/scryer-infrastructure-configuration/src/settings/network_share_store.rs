@@ -161,7 +161,7 @@ mod tests {
 
     use super::*;
 
-    const SCHEMA: &str = include_str!("../../../scryer/src/db/migrations/0401_network_shares.sql");
+    const SCHEMA: &str = include_str!("../../../scryer/src/db/migrations/0447_network_shares.sql");
 
     async fn store() -> (NetworkShareStore, sqlx::SqlitePool) {
         let pool = SqlitePoolOptions::new()

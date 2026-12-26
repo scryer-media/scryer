@@ -193,6 +193,8 @@ impl WatcherFixture {
         name: &str,
         tvdb: &str,
     ) -> Show {
+        // The bag's settings entries become the title's typed settings.
+        let settings = scryer_domain::TitleSettings::from_tag_bag(&tags);
         let title = self
             .app
             .add_title(
@@ -201,7 +203,8 @@ impl WatcherFixture {
                     name: name.to_string(),
                     facet,
                     monitored: true,
-                    tags,
+                    tags: settings.labels,
+                    options: settings.options,
                     external_ids: vec![ExternalId::new("tvdb".to_string(), tvdb.to_string())],
                     ..Default::default()
                 },

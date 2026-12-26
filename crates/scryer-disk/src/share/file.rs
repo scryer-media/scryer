@@ -139,7 +139,7 @@ pub(super) fn writing(link: &Arc<Link>, at: SharePath, replace: Replace) -> io::
         replace: replace == Replace::Allowed,
     };
     let upload = link.change(ShareCall::StartFile, move |share| async move {
-        share.upload(&at, options).await
+        share.upload(&at, options).await.map(Box::new)
     })?;
     Ok(DiskFile::of_backend(Box::new(Writing {
         link: Arc::clone(link),
@@ -158,7 +158,7 @@ struct Writing {
 
 enum Pen {
     Open {
-        upload: Upload,
+        upload: Box<Upload>,
         /// Bytes taken from the caller and not yet sent: under one chunk.
         pending: Vec<u8>,
         /// Every byte taken so far.
@@ -199,9 +199,9 @@ impl Pen {
 
     /// Runs `step` on the upload and keeps what it hands back. Anything but
     /// an upload handed back ends the write.
-    fn with_upload<F>(&mut self, link: &Link, step: impl FnOnce(Upload) -> F) -> io::Result<()>
+    fn with_upload<F>(&mut self, link: &Link, step: impl FnOnce(Box<Upload>) -> F) -> io::Result<()>
     where
-        F: Future<Output = Result<Upload, smb_share::ShareError>> + Send + 'static,
+        F: Future<Output = Result<Box<Upload>, smb_share::ShareError>> + Send + 'static,
     {
         let failed = ShareFailure::Unsupported(ShareUnsupported::WritingAFinishedFile);
         let Self::Open {

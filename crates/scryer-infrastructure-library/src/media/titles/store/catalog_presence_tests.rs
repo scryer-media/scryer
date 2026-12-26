@@ -883,7 +883,10 @@ async fn narrow_library_reads_fall_back_to_the_facet_default_like_the_full_rows(
     let scopes = store
         .monitored_library_scopes()
         .await
-        .expect("scopes should load");
+        .expect("scopes should load")
+        .into_iter()
+        .map(|(library_id, facet)| (library_id, facet.as_str().to_string()))
+        .collect::<Vec<_>>();
     assert_eq!(scopes, scopes_from_full_rows);
     assert!(scopes.contains(&(
         scryer_domain::default_library_id_for_facet(&scryer_domain::MediaFacet::Anime),

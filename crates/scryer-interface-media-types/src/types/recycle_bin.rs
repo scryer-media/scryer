@@ -1,6 +1,6 @@
 use super::{JobRunPayload, Long, TitleHistoryEventPayload};
-use async_graphql::{Enum, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, InputObject, SimpleObject};
 
 // ── Recycle Bin ────────────────────────────────────────────────────────────
 
@@ -8,7 +8,7 @@ use chrono::{DateTime, Utc};
 /// File moved to the recycle bin with its original library context.
 pub struct RecycledItemPayload {
     /// Recycle-bin entry ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Original absolute or library-relative file path.
     pub original_path: String,
     /// Original file name.
@@ -16,13 +16,13 @@ pub struct RecycledItemPayload {
     /// File size in bytes.
     pub size_bytes: Long,
     /// Associated title ID, or null when no title was matched.
-    pub title_id: Option<async_graphql::ID>,
+    pub title_id: Option<graphql_turbo::ID>,
     /// Associated title name, or null when no title was matched.
     pub title_name: Option<String>,
     /// Current local title facet, or null when the entry has no matching local title.
     pub title_facet: Option<String>,
     /// Single episode tied to the recycled file; null for movies or ambiguous history.
-    pub episode_id: Option<async_graphql::ID>,
+    pub episode_id: Option<graphql_turbo::ID>,
     /// Reason the file entered the recycle bin.
     pub reason: String,
     /// Time the file entered the recycle bin in UTC.
@@ -32,7 +32,7 @@ pub struct RecycledItemPayload {
     /// Media root containing the original file.
     pub media_root: String,
     /// Library ID containing the original file.
-    pub library_id: async_graphql::ID,
+    pub library_id: graphql_turbo::ID,
     /// Library name containing the original file.
     pub library_name: String,
 }
@@ -59,7 +59,7 @@ pub struct RecycledItemHistoryPayload {
 /// Accepted request to restore one recycle-bin entry.
 pub struct RestoreRecycledItemPayload {
     /// Recycle-bin entry ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Background job accepted for the restore operation.
     pub job_run: JobRunPayload,
 }
@@ -78,7 +78,7 @@ pub enum RecycleRestoreConflictPolicyValue {
 /// Recycle-bin entries and the preview version to restore.
 pub struct RestoreRecycledItemsInput {
     /// Recycle-bin entry IDs to restore.
-    pub ids: Vec<async_graphql::ID>,
+    pub ids: Vec<graphql_turbo::ID>,
     /// Conflict behavior for occupied destination paths.
     pub conflict_policy: RecycleRestoreConflictPolicyValue,
     /// Fingerprint returned by the current restore preview.
@@ -93,14 +93,14 @@ pub struct RestoreRecycledItemsInput {
 /// Recycle-bin entries to delete permanently.
 pub struct DeleteRecycledItemsInput {
     /// Recycle-bin entry IDs to delete.
-    pub ids: Vec<async_graphql::ID>,
+    pub ids: Vec<graphql_turbo::ID>,
 }
 
 #[derive(SimpleObject, Clone)]
 /// One destination collision found during restore preview.
 pub struct RecycleRestorePreviewItemPayload {
     /// Recycle-bin entry ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Original path that would be restored.
     pub original_path: String,
     /// Path the file is restored to. It differs from `originalPath` only for
@@ -112,7 +112,7 @@ pub struct RecycleRestorePreviewItemPayload {
     pub destination_occupied: bool,
     /// The title blocklist entry this file was marked bad by. Restoring it
     /// needs `clearBadFile` and clears that entry.
-    pub bad_file_entry_id: Option<async_graphql::ID>,
+    pub bad_file_entry_id: Option<graphql_turbo::ID>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -128,7 +128,7 @@ pub struct RecycleRestorePreviewPayload {
 /// Accepted background restore for multiple recycle-bin entries.
 pub struct RestoreRecycledItemsPayload {
     /// Recycle-bin entry IDs accepted for restore.
-    pub ids: Vec<async_graphql::ID>,
+    pub ids: Vec<graphql_turbo::ID>,
     /// Background job accepted for the restore operation.
     pub job_run: JobRunPayload,
 }
@@ -137,7 +137,7 @@ pub struct RestoreRecycledItemsPayload {
 /// Accepted background deletion for multiple recycle-bin entries.
 pub struct DeleteRecycledItemsPayload {
     /// Recycle-bin entry IDs accepted for deletion.
-    pub ids: Vec<async_graphql::ID>,
+    pub ids: Vec<graphql_turbo::ID>,
     /// Background job accepted for the deletion operation.
     pub job_run: JobRunPayload,
 }
@@ -146,7 +146,7 @@ pub struct DeleteRecycledItemsPayload {
 /// Result of deleting one recycle-bin entry.
 pub struct DeleteRecycledItemPayload {
     /// Recycle-bin entry ID.
-    pub id: async_graphql::ID,
+    pub id: graphql_turbo::ID,
     /// Whether the recycle-bin record and file were deleted.
     pub deleted: bool,
 }

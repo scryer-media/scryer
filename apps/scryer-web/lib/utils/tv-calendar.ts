@@ -1,3 +1,4 @@
+import type { EpisodeMediaAvailabilityState } from "./episode-media-availability.ts";
 import {
   episodeNumberLabel,
   groupEpisodeRuns,
@@ -99,38 +100,11 @@ export function tvCalendarDays<T extends TvCalendarEntry>(
   return days;
 }
 
-/** What the server says about an episode's file. */
-export const TV_MEDIA_STATES = [
-  "AVAILABLE",
-  "PENDING_SCAN",
-  "SCAN_FAILED",
-  "REVIEW_REQUIRED",
-  "MISSING",
-] as const;
-export type TvMediaState = (typeof TV_MEDIA_STATES)[number];
-
-export function tvMediaState(value: string): TvMediaState | null {
-  return (TV_MEDIA_STATES as readonly string[]).includes(value)
-    ? (value as TvMediaState)
-    : null;
-}
-
 /** Whether an entry, with every episode of its run, is ready to watch. */
-export function tvCalendarReady(states: readonly string[]): boolean {
-  if (states.length === 0) return false;
-  return states.every((value) => {
-    const state = tvMediaState(value);
-    if (state === null) return false;
-    switch (state) {
-      case "AVAILABLE":
-        return true;
-      case "PENDING_SCAN":
-      case "SCAN_FAILED":
-      case "REVIEW_REQUIRED":
-      case "MISSING":
-        return false;
-    }
-  });
+export function tvCalendarReady(
+  states: readonly EpisodeMediaAvailabilityState[],
+): boolean {
+  return states.length > 0 && states.every((state) => state === "AVAILABLE");
 }
 
 /** A show's season as the calendar needs it: enough to find it by number. */

@@ -234,45 +234,45 @@ async fn ssh_host_settings_are_checked_with_codes() {
     };
     assert_eq!(
         reason(&refused(host_input(" ", "transcode-test-tunnel-a")).await),
-        ssh_refusal::NAME_REQUIRED
+        ssh_refusal::SshHostReason::NameRequired.code()
     );
     assert_eq!(
         reason(&refused(host_input(&"n".repeat(65), "transcode-test-tunnel-a")).await),
-        ssh_refusal::NAME_TOO_LONG
+        ssh_refusal::SshHostReason::NameTooLong.code()
     );
     assert_eq!(
         reason(&refused(host_input("Box", " ")).await),
-        ssh_refusal::PROXY_REQUIRED
+        ssh_refusal::SshHostReason::ProxyRequired.code()
     );
     assert_eq!(
         reason(&refused(host_input("Box", "no-such-proxy")).await),
-        ssh_refusal::PROXY_NOT_FOUND
+        ssh_refusal::SshHostReason::ProxyNotFound.code()
     );
     assert_eq!(
         reason(&refused(host_input("Box", "http-proxy")).await),
-        ssh_refusal::PROXY_NOT_SSH_TUNNEL
+        ssh_refusal::SshHostReason::ProxyNotSshTunnel.code()
     );
     assert_eq!(
         reason(&refused(host_input("Box", "transcode-test-tunnel-off")).await),
-        ssh_refusal::PROXY_DISABLED
+        ssh_refusal::SshHostReason::ProxyDisabled.code()
     );
     let mut relative_scratch = host_input("Box", "transcode-test-tunnel-a");
     relative_scratch.scratch_dir = "scratch".to_string();
     assert_eq!(
         reason(&refused(relative_scratch).await),
-        ssh_refusal::SCRATCH_DIR_INVALID
+        ssh_refusal::SshHostReason::ScratchDirInvalid.code()
     );
     let mut no_scratch = host_input("Box", "transcode-test-tunnel-a");
     no_scratch.scratch_dir = String::new();
     assert_eq!(
         reason(&refused(no_scratch).await),
-        ssh_refusal::SCRATCH_DIR_REQUIRED
+        ssh_refusal::SshHostReason::ScratchDirRequired.code()
     );
     let mut relative_ffmpeg = host_input("Box", "transcode-test-tunnel-a");
     relative_ffmpeg.ffmpeg_path = Some("bin/ffmpeg".to_string());
     assert_eq!(
         reason(&refused(relative_ffmpeg).await),
-        ssh_refusal::FFMPEG_PATH_INVALID
+        ssh_refusal::SshHostReason::FfmpegPathInvalid.code()
     );
 
     // A disabled host may name a disabled proxy, and a Windows host is fine.
@@ -296,7 +296,7 @@ async fn ssh_host_settings_are_checked_with_codes() {
         )
         .await
         .expect_err("taken");
-    assert_eq!(reason(&taken), ssh_refusal::NAME_TAKEN);
+    assert_eq!(reason(&taken), ssh_refusal::SshHostReason::NameTaken.code());
 }
 
 #[tokio::test]
@@ -315,7 +315,10 @@ async fn enabling_an_ssh_host_needs_its_proxy_on() {
         .set_transcode_ssh_host_enabled(&f.admin, &host.id, true)
         .await
         .expect_err("refused");
-    assert_eq!(reason(&error), ssh_refusal::PROXY_DISABLED);
+    assert_eq!(
+        reason(&error),
+        ssh_refusal::SshHostReason::ProxyDisabled.code()
+    );
 
     let updated = f
         .app
@@ -353,8 +356,8 @@ async fn a_proxy_an_ssh_host_uses_cannot_be_deleted_or_disabled() {
         .await
         .expect_err("refused");
     assert_eq!(
-        reason(&error),
-        crate::error_reasons::integration::PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS
+        crate::IntegrationReason::of(&error),
+        Some(crate::IntegrationReason::ProxyConfigUsedByTranscodeSshHosts)
     );
     assert_eq!(
         fact(
@@ -386,8 +389,8 @@ async fn a_proxy_an_ssh_host_uses_cannot_be_deleted_or_disabled() {
         .await
         .expect_err("refused");
     assert_eq!(
-        reason(&error),
-        crate::error_reasons::integration::PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS
+        crate::IntegrationReason::of(&error),
+        Some(crate::IntegrationReason::ProxyConfigUsedByEnabledTranscodeSshHosts)
     );
     assert!(
         f.proxies
@@ -425,8 +428,8 @@ async fn a_disabled_ssh_host_lets_its_proxy_be_disabled_but_not_deleted() {
         .await
         .expect_err("refused");
     assert_eq!(
-        reason(&error),
-        crate::error_reasons::integration::PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS
+        crate::IntegrationReason::of(&error),
+        Some(crate::IntegrationReason::ProxyConfigUsedByTranscodeSshHosts)
     );
 }
 
@@ -480,7 +483,10 @@ async fn storage_mappings_are_replaced_and_go_with_their_ssh_host() {
         )
         .await
         .expect_err("refused");
-    assert_eq!(reason(&refused), mapping_refusal::PATH_NOT_ABSOLUTE);
+    assert_eq!(
+        reason(&refused),
+        mapping_refusal::StorageMappingReason::PathNotAbsolute.code()
+    );
     assert_eq!(
         f.app
             .transcode_storage_mappings(&f.admin, &executor)
@@ -506,7 +512,10 @@ async fn storage_mappings_are_replaced_and_go_with_their_ssh_host() {
         .transcode_storage_mappings(&f.admin, &executor)
         .await
         .expect_err("gone");
-    assert_eq!(missing.reason(), Some(ssh_refusal::NOT_FOUND));
+    assert_eq!(
+        missing.reason(),
+        Some(ssh_refusal::SshHostReason::NotFound.code())
+    );
 }
 
 #[tokio::test]
@@ -523,7 +532,7 @@ async fn mappings_for_an_unknown_worker_are_refused() {
         .expect_err("refused");
     assert_eq!(
         error.reason(),
-        Some(crate::transcoding::workers::refusal::NOT_FOUND)
+        Some(crate::transcoding::workers::refusal::WorkerReason::NotFound.code())
     );
 }
 

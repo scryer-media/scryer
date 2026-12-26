@@ -11,8 +11,8 @@
 
 mod common;
 
-use async_graphql::Variables;
 use common::TestContext;
+use graphql_turbo::Variables;
 use scryer_application::{TitleRepository, UserRepository};
 use scryer_domain::{Id, MediaFacet, Title, User, UserAuthorization};
 use serde_json::{Value, json};
@@ -35,7 +35,7 @@ async fn gql(ctx: &TestContext, query: &str, variables: Value) -> Value {
 
 /// Execute against the schema directly so the test can choose the actor.
 async fn gql_as(ctx: &TestContext, query: &str, variables: Value, actor: &User) -> Value {
-    let request = async_graphql::Request::new(query)
+    let request = graphql_turbo::Request::new(query)
         .variables(Variables::from_json(variables))
         .data(actor.clone());
     let response = ctx.schema.execute(request).await;
@@ -251,6 +251,8 @@ fn movie_library_id() -> String {
 
 async fn seed_title(ctx: &TestContext, id: &str, name: &str, monitored: bool) -> Title {
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -2101,7 +2103,15 @@ async fn seed_tagged_title(ctx: &TestContext, id: &str, name: &str, tags: &[&str
         id,
         None,
         None,
-        Some(tags.iter().map(|tag| (*tag).to_string()).collect()),
+        Some(
+            scryer_domain::TitleSettings::from_tag_bag(
+                &tags
+                    .iter()
+                    .map(|tag| (*tag).to_string())
+                    .collect::<Vec<_>>(),
+            )
+            .into(),
+        ),
         None,
     )
     .await

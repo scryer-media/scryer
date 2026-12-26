@@ -11,6 +11,7 @@ import {
   titleRouteTargetQuery,
 } from "@/lib/graphql/queries";
 import type { CatalogDiscoveryItem } from "@/lib/types/discovery";
+import { downloadQueueItemsFromWire } from "@/lib/utils/download-queue-wire";
 
 export type TitleSidePanelOverviewSnapshot<
   TTitle,
@@ -231,9 +232,10 @@ export async function fetchTitleOverviewDownloadFeedbackSnapshot(
   }
 
   return {
-    downloadQueueItems: (data?.downloadQueueItems ?? []) as DownloadQueueItem[],
-    completedDownloadQueueItems: (data?.completedDownloadQueueItems ??
-      []) as DownloadQueueItem[],
+    downloadQueueItems: downloadQueueItemsFromWire(data?.downloadQueueItems),
+    completedDownloadQueueItems: downloadQueueItemsFromWire(
+      data?.completedDownloadQueueItems,
+    ),
     downloadFeedbackWarning,
   };
 }

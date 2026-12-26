@@ -32,7 +32,10 @@ import {
 } from "@/lib/graphql/queries";
 import type { AuthUser } from "@/lib/hooks/use-auth";
 import { formatBytes } from "@/lib/utils/activity-utils";
-import { networkShareProtectionLabelKey } from "@/lib/utils/network-share-protection";
+import {
+  networkShareProtectionLabelKey,
+  type NetworkShareProtection,
+} from "@/lib/utils/network-share-protection";
 import {
   APP_PERMISSIONS,
   hasAnyPrivilegedLibraryAccess,
@@ -82,7 +85,7 @@ type TvShare = {
 type TvShareSpace = {
   totalBytes: number;
   availableBytes: number;
-  protection: string;
+  protection: NetworkShareProtection;
 };
 type TvSharesData = { networkShares?: TvShare[] | null };
 

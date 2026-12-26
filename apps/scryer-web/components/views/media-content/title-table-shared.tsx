@@ -2,6 +2,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import * as React from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Link } from "react-router";
+import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Progress } from "@/components/ui/progress";
@@ -212,6 +213,11 @@ export function titleTableSupportedRatingColumnsForView(
     : SHARED_TITLE_TABLE_RATING_COLUMNS;
 }
 
+/** A phone has no room for columns: the chosen ones follow each name instead. */
+export const NO_TITLE_TABLE_COLUMNS = Object.fromEntries(
+  TITLE_TABLE_COLUMN_KEYS.map((key) => [key, false]),
+) as TitleTableVisibleColumns;
+
 /**
  * Movies show the quality of their file up front and the profile on request;
  * a series or anime title spans many files, so it shows its profile instead.
@@ -260,7 +266,7 @@ export const COMPACT_TITLE_TABLE_ACTION_BUTTON_CLASS = "size-7 rounded-[7px]";
 export const TITLE_TABLE_INTERACTIVE_PANEL_ESTIMATED_HEIGHT = 448;
 
 export const TITLE_TABLE_INTERACTIVE_PANEL_BODY_CLASS =
-  "max-h-[min(28rem,calc(100vh-14rem))] overflow-y-auto overscroll-contain px-4 py-3";
+  "max-h-[min(28rem,calc(100dvh-14rem))] overflow-y-auto overscroll-contain px-4 py-3";
 
 export type TitleTableSortDirection = "asc" | "desc";
 
@@ -556,16 +562,6 @@ export const VirtualizedTitleTableBody = React.forwardRef<
   );
 });
 
-export function resolveOverviewTargetView(view: string): ViewId {
-  if (view === "movies") {
-    return "movies";
-  }
-  if (view === "anime") {
-    return "anime";
-  }
-  return "series";
-}
-
 export function formatProfileLabel(
   value: string | null | undefined,
 ): string | null {
@@ -759,9 +755,12 @@ export function titleTableRatingColumnWidthRem(
   }
 }
 
-export function titleTableRatingColumnLabel(key: TitleTableColumnKey): string {
+export function titleTableRatingColumnLabel(
+  key: TitleTableColumnKey,
+  t: Translate,
+): string {
   if (key === "ratingScryer") {
-    return "Scryer Rating";
+    return t("title.table.ratingScryer");
   }
   return RATING_COLUMN_DEFINITIONS[key]?.label ?? key;
 }
@@ -1040,6 +1039,85 @@ export function StatusBadge({
     );
   }
   return null;
+}
+
+/** The chosen columns as one line of facts under a title's name, on phones. */
+export function TitleRowFacts({
+  item,
+  columns,
+  view,
+  dateTimeFormat,
+  t,
+  className,
+}: {
+  item: TitleRecord;
+  columns: TitleTableVisibleColumns;
+  view: ViewId;
+  dateTimeFormat: UiDateTimeFormat;
+  t: Translate;
+  className?: string;
+}) {
+  const isMovieView = view === "movies";
+  const facts = [
+    isMovieView && columns.year && item.year ? String(item.year) : null,
+    !isMovieView && columns.episodes
+      ? getEpisodeProgressPresentation(item, t)?.text
+      : null,
+    isMovieView && columns.quality ? item.currentQualityTier : null,
+    isMovieView && columns.resolution
+      ? formatResolutionLabel(item.mediaResolution)
+      : null,
+    isMovieView && columns.hdr ? formatHdrLabel(item.mediaHdr) : null,
+    isMovieView && columns.audioCodec
+      ? formatAudioCodecLabel(item.mediaAudioCodec)
+      : null,
+    columns.size ? bytesToReadable(item.sizeBytes) : null,
+    columns.runtime ? formatRuntimeMinutes(item.runtimeMinutes) : null,
+    ...titleTableSupportedRatingColumnsForView(view)
+      .filter((key) => columns[key])
+      .map((key) => {
+        const value = titleTableRatingColumnValue(item, key);
+        return value === "—"
+          ? null
+          : `${titleTableRatingColumnLabel(key, t)} ${value}`;
+      }),
+    columns.profile ? item.qualityTier : null,
+    columns.library ? (item.libraryName ?? item.libraryId) : null,
+    columns.root ? (item.rootFolderPath ?? item.rootFolderId) : null,
+    columns.added ? formatTitleDate(item.createdAt, dateTimeFormat) : null,
+  ].filter((fact) => fact && fact !== "—");
+  const MonitoredIcon = item.monitored ? Eye : EyeOff;
+
+  return (
+    <span
+      data-ui="title-row-facts"
+      className={cn(
+        "flex min-w-0 items-center gap-1.5 text-[12px] font-normal leading-4 text-[var(--scry-muted3)]",
+        className,
+      )}
+    >
+      {columns.monitored ? (
+        <MonitoredIcon
+          role="img"
+          aria-label={
+            item.monitored
+              ? t("title.table.monitored")
+              : t("search.monitorType.unmonitored")
+          }
+          className={cn(
+            "size-3.5 shrink-0",
+            item.monitored
+              ? "text-[var(--scry-success-text-soft)]"
+              : "text-[var(--scry-faint2)]",
+          )}
+        />
+      ) : null}
+      {!isMovieView && columns.status ? (
+        <StatusBadge status={item.contentStatus} t={t} />
+      ) : null}
+      <span className="min-w-0 truncate">{facts.join(" · ")}</span>
+    </span>
+  );
 }
 
 type TitleTableActionButtonProps = Omit<

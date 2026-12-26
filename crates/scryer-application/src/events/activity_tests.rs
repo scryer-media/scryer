@@ -4,6 +4,8 @@ use scryer_domain::{ExternalId, MediaFacet, Title};
 
 fn sample_title() -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-1".to_string(),
         name: "Example Show".to_string(),
         facet: MediaFacet::Series,

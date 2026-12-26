@@ -1,6 +1,6 @@
 use super::{AppPermissionValue, LibraryPermissionValue};
-use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, Json, SimpleObject};
 
 /// Local username and password credentials with an optional TOTP code.
 #[derive(InputObject)]
@@ -87,44 +87,6 @@ pub enum EmbyConnectUserTypeValue {
     Unknown,
 }
 
-impl MediaServerProviderValue {
-    pub fn into_domain(self) -> scryer_domain::MediaServerProvider {
-        match self {
-            Self::Jellyfin => scryer_domain::MediaServerProvider::Jellyfin,
-            Self::Plex => scryer_domain::MediaServerProvider::Plex,
-            Self::Emby => scryer_domain::MediaServerProvider::Emby,
-        }
-    }
-
-    pub fn from_domain(provider: scryer_domain::MediaServerProvider) -> Self {
-        match provider {
-            scryer_domain::MediaServerProvider::Jellyfin => Self::Jellyfin,
-            scryer_domain::MediaServerProvider::Plex => Self::Plex,
-            scryer_domain::MediaServerProvider::Emby => Self::Emby,
-        }
-    }
-}
-
-impl ExternalAccountProviderValue {
-    pub fn into_domain(self) -> scryer_domain::ExternalAccountProvider {
-        match self {
-            Self::Plex => scryer_domain::ExternalAccountProvider::Plex,
-            Self::Jellyfin => scryer_domain::ExternalAccountProvider::Jellyfin,
-            Self::Emby => scryer_domain::ExternalAccountProvider::Emby,
-            Self::Oidc => scryer_domain::ExternalAccountProvider::Oidc,
-        }
-    }
-
-    pub fn from_domain(provider: scryer_domain::ExternalAccountProvider) -> Self {
-        match provider {
-            scryer_domain::ExternalAccountProvider::Plex => Self::Plex,
-            scryer_domain::ExternalAccountProvider::Jellyfin => Self::Jellyfin,
-            scryer_domain::ExternalAccountProvider::Emby => Self::Emby,
-            scryer_domain::ExternalAccountProvider::Oidc => Self::Oidc,
-        }
-    }
-}
-
 /// State of an external account link.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -135,16 +97,6 @@ pub enum ExternalAccountStatusValue {
     Active,
     /// Link has been disabled.
     Disabled,
-}
-
-impl ExternalAccountStatusValue {
-    pub fn from_domain(status: scryer_domain::ExternalAccountStatus) -> Self {
-        match status {
-            scryer_domain::ExternalAccountStatus::PendingClaim => Self::PendingClaim,
-            scryer_domain::ExternalAccountStatus::Active => Self::Active,
-            scryer_domain::ExternalAccountStatus::Disabled => Self::Disabled,
-        }
-    }
 }
 
 /// Plex credentials and the configured connection target used for login.
@@ -196,6 +148,7 @@ pub struct WebauthnCompleteInput {
     /// ID of the WebAuthn challenge to complete.
     pub challenge_id: ID,
     /// Browser assertion JSON; credential material is consumed for verification and not echoed.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub response_json: Json<serde_json::Value>,
     /// Whether the returned session should persist; absent or null uses the request policy.
     pub persist_session: Option<bool>,
@@ -218,6 +171,7 @@ pub struct LoginVerificationPasskeyCompleteInput {
     /// ID returned by `loginVerificationPasskeyStart`.
     pub webauthn_challenge_id: ID,
     /// Browser assertion JSON; credential material is consumed for verification and not echoed.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub response_json: Json<serde_json::Value>,
 }
 
@@ -227,6 +181,7 @@ pub struct WebauthnRegisterCompleteInput {
     /// ID of the WebAuthn registration challenge.
     pub challenge_id: ID,
     /// Browser registration JSON; credential material is consumed for verification and not echoed.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub response_json: Json<serde_json::Value>,
     /// Optional display name for the new passkey; absent or null leaves it unset.
     pub friendly_name: Option<String>,
@@ -249,7 +204,7 @@ pub struct TotpVerifyInput {
 }
 
 /// Authentication mode explicitly selected during initial setup.
-#[derive(async_graphql::Enum, Copy, Clone, Eq, PartialEq)]
+#[derive(graphql_turbo::Enum, Copy, Clone, Eq, PartialEq)]
 pub enum InitialAuthenticationMode {
     /// Require a local password login for this instance.
     Password,
@@ -274,25 +229,12 @@ pub struct CompleteInitialAuthenticationInput {
 }
 
 /// Who may reach a newly set up instance.
-#[derive(async_graphql::Enum, Copy, Clone, Eq, PartialEq)]
+#[derive(graphql_turbo::Enum, Copy, Clone, Eq, PartialEq)]
 pub enum InitialNetworkAccess {
     /// Listen on loopback only.
     ThisComputer,
     /// Listen on every IPv4 interface.
     OtherComputers,
-}
-
-impl InitialNetworkAccess {
-    pub fn to_application(self) -> scryer_application::network_bind::InitialNetworkAccess {
-        match self {
-            Self::ThisComputer => {
-                scryer_application::network_bind::InitialNetworkAccess::ThisComputer
-            }
-            Self::OtherComputers => {
-                scryer_application::network_bind::InitialNetworkAccess::OtherComputers
-            }
-        }
-    }
 }
 
 /// New password selected after signing in with an administrator-provided temporary password.
@@ -343,6 +285,7 @@ pub struct WebauthnChallengePayload {
     /// ID of the short-lived WebAuthn challenge.
     pub challenge_id: ID,
     /// Browser options JSON; it contains challenge data and should not be persisted as a credential.
+    // graphql-turbo's JSON scalar is built on serde_json::Value.
     pub options_json: Json<serde_json::Value>,
     /// UTC time when the challenge expires.
     pub expires_at: DateTime<Utc>,
@@ -542,21 +485,6 @@ pub enum PairedBrowserValue {
     Other,
 }
 
-impl PairedBrowserValue {
-    pub fn from_application(
-        browser: scryer_application::identity::paired_devices::PairedBrowser,
-    ) -> Self {
-        use scryer_application::identity::paired_devices::PairedBrowser;
-        match browser {
-            PairedBrowser::Chrome => Self::Chrome,
-            PairedBrowser::Edge => Self::Edge,
-            PairedBrowser::Firefox => Self::Firefox,
-            PairedBrowser::Safari => Self::Safari,
-            PairedBrowser::Other => Self::Other,
-        }
-    }
-}
-
 /// The system a device paired from.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
@@ -577,23 +505,6 @@ pub enum PairedPlatformValue {
     Other,
 }
 
-impl PairedPlatformValue {
-    pub fn from_application(
-        platform: scryer_application::identity::paired_devices::PairedPlatform,
-    ) -> Self {
-        use scryer_application::identity::paired_devices::PairedPlatform;
-        match platform {
-            PairedPlatform::Android => Self::Android,
-            PairedPlatform::ChromeOs => Self::ChromeOs,
-            PairedPlatform::Ios => Self::Ios,
-            PairedPlatform::Linux => Self::Linux,
-            PairedPlatform::MacOs => Self::MacOs,
-            PairedPlatform::Windows => Self::Windows,
-            PairedPlatform::Other => Self::Other,
-        }
-    }
-}
-
 /// A device paired with this instance.
 #[derive(SimpleObject)]
 pub struct PairedDevicePayload {
@@ -605,19 +516,6 @@ pub struct PairedDevicePayload {
     pub platform: PairedPlatformValue,
     /// When the device was paired.
     pub created_at: DateTime<Utc>,
-}
-
-impl PairedDevicePayload {
-    pub fn from_application(
-        device: scryer_application::identity::paired_devices::PairedDeviceRecord,
-    ) -> Self {
-        Self {
-            id: device.id.into(),
-            browser: PairedBrowserValue::from_application(device.browser),
-            platform: PairedPlatformValue::from_application(device.platform),
-            created_at: device.created_at,
-        }
-    }
 }
 
 /// The code a device read from the pairing screen.

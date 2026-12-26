@@ -141,7 +141,7 @@ export function SettingsSecuritySection({
                 : t("label.enable")}
             </Button>
           }
-          bodyClassName="grid gap-4 lg:grid-cols-2"
+          bodyClassName="grid grid-cols-1 gap-4 lg:grid-cols-2"
         >
           <section className={`${PANEL_INSET_CLASS} p-4 lg:col-span-2`}>
             <div className={SECURITY_INSET_HEADER_CLASS}>
@@ -149,7 +149,7 @@ export function SettingsSecuritySection({
                 {t("settings.securityAccessControl")}
               </h4>
             </div>
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div className="flex items-stretch self-start divide-x divide-[var(--scry-line2)]">
                 <div className="flex flex-col justify-between gap-1.5 pr-6">
                   <Label htmlFor="security-password-min-length">
@@ -302,7 +302,7 @@ export function SettingsSecuritySection({
             <p className="mb-4 text-xs text-[var(--scry-muted3)]">
               {t("settings.securityLocalTrustHelp")}
             </p>
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="security-local-trust-allowed-hosts">
                   {t("settings.securityLocalTrustAllowedHosts")}
@@ -361,7 +361,7 @@ export function SettingsSecuritySection({
                 {t("uiText.multiFactorAuthentication")}
               </h4>
             </div>
-            <div className="grid divide-y divide-[var(--scry-line2)] sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0 sm:[&>*:nth-child(-n+2)]:border-b sm:[&>*:nth-child(-n+2)]:border-[var(--scry-line2)]">
+            <div className="grid grid-cols-1 divide-y divide-[var(--scry-line2)] sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0 sm:[&>*:nth-child(-n+2)]:border-b sm:[&>*:nth-child(-n+2)]:border-[var(--scry-line2)]">
               <CheckboxField
                 id="security-mfa-config-step-up"
                 checked={settings.mfaRequireConfigStepUp}
@@ -447,7 +447,7 @@ export function SettingsSecuritySection({
                 </p>
               ) : null}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className={`${PANEL_INSET_CLASS} p-3`}>
                 <div className="text-xs uppercase tracking-wide text-[var(--scry-muted3)]">
                   {t("settings.securitySavedPreference")}

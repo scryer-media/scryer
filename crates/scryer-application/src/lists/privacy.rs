@@ -19,7 +19,7 @@ use crate::{AppError, AppResult};
 
 fn not_found() -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::lists::SUBSCRIPTION_NOT_FOUND,
+        crate::lists::refusal::ListReason::SubscriptionNotFound,
         "list subscription not found",
     )
 }
@@ -59,7 +59,7 @@ pub fn ensure_account_owner(actor: &User, account: &UserListAccount) -> AppResul
         Ok(())
     } else {
         Err(AppError::not_found_reason(
-            crate::error_reasons::lists::ACCOUNT_NOT_FOUND,
+            crate::lists::refusal::ListReason::AccountNotFound,
             "list account not found",
         ))
     }

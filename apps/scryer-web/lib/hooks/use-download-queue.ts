@@ -11,6 +11,7 @@ import {
   GlobalStatusContext,
   type SetGlobalStatus,
 } from "@/lib/context/global-status-context";
+import { useTranslate } from "@/lib/context/translate-context";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
 import {
   mergeAuthoritativeQueueItems,
@@ -18,6 +19,10 @@ import {
   sortDownloadQueueItems,
 } from "@/lib/utils/download-queue";
 import type { DownloadActivityFilter } from "@/lib/types";
+import {
+  type DownloadQueueItemWire,
+  downloadQueueItemsFromWire,
+} from "@/lib/utils/download-queue-wire";
 
 type UseDownloadQueueArgs = {
   enabled: boolean;
@@ -48,6 +53,9 @@ export function useDownloadQueue({
 }: UseDownloadQueueArgs): UseDownloadQueueResult {
   const contextGlobalStatus = useContext(GlobalStatusContext);
   const client = useClient();
+  const t = useTranslate();
+  // Read through a ref so a language change does not reload the queue.
+  const tRef = useRef(t);
   const [queueItems, setQueueItems] = useState<DownloadQueueItem[]>([]);
   const [queueLoading, setQueueLoading] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
@@ -61,6 +69,10 @@ export function useDownloadQueue({
   // doesn't race with it and overwrite the authoritative query data.
   const [initialFetchDone, setInitialFetchDone] = useState(false);
   const initialFetchDoneRef = useRef(false);
+
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
 
   useEffect(() => {
     activeScopeKeyRef.current = scopeKey;
@@ -80,43 +92,44 @@ export function useDownloadQueue({
   // The subscription is gated on `initialFetchDone` so the first broadcast
   // (which may carry stale/un-enriched data) cannot overwrite the HTTP query
   // result that the user is already looking at.
-  useDeferredWsSubscription<{ data?: { downloadQueue?: DownloadQueueItem[] } }>(
-    {
-      enabled: enabled && !includeHistoryOnly && initialFetchDone,
-      requestKey: `downloadQueue:${scopeKey}`,
-      request: {
-        query: downloadQueueSubscription,
-        variables: {
-          includeAllActivity,
-          includeHistoryOnly,
-          includeImportActivity,
-          titleId,
-          activityFilter,
-        },
-      },
-      onNext(result) {
-        const items = result.data?.downloadQueue;
-        if (!items) {
-          return;
-        }
-
-        // The subscription payload is a full filtered snapshot. Merge same-key
-        // items to retain enrichment-only fields, but let absence in the latest
-        // snapshot remove stale rows immediately.
-        setQueueItems((prev) => mergeLiveQueueItems(items, prev));
-        setQueueError(null);
-        lastReportedErrorRef.current = null;
-        setLastRefreshedAt(new Date());
-        if (pollingRef.current) {
-          clearInterval(pollingRef.current);
-          pollingRef.current = null;
-        }
-      },
-      onError(err) {
-        console.error("[download-queue] subscription error:", err);
+  useDeferredWsSubscription<{
+    data?: { downloadQueue?: DownloadQueueItemWire[] };
+  }>({
+    enabled: enabled && !includeHistoryOnly && initialFetchDone,
+    requestKey: `downloadQueue:${scopeKey}`,
+    request: {
+      query: downloadQueueSubscription,
+      variables: {
+        includeAllActivity,
+        includeHistoryOnly,
+        includeImportActivity,
+        titleId,
+        activityFilter,
       },
     },
-  );
+    onNext(result) {
+      const wireItems = result.data?.downloadQueue;
+      if (!wireItems) {
+        return;
+      }
+      const items = downloadQueueItemsFromWire(wireItems);
+
+      // The subscription payload is a full filtered snapshot. Merge same-key
+      // items to retain enrichment-only fields, but let absence in the latest
+      // snapshot remove stale rows immediately.
+      setQueueItems((prev) => mergeLiveQueueItems(items, prev));
+      setQueueError(null);
+      lastReportedErrorRef.current = null;
+      setLastRefreshedAt(new Date());
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current);
+        pollingRef.current = null;
+      }
+    },
+    onError(err) {
+      console.error("[download-queue] subscription error:", err);
+    },
+  });
 
   // --- Query fetch (initial load + manual refresh) ---
   // The query is authoritative for enrichment fields and history/import overlays.
@@ -142,7 +155,7 @@ export function useDownloadQueue({
         return;
       }
       if (error) throw error;
-      const queryItems = data?.downloadQueue || [];
+      const queryItems = downloadQueueItemsFromWire(data?.downloadQueue);
       // If the subscription isn't active yet (initial load), full replace.
       // Once the subscription is running, merge so we don't clobber live data.
       if (!initialFetchDoneRef.current) {
@@ -159,7 +172,8 @@ export function useDownloadQueue({
       }
       const message = userFacingGraphQlErrorMessage(
         error,
-        "Failed to load queue.",
+        tRef.current("error.fallback.failedToLoadQueue"),
+        tRef.current,
       );
       setQueueError(message);
       if (lastReportedErrorRef.current !== message) {

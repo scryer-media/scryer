@@ -50,6 +50,10 @@ import {
   workerHasProblems,
 } from "@/components/views/settings/transcoding/transcode-worker-detail";
 import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
+import {
+  TranscodeWorkerScheduleDialog,
+  TranscodeWorkerScheduleStatus,
+} from "@/components/views/settings/transcoding/transcode-worker-schedule-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useItemMenu, type ItemMenuEntry } from "@/components/ui/item-menu";
 import {
@@ -78,15 +82,18 @@ import {
   transcodeWorkersChangedSubscription,
   type TranscodeSshProxyOption,
 } from "@/lib/graphql/transcoding";
+import { useRefreshAt } from "@/lib/hooks/use-refresh-at";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { nextScheduleChange } from "@/lib/utils/transcode-schedule-week";
 import { buildViewPath } from "@/lib/utils/routing";
 import {
-  TRANSCODE_REFUSAL_KEYS,
   transcodeErrorMessage,
+  transcodeRefusalReasonMessage,
 } from "@/lib/utils/transcode-error-message";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 /** The longest SSH host name the server keeps. */
 const SSH_HOST_NAME_MAX_CHARS = 64;
@@ -124,9 +131,9 @@ function sortHosts(hosts: TranscodeSshHost[]): TranscodeSshHost[] {
  */
 function workerExitMessage(host: TranscodeSshHost, t: Translate): string {
   const code = host.workerExitReason ?? "";
-  return Object.hasOwn(TRANSCODE_REFUSAL_KEYS, code)
-    ? t(TRANSCODE_REFUSAL_KEYS[code])
-    : (host.workerExitMessage ?? code);
+  return (
+    transcodeRefusalReasonMessage(code, t) ?? host.workerExitMessage ?? code
+  );
 }
 
 /** Whether a host has anything wrong to show in its detail. */
@@ -183,7 +190,7 @@ export function TranscodeSshHostsPane({
   const [removing, setRemoving] = useState<TranscodeSshHost | null>(null);
   const [resetting, setResetting] = useState<TranscodeSshHost | null>(null);
   const [dialog, setDialog] = useState<{
-    kind: "mappings" | "threads" | "capabilities" | "parked";
+    kind: "mappings" | "threads" | "schedule" | "capabilities" | "parked";
     hostId: string;
   } | null>(null);
   const dialogHost = hosts?.find((host) => host.id === dialog?.hostId) ?? null;
@@ -241,6 +248,12 @@ export function TranscodeSshHostsPane({
     requestKey: "transcodeWorkersChanged.sshHosts",
     refresh: load,
   });
+
+  // A worker's schedule opens or closes without anything ringing.
+  useRefreshAt(
+    nextScheduleChange(hosts?.map((host) => host.schedule) ?? []),
+    load,
+  );
 
   const replaceHost = (host: TranscodeSshHost) =>
     setHosts((current) =>
@@ -410,7 +423,7 @@ export function TranscodeSshHostsPane({
     <Link
       id="settings-transcoding-ssh-proxies-link"
       to={buildViewPath("settings", "proxies")}
-      className="font-medium text-[var(--scry-accent-text,inherit)] underline-offset-4 hover:underline"
+      className="touch-target font-medium text-[var(--scry-accent-text,inherit)] underline-offset-4 hover:underline"
     >
       {t("transcoding.sshHosts.openProxies")}
     </Link>
@@ -466,6 +479,12 @@ export function TranscodeSshHostsPane({
                 })
               : t("transcoding.threads.open"),
           onSelect: () => setDialog({ kind: "threads", hostId: host.id }),
+        },
+        {
+          kind: "action",
+          id: "schedule",
+          label: t("transcoding.settings.schedule"),
+          onSelect: () => setDialog({ kind: "schedule", hostId: host.id }),
         },
       );
       if (canManageSystem) {
@@ -568,6 +587,15 @@ export function TranscodeSshHostsPane({
               })
             : t("transcoding.threads.open")}
         </Button>
+        <Button
+          id={selectorId(idPrefix, "schedule")}
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setDialog({ kind: "schedule", hostId: host.id })}
+        >
+          {t("transcoding.settings.schedule")}
+        </Button>
         {canManageSystem ? (
           <Button
             id={selectorId(idPrefix, "reset-key")}
@@ -641,6 +669,12 @@ export function TranscodeSshHostsPane({
             idPrefix={idPrefix}
             t={t}
             actions={actions}
+            lastExit={
+              worker.connected &&
+              (host.workerExitReason || host.workerExitMessage)
+                ? workerExitMessage(host, t)
+                : null
+            }
           />
         ) : (
           <div className="flex flex-wrap gap-2">{actions}</div>
@@ -668,7 +702,11 @@ export function TranscodeSshHostsPane({
           )
         }
       >
-        <Table id="settings-transcoding-ssh-hosts-table" {...menuGesture}>
+        <Table
+          stacked
+          id="settings-transcoding-ssh-hosts-table"
+          {...menuGesture}
+        >
           <TableHeader>
             <SectionTableHeadRow>
               <SectionTableHead className="w-10" />
@@ -736,11 +774,11 @@ export function TranscodeSshHostsPane({
                       {...recordMenuItem(host.id)}
                       className={cn(SECTION_TABLE_ROW_CLASS, RECORD_MENU_CLASS)}
                     >
-                      <TableCell>
+                      <TableCell stack="lead">
                         <button
                           id={selectorId(idPrefix, "toggle")}
                           type="button"
-                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          className="touch-target inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           aria-label={t("transcoding.detailsFor", {
                             name: host.name,
                           })}
@@ -756,7 +794,10 @@ export function TranscodeSshHostsPane({
                           />
                         </button>
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("label.enabled")}
+                        className="text-center"
+                      >
                         <Checkbox
                           id={selectorId(idPrefix, "enabled")}
                           size="large"
@@ -774,6 +815,7 @@ export function TranscodeSshHostsPane({
                         {host.name}
                       </TableCell>
                       <TableCell
+                        data-label={t("transcoding.sshHosts.proxy")}
                         id={selectorId(idPrefix, "proxy")}
                         className={
                           host.proxyName === null
@@ -786,10 +828,13 @@ export function TranscodeSshHostsPane({
                         {host.proxyName ??
                           t("transcoding.sshHosts.proxyRemoved")}
                       </TableCell>
-                      <TableCell className="break-all font-mono text-xs text-[var(--scry-ink2)]">
+                      <TableCell
+                        data-label={t("transcoding.sshHosts.workerPath")}
+                        className="break-all font-mono text-xs text-[var(--scry-ink2)]"
+                      >
                         {host.workerPath}
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t("label.status")}>
                         <p
                           id={selectorId(idPrefix, "status")}
                           data-code={host.workerExitReason ?? undefined}
@@ -800,6 +845,10 @@ export function TranscodeSshHostsPane({
                         >
                           {status.text}
                         </p>
+                        <TranscodeWorkerScheduleStatus
+                          id={selectorId(idPrefix, "outside-schedule")}
+                          schedule={host.schedule}
+                        />
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
@@ -862,7 +911,7 @@ export function TranscodeSshHostsPane({
             }
             help={t("transcoding.sshHosts.dialogHelp")}
           >
-            <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+            <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="settings-transcoding-ssh-host-name">
                   {t("label.name")}
@@ -871,7 +920,7 @@ export function TranscodeSshHostsPane({
                   id="settings-transcoding-ssh-host-name"
                   value={draft.name}
                   maxLength={SSH_HOST_NAME_MAX_CHARS}
-                  autoFocus
+                  autoFocus={focusesFieldOnOpen()}
                   onChange={(event) =>
                     setDraft({ ...draft, name: event.target.value })
                   }
@@ -939,7 +988,7 @@ export function TranscodeSshHostsPane({
                 help={t("transcoding.sshHosts.workerPathHelp")}
                 value={draft.workerPath}
                 maxLength={HOST_PATH_MAX_CHARS}
-                placeholder="/usr/local/bin/scryer-transcode-worker"
+                placeholder="/opt/scryer-transcode/scryer-transcode-worker"
                 onChange={(workerPath) => setDraft({ ...draft, workerPath })}
               />
               <PathField
@@ -1069,6 +1118,16 @@ export function TranscodeSshHostsPane({
           executorId={dialogHost.id}
           executorName={dialogHost.name}
           canManage
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialogHost && dialog?.kind === "schedule" ? (
+        <TranscodeWorkerScheduleDialog
+          key={dialogHost.id}
+          workerName={dialogHost.name}
+          schedule={dialogHost.schedule}
+          canManage
+          onSaved={(schedule) => replaceHost({ ...dialogHost, schedule })}
           onClose={() => setDialog(null)}
         />
       ) : null}

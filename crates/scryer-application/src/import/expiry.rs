@@ -97,7 +97,8 @@ struct StoredHolds {
 /// workspace it works from.
 /// A payload or result that cannot be read counts as waiting.
 fn import_is_held(record: &ImportRecord) -> bool {
-    let Ok(payload) = serde_json::from_str::<serde_json::Value>(&record.payload_json) else {
+    let Ok(payload) = scryer_codec::json::from_str::<serde_json::Value>(&record.payload_json)
+    else {
         return true;
     };
     if payload[crate::LIBRARY_HOLDS_PAYLOAD_KEY].as_bool() == Some(true)
@@ -111,7 +112,7 @@ fn import_is_held(record: &ImportRecord) -> bool {
     let Some(result_json) = record.result_json.as_deref() else {
         return false;
     };
-    match serde_json::from_str::<StoredHolds>(result_json) {
+    match scryer_codec::json::from_str::<StoredHolds>(result_json) {
         Ok(holds) => {
             holds.needs_reconciliation
                 || holds.source_cleanup_failed
@@ -131,7 +132,7 @@ fn expired_result(
     let previous = record
         .result_json
         .as_deref()
-        .and_then(|json| serde_json::from_str::<ImportResult>(json).ok());
+        .and_then(|json| scryer_codec::json::from_str::<ImportResult>(json).ok());
     let error_message = match previous
         .as_ref()
         .and_then(|result| result.error_message.as_deref())
@@ -180,8 +181,8 @@ fn expired_result(
 fn untracked_import_result_json(
     record: &ImportRecord,
     now: DateTime<Utc>,
-) -> Result<String, serde_json::Error> {
-    serde_json::to_string(&expired_result(
+) -> Result<String, scryer_codec::json::JsonError> {
+    scryer_codec::json::to_string(&expired_result(
         record,
         ImportExpiryReason::DownloadNoLongerTracked,
         now,
@@ -205,9 +206,9 @@ pub struct EndedImport {
 pub fn ended_import(
     record: &ImportRecord,
     now: DateTime<Utc>,
-) -> Result<EndedImport, serde_json::Error> {
+) -> Result<EndedImport, scryer_codec::json::JsonError> {
     if let Some(stored) = record.result_json.as_deref() {
-        match serde_json::from_str::<StoredHolds>(stored) {
+        match scryer_codec::json::from_str::<StoredHolds>(stored) {
             Ok(holds) if holds.needs_reconciliation || holds.source_cleanup_failed => {
                 return Ok(EndedImport {
                     result_json: stored.to_string(),

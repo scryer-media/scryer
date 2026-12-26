@@ -1,4 +1,4 @@
-import { tvMediaState } from "./tv-calendar.ts";
+import type { EpisodeMediaAvailability } from "./episode-media-availability.ts";
 
 /** A season's episode as the TV lists it. */
 export type TvEpisode = {
@@ -6,7 +6,7 @@ export type TvEpisode = {
   episodeNumber: string | null;
   title: string | null;
   airDate: string | null;
-  mediaAvailability: { state: string };
+  mediaAvailability: Pick<EpisodeMediaAvailability, "state">;
 };
 
 /** Where an episode stands: on disk, out but not here, or still to come. */
@@ -16,18 +16,7 @@ export function tvEpisodeMark(
   episode: TvEpisode,
   todayKey: string,
 ): TvEpisodeMark {
-  const state = tvMediaState(episode.mediaAvailability.state);
-  if (state !== null) {
-    switch (state) {
-      case "AVAILABLE":
-        return "have";
-      case "PENDING_SCAN":
-      case "SCAN_FAILED":
-      case "REVIEW_REQUIRED":
-      case "MISSING":
-        break;
-    }
-  }
+  if (episode.mediaAvailability.state === "AVAILABLE") return "have";
   const day = episode.airDate?.slice(0, 10);
   // Only a year or a month is known: not aired yet, as the server counts it.
   if (!day || day.length < 10) return "undated";

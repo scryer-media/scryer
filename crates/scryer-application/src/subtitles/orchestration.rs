@@ -30,9 +30,9 @@ use crate::{
     SubtitleSettings as AppSubtitleSettings, TitleMediaFile, parse_release_metadata,
 };
 use scryer_domain::{
-    AnimeNumberingBridge, ExternalSubtitleSourceKind, NumberingBridgeSource,
-    SubtitleBlocklistEntry, SubtitleDownload, SubtitleDownloadedEventData, SubtitleProviderConfig,
-    SubtitleSearchFailedEventData, Title, User,
+    AnimeNumberingBridge, ExternalSubtitleSourceKind, MediaFacet, NumberingBridgeSource,
+    StoredFacets, SubtitleBlocklistEntry, SubtitleDownload, SubtitleDownloadedEventData,
+    SubtitleProviderConfig, SubtitleSearchFailedEventData, Title, User,
 };
 use scryer_outbound_http::{DestinationKey, HostKey};
 use scryer_plugin_sdk::{
@@ -136,7 +136,7 @@ struct PluginSubtitleProviderAdapter {
     client: Arc<dyn SubtitleProviderClient>,
     config_id: String,
     provider_name: String,
-    enabled_facets: Vec<String>,
+    enabled_facets: StoredFacets,
     host_key: HostKey,
     destination_key: DestinationKey,
 }
@@ -169,7 +169,7 @@ fn subtitle_scheduler_keys(config: &SubtitleProviderConfig) -> (HostKey, Destina
 }
 
 fn subtitle_config_host(config_json: &str) -> Option<String> {
-    let value: serde_json::Value = serde_json::from_str(config_json).ok()?;
+    let value: serde_json::Value = scryer_codec::json::from_str(config_json).ok()?;
     let object = value.as_object()?;
     object.values().find_map(|value| {
         let raw = value.as_str()?.trim();
@@ -388,7 +388,7 @@ async fn resolve_runtime_subtitle_providers(
     if enabled_configs.is_empty() {
         return Ok(RuntimeSubtitleProviders::NoProviders(
             AppError::validation_refused(
-                crate::error_reasons::subtitles::NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED,
+                crate::SubtitleReason::NoEnabledSubtitleProvidersNotConfigured,
                 "no enabled subtitle providers are configured".to_string(),
             ),
         ));
@@ -507,7 +507,7 @@ async fn runtime_subtitle_provider_for_download(
     }
 
     Err(AppError::not_found_reason(
-        crate::error_reasons::subtitles::SUBTITLE_PROVIDER_NOT_NOT_FOUND,
+        crate::SubtitleReason::SubtitleProviderNotNotFound,
         format!("subtitle provider '{provider_name}' is not configured"),
     ))
 }
@@ -589,8 +589,10 @@ async fn check_download_destination_on_disk(
 /// Whether `error` is the refusal to overwrite a subtitle Scryer did not
 /// download. It is the outcome of the search, not a provider failure.
 fn is_existing_subtitle_refusal(error: &AppError) -> bool {
-    error.validation_reason()
-        == Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+    error
+        .validation_reason()
+        .and_then(crate::SubtitleReason::parse)
+        == Some(crate::SubtitleReason::ExistingSubtitleNotDownloaded)
 }
 
 /// The configuration named by `provider_config_id` when it is among `usable`,
@@ -1037,10 +1039,7 @@ fn provider_enabled_for_query_facet(
     let Some(query_facet) = query_facet.map(str::trim).filter(|value| !value.is_empty()) else {
         return true;
     };
-    provider
-        .enabled_facets
-        .iter()
-        .any(|facet| facet.eq_ignore_ascii_case(query_facet))
+    MediaFacet::parse(query_facet).is_some_and(|facet| provider.enabled_facets.names(&facet))
 }
 
 fn subtitle_provider_search_concurrency_limit() -> usize {
@@ -1061,7 +1060,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -1109,11 +1108,11 @@ impl AppUseCase {
             .services
             .library
             .media_files
-            .get_media_file_by_id(media_file_id)
+            .get_media_file_summary_by_id(media_file_id)
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                    crate::SubtitleReason::MediaFileNotFound,
                     "media file not found".to_string(),
                 )
             })?;
@@ -1125,7 +1124,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", media_file.title_id),
                 )
             })?;
@@ -1163,7 +1162,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                    crate::SubtitleReason::MediaFileNotFound,
                     "media file not found".to_string(),
                 )
             })?;
@@ -1175,7 +1174,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", media_file.title_id),
                 )
             })?;
@@ -1315,7 +1314,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                    crate::SubtitleReason::MediaFileNotFound,
                     "media file not found".to_string(),
                 )
             })?;
@@ -1327,7 +1326,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::subtitles::TITLE_NOT_FOUND,
+                    crate::SubtitleReason::TitleNotFound,
                     "title not found".to_string(),
                 )
             })?;
@@ -1664,8 +1663,7 @@ pub fn spawn_subtitle_search_for_file(
 }
 
 fn is_series_title(title: &scryer_domain::Title) -> bool {
-    title.facet == scryer_domain::MediaFacet::Series
-        || title.facet == scryer_domain::MediaFacet::Anime
+    crate::facet_definition(&title.facet).has_episodes
 }
 
 fn subtitle_media_kind(title: &scryer_domain::Title) -> SubtitleMediaKind {
@@ -2533,15 +2531,70 @@ fn build_subtitle_query(
     }
 }
 
-pub(crate) fn embedded_subtitle_streams(
-    media_file: &crate::TitleMediaFile,
+/// What the subtitle passes read about a media file: a fully read
+/// [`crate::TitleMediaFile`], or the [`crate::MediaFileSubtitleFacts`] the
+/// Wanted recompute reads.
+pub trait SubtitleFileFacts {
+    fn id(&self) -> &str;
+    fn episode_id(&self) -> Option<&str>;
+    fn file_path(&self) -> &str;
+    fn size_bytes(&self) -> i64;
+    fn container_format(&self) -> Option<&str>;
+    fn audio_languages(&self) -> &[String];
+    fn subtitle_languages(&self) -> &[String];
+    fn subtitle_streams(&self) -> &[crate::SubtitleStreamDetail];
+}
+
+macro_rules! subtitle_file_facts {
+    ($type:ty) => {
+        impl SubtitleFileFacts for $type {
+            fn id(&self) -> &str {
+                &self.id
+            }
+
+            fn episode_id(&self) -> Option<&str> {
+                self.episode_id.as_deref()
+            }
+
+            fn file_path(&self) -> &str {
+                &self.file_path
+            }
+
+            fn size_bytes(&self) -> i64 {
+                self.size_bytes
+            }
+
+            fn container_format(&self) -> Option<&str> {
+                self.container_format.as_deref()
+            }
+
+            fn audio_languages(&self) -> &[String] {
+                &self.audio_languages
+            }
+
+            fn subtitle_languages(&self) -> &[String] {
+                &self.subtitle_languages
+            }
+
+            fn subtitle_streams(&self) -> &[crate::SubtitleStreamDetail] {
+                &self.subtitle_streams
+            }
+        }
+    };
+}
+
+subtitle_file_facts!(crate::TitleMediaFile);
+subtitle_file_facts!(crate::MediaFileSubtitleFacts);
+
+pub(crate) fn embedded_subtitle_streams<F: SubtitleFileFacts + ?Sized>(
+    media_file: &F,
 ) -> Vec<crate::SubtitleStreamDetail> {
-    if !media_file.subtitle_streams.is_empty() {
-        return media_file.subtitle_streams.clone();
+    if !media_file.subtitle_streams().is_empty() {
+        return media_file.subtitle_streams().to_vec();
     }
 
     media_file
-        .subtitle_languages
+        .subtitle_languages()
         .iter()
         .map(|language| crate::SubtitleStreamDetail {
             codec: None,
@@ -2577,7 +2630,7 @@ pub(crate) async fn run_subtitle_search_for_file(
         .await?
         .ok_or_else(|| {
             crate::AppError::not_found_reason(
-                crate::error_reasons::subtitles::TITLE_NOT_FOUND,
+                crate::SubtitleReason::TitleNotFound,
                 "title not found",
             )
         })?;
@@ -2604,7 +2657,7 @@ pub(crate) async fn run_subtitle_search_for_file(
         .await?
         .ok_or_else(|| {
             crate::AppError::not_found_reason(
-                crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                crate::SubtitleReason::MediaFileNotFound,
                 "media file not found",
             )
         })?;
@@ -2778,9 +2831,36 @@ fn subtitle_downloaded_event_data(
     }
 }
 
-fn subtitle_sync_warning(result: Option<&sync::SyncResult>) -> Option<&'static str> {
+/// Why a downloaded subtitle was left unsynced when sync was wanted, as a
+/// batch job's summary lists it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SubtitleSyncWarning {
+    /// Sync ran and failed.
+    SyncFailed,
+    /// Sync skipped the subtitle for a reason worth a warning.
+    Skipped(sync::SyncSkipReason),
+}
+
+impl SubtitleSyncWarning {
+    /// The value a job summary stores: `sync_failed`, or the skip reason's
+    /// label.
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::SyncFailed => "sync_failed",
+            Self::Skipped(reason) => reason.label(),
+        }
+    }
+}
+
+impl serde::Serialize for SubtitleSyncWarning {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+fn subtitle_sync_warning(result: Option<&sync::SyncResult>) -> Option<SubtitleSyncWarning> {
     match result {
-        None => Some("sync_failed"),
+        None => Some(SubtitleSyncWarning::SyncFailed),
         Some(result) => match result.skipped_reason {
             None
             | Some(
@@ -2790,7 +2870,15 @@ fn subtitle_sync_warning(result: Option<&sync::SyncResult>) -> Option<&'static s
                 | sync::SyncSkipReason::SubtitleSyncPluginNotInstalled
                 | sync::SyncSkipReason::OffsetTooSmall,
             ) => None,
-            Some(reason) => Some(reason.label()),
+            Some(
+                reason @ (sync::SyncSkipReason::SubtitleSyncPluginRequired
+                | sync::SyncSkipReason::UnsupportedSubtitleFormat
+                | sync::SyncSkipReason::AudioDecodeFailed
+                | sync::SyncSkipReason::NotEnoughReferenceSpans
+                | sync::SyncSkipReason::WeakAlignment
+                | sync::SyncSkipReason::LowAlignmentConsistency
+                | sync::SyncSkipReason::OffsetExceedsMaximum),
+            ) => Some(SubtitleSyncWarning::Skipped(reason)),
         },
     }
 }
@@ -2803,7 +2891,7 @@ struct AutomaticSubtitleOutcome {
     deferred: u32,
     failed: u32,
     sync_warnings: u32,
-    sync_reasons: Vec<&'static str>,
+    sync_reasons: Vec<SubtitleSyncWarning>,
 }
 
 impl AutomaticSubtitleOutcome {
@@ -2844,7 +2932,7 @@ async fn search_automatic_subtitles_for_file(
         .filter(|file| file.title_id == title.id)
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
+                crate::SubtitleReason::MediaFileNotFound,
                 "Media file no longer exists in this title",
             )
         })?;
@@ -2857,7 +2945,7 @@ async fn search_automatic_subtitles_for_file(
         .await?
         .ok_or_else(|| {
             AppError::not_found_reason(
-                crate::error_reasons::subtitles::TITLE_NOT_FOUND,
+                crate::SubtitleReason::TitleNotFound,
                 "Title no longer exists",
             )
         })?;
@@ -2871,25 +2959,35 @@ async fn search_automatic_subtitles_for_file(
         )
         .await?;
     }
-    if actor.is_some()
-        && !crate::disk::Disk::process()
+    if actor.is_some() {
+        let reading = crate::disk::Disk::process()
             .follow(stored_path_to_path_buf(&mf.file_path))
-            .await
-            .exists()
-            .ok_or_else(|| {
-                AppError::Repository("could not read the media file's path".to_string())
-            })?
-    {
-        return Err(AppError::not_found_reason(
-            crate::error_reasons::subtitles::MEDIA_FILE_NOT_FOUND,
-            "Media file no longer exists",
-        ));
+            .await;
+        match reading.exists() {
+            Some(true) => {}
+            Some(false) => {
+                return Err(AppError::not_found_reason(
+                    crate::SubtitleReason::MediaFileNotFound,
+                    "Media file no longer exists",
+                ));
+            }
+            // The disk's own reason for the unread path travels beside the
+            // sentence.
+            None => {
+                return Err(AppError::RepositoryFailed {
+                    message: "could not read the media file's path".to_string(),
+                    reason: reading
+                        .unknown_reason()
+                        .unwrap_or(crate::disk::reason::DISK_PATH_UNREACHABLE),
+                });
+            }
+        }
     }
     let settings = search.settings(app).await?;
     let profile = search.profile_for(app, title).await?;
     if !settings.enabled || profile.items.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::BATCH_DISABLED,
+            crate::SubtitleReason::BatchDisabled,
             "Subtitle search is disabled or no languages are configured",
         ));
     }
@@ -3555,18 +3653,14 @@ async fn walk_due_subtitle_rows(
     let repo = app.services.workflow.subtitle_wanted.clone();
     let now = app.runtime.environment.now();
     let mut any_due = false;
-    for facet in [
-        scryer_domain::MediaFacet::Movie,
-        scryer_domain::MediaFacet::Series,
-        scryer_domain::MediaFacet::Anime,
-    ] {
-        if disabled_facets.contains(&facet) {
+    for definition in crate::facet_definitions() {
+        if disabled_facets.contains(&definition.facet) {
             continue;
         }
         let mut after: Option<crate::subtitles::missing::SubtitleMissingCursor> = None;
         loop {
             let rows = repo
-                .list_due_subtitle_missing(facet.as_str(), now, after.as_ref(), SUBTITLE_CYCLE_PAGE)
+                .list_due_subtitle_missing(definition.id, now, after.as_ref(), SUBTITLE_CYCLE_PAGE)
                 .await?;
             let Some(last) = rows.last() else {
                 break;
@@ -4164,6 +4258,51 @@ mod tests {
     use scryer_domain::{ExternalId, MediaFacet, Title};
 
     #[test]
+    fn sync_warnings_keep_the_values_job_summaries_store() {
+        let cases = [
+            (SubtitleSyncWarning::SyncFailed, "sync_failed"),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::SubtitleSyncPluginRequired),
+                "subtitle_sync_plugin_required",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::UnsupportedSubtitleFormat),
+                "unsupported_subtitle_format",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::AudioDecodeFailed),
+                "audio_decode_failed",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::NotEnoughReferenceSpans),
+                "not_enough_reference_spans",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::WeakAlignment),
+                "weak_alignment",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::LowAlignmentConsistency),
+                "low_alignment_consistency",
+            ),
+            (
+                SubtitleSyncWarning::Skipped(sync::SyncSkipReason::OffsetExceedsMaximum),
+                "offset_exceeds_maximum",
+            ),
+        ];
+        for (warning, stored) in cases {
+            assert_eq!(
+                serde_json::to_value(warning).expect("a warning serializes"),
+                serde_json::Value::String(stored.to_owned())
+            );
+        }
+        assert_eq!(
+            subtitle_sync_warning(None),
+            Some(SubtitleSyncWarning::SyncFailed)
+        );
+    }
+
+    #[test]
     fn subtitle_minimum_settings_are_percentages_converted_to_raw_scores() {
         assert_eq!(
             subtitle_minimum_raw_score(SubtitleMediaKind::Episode, 90, 70),
@@ -4240,7 +4379,7 @@ mod tests {
             classify_cycle_download_failure(&staged_failure(
                 SubtitleDownloadStage::Extraction,
                 AppError::validation_refused(
-                    crate::error_reasons::subtitles::ARCHIVE_SUBTITLE_NOT_FOUND,
+                    crate::SubtitleReason::ArchiveSubtitleNotFound,
                     "subtitle archive did not contain a supported subtitle file",
                 ),
             )),
@@ -4306,6 +4445,8 @@ mod tests {
 
     fn sample_title(facet: MediaFacet, year: Option<i32>) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".into(),
             name: "Canonical Title".into(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -4353,6 +4494,7 @@ mod tests {
         crate::TitleMediaFile {
             analysis_details: Default::default(),
             analysis_attempt: None,
+            analysis_attempt_of_this_source: false,
             id: "mf-1".into(),
             title_id: "title-1".into(),
             episode_id: Some("episode-1".into()),
@@ -4366,7 +4508,7 @@ mod tests {
             source_signature_value: None,
             content_hashes: None,
             quality_label: None,
-            scan_status: "scanned".into(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             created_at: Utc::now().to_rfc3339(),
             video_codec: None,
             video_width: None,
@@ -4486,10 +4628,7 @@ mod tests {
         assert_eq!(subtitle_community_entry(&title, &alternate, 1, 13), None);
 
         let mut official = sample_title(MediaFacet::Anime, None);
-        official.tags.push(format!(
-            "{}official",
-            scryer_domain::RELEASE_NUMBERING_TAG_PREFIX
-        ));
+        official.options.release_numbering = Some(scryer_domain::ReleaseNumbering::Official);
         let community = split_cour_bridge(NumberingBridgeSource::AnimeCommunity);
         assert_eq!(subtitle_community_entry(&official, &community, 1, 13), None);
     }

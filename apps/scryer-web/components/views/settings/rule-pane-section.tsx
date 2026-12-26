@@ -133,4 +133,4 @@ export function RefreshButton({
 /// The surface a pane's own form sits on, such as trying a rule against a
 /// request or a title: the toolbar band's look, laid out as a block.
 export const FORM_SHELL =
-  "space-y-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-4";
+  "space-y-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-4 max-sm:p-3";

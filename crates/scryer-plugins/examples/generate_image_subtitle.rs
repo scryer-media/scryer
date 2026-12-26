@@ -169,7 +169,7 @@ async fn main() {
             let started = Instant::now();
             match cleaner
                 .cleanup(&SubtitleCleanupInput {
-                    content: content.clone(),
+                    content: content.clone().into(),
                     format: generated.format.clone(),
                     language: language.clone(),
                     source: SubtitleCleanupOrigin::Ocr,

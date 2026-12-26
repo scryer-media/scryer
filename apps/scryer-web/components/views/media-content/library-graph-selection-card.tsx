@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  ArrowLeft,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useQuery } from "urql";
 
 import { libraryGraphTitleDetailsQuery } from "@/lib/graphql/queries";
@@ -126,7 +124,7 @@ export function LibraryGraphSelectionCard({
             onClick={onClose}
             aria-label={t("libraryGraph.backToOverview")}
             title={t("libraryGraph.backToOverview")}
-            className="mb-2 flex h-8 w-8 items-center justify-center justify-self-end rounded-full border border-white/10 bg-black/55 text-white transition hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--scry-accent)]"
+            className="touch-target mb-2 flex h-8 w-8 items-center justify-center justify-self-end rounded-full border border-white/10 bg-black/55 text-white transition hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--scry-accent)]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </button>

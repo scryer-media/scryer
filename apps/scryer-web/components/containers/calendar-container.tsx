@@ -35,6 +35,7 @@ import {
   normalizeLibraryFilterSelection,
   selectedLibraryIdsToQueryValue,
 } from "@/lib/utils/library-filter";
+import { PAGE_GUTTER_CLASS } from "@/lib/utils/panel-styles";
 
 const CalendarView = lazy(() =>
   import("@/components/views/calendar-view").then((m) => ({
@@ -250,7 +251,9 @@ export const CalendarContainer = memo(function CalendarContainer({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-transparent">
-      <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col px-4 py-4 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+      <div
+        className={`mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col ${PAGE_GUTTER_CLASS} pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-[60px]`}
+      >
         <Suspense
           fallback={
             <div className="py-6 text-sm text-[var(--scry-muted3)]">

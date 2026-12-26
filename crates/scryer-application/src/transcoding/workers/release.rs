@@ -273,30 +273,26 @@ impl<V: Clone> LatestReleaseLookup<V> {
                 response.status()
             )));
         }
-        if response
-            .content_length()
-            .is_some_and(|length| length > MAX_RELEASE_RESPONSE_BYTES as u64)
-        {
-            return Err(AppError::Repository(format!(
-                "{label} response is too large"
-            )));
-        }
-        let body = response
-            .bytes()
-            .await
-            .map_err(|error| AppError::Repository(format!("{label} lookup failed: {error}")))?;
-        if body.len() > MAX_RELEASE_RESPONSE_BYTES {
-            return Err(AppError::Repository(format!(
-                "{label} response is too large"
-            )));
-        }
         #[derive(Deserialize)]
         struct Release {
             tag_name: String,
         }
-        let release: Release = serde_json::from_slice(&body).map_err(|error| {
-            AppError::Repository(format!("{label} response is not a release: {error}"))
-        })?;
+        let release: Release =
+            scryer_outbound_http::read_json(response, MAX_RELEASE_RESPONSE_BYTES)
+                .await
+                .map_err(|error| match error {
+                    scryer_outbound_http::BodyDecodeError::Read(error) => {
+                        AppError::Repository(format!("{label} lookup failed: {error}"))
+                    }
+                    scryer_outbound_http::BodyDecodeError::TooLarge { .. } => {
+                        AppError::Repository(format!("{label} response is too large"))
+                    }
+                    error @ (scryer_outbound_http::BodyDecodeError::InvalidUtf8
+                    | scryer_outbound_http::BodyDecodeError::Json(_)
+                    | scryer_outbound_http::BodyDecodeError::DecodeAborted) => {
+                        AppError::Repository(format!("{label} response is not a release: {error}"))
+                    }
+                })?;
         (self.parse_tag)(&release.tag_name)
             .map(LatestRelease::Known)
             .ok_or_else(|| {

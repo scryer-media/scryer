@@ -17,7 +17,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::plugins::RESOURCE_NOT_FOUND,
+                    crate::PluginReason::ResourceNotFound,
                     "plugin is not installed",
                 )
             })
@@ -82,7 +82,7 @@ impl AppUseCase {
                 .find(|field| field.field.key == key)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::plugins::SETTING_UNKNOWN,
+                        crate::PluginReason::SettingUnknown,
                         "unknown plugin setting",
                     )
                 })?;
@@ -119,12 +119,14 @@ impl AppUseCase {
 }
 
 fn settings_descriptor(installation: &PluginInstallation) -> AppResult<PluginDescriptor> {
-    serde_json::from_str(installation.descriptor_json.as_deref().unwrap_or("{}")).map_err(|_| {
-        AppError::validation_refused(
-            crate::error_reasons::plugins::INSTALLED_PLUGIN_SETTINGS_DESCRIPTOR_UNAVAILABLE,
-            "installed plugin settings descriptor is unavailable",
-        )
-    })
+    scryer_codec::json::from_str(installation.descriptor_json.as_deref().unwrap_or("{}")).map_err(
+        |_| {
+            AppError::validation_refused(
+                crate::PluginReason::InstalledPluginSettingsDescriptorUnavailable,
+                "installed plugin settings descriptor is unavailable",
+            )
+        },
+    )
 }
 
 fn settings_view(
@@ -234,7 +236,7 @@ fn validated_effective_settings(
                 .is_none_or(|value| value.trim().is_empty())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::plugins::REQUIRED_PLUGIN_SETTING_REQUIRED,
+                crate::PluginReason::RequiredPluginSettingRequired,
                 "required plugin setting is missing",
             ));
         }
@@ -249,7 +251,7 @@ fn validated_effective_settings(
             };
             if !valid {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::plugins::SETTING_VALUE_INVALID,
+                    crate::PluginReason::SettingValueInvalid,
                     "invalid plugin setting value",
                 ));
             }

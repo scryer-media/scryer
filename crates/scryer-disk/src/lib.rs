@@ -98,7 +98,7 @@ pub use copy::{
     Cancel, Check, ContentHasher, ContentHashes, Copied, CopiedContent, CopyAdmission, CopyCarrier,
     CopyPermit, CrcKind, Depth, Evidence, FILE_NAME_MAX_BYTES, HashRefusal, HeldSample, Landing,
     Phase, Progress, Proof, RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy,
-    StagedCopyRefusal, StagedStep, Verdict, Watch, resumable_staging_path,
+    StagedCopyRefusal, StagedStep, UnreadCause, Verdict, Watch, resumable_staging_path,
 };
 pub use folder::{ApprovedFolder, FolderStanding};
 pub use handle::{DiskFile, DiskFileAsync};
@@ -126,6 +126,8 @@ pub use sample::{CONTENT_SAMPLE_BYTES, ContentSample, SampleStep, sample_reader}
 pub use stored_version::{Since, StoredVersion, restore_target_state};
 pub use volume::VolumeClass;
 #[doc(hidden)]
+#[cfg(windows)]
+pub use volume::drive_roots;
 pub use volume::{configured_volumes, path_is_under_configured_root};
 
 /// The clock readings are stamped and aged by. Tests replace it.

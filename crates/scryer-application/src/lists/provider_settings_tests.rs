@@ -78,7 +78,7 @@ fn a_merge_refuses_undeclared_and_host_bound_keys() {
         .expect_err("refused");
         assert_eq!(
             error.validation_reason(),
-            Some(refusal::PROVIDER_SETTING_UNKNOWN),
+            Some(ListReason::ProviderSettingUnknown.code()),
             "{key}: {error:?}"
         );
     }

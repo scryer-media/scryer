@@ -10,7 +10,7 @@
 use std::sync::Arc;
 
 use super::*;
-use async_graphql::Variables;
+use graphql_turbo::Variables;
 
 use scryer_application::external_import::{ArrMovie, ArrRootFolder, ArrSourceFile};
 use scryer_application::{
@@ -54,7 +54,7 @@ query WarmupStatus($sessionId: ID!) {
 "#;
 
 async fn schema_exec(ctx: &TestContext, query: &str, variables: Value, user: &User) -> Value {
-    let request = async_graphql::Request::new(query)
+    let request = graphql_turbo::Request::new(query)
         .variables(Variables::from_json(variables))
         .data(user.clone());
     let response = ctx.schema.execute(request).await;
@@ -276,7 +276,7 @@ async fn migrate_renamed_sonarr_pack() {
     let name = "Beacon Crossing";
     let (title, season) = create_series_scan_title(&ctx, root.path(), name, vec![]).await;
     ctx.titles
-        .replace_match_state(&title.id, vec![ExternalId::new("tvdb", "842")], vec![])
+        .replace_match_state(&title.id, vec![ExternalId::new("tvdb", "842")])
         .await
         .unwrap();
     ctx.titles

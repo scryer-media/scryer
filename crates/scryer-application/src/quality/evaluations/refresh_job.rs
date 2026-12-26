@@ -17,7 +17,7 @@ impl AppUseCase {
             || selection.ids().iter().any(|id| id.trim().is_empty())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::quality::SELECT_BETWEEN_1_1000_FILES_SEASONS_TITLES,
+                crate::QualityReason::SelectBetween11000FilesSeasonsTitles,
                 "select between 1 and 1000 files, episodes, seasons, or titles",
             ));
         }
@@ -41,11 +41,11 @@ impl AppUseCase {
                     self.services
                         .library
                         .media_files
-                        .get_media_file_by_id(id)
+                        .get_media_file_summary_by_id(id)
                         .await?
                         .ok_or_else(|| {
                             AppError::not_found_reason(
-                                crate::error_reasons::quality::FILE_NOT_FOUND,
+                                crate::QualityReason::FileNotFound,
                                 "selected file",
                             )
                         })?
@@ -59,7 +59,7 @@ impl AppUseCase {
                         .await?
                         .ok_or_else(|| {
                             AppError::not_found_reason(
-                                crate::error_reasons::catalog::EPISODE_NOT_FOUND,
+                                crate::CatalogReason::EpisodeNotFound,
                                 "selected episode",
                             )
                         })?
@@ -73,7 +73,7 @@ impl AppUseCase {
                         .await?
                         .ok_or_else(|| {
                             AppError::not_found_reason(
-                                crate::error_reasons::quality::SEASON_NOT_FOUND,
+                                crate::QualityReason::SeasonNotFound,
                                 "selected season",
                             )
                         })?
@@ -82,10 +82,7 @@ impl AppUseCase {
                 ScoreRefreshSelection::Titles(_) => id.clone(),
             };
             let title = self.get_title(actor, &title_id).await?.ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::quality::TITLE_NOT_FOUND,
-                    "selected title",
-                )
+                AppError::not_found_reason(crate::QualityReason::TitleNotFound, "selected title")
             })?;
             self.require_library_permission(
                 actor,
@@ -99,7 +96,7 @@ impl AppUseCase {
         let mut active = runtime.cancellations.lock().await;
         if active.len() >= 16 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::quality::SCORE_REFRESH_QUEUE_FULL,
+                crate::QualityReason::ScoreRefreshQueueFull,
                 "score refresh queue is full",
             ));
         }
@@ -172,7 +169,7 @@ impl AppUseCase {
             };
             if owner != &actor.id {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::quality::SCORE_REFRESH_BELONGS_ANOTHER_USER,
+                    crate::QualityReason::ScoreRefreshBelongsAnotherUser,
                     "score refresh belongs to another user",
                 ));
             }

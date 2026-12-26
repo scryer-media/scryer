@@ -8,7 +8,7 @@ use std::{
 use crate::archive_extractor::archive_workspace_is_readable;
 use crate::disk::{
     Access, Depth, Disk, DiskError, EntryKind, LinkAfter, LinkProof, Open, Parents, PathFault,
-    PathFaultCause, Refused, Replace, Unproven, reason,
+    Refused, Replace, Unproven, reason,
 };
 use crate::{AppError, AppResult, AppUseCase, stored_paths::path_to_stored_string};
 
@@ -192,7 +192,7 @@ impl SceneSubtitlePlan {
         };
         if paths.len() > MAX_SUBTITLE_FILES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_FILE_COUNT_LIMIT_EXCEEDED,
+                crate::ImportReason::SceneSubtitleFileCountLimitExceeded,
                 "scene subtitle file count limit exceeded; workspace preserved",
             ));
         }
@@ -213,7 +213,7 @@ impl SceneSubtitlePlan {
                 || plan.total_bytes.saturating_add(size) > MAX_TOTAL_SUBTITLE_BYTES
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED,
+                    crate::ImportReason::SceneSubtitleAggregateSizeLimitExceeded,
                     "scene subtitle aggregate size limit exceeded; workspace preserved",
                 ));
             }
@@ -247,7 +247,7 @@ impl SceneSubtitlePlan {
         }
         if paths.len() > MAX_SUBTITLE_FILES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_FILE_COUNT_LIMIT_EXCEEDED,
+                crate::ImportReason::SceneSubtitleFileCountLimitExceeded,
                 "scene subtitle file count limit exceeded; sources preserved",
             ));
         }
@@ -275,7 +275,7 @@ impl SceneSubtitlePlan {
                 || plan.total_bytes.saturating_add(size) > MAX_TOTAL_SUBTITLE_BYTES
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED,
+                    crate::ImportReason::SceneSubtitleAggregateSizeLimitExceeded,
                     "scene subtitle aggregate size limit exceeded; sources preserved",
                 ));
             }
@@ -327,7 +327,7 @@ impl SceneSubtitlePlan {
         }
         let context = self.context.as_ref().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_DELIVERY_CONTEXT_UNAVAILABLE,
+                crate::ImportReason::SceneSubtitleDeliveryContextUnavailable,
                 "scene subtitle delivery context is unavailable",
             )
         })?;
@@ -362,7 +362,7 @@ impl SceneSubtitlePlan {
             .services
             .library
             .media_files
-            .get_media_file_by_path(&path_to_stored_string(destination))
+            .get_media_file_summary_by_path(&path_to_stored_string(destination))
             .await?
         {
             crate::subtitles::reconcile_external_subtitles_for_media_file(
@@ -394,13 +394,13 @@ impl SceneSubtitlePlan {
         };
         let stem = destination.file_stem().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::import::IMPORTED_VIDEO_NO_FILENAME_STEM,
+                crate::ImportReason::ImportedVideoNoFilenameStem,
                 "imported video has no filename stem",
             )
         })?;
         let parent = destination.parent().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::import::IMPORTED_VIDEO_NO_PARENT_DIRECTORY,
+                crate::ImportReason::ImportedVideoNoParentDirectory,
                 "imported video has no parent directory",
             )
         })?;
@@ -424,7 +424,7 @@ impl SceneSubtitlePlan {
             name.push(suffix);
             if !targets.insert(parent.join(name)) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::MULTIPLE_SCENE_SUBTITLES_MAP_SAME_DESTINATION,
+                    crate::ImportReason::MultipleSceneSubtitlesMapSameDestination,
                     "multiple scene subtitles map to the same destination; sources preserved",
                 ));
             }
@@ -438,7 +438,7 @@ impl SceneSubtitlePlan {
                 &parent.join(name),
                 self.origin.as_ref().ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::import::SCENE_SUBTITLE_STAGING_WORKSPACE_UNAVAILABLE,
+                        crate::ImportReason::SceneSubtitleStagingWorkspaceUnavailable,
                         "scene subtitle staging workspace is unavailable",
                     )
                 })?,
@@ -482,7 +482,7 @@ impl SceneSubtitlePlan {
 
 fn staging_requires_workspace() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::import::SCENE_SUBTITLE_STAGING_REQUIRES_OWNED_ARCHIVE_WORKSPACE,
+        crate::ImportReason::SceneSubtitleStagingRequiresOwnedArchiveWorkspace,
         "scene subtitle staging requires an owned archive workspace",
     )
 }
@@ -501,19 +501,7 @@ fn archive_workspaces(roots: &[PathBuf]) -> AppResult<Vec<PathBuf>> {
 /// A subtitle's name on a share that could not be read. A share that gave no
 /// answer is a failure like any other, never a subtitle that is not there.
 fn share_name_failure(fault: &PathFault) -> AppError {
-    use crate::error_reasons::import;
-    let reason = match fault.cause() {
-        PathFaultCause::Missing => import::FILE_NOT_FOUND,
-        PathFaultCause::AccessDenied => import::PERMISSION_DENIED,
-        PathFaultCause::ShareNotConnected
-        | PathFaultCause::HostUnreachable
-        | PathFaultCause::ConnectionRefused
-        | PathFaultCause::TimedOut
-        | PathFaultCause::ConnectionLost
-        | PathFaultCause::SignInRefused
-        | PathFaultCause::ShareNotFound
-        | PathFaultCause::Other => import::IO_FAILED,
-    };
+    let reason = crate::import_read_reason_of(fault.cause()).code();
     AppError::RepositoryFailed {
         message: format!("a subtitle on a network share could not be read: {fault}"),
         reason,
@@ -522,11 +510,10 @@ fn share_name_failure(fault: &PathFault) -> AppError {
 
 /// [`share_name_failure`] for an open or a listing.
 fn share_disk_failure(error: &DiskError) -> AppError {
-    use crate::error_reasons::import;
     let reason = match error.reason() {
-        reason::DISK_PATH_MISSING => import::FILE_NOT_FOUND,
-        reason::DISK_PERMISSION_DENIED => import::PERMISSION_DENIED,
-        _ => import::IO_FAILED,
+        reason::DISK_PATH_MISSING => crate::ImportReason::FileNotFound.code(),
+        reason::DISK_PERMISSION_DENIED => crate::ImportReason::PermissionDenied.code(),
+        _ => crate::ImportReason::IoFailed.code(),
     };
     AppError::RepositoryFailed {
         message: format!("subtitles on a network share could not be read: {error}"),
@@ -536,7 +523,7 @@ fn share_disk_failure(error: &DiskError) -> AppError {
 
 fn subtitle_not_regular_file() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::import::SCENE_SUBTITLE_NOT_REGULAR_FILE,
+        crate::ImportReason::SceneSubtitleNotRegularFile,
         "scene subtitle is not a regular file",
     )
 }
@@ -578,7 +565,7 @@ impl ReportedFolder {
             Some((Some(EntryKind::File), Some(size))) => Ok(*size),
             Some((Some(EntryKind::File) | None, _)) => share_subtitle_size(path),
             Some((Some(_), _)) => Err(AppError::validation_refused(
-                crate::error_reasons::import::CLIENT_REPORTED_SUBTITLE_NOT_REGULAR_FILE,
+                crate::ImportReason::ClientReportedSubtitleNotRegularFile,
                 "client-reported subtitle is not a regular file",
             )),
             // Named another way than the listing does, or not there: the
@@ -620,7 +607,7 @@ async fn bounded_blocking<T: Send + 'static>(
 fn validate_disk_allowance(available: u64, required: u64) -> AppResult<()> {
     if available < required.saturating_add(SUBTITLE_DISK_RESERVE_BYTES) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::INSUFFICIENT_DISK_ALLOWANCE_SCENE_SUBTITLES,
+            crate::ImportReason::InsufficientDiskAllowanceSceneSubtitles,
             "insufficient disk allowance for scene subtitles; workspace preserved",
         ));
     }
@@ -638,7 +625,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
     };
     let relative = source.strip_prefix(workspace).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE,
+            crate::ImportReason::SceneSubtitleLiesOutsideOwnedWorkspace,
             "scene subtitle lies outside its owned workspace",
         )
     })?;
@@ -649,7 +636,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
         .map_err(|error| AppError::Repository(error.to_string()))?;
     if !crate::archive_extractor::is_owned_archive_workspace_handle(workspace, &directory) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED,
+            crate::ImportReason::SceneSubtitleWorkspaceIdentityChanged,
             "scene subtitle workspace identity changed",
         ));
     }
@@ -657,13 +644,13 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
     for (index, component) in components.iter().enumerate() {
         let std::path::Component::Normal(name) = component else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_PATH_COMPONENT_INVALID,
+                crate::ImportReason::SceneSubtitlePathComponentInvalid,
                 "invalid scene subtitle path component",
             ));
         };
         let name = std::ffi::CString::new(name.as_bytes()).map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_PATH_INVALID,
+                crate::ImportReason::SceneSubtitlePathInvalid,
                 "invalid scene subtitle path",
             )
         })?;
@@ -693,7 +680,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
                 .is_file()
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::SCENE_SUBTITLE_NOT_REGULAR_FILE,
+                    crate::ImportReason::SceneSubtitleNotRegularFile,
                     "scene subtitle is not a regular file",
                 ));
             }
@@ -702,7 +689,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
         directory = file;
     }
     Err(AppError::validation_refused(
-        crate::error_reasons::import::SCENE_SUBTITLE_PATH_NO_FILENAME,
+        crate::ImportReason::SceneSubtitlePathNoFilename,
         "scene subtitle path has no filename",
     ))
 }
@@ -723,7 +710,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
         .map_err(|error| AppError::Repository(error.to_string()))?;
     if !crate::archive_extractor::is_owned_archive_workspace_handle(workspace, &directory) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED,
+            crate::ImportReason::SceneSubtitleWorkspaceIdentityChanged,
             "scene subtitle workspace identity changed",
         ));
     }
@@ -746,7 +733,10 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
         || metadata.file_attributes() & 0x400 != 0
         || !final_path.starts_with(&format!("{root_path}\\"))
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::SCENE_SUBTITLE_HANDLE_LIES_OUTSIDE_OWNED_WORKSPACE_REPARSE_POINT, "scene subtitle handle lies outside its owned workspace or is a reparse point"));
+        return Err(AppError::validation_refused(
+            crate::ImportReason::SceneSubtitleHandleLiesOutsideOwnedWorkspaceReparsePoint,
+            "scene subtitle handle lies outside its owned workspace or is a reparse point",
+        ));
     }
     Ok(file)
 }
@@ -774,7 +764,7 @@ fn final_windows_handle_path(file: &std::fs::File) -> AppResult<String> {
     }
     String::from_utf16(&buffer[..count as usize]).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_HANDLE_PATH_INVALID_UTF_16,
+            crate::ImportReason::SceneSubtitleHandlePathInvalidUtf16,
             "scene subtitle handle path is invalid UTF-16",
         )
     })
@@ -787,13 +777,13 @@ fn final_windows_handle_path(file: &std::fs::File) -> AppResult<String> {
 fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::File> {
     let relative = source.strip_prefix(workspace).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE,
+            crate::ImportReason::SceneSubtitleLiesOutsideOwnedWorkspace,
             "scene subtitle lies outside its owned workspace",
         )
     })?;
     if !crate::archive_extractor::is_owned_archive_workspace(workspace) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED,
+            crate::ImportReason::SceneSubtitleWorkspaceIdentityChanged,
             "scene subtitle workspace identity changed",
         ));
     }
@@ -801,7 +791,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
     for component in relative.components() {
         let std::path::Component::Normal(name) = component else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_PATH_COMPONENT_INVALID,
+                crate::ImportReason::SceneSubtitlePathComponentInvalid,
                 "invalid scene subtitle path component",
             ));
         };
@@ -812,7 +802,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
             .is_symlink()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_PATH_CONTAINS_SYMLINK,
+                crate::ImportReason::SceneSubtitlePathContainsSymlink,
                 "scene subtitle path contains a symlink",
             ));
         }
@@ -833,7 +823,7 @@ fn open_owned_subtitle(source: &Path, workspace: &Path) -> AppResult<std::fs::Fi
         .is_file()
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_NOT_REGULAR_FILE,
+            crate::ImportReason::SceneSubtitleNotRegularFile,
             "scene subtitle is not a regular file",
         ));
     }
@@ -869,14 +859,14 @@ fn open_client_subtitle(source: &Path) -> AppResult<std::fs::File> {
         use std::os::windows::fs::MetadataExt;
         if metadata.file_attributes() & 0x400 != 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::CLIENT_REPORTED_SUBTITLE_REPARSE_POINT,
+                crate::ImportReason::ClientReportedSubtitleReparsePoint,
                 "client-reported subtitle is a reparse point",
             ));
         }
     }
     if !metadata.is_file() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::CLIENT_REPORTED_SUBTITLE_NOT_REGULAR_FILE,
+            crate::ImportReason::ClientReportedSubtitleNotRegularFile,
             "client-reported subtitle is not a regular file",
         ));
     }
@@ -893,7 +883,7 @@ fn collect_subtitles(
     control.check()?;
     if depth > MAX_DEPTH {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_DIRECTORY_NESTING_LIMIT_EXCEEDED,
+            crate::ImportReason::SceneSubtitleDirectoryNestingLimitExceeded,
             "scene subtitle directory nesting limit exceeded",
         ));
     }
@@ -910,7 +900,7 @@ fn collect_subtitles(
         *count += 1;
         if *count > MAX_ENTRIES {
             return Err(AppError::validation_refused(
-                crate::error_reasons::import::SCENE_SUBTITLE_DIRECTORY_ENTRY_LIMIT_EXCEEDED,
+                crate::ImportReason::SceneSubtitleDirectoryEntryLimitExceeded,
                 "scene subtitle directory entry limit exceeded",
             ));
         }
@@ -1085,7 +1075,7 @@ fn copy_subtitle_with_writer(
 
 fn destination_differs() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::import::SCENE_SUBTITLE_DESTINATION_ALREADY_EXISTS_DIFFERENT_CONTENTS,
+        crate::ImportReason::SceneSubtitleDestinationAlreadyExistsDifferentContents,
         "scene subtitle destination already exists with different contents; source preserved",
     )
 }
@@ -1121,7 +1111,7 @@ impl OpenSubtitle {
                 let file = open_client_subtitle(source)?;
                 if destination.parent().is_none() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::import::IMPORTED_VIDEO_NO_PARENT_DIRECTORY,
+                        crate::ImportReason::ImportedVideoNoParentDirectory,
                         "imported video has no parent directory",
                     ));
                 }
@@ -1166,7 +1156,7 @@ impl OpenSubtitle {
             bytes.extend_from_slice(&buffer[..count]);
             if bytes.len() as u64 > MAX_SUBTITLE_BYTES {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::import::SCENE_SUBTITLE_SIZE_LIMIT_EXCEEDED,
+                    crate::ImportReason::SceneSubtitleSizeLimitExceeded,
                     "scene subtitle size limit exceeded",
                 ));
             }
@@ -1176,7 +1166,7 @@ impl OpenSubtitle {
 
 fn not_bounded_regular_file() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::import::SCENE_SUBTITLE_NOT_BOUNDED_REGULAR_FILE,
+        crate::ImportReason::SceneSubtitleNotBoundedRegularFile,
         "scene subtitle is not a bounded regular file",
     )
 }
@@ -1190,7 +1180,7 @@ fn check_share_origin(source: &Path, origin: &SubtitleOrigin) -> AppResult<()> {
     };
     let relative = source.strip_prefix(workspace).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE,
+            crate::ImportReason::SceneSubtitleLiesOutsideOwnedWorkspace,
             "scene subtitle lies outside its owned workspace",
         )
     })?;
@@ -1199,7 +1189,7 @@ fn check_share_origin(source: &Path, origin: &SubtitleOrigin) -> AppResult<()> {
         .any(|component| !matches!(component, std::path::Component::Normal(_)))
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::import::SCENE_SUBTITLE_PATH_COMPONENT_INVALID,
+            crate::ImportReason::SceneSubtitlePathComponentInvalid,
             "invalid scene subtitle path component",
         ));
     }
@@ -1240,7 +1230,7 @@ fn link_subtitle_on_share(
     }) = refusal.unproven
     {
         return Err(AppError::validation_refused_with_facts(
-            crate::error_reasons::location::UNPROVEN_LINK_NOT_REMOVED,
+            crate::LocationReason::UnprovenLinkNotRemoved,
             "a subtitle link on the network share could not be proven and could not be removed",
             vec![crate::RefusalFact::new(
                 crate::error_reasons::location::LEFT_BEHIND_PATH_FACT,
@@ -1561,7 +1551,7 @@ mod tests {
         write(
             &workspace,
             ".source-replacements-out.json",
-            &serde_json::to_vec(&vec![damaged.canonicalize().unwrap()]).unwrap(),
+            &scryer_codec::json::to_vec(&vec![damaged.canonicalize().unwrap()]).unwrap(),
         );
         let destination = write(fixture.path(), "library/renamed.mkv", b"repaired video");
         let plan = SceneSubtitlePlan::discover(

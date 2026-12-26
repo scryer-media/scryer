@@ -1,53 +1,61 @@
-use serde_json::Value;
-
 use crate::release_parser::{ReleaseSource, VideoCodec, parse_release_metadata};
 use crate::{
     ArrFileEvidence, ArrFileOrigin, ArrFileReleaseType, ArrReleaseRevision, AudioStreamDetail,
     MediaFileAnalysis, SubtitleStreamDetail,
 };
 
-use super::super::{value_i32, value_language_name};
+use super::super::wire::{
+    Array, FileRecord, LanguageField, MediaInfo, OptionalObject, QualityModel, Scalar,
+};
 
-pub(super) fn file_facts(file: &Value, origin: ArrFileOrigin) -> ArrFileEvidence {
+/// An integer that fits `i32`; floats are not integers.
+fn int32(value: Option<&Scalar<'_>>) -> Option<i32> {
+    value?.as_i64()?.try_into().ok()
+}
+
+/// The object of a present field, when it is one.
+fn object<T>(value: &Option<OptionalObject<T>>) -> Option<&T> {
+    value.as_ref()?.0.as_ref()
+}
+
+pub(super) fn file_facts(file: &FileRecord<'_>, origin: ArrFileOrigin) -> ArrFileEvidence {
     let mut facts = ArrFileEvidence {
         origin,
-        scene_name: name(file.get("sceneName")),
-        original_file_name: basename(file.get("originalFilePath")),
+        scene_name: name(file.scene_name.as_ref()),
+        original_file_name: basename(file.original_file_path.as_ref()),
         date_added: file
-            .get("dateAdded")
-            .and_then(Value::as_str)
+            .date_added
+            .as_ref()
+            .and_then(Scalar::as_str)
             .and_then(|date| date.parse().ok()),
-        indexer_flags: file.get("indexerFlags").and_then(Value::as_i64),
-        release_type: file.get("releaseType").and_then(release_type),
-        release_group: label(file.get("releaseGroup")),
-        edition: label(file.get("edition")),
+        indexer_flags: file.indexer_flags.as_ref().and_then(Scalar::as_i64),
+        release_type: file.release_type.as_ref().and_then(release_type),
+        release_group: label(file.release_group.as_ref()),
+        edition: label(file.edition.as_ref()),
         ..Default::default()
     };
-    facts_from_quality(&mut facts, file.get("quality"));
-    if let Some(media) = file.get("mediaInfo").filter(|media| media.is_object()) {
+    facts_from_quality(&mut facts, object(&file.quality));
+    if let Some(media) = object(&file.media_info) {
         (facts.media, facts.atmos) = media_info(media);
     }
-    if facts.media.audio_languages.is_empty() {
-        facts.media.audio_languages = file
-            .get("languages")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(|language| value_language_name(Some(language)))
-            .collect();
+    if facts.media.audio_languages.is_empty()
+        && let Some(Array::Items(languages)) = &file.languages
+    {
+        facts.media.audio_languages = languages.iter().filter_map(LanguageField::name).collect();
     }
     prefer_named_revision(&mut facts);
     facts
 }
 
-pub(super) fn facts_from_quality(facts: &mut ArrFileEvidence, value: Option<&Value>) {
-    let Some(model) = value.filter(|value| value.is_object()) else {
+/// Facts from a quality model, when the model is an object.
+pub(super) fn facts_from_quality(facts: &mut ArrFileEvidence, model: Option<&QualityModel<'_>>) {
+    let Some(model) = model else {
         return;
     };
-    let quality = model.get("quality").unwrap_or(model);
-    let (source, source_is_remux) = source_quality(facts.origin, quality.get("source"));
-    let modifier = label(quality.get("modifier"));
-    let modifier_id = value_i32(quality.get("modifier"));
+    let quality = model.view();
+    let (source, source_is_remux) = source_quality(facts.origin, quality.source);
+    let modifier = label(quality.modifier);
+    let modifier_id = int32(quality.modifier);
     let is_radarr = matches!(facts.origin, ArrFileOrigin::Radarr);
     if facts.source.is_none() {
         let disk = modifier
@@ -83,14 +91,14 @@ pub(super) fn facts_from_quality(facts: &mut ArrFileEvidence, value: Option<&Val
                 (is_radarr && matches!(modifier_id, Some(0..=5))).then(|| modifier_id == Some(5))
             })
             .or_else(|| {
-                let name = label(quality.get("name"))?;
+                let name = label(quality.name)?;
                 name.split(|c: char| !c.is_ascii_alphanumeric())
                     .any(|word| word.eq_ignore_ascii_case("remux"))
                     .then_some(true)
             });
     }
     if facts.quality.is_none() {
-        facts.quality = match value_i32(quality.get("resolution")) {
+        facts.quality = match int32(quality.resolution) {
             Some(2160) => Some("2160p"),
             Some(1440) => Some("1440p"),
             Some(1080) => Some("1080p"),
@@ -104,29 +112,26 @@ pub(super) fn facts_from_quality(facts: &mut ArrFileEvidence, value: Option<&Val
         .map(str::to_owned);
     }
     if facts.revision.is_none() {
-        facts.revision = model
-            .get("revision")
-            .filter(|value| value.is_object())
-            .and_then(|revision| {
-                let reported_version = value_i32(revision.get("version"));
-                let real = value_i32(revision.get("real"));
-                let is_repack = revision.get("isRepack").and_then(Value::as_bool);
-                if reported_version.is_none() && is_repack.is_none() && real.is_none() {
-                    return None;
-                }
-                let is_repack = is_repack.unwrap_or_default();
-                Some(ArrReleaseRevision {
-                    version: if is_repack {
-                        reported_version.unwrap_or(1).saturating_sub(1).max(1)
-                    } else {
-                        0
-                    },
-                    is_repack,
-                    is_proper: false,
-                    reported_version,
-                    real,
-                })
-            });
+        facts.revision = model.revision().and_then(|revision| {
+            let reported_version = int32(revision.version());
+            let real = int32(revision.real());
+            let is_repack = revision.is_repack().and_then(Scalar::as_bool);
+            if reported_version.is_none() && is_repack.is_none() && real.is_none() {
+                return None;
+            }
+            let is_repack = is_repack.unwrap_or_default();
+            Some(ArrReleaseRevision {
+                version: if is_repack {
+                    reported_version.unwrap_or(1).saturating_sub(1).max(1)
+                } else {
+                    0
+                },
+                is_repack,
+                is_proper: false,
+                reported_version,
+                real,
+            })
+        });
         if is_radarr {
             apply_reported_proper_revision(facts);
         }
@@ -156,7 +161,7 @@ pub(super) fn apply_reported_proper_revision(facts: &mut ArrFileEvidence) {
 
 fn source_quality(
     origin: ArrFileOrigin,
-    source: Option<&Value>,
+    source: Option<&Scalar<'_>>,
 ) -> (Option<ReleaseSource>, Option<bool>) {
     let Some(source) = source else {
         return (None, None);
@@ -189,7 +194,7 @@ fn source_quality(
     }
 }
 
-pub(super) fn release_type(value: &Value) -> Option<ArrFileReleaseType> {
+pub(super) fn release_type(value: &Scalar<'_>) -> Option<ArrFileReleaseType> {
     use ArrFileReleaseType::*;
 
     if let Some(number) = value
@@ -244,7 +249,7 @@ pub(super) fn prefer_named_revision(facts: &mut ArrFileEvidence) {
     }
 }
 
-pub(super) fn label(value: Option<&Value>) -> Option<String> {
+pub(super) fn label(value: Option<&Scalar<'_>>) -> Option<String> {
     let value = value?.as_str()?.trim();
     // History may contain opaque links and paths. Only human-facing labels enter snapshots.
     (!value.is_empty()
@@ -254,11 +259,11 @@ pub(super) fn label(value: Option<&Value>) -> Option<String> {
     .then(|| value.to_owned())
 }
 
-pub(super) fn name(value: Option<&Value>) -> Option<String> {
+pub(super) fn name(value: Option<&Scalar<'_>>) -> Option<String> {
     basename(value).map(|basename| stem(&basename).to_owned())
 }
 
-fn basename(value: Option<&Value>) -> Option<String> {
+fn basename(value: Option<&Scalar<'_>>) -> Option<String> {
     let value = label(value)?;
     let base = value.rsplit(['/', '\\']).next()?.trim();
     if base.is_empty() || matches!(base, "." | "..") {
@@ -288,10 +293,11 @@ fn stem(base: &str) -> &str {
     basename.map_or(base, |(stem, _)| stem)
 }
 
-fn media_info(media: &Value) -> (MediaFileAnalysis, Option<bool>) {
+fn media_info(media: &MediaInfo<'_>) -> (MediaFileAnalysis, Option<bool>) {
     let (width, height) = media
-        .get("resolution")
-        .and_then(Value::as_str)
+        .resolution
+        .as_ref()
+        .and_then(Scalar::as_str)
         .and_then(|resolution| resolution.split_once(['x', 'X']))
         .map_or((None, None), |(width, height)| {
             (
@@ -299,36 +305,49 @@ fn media_info(media: &Value) -> (MediaFileAnalysis, Option<bool>) {
                 height.trim().parse::<i32>().ok(),
             )
         });
-    let audio_tracks = media.get("audioStreams").and_then(Value::as_array);
-    let subtitle_tracks = media.get("subtitleStreams").and_then(Value::as_array);
-    let audio_streams: Vec<_> = audio_tracks
-        .into_iter()
-        .flatten()
-        .filter(|track| track.is_object())
+    // Whether each list is an array decides the fallbacks below, whatever
+    // its elements are.
+    let audio_tracks = match &media.audio_streams {
+        Some(Array::Items(tracks)) => Some(tracks),
+        _ => None,
+    };
+    let subtitle_tracks = match &media.subtitle_streams {
+        Some(Array::Items(tracks)) => Some(tracks),
+        _ => None,
+    };
+    let audio_objects = || {
+        audio_tracks
+            .into_iter()
+            .flatten()
+            .filter_map(|track| track.0.as_ref())
+    };
+    let audio_streams: Vec<_> = audio_objects()
         .map(|track| AudioStreamDetail {
-            codec: label(track.get("codec")),
-            profile: label(track.get("profile")),
-            channels: audio_channels(track.get("channels")),
-            language: label(track.get("language")),
-            name: label(track.get("title")),
-            bitrate_kbps: kbps(track.get("bitrate")),
+            codec: label(track.codec.as_ref()),
+            profile: label(track.profile.as_ref()),
+            channels: audio_channels(track.channels.as_ref()),
+            language: label(track.language.as_ref()),
+            name: label(track.title.as_ref()),
+            bitrate_kbps: kbps(track.bitrate.as_ref()),
         })
         .collect();
     let subtitle_streams: Vec<_> = subtitle_tracks
         .into_iter()
         .flatten()
-        .filter(|track| track.is_object())
+        .filter_map(|track| track.0.as_ref())
         .map(|track| SubtitleStreamDetail {
-            codec: label(track.get("format")).or_else(|| label(track.get("codec"))),
-            language: label(track.get("language")),
-            name: label(track.get("title")),
+            codec: label(track.format.as_ref()).or_else(|| label(track.codec.as_ref())),
+            language: label(track.language.as_ref()),
+            name: label(track.title.as_ref()),
             forced: track
-                .get("forced")
-                .and_then(Value::as_bool)
+                .forced
+                .as_ref()
+                .and_then(Scalar::as_bool)
                 .unwrap_or_default(),
             default: track
-                .get("default")
-                .and_then(Value::as_bool)
+                .default
+                .as_ref()
+                .and_then(Scalar::as_bool)
                 .unwrap_or_default(),
             commentary: false,
             hearing_impaired: false,
@@ -349,12 +368,12 @@ fn media_info(media: &Value) -> (MediaFileAnalysis, Option<bool>) {
             )
         } else if audio_tracks.is_none() {
             (
-                label(media.get("audioCodec")),
-                label(media.get("audioProfile")),
-                audio_channels(media.get("audioChannels")),
-                kbps(media.get("audioBitrate")),
-                languages(media.get("audioLanguages")),
-                value_i32(media.get("audioStreamCount")).is_some_and(|count| count > 1),
+                label(media.audio_codec.as_ref()),
+                label(media.audio_profile.as_ref()),
+                audio_channels(media.audio_channels.as_ref()),
+                kbps(media.audio_bitrate.as_ref()),
+                languages(media.audio_languages.as_ref()),
+                int32(media.audio_stream_count.as_ref()).is_some_and(|count| count > 1),
             )
         } else {
             (None, None, None, None, Vec::new(), false)
@@ -365,9 +384,9 @@ fn media_info(media: &Value) -> (MediaFileAnalysis, Option<bool>) {
             .filter_map(|track| track.language.clone())
             .collect()
     } else {
-        languages(media.get("subtitles"))
+        languages(media.subtitles.as_ref())
     };
-    let mut atmos = media.get("atmos").and_then(Value::as_bool);
+    let mut atmos = media.atmos.as_ref().and_then(Scalar::as_bool);
     if atmos != Some(true)
         && (audio_codec.as_deref().is_some_and(explicit_atmos)
             || audio_profile.as_deref().is_some_and(explicit_atmos)
@@ -375,9 +394,9 @@ fn media_info(media: &Value) -> (MediaFileAnalysis, Option<bool>) {
                 track.codec.as_deref().is_some_and(explicit_atmos)
                     || track.profile.as_deref().is_some_and(explicit_atmos)
             })
-            || audio_tracks.into_iter().flatten().any(|track| {
-                track.get("atmos").and_then(Value::as_bool) == Some(true)
-                    || label(track.get("additionalFeatures"))
+            || audio_objects().any(|track| {
+                track.atmos.as_ref().and_then(Scalar::as_bool) == Some(true)
+                    || label(track.additional_features.as_ref())
                         .as_deref()
                         .is_some_and(explicit_atmos)
             }))
@@ -386,22 +405,23 @@ fn media_info(media: &Value) -> (MediaFileAnalysis, Option<bool>) {
     }
     (
         MediaFileAnalysis {
-            video_codec: label(media.get("videoCodec"))
+            video_codec: label(media.video_codec.as_ref())
                 .as_deref()
                 .and_then(VideoCodec::parse),
             video_width: width.filter(|width| *width > 0),
             video_height: height.filter(|height| *height > 0),
-            video_bitrate_kbps: kbps(media.get("videoBitrate")),
-            video_bit_depth: value_i32(media.get("videoBitDepth")).filter(|depth| *depth > 0),
+            video_bitrate_kbps: kbps(media.video_bitrate.as_ref()),
+            video_bit_depth: int32(media.video_bit_depth.as_ref()).filter(|depth| *depth > 0),
             video_hdr_format: hdr_format(media),
-            dovi_profile: value_i32(media.get("doviProfile"))
+            dovi_profile: int32(media.dovi_profile.as_ref())
                 .and_then(|value| value.try_into().ok()),
-            dovi_bl_compat_id: value_i32(media.get("doviBlCompatId"))
+            dovi_bl_compat_id: int32(media.dovi_bl_compat_id.as_ref())
                 .and_then(|value| value.try_into().ok()),
             video_frame_rate: media
-                .get("videoFps")
+                .video_fps
+                .as_ref()
                 .filter(|fps| fps.as_f64().is_some_and(|fps| fps > 0.0))
-                .map(Value::to_string),
+                .and_then(Scalar::number_text),
             audio_codec,
             audio_profile,
             audio_channels: channels,
@@ -415,16 +435,16 @@ fn media_info(media: &Value) -> (MediaFileAnalysis, Option<bool>) {
             audio_streams,
             subtitle_streams,
             has_multiaudio,
-            duration_seconds: runtime_seconds(media.get("runTime")),
+            duration_seconds: runtime_seconds(media.run_time.as_ref()),
             ..Default::default()
         },
         atmos,
     )
 }
 
-fn hdr_format(media: &Value) -> Option<String> {
-    let value = label(media.get("videoDynamicRangeType"))
-        .or_else(|| label(media.get("videoDynamicRange")))?;
+fn hdr_format(media: &MediaInfo<'_>) -> Option<String> {
+    let value = label(media.video_dynamic_range_type.as_ref())
+        .or_else(|| label(media.video_dynamic_range.as_ref()))?;
     let compact = value.to_ascii_uppercase().replace([' ', '-', '_'], "");
     let hdr = match compact.as_str() {
         "DV" | "DOVI" | "DOLBYVISION" | "DVSDR" | "DOLBYVISIONSDR" => "DV",
@@ -442,7 +462,7 @@ fn hdr_format(media: &Value) -> Option<String> {
     Some(hdr.to_owned())
 }
 
-fn languages(value: Option<&Value>) -> Vec<String> {
+fn languages(value: Option<&Scalar<'_>>) -> Vec<String> {
     label(value)
         .into_iter()
         .flat_map(|value| {
@@ -456,7 +476,7 @@ fn languages(value: Option<&Value>) -> Vec<String> {
         .collect()
 }
 
-fn audio_channels(value: Option<&Value>) -> Option<i32> {
+fn audio_channels(value: Option<&Scalar<'_>>) -> Option<i32> {
     // Arr serializes surround layouts as decimal channel counts such as 5.1 or 7.1.
     let number = value?.as_f64()?;
     let tenths = (number * 10.0).round() as i32;
@@ -464,7 +484,7 @@ fn audio_channels(value: Option<&Value>) -> Option<i32> {
     (channels > 0).then_some(channels)
 }
 
-fn kbps(value: Option<&Value>) -> Option<i32> {
+fn kbps(value: Option<&Scalar<'_>>) -> Option<i32> {
     let kbps = i32::try_from(value?.as_u64()? / 1000).ok()?;
     (kbps > 0).then_some(kbps)
 }
@@ -475,7 +495,7 @@ fn explicit_atmos(value: &str) -> bool {
         .any(|token| token.eq_ignore_ascii_case("atmos") || token.eq_ignore_ascii_case("joc"))
 }
 
-fn runtime_seconds(value: Option<&Value>) -> Option<i32> {
+fn runtime_seconds(value: Option<&Scalar<'_>>) -> Option<i32> {
     let seconds = value?
         .as_str()?
         .split(':')

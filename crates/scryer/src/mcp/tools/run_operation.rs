@@ -17,7 +17,7 @@ use crate::mcp::confirm::{self, CONFIRM_TTL, Redemption, TOKEN_CHARS};
 use crate::mcp::schema_index::{NamedType, SchemaIndex, base_name, schema_index};
 use crate::mcp::server::{graphql_value, json_error, json_result, text_result};
 use crate::rate_limit::GraphqlRateLimitClass;
-use async_graphql::parser::types::{BaseType, Type};
+use graphql_turbo::parser::types::{BaseType, Type};
 use rmcp::model::{CallToolResult, ToolAnnotations};
 use serde_json::{Map, Value, json};
 
@@ -118,9 +118,9 @@ fn run(context: ToolContext, mut arguments: Arguments, expected: OperationKind) 
             return Ok(refused);
         }
         let mut request =
-            async_graphql::Request::new(operation.text).operation_name(operation.name.as_str());
+            graphql_turbo::Request::new(operation.text).operation_name(operation.name.as_str());
         if let Some(variables) = variables {
-            request = request.variables(async_graphql::Variables::from_json(variables));
+            request = request.variables(graphql_turbo::Variables::from_json(variables));
         }
         let (value, failed) = graphql_value(execute(&context, request).await);
         let text = value.to_string();

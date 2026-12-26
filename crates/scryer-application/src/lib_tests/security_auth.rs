@@ -201,8 +201,8 @@ async fn existing_short_password_remains_valid_after_minimum_is_raised() {
         panic!("expected password refusal facts");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::PASSWORD_OUT_OF_RANGE
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::PasswordOutOfRange)
     );
     assert_eq!(facts, vec![crate::RefusalFact::new("minLength", "12")]);
     app.validate_new_local_password(&"x".repeat(11))
@@ -665,9 +665,8 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
 
 #[test]
 fn session_signing_salt_follows_explicit_secret_or_master_key() {
-    use base64::Engine as _;
-    let master_key = base64::engine::general_purpose::STANDARD.encode([7u8; 32]);
-    let other_master_key = base64::engine::general_purpose::STANDARD.encode([8u8; 32]);
+    let master_key = base64_simd::STANDARD.encode_to_string([7u8; 32]);
+    let other_master_key = base64_simd::STANDARD.encode_to_string([8u8; 32]);
 
     assert_eq!(
         JwtAuthConfig::select_session_signing_salt(Some("explicit-secret"), &master_key).unwrap(),
@@ -690,7 +689,7 @@ fn session_signing_salt_follows_explicit_secret_or_master_key() {
     assert!(JwtAuthConfig::derive_session_signing_salt("not base64!").is_err());
     assert!(
         JwtAuthConfig::derive_session_signing_salt(
-            &base64::engine::general_purpose::STANDARD.encode([7u8; 16])
+            &base64_simd::STANDARD.encode_to_string([7u8; 16])
         )
         .is_err()
     );
@@ -997,8 +996,8 @@ async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     {
         AppError::ValidationRefused { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::oauth::REDIRECT_URI_FRAGMENT_FORBIDDEN
+                crate::OAuthReason::parse(reason),
+                Some(crate::OAuthReason::RedirectUriFragmentForbidden)
             );
         }
         other => panic!("expected redirect_uri validation error, got {other}"),
@@ -1017,8 +1016,8 @@ async fn oauth_redirect_validation_and_code_exchange_reject_fragments() {
     {
         AppError::ValidationRefused { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::oauth::REDIRECT_URI_FRAGMENT_FORBIDDEN
+                crate::OAuthReason::parse(reason),
+                Some(crate::OAuthReason::RedirectUriFragmentForbidden)
             );
         }
         other => panic!("expected token redirect_uri validation error, got {other}"),
@@ -1079,8 +1078,8 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
     match error {
         AppError::UnauthorizedReason { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS
+                crate::SecurityReason::parse(reason),
+                Some(crate::SecurityReason::OauthTokensCannotCarryAppPermissions)
             );
         }
         other => panic!("expected OAuth app-permission rejection, got {other}"),
@@ -1141,8 +1140,8 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
     match error {
         AppError::UnauthorizedReason { reason, .. } => {
             assert_eq!(
-                reason,
-                crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES
+                crate::SecurityReason::parse(reason),
+                Some(crate::SecurityReason::OauthTokensCannotCarryActorCapabilities)
             );
         }
         other => panic!("expected OAuth actor-capability rejection, got {other}"),
@@ -1185,8 +1184,8 @@ async fn release_candidate_token_resolves_password_without_exposing_it() {
         .expect("candidate token should issue");
     let payload = token.split('.').nth(1).expect("jwt payload segment");
     let payload_json = String::from_utf8(
-        base64::engine::general_purpose::URL_SAFE_NO_PAD
-            .decode(payload)
+        base64_simd::URL_SAFE_NO_PAD
+            .decode_to_vec(payload)
             .expect("jwt payload should decode"),
     )
     .expect("jwt payload should be utf-8");
@@ -2417,6 +2416,88 @@ async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users
 }
 
 #[tokio::test]
+async fn passkey_client_data_past_its_bounds_or_not_utf8_is_refused_with_the_registration_reason() {
+    use base64_simd::URL_SAFE_NO_PAD;
+
+    let users = Arc::new(MockUserRepo::default());
+    let mut user = test_user_with_app_permissions("passkey_bounds", AppPermissionMask::NONE);
+    user.authorization.actor_capabilities = scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT;
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
+    let (app, _) = bootstrap_with_user_repo(users);
+    let mut app = app.with_test_overrides(|services| {
+        services.with_webauthn_store(Arc::new(InMemoryWebauthnChallengeRepository::default()))
+    });
+    let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
+        .expect("valid WebAuthn builder")
+        .build()
+        .expect("valid WebAuthn runtime");
+    app.webauthn = services::RuntimeFeature::enabled(Arc::new(webauthn));
+
+    let nested = |depth: usize| format!("{}1{}", "[".repeat(depth), "]".repeat(depth));
+    // The outer object is one level of the eight. Client data within bounds
+    // gets as far as the attestation, which is empty here.
+    for (extra, past_bounds) in [
+        (nested(7).into_bytes(), false),
+        (nested(8).into_bytes(), true),
+        (format!("\"{}\"", "a".repeat(64 * 1024)).into_bytes(), true),
+        // Not UTF-8, in a member the ceremony does not read.
+        (b"\"\xff\"".to_vec(), true),
+    ] {
+        let start = app
+            .webauthn_register_start(&user, true)
+            .await
+            .expect("registration starts");
+        let options: serde_json::Value =
+            serde_json::from_str(&start.options_json).expect("registration options");
+        let challenge = options["publicKey"]["challenge"]
+            .as_str()
+            .expect("a challenge");
+        let mut client_data = format!(
+            r#"{{"type":"webauthn.create","challenge":"{challenge}","origin":"https://scryer.test","extra":"#
+        )
+        .into_bytes();
+        client_data.extend_from_slice(&extra);
+        client_data.push(b'}');
+        let response = serde_json::json!({
+            "id": "AQID",
+            "rawId": "AQID",
+            "type": "public-key",
+            "response": {
+                "attestationObject": "",
+                "clientDataJSON": URL_SAFE_NO_PAD.encode_to_string(client_data),
+            },
+        });
+
+        let refused = app
+            .webauthn_register_complete(
+                &user,
+                &start.challenge_id,
+                &response.to_string(),
+                None,
+                true,
+            )
+            .await
+            .expect_err("the registration is refused");
+        let AppError::ValidationRefused {
+            message, reason, ..
+        } = &refused
+        else {
+            panic!("expected a coded refusal, got {refused:?}");
+        };
+        assert_eq!(*reason, "SECURITY_FAILED_FINISH_PASSKEY_REGISTRATION");
+        assert_eq!(
+            message == "failed to finish passkey registration: invalid client data",
+            past_bounds,
+            "{message}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn password_change_invalidates_existing_token_immediately() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(
@@ -2609,11 +2690,11 @@ async fn token_permission_claims_do_not_override_database_authorization() {
     assert_eq!(authenticated.id, user.id);
 }
 
-/// Records every event's fields; enough of a subscriber to assert on what a
+/// Records every event's fields and its level; enough of a subscriber to assert on what a
 /// login failure writes to the log without pulling in tracing-subscriber.
 #[derive(Clone, Default)]
-pub(super) struct CapturedEvents(
-    pub(super) Arc<std::sync::Mutex<Vec<std::collections::BTreeMap<String, String>>>>,
+pub(crate) struct CapturedEvents(
+    pub(crate) Arc<std::sync::Mutex<Vec<std::collections::BTreeMap<String, String>>>>,
 );
 
 struct CapturedEventFields<'a>(&'a mut std::collections::BTreeMap<String, String>);
@@ -2643,7 +2724,10 @@ impl tracing::Subscriber for CapturedEvents {
     fn record_follows_from(&self, _span: &tracing::span::Id, _follows: &tracing::span::Id) {}
 
     fn event(&self, event: &tracing::Event<'_>) {
-        let mut fields = std::collections::BTreeMap::new();
+        let mut fields = std::collections::BTreeMap::from([(
+            "level".to_string(),
+            event.metadata().level().to_string(),
+        )]);
         event.record(&mut CapturedEventFields(&mut fields));
         self.0.lock().unwrap().push(fields);
     }
@@ -2737,7 +2821,6 @@ fn bind_change(host: Option<&str>, reset: bool) -> UpdateServiceSettings {
 
 #[tokio::test]
 async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
-    use crate::error_reasons::network;
     let (app, admin) = public_url_app(
         Some(crate::PasskeyEnrollmentCounts::default()),
         crate::public_url::PasskeyRelyingPartySource::PublicUrl,
@@ -2769,22 +2852,28 @@ async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
     for (change, reason) in [
         (
             bind_change(Some("media.home"), false),
-            network::BIND_HOST_INVALID,
+            crate::NetworkReason::BindHostInvalid,
         ),
         (
             bind_change(Some("0.0.0.0:9000"), false),
-            network::BIND_HOST_INVALID,
+            crate::NetworkReason::BindHostInvalid,
         ),
         (
             bind_change(Some("0.0.0.0"), true),
-            network::BIND_SAVE_AND_RESET,
+            crate::NetworkReason::BindSaveAndReset,
         ),
     ] {
         let error = app
             .update_service_settings(&admin, change)
             .await
             .expect_err("refused");
-        assert_eq!(error.validation_reason(), Some(reason), "{error}");
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(crate::NetworkReason::parse),
+            Some(reason),
+            "{error}"
+        );
     }
 
     let error = app
@@ -2792,15 +2881,16 @@ async fn a_saved_listening_host_asks_for_a_restart_until_it_matches_startup() {
         .await
         .expect_err("nothing is pending");
     assert_eq!(
-        error.validation_reason(),
-        Some(network::RESTART_NOT_REQUIRED),
+        error
+            .validation_reason()
+            .and_then(crate::NetworkReason::parse),
+        Some(crate::NetworkReason::RestartNotRequired),
         "{error}"
     );
 }
 
 #[tokio::test]
 async fn a_listening_address_pinned_by_the_environment_is_read_only() {
-    use crate::error_reasons::network;
     let (app, admin) = public_url_app(
         Some(crate::PasskeyEnrollmentCounts::default()),
         crate::public_url::PasskeyRelyingPartySource::PublicUrl,
@@ -2815,8 +2905,10 @@ async fn a_listening_address_pinned_by_the_environment_is_read_only() {
             .await
             .expect_err("pinned");
         assert_eq!(
-            error.validation_reason(),
-            Some(network::BIND_ENV_PINNED),
+            error
+                .validation_reason()
+                .and_then(crate::NetworkReason::parse),
+            Some(crate::NetworkReason::BindEnvPinned),
             "{error}"
         );
     }
@@ -2866,8 +2958,10 @@ fn trusted_proxy_change(addresses: Option<&[&str]>) -> UpdateServiceSettings {
     }
 }
 
-fn refusal_reason(error: &AppError) -> Option<&str> {
-    error.validation_reason()
+fn refusal_reason(error: &AppError) -> Option<crate::SettingsReason> {
+    error
+        .validation_reason()
+        .and_then(crate::SettingsReason::parse)
 }
 
 #[tokio::test]
@@ -2980,7 +3074,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
         .unwrap_err();
     assert_eq!(
         refusal_reason(&invalid),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_HOST_INVALID)
+        Some(crate::SettingsReason::LocalTrustHostInvalid)
     );
 
     let too_many: Vec<String> = (0..=crate::local_trust::MAX_ALLOWED_HOSTS)
@@ -2996,7 +3090,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
         .unwrap_err();
     assert_eq!(
         refusal_reason(&refused),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_HOST_INVALID)
+        Some(crate::SettingsReason::LocalTrustHostInvalid)
     );
 
     for request_host in [Some("other.lan:8080"), None] {
@@ -3009,7 +3103,7 @@ async fn allowed_hosts_save_refuses_invalid_names_and_a_list_that_locks_out_the_
             .unwrap_err();
         assert_eq!(
             refusal_reason(&locked_out),
-            Some(crate::error_reasons::settings::LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT),
+            Some(crate::SettingsReason::LocalTrustHostsWouldLockOut),
             "{request_host:?}"
         );
     }
@@ -3045,7 +3139,7 @@ async fn restricting_local_trust_to_listed_proxies_needs_a_proxy_list() {
         .unwrap_err();
     assert_eq!(
         refusal_reason(&refused),
-        Some(crate::error_reasons::settings::LOCAL_TRUST_PROXY_LIST_EMPTY)
+        Some(crate::SettingsReason::LocalTrustProxyListEmpty)
     );
     assert!(
         !app.local_trust_runtime()
@@ -3076,7 +3170,7 @@ async fn restricting_local_trust_to_listed_proxies_needs_a_proxy_list() {
             .unwrap_err();
         assert_eq!(
             refusal_reason(&refused),
-            Some(crate::error_reasons::settings::LOCAL_TRUST_PROXY_LIST_EMPTY)
+            Some(crate::SettingsReason::LocalTrustProxyListEmpty)
         );
     }
 

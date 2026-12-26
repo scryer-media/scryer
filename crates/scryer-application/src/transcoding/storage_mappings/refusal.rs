@@ -6,29 +6,24 @@
 //! is API once released. Which mapping and which side a refusal is about
 //! travel as facts.
 
-/// More mappings than one executor may hold.
-pub const TOO_MANY: &str = "TRANSCODE_STORAGE_MAPPING_TOO_MANY";
-/// A mapping's path is empty.
-pub const PATH_REQUIRED: &str = "TRANSCODE_STORAGE_MAPPING_PATH_REQUIRED";
-/// A mapping's path is longer than a path may be.
-pub const PATH_TOO_LONG: &str = "TRANSCODE_STORAGE_MAPPING_PATH_TOO_LONG";
-/// A mapping's path is not an absolute POSIX or Windows path.
-pub const PATH_NOT_ABSOLUTE: &str = "TRANSCODE_STORAGE_MAPPING_PATH_NOT_ABSOLUTE";
-/// A mapping's path holds a control character, a `.` or `..` component, or
-/// a name Windows cannot hold, or is a Windows device path.
-pub const PATH_INVALID: &str = "TRANSCODE_STORAGE_MAPPING_PATH_INVALID";
-/// Two mappings of the executor have the same Scryer path.
-pub const DUPLICATE_SCRYER_PREFIX: &str = "TRANSCODE_STORAGE_MAPPING_DUPLICATE_SCRYER_PREFIX";
-
-/// Every reason owned by storage mappings.
-pub const ALL: &[&str] = &[
-    TOO_MANY,
-    PATH_REQUIRED,
-    PATH_TOO_LONG,
-    PATH_NOT_ABSOLUTE,
-    PATH_INVALID,
-    DUPLICATE_SCRYER_PREFIX,
-];
+crate::reason_codes! {
+    /// Why a storage mapping was refused.
+    pub enum StorageMappingReason {
+        /// More mappings than one executor may hold.
+        TooMany => "TRANSCODE_STORAGE_MAPPING_TOO_MANY",
+        /// A mapping's path is empty.
+        PathRequired => "TRANSCODE_STORAGE_MAPPING_PATH_REQUIRED",
+        /// A mapping's path is longer than a path may be.
+        PathTooLong => "TRANSCODE_STORAGE_MAPPING_PATH_TOO_LONG",
+        /// A mapping's path is not an absolute POSIX or Windows path.
+        PathNotAbsolute => "TRANSCODE_STORAGE_MAPPING_PATH_NOT_ABSOLUTE",
+        /// A mapping's path holds a control character, a `.` or `..` component, or
+        /// a name Windows cannot hold, or is a Windows device path.
+        PathInvalid => "TRANSCODE_STORAGE_MAPPING_PATH_INVALID",
+        /// Two mappings of the executor have the same Scryer path.
+        DuplicateScryerPrefix => "TRANSCODE_STORAGE_MAPPING_DUPLICATE_SCRYER_PREFIX",
+    }
+}
 
 /// The most mappings one executor may hold.
 pub const MAX_MAPPINGS_FACT: &str = "maxMappings";
@@ -36,13 +31,18 @@ pub const MAX_MAPPINGS_FACT: &str = "maxMappings";
 pub const MAX_PATH_CHARS_FACT: &str = "maxPathChars";
 /// Which mapping, counted from 0 in the order sent.
 pub const MAPPING_INDEX_FACT: &str = "mappingIndex";
-/// Which side of the mapping: [`SIDE_SCRYER`] or [`SIDE_HOST`].
+/// Which side of the mapping: a code of [`MappingSide`].
 pub const SIDE_FACT: &str = "side";
 
-/// The [`SIDE_FACT`] value for the path as Scryer sees it.
-pub const SIDE_SCRYER: &str = "scryer";
-/// The [`SIDE_FACT`] value for the path as the executor sees it.
-pub const SIDE_HOST: &str = "host";
+crate::reason_codes! {
+    /// A side of a mapping, as [`SIDE_FACT`] names it.
+    pub enum MappingSide {
+        /// The path as Scryer sees it.
+        Scryer => "scryer",
+        /// The path as the executor sees it.
+        Host => "host",
+    }
+}
 
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
@@ -56,16 +56,18 @@ pub const ALL_FACTS: &[&str] = &[
 /// are not refusals of an operator's request: they travel with the pass, so a
 /// log or a worker report can say why the mapping was not used.
 pub mod unavailable {
-    /// No mapping of the executor holds the source, or a name below the
-    /// mapped prefix cannot be written on the executor's side.
-    pub const NO_MAPPING: &str = "TRANSCODE_MAPPED_SOURCE_NO_MAPPING";
-    /// Scryer could not open or read the source to take its content proof.
-    pub const SOURCE_UNREADABLE: &str = "TRANSCODE_MAPPED_SOURCE_SOURCE_UNREADABLE";
-    /// The stored content proof's digest is not 64 hex digits.
-    pub const PROOF_MALFORMED: &str = "TRANSCODE_MAPPED_SOURCE_PROOF_MALFORMED";
-
-    /// Every reason a mapped source is unavailable.
-    pub const ALL: &[&str] = &[NO_MAPPING, SOURCE_UNREADABLE, PROOF_MALFORMED];
+    crate::reason_codes! {
+        /// Why a job reads its source over the link and not through a storage mapping.
+        pub enum MappedSourceReason {
+            /// No mapping of the executor holds the source, or a name below the
+            /// mapped prefix cannot be written on the executor's side.
+            NoMapping => "TRANSCODE_MAPPED_SOURCE_NO_MAPPING",
+            /// Scryer could not open or read the source to take its content proof.
+            SourceUnreadable => "TRANSCODE_MAPPED_SOURCE_SOURCE_UNREADABLE",
+            /// The stored content proof's digest is not 64 hex digits.
+            ProofMalformed => "TRANSCODE_MAPPED_SOURCE_PROOF_MALFORMED",
+        }
+    }
 }
 
 #[cfg(test)]
@@ -76,7 +78,7 @@ mod tests {
     #[test]
     fn unavailable_reasons_are_distinct_prefixed_and_screaming_snake_case() {
         let mut unique = BTreeSet::new();
-        for reason in unavailable::ALL {
+        for reason in unavailable::MappedSourceReason::CODES {
             assert!(reason.starts_with("TRANSCODE_MAPPED_SOURCE_"), "{reason}");
             assert!(
                 reason
@@ -91,7 +93,7 @@ mod tests {
     #[test]
     fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
         let mut unique = BTreeSet::new();
-        for reason in ALL {
+        for reason in StorageMappingReason::CODES {
             assert!(reason.starts_with("TRANSCODE_STORAGE_MAPPING_"), "{reason}");
             assert!(
                 reason

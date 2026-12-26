@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 use scryer_application::{
     AppError, AppResult, FileImporter, ImportFileExecutionContext, ImportFilePermissions,
-    ImportFileTransferProgress, ImportFileTransferProgressSender, ImportSourceAfterImport,
-    RefusalFact, RefusalFactValue,
+    ImportFileTransferProgress, ImportFileTransferProgressSender, ImportReason,
+    ImportSourceAfterImport, RefusalFact, RefusalFactValue,
     disk::{
         self, AsideRemoval, Cancel, Disk, Done, Doubt, EntryAlias, EntryKind, FreeNameRename,
         Holding, LinkAfter, LinkProof, Mark, NameRead, Open, Parents, PathFault, PathFaultCause,
@@ -10,7 +10,8 @@ use scryer_application::{
         StagedCopy, StagedCopyRefusal, StagedStep, Unproven, Watch, Witness,
     },
     fs_integrity::{import_source_content_proof, recorded_content_proof},
-    import_source_fault_fact, import_source_fault_of, import_source_fault_of_io,
+    import_read_reason_of, import_source_fault_fact, import_source_fault_of,
+    import_source_fault_of_io,
     location::verify::persisted_hashes,
 };
 use scryer_domain::{
@@ -41,33 +42,31 @@ use std::os::unix::{
 #[cfg(unix)]
 use std::path::Component;
 
-fn import_io_reason(error: &io::Error) -> &'static str {
-    use scryer_application::error_reasons::import;
-    if let Some(reason) = error
+fn import_io_reason(error: &io::Error) -> ImportReason {
+    if let Some(
+        reason @ (ImportReason::FileNotFound
+        | ImportReason::PermissionDenied
+        | ImportReason::DiskFull
+        | ImportReason::IoFailed),
+    ) = error
         .get_ref()
         .and_then(|source| source.downcast_ref::<AppError>())
-        .and_then(AppError::reason)
+        .and_then(ImportReason::of)
     {
-        match reason {
-            import::FILE_NOT_FOUND
-            | import::PERMISSION_DENIED
-            | import::DISK_FULL
-            | import::IO_FAILED => return reason,
-            _ => {}
-        }
+        return reason;
     }
     match error.kind() {
-        io::ErrorKind::NotFound => import::FILE_NOT_FOUND,
-        io::ErrorKind::PermissionDenied => import::PERMISSION_DENIED,
-        io::ErrorKind::StorageFull => import::DISK_FULL,
-        _ => import::IO_FAILED,
+        io::ErrorKind::NotFound => ImportReason::FileNotFound,
+        io::ErrorKind::PermissionDenied => ImportReason::PermissionDenied,
+        io::ErrorKind::StorageFull => ImportReason::DiskFull,
+        _ => ImportReason::IoFailed,
     }
 }
 
 fn import_io_error(error: &io::Error, message: String) -> AppError {
     AppError::RepositoryFailed {
         message,
-        reason: import_io_reason(error),
+        reason: import_io_reason(error).code(),
     }
 }
 
@@ -75,19 +74,7 @@ fn import_io_error(error: &io::Error, message: String) -> AppError {
 /// disk's or the server's own answer that nothing has the name says a file is
 /// missing: a share that is not connected says nothing about its files.
 fn import_path_fault(fault: &PathFault, message: String) -> AppError {
-    use scryer_application::error_reasons::import;
-    let reason = match fault.cause() {
-        PathFaultCause::Missing => import::FILE_NOT_FOUND,
-        PathFaultCause::AccessDenied => import::PERMISSION_DENIED,
-        PathFaultCause::ShareNotConnected
-        | PathFaultCause::HostUnreachable
-        | PathFaultCause::ConnectionRefused
-        | PathFaultCause::TimedOut
-        | PathFaultCause::ConnectionLost
-        | PathFaultCause::SignInRefused
-        | PathFaultCause::ShareNotFound
-        | PathFaultCause::Other => import::IO_FAILED,
-    };
+    let reason = import_read_reason_of(fault.cause()).code();
     AppError::RepositoryFailed { message, reason }
 }
 
@@ -664,10 +651,7 @@ fn fingerprint_import_source(path: &Path) -> AppResult<ImportSourceFingerprint> 
 /// rename and the source's read again.
 fn read_import_source_at_start<T>(path: &Path, read: fn(&Path) -> AppResult<T>) -> AppResult<T> {
     match read(path) {
-        Err(error)
-            if error.reason()
-                == Some(scryer_application::error_reasons::import::FILE_NOT_FOUND) =>
-        {
+        Err(error) if ImportReason::of(&error) == Some(ImportReason::FileNotFound) => {
             match Disk::process().put_back_set_aside_source_blocking(path) {
                 disk::PutBackAside::PutBack => read(path),
                 disk::PutBackAside::Nothing => Err(error),
@@ -680,8 +664,7 @@ fn read_import_source_at_start<T>(path: &Path, read: fn(&Path) -> AppResult<T>) 
                             path.display(),
                             at.display()
                         ),
-                        reason:
-                            scryer_application::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+                        reason: ImportReason::DestinationAliasUnknown.code(),
                         facts: vec![kept_path_fact(&at)],
                     })
                 }
@@ -701,8 +684,7 @@ fn read_import_source_at_start<T>(path: &Path, read: fn(&Path) -> AppResult<T>) 
                             path.display(),
                             at.display()
                         ),
-                        reason:
-                            scryer_application::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+                        reason: ImportReason::DestinationAliasUnknown.code(),
                         facts: vec![kept_path_fact(&at)],
                     })
                 }
@@ -1927,7 +1909,7 @@ mod approved_folder_wire {
     ) -> Result<ApprovedFolder, D::Error> {
         let wire = Wire::deserialize(deserializer)?;
         ApprovedFolder::from_stored(wire.path, wire.resolved, &wire.read)
-            .ok_or_else(|| serde::de::Error::custom("unreadable approved destination folder"))
+            .ok_or_else(|| scryer_codec::json::refuse("unreadable approved destination folder"))
     }
 }
 
@@ -2129,7 +2111,7 @@ fn validate_import_destination_parent(
                 guard.approved_parent.resolved().display(),
                 resolved.display()
             ),
-            reason: scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED,
+            reason: ImportReason::DestinationParentChanged.code(),
         }),
     }
 }
@@ -2140,7 +2122,7 @@ fn destination_parent_changed(guard: &ImportDestinationGuard) -> AppError {
             "import destination parent changed during placement: {}",
             guard.approved_parent.path().display()
         ),
-        reason: scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED,
+        reason: ImportReason::DestinationParentChanged.code(),
     }
 }
 
@@ -2165,7 +2147,7 @@ fn import_destination_occupied(dest: &Path) -> AppError {
             "import destination appeared before copy execution: {}",
             dest.display()
         ),
-        reason: scryer_application::error_reasons::import::DESTINATION_OCCUPIED,
+        reason: ImportReason::DestinationOccupied.code(),
     }
 }
 
@@ -2180,7 +2162,7 @@ fn import_destination_is_source(source: &Path, dest: &Path) -> AppError {
             dest.display(),
             source.display()
         ),
-        reason: scryer_application::error_reasons::import::DESTINATION_IS_SOURCE,
+        reason: ImportReason::DestinationIsSource.code(),
         facts: Vec::new(),
     }
 }
@@ -2194,7 +2176,7 @@ fn import_destination_alias_unknown(source: &Path, dest: &Path, why: &str) -> Ap
             dest.display(),
             source.display()
         ),
-        reason: scryer_application::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+        reason: ImportReason::DestinationAliasUnknown.code(),
     }
 }
 
@@ -2210,7 +2192,7 @@ fn import_source_left_aside(source: &Path, dest: &Path, at: &Path, why: &str) ->
             at.display(),
             dest.display()
         ),
-        reason: scryer_application::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+        reason: ImportReason::DestinationAliasUnknown.code(),
         facts: vec![kept_path_fact(at)],
     }
 }
@@ -2370,7 +2352,7 @@ fn import_symlink_source(
                     source.display(),
                     dest.display()
                 ),
-                reason: scryer_application::error_reasons::import::IO_FAILED,
+                reason: scryer_application::ImportReason::IoFailed.code(),
             });
         }
         let symlink_target = build_destination_symlink_target(dest, resolved_target);
@@ -3055,7 +3037,7 @@ fn took_back(error: AppError, source: &Path, dest: &Path, landed: Landed<'_>) ->
     match (taken_back, landed) {
         (TakeBack::KeptForSource, Landed::Copy { .. }) => AppError::RepositoryFailedWithFacts {
             message,
-            reason: scryer_application::error_reasons::import::COPY_KEPT_SOURCE_GONE,
+            reason: ImportReason::CopyKeptSourceGone.code(),
             facts: vec![RefusalFact {
                 key: scryer_application::error_reasons::import::KEPT_PATH_FACT,
                 value: RefusalFactValue::Text(dest.display().to_string()),
@@ -3191,10 +3173,7 @@ fn prove_import_source_cleanup_blocking(
     // file was put back.
     let (_, source_mark) = match read_import_source_at_start(&guard.source_path, read_source) {
         Ok(read) => read,
-        Err(error)
-            if error.reason()
-                == Some(scryer_application::error_reasons::import::FILE_NOT_FOUND) =>
-        {
+        Err(error) if ImportReason::of(&error) == Some(ImportReason::FileNotFound) => {
             tracing::info!(
                 source = %guard.source_path.display(),
                 destination = %final_dest_path.display(),
@@ -3345,7 +3324,7 @@ fn aside_removal_result(source: &Path, dest: &Path, answer: AsideRemoval) -> App
                 source.display(),
                 at.display()
             ),
-            reason: scryer_application::error_reasons::import::DESTINATION_ALIAS_UNKNOWN,
+            reason: ImportReason::DestinationAliasUnknown.code(),
             facts: vec![kept_path_fact(&at)],
         }),
         AsideRemoval::NotRemoved(error) => Err(AppError::Repository(format!(
@@ -4202,7 +4181,7 @@ fn reconcile_existing_destination(
                     "import destination appeared with different content: {}",
                     dest.display()
                 ),
-                reason: scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS,
+                reason: ImportReason::DestinationContentDiffers.code(),
                 facts: Vec::new(),
             });
         }
@@ -4213,7 +4192,7 @@ fn reconcile_existing_destination(
                 "a file changed while the two were compared",
             ));
         }
-        disk::Check::Unread(said) => return Err(adoption_unread(source, dest, &said)),
+        disk::Check::Unread(said) => return Err(adoption_unread(source, dest, &said.to_string())),
     }
     // A destination of the same content that the cheap look called distinct
     // without file numbers to rely on, a link, or a path on a share, may
@@ -4957,7 +4936,7 @@ impl From<io::Error> for ImportFileWorkerError {
     fn from(error: io::Error) -> Self {
         Self::Repository {
             message: format!("failed to write import worker event: {error}"),
-            reason: Some(import_io_reason(&error).to_string()),
+            reason: Some(import_io_reason(&error).code().to_string()),
             kept_path: None,
             source_fault: None,
         }
@@ -5032,7 +5011,7 @@ fn write_import_worker_event(
     let mut output = output
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    serde_json::to_writer(&mut *output, event).map_err(io::Error::other)?;
+    scryer_codec::json::to_writer(&mut *output, event).map_err(io::Error::from)?;
     output.write_all(b"\n")?;
     output.flush()
 }
@@ -5048,7 +5027,8 @@ fn read_import_worker_request(
     {
         return Err("import worker control pipe closed".to_string());
     }
-    serde_json::from_str(&line).map_err(|error| format!("invalid import worker request: {error}"))
+    scryer_codec::json::from_str(&line)
+        .map_err(|error| format!("invalid import worker request: {error}"))
 }
 
 fn import_worker_request_nonce(request: &ImportFileWorkerRequest) -> (u16, u64) {
@@ -5388,7 +5368,7 @@ async fn spawn_import_file_worker(
     let stdout = child.stdout.take().ok_or_else(|| {
         AppError::Repository("import file worker stdout was unavailable".to_string())
     })?;
-    let mut payload = serde_json::to_vec(request).map_err(|error| {
+    let mut payload = scryer_codec::json::to_vec(request).map_err(|error| {
         AppError::Repository(format!("failed to encode import worker request: {error}"))
     })?;
     payload.push(b'\n');
@@ -5556,7 +5536,7 @@ async fn next_import_worker_event(
             }
             Err(_) => return Err(cancel_stalled_import_worker(session).await),
         };
-        let event: ImportFileWorkerEvent = serde_json::from_str(&line).map_err(|error| {
+        let event: ImportFileWorkerEvent = scryer_codec::json::from_str(&line).map_err(|error| {
             AppError::ManualReconciliationRequired(format!(
                 "filesystem worker returned invalid output: {error}; inspect source and destination"
             ))
@@ -6330,6 +6310,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_destination_guard_with_an_unreadable_folder_says_so() {
+        let error = scryer_codec::json::from_str::<ImportDestinationGuard>(
+            r#"{"requested_path":"/m/a.mkv","approved_parent":{"path":"/m","resolved":"/m","read":"not a mark"}}"#,
+        )
+        .map(|_| ())
+        .unwrap_err();
+        assert_eq!(
+            error.cause(),
+            Some(&scryer_codec::json::JsonCause::RefusedBecause(
+                "unreadable approved destination folder"
+            ))
+        );
+    }
+
     // The parent routes on these variants, so they must come back as
     // themselves after crossing the worker's stdout, not as repository text.
     #[test]
@@ -6369,17 +6364,19 @@ mod tests {
 
     #[test]
     fn worker_error_round_trip_preserves_io_kind_without_reading_its_message() {
-        use scryer_application::error_reasons::import;
         for (kind, reason) in [
-            (io::ErrorKind::NotFound, import::FILE_NOT_FOUND),
-            (io::ErrorKind::PermissionDenied, import::PERMISSION_DENIED),
-            (io::ErrorKind::StorageFull, import::DISK_FULL),
-            (io::ErrorKind::Other, import::IO_FAILED),
+            (io::ErrorKind::NotFound, ImportReason::FileNotFound),
+            (
+                io::ErrorKind::PermissionDenied,
+                ImportReason::PermissionDenied,
+            ),
+            (io::ErrorKind::StorageFull, ImportReason::DiskFull),
+            (io::ErrorKind::Other, ImportReason::IoFailed),
         ] {
             let error = io::Error::new(kind, "wording has no meaning");
             let result =
                 round_trip_worker_error(import_io_error(&error, "context may change".into()));
-            assert_eq!(result.reason(), Some(reason));
+            assert_eq!(ImportReason::of(&result), Some(reason));
         }
     }
 
@@ -6410,7 +6407,10 @@ mod tests {
 
         let error = round_trip_worker_error(import_destination_is_source(source, dest));
         assert!(error.requires_manual_reconciliation(), "{error:?}");
-        assert_eq!(error.reason(), Some(import::DESTINATION_IS_SOURCE));
+        assert_eq!(
+            ImportReason::of(&error),
+            Some(ImportReason::DestinationIsSource)
+        );
 
         for error in [
             import_destination_alias_unknown(source, dest, "the source did not read"),
@@ -6424,7 +6424,10 @@ mod tests {
         let left = import_source_left_aside(source, dest, aside, "left aside");
         let error = round_trip_worker_error(left.clone());
         assert!(error.requires_manual_reconciliation(), "{error:?}");
-        assert_eq!(error.reason(), Some(import::DESTINATION_ALIAS_UNKNOWN));
+        assert_eq!(
+            ImportReason::of(&error),
+            Some(ImportReason::DestinationAliasUnknown)
+        );
         assert_eq!(error.refusal_facts(), left.refusal_facts());
         assert_eq!(
             error.refusal_facts(),
@@ -6436,14 +6439,17 @@ mod tests {
 
         let kept = AppError::RepositoryFailedWithFacts {
             message: "copy verification failed".into(),
-            reason: import::COPY_KEPT_SOURCE_GONE,
+            reason: ImportReason::CopyKeptSourceGone.code(),
             facts: vec![RefusalFact {
                 key: import::KEPT_PATH_FACT,
                 value: RefusalFactValue::Text(dest.display().to_string()),
             }],
         };
         let error = round_trip_worker_error(kept.clone());
-        assert_eq!(error.reason(), Some(import::COPY_KEPT_SOURCE_GONE));
+        assert_eq!(
+            ImportReason::of(&error),
+            Some(ImportReason::CopyKeptSourceGone)
+        );
         assert_eq!(error.refusal_facts(), kept.refusal_facts());
 
         let unknown = ImportFileWorkerError::ManualReconciliationRequired {
@@ -7877,8 +7883,8 @@ mod tests {
         let error = validate_import_destination_guard(&guard, &dest)
             .expect_err("changed parent should be rejected");
         assert_eq!(
-            error.reason(),
-            Some(scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED)
+            ImportReason::of(&error),
+            Some(ImportReason::DestinationParentChanged)
         );
     }
 
@@ -8032,8 +8038,8 @@ mod tests {
         )
         .expect_err("changed parent should be rejected");
         assert_eq!(
-            error.reason(),
-            Some(scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED)
+            ImportReason::of(&error),
+            Some(ImportReason::DestinationParentChanged)
         );
         assert_eq!(
             std::fs::read(old_parent.join("Imported.Movie.mkv")).expect("read placed destination"),
@@ -8204,8 +8210,8 @@ mod tests {
             Err(error) => {
                 assert!(error.requires_manual_reconciliation(), "{error:?}");
                 assert_eq!(
-                    error.reason(),
-                    Some(scryer_application::error_reasons::import::DESTINATION_IS_SOURCE),
+                    ImportReason::of(&error),
+                    Some(ImportReason::DestinationIsSource),
                     "{error:?}"
                 );
                 MoveEnding::LibraryFile
@@ -8569,7 +8575,7 @@ mod tests {
             matches!(
                 &error,
                 AppError::ManualReconciliationRefused { reason, .. }
-                    if *reason == scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS
+                    if *reason == ImportReason::DestinationContentDiffers.code()
             ),
             "{error:?}"
         );
@@ -8607,7 +8613,7 @@ mod tests {
             matches!(
                 &error,
                 AppError::ManualReconciliationRefused { reason, .. }
-                    if *reason == scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS
+                    if *reason == ImportReason::DestinationContentDiffers.code()
             ),
             "{error:?}"
         );
@@ -9543,7 +9549,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_source_replaced_by_a_dangling_link_is_a_file_not_found() {
-        use scryer_application::error_reasons::import;
         let temp = tempfile::tempdir().expect("tempdir");
         let source = temp.path().join("sample-source.mkv");
         std::fs::write(&source, b"synthetic video bytes").expect("write source");
@@ -9556,13 +9561,12 @@ mod tests {
         });
 
         let error = result.expect_err("the source is gone");
-        assert_eq!(error.reason(), Some(import::FILE_NOT_FOUND));
+        assert_eq!(ImportReason::of(&error), Some(ImportReason::FileNotFound));
         assert!(!dest.exists() && !scryer_application::import_staging_path(&dest).exists());
     }
 
     #[test]
     fn a_source_replaced_by_a_folder_is_not_a_regular_file() {
-        use scryer_application::error_reasons::import;
         let temp = tempfile::tempdir().expect("tempdir");
         let source = temp.path().join("sample-source.mkv");
         std::fs::write(&source, b"synthetic video bytes").expect("write source");
@@ -9574,7 +9578,7 @@ mod tests {
         });
 
         let error = result.expect_err("the source is a folder");
-        assert_eq!(error.reason(), Some(import::IO_FAILED));
+        assert_eq!(ImportReason::of(&error), Some(ImportReason::IoFailed));
         let said = error.to_string();
         assert!(
             said.contains("source preflight: repository: import path is not a regular file"),
@@ -9587,7 +9591,6 @@ mod tests {
     /// words and codes it.
     #[test]
     fn a_refused_copy_is_worded_and_coded_by_where_it_stopped() {
-        use scryer_application::error_reasons::import;
         let temp = tempfile::tempdir().expect("tempdir");
         let source = temp.path().join("sample-source.mkv");
         std::fs::write(&source, b"synthetic video bytes").expect("write source");
@@ -9614,7 +9617,7 @@ mod tests {
         );
         #[cfg(unix)]
         assert!(said.contains("copy: Bad file descriptor"), "{said}");
-        assert_eq!(dropped.reason(), Some(import::IO_FAILED));
+        assert_eq!(ImportReason::of(&dropped), Some(ImportReason::IoFailed));
 
         let said = refused(StagedStep::Transfer, raw(5), 1).to_string();
         assert!(
@@ -9623,9 +9626,9 @@ mod tests {
         );
 
         let missing = refused(StagedStep::SourceBefore, io(io::ErrorKind::NotFound), 1);
-        assert_eq!(missing.reason(), Some(import::FILE_NOT_FOUND));
+        assert_eq!(ImportReason::of(&missing), Some(ImportReason::FileNotFound));
         let full = refused(StagedStep::Transfer, io(io::ErrorKind::StorageFull), 1);
-        assert_eq!(full.reason(), Some(import::DISK_FULL));
+        assert_eq!(ImportReason::of(&full), Some(ImportReason::DiskFull));
 
         let uncleared = refused(
             StagedStep::ClearStaged,
@@ -9637,7 +9640,10 @@ mod tests {
             said.contains("import copy failed before attempt 2"),
             "{said}"
         );
-        assert_eq!(uncleared.reason(), Some(import::PERMISSION_DENIED));
+        assert_eq!(
+            ImportReason::of(&uncleared),
+            Some(ImportReason::PermissionDenied)
+        );
 
         assert!(refused(StagedStep::Transfer, StagedCause::Cancelled, 1).is_canceled());
 
@@ -9649,7 +9655,7 @@ mod tests {
             said.contains("source verification: repository: import source changed during import"),
             "{said}"
         );
-        assert_eq!(restored.reason(), Some(import::IO_FAILED));
+        assert_eq!(ImportReason::of(&restored), Some(ImportReason::IoFailed));
 
         let not_a_file = refused(StagedStep::SourceHandle, StagedCause::SourceNotAFile, 1);
         let said = not_a_file.to_string();
@@ -9657,7 +9663,7 @@ mod tests {
             said.contains("source validation: repository: import path is not a regular file"),
             "{said}"
         );
-        assert_eq!(not_a_file.reason(), Some(import::IO_FAILED));
+        assert_eq!(ImportReason::of(&not_a_file), Some(ImportReason::IoFailed));
     }
 
     /// A copy that holds the destination name and then finds the source
@@ -9961,8 +9967,6 @@ mod tests {
 
     #[test]
     fn a_copy_whose_name_does_not_read_is_kept_beside_a_look_alike_source() {
-        use scryer_application::error_reasons::import;
-
         let temp = tempfile::tempdir().expect("tempdir");
         let source = temp.path().join("sample-source.mkv");
         let dest = temp.path().join("Sample.Title.mkv");
@@ -10001,8 +10005,8 @@ mod tests {
         .expect_err("the copy did not read");
 
         assert_eq!(
-            error.reason(),
-            Some(import::COPY_KEPT_SOURCE_GONE),
+            ImportReason::of(&error),
+            Some(ImportReason::CopyKeptSourceGone),
             "{error:?}"
         );
         assert_eq!(
@@ -10063,8 +10067,8 @@ mod tests {
         .expect_err("a corrupted copy must not be imported");
 
         assert_eq!(
-            error.reason(),
-            Some(import::COPY_KEPT_SOURCE_GONE),
+            ImportReason::of(&error),
+            Some(ImportReason::CopyKeptSourceGone),
             "{error:?}"
         );
         assert_eq!(
@@ -10210,7 +10214,10 @@ mod tests {
             .expect_err("the source no longer holds the file");
 
             use scryer_application::error_reasons::import;
-            assert_eq!(error.reason(), Some(import::COPY_KEPT_SOURCE_GONE));
+            assert_eq!(
+                ImportReason::of(&error),
+                Some(ImportReason::CopyKeptSourceGone)
+            );
             assert_eq!(
                 error.refusal_facts(),
                 [RefusalFact {
@@ -10314,10 +10321,7 @@ mod tests {
 
         let missing = temp.path().join("absent-source.mkv");
         let error = snapshot_import_source_blocking(missing.clone()).expect_err("missing");
-        assert_eq!(
-            error.reason(),
-            Some(scryer_application::error_reasons::import::FILE_NOT_FOUND)
-        );
+        assert_eq!(ImportReason::of(&error), Some(ImportReason::FileNotFound));
         assert!(!missing.exists());
     }
 
@@ -10348,8 +10352,8 @@ mod tests {
         let missing = ensure_expected_source_snapshot(&source, &fingerprint, Some(&snapshot))
             .expect_err("missing source");
         assert_eq!(
-            missing.reason(),
-            Some(scryer_application::error_reasons::import::FILE_NOT_FOUND),
+            ImportReason::of(&missing),
+            Some(ImportReason::FileNotFound),
             "{missing:?}"
         );
     }
@@ -10413,7 +10417,10 @@ mod tests {
         set(0o755);
         for error in [cleanup, start] {
             assert!(error.requires_manual_reconciliation(), "{error:?}");
-            assert_eq!(error.reason(), Some(import::DESTINATION_ALIAS_UNKNOWN));
+            assert_eq!(
+                ImportReason::of(&error),
+                Some(ImportReason::DestinationAliasUnknown)
+            );
             assert_eq!(error.refusal_facts(), &kept);
         }
         assert_eq!(
@@ -10706,8 +10713,8 @@ mod tests {
             };
             let error = outcome.expect_err("the name is occupied");
             assert_eq!(
-                error.reason(),
-                Some(scryer_application::error_reasons::import::DESTINATION_OCCUPIED),
+                ImportReason::of(&error),
+                Some(ImportReason::DestinationOccupied),
                 "fast {fast}: {error}"
             );
             assert_eq!(
@@ -11271,8 +11278,8 @@ mod tests {
         .expect_err("same source and final dest should fail cleanup");
 
         assert_eq!(
-            error.reason(),
-            Some(scryer_application::error_reasons::import::DESTINATION_IS_SOURCE)
+            ImportReason::of(&error),
+            Some(ImportReason::DestinationIsSource)
         );
         assert!(source.exists());
         assert!(dest.exists());

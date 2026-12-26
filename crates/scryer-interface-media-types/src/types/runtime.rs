@@ -1,6 +1,6 @@
 use super::{JobRunPayload, Long, MediaFacetValue, RuntimePathStyleValue, SubsystemValue};
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, SimpleObject};
 
 /// Audio stream metadata for a media file.
 #[derive(SimpleObject, Clone)]
@@ -320,6 +320,9 @@ pub struct InstanceFeaturesPayload {
     pub disabled_facets: Vec<MediaFacetValue>,
     /// Subsystems an administrator hid in the web app for the whole instance.
     pub hidden_subsystems: Vec<SubsystemValue>,
+    /// Whether an administrator allows adult content on this instance. A user
+    /// can opt in to adult titles only while this is true.
+    pub adult_content_allowed: bool,
     /// Facets the current user can view, request into, add titles to or
     /// manage a library of.
     pub viewable_facets: Vec<MediaFacetValue>,
@@ -370,10 +373,10 @@ pub struct DirectoryEntryPayload {
     /// Bytes available on the entry's volume. Read only for an entry that has
     /// a storageKind; null for every other entry and when the volume cannot
     /// be inspected.
-    pub available_bytes: Option<i64>,
+    pub available_bytes: Option<Long>,
     /// Total bytes on the entry's volume, null in the same cases as
     /// availableBytes.
-    pub total_bytes: Option<i64>,
+    pub total_bytes: Option<Long>,
 }
 
 impl DirectoryEntryPayload {

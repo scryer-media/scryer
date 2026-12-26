@@ -176,8 +176,8 @@ impl AppUseCase {
         sensitive_paths: &[(String, String)],
     ) -> (KnownValues, Vec<String>) {
         let mut known = KnownValues::new();
-        for word in ["movie", "series", "anime"] {
-            known.protect(word);
+        for definition in crate::facet_definitions() {
+            known.protect(definition.id);
         }
         let incomplete = self.harvest_known_values(actor, &mut known).await;
         for value in sensitive_values {
@@ -281,7 +281,7 @@ fn json_record(line: &str) -> Option<serde_json::Map<String, Value>> {
     if !trimmed.starts_with('{') {
         return None;
     }
-    match serde_json::from_str::<Value>(trimmed) {
+    match scryer_codec::json::from_str::<Value>(trimmed) {
         Ok(Value::Object(map)) => Some(map),
         _ => None,
     }

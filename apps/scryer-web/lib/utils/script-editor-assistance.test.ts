@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { history, undo, insertNewlineAndIndent } from "@codemirror/commands";
-import { ensureSyntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import {
   formatScriptIndentation,
   scriptAssistance,
@@ -35,7 +35,8 @@ function stateFor(
       EditorState.readOnly.of(readOnly),
     ],
   });
-  assert.ok(ensureSyntaxTree(state, state.doc.length, 1000));
+  // No time limit: the parse is finite, and a slow machine must not cut it off.
+  assert.ok(ensureSyntaxTree(state, state.doc.length, Infinity));
   return state;
 }
 function format(language: ScriptEditorLanguage, doc: string, readOnly = false) {
@@ -237,5 +238,93 @@ for (const [language, source] of [
 ] as const) {
   test(`${language}: formatting preserves multiline literal contents`, () => {
     assert.equal(format(language, source).result, source);
+  });
+}
+
+/**
+ * Makes a state whose first parse is cut off after one step, as on a busy
+ * machine. The clock then stands still, so nothing later runs out of time.
+ */
+function stateWithParseCutOff(
+  context: TestContext,
+  language: ScriptEditorLanguage,
+  doc: string,
+) {
+  let now = 0;
+  let step = 1000;
+  context.mock.method(Date, "now", () => (now += step));
+  const state = EditorState.create({
+    doc,
+    extensions: [scriptLanguageExtensions(language)],
+  });
+  step = 0;
+  return state;
+}
+
+test("a literal is recognized when the first parse was cut off", (context) => {
+  const doc = 'print("SCR")';
+  const state = stateWithParseCutOff(context, "python", doc);
+  assert.ok(syntaxTree(state).length < doc.length);
+  assert.equal(
+    scriptCompletions(
+      "python",
+      "SCHEDULE",
+      t,
+    )(new CompletionContext(state, doc.indexOf("SCR") + 3, true)),
+    null,
+  );
+});
+
+const longShellPrefix = "echo hello\n".repeat(400);
+
+test("a comment past the first parsed part of a long script is recognized", (context) => {
+  context.mock.method(Date, "now", () => 0);
+  const doc = `${longShellPrefix}# echo $SCR`;
+  const state = EditorState.create({
+    doc,
+    extensions: [scriptLanguageExtensions("shell")],
+  });
+  assert.ok(syntaxTree(state).length < doc.length);
+  assert.equal(
+    scriptCompletions(
+      "shell",
+      "SCHEDULE",
+      t,
+    )(new CompletionContext(state, doc.length, true)),
+    null,
+  );
+});
+
+for (const [language, prefix, source, expected] of [
+  [
+    "shell",
+    longShellPrefix,
+    "echo 'if true; then'\necho done",
+    "echo 'if true; then'\necho done",
+  ],
+  [
+    "python",
+    "print(1)\n".repeat(500),
+    'if True:\n print("hello")',
+    'if True:\n    print("hello")',
+  ],
+] as const) {
+  test(`${language}: formatting reaches past the first parsed part of a long script`, (context) => {
+    context.mock.method(Date, "now", () => 0);
+    const editor = {
+      state: EditorState.create({
+        doc: prefix + source,
+        extensions: [scriptLanguageExtensions(language)],
+      }),
+      dispatch: (spec: TransactionSpec) => {
+        editor.state = editor.state.update(spec).state;
+      },
+    };
+    assert.ok(syntaxTree(editor.state).length < editor.state.doc.length);
+    assert.equal(
+      formatScriptIndentation(editor as unknown as EditorView),
+      true,
+    );
+    assert.equal(editor.state.doc.toString(), prefix + expected);
   });
 }

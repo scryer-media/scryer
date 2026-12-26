@@ -209,6 +209,19 @@ pub(crate) struct PreparedComponentSandbox {
     pub(crate) _scratch: ScratchDir,
 }
 
+/// [`build_component_sandbox`] away from the async worker: creating the scratch
+/// folder and opening the preopens are blocking filesystem calls.
+pub(crate) async fn prepare_component_sandbox(
+    preopens: &[PreopenSpec],
+) -> AppResult<PreparedComponentSandbox> {
+    let preopens = preopens.to_vec();
+    tokio::task::spawn_blocking(move || build_component_sandbox(&preopens))
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("plugin sandbox setup did not finish: {error}"))
+        })?
+}
+
 /// Build the WASI Preview 2 sandbox for one component invocation.
 ///
 /// Directory authority is exactly the spec's preopens (read-only source,
@@ -296,7 +309,7 @@ pub(crate) fn client_folder_unreachable(
         None => "it is not the full path of a folder",
     };
     AppError::validation_refused_with_facts(
-        integration::DOWNLOAD_CLIENT_FOLDER_UNREACHABLE,
+        scryer_application::IntegrationReason::DownloadClientFolderUnreachable,
         format!("The folder in the download client's {setting} setting cannot be used: {why}."),
         vec![
             RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT, setting),
@@ -587,8 +600,10 @@ mod tests {
 
         use scryer_application::error_reasons::integration;
         assert_eq!(
-            error.validation_reason(),
-            Some(integration::DOWNLOAD_CLIENT_FOLDER_UNREACHABLE)
+            error
+                .validation_reason()
+                .and_then(scryer_application::IntegrationReason::parse),
+            Some(scryer_application::IntegrationReason::DownloadClientFolderUnreachable)
         );
         assert_eq!(
             error.refusal_facts(),

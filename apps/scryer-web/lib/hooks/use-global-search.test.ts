@@ -210,6 +210,47 @@ test("interactive search preserves gateway relevance over popularity in every fa
   }
 });
 
+test("a title search with no known facet asks for nothing", async () => {
+  let queries = 0;
+  const statuses: string[] = [];
+  const { useGlobalSearch: renderSearch } = loadGlobalSearch({
+    "@/lib/context/global-status-context": {
+      useGlobalStatus: () => (status: string) => statuses.push(status),
+    },
+    react: {
+      useState: (initial: unknown) => [
+        typeof initial === "function" ? initial() : initial,
+        () => {},
+      ],
+      useRef: (current: unknown) => ({ current }),
+      useEffect: () => {},
+      useMemo: (compute: () => unknown) => compute(),
+      useCallback: (callback: unknown) => callback,
+    },
+    urql: {
+      useClient: () => ({
+        query: () => {
+          queries += 1;
+          return { toPromise: async () => ({ data: {} }) };
+        },
+      }),
+    },
+  });
+  const search = renderSearch({
+    authenticatedUser: {
+      id: "requester",
+      username: "requester",
+      appPermissions: [],
+      libraryPermissions: [],
+    },
+    queueFacet: null,
+    uiLanguage: "eng",
+  });
+  assert.deepEqual(await search.runTvdbSearch("Quiet Meridian"), []);
+  assert.equal(queries, 0);
+  assert.deepEqual(statuses, ["status.facetRequired"]);
+});
+
 function searchItem(
   overrides: Partial<MetadataTvdbSearchItem>,
 ): MetadataTvdbSearchItem {

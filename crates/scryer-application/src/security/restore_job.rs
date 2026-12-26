@@ -682,7 +682,7 @@ pub fn read_restore_job(data_dir: &Path) -> AppResult<Option<RestoreJobStatus>> 
         .if_present()
         .map_err(|e| AppError::Repository(format!("could not read restore status: {e}")))?;
     bytes
-        .map(|bytes| serde_json::from_slice(&bytes))
+        .map(|bytes| scryer_codec::json::from_slice(&bytes))
         .transpose()
         .map_err(|e| AppError::Repository(format!("invalid restore status record: {e}")))
 }
@@ -695,7 +695,7 @@ fn persist_status(path: &Path, status: &RestoreJobStatus) -> AppResult<()> {
     #[cfg(windows)]
     protect_restore_record(file.path())
         .map_err(|e| AppError::Repository(format!("could not protect restore status: {e}")))?;
-    serde_json::to_writer(&mut file, status)
+    scryer_codec::json::to_writer(&mut file, status)
         .map_err(|e| AppError::Repository(format!("could not encode restore status: {e}")))?;
     file.flush()
         .map_err(|e| AppError::Repository(format!("could not flush restore status: {e}")))?;

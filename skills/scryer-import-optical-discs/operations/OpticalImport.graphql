@@ -1,0 +1,97 @@
+# One optical import: its read, selection and attention code.
+# Variables: {"id": "..."}
+query OpticalImport($id: ID!) {
+  opticalImport(id: $id) {
+    id
+    driveId
+    discLabel
+    discType
+    state
+    readPhase
+    selectionPhase
+    attempt
+    attentionCode
+    attentionFacts
+    readerKind
+    readersTried {
+      reader
+      endCode
+      readBytes
+      totalBytes
+      cause {
+        kind
+        file
+        count
+        of
+        expectedBytes
+        actualBytes
+        message
+        error
+        exitStatus
+        uploadStage
+        uploadFault
+        uploadStatus
+        uploadRefusal
+      }
+    }
+    readAttempts {
+      attempt
+      mostAttempts
+      finishedFiles
+      totalFiles
+      lastFailure
+      retryAt
+    }
+    readDetail
+    readCause {
+      kind
+      file
+      count
+      of
+      expectedBytes
+      actualBytes
+      message
+      error
+      exitStatus
+      uploadStage
+      uploadFault
+      uploadStatus
+      uploadRefusal
+    }
+    readerChoice
+    hashesUnverified
+    earlierReadKept
+    discRelease
+    discEjectCode
+    totalBytes
+    receivedBytes
+    readerReadBytes
+    readerTotalBytes
+    readerPhase
+    copyMode
+    discPlace
+    discUploadReason
+    titleScan
+    titleScanCode
+    titleId
+    titleName
+    titleFacet
+    qualityProfileName
+    answers {
+      acceptUnvouched
+      acceptUnvouchedDefault
+      acceptedBy
+      acceptedAt
+      existingFiles
+    }
+    progress {
+      state
+      stageCounts {
+        stage
+        count
+      }
+    }
+    expiresAt
+    viewerCanCancel
+  }
+}

@@ -1203,7 +1203,8 @@ fn sets_not_stored_or_unreadable_stay_unknown() {
 // ── Episode shapes ─────────────────────────────────────────────────────────
 
 fn show_input() -> LifecycleInput {
-    let mut show = super::super::facts::tests::faceted_title(None, MediaFacet::Series);
+    let mut show =
+        super::super::facts::tests::faceted_title(None, scryer_domain::MediaFacet::Series);
     show.id = "title-show".to_string();
     built_input_for(&show)
 }

@@ -230,6 +230,8 @@ const fi: LocaleDictionary = {
     "Scryer käyttää jo tätä verkkoasetusta, joten uudelleenkäynnistystä ei tarvita.",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer ei voi käynnistää itseään uudelleen tässä. Käynnistä se uudelleen samalla tavalla kuin käynnistit sen.",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "Valitse maa sen kaksikirjaimisella koodilla.",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "Viiveprofiilien luettelo on virheellinen.",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -238,6 +240,8 @@ const fi: LocaleDictionary = {
     "Jakoprofiili on virheellinen.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "Tämä latauspalvelu ei voi poistaa latauksen tiedostoja.",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "Tämä latauspalvelu ei voi ottaa tätä julkaisua vastaan: tarvittava pyyntö on suurempi kuin Scryer lähettää tälle palvelulle.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "Tuonti käyttää yhä tämän latauksen tiedostoja. Poista se ilman niitä tai yritä myöhemmin uudelleen.",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -347,6 +351,8 @@ const fi: LocaleDictionary = {
   "error.fallback.failedToSave": "Tallennus epäonnistui",
   "error.fallback.failedToUpdateFacetVisibility":
     "Näytettävien mediatyyppien päivitys epäonnistui.",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "Aikuisille tarkoitettujen nimikkeiden näyttämisen päivitys epäonnistui.",
   "error.fallback.failedToUpdateSponsorPreference":
     "Tue-asetuksen päivitys epäonnistui.",
   "error.fallback.importFailed": "Tuonti epäonnistui",
@@ -672,17 +678,26 @@ const fi: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "API-avaimen omistajaa ei ole enää olemassa.",
   "error.reason.API_KEY_VALUE_INVALID": "Virheellinen API-avain.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "API-avaimelle voi antaa vain oikeuksia, jotka sinulla on.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "API-avain ei voi hallita käyttäjiä tai oikeuksia.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "Tälle API-avaimelle valittua kirjastoa ei ole olemassa.",
-  "error.reason.API_KEY_NOT_FOUND": "Sinulla ei ole aktiivista API-avainta tällä tunnuksella.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "Tälle API-avaimelle ei annettu oikeutta tähän.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "API-avaimelle voi antaa vain oikeuksia, jotka sinulla on.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "API-avain ei voi hallita käyttäjiä tai oikeuksia.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Tälle API-avaimelle valittua kirjastoa ei ole olemassa.",
+  "error.reason.API_KEY_NOT_FOUND":
+    "Sinulla ei ole aktiivista API-avainta tällä tunnuksella.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Tälle API-avaimelle ei annettu oikeutta tähän.",
   "apiKeys.permissions.selectEverything": "Valitse kaikki sallittu",
-  "apiKeys.permissions.description": "Avain voi tehdä vain sen, mitä sille tässä annetaan ja mitä voit itse tehdä. Avain ei voi koskaan hallita käyttäjiä tai oikeuksia.",
+  "apiKeys.permissions.description":
+    "Avain voi tehdä vain sen, mitä sille tässä annetaan ja mitä voit itse tehdä. Avain ei voi koskaan hallita käyttäjiä tai oikeuksia.",
   "apiKeys.permissions.mcpAccess": "Salli MCP",
-  "apiKeys.permissions.mcpAccessDescription": "Anna tekoälyavustajien käyttää tätä avainta Scryerin MCP-päätepisteen kautta.",
-  "apiKeys.permissions.chooseSome": "Valitse tälle API-avaimelle vähintään yksi oikeus.",
-  "apiKeys.permissions.unableToSave": "Tämän API-avaimen käyttöoikeuksia ei voitu tallentaa.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Anna tekoälyavustajien käyttää tätä avainta Scryerin MCP-päätepisteen kautta.",
+  "apiKeys.permissions.chooseSome":
+    "Valitse tälle API-avaimelle vähintään yksi oikeus.",
+  "apiKeys.permissions.unableToSave":
+    "Tämän API-avaimen käyttöoikeuksia ei voitu tallentaa.",
   "apiKeys.permissions.fullAccess": "Täysi käyttöoikeus",
   "apiKeys.permissions.limited": "Rajoitettu",
   "apiKeys.permissions.mcp": "MCP",
@@ -690,7 +705,8 @@ const fi: LocaleDictionary = {
   "apiKeys.permissions.editTitle": "API-avaimen käyttöoikeudet",
   "apiKeys.permissions.editDescription": "Valitse, mitä ”{{label}}” saa tehdä.",
   "apiKeys.permissions.limitKey": "Rajoita tämä avain valittuihin oikeuksiin",
-  "apiKeys.permissions.limitKeyDescription": "Rajoitetulle avaimelle ei voi enää antaa täyttä käyttöoikeutta.",
+  "apiKeys.permissions.limitKeyDescription":
+    "Rajoitetulle avaimelle ei voi enää antaa täyttä käyttöoikeutta.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Sovelluksen päivitysilmoitus ei ole saatavilla.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -741,6 +757,16 @@ const fi: LocaleDictionary = {
     "Lisätiedoston jonoon lisääminen tukee vain nimikkeen ja yksittäisen jakson tasoa.",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "Lisätiedoston nimiketason jonoon lisääminen tukee vain elokuvanimikkeitä.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB ei tunne tätä AniDB-tunnistetta.",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB:llä ei ole käyttökelpoista tietuetta tälle sarjalle.",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "Metatietopalvelu ei tällä hetkellä lisää sarjoja AniDB- tai MyAnimeList-tunnisteiden perusteella.",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "Tälle MyAnimeList-tunnisteelle ei löytynyt sarjaa.",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "Tämän animen metatietoja kerätään vielä. Yritä myöhemmin uudelleen.",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "Parhaan julkaisun hakua ei tueta kokoelmatasolla.",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -1179,6 +1205,8 @@ const fi: LocaleDictionary = {
     "Latauspalvelun asetuksissa olevaa kansiota {{folder}} ei voi käyttää. Tarkista, että se on olemassa olevan kansion koko polku ja että Scryer pääsee siihen.",
   "error.weaverVersionUnsupportedNamed":
     "Torrentit vaativat Weaverin version {{requiredVersion}} tai uudemman; tämä Weaver ilmoittaa versioksi {{reportedVersion}}.",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "Latauspalvelu {{clientName}} ei voi ottaa tätä julkaisua vastaan: tarvittavan pyynnön koko on {{requestBytes}}, ja tämän palvelun raja on {{limitBytes}}.",
   "error.unprovenLinkLeftBehindNamed":
     "Kohteeseen tehtyä linkkiä ei voitu todentaa lähteeksi eikä sitä voitu poistaa, joten se on yhä polussa {{leftBehindPath}}. Lähde säilytettiin; tarkista kyseinen polku ennen uutta yritystä.",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -2270,6 +2298,8 @@ const fi: LocaleDictionary = {
     "Kansio on jo tämän kirjaston juuri. Säilytä olemassa oleva juuri lisäämättä sitä uudelleen.",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "Kirjastoilla on oltava vähintään yksi juurikansio.",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "Tässä kirjastossa tai juuressa on nimike, jonka mediatyyppiä tämä Scryer-versio ei osaa lukea, joten sitä ei voi poistaa.",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "Poistettavan juuren alla oleva nimike on varattu siirron tai poiston vuoksi. Yritä uudelleen, kun se on valmis.",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -2350,6 +2380,8 @@ const fi: LocaleDictionary = {
     "Kohde muuttui vertailun aikana. Lähde säilytettiin; yritä uudelleen, kun tiedostot eivät enää muutu.",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "Kohteen kopio ei enää sisällä sisältöä, jonka tämä siirto todensi lähteen kanssa identtiseksi. Lähde säilytettiin; yritä uudelleen verrataksesi tiedostot uudelleen.",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "Kohteessa on nimike, jonka mediatyyppiä tämä Scryer-versio ei osaa lukea, joten nimikkeitä ei voi siirtää sinne.",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "Kohteessa ei ole riittävästi vapaata tilaa tälle tiedostolle. Lähde säilytettiin; vapauta sieltä tilaa ja yritä uudelleen.",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -3143,6 +3175,8 @@ const fi: LocaleDictionary = {
     "Tämä liitännäinen on estetty tässä Scryerin versiossa, joten sitä ei voi testata.",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "Liitännäisten brotli-purkua ei ole käännetty tähän kohteeseen.",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "Tämä liitännäinen on sisäänrakennettu Scryeriin ja päivittyy sen mukana.",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "Tämä on mukana toimitettu liitännäinen; poista ladattu korvaava versio ennen paikallisen käännöksen lähettämistä.",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -3201,6 +3235,10 @@ const fi: LocaleDictionary = {
     "Komponentin korvaaminen muutti liitännäisen tunnisteen.",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "Asennetut komponentit estävät liitännäisen päivityksen.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "Liitännäinen ilmoittaa käyttävänsä Scryerin säilyttämää sisältöä, mutta sen komponentti ei tuo rajapintaa, jolla siihen päästään.",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "Liitännäisen komponentti tuo rajapinnan Scryerin säilyttämään sisältöön, mutta sen kuvaaja ei ilmoita sitä.",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "Purettu sisältö ylittää enimmäiskokonsa.",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3514,6 +3552,14 @@ const fi: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "Jaksoa ei löytynyt.",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "Sarja- tai animesääntöä testattaessa vaaditaan jakso.",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "Mediatyyppejä, joihin tämä sääntö on rajattu, ei voi lukea. Valitse säännön mediatyypit ennen kuin otat sen käyttöön.",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "Tunnisteita, joihin tämä sääntö on rajattu, ei voi lukea. Valitse säännön tunnisteet ennen kuin otat sen käyttöön.",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "Tämä Scryerin versio ei tiedä, milloin tämä sääntö arvioidaan, joten sitä ei voi ottaa käyttöön.",
+  "error.reason.RULE_FACET_INVALID":
+    "Valitse tälle säännölle vain mediatyyppejä, jotka Scryer tuntee.",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "Sääntömoottorin rakentaminen epäonnistui.",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3600,8 +3646,14 @@ const fi: LocaleDictionary = {
     "Versio ei ole kelvollinen semanttinen versio.",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE":
     "Äänet eivät voi olla negatiivisia.",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "Tietolinkin on johdettava torrentin sivulle AnimeBytesissa tai Nyaassa.",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "Infohashin on oltava 40 heksadesimaalimerkkiä tai 32 base32-merkkiä.",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "Valitse tälle skriptille vain mediatyyppejä, jotka Scryer tuntee.",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "Mediatyyppejä, joihin tämä skripti on rajattu, ei voi lukea. Valitse skriptin mediatyypit ennen kuin otat sen käyttöön.",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "Skriptin aikataulu on virheellinen.",
   "error.reason.STANDBY_NOT_FOUND":
@@ -4071,6 +4123,10 @@ const fi: LocaleDictionary = {
     "Elokuvien oletussaatavuuden on oltava announced, in_cinemas tai released.",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "Viiveprofiilin tunniste vaaditaan.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "Mediatyyppejä, joihin tämä viiveprofiili on rajattu, ei voi lukea. Valitse profiilin mediatyypit ennen kuin otat sen käyttöön.",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "Valitse tälle viiveprofiilille vain mediatyyppejä, jotka Scryer tuntee.",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "Viiveprofiili nimeää tuntemattoman kirjaston.",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -4190,6 +4246,8 @@ const fi: LocaleDictionary = {
     "Vähintään yhden mediatyypin on pysyttävä näkyvissä.",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "Vähintään yhden mediatyypin on pysyttävä käytössä.",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "Aikuisille tarkoitettua sisältöä ei sallita tässä instanssissa.",
   "error.reason.SETTINGS_FACET_DISABLED":
     "Tämä mediatyyppi on poistettu käytöstä tässä instanssissa.",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -4984,6 +5042,26 @@ const fi: LocaleDictionary = {
     "Luotettujen välityspalvelinten asetuksia ei voitu tallentaa.",
   "mediaInfo.discIntactImport":
     "Levykuva tuodaan yhtenä tiedostona. Kohdista jaksoille kukin levyn toistonimike erikseen.",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "Levyn omat komennot päättävät, mitä tämä nimike toistaa, joten sen sisältöä ei tiedetä.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "Tämän nimikkeen osia ei ole linkitetty levyn ilmoittamassa järjestyksessä, joten toistojärjestystä ei tiedetä.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "Tämä nimike palaa osaan, josta se on jo poistunut, joten toistojärjestystä ei tiedetä.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "Tämän nimikkeen viimeinen osa johtaa takaisin nimikkeeseen, joten sillä ei ole selvää loppua.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "Tässä nimikkeessä on useita osia ja useita kuvakulmia, joten toistojärjestystä ei tiedetä.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "Tämän nimikkeen osissa on eri raidat tai tekstitysvärit, joten niitä ei voi lukea yhtenä nimikkeenä.",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "Tämä nimike pysähtyy pysäytyskuvaan tai ei toistu järjestyksessä.",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "Levyn omat komennot voivat muuttaa sitä, mitä tämä nimike toistaa.",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "Tämän nimikkeen kuvakulmat on lomitettu, joten niitä ei voi erottaa toisistaan.",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "Osa tästä nimikkeestä pysähtyy pysäytyskuvaan tai suorittaa levyn komennon.",
   "mediaInfo.discReviewRequired": "Levyn analyysi vaatii tarkistuksen",
   "mediaInfo.discImportMovie": "Tuo elokuva",
   "mediaInfo.discSkip": "Ohita (kohdistamaton)",
@@ -4995,8 +5073,10 @@ const fi: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "Automaattinen tuonti pysäyttää tämän levyn: {{reason}}",
   "mediaInfo.discFolderAutomatic": "Automaattinen valinta",
-  "mediaInfo.discFolderMoreTitles":
-    "Levyn {{count}} nimikkeestä {{shown}} on tarpeeksi pitkiä ollakseen elokuva; muita ei näytetä.",
+  "mediaInfo.discFolderListedTitles":
+    "Levyn {{total}} nimikkeestä {{count}} on tarpeeksi pitkiä ollakseen elokuva; muita ei näytetä.",
+  "mediaInfo.discFolderListedTitles.one":
+    "Levyn {{total}} nimikkeestä {{count}} on tarpeeksi pitkä ollakseen elokuva; muita ei näytetä.",
   "mediaInfo.discFolderTitleFacts":
     "Luvut {{chapters}} · Leikkeet {{clips}} · Kuvakulmat {{angles}}",
   "mediaInfo.discFolderAudio": "Ääni: {{tracks}}",
@@ -5133,6 +5213,8 @@ const fi: LocaleDictionary = {
   "nav.group.overview": "Yleiskatsaus",
   "nav.group.catalogs": "Luettelot",
   "nav.group.discover": "Löydä",
+  "discovery.requesterEmpty":
+    "Täällä ei ole vielä mitään selattavaa. Etsi katsottavaa ja pyydä sitä.",
   "nav.group.requests": "Pyynnöt",
   "nav.group.automation": "Automaatio",
   "nav.group.integrations": "Integraatiot",
@@ -5240,6 +5322,21 @@ const fi: LocaleDictionary = {
   "dashboard.recycleBinWindow": "Seuraavat 72 tuntia",
   "dashboard.recycleBinDueNow": "Erääntyy nyt",
   "dashboard.recycleBinDueIn": "{{hours}} h:n kuluttua",
+  "dashboard.panel.transcodingDescription":
+    "Transkoodattavat tiedostot, montako odottaa tai epäonnistui ja montako työntekijää on linjoilla.",
+  "dashboard.transcodingEmpty": "Mitään ei transkoodata eikä mikään odota.",
+  "dashboard.transcodingOff": "Transkoodaus on poissa käytöstä.",
+  "dashboard.transcodingWorkers":
+    "Työntekijöitä linjoilla: {{online}}/{{total}}",
+  "dashboard.moreRows": "Ja {{count}} muuta",
+  "dashboard.discReading": "Levyjen luku",
+  "dashboard.panel.discReadingDescription":
+    "Luettavat ja tuotavat levyt, sinua odottavat levyt sekä tutkimista odottavat levyt.",
+  "dashboard.discReadingEmpty": "Yhtään levyä ei lueta eikä tuoda.",
+  "dashboard.discReadingMore": "Lisää tuonteja on kohdassa Optiset levyt.",
+  "dashboard.discReadingWaiting": "Odottaa tutkimista",
+  "dashboard.discReadingStart": "Aloita tuonti",
+  "dashboard.discReadingInsert": "Laita levy takaisin",
   "dashboard.lifecycleUpcoming": "Tulevat elinkaaritoiminnot",
   "dashboard.panel.lifecycleUpcomingDescription":
     "Toiminnot, jotka käytössä olevat elinkaarisäännöt ovat tekemässä, lähimmät ensin. Lisää paneeli useammin kuin kerran seurataksesi eri toimintoja.",
@@ -5321,12 +5418,14 @@ const fi: LocaleDictionary = {
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Uutta suoratoistossa",
   "discovery.section.newOnPhysical": "Uutta Blu-raylla",
-  "discovery.section.allTimeFavorites": "Kaikkien aikojen suosikit",
+  "discovery.section.streamingFavorites": "Suoratoiston suosikit",
   "discovery.section.rightNow": "Juuri nyt",
   "discovery.section.fromYourTaste": "Makusi mukaan",
+  "discovery.section.becauseYouWatched": "Koska katsoit nimikkeen {{title}}",
   "discovery.section.fromYourWatchlist": "Katselulistaltasi",
   "discovery.section.almostComplete": "Melkein valmiit",
   "discovery.section.nextAnimeSeason": "Seuraava animekausi",
+  "discovery.section.mostAnticipatedAnime": "Odotetuimmat animet",
   "discovery.section.popularInAnime": "Suosittua animessa",
   "discovery.section.thisSeasonInAnime": "Tämän kauden anime",
   "discovery.section.comingSoonMovies": "Tulossa: elokuvat",
@@ -5335,8 +5434,39 @@ const fi: LocaleDictionary = {
   "discovery.section.topRated": "Parhaiksi arvioidut",
   "discovery.section.recommended": "Suositellut",
   "discovery.notInterested": "Ei kiinnosta",
+  "discovery.topReason.directRelation": "Liittyy kirjastoon",
+  "discovery.topReason.audienceOverlap": "Fanit katsovat myös",
+  "discovery.topReason.sameCollection": "Sama kokoelma",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "Samat tekijät tai kokoelma",
+  "discovery.topReason.similarTaste": "Vastaa makua",
+  "discovery.topReason.sharedGenresAndTags":
+    "Samanlaiset lajityypit ja tunnisteet",
+  "discovery.topReason.similarStory": "Samanlainen tarina",
+  "discovery.topReason.popular": "Suosittu",
+  "discovery.topReason.charting": "Listoilla",
+  "discovery.topReason.newRelease": "Uutuus",
+  "discovery.topReason.curated": "Koottu lista",
   "discovery.hiddenTitles": "Piilotetut nimikkeet",
   "discovery.showHidden": "Näytä piilotetut",
+  "discovery.dismissedToast": "Nimikettä ”{{name}}” ei enää ehdoteta sinulle.",
+  "discovery.undo": "Kumoa",
+  "discovery.dismissFailed": "Nimikettä ei voitu piilottaa.",
+  "discovery.restore": "Palauta",
+  "discovery.restoreTitle": "Palauta {{name}}",
+  "discovery.restoreAll": "Palauta kaikki",
+  "discovery.restoreFailed": "Nimikettä ei voitu palauttaa.",
+  "discovery.hiddenTitlesDescription":
+    "Nimikkeet, jotka eivät kiinnosta sinua. Palautettua nimikettä voidaan taas ehdottaa.",
+  "discovery.hiddenTitlesEmpty": "Et ole piilottanut yhtään nimikettä.",
+  "discovery.hiddenTitlesFailed": "Piilotettuja nimikkeitä ei voitu ladata.",
+  "discovery.hideWatched": "Piilota katsomani",
+  "discovery.hideWatchedHelp":
+    "Linkitetyllä mediapalvelimella loppuun katsomasi elokuvat jätetään pois omista ehdotuksistasi.",
+  "discovery.refusal.dismissalTargetUnknown":
+    "Tämä nimike ei ole enää Löydöissä.",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "Liian monta nimikettä kerralla. Kokeile vähemmällä.",
   "discovery.updatePending": "Päivitys odottaa",
   "discovery.updatePendingHint":
     "Uudet kirjaston muutokset näkyvät seuraavan synkronoinnin jälkeen.",
@@ -5910,6 +6040,8 @@ const fi: LocaleDictionary = {
     "Weaver-latausasiakkaat, joiden Weaver ei enää tunne Scryeria: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
     "Weaver-latausasiakkaat, jotka johtavat nyt eri Weaveriin kuin se, johon ne yhdistettiin: {{clients}}.",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "Nimikkeitä: {{titles}}, kirjastoja: {{libraries}}, joiden mediatyyppiä tämä Scryer-versio ei osaa lukea. Niille ei tehdä mitään, ja niiden tiedostot jätetään paikalleen.",
   "jobs.triggerSource.manual": "Manuaalinen",
   "jobs.triggerSource.scheduledStartup": "Ajastettu käynnistyksessä",
   "jobs.triggerSource.scheduledInterval": "Ajastettu välein",
@@ -6362,6 +6494,7 @@ const fi: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "Latauspalvelun nykyiset muokkauksesi menetetään.",
   "settings.downloadClientUseSsl": "Käytä SSL:ää",
+  "settings.downloadClientOptionalField": "{{label}} (valinnainen)",
   "settings.downloadClientUrlBase": "URL-pohja",
   "settings.downloadClientUrlPreview": "Laskettu perus-URL",
   "settings.downloadClientCategory": "Luokka",
@@ -6621,12 +6754,26 @@ const fi: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "Ota kokeelliset ominaisuudet käyttöön",
   "settings.experimentalFeaturesHelp":
     "Kokeelliset ominaisuudet voivat muuttua milloin tahansa ilman ilmoitusta. Pyrimme säilyttämään yhteensopivuuden aiempien muutosten kanssa, mutta emme voi taata sitä.",
+  "settings.discoveryCountryLabel": "Löytöjen maa",
+  "settings.discoveryCountryHelp":
+    "Maa, jonka mukaan löytölistat ja nimikkeen katselupaikat haetaan. Muutos päivittää löydöt.",
+  "settings.discoveryCountrySearch": "Hae maita...",
+  "settings.discoveryCountryNoMatch": "Maita ei löytynyt",
+  "settings.discoveryCountryLoadFailed":
+    "Löytöjen maata ei voitu ladata. Yritä uudelleen lataamalla sivu.",
+  "settings.discoveryCountrySaveFailed": "Löytöjen maata ei tallennettu.",
   "settings.personalizedDiscoveryLabel": "Henkilökohtaiset löydöt",
   "settings.personalizedDiscoveryHelp":
-    "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
+    "Lähettää yhteenvedon kirjastostasi metatietoyhdyskäytävään, jotta Löydä voi suositella nimikkeitä omistamiesi perusteella. Katselutietoja EI lähetetä yhdyskäytävään: se, mitä sinä ja käyttäjäsi katsotte, pysyy omalla palvelimellasi. Poista käytöstä, jos haluat Löydä-näkymän käyttävän vain julkisia syötteitä.",
   "settings.hiddenSubsystemsLabel": "Ominaisuudet",
   "settings.hiddenSubsystemsHelp":
-    "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta.",
+    "Poista käytöstä ominaisuus, jota kukaan täällä ei käytä, niin se poistuu kaikilta valikoista ja hausta. Tämä muuttaa vain sitä, mitä näytetään: kaikki jo määritetty toimii edelleen, eikä mitään poisteta. Transkoodaus on poikkeus: kun se on pois käytöstä, uudet työntekijät eivät voi pyytää yhteyttä eikä Scryer ilmoita itsestään lähiverkossa. Transkoodauksen käyttöönotto avaa portin, johon työntekijät yhdistävät, eikä sen poistaminen käytöstä sulje porttia ennen kuin Scryer käynnistetään uudelleen.",
+  "settings.localNetworkAnnounceLabel": "Ilmoita Scryeristä lähiverkossa",
+  "settings.localNetworkAnnounceHelp":
+    "Toisen koneen transkoodaussovellus voi silloin löytää tämän Scryerin ja tarjota sen URL-osoitetta. Koskee vain aikaa, jolloin transkoodaus on käytössä. Dockerissa toimivaa Scryeriä ei yleensä löydy näin: anna sen URL-osoite sovelluksessa.",
+  "settings.adultContentAllowedLabel": "Salli aikuisille tarkoitettu sisältö",
+  "settings.adultContentAllowedHelp":
+    "Antaa jokaisen valita, näkeekö hän aikuisille tarkoitettuja nimikkeitä löydöissä ja haussa. Niitä ei näytetä kenellekään, ennen kuin hän ottaa asetuksen käyttöön myös omassa profiilissaan. Tämä ei vaikuta jo olemassa oleviin nimikkeisiin.",
   "settings.disabledFacetsLabel": "Mediatyypit",
   "settings.disabledFacetsHelp":
     "Poista mediatyyppi käytöstä kaikilta. Se poistuu navigoinnista, löydöistä, hausta ja valitsimista, ja sen haut, tarkistukset ja päivitykset pysähtyvät. Jo olemassa olevat nimikkeet pysyvät saatavilla.",
@@ -6712,6 +6859,22 @@ const fi: LocaleDictionary = {
   "discovery.section.hideRequested": "Piilota pyydetyt",
   "discovery.section.empty": "Mikään nimike ei vastaa näitä suodattimia.",
   "discovery.section.loadMore": "Lataa lisää",
+  "discovery.panel.inLibrary": "Kirjastossasi",
+  "discovery.panel.watchTrailer": "Katso traileri",
+  "discovery.panel.becauseOf": "Ehdotettu, koska kirjastossasi on {{titles}}",
+  "discovery.panel.partOfCollection": "Osa kokoelmaa {{collection}}",
+  "discovery.panel.detailFailed":
+    "Lisätietoja tästä nimikkeestä ei voitu ladata.",
+  "discovery.panel.seasonCount": "{{count}} kautta",
+  "discovery.panel.titleUnavailable":
+    "Löydöissä ei ole vielä tietoja tästä nimikkeestä.",
+  "discovery.panel.collectionFilms": "Lisää kokoelmasta {{collection}}",
+  "discovery.panel.collectionFilmsFailed": "Muita elokuvia ei voitu ladata.",
+  "discovery.panel.whereToWatch": "Missä katsoa",
+  "discovery.panel.watchStream": "Suoratoisto",
+  "discovery.panel.watchRent": "Vuokraus",
+  "discovery.panel.watchBuy": "Osto",
+  "discovery.panel.watchAttribution": "Saatavuustiedot: JustWatch.",
   "discovery.section.preferenceSaveFailed":
     "Ruudukkovalintaa ei voitu tallentaa.",
   "discovery.rail.becauseYouLike.action": "Koska pidät toiminnasta",
@@ -6942,6 +7105,11 @@ const fi: LocaleDictionary = {
   "monitorSelection.summaryMovies": "Elokuvat: {{movies}}",
   "search.adding": "Lisätään…",
   "search.request": "Pyydä",
+  "search.requesterPrompt": "Etsi katsottavaa…",
+  "search.requesterHint":
+    "Kirjoita vähintään 2 merkkiä nimestä ja pyydä sitten, mitä haluat katsoa.",
+  "search.requesterNoMatches":
+    "Etkö löydä sitä? Tarkista oikeinkirjoitus tai kokeile toista nimeä.",
   "search.requesting": "Pyydetään…",
   "search.facetMovie": "Elokuva",
   "search.facetSeries": "Sarja",
@@ -6960,6 +7128,9 @@ const fi: LocaleDictionary = {
   "label.copied": "Kopioitu",
   "pwa.offline":
     "Olet offline-tilassa. Jotkin ominaisuudet eivät ehkä ole käytettävissä.",
+  "pwa.updateAvailable":
+    "Scryerin uusi versio on valmis. Ota se käyttöön lataamalla sivu uudelleen.",
+  "pwa.reload": "Lataa uudelleen",
   "pwa.installApp": "Asenna Scryer",
   "pwa.iosInstallHint":
     "Asenna napauttamalla jakopainiketta ja valitsemalla ”Lisää Koti-valikkoon”.",
@@ -7347,6 +7518,18 @@ const fi: LocaleDictionary = {
     "Nimike omistaa jo toisen kansion",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "Metatietohaku ei pystynyt selvittämään tämän kansion ulkoista tunnistetta; seuraava tarkistus yrittää uudelleen",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "Tämän animen metatietoja kerätään vielä; seuraava tarkistus tutkii kansion uudelleen",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "Metatietopalvelu ei voinut hakea tämän kansion tunnistetta juuri nyt; seuraava tarkistus yrittää uudelleen",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB:llä ei ole käyttökelpoista tietuetta tämän kansion AniDB-tunnisteelle",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB ei tunne tämän kansion AniDB-tunnistetta",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "Tämän kansion MyAnimeList-tunnisteelle ei löytynyt sarjaa",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "Metatietopalvelu ei tällä hetkellä lisää sarjoja AniDB- tai MyAnimeList-tunnisteiden perusteella",
   "pendingImports.reason.folder_ownership_changed_by_user":
     "Käyttäjä muutti kansion omistajuutta",
   "pendingImports.folderOwnershipChangedHelp":
@@ -7583,12 +7766,14 @@ const fi: LocaleDictionary = {
     "Odotetaan vapaata tilaa Scryerin transkoodauksen työkansiossa.",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "Koodaus epäonnistui toistuvasti: ffmpeg ei pysähtynyt pyydettäessä. Työntekijä ei ota muuta koodausta ennen kuin se päättyy.",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "Koodaus epäonnistui toistuvasti: lähteen kuvien näytteistys, jolla selvitetään, ovatko ne lomitettuja, ei valmistunut ajoissa.",
   "transcoding.job.reason.sourceInterlaced":
-    "Lähdevideo on lomitettu, eikä transkoodaus vielä poista lomitusta, joten työtä ei aloitettu.",
+    "Lähdevideo on lomitettu. Asiantuntija-profiilin koodauksesta tai tuntemattoman pituisen lähteen koodauksesta ei poisteta lomitusta, joten työtä ei aloitettu.",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "Lähdevideo on lomitettu ({{order}}), eikä transkoodaus vielä poista lomitusta, joten työtä ei aloitettu.",
+    "Lähdevideo on lomitettu ({{order}}). Asiantuntija-profiilin koodauksesta tai tuntemattoman pituisen lähteen koodauksesta ei poisteta lomitusta, joten työtä ei aloitettu.",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "Lähdevideo on lomitettu: {{interlaced}}/{{pictures}} luetuista kuvista on lomitettuja. Transkoodaus ei vielä poista lomitusta, joten työtä ei aloitettu.",
+    "Lähdevideo on lomitettu: {{interlaced}}/{{pictures}} luetuista kuvista on lomitettuja. Asiantuntija-profiilin koodauksesta tai tuntemattoman pituisen lähteen koodauksesta ei poisteta lomitusta, joten työtä ei aloitettu.",
   "transcoding.job.reason.sourceScanUnknown":
     "Analyysi ei lukenut lähdevideon kuvia, joten se ei voi päätellä, ovatko ne lomitettuja. Analysoi tiedosto uudelleen asian ratkaisemiseksi.",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -7609,10 +7794,32 @@ const fi: LocaleDictionary = {
     "Transkoodausjono on täynnä: siihen mahtuu enintään {{max}} päättymätöntä työtä.",
   "transcoding.job.reason.sourceNotAnalyzed":
     "Tiedostoa ei ole vielä analysoitu, joten sen raitoja ei tunneta. Analysoi se ensin.",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "Tämän tiedoston analyysi on vanhemmasta versiosta, ja uusi analyysi epäonnistui: tiedosto on vioittunut, päättyy liian aikaisin tai siinä ei ole videota.",
+  "transcoding.job.reason.waitingForSource":
+    "Odotetaan lähdetiedoston lukemista. Tehtävä alkaa, kun tiedosto voidaan lukea.",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer ei voinut valmistella tätä tehtävää. Se pysyy jonossa.",
+  "transcoding.job.sourceFolderAway":
+    "Sen kirjastokansion sisältöä ei voida luetella. Sen verkkojakoa ei ehkä ole liitetty.",
+  "transcoding.job.reason.sourceGiveUp":
+    "Jos tiedostoa ei vieläkään voida lukea viimeistään {{time}}, tehtävä päättyy.",
+  "transcoding.job.reason.queueFromTitle":
+    "Lisää tiedosto uudelleen jonoon sen nimikkeestä.",
+  "transcoding.job.sourceCause.readersBusy":
+    "Muita tiedostoja luetaan vielä, joten tätä ei yritetty lukea.",
+  "transcoding.job.sourceCause.missing": "Tiedosto ei ole polussaan.",
+  "transcoding.job.sourceCause.unreachable": "Levy tai verkkojako ei vastaa.",
+  "transcoding.job.sourceCause.timedOut":
+    "Tiedoston lukeminen kesti liian kauan.",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryerillä ei ole oikeutta lukea tiedostoa.",
+  "transcoding.job.sourceCause.io":
+    "Levy tai verkkojako petti tiedostoa luettaessa.",
   "transcoding.job.reason.sourceFormatUnsupported":
     "Transkoodaus ei pysty lukemaan tämän tiedoston säiliötä.",
   "transcoding.job.reason.nothingToChange":
-    "Tämä on Remux-profiili, joka kopioi vain Blu-ray-levyjä. Se jättää mediatiedoston ennalleen.",
+    "Tämä on Remux-profiili, joka kopioi vain Blu-ray- ja DVD-levyjä. Se jättää mediatiedoston ennalleen.",
   "transcoding.job.reason.expertEncoderUnknown":
     "Asiantuntijan videoargumentit eivät nimeä enkooderia, jota transkoodaus ajaa. Nimeä AV1- tai HEVC-enkooderi valinnalla -c:v.",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -7691,6 +7898,14 @@ const fi: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "Odotetaan aiempia tehtäviä.",
   "transcoding.job.reason.waitingForWorkerReturn":
     "Odotetaan työntekijän yhdistämistä uudelleen.",
+  "transcoding.job.reason.waitingForDisc":
+    "Odottaa, että sen levy asetetaan takaisin asemaan.",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "Odotetaan työntekijää, jolla on kopio sen levystä.",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "Odotetaan vapaata tilaa työntekijällä, jolla on kopio sen levystä.",
+  "transcoding.job.reason.waitingToReadAgain":
+    "Odottaa levynsä lukemista uudelleen epäonnistuneen yrityksen jälkeen.",
   "transcoding.job.reason.notWorthEncoding":
     "Transkoodattu tiedosto ei ole alkuperäistä pienempi, joten sitä ei lisätty kirjastoon.",
   "transcoding.job.reason.outputRejected":
@@ -7749,10 +7964,20 @@ const fi: LocaleDictionary = {
     "Yhdessä levyn elokuvan osassa ei ole samoja raitoja kuin muissa, joten elokuvatiedostoa ei tehty. Levy jätettiin ennalleen.",
   "transcoding.job.reason.discSourceChanged":
     "Levyn videotiedostot muuttuivat sen jälkeen, kun työ lisättiin jonoon, joten elokuvatiedostoa ei tehty. Tuonti odottaa tarkastusta.",
+  "transcoding.job.reason.discCopyGone":
+    "Työntekijällä ei ole enää kopiota levystä, joten tiedostoa ei tehty. Lue levy uudelleen.",
+  "transcoding.job.reason.discTitleChanged":
+    "Nimikkeen tiedosto työntekijällä muuttui koodauksen aikana, joten tiedostoa ei tehty. Yritä tuontia uudelleen.",
+  "transcoding.job.reason.discCopyDamaged":
+    "Työntekijän kopio levystä on vioittunut, joten tiedostoa ei tehty. Lue levy uudelleen.",
   "transcoding.job.reason.discAppendFailed":
     "Levyn elokuvan osan lisääminen elokuvatiedostoon epäonnistui. Levy jätettiin ennalleen.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Levyn elokuvassa on Dolby Vision, jota ei voitu siirtää elokuvatiedostoon: sen kerroksia ei voitu yhdistää, tai transkoodausprofiili muuntaa vain äänen. Elokuvatiedostoa ei tehty. Levy jätettiin ennalleen.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "DVD:n nimikkeen yksi osa ei sisällä videota, joten tiedostoa ei tehty. Levy jätettiin ennalleen.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Mikään DVD-nimikkeen ääniraidoista ei ole sen videotiedostoissa, joten tiedostoa ei tehty. Levy jätettiin ennalleen.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Tämän tiedoston Dolby Visionia ei voi siirtää tähän koodaukseen. HEVC:n Dolby Vision -profiilit 7 ja 8 voi siirtää AV1- tai HEVC-koodaukseen, profiilin 5 vain HEVC-koodaukseen. Valitse transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -7765,6 +7990,10 @@ const fi: LocaleDictionary = {
     "Lähde on HDR:ää, mutta sen analyysi ei kerro, onko se PQ vai HLG, joten sitä ei voi muuntaa SDR:ksi.",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 kirjoittaa tämän tiedoston Dolby Visionin vain HDR10-masterointinäytön tiedoilla, eikä lähteessä ole niitä. Alkuperäinen säilytettiin. Valitse tälle nimikkeelle transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois, tai profiili, joka koodaa AV1:tä.",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg ei pystynyt siirtymään lähteen aloituskohtaan, joten tuloste olisi alkanut väärästä kohdasta.",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpegin siirtymä lähteessä osui kahdesti pyydetyn ajan jälkeen, joten kuvat eivät olisi olleet pyydettyjä.",
   "transcoding.job.reason.guardDolbyVision":
     "Kooderi ei voi kirjoittaa Dolby Visionia: vain SVT-AV1, libaom ja x265 kirjoittavat sitä, 10-bittisenä.",
   "transcoding.job.phase.encoding": "Koodataan",
@@ -7817,6 +8046,18 @@ const fi: LocaleDictionary = {
   "activity.selectImportItem": "Valitse tuontikohde",
   "activity.selectedImportCount": "{{count}} valittu",
   "activity.importEmpty": "Ei tuontikohteita.",
+  "activity.activeImport.cancelling": "Peruutetaan",
+  "activity.activeImport.phase.queued": "Jonossa tuontiin",
+  "activity.activeImport.phase.extracting": "Puretaan",
+  "activity.activeImport.phase.placing": "Sijoitetaan",
+  "activity.activeImport.phase.copying": "Kopioidaan",
+  "activity.activeImport.phase.verifying": "Tarkistetaan",
+  "activity.activeImport.phase.finalizing": "Viimeistellään",
+  "activity.activeImport.showFewer": "Näytä vähemmän aktiivisia tuonteja",
+  "activity.activeImport.showMore":
+    "Näytä lisää aktiivisia tuonteja ({{count}})",
+  "activity.seeding.showFewer": "Näytä vähemmän jaettavia latauksia",
+  "activity.seeding.showMore": "Näytä lisää jaettavia latauksia ({{count}})",
   "activity.activityEmpty": "Ei aktiivisia latauksia.",
   "activity.queueStale":
     "Jonon tiedot ovat vanhentuneita; näytetään viimeisin onnistunut päivitys.",
@@ -7890,6 +8131,13 @@ const fi: LocaleDictionary = {
   "queue.manualImportSelectedOnlyHint": "Vain valitut rivit lisätään jonoon",
   "queue.manualImportSkipSelected": "Ohita valitut",
   "queue.manualImportAssignSelected": "Määritä kohde valituille…",
+  "queue.manualImportTargetFilterLabel": "Suodata tuontikohteita",
+  "queue.manualImportTargetListLabel": "Tuontikohde",
+  "queue.manualImportTargetNoMatches": "Ei vastaavia kohteita.",
+  "queue.manualImportTargetSelectPlaceholder": "Valitse kohde…",
+  "queue.manualImportScanningFiles": "Tarkistetaan tiedostoja…",
+  "queue.manualImportExtractingArchives":
+    "Puretaan arkistoja. Tämä voi kestää hetken…",
   "queue.removeFailed": "Poista epäonnistuneet",
   "queue.manualImportTooltip":
     "Manuaalinen tuonti on käytettävissä huomiota vaativille jonon kohteille.",
@@ -8064,6 +8312,12 @@ const fi: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "Valmistellaan diagnostiikkaa…",
   "system.diagnosticsBundle.helper":
     "Lokit, mittarit ja yhteenveto asetuksista yhdessä tiedostossa ylläpitäjälle. Paketti siistitään parhaan kyvyn mukaan, ja sen voi turvallisesti jakaa Discord-tiketissä, mutta sen jakamista GitHub-issueissa tai julkisilla Discord-kanavilla ei suositella.",
+  "system.logLevel.all": "Kaikki tasot",
+  "system.logLevel.warn": "Varoitus",
+  "system.logLevel.info": "Tiedot",
+  "system.logLevel.debug": "Virheenkorjaus",
+  "system.logLevel.trace": "Jäljitys",
+  "system.copyEventJson": "Kopioi tapahtuman JSON",
   "system.diagnosticsBundle.failed": "Diagnostiikkapakettia ei voitu ladata.",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "Kirjaudu uudelleen ladataksesi diagnostiikan.",
@@ -8220,6 +8474,10 @@ const fi: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "Hylätäänkö säännön muutokset?",
   "settings.ruleConfirmDiscardDescription":
     "Säännön nykyiset muutokset menetetään.",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "käyttää poistunutta kenttää input.release.guide_facts; päivitä säännön lähdekoodi ennen käyttöönottoa",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer poisti tämän säännön käytöstä syystä, jota tämä versio ei tunne.",
   "settings.ruleDescription": "Kuvaus",
   "settings.ruleRegoSource": "Rego-lähdekoodi",
   "settings.ruleAppliedFacets": "Koskee mediatyyppejä",
@@ -8519,6 +8777,10 @@ const fi: LocaleDictionary = {
     "Hakupalvelun peukku alas -äänet. Hakupalvelun listauksen tieto, joka jäädytettiin julkaisun kaappaushetkellä; null, jos hakupalvelu ei ilmoittanut ääniä, ja null tiedostoille, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin",
   "settings.refReleaseInfoHash":
     "Listatun torrentin BitTorrent v1 -infohash 40 pienenä heksadesimaalimerkkinä. Null Usenetille, pelkille v2-torrenteille ja kun hakupalvelu ei ilmoittanut sitä",
+  "settings.refReleaseTracker":
+    "Seurantapalvelin, jonka torrent-sivulle listaus linkittää: animebytes tai nyaa. Null kaikissa muissa listauksissa",
+  "settings.refReleaseTrackerTorrentId":
+    "Torrentin numero kyseisellä seurantapalvelimella tekstinä. Null aina, kun tracker on null",
   "settings.refReleaseExtra":
     "Hakupalvelukohtaiset listausattribuutit (yksittäiset arvot ja arvolistat), luettavissa muodossa input.release.extra.<key>. Hakupalvelun listauksen tietoja, jotka jäädytettiin julkaisun kaappaushetkellä; tyhjä olio tiedostoille, jotka tarkistettiin, otettiin hallintaan tai tuotiin ennen kuin listausten tilannekuvia säilytettiin, joten jokainen input.release.extra.<key>-haku on undefined (ei null) eikä vertailu kuten == null täsmää",
   "settings.refReleaseProtocol":
@@ -8547,6 +8809,8 @@ const fi: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "Peukku ylös",
   "settings.ruleTestListingThumbsDown": "Peukku alas",
   "settings.ruleTestListingInfoHash": "Infohash",
+  "settings.ruleTestListingDetailsUrl": "Tietolinkki (AnimeBytes tai Nyaa)",
+  "settings.ruleTestListingTrackerTorrent": "Torrent seurantapalvelimella",
   "settings.ruleTestListingPasswordProtected": "Salasanasuojattu",
   "settings.ruleTestListingUnknown": "Tuntematon",
   "settings.ruleTestListingYes": "Kyllä",
@@ -8974,28 +9238,18 @@ const fi: LocaleDictionary = {
     "Versioiden nimet pilkuin eroteltuina, esimerkiksi Director's Cut, Extended. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle versiolle. Piilotus voittaa.",
   "settings.overlays.genreValuesHelp":
     "Lajityyppien nimet niin kuin Scryer ne näyttää, pilkuin eroteltuina, esimerkiksi Science Fiction, Comedy. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle lajityypille. Piilotus voittaa.",
-  "settings.overlays.badgeKindContentRating":
-    "Ikäraja",
-  "settings.overlays.badgeKindNetwork":
-    "Kanava",
-  "settings.overlays.badgeKindStudio":
-    "Studio",
+  "settings.overlays.badgeKindContentRating": "Ikäraja",
+  "settings.overlays.badgeKindNetwork": "Kanava",
+  "settings.overlays.badgeKindStudio": "Studio",
   "settings.overlays.badgeKindStreamingOriginal":
     "Suoratoistopalvelun oma tuotanto",
-  "settings.overlays.badgeKindAspectRatio":
-    "Kuvasuhde",
-  "settings.overlays.badgeKindFrameRate":
-    "Kuvataajuus",
-  "settings.overlays.badgeKindBitDepth":
-    "Bittisyvyys",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "Alkuperäinen kieli",
-  "settings.overlays.conditionFieldCountry":
-    "Maa",
-  "settings.overlays.conditionFieldUserTag":
-    "Tunniste",
-  "settings.overlays.conditionFieldList":
-    "Lista",
+  "settings.overlays.badgeKindAspectRatio": "Kuvasuhde",
+  "settings.overlays.badgeKindFrameRate": "Kuvataajuus",
+  "settings.overlays.badgeKindBitDepth": "Bittisyvyys",
+  "settings.overlays.conditionFieldOriginalLanguage": "Alkuperäinen kieli",
+  "settings.overlays.conditionFieldCountry": "Maa",
+  "settings.overlays.conditionFieldUserTag": "Tunniste",
+  "settings.overlays.conditionFieldList": "Lista",
   "settings.overlays.namesValuesHelp":
     "Nimet niin kuin Scryer ne näyttää, pilkuin eroteltuina, esimerkiksi HBO, A24. Jätä Näytä, kun tyhjäksi näyttääksesi jokaiselle arvolle. Piilotus voittaa.",
   "settings.overlays.codeValuesHelp":
@@ -10062,6 +10316,14 @@ const fi: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "Ylläpitäjä on poistanut tämän mediatyypin käytöstä kaikilta.",
   "profile.facetVisibilitySaved": "Mediatyyppivalinta tallennettu.",
+  "profile.discoveryShowAdult":
+    "Näytä aikuisille tarkoitetut nimikkeet löydöissä ja haussa",
+  "profile.discoveryShowAdultDescription":
+    "Aikuisille tarkoitetut nimikkeet jätetään pois löydöistä, ehdotuksista ja nimikehausta, kunnes otat tämän käyttöön. Tämä ei vaikuta jo olemassa oleviin nimikkeisiin.",
+  "profile.discoveryShowAdultNotAllowed":
+    "Ylläpitäjä ei ole sallinut aikuisille tarkoitettua sisältöä tässä instanssissa.",
+  "profile.discoveryShowAdultSaved":
+    "Aikuisille tarkoitettujen nimikkeiden valinta tallennettu.",
   "profile.appearanceDescription": "Mukauta Scryerin ulkoasua tilillesi.",
   "profile.highlightColor": "Korostusväri",
   "profile.highlightColorHelp":
@@ -10187,6 +10449,9 @@ const fi: LocaleDictionary = {
   "nav.requests": "Pyynnöt",
   "requests.empty": "Tällä suodattimella ei ole odottavia pyyntöjä.",
   "requests.emptyMine": "Tällä suodattimella ei ole pyyntöjä.",
+  "requests.requesterPreflightDeny": "Tämä pyyntö hylättäisiin.",
+  "requests.requesterEmpty":
+    "Et ole vielä pyytänyt mitään. Etsi jotain, jonka haluat katsoa, ja pyydä sitä.",
   "requests.mode.admin": "Jono",
   "requests.mode.mine": "Omat",
   "requests.approve": "Hyväksy",
@@ -10285,6 +10550,26 @@ const fi: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Parannus hylätty",
   "wanted.decision.pendingDelay": "Odottaa viivettä",
   "wanted.decision.alreadyActive": "Jo aktiivinen",
+  "wanted.decision.parseAmbiguous": "Epäselvä julkaisun nimi",
+  "wanted.decision.parseUnparseable": "Julkaisun nimeä ei tunnistettu",
+  "wanted.decision.numberingPackUnresolved": "Paketin jaksot epäselviä",
+  "wanted.decision.episodeNotMonitored": "Jaksoa ei valvota",
+  "wanted.decision.acquisitionPaused": "Hankinta keskeytetty",
+  "wanted.decision.acquisitionStateUnavailable":
+    "Hankinnan tilaa ei voitu tarkistaa",
+  "wanted.decision.negativeScore": "Negatiivinen pistemäärä",
+  "wanted.decision.cutoffReached": "Raja-arvo saavutettu",
+  "wanted.decision.properForOldFile":
+    "Nykyinen tiedosto on liian vanha PROPER-julkaisulle",
+  "wanted.decision.queuedBetterOrEqual":
+    "Yhtä hyvä tai parempi julkaisu latautuu",
+  "wanted.decision.protocolDisabled":
+    "Viiveprofiili on poistanut protokollan käytöstä",
+  "wanted.decision.downloadSourceGone": "Ei enää hakupalvelussa",
+  "wanted.decision.repackGroupMismatch": "REPACK toiselta ryhmältä",
+  "wanted.decision.movieAvailabilityBlocked": "Odottaa elokuvan saatavuutta",
+  "wanted.decision.subtitlesOnly": "Vain tekstitykset, ei videota",
+  "wanted.decision.animeNumberingAmbiguous": "Epäselvä jaksonumerointi",
   "wanted.decision.queuedItemBlocksUpgrade": "Odotetaan nykyistä latausta",
   "wanted.decision.acceptInitial": "Hyväksy ensimmäinen",
   "wanted.decision.acceptUpgrade": "Hyväksy parannus",
@@ -10447,6 +10732,13 @@ const fi: LocaleDictionary = {
   "pending.colDelayUntil": "Saatavilla",
   "pending.colReason": "Syy",
   "pending.colRole": "Rooli",
+  "pending.reason.pendingDelay": "Viiveprofiilin pidättämä",
+  "pending.reason.minimumAge": "Alle Usenetin vähimmäisiän",
+  "pending.reason.releaseAgeUnknown": "Julkaisun ikä tuntematon",
+  "pending.reason.downloadClientUnavailable":
+    "Latauspalvelua ei ole käytettävissä",
+  "pending.reason.ambiguousIdentity":
+    "Epäselvä vastaavuus, vaatii tarkistuksen",
   "pending.role.primary": "Ensisijainen",
   "pending.role.fallback": "Vara",
   "pending.status.needsReview": "Vaatii tarkistuksen",
@@ -10496,7 +10788,7 @@ const fi: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "Lähettää Scryerin metatietoyhdyskäytävään vain kirjastojesi nimikkeiden metatietotunnisteet (TMDB, TVDB, AniDB ja vastaavat), jotta Löydä voi suositella nimikkeitä, jotka muistuttavat omiasi.",
   "setup.privacyDiscoveryIsNot":
-    "Tiedot käsitellään anonyymisti eikä niitä säilytetä. Yhdyskäytävä pitää niitä vain suositusten laatimisen ajan ja poistaa ne sitten. Ne eivät koskaan sisällä henkilön tunnistavia tietoja.",
+    "Katselutietoja EI lähetetä yhdyskäytävään: se, mitä sinä ja käyttäjäsi katsotte, pysyy omalla palvelimellasi. Kirjaston tiedot käsitellään anonyymisti eikä niitä säilytetä. Yhdyskäytävä pitää niitä vain suositusten laatimisen ajan ja poistaa ne sitten. Ne eivät koskaan sisällä henkilön tunnistavia tietoja.",
   "setup.privacySrrdbIs":
     "Kun SABnzbd- tai NZBGet-latauksen tiedostonimet on hämärretty, Scryer lähettää jokaisen videotiedoston tarkistussumman ja koon srrdb.comiin löytääkseen sen oikean nimen.",
   "setup.privacySrrdbIsNot":
@@ -10611,7 +10903,7 @@ const fi: LocaleDictionary = {
   "setup.addMediaFolder": "Lisää kansio",
   "setup.removeMediaFolder": "Poista kansio",
   "setup.mediaPathsNoneChosen":
-    "Kansioita ei valittu, joten tämä kirjasto säilyttää nykyiset kansionsa.",
+    "Kansiota ei valittu, joten tämä kirjasto pysyy ennallaan.",
   "setup.mediaPathNotReachable": "Ei vielä tavoitettavissa",
   "setup.mediaPathsNotReachableWarning":
     "Osa mediapoluista ei ole vielä tavoitettavissa. Ne tallennettiin, ja niitä voi muuttaa myöhemmin asetuksissa.",
@@ -10635,6 +10927,7 @@ const fi: LocaleDictionary = {
   "setup.summaryMediaPaths": "Mediapolut",
   "setup.summaryDownloadClient": "Latauspalvelu",
   "setup.summaryIndexer": "Hakupalvelu",
+  "setup.summarySkipped": "Ohitettu",
   "setup.next": "Seuraava",
   "setup.back": "Takaisin",
   "setup.finish": "Viimeistele määritys",
@@ -10696,6 +10989,9 @@ const fi: LocaleDictionary = {
   "setup.instanceName": "Instanssin nimi",
   "setup.unnamedInstance": "Nimetön instanssi",
   "setup.removeInstance": "Poista instanssi",
+  "setup.prowlarrDiscoveryFailed":
+    "Prowlarrin hakupalveluiden etsintä epäonnistui.",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "Testataan…",
   "setup.couldntConnect": "Yhteyttä ei saatu",
   "setup.enterUrlAndKey": "Anna URL ja API-avain varmennusta varten",
@@ -12530,6 +12826,12 @@ const fi: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "Lähetetty tarkistettavaksi",
   "requests.decisionOutcomeDeny": "Hylätty säännöllä",
   "requests.denyReason": "Hylätty, koska: {{reasons}}",
+  "requests.heldReason.titleDetails": "nimikkeen tiedot eivät ole saatavilla",
+  "requests.heldReason.notCollected": "ei vielä kerätty tälle nimikkeelle",
+  "requests.heldReason.libraryRecords": "kirjaston tiedot eivät ole saatavilla",
+  "requests.heldReason.watchlist": "katselulista ei ole ajan tasalla",
+  "requests.heldReason.lists": "listat eivät ole saatavilla",
+  "requests.heldReason.storage": "vapaa tila ei ole tiedossa",
   "requests.policyTagsLabel": "Saisi tunnisteet",
   "requests.voteApprove": "hyväksy",
   "requests.voteDeny": "hylkää",
@@ -13288,6 +13590,8 @@ const fi: LocaleDictionary = {
     "Tämä polku on jo määritetty toisen kirjaston juureksi.",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "Tämä polku menee päällekkäin mukautetun roskakorin kanssa: se ei saa sisältää roskakoria eikä olla sen sisällä.",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "Yhdessä näistä juurista on nimike, jonka mediatyyppiä tämä Scryer-versio ei osaa lukea, joten juurta ei voi vaihtaa.",
   "rootChange.refusal.root_change_mode_not_supported":
     "Juuren vaihto siirtää aina tiedostot; ”tiedostot ovat jo siellä” ei ole tässä tarjolla.",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -14652,6 +14956,8 @@ const fi: LocaleDictionary = {
   "uiText.line": "Rivi",
   "uiText.streamLive": "Live",
   "uiText.streamDisconnected": "Yhteys katkennut",
+  "uiText.liveTailNotice":
+    "Live-tila näyttää viimeisimmät {{shown}} riviä {{buffered}} puskuroidusta merkinnästä. Keskeytä tai suodata nähdäksesi enemmän historiaa.",
   "uiText.shown": "näytetty ·",
   "uiText.matching": "vastaavaa",
   "uiText.noLogsAvailableYet": "Lokeja ei ole vielä saatavilla.",
@@ -14762,6 +15068,7 @@ const fi: LocaleDictionary = {
   "calendar.library": "Kirjasto: {{library}}",
   "calendar.typeLabel": "Tyyppi: {{type}}",
   "calendar.notMonitored": "(Ei valvottu)",
+  "calendar.watchOptionsFor": "Katseluvaihtoehdot: {{title}}",
   "calendar.dateAtTime": "{{date}} klo {{time}}",
   "oauth.ui.OAuth_application_updated": "OAuth-sovellus päivitetty.",
   "oauth.ui.OAuth_application_created": "OAuth-sovellus luotu.",
@@ -14986,27 +15293,20 @@ const fi: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "Aja käyttäjän määrittämä skripti sen omalla aikataululla.",
   "jobs.builtinText.Manual_only": "Vain käsin",
-  "jobs.builtinText.Every_2_hours": "2 tunnin välein",
-  "jobs.builtinText.Every_6_hours": "6 tunnin välein",
-  "jobs.builtinText.Every_8_hours": "8 tunnin välein",
-  "jobs.builtinText.Every_12_hours": "12 tunnin välein",
-  "jobs.builtinText.Every_24_hours": "24 tunnin välein",
-  "jobs.builtinText.Every_15_minutes": "15 minuutin välein",
-  "jobs.builtinText.Every_hour": "Joka tunti",
   "jobs.builtinText.Daily_at_configured_local_time":
     "Päivittäin määritettynä paikallisena aikana",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "Dynaaminen löytöjen arvioija päivittäisellä varmistuksella",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30 minuutin välein klo 02.00–06.00 isännän paikallista aikaa",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}} klo {{start}}–{{end}} isännän paikallista aikaa",
   "jobs.builtinText.Re_evaluated_during_RSS_sync":
     "Arvioidaan uudelleen RSS-synkronoinnin aikana",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "Ajastimen tahdittama hakupalveluittain (tavoite 15 minuuttia)",
+  "jobs.scheduleText.indexerPaced":
+    "Ajastimen tahdittama hakupalveluittain (tavoite {{minutes}} minuuttia)",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "Tekstitysasetusten aikavälin mukaan",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "Päällysteiden synkronointiasetusten mukaan klo 03.00–09.00 isännän paikallista aikaa",
+  "jobs.scheduleText.overlaySettings":
+    "Päällysteiden synkronointiasetusten mukaan klo {{start}}–{{end}} isännän paikallista aikaa",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan odottavia kuvia.",
   "providerConfig.Known_provider": "Tunnettu palvelu",
@@ -15075,6 +15375,7 @@ const fi: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "Hallitse tekstityksiä",
   "permissions.selectAll": "Valitse kaikki",
   "permissions.unselectAll": "Poista kaikki valinnat",
+  "permissions.includedBy": "Sisältyy oikeuteen: {{permission}}",
   "permissions.facet.MOVIE": "Elokuva",
   "permissions.facet.SERIES": "Sarja",
   "permissions.facet.ANIME": "Anime",
@@ -15097,6 +15398,10 @@ const fi: LocaleDictionary = {
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan yöikkunaa.",
   "jobs.artworkWait.scan":
     "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan kirjastojen tarkistuksia.",
+  "jobs.artworkWait.retry":
+    "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan minuutti ennen uutta yritystä työn virheen jälkeen.",
+  "jobs.artworkWait.repeatedErrors":
+    "Koodaa odottavat kuvat. Aja nyt ohittaa yöikkunan. Odotetaan seuraavaa ikkunaa tai uusia kuvia toistuvien työvirheiden jälkeen.",
   "auth.mfaVerify": "Vahvista",
   "auth.mfaVerifying": "Vahvistetaan",
   "oauth.authorizeClient": "Valtuuta: {{name}}",
@@ -15243,15 +15548,21 @@ const fi: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Tervetuloa Scryeriin",
   "tours.onboarding.welcome.body":
     "Scryer löytää, lataa ja järjestää elokuvasi, sarjasi ja animesi. Tässä on nopea esittely; voit ohittaa sen milloin tahansa.",
+  "tours.onboarding.welcome.requesterBody":
+    "Etsi katsottavaa ja pyydä sitä. Tässä on lyhyt esittely; voit ohittaa sen milloin tahansa.",
   "tours.onboarding.search.title": "Hae kaikkea",
   "tours.onboarding.search.body":
     "Löydä nimike, asetus tai toiminto mistä tahansa. Avaa haku näppäimistöltä painamalla ⌘K tai Ctrl+K.",
+  "tours.onboarding.search.requesterBody":
+    "Etsi nimike mistä tahansa ja pyydä sitä. Avaa haku näppäimistöllä painamalla ⌘K tai Ctrl+K.",
   "tours.onboarding.libraries.title": "Kirjastosi",
   "tours.onboarding.libraries.body":
     "Elokuvilla, sarjoilla ja animella on kullakin oma kirjasto: mitä sinulla on, mitä puuttuu ja mitä on tulossa.",
   "tours.onboarding.discover.title": "Löydä ja pyydä",
   "tours.onboarding.discover.body":
     "Selaa kirjastoihisi perustuvia ehdotuksia, pyydä nimikettä ja seuraa jokaista pyyntöä Pyynnöt-näkymässä.",
+  "tours.onboarding.discover.requesterBody":
+    "Selaa ehdotuksia, pyydä nimikettä ja seuraa pyyntöjäsi kohdassa Omat pyynnöt.",
   "tours.onboarding.lists.title": "Listat",
   "tours.onboarding.lists.body":
     "Seuraa listoja esimerkiksi Traktista tai Plexin katselulistaltasi. Scryer pitää ne synkronoituina ja lisää tai pyytää niiden nimikkeet puolestasi.",
@@ -15600,7 +15911,7 @@ const fi: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Tämän levyn ainoat pitkät nimikkeet pysähtyvät pysäytyskuvaan tai odottavat syötettä.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Tämä levy ei ole Blu-ray. Vain Blu-ray-levyistä voi tehdä elokuvatiedoston.",
+    "Tämä levy ei ole Blu-ray eikä DVD. Vain Blu-ray- ja DVD-levyistä voi tehdä elokuvatiedoston.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Levystä tehdään elokuvatiedostoa. Tuonti jatkuu, kun se on valmis.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
@@ -15753,6 +16064,8 @@ const fi: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "Laatuprofiilin valintaa ei voitu tallentaa.",
   "qualityProfiles.title.useLibrary": "Käytä kirjaston asetusta",
+  "rename.blocked.episodeTypeUnknown":
+    "Tämä tiedosto sisältää jakson, jonka tyyppiä tämä Scryer-versio ei tunne, joten se säilyttää nykyisen nimensä.",
   "rename.blocked.qualityProfileNamesUnavailable":
     "Tämän nimikkeen laatuprofiilien nimiä ei voitu lukea, joten sen tiedostot säilyttävät nykyiset nimensä.",
   "settings.renameFunctionQualityProfileTitle": "Laatuprofiili",
@@ -15780,6 +16093,12 @@ const fi: LocaleDictionary = {
   "transcoding.localWorker.heading": "Tämän koneen työntekijä",
   "transcoding.localWorker.notStarted": "Ei vielä käynnistetty",
   "transcoding.localWorker.restartingAt": "Käynnistyy uudelleen klo {{time}}.",
+  "transcoding.localWorker.restart": "Käynnistä työntekijä uudelleen",
+  "transcoding.localWorker.restartStarted": "Työntekijä käynnistyy uudelleen.",
+  "transcoding.localWorker.restartConfirmTitle":
+    "Käynnistetäänkö työntekijä uudelleen?",
+  "transcoding.localWorker.restartConfirm":
+    "Sillä on työ kesken. Työ palaa jonoon ja alkaa uudelleen alusta.",
   "transcoding.localWorker.exit.ended": "Se pysähtyi.",
   "transcoding.localWorker.exit.usage":
     "Se pysähtyi: se hylkäsi argumentit, joilla Scryer sen käynnisti.",
@@ -15789,10 +16108,17 @@ const fi: LocaleDictionary = {
     "Se pysähtyi: sen työkansiota ei voitu käyttää.",
   "transcoding.localWorker.exit.scratchLocked":
     "Se pysähtyi: toinen työntekijäprosessi käyttää sen työkansiota.",
+  "transcoding.localWorker.exit.notEnrolled":
+    "Se pysähtyi: sitä ei ole rekisteröity Scryeriin.",
+  "transcoding.localWorker.exit.refused": "Se pysähtyi: Scryer hylkäsi sen.",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "Se pysähtyi: vastannut Scryer ei ole se, johon se on rekisteröity.",
   "transcoding.localWorker.exit.failed":
     "Se pysähtyi virheen jälkeen. Tiedot löytyvät Scryerin lokista.",
   "transcoding.localWorker.exit.killed":
     "Se pysäytettiin äkillisesti. Tiedot löytyvät Scryerin lokista.",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer pysäytti sen: se ei vastannut yhteydessään ajoissa.",
   "transcoding.localWorker.exit.startFailed":
     "Sitä ei voitu käynnistää. Tiedot löytyvät Scryerin lokista.",
   "transcoding.managedFfmpeg.title": "Scryerin ffmpeg",
@@ -15809,6 +16135,8 @@ const fi: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "Tarkista päivitykset",
   "transcoding.managedFfmpeg.install": "Asenna ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "Päivitä versioon {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryerin ffmpeg {{installed}} on liian vanha lukemaan levyjä, näyttämään niiden valikoita tai tekemään esikatseluja. Muut transkoodaukset se tekee edelleen. Päivitä versioon {{required}} levyjen käsittelyä varten.",
   "transcoding.managedFfmpeg.installStarted":
     "Asennetaan Scryerin ffmpegiä taustalla.",
   "transcoding.managedFfmpeg.updateStarted":
@@ -15871,6 +16199,62 @@ const fi: LocaleDictionary = {
     "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin Scryer tarvitsee, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryerin ffmpegiä ei voitu asentaa. Palvelimen lokissa on lisätiedot.",
+  "transcoding.managedWorker.heading": "Transkoodaustyöntekijä",
+  "transcoding.managedWorker.install": "Asenna työntekijä {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Transkoodaustyöntekijää asennetaan taustalla.",
+  "transcoding.managedWorker.updateStarted":
+    "Transkoodaustyöntekijää päivitetään taustalla.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Asenna transkoodaustyöntekijän uudet versiot, kun ne julkaistaan. Asennettu työntekijä pysyy käytössä, kunnes uusi on tarkistettu.",
+  "transcoding.managedWorker.binaryMissing":
+    "Tämän version työntekijä puuttuu. Asenna se uudelleen, jotta tällä koneella voi taas transkoodata.",
+  "transcoding.managedWorker.waiting":
+    "Tämän koneen transkoodaustyöt odottavat, kunnes työntekijä on asennettu.",
+  "transcoding.managedWorker.unavailable":
+    "Tälle alustalle ei tehdä transkoodaustyöntekijän koontiversiota.",
+  "transcoding.managedWorker.outdated":
+    "Työntekijä {{installed}} on vanhempi kuin {{required}}, jota tämä Scryerin versio tarvitsee, joten sitä ei käynnistetä. Asenna {{required}}, jotta voit transkoodata tällä koneella.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Transkoodaustyöntekijää ei ole asennettu.",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "Transkoodaus tällä koneella on pois päältä, joten uudelleenkäynnistettävää työntekijää ei ole.",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryerillä ei ole työkansiota transkoodaukseen, joten tämän koneen työntekijä ei voi toimia.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Transkoodaustyöntekijän asennus tai päivitys on jo käynnissä.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Transkoodaustyöntekijä on jo asennettu. Muuta sitä päivityksellä.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Transkoodaustyöntekijästä ei tunneta uudempaa versiota.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Transkoodaustyöntekijän versiota ei voitu ladata. Yritä myöhemmin uudelleen.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Transkoodaustyöntekijän version allekirjoitusta ei voitu tarkistaa, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer ei pysty lukemaan transkoodaustyöntekijän version manifestia, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Ladattu transkoodaustyöntekijän arkisto ei vastaa versiotaan, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Transkoodaustyöntekijän arkistossa on vaarallinen merkintä, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Transkoodaustyöntekijän arkiston ohjelma ei vastaa versiotaan, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Transkoodaustyöntekijää ei voitu tallentaa tälle koneelle.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Tämä Scryerin koontiversio ei voi tarkistaa transkoodaustyöntekijän versioita, joten se ei asenna niitä.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Tämä transkoodaustyöntekijän koontiversio vaatii glibc {{required}} tai uudemman, ja tällä koneella on glibc {{host}}, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Transkoodaustyöntekijää ei voitu asentaa. Palvelimen lokissa on lisätietoja.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Transkoodaustyöntekijä {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei asennettu.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Transkoodaustyöntekijä {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei käytetä. {{kept}} pysyy käytössä.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Transkoodaustyöntekijä {{version}} ladattiin, mutta se ilmoittaa eri version, joten sitä ei asennettu.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Transkoodaustyöntekijä {{version}} ladattiin, mutta se ilmoittaa eri version, joten sitä ei käytetä. {{kept}} pysyy käytössä.",
   "transcoding.settings.addWindow": "Lisää aikaikkuna",
   "transcoding.settings.allowedAlways": "Transkoodaus voi olla käynnissä nyt.",
   "transcoding.settings.allowedUntil":
@@ -15889,7 +16273,7 @@ const fi: LocaleDictionary = {
   "transcoding.settings.saved": "Transkoodausasetukset tallennettu.",
   "transcoding.settings.schedule": "Aikataulu",
   "transcoding.settings.scheduleHelp":
-    "Transkoodaus on käynnissä vain näiden aikaikkunoiden sisällä, tämän instanssin paikallista aikaa.",
+    "Transkoodaus on käynnissä vain näiden aikaikkunoiden sisällä, tämän instanssin paikallista aikaa. Työntekijälle voi antaa oman aikataulun.",
   "transcoding.settings.windowEnd": "Loppu",
   "transcoding.settings.windowHelp":
     "Aikaikkuna, jonka loppu ei ole alun jälkeen, jatkuu keskiyön yli; sama alku ja loppu tarkoittaa täyttä 24 tuntia alusta.",
@@ -15925,13 +16309,13 @@ const fi: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "Koodaa video, ääni tai molemmat uudelleen.",
   "transcoding.profile.kindHelp.REMUX":
-    "Kopioi Blu-ray-levy yhteen MKV-tiedostoon. Mitään ei koodata uudelleen, eikä muihin tiedostoihin kosketa.",
+    "Kopioi Blu-ray- tai DVD-levy yhteen MKV-tiedostoon. Mitään ei koodata uudelleen, eikä muihin tiedostoihin kosketa.",
   "transcoding.profile.videoOffHelp":
     "Pois päältä video kopioidaan muuttamattomana.",
   "transcoding.profile.audioOffHelp":
     "Pois päältä jokainen ääniraita kopioidaan muuttamattomana.",
   "transcoding.profile.appliesTo": "Koskee",
-  "transcoding.profile.blurayDiscs": "Blu-ray-levyt",
+  "transcoding.profile.blurayDiscs": "Blu-ray- ja DVD-levyt",
   "transcoding.profile.remuxDiscs": "Kopioidaan yhteen MKV:hen",
   "transcoding.profile.otherFiles": "Kaikki muut tiedostot",
   "transcoding.profile.otherFilesLeft": "Jätetään ennalleen",
@@ -16078,6 +16462,38 @@ const fi: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR säilytetty ilman masterointimetatietoja",
   "transcoding.record.hdr.TONE_MAPPED": "HDR muunnettu SDR:ksi",
+  "transcoding.record.fields": "Lomitus",
+  "transcoding.record.fields.PROGRESSIVE": "Progressiivinen, ennallaan",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "Elokuva pulldown-merkinnöin, ennallaan",
+  "transcoding.record.fields.HARD_TELECINE":
+    "Telesiinattu elokuva, käänteinen telesiini elokuvan kuvanopeuteen",
+  "transcoding.record.fields.INTERLACED":
+    "Lomitettu, lomitus poistettu kenttänopeudella",
+  "transcoding.record.fields.MIXED":
+    "Sekalainen tai epäselvä, lomitus poistettu kenttänopeudella",
+  "transcoding.record.fields.UNKNOWN": "Tälle versiolle tuntematon",
+  "transcoding.record.filmRate.APPLIED":
+    "Elokuva pulldown-merkinnöin, asetettu elokuvan kuvanopeuteen",
+  "transcoding.record.filmRate.UNKNOWN":
+    "Elokuva pulldown-merkinnöin, tulos tälle versiolle tuntematon",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: ensimmäisellä kuvalla ei ole aikaleimaa",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: jollakin kuvalla ei ole aikaleimaa",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: jokin kuva ei näy 2 tai 3 kentän ajan",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: jokin kuva ei sovi elokuvan kuvanopeuteen",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: kuvien aikaleimoja ei voitu lukea",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: kaikkien kuvien lukeminen kesti liian kauan",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: vertailut säilyttävät lähteen ajoituksen",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "Elokuva pulldown-merkinnöin, lähteen ajoitus säilytetty: syy on tälle versiolle tuntematon",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (kuva {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "Sama kuin lähde",
   "transcoding.record.sourceBitDepth": "Lähteen bittisyvyys",
   "transcoding.record.bits": "{{count}} bittiä",
@@ -16331,6 +16747,8 @@ const fi: LocaleDictionary = {
     "Aikaikkunan {{window}} alku- tai loppuaika ei ole kelvollinen.",
   "transcoding.refusal.windowWithoutDays":
     "Aikaikkunalle {{window}} ei ole valittu päiviä.",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "Tässä voi asettaa vain työntekijän omat aikaikkunat.",
   "transcoding.refusal.workerAlreadyRevoked":
     "Tämä työntekijä on jo peruutettu.",
   "transcoding.refusal.workerLimitReached":
@@ -16341,6 +16759,12 @@ const fi: LocaleDictionary = {
     "Scryer käynnistää tämän työntekijän itse. Muuta sitä sen SSH-isännän tai paikallisen työntekijän asetuksen kautta.",
   "transcoding.refusal.workerNameTaken":
     "Tämänniminen työntekijä on jo olemassa.",
+  "transcoding.refusal.pairingNotFound":
+    "Tämä työntekijä ei enää odota. Yhdistä uudelleen sen sovelluksesta.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Tämä kone on jo rekisteröity työntekijäksi. Poista se luettelosta, jos haluat yhdistää sen uudelleen.",
+  "transcoding.refusal.pairingDisabled":
+    "Työntekijät eivät voi yhdistää näin, kun transkoodaus on pois käytöstä tai Scryer ei kuuntele työntekijöitä.",
   "transcoding.refusal.workerNotFound":
     "Tätä työntekijää ei ole enää olemassa.",
   "transcoding.health.scratchNotWritable":
@@ -16356,10 +16780,26 @@ const fi: LocaleDictionary = {
     "Työntekijän kello poikkeaa Scryerin kellosta enemmän kuin yhteys sallii.",
   "transcoding.health.sourceGuardUnavailable":
     "Työntekijä ei voinut suojata tapaa, jolla ffmpeg lukee lähdetiedostoja, joten se ei ota tehtäviä.",
+  "transcoding.health.probing":
+    "Työntekijä käynnistyy ja testaa vielä työkansiotaan ja ffmpegiä. Se saa tehtäviä, kun testit päättyvät.",
+  "transcoding.health.paused":
+    "Työntekijä on keskeytetty omalla koneellaan. Se ei saa uusia tehtäviä, ennen kuin sitä jatketaan siellä.",
   "transcoding.health.ffmpegTooOld":
     "Työntekijän ffmpeg {{release}} on vanhempi kuin {{minimum}}, vanhin Scryerin käyttämä julkaisu, joten sille ei anneta tehtäviä.",
   "transcoding.health.ffmpegReleaseUnknown":
     "Työntekijän ffmpeg ei ilmoita julkaisunumeroa. Scryer vaatii ffmpegin {{minimum}} tai uudemman, joten sille ei anneta tehtäviä.",
+  "transcoding.pairing.title": "Odottaa yhteyttä",
+  "transcoding.pairing.help":
+    "Avaa transkoodaussovellus toisella koneella ja anna tämän Scryerin URL-osoite. Sovellus näyttää koodin ja odottaa tässä viisi minuuttia. Hyväksy se vain, kun koodit täsmäävät.",
+  "transcoding.pairing.empty": "Yksikään työntekijä ei odota.",
+  "transcoding.pairing.loadFailed": "Odottavia työntekijöitä ei voitu ladata.",
+  "transcoding.pairing.code": "Koodi",
+  "transcoding.pairing.address": "Osoite",
+  "transcoding.pairing.timeLeft": "Aikaa jäljellä",
+  "transcoding.pairing.approveTitle": "Hyväksytäänkö tämä työntekijä?",
+  "transcoding.pairing.approveHelp":
+    "Hyväksy vain, jos sovellus näyttää saman koodin. Työntekijä voi sen jälkeen yhdistää ja ajaa koodauksia Scryerille.",
+  "transcoding.pairing.approved": "{{name}} on hyväksytty ja voi yhdistää.",
   "transcoding.workers.title": "Työntekijät",
   "transcoding.workers.help":
     "Työntekijä on kone, joka ajaa ffmpeg-koodauksia Scryerille. Rekisteröi työntekijä täällä ja anna sille sen tunnus.",
@@ -16373,13 +16813,29 @@ const fi: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Anna tämä rekisteröintimerkkijono työntekijälle sen yhdistämiseksi. Se sisältää Scryerin linkkiosoitteen, sen avaimen sormenjäljen ja tunnuksen. Se näytetään vain nyt, toimii kerran ja vanhenee, jos sitä ei käytetä.",
   "transcoding.workers.linkNotListening":
-    "Työntekijälinkki ei kuuntele, joten vain tunnus näytetään. Aseta SCRYER_TRANSCODE_LINK_BIND ja SCRYER_TRANSCODE_LINK_ADDRESS ja käynnistä Scryer uudelleen, jotta se voi antaa rekisteröintimerkkijonoja.",
+    "Scryerillä ei ole osoitetta annettavaksi tälle työntekijälle, joten vain tunnus näytetään. Jos Scryer kuuntelee työntekijöitä, aseta SCRYER_TRANSCODE_LINK_ADDRESS ja käynnistä Scryer uudelleen, jotta se voi antaa rekisteröintimerkkijonoja.",
+  "transcoding.link.listening":
+    "Työntekijät yhdistävät Scryeriin TCP-portissa {{port}}. Jos Scryer toimii Dockerissa, julkaise myös tämä portti.",
+  "transcoding.link.portInUse":
+    "Työntekijät eivät voi yhdistää: toinen ohjelma tällä palvelimella käyttää TCP-porttia {{port}}. Vapauta portti ja poista transkoodaus käytöstä ja ota se uudelleen käyttöön, tai aseta muuttujaan SCRYER_TRANSCODE_LINK_BIND toinen portti ja käynnistä Scryer uudelleen.",
+  "transcoding.link.settingInvalid":
+    "Työntekijät eivät voi yhdistää: SCRYER_TRANSCODE_LINK_BIND tai SCRYER_TRANSCODE_LINK_ADDRESS on asetettu väärin. Korjaa se ja käynnistä Scryer uudelleen.",
+  "transcoding.link.failed":
+    "Työntekijät eivät voi yhdistää: Scryer ei voinut avata niille porttia. Syy on Scryerin lokissa.",
+  "transcoding.link.stopped":
+    "Työntekijät eivät voi yhdistää: Scryer lakkasi kuuntelemasta niitä. Kun transkoodaus on käytössä, Scryer yrittää itse aloittaa kuuntelun uudelleen.",
   "transcoding.workers.disconnected": "Ei yhdistetty",
   "transcoding.workers.holdsJob": "Pitää työtä",
   "transcoding.workers.tokenExpires": "Tunnus vanhenee {{time}}",
   "transcoding.workers.lastSeen": "Viimeksi nähty {{time}}",
+  "transcoding.workers.lastSeenLabel": "Viimeksi nähty",
+  "transcoding.workers.linkProtocol": "Yhteysprotokolla",
+  "transcoding.workers.health": "Kunto",
+  "transcoding.workers.healthOk": "Ei ilmoitettuja ongelmia",
+  "transcoding.workers.lastExit": "Edellinen pysähtyminen",
   "transcoding.workers.busy": "Koodaa",
   "transcoding.workers.idle": "Joutilas",
+  "transcoding.workers.startingUp": "Käynnistyy",
   "transcoding.workers.takesNoJobs": "Ei anneta tehtäviä",
   "transcoding.workers.rename": "Nimeä uudelleen",
   "transcoding.workers.revoke": "Peruuta",
@@ -16405,6 +16861,7 @@ const fi: LocaleDictionary = {
   "transcoding.workers.memory": "Muisti",
   "transcoding.workers.scratch": "Työtila",
   "transcoding.workers.scratchFreeOfTotal": "{{free}} vapaana / {{total}}",
+  "transcoding.workers.scratchKept": "{{kept}} säilytetty levyjen luvuista",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "Ei löytynyt",
   "transcoding.workers.ffmpegNoRelease": "Ei julkaisunumeroa",
@@ -16414,6 +16871,11 @@ const fi: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "Löytyi järjestelmän polusta",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin-koontiversio",
   "transcoding.workers.ffmpegSource.UNKNOWN": "Lähde tuntematon",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryerin koontiversio",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryerin koontiversio, liian vanha levyille ja valikoille",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "Ulkopuolinen koontiversio, ei levyjä eikä valikoita",
   "transcoding.workers.encoders": "Kooderit",
   "transcoding.workers.hardwareEncoders": "Laitteistokooderit",
   "transcoding.workers.standing.behind": "Päivitys saatavilla: {{version}}",
@@ -16581,7 +17043,7 @@ const fi: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "Ota välityspalvelin käyttöön ennen tämän isännän käyttöönottoa.",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "Anna ohjelman nimi, kuten ffmpeg, tai koko polku, jonka pituus on enintään {{max}} merkkiä.",
+    "Anna koko polku, jonka pituus on enintään {{max}} merkkiä, tai jätä tyhjäksi, niin käytetään työntekijän mukana tulevaa ffmpegiä.",
   "transcoding.refusal.sshHostScratchDirRequired":
     "Anna isännän kansio koodausten tulosteelle.",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16596,6 +17058,8 @@ const fi: LocaleDictionary = {
     "Työntekijä käyttää yhteysversiota, jota tämä Scryer ei tue. Asenna vastaava scryer-transcode-worker.",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "Työntekijän yhteyden kättely epäonnistui.",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "Työntekijä ei vastannut yhteydessään ajoissa.",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer ei aja tätä työntekijää.",
   "transcoding.refusal.sshWorkerStreamsMissing":
@@ -16612,6 +17076,11 @@ const fi: LocaleDictionary = {
     "Työntekijä ei voinut käyttää työkansiota.",
   "transcoding.refusal.sshWorkerScratchLocked":
     "Toinen työntekijä käyttää työkansiota.",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "Työntekijää ei ole rekisteröity Scryeriin.",
+  "transcoding.refusal.sshWorkerRefused": "Scryer hylkäsi työntekijän.",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "Vastannut Scryer ei ole se, johon työntekijä on rekisteröity.",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "Jokin isännällä tulosti tekstiä ennen kuin työntekijä käynnistyi, yleensä komentotulkin käynnistystiedosto. Varmista, ettei se tulosta mitään ilman päätettä.",
   "transcoding.refusal.sshWorkerFailed": "Työntekijä päättyi virheeseen.",
@@ -16647,6 +17116,17 @@ const fi: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Polku Scryerissä",
   "transcoding.mappings.hostPath": "Polku tällä koneella",
   "transcoding.mappings.path": "Polku",
+  "transcoding.workerSchedule.title": "Aikataulu: {{name}}",
+  "transcoding.workerSchedule.help":
+    "Milloin tämä työntekijä saa suorittaa koodauksia. Transkoodauksen keskeyttäminen pysäyttää edelleen kaikki työntekijät, ja levyjä luetaan milloin tahansa.",
+  "transcoding.workerSchedule.followInstance": "Noudata instanssin aikataulua",
+  "transcoding.workerSchedule.ownWindows": "Omat aikaikkunat",
+  "transcoding.workerSchedule.always": "Aina sallittu",
+  "transcoding.workerSchedule.noWindows":
+    "Ei vielä aikaikkunoita: lisää vähintään yksi.",
+  "transcoding.workerSchedule.outside": "Nyt aikataulunsa ulkopuolella",
+  "transcoding.workerSchedule.outsideUntil":
+    "Aikataulunsa ulkopuolella {{time}} asti",
   "transcoding.threads.open": "CPU-säikeet",
   "transcoding.threads.openCount": "CPU-säikeet: {{count}}",
   "transcoding.threads.title": "CPU-säikeet: {{name}}",
@@ -16690,10 +17170,10 @@ const fi: LocaleDictionary = {
     "Vain SSH-tunnelivälityspalvelimet luetellaan.",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg-polku",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "Ohjelman nimi isännän PATH-muuttujassa tai koko polku. Jätä tyhjäksi, niin käytetään ffmpegiä.",
+    "Jätä tyhjäksi, niin käytetään työntekijän mukana tulevaa ffmpegiä. Muu ffmpeg tarvitsee koko polun, sitä ei tueta eikä se käsittele levyjä tai valikoita.",
   "transcoding.sshHosts.workerPath": "Työntekijän polku",
   "transcoding.sshHosts.workerPathHelp":
-    "Ohjelman scryer-transcode-worker koko polku isännällä, esimerkiksi /usr/local/bin/scryer-transcode-worker.",
+    "Ohjelman scryer-transcode-worker koko polku isännällä, esimerkiksi /opt/scryer-transcode/scryer-transcode-worker. Pidä muu julkaisupaketin sisältö sen vieressä, myös ffmpeg-kansio.",
   "transcoding.sshHosts.scratchDir": "Työkansio",
   "transcoding.sshHosts.scratchDirHelp":
     "Isännän kansio, johon koodaukset kirjoittavat tulosteensa.",
@@ -16738,33 +17218,43 @@ const fi: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "Kuvaa ei voitu hakea juuri nyt. Mitään ei muutettu; yritä hetken päästä uudelleen.",
   "wanted.tabSubtitles": "Tekstitykset",
-  "subtitleMissing.noItems": "Yhdeltäkään valvotulta tiedostolta ei puutu haluttua tekstitystä.",
-  "subtitleMissing.loadFailed": "Tiedostoja, joilta puuttuu tekstitys, ei voitu ladata.",
+  "subtitleMissing.noItems":
+    "Yhdeltäkään valvotulta tiedostolta ei puutu haluttua tekstitystä.",
+  "subtitleMissing.loadFailed":
+    "Tiedostoja, joilta puuttuu tekstitys, ei voitu ladata.",
   "subtitleMissing.totalCount": "Tiedostoja ilman tekstitystä: {{count}}",
   "subtitleMissing.searchSelected": "Hae valitut ({{count}})",
   "subtitleMissing.searchAll": "Hae kaikki",
-  "subtitleMissing.searchAllHint": "Hakee taustalla tämän luettelon ensimmäiset 1000 tiedostoa.",
+  "subtitleMissing.searchAllHint":
+    "Hakee taustalla tämän luettelon ensimmäiset 1000 tiedostoa.",
   "subtitleMissing.selectPage": "Valitse kaikki tämän sivun tiedostot",
   "subtitleMissing.selectFile": "Valitse {{name}}",
   "subtitleMissing.columnFile": "Tiedosto",
   "subtitleMissing.columnMissing": "Puuttuvat kielet",
   "subtitleMissing.stateSearchDue": "Haku odottaa",
-  "subtitleMissing.stateNothingFound": "Mitään ei vielä löytynyt; haetaan uudelleen {{time}}",
-  "subtitleMissing.selectionInvalid": "Valitse yhdestä 1000 tiedostoon tästä luettelosta.",
+  "subtitleMissing.stateNothingFound":
+    "Mitään ei vielä löytynyt; haetaan uudelleen {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Valitse yhdestä 1000 tiedostoon tästä luettelosta.",
   "subtitleMissing.alreadyRunning": "Tekstityshaku on jo käynnissä.",
   "subtitle.titleProfileHeading": "Tekstitysprofiili",
   "subtitle.titleProfileHelp": "Tälle nimikkeelle haettavat tekstityskielet.",
   "subtitle.titleProfileFromLibrary": "Kirjaston profiili",
   "subtitle.titleProfileFromLibraryNamed": "Kirjaston profiili ({{name}})",
   "subtitle.titleProfileSaveFailed": "Tekstitysprofiilia ei voitu vaihtaa.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Tämä luettelo on vanhentunut. Lataa se uudelleen.",
-  "settings.sub.upgradeEnabled": "Paranna tekstityksiä, jotka eivät vastaa täysin",
-  "settings.sub.upgradeEnabledHelp": "Hakee 12 tunnin välein uudelleen parempaa tekstitystä niille, jotka Scryer valitsi ilman täyttä vastaavuutta, ja korvaa tekstityksen vain selvästi paremmalla. Vanha tiedosto siirtyy roskakoriin; kun roskakori on pois päältä, mitään ei korvata. Itse valitsemiisi, tuomiisi tai muokkaamiisi tekstityksiin ei kosketa.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Tämä luettelo on vanhentunut. Lataa se uudelleen.",
+  "settings.sub.upgradeEnabled":
+    "Paranna tekstityksiä, jotka eivät vastaa täysin",
+  "settings.sub.upgradeEnabledHelp":
+    "Hakee 12 tunnin välein uudelleen parempaa tekstitystä niille, jotka Scryer valitsi ilman täyttä vastaavuutta, ja korvaa tekstityksen vain selvästi paremmalla. Vanha tiedosto siirtyy roskakoriin; kun roskakori on pois päältä, mitään ei korvata. Itse valitsemiisi, tuomiisi tai muokkaamiisi tekstityksiin ei kosketa.",
   "settings.sub.upgradeWindowDays": "Hae parannuksia (päivää)",
   "settings.recycleBinReasonSubtitleUpgrade": "Tekstityksen parannus",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Tekstitysten parannusjakson on oltava 1–30 päivää.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Tekstitysten parannusjakson on oltava 1–30 päivää.",
   "subtitle.tools.upload": "Lähetä tekstitys",
-  "subtitle.tools.uploadHint": "Tekstitys tallennetaan videon viereen Scryerin tekstitysnimellä. Olemassa olevaa tekstitystä ei koskaan korvata.",
+  "subtitle.tools.uploadHint":
+    "Tekstitys tallennetaan videon viereen Scryerin tekstitysnimellä. Olemassa olevaa tekstitystä ei koskaan korvata.",
   "subtitle.tools.file": "Tekstitystiedosto",
   "subtitle.tools.language": "Kielikoodi",
   "subtitle.tools.uploaded": "Tekstitys lähetetty.",
@@ -16773,7 +17263,8 @@ const fi: LocaleDictionary = {
   "subtitle.tools.shift": "Siirrä",
   "subtitle.tools.resync": "Synkronoi uudelleen",
   "subtitle.tools.offsetMs": "Siirtymä millisekunteina",
-  "subtitle.tools.previewOnly": "Vain esikatselu. Levyllä olevaa tiedostoa ei muuteta.",
+  "subtitle.tools.previewOnly":
+    "Vain esikatselu. Levyllä olevaa tiedostoa ei muuteta.",
   "subtitle.tools.runPreview": "Esikatsele",
   "subtitle.tools.truncated": "Vain tekstityksen alku näytetään.",
   "subtitle.tools.shiftedCues": "Siirrettyjä repliikkejä: {{count}}",
@@ -16784,26 +17275,39 @@ const fi: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Upotettu raita {{number}}",
   "subtitle.tools.aligned": "Kohdistettu {{offset}} ms:n siirtymällä.",
   "subtitle.tools.skip.alreadyInSync": "Tekstitys on jo tahdissa.",
-  "subtitle.tools.skip.offsetTooLarge": "Löydetty siirtymä on suurempi kuin sallittu enimmäismäärä.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Löydetty siirtymä on suurempi kuin sallittu enimmäismäärä.",
   "subtitle.tools.skip.audioUnreadable": "Ääniraitaa ei voitu lukea.",
-  "subtitle.tools.skip.formatUnsupported": "Synkronointi ei osaa lukea tätä tekstitysmuotoa.",
-  "subtitle.tools.skip.pluginMissing": "Tekstitysten synkronointilaajennusta ei ole asennettu tai se on liian vanha.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Synkronointi ei osaa lukea tätä tekstitysmuotoa.",
+  "subtitle.tools.skip.pluginMissing":
+    "Tekstitysten synkronointilaajennusta ei ole asennettu tai se on liian vanha.",
   "subtitle.tools.skip.noMatch": "Luotettavaa kohdistusta ei löytynyt.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Tekstitystä ei löytynyt.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Lähetetty tiedosto on tyhjä.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Lähetettyä tiedostoa ei voitu lukea.",
-  "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Tekstitys on suurempi kuin 8 MiB.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Lähetä SRT-, ASS-, SSA- tai WebVTT-tekstitys.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "Tälle tiedostolle on jo tekstitys tällä kielellä ja näillä merkinnöillä.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Vain SRT-, WebVTT-, ASS- ja SSA-tekstityksiä voi siirtää.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "Siirto voi olla enintään kymmenen tuntia kumpaankin suuntaan.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Tätä vertailua ei voi käyttää tälle tekstitykselle.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Valitse ääniraita, jolla on kieli.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Lähetettyä tiedostoa ei voitu lukea.",
+  "error.reason.SUBTITLES_UPLOAD_TOO_LARGE":
+    "Tekstitys on suurempi kuin 8 MiB.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Lähetä SRT-, ASS-, SSA- tai WebVTT-tekstitys.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Tälle tiedostolle on jo tekstitys tällä kielellä ja näillä merkinnöillä.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Vain SRT-, WebVTT-, ASS- ja SSA-tekstityksiä voi siirtää.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Siirto voi olla enintään kymmenen tuntia kumpaankin suuntaan.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Tätä vertailua ei voi käyttää tälle tekstitykselle.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Valitse ääniraita, jolla on kieli.",
   "settings.sub.cleanDownloaded": "Siivoa ladatut ja lähetetyt tekstitykset",
-  "settings.sub.cleanDownloadedHelp": "Ajaa ladatun tai lähetetyn SRT-tekstityksen asennetun siivouslaajennuksen kielikohtaisten sääntöjen läpi ennen tallennusta. Levyllä jo olevia tekstityksiä ei muuteta.",
+  "settings.sub.cleanDownloadedHelp":
+    "Ajaa ladatun tai lähetetyn SRT-tekstityksen asennetun siivouslaajennuksen kielikohtaisten sääntöjen läpi ennen tallennusta. Levyllä jo olevia tekstityksiä ei muuteta.",
   "subtitle.generated": "Luotu",
   "subtitle.generate.title": "Luo tekstitykset kuvatekstityksistä",
-  "subtitle.generate.hint": "Lukee PGS- tai VobSub-tekstityksen ja tallentaa tunnistetun tekstin videon viereen. Olemassa olevaa tiedostoa ei koskaan korvata.",
+  "subtitle.generate.hint":
+    "Lukee PGS- tai VobSub-tekstityksen ja tallentaa tunnistetun tekstin videon viereen. Olemassa olevaa tiedostoa ei koskaan korvata.",
   "subtitle.generate.none": "Tässä tiedostossa ei ole kuvatekstityksiä.",
   "subtitle.generate.source": "Kuvatekstitys",
   "subtitle.generate.start": "Aloita",
@@ -16812,32 +17316,57 @@ const fi: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Raita",
   "subtitle.generate.kindSup": "SUP-tiedosto",
   "subtitle.generate.kindIdxSub": "IDX/SUB-tiedosto",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Tämä kuvatekstitys ei ole käytettävissä tälle tiedostolle.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Tämä kuvatekstitysraita on tallennettu tavalla, jota ei voi lukea.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "Kuvatekstitystä ei voitu lukea.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "Kuvatekstityksessä ei ole tunnistettavaa tekstiä.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "Kuvatekstitys on liian suuri käsiteltäväksi.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Tämän raidan lukeminen vaatisi videosta enemmän kuin on sallittua.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Mikään asennettu laajennus ei osaa luoda tämänkielisiä tekstityksiä tästä kuvatekstityksestä.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Tälle tiedostolle luodaan jo tekstityksiä.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "Tälle tiedostolle on jo tekstitys tällä kielellä ja näillä merkinnöillä.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "Luotua tekstitystä ei voitu kirjata.",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Valitse tekstityksen kieli.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "Laajennuksen tunnistusaineistoa ei voitu ladata.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "Laajennuksen kuvaus ilmoittaa virheellisiä resursseja.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Asenna tekstitysten synkronointilaajennus synkronoidaksesi tekstityksiä uudelleen.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Upotettu raita jatkuu pidemmälle kuin videon osa, jonka uudelleensynkronointi lukee. Valitse sen sijaan ääniraita tai erillinen tekstitys.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Tekstitystä ei voitu tallentaa. Yritä uudelleen.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Tämä kuvatekstitys ei ole käytettävissä tälle tiedostolle.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Tämä kuvatekstitysraita on tallennettu tavalla, jota ei voi lukea.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Kuvatekstitystä ei voitu lukea.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Kuvatekstityksessä ei ole tunnistettavaa tekstiä.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Kuvatekstitys on liian suuri käsiteltäväksi.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Tämän raidan lukeminen vaatisi videosta enemmän kuin on sallittua.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Mikään asennettu laajennus ei osaa luoda tämänkielisiä tekstityksiä tästä kuvatekstityksestä.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Tälle tiedostolle luodaan jo tekstityksiä.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Tälle tiedostolle on jo tekstitys tällä kielellä ja näillä merkinnöillä.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Luotua tekstitystä ei voitu kirjata.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Valitse tekstityksen kieli.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Laajennuksen tunnistusaineistoa ei voitu ladata.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Laajennuksen kuvaus ilmoittaa virheellisiä resursseja.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Asenna tekstitysten synkronointilaajennus synkronoidaksesi tekstityksiä uudelleen.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Upotettu raita jatkuu pidemmälle kuin videon osa, jonka uudelleensynkronointi lukee. Valitse sen sijaan ääniraita tai erillinen tekstitys.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Tekstitystä ei voitu tallentaa. Yritä uudelleen.",
   "subtitle.tools.apply": "Käytä",
-  "subtitle.tools.applyConfirm": "Nykyinen tekstitystiedosto siirtyy roskakoriin ja tämä versio korvaa sen samalla nimellä.",
-  "subtitle.tools.applied": "Tekstitys muutettu. Vanha tiedosto on roskakorissa.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Siirretty tai uudelleensynkronoitu tekstitys",
-  "error.reason.SUBTITLES_APPLY_BUSY": "Toinen tekstitystehtävä käsittelee tätä tiedostoa. Yritä hetken päästä uudelleen.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Roskakori on pois päältä tai ei voi ottaa tiedostoja vastaan, joten vanhaa tekstitystä ei voi säilyttää. Mitään ei muutettu.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Tekstitystiedosto muuttui muutoksen aikana. Mitään ei korvattu; esikatsele uudelleen.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Tekstitys pysyisi täsmälleen ennallaan.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synkronointi ei löytänyt uutta ajoitusta, joten käytettävää ei ole.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Tulos ei ole enää sama kuin esikatselussa. Esikatsele uudelleen ennen käyttöä.",
+  "subtitle.tools.applyConfirm":
+    "Nykyinen tekstitystiedosto siirtyy roskakoriin ja tämä versio korvaa sen samalla nimellä.",
+  "subtitle.tools.applied":
+    "Tekstitys muutettu. Vanha tiedosto on roskakorissa.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Siirretty tai uudelleensynkronoitu tekstitys",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "Toinen tekstitystehtävä käsittelee tätä tiedostoa. Yritä hetken päästä uudelleen.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Roskakori on pois päältä tai ei voi ottaa tiedostoja vastaan, joten vanhaa tekstitystä ei voi säilyttää. Mitään ei muutettu.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Tekstitystiedosto muuttui muutoksen aikana. Mitään ei korvattu; esikatsele uudelleen.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Tekstitys pysyisi täsmälleen ennallaan.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Synkronointi ei löytänyt uutta ajoitusta, joten käytettävää ei ole.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Tulos ei ole enää sama kuin esikatselussa. Esikatsele uudelleen ennen käyttöä.",
   "settings.groups.title": "Ryhmät",
   "settings.groups.description":
     "Ryhmä antaa jäsenilleen oikeuksia heidän oman tilinsä oikeuksien lisäksi. Ryhmä vain lisää käyttöoikeuksia.",
@@ -16892,7 +17421,8 @@ const fi: LocaleDictionary = {
   "error.reason.GROUP_LIBRARY_NOT_FOUND":
     "Jotakin näistä kirjastoista ei enää ole.",
   "sso.title": "Kertakirjautuminen",
-  "sso.description": "Salli kirjautuminen OpenID Connect -palveluntarjoajan kautta.",
+  "sso.description":
+    "Salli kirjautuminen OpenID Connect -palveluntarjoajan kautta.",
   "sso.enabled": "Näytä kertakirjautuminen kirjautumissivulla",
   "sso.displayName": "Palveluntarjoajan nimi",
   "sso.issuer": "Myöntäjän URL",
@@ -16900,22 +17430,29 @@ const fi: LocaleDictionary = {
   "sso.clientSecret": "Asiakkaan salaisuus",
   "sso.clientSecretKept": "Tallennettu. Jätä tyhjäksi, niin se säilyy.",
   "sso.requiredGroup": "Vaadittu palveluntarjoajan ryhmä",
-  "sso.requiredGroupHint": "Kun tyhjä, kuka tahansa palveluntarjoajan käyttäjä voi kirjautua.",
+  "sso.requiredGroupHint":
+    "Kun tyhjä, kuka tahansa palveluntarjoajan käyttäjä voi kirjautua.",
   "sso.callbackUrl": "Palveluntarjoajan uudelleenohjaus-URL",
-  "sso.callbackUrlMissing": "Aseta ensin julkinen URL kohdassa Asetukset → Yleiset.",
+  "sso.callbackUrlMissing":
+    "Aseta ensin julkinen URL kohdassa Asetukset → Yleiset.",
   "sso.addNewUsers": "Luo tili henkilön ensimmäisellä kirjautumisella",
   "sso.startingGroups": "Ryhmät uusille tileille",
   "sso.requireSecondFactor": "Vaadi myös Scryerin toinen tunnistautumistekijä",
   "sso.caCertificate": "Palveluntarjoajan CA-varmenne (PEM, valinnainen)",
-  "sso.backChannelNote": "Aseta palveluntarjoajan back-channel-uloskirjautumisen URL:ksi /auth/oidc/backchannel-logout, jotta siellä uloskirjautuminen päättää myös Scryer-istunnot. API-avaimiin tämä ei vaikuta.",
+  "sso.backChannelNote":
+    "Aseta palveluntarjoajan back-channel-uloskirjautumisen URL:ksi /auth/oidc/backchannel-logout, jotta siellä uloskirjautuminen päättää myös Scryer-istunnot. API-avaimiin tämä ei vaikuta.",
   "sso.test": "Testaa",
-  "sso.testPassed": "Palveluntarjoajan discovery-asiakirja ja avaimet ladattiin.",
+  "sso.testPassed":
+    "Palveluntarjoajan discovery-asiakirja ja avaimet ladattiin.",
   "sso.testFailed": "Palveluntarjoajaa ei voitu tarkistaa.",
   "sso.saved": "Kertakirjautuminen tallennettu.",
   "sso.delete": "Poista palveluntarjoaja",
-  "sso.deleteConfirm": "Poistetaanko kertakirjautumisen palveluntarjoaja? Ne, jotka kirjautuvat vain sen kautta, tarvitsevat toisen tavan kirjautua.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Vahvista mieluummin todennussovelluksella tai pääsyavaimella.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Viimeistele kirjautuminen selaimessa, jossa aloitit.",
+  "sso.deleteConfirm":
+    "Poistetaanko kertakirjautumisen palveluntarjoaja? Ne, jotka kirjautuvat vain sen kautta, tarvitsevat toisen tavan kirjautua.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Vahvista mieluummin todennussovelluksella tai pääsyavaimella.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Viimeistele kirjautuminen selaimessa, jossa aloitit.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
     "Tämä Weaver ei tue yhdistämistä.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaveriin ei saatu yhteyttä.",
@@ -16950,16 +17487,19 @@ const fi: LocaleDictionary = {
     "Weaver ei salli tätä yhdistetylle sovellukselle.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer ei voinut viimeistellä yhteyttä.",
   "sso.issuerChangeTitle": "Vaihdetaanko myöntäjä?",
-  "sso.issuerChangeConfirm": "Uusi myöntäjä tarkoittaa eri ihmisiä. Kaikki kertakirjautumisen linkitykset ja kaikki palveluntarjoajan antamat ryhmäjäsenyydet poistetaan.",
+  "sso.issuerChangeConfirm":
+    "Uusi myöntäjä tarkoittaa eri ihmisiä. Kaikki kertakirjautumisen linkitykset ja kaikki palveluntarjoajan antamat ryhmäjäsenyydet poistetaan.",
   "sso.linkedAccountCount": "Kertakirjautumisen menettävät henkilöt: {{count}}",
   "sso.mappings": "Ryhmien vastaavuudet",
-  "sso.mappingsHint": "Jokainen palveluntarjoajan ryhmä antaa Scryer-ryhmän. Uudet vastaavuudet tulevat voimaan kunkin henkilön seuraavalla kirjautumisella. Vastaavuuden poistaminen vie vain sen antaman pääsyn; käsin annettu pääsy ei koskaan muutu.",
+  "sso.mappingsHint":
+    "Jokainen palveluntarjoajan ryhmä antaa Scryer-ryhmän. Uudet vastaavuudet tulevat voimaan kunkin henkilön seuraavalla kirjautumisella. Vastaavuuden poistaminen vie vain sen antaman pääsyn; käsin annettu pääsy ei koskaan muutu.",
   "sso.mappingProviderGroup": "Palveluntarjoajan ryhmä",
   "sso.mappingGroup": "Scryer-ryhmä",
   "sso.signInWith": "Kirjaudu palvelulla {{name}}",
   "sso.signInFailed": "Kertakirjautuminen ei onnistunut. Yritä uudelleen.",
   "sso.claimTitle": "Yhdistä tilisi",
-  "sso.claimDescription": "Kirjaudu palvelulla {{name}} yhdistääksesi sen nykyiseen Scryer-tiliisi. Linkki toimii kerran.",
+  "sso.claimDescription":
+    "Kirjaudu palvelulla {{name}} yhdistääksesi sen nykyiseen Scryer-tiliisi. Linkki toimii kerran.",
   "sso.confirmWith": "Vahvista palvelulla {{name}}",
   "sso.linkWith": "Linkitä {{name}}",
   "sso.linkFailed": "Linkitystä ei voitu aloittaa.",
@@ -16967,43 +17507,68 @@ const fi: LocaleDictionary = {
   "sso.claimLinkCreate": "Luo kertakirjautumislinkki",
   "sso.claimLinkFailed": "Linkkiä ei voitu luoda.",
   "sso.claimLinkCopied": "Linkki kopioitu.",
-  "sso.claimLinkHint": "Lähetä tämä kertakäyttöinen linkki henkilölle. Hänen seuraava kertakirjautumisensa yhdistetään tähän tiliin.",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Kertakirjautumista ei ole määritetty.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Kertakirjautuminen tarvitsee julkisen URL:n. Aseta se kohdassa Asetukset → Yleiset.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Anna enintään 100 merkin pituinen palveluntarjoajan nimi.",
+  "sso.claimLinkHint":
+    "Lähetä tämä kertakäyttöinen linkki henkilölle. Hänen seuraava kertakirjautumisensa yhdistetään tähän tiliin.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Kertakirjautumista ei ole määritetty.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Kertakirjautuminen tarvitsee julkisen URL:n. Aseta se kohdassa Asetukset → Yleiset.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Anna enintään 100 merkin pituinen palveluntarjoajan nimi.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Anna asiakkaan salaisuus.",
   "error.reason.OIDC_REQUIRED_GROUP_INVALID": "Vaaditun ryhmän nimi ei kelpaa.",
   "error.reason.OIDC_GROUP_MAPPING_INVALID": "Ryhmän vastaavuus ei kelpaa.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "Kirjautuminen kesti liian kauan tai aloitettiin toisessa selaimessa. Yritä uudelleen.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "Liian monta kirjautumista on käynnissä. Yritä hetken päästä uudelleen.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Kirjautuminen kesti liian kauan tai aloitettiin toisessa selaimessa. Yritä uudelleen.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Liian monta kirjautumista on käynnissä. Yritä hetken päästä uudelleen.",
   "error.reason.OIDC_RETURN_PATH_INVALID": "Paluusivu ei kelpaa.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "Tähän kirjautumiseen ei ole linkitetty Scryer-tiliä. Pyydä ylläpitäjältä linkki.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "Tällä Scryer-tilillä ei voi kirjautua.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Palveluntarjoajan tilisi ei kuulu ryhmään, jolla on lupa kirjautua Scryeriin.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Palveluntarjoajan tilisi kuuluu liian moneen ryhmään, jotta Scryer voisi lukea ne.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Linkki on vanhentunut tai jo käytetty. Pyydä uusi.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "Tämä palveluntarjoajan tili on jo linkitetty toiseen Scryer-tiliin.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "Tämä Scryer-tili on jo linkitetty palveluntarjoajan tiliin.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Vahvista tähän Scryer-tiliin linkitetyllä palveluntarjoajan tilillä.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "Palveluntarjoaja ei kertonut, milloin kirjauduit, joten se ei voi vahvistaa sinua.",
-  "error.reason.OIDC_CODE_INVALID": "Tämä kirjautuminen on vanhentunut. Kirjaudu uudelleen.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Linkitä palveluntarjoajan tili profiilissasi ennen kuin vahvistat sillä.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Tähän kirjautumiseen ei ole linkitetty Scryer-tiliä. Pyydä ylläpitäjältä linkki.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Tällä Scryer-tilillä ei voi kirjautua.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Palveluntarjoajan tilisi ei kuulu ryhmään, jolla on lupa kirjautua Scryeriin.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Palveluntarjoajan tilisi kuuluu liian moneen ryhmään, jotta Scryer voisi lukea ne.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Linkki on vanhentunut tai jo käytetty. Pyydä uusi.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Tämä palveluntarjoajan tili on jo linkitetty toiseen Scryer-tiliin.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Tämä Scryer-tili on jo linkitetty palveluntarjoajan tiliin.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Vahvista tähän Scryer-tiliin linkitetyllä palveluntarjoajan tilillä.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Palveluntarjoaja ei kertonut, milloin kirjauduit, joten se ei voi vahvistaa sinua.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Tämä kirjautuminen on vanhentunut. Kirjaudu uudelleen.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Linkitä palveluntarjoajan tili profiilissasi ennen kuin vahvistat sillä.",
   "settings.sub.ocrTitle": "Kuvatekstitysten tekstintunnistus",
   "settings.sub.ocrEnabled": "Luo tekstitekstitykset kuvatekstityksistä",
-  "settings.sub.ocrEnabledHelp": "Kun tiedostossa on PGS- tai VobSub-tekstitys halutulla kielellä, asennettu OCR-laajennus lukee sen ja tallentaa tekstin videon viereen sen sijaan, että palveluntarjoajilta haettaisiin. Uudet ja päivitetyt tiedostot luetaan heti; kirjastossa jo olevat tiedostot odottavat yöajoa.",
+  "settings.sub.ocrEnabledHelp":
+    "Kun tiedostossa on PGS- tai VobSub-tekstitys halutulla kielellä, asennettu OCR-laajennus lukee sen ja tallentaa tekstin videon viereen sen sijaan, että palveluntarjoajilta haettaisiin. Uudet ja päivitetyt tiedostot luetaan heti; kirjastossa jo olevat tiedostot odottavat yöajoa.",
   "settings.sub.ocrLanguages": "Kielet, joita se osaa lukea: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "Asennettu laajennus lukee jokaista kieltä, jolle sillä on malli.",
+  "settings.sub.ocrLanguagesAny":
+    "Asennettu laajennus lukee jokaista kieltä, jolle sillä on malli.",
   "settings.sub.ocrBacklogTime": "Aloitusaika yöllä",
   "settings.sub.ocrBacklogHours": "Ajon pituus tunteina",
-  "settings.sub.ocrBacklogHelp": "Kirjastossa jo olevat tiedostot luetaan yksi kerrallaan aloitusajasta, kunnes ajon pituus täyttyy. Loput odottavat seuraavaa yötä.",
-  "settings.sub.ocrModelNote": "Kielen ensimmäinen tiedosto lataa kyseisen kielen mallin, mikä voi kestää muutaman minuutin.",
+  "settings.sub.ocrBacklogHelp":
+    "Kirjastossa jo olevat tiedostot luetaan yksi kerrallaan aloitusajasta, kunnes ajon pituus täyttyy. Loput odottavat seuraavaa yötä.",
+  "settings.sub.ocrModelNote":
+    "Kielen ensimmäinen tiedosto lataa kyseisen kielen mallin, mikä voi kestää muutaman minuutin.",
   "settings.sub.ocrPluginRequiredTitle": "OCR-laajennus tarvitaan",
-  "settings.sub.ocrPluginRequiredDescription": "Asenna {{plugin}}, jotta voit luoda tekstitekstityksiä kuvatekstityksistä.",
-  "settings.sub.ocrPluginUnavailable": "OCR-laajennus ei ole saatavilla liitännäisluettelosta.",
-  "settings.sub.ocrPluginDisabled": "OCR-laajennus on asennettu, mutta pois käytöstä. Ota se käyttöön Liitännäiset-kohdassa, jotta voit luoda tekstitekstityksiä kuvatekstityksistä.",
+  "settings.sub.ocrPluginRequiredDescription":
+    "Asenna {{plugin}}, jotta voit luoda tekstitekstityksiä kuvatekstityksistä.",
+  "settings.sub.ocrPluginUnavailable":
+    "OCR-laajennus ei ole saatavilla liitännäisluettelosta.",
+  "settings.sub.ocrPluginDisabled":
+    "OCR-laajennus on asennettu, mutta pois käytöstä. Ota se käyttöön Liitännäiset-kohdassa, jotta voit luoda tekstitekstityksiä kuvatekstityksistä.",
   "settings.sub.ocrPluginBlocked": "OCR-laajennusta ei voi asentaa: {{reason}}",
   "subtitle.tools.cleanup": "Korjaa OCR-virheet",
-  "subtitle.tools.cleanupHelp": "Ajaa tämän tekstityksen asennetun siivouslaajennuksen kielikohtaisten sääntöjen läpi ja näyttää tuloksen esikatseluna. Käytä-painike säilyttää sen.",
+  "subtitle.tools.cleanupHelp":
+    "Ajaa tämän tekstityksen asennetun siivouslaajennuksen kielikohtaisten sääntöjen läpi ja näyttää tuloksen esikatseluna. Käytä-painike säilyttää sen.",
   "subtitle.tools.cleanupChanges": "Muuttuneet rivit: {{count}}",
   "subtitleMissing.ocrImmediate": "Odottaa tekstintunnistusta",
   "subtitleMissing.ocrBacklog": "Yön tekstintunnistus",
@@ -17012,21 +17577,36 @@ const fi: LocaleDictionary = {
   "subtitleMissing.ocrAll": "Kaikki tekstintunnistuksen tilat",
   "subtitleMissing.ocrNone": "Ei tekstintunnistusta",
   "jobs.builtin.SubtitleOcrBacklog.name": "Kuvatekstitysten tekstintunnistus",
-  "jobs.builtin.SubtitleOcrBacklog.description": "Luo tekstitekstitykset tekstintunnistusta odottavien tiedostojen kuvatekstitysraidoista yksi kerrallaan, kunnes ajon pituus täyttyy.",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "Päivittäin OCR:n aloitusaikana OCR:n ajon pituuden ajan",
-  "activity.jobs.services.subtitleOcrSchedule": "Kuvatekstitysten tekstintunnistus",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "Pysäytettiin, kun ajon pituus täyttyi; loput odottavat seuraavaa ajoa",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "Osa tiedostoista epäonnistui; niille haetaan sen sijaan palveluntarjoajilta",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "Kuvatekstitysten tekstintunnistus on pois päältä tekstitysasetuksissa.",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "Tästä kuvatekstityksestä ei tunnistettu tekstiä.",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "Tunnistettu tekstitys on sallittua kokoa suurempi.",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "Tämän kuvatekstityksen lukeminen kesti liian kauan ja keskeytettiin.",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR-laajennus ei pystynyt luomaan tekstityksiä tästä kuvatekstityksestä.",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "Millään asennetulla siivouslaajennuksella ei ole sääntöjä tämän tekstityksen kielelle.",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "Vain SRT-tekstityksiä voi siivota.",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "Siivouslaajennus ei pystynyt siivoamaan tätä tekstitystä.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR:n aloitusajan on oltava kellonaika muodossa HH:MM.",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR:n ajon pituuden on oltava 1–24 tuntia.",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "Luo tekstitekstitykset tekstintunnistusta odottavien tiedostojen kuvatekstitysraidoista yksi kerrallaan, kunnes ajon pituus täyttyy.",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "Päivittäin OCR:n aloitusaikana OCR:n ajon pituuden ajan",
+  "activity.jobs.services.subtitleOcrSchedule":
+    "Kuvatekstitysten tekstintunnistus",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "Pysäytettiin, kun ajon pituus täyttyi; loput odottavat seuraavaa ajoa",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "Osa tiedostoista epäonnistui; niille haetaan sen sijaan palveluntarjoajilta",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "Kuvatekstitysten tekstintunnistus on pois päältä tekstitysasetuksissa.",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "Tästä kuvatekstityksestä ei tunnistettu tekstiä.",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "Tunnistettu tekstitys on sallittua kokoa suurempi.",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "Tämän kuvatekstityksen lukeminen kesti liian kauan ja keskeytettiin.",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR-laajennus ei pystynyt luomaan tekstityksiä tästä kuvatekstityksestä.",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "Millään asennetulla siivouslaajennuksella ei ole sääntöjä tämän tekstityksen kielelle.",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "Vain SRT-tekstityksiä voi siivota.",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "Siivouslaajennus ei pystynyt siivoamaan tätä tekstitystä.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "OCR:n aloitusajan on oltava kellonaika muodossa HH:MM.",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "OCR:n ajon pituuden on oltava 1–24 tuntia.",
   "pairing.title": "Muut laitteet",
   "pairing.addDevice": "Lisää laite",
   "pairing.instructions": "Skannaa koodi tai avaa tämä osoite ja anna alla oleva koodi.",
@@ -17187,6 +17767,803 @@ const fi: LocaleDictionary = {
   "tvApp.seasonEmpty": "Tällä kaudella ei ole vielä jaksoja",
   "tvApp.searchNewFailed": "Uusia nimikkeitä ei voitu hakea",
   "tvApp.emptyHomeSearchNote": "Hae elokuvaa tai sarjaa lisätäksesi sen.",
+  "label.scrollDownIn": "{{label}}: vieritä alas",
+  "title.metadataInactive": "Metatiedot eivät ole käytössä",
+  "title.table.ratingScryer": "Scryer-arvosana",
+  "label.notApplicable": "Ei sovellu",
+  "rulePacks.changesAdded": "Lisätty ({{count}})",
+  "rulePacks.changesChanged": "Muutettu ({{count}})",
+  "rulePacks.changesRemoved": "Poistettu ({{count}})",
+  "rulePacks.reviewChanges":
+    "Tarkista paketin {{name}} muutokset ennen niiden käyttöönottoa.",
+  "rulePacks.removeConfirm":
+    "Poistetaanko {{name}} ja sen seuratut säännöt? Mukautetut kopiot säilyvät.",
+  "manualImport.archivePluginRequired":
+    "Tuonti on estetty, koska lataus sisältää arkistotiedostoja. Asenna, päivitä tai ota käyttöön arkistojen purkuliitännäinen ja tuo uudelleen.",
+  "pending.status.waiting": "Odottaa",
+  "pending.status.standby": "Varalla",
+  "pending.status.processing": "Käsitellään",
+  "pending.status.superseded": "Korvattu",
+  "pending.status.expired": "Vanhentunut",
+  "pending.status.dismissed": "Hylätty",
+  "pending.phase.closed": "Suljettu",
+  "pending.phase.scheduled": "Ajoitettu",
+  "label.scrollRight": "Vieritä oikealle",
+  "label.scrollLeft": "Vieritä vasemmalle",
+  "transcoding.tab.optical": "Optiset levyt",
+  "activity.optical": "Optiset levyt",
+  "optical.settings.title": "Optiset levyt",
+  "optical.settings.help":
+    "Tuo elokuvia ja jaksoja Blu-ray- ja DVD-levyiltä transkoodaustyöntekijän asemasta.",
+  "optical.settings.needsPermission":
+    "Vain järjestelmäasetuksia hallinnoivat ylläpitäjät voivat muuttaa optisten levyjen asetuksia.",
+  "optical.settings.saved": "Optisten levyjen asetukset tallennettu.",
+  "optical.settings.enabled": "Tuo optisilta levyiltä",
+  "optical.settings.enabledHelp":
+    "Kun tämä on pois päältä, asemia ei näytetä eikä levyjä voi lukea.",
+  "optical.settings.autoFallback": "Varavaihtoehtona MakeMKV",
+  "optical.settings.autoFallbackHelp":
+    "Kun FreeMKV ei pysty lukemaan levyä, työntekijä, jolla on MakeMKV-rekisteröinti, kokeilee itse MakeMKV:tä.",
+  "optical.settings.ejectAfterRead": "Avaa lukemisen jälkeen",
+  "optical.settings.ejectAfterReadHelp":
+    "Avaa levykelkka, kun levy on luettu onnistuneesti.",
+  "optical.workerDrives": "Optiset asemat",
+  "optical.driveNumber": "Asema {{number}}",
+  "optical.inspecting": "Tutkitaan…",
+  "optical.noDrives": "Optisia asemia ei ole yhdistetty.",
+  "optical.noDrivesHelp":
+    "Asemat näkyvät täällä, kun tuonti optisilta levyiltä on päällä ja asemallinen työntekijä ilmoittautuu.",
+  "optical.driveState.EMPTY": "Ei levyä",
+  "optical.driveState.LOADING": "Levyä ladataan",
+  "optical.driveState.READY": "Levy valmis",
+  "optical.driveState.READING": "Luetaan",
+  "optical.driveState.PERMISSION_DENIED": "Ei pääsyä asemaan",
+  "optical.driveState.UNAVAILABLE": "Ei vastaa",
+  "optical.driveState.FAULTED": "Asemavika",
+  "optical.driveState.UNKNOWN": "Tuntematon",
+  "optical.discFormat.UNKNOWN": "Muu muoto",
+  "optical.refusal.disabled": "Tuonti optisilta levyiltä on pois päältä.",
+  "optical.refusal.driveNotFound": "Asema ei ole enää yhdistettynä.",
+  "optical.refusal.driveBusy": "Asema lukee parhaillaan levyä.",
+  "optical.refusal.drivePermissionDenied":
+    "Työntekijällä ei ole pääsyä optiseen asemaan.",
+  "optical.refusal.discChanged":
+    "Aseman levy on vaihtunut. Tutki se uudelleen.",
+  "optical.refusal.discRemoved": "Asema on tyhjä.",
+  "optical.refusal.anotherDisc":
+    "Asemassa on toinen levy. Aseta takaisin levy, jota tämä tuonti luki.",
+  "optical.refusal.discUnreadable": "Levyä ei voi lukea.",
+  "optical.refusal.discCopyProtected":
+    "Asema kieltäytyi lukemasta tämän levyn tietotiedostoja sen kopiosuojauksen vuoksi.",
+  "optical.refusal.discFormatUnsupported": "Tätä levymuotoa ei tueta.",
+  "optical.refusal.navigationTooLarge":
+    "Levyn navigointitiedostot ovat liian suuria luettaviksi.",
+  "optical.refusal.readerUnavailable":
+    "Työntekijällä ei ole käytettävissä levynlukijaa.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV ei pysty purkamaan tämän levyn salausta. Lue se rekisteröidyllä MakeMKV:llä tai anna Blu-ray-levyä varten FreeMKV:lle avaintiedosto.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV tarvitsee rekisteröintiavaimen lukeakseen tämän levyn.",
+  "optical.refusal.readerCannotOpen": "Lukija ei voinut avata levyä.",
+  "optical.refusal.readerFailed": "Lukija pysähtyi virheeseen.",
+  "optical.refusal.workerScratchInsufficient":
+    "Työntekijällä ei ole tarpeeksi vapaata tilaa levyn lukemiseen.",
+  "optical.refusal.scratchInsufficient":
+    "Scryerillä ei ole tarpeeksi vapaata tilaa levyn vastaanottamiseen.",
+  "optical.refusal.workerDisconnected": "Työntekijän yhteys katkesi.",
+  "optical.refusal.workerBusy":
+    "Työntekijä torjui tämän, koska se oli varattu toiselle työlle. Yritä uudelleen.",
+  "optical.refusal.readIncomplete":
+    "Lukeminen päättyi ennen kuin koko levy oli luettu.",
+  "optical.refusal.uploadFailed":
+    "Kopiointi työntekijältä Scryeriin epäonnistui. Yritä uudelleen.",
+  "optical.refusal.readerStalled":
+    "Levynlukija ei enää edennyt. Puhdista levy tarvittaessa ja yritä uudelleen.",
+  "optical.refusal.workerFailed":
+    "Aseman työntekijässä tapahtui sisäinen virhe. Yritä uudelleen.",
+  "optical.refusal.workerRefused":
+    "Aseman työntekijä kieltäytyi oman ongelmansa vuoksi. Tarkista työntekijä ja yritä uudelleen.",
+  "optical.refusal.uploadVerificationFailed":
+    "Työntekijältä vastaanotettu kopio ei läpäissyt tarkistusta.",
+  "optical.refusal.selectionStale":
+    "Levyn nimikkeet ovat muuttuneet. Tarkista valinta uudelleen.",
+  "optical.refusal.selectionTooLarge": "Liian monta nimikettä on valittu.",
+  "optical.refusal.copyExpired": "Tämän levyn kopio on vanhentunut.",
+  "optical.refusal.previewUnavailable":
+    "Mikään yhdistetty työntekijä ei voi tehdä esikatseluja. Yhdistä työntekijä, joka käyttää Scryerin ffmpegiä.",
+  "optical.refusal.previewLimit":
+    "Esikatseluja on käynnissä liian monta. Yritä hetken päästä uudelleen.",
+  "optical.refusal.settingInvalid":
+    "Polku on liian pitkä tai sisältää ohjausmerkkejä.",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut":
+    "Worker ei ehtinyt lukea levyn navigointitiedostoja ajoissa.",
+  "optical.refusal.importNotFound": "Tätä levyn tuontia ei enää ole.",
+  "optical.refusal.importNotReady":
+    "Levyä ei ole vielä tarkastettu, tai sen lukeminen on jo alkanut.",
+  "optical.refusal.importEnded": "Tämä levyn tuonti on jo päättynyt.",
+  "optical.refusal.cursorInvalid": "Luettelo on muuttunut. Lataa se uudelleen.",
+  "optical.refusal.ejectFailed": "Aseman levykelkkaa ei voitu avata.",
+  "optical.refusal.workerDisabled":
+    "Levyjen lukeminen on poistettu käytöstä tältä workerilta.",
+  "optical.refusal.workerFfmpegUnsupported":
+    "Tämä worker ei voi lukea levyjä, näyttää valikoita eikä tehdä esikatseluja, koska sillä ei ole riittävän uutta Scryerin ffmpeg-versiota. Päivitä worker ja sen ffmpeg, äläkä aseta sille muuta ffmpegiä.",
+  "optical.refusal.workerPaused":
+    "Tämän aseman worker on keskeytetty omalla koneellaan. Jatka sitä siellä ja yritä uudelleen.",
+  "optical.refusal.keyFileNameInvalid":
+    "Anna avaintiedostolle tavallinen tiedostonimi.",
+  "optical.refusal.makemkvKeyInvalid":
+    "Tämä ei ole MakeMKV-rekisteröintiavain. Tarkista, että se on kopioitu kokonaan.",
+  "optical.refusal.keyFileEmpty": "Avaintiedosto on tyhjä.",
+  "optical.refusal.keyFileTooLarge": "Avaintiedosto saa olla enintään 256 MiB.",
+  "optical.refusal.keyFileLimit":
+    "Scryer säilyttää enintään 16 avaintiedostoa. Poista ensin yksi.",
+  "optical.refusal.keyFileNotFound": "Tätä avaintiedostoa ei enää säilytetä.",
+  "optical.refusal.keyFileUploadBusy":
+    "Toista avaintiedostoa ladataan parhaillaan. Yritä uudelleen, kun se on valmis.",
+  "optical.refusal.menuPictureNotFound":
+    "Levyn valikossa ei ole tällaista kuvaa.",
+  "optical.refusal.previewNotFound": "Tuonnilla ei ole tällaista esikatselua.",
+  "optical.refusal.previewCannotBeRemade":
+    "Tätä esikatselua ei voi tehdä uudelleen: levyn kopiota ei enää säilytetä.",
+  "optical.refusal.previewTimedOut": "Esikatselua ei saatu tehtyä ajoissa.",
+  "optical.refusal.previewTicketInvalid":
+    "Tätä leikettä ei voi enää avata. Avaa se uudelleen.",
+  "optical.refusal.previewTicketExpired":
+    "Pääsy tähän leikkeeseen on vanhentunut. Avaa se uudelleen.",
+  "optical.drive.import": "Tuo",
+  "optical.drive.viewImport": "Näytä tuonti",
+  "optical.drive.viewTitleImport": "Näytä tämän nimikkeen tuonti",
+  "optical.drive.eject": "Poista levy",
+  "optical.ejected": "Aseman levykelkka avattiin.",
+  "optical.importCancelled": "Levyn tuonti peruttiin.",
+  "optical.imports.title": "Levyjen tuonnit",
+  "optical.imports.empty": "Ei vielä levyjen tuonteja.",
+  "optical.importView.title": "Levyn tuonti",
+  "optical.discImport.action": "Tuo levyltä",
+  "optical.discImport.chooseDrive": "Valitse asema, jossa levy on.",
+  "optical.discImport.noReadyDrive":
+    "Missään asemassa ei ole luettavaksi valmista levyä.",
+  "optical.discImport.titleHeading": "Tuo levy",
+  "optical.discImport.chooseTitle":
+    "Valitse kirjaston nimike, johon tämä levy tuodaan.",
+  "optical.discImport.titlePlaceholder": "Hae kirjastosta",
+  "optical.menu.pending": "Levyn valikko näytetään, kun levy on kopioitu.",
+  "optical.menu.fetchingAhead":
+    "Haetaan ja piirretään levyn valikkoa… Tämä voi kestää monta minuuttia; nimikkeitä voi valita sillä välin.",
+  "optical.menu.fetchingProtected":
+    "Luetaan suojattua valikkoa levyltä: {{read}} / {{total}}",
+  "optical.menu.aheadNoRegistration":
+    "Valikko näytetään kopioinnin jälkeen. Se voi tulla ennen kopiointia, kun workerin MakeMKV on rekisteröity.",
+  "optical.menu.aheadLibraryMissing":
+    "Valikko näytetään kopioinnin jälkeen: MakeMKV:n kirjastoa ei ole asennettu workerille.",
+  "optical.menu.aheadNoRoom":
+    "Valikko näytetään kopioinnin jälkeen: workerilla ei ole tarpeeksi vapaata tilaa valikon tiedostoille.",
+  "optical.menu.aheadCopyProtected":
+    "Valikko näytetään kopioinnin jälkeen: levyn kopiosuojaus esti workeria lukemasta sitä aiemmin.",
+  "optical.menu.aheadStalled":
+    "Valikko näytetään kopioinnin jälkeen: levy lakkasi antamasta dataa, kun worker luki valikkoa.",
+  "optical.menu.language": "Valikon kieli: {{language}}",
+  "optical.menu.java":
+    "Tämän levyn valikko on Java-valikko, eikä tiedetä, mitä sen kohteet toistavat. Toistojärjestys, lukujen kuvat ja leikkeet ovat yhä käytettävissä.",
+  "optical.menu.partial":
+    "Tämän levyn valikkoa ei voitu näyttää kokonaan, joten sivuja, kohteita tai kuvia voi puuttua.",
+  "optical.menu.nothing":
+    "Tämän levyn valikossa ei ole sivua, jolla olisi jotain valittavaa.",
+  "optical.menu.cutShort":
+    "Tämän levyn valikon piirtäminen keskeytyi ennen kuin yksikään sen sivu valmistui.",
+  "optical.menu.damaged":
+    "Tämän levyn valikkoa ei voitu näyttää: sen tarvitsema tiedosto puuttuu tai on vioittunut.",
+  "optical.menu.scrambled":
+    "Tämän levyn valikkoa ei voitu näyttää: sen tiedostot ovat yhä salattuja.",
+  "optical.menu.limit":
+    "Tämän levyn valikkoa ei voitu näyttää: se tarvitsee enemmän muistia tai aikaa kuin sille annetaan.",
+  "optical.menu.none": "Tällä levyllä ei ole valikkoa.",
+  "optical.menu.unreadable":
+    "Levyn valikkoa ei voitu lukea. Toistojärjestys, lukujen kuvat ja leikkeet ovat yhä käytettävissä.",
+  "optical.menu.page": "Sivu {{number}}/{{count}}",
+  "optical.menu.buttonLabel": "Painike {{number}}: {{action}}",
+  "optical.menu.opensPage": "Avaa valikkosivun {{number}}",
+  "optical.menu.heading": "Levyn valikko",
+  "optical.menu.hint":
+    "Valitse painike valitaksesi nimikkeen, jonka se toistaa. Painikkeet, jotka eivät valitse mitään, näytetään, mutta ne eivät tee mitään.",
+  "optical.menu.selectsTitle": "Valitsee nimikkeen {{title}}",
+  "optical.menu.selectsTitleChapter":
+    "Valitsee nimikkeen {{title}} luvusta {{chapter}}",
+  "optical.menu.audioTrack": "ääniraita {{number}}",
+  "optical.menu.subtitleTrack": "tekstitysraita {{number}}",
+  "optical.menu.angle": "kuvakulma {{number}}",
+  "optical.menu.playAll":
+    "Toistaa {{count}} nimikettä peräkkäin eikä valitse mitään",
+  "optical.menu.playAllAs":
+    "Toistaa kaiken nimikkeenä {{title}} eikä valitse mitään",
+  "optical.menu.titleNotOffered":
+    "Toistaa nimikkeen, jota ei tarjota tuotavaksi",
+  "optical.menu.selectsNothing": "Ei valitse mitään tältä levyltä",
+  "optical.menu.dependsOn.resume":
+    "Jatkaa nimikettä, joka oli toistossa, kun valikko avattiin",
+  "optical.menu.dependsOn.before":
+    "Se, mitä painike toistaa, riippuu siitä, mitä aiemmin valittiin tai toistettiin",
+  "optical.menu.dependsOn.random": "Toistaa jotain satunnaista",
+  "optical.menu.dependsOn.timer":
+    "Se, mitä painike toistaa, riippuu ajastimesta",
+  "optical.menu.dependsOn.selection":
+    "Se, mitä painike toistaa, riippuu siitä, mikä painike oli valittuna toisella sivulla",
+  "optical.menu.dependsOn.position":
+    "Se, mitä painike toistaa, riippuu siitä, kuinka pitkälle nimikettä toistettiin",
+  "optical.menu.dependsOn.unread":
+    "Ei tiedetä, mitä painike toistaa: osaa valikosta ei voitu lukea",
+  "optical.menu.dependsOn.nowhere": "Ei johda mihinkään tällä levyllä",
+  "optical.menu.dependsOn.limit":
+    "Ei tiedetä, mitä painike toistaa: sen komennot ovat liian pitkiä seurattaviksi",
+  "optical.menu.dependsOn.unknown":
+    "Se, mitä painike toistaa, ratkeaa vasta levyä toistettaessa",
+  "optical.preview.showFrames": "Näytä lukujen kuvat",
+  "optical.preview.show": "Esikatselu",
+  "optical.preview.hide": "Piilota esikatselu",
+  "optical.preview.notReadYet":
+    "Esikatselut ovat käytettävissä, kun levy on luettu.",
+  "optical.preview.titleNotCopiedYet":
+    "Esikatselu on käytettävissä, kun tämä nimike on kopioitu levyltä.",
+  "optical.preview.readFailed":
+    "Levyä ei voitu lukea, joten esikatselujen tekemiseen ei ole kopiota.",
+  "optical.preview.selectedTitlesOnly":
+    "Esikatselut vaativat kopion koko levystä. Tämä tuonti kopioi vain valitsemasi nimikkeet.",
+  "optical.preview.discOnWorker":
+    "Esikatselut vaativat levyn kopion Scryerissä. Tämä levy pysyy työntekijällä, joka luki sen.",
+  "optical.preview.waiting": "Odotetaan workeria, joka tekee esikatseluja…",
+  "optical.preview.running": "Esikatselua tehdään…",
+  "optical.preview.failed": "Esikatselua ei voitu tehdä.",
+  "optical.preview.remake": "Tee uudelleen",
+  "optical.preview.gone": "Tätä esikatselua ei enää säilytetä.",
+  "optical.preview.readIncomplete":
+    "Tätä esikatselua ei voitu tehdä: levyn kopiosta puuttuu tiedostoja, joita se tarvitsee.",
+  "optical.preview.sheet": "Kuvat, arkki {{number}}",
+  "optical.status.inspecting": "Tarkastetaan",
+  "optical.status.inspectionFailed": "Tarkastus epäonnistui",
+  "optical.status.inspected": "Tarkastettu",
+  "optical.status.queued": "Jonossa",
+  "optical.status.reading": "Luetaan",
+  "optical.status.heldForDisc": "Odottaa levyä",
+  "optical.status.waitingForWorker": "Odottaa workeria",
+  "optical.status.readFailed": "Lukeminen epäonnistui",
+  "optical.status.readPaused": "Keskeytetty",
+  "optical.status.awaitingSelection": "Valitse nimikkeet",
+  "optical.status.importing": "Tuodaan",
+  "optical.status.titleFailed": "Nimike epäonnistui",
+  "optical.status.completed": "Valmis",
+  "optical.status.cancelled": "Peruttu",
+  "optical.status.expired": "Vanhentunut",
+  "optical.status.failed": "Epäonnistui",
+  "optical.status.attentionUnknown": "Tämä tuonti vaatii huomiota.",
+  "optical.progress.needsYou": "Odottaa sinua",
+  "optical.progress.starting": "Aloitetaan levyn lukeminen työntekijällä",
+  "optical.progress.workerReadOf":
+    "Levyä luetaan työntekijällä: {{read}} / {{total}}",
+  "optical.progress.checkingOf":
+    "Tarkistetaan luettua työntekijällä: {{checked}} / {{total}}",
+  "optical.progress.copyOf": "Kopioidaan Scryeriin: {{received}} / {{total}}",
+  "optical.progress.copySoFar":
+    "Kopioidaan Scryeriin: tähän mennessä {{received}}",
+  "optical.progress.resuming":
+    "Jatketaan aiempaa lukua: {{received}} / {{total}} on jo vastaanotettu",
+  "optical.action.view": "Näytä",
+  "optical.action.review": "Tarkista",
+  "optical.action.tryMakemkv": "Kokeile MakeMKV:tä",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV ottaa ajettaessa yhteyden valmistajaansa verkon kautta, eikä Scryer voi estää sitä.",
+  "optical.copy.heading": "Mitä levyltä kopioidaan",
+  "optical.copy.settingHelp":
+    "Käytetään, ellei tuonnissa valita toisin. Levy, jota ei voi lukea nimikkeittäin, kopioidaan kokonaan.",
+  "optical.copy.wholeDisc": "Koko levy",
+  "optical.copy.wholeDiscHelp":
+    "Kopioi kaiken levyllä olevan. Voit valita nimikkeet lukemisen aikana ja myöhemmin ilman levyä.",
+  "optical.place.worker":
+    "Levy pysyy työntekijällä, joka lukee sen. Työntekijä tekee nimikkeet ja lähettää vain ne Scryeriin.",
+  "optical.place.profileEncodes":
+    "Koko levy lähetetään Scryeriin, koska sen lukeva työntekijä ei voi koodata sen nimikkeitä laatuprofiililla.",
+  "optical.place.discFormat":
+    "Koko levy lähetetään Scryeriin, koska se on DVD.",
+  "optical.place.titlesNotChosen":
+    "Koko levy lähetetään Scryeriin, koska yhtään nimikettä ei valittu ennen lukua.",
+  "optical.place.workerTooOld":
+    "Koko levy lähetetään Scryeriin, koska työntekijän versio ei osaa tehdä nimikkeitä omasta kopiostaan.",
+  "optical.place.workerCannotCopy":
+    "Koko levy lähetetään Scryeriin, koska työntekijä ei voi kopioida sen nimikkeitä.",
+  "optical.place.alreadyStarted":
+    "Koko levy lähetetään Scryeriin, koska aiempi luku lähetti jo osan siitä.",
+  "optical.copy.selectedTitles": "Vain valitsemani nimikkeet (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "Valitset nimikkeet ennen lukemista. Levyn valikko, kuvat ja näytteet vaativat koko levyn, ja nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
+  "optical.copy.chosenBanner":
+    "Vain valitsemasi nimikkeet luetaan. Toisen nimikkeen lisääminen myöhemmin vaatii levyn uudelleen.",
+  "optical.copy.scan": "Luettele nimikkeet",
+  "optical.copy.scanIntro":
+    "MakeMKV luettelee ensin nimikkeet, jotka se voi lukea tältä levyltä. Se avaa levyn ja kestää noin minuutin.",
+  "optical.copy.scanning": "MakeMKV luetteloi levyn nimikkeitä…",
+  "optical.copy.scanFailed": "Nimikkeitä ei voitu luetella: {{reason}}",
+  "optical.copy.notOffered": "Nimikkeet, joita ei voi lukea erikseen",
+  "optical.copy.notOfferedHelp":
+    "Tuo nämä kopioimalla koko levy, esimerkiksi jaksot, jotka MakeMKV tarjoaa vain yhtenä pitkänä nimikkeenä.",
+  "optical.copy.noneOffered":
+    "Mitään tämän levyn nimikettä ei voi lukea erikseen. Tuo ne valitsemalla koko levy.",
+  "optical.withheld.title": "Nimikkeet, joita Scryer ei voi tuoda",
+  "optical.withheld.help":
+    "Nämä nimikkeet ovat riittävän pitkiä jaksoiksi, joten niiden joukossa voi olla tämän levyn jakso.",
+  "optical.reader.ready": "{{reader}} valmis",
+  "optical.reader.missingExecutable": "{{reader}}: ei asennettu",
+  "optical.reader.missingKeys": "{{reader}}: avaintiedosto puuttuu",
+  "optical.reader.missingRegistration": "{{reader}}: rekisteröinti puuttuu",
+  "optical.import.disc": "Levy",
+  "optical.import.unlabelled": "Nimetön levy",
+  "optical.import.noTitle": "Nimikettä ei ole vielä valittu",
+  "optical.import.copyKeptUntil": "Kopio säilytetään {{date}} asti",
+  "optical.film.target": "Tuodaan kohteeseen",
+  "optical.film.qualityProfile": "Laatuprofiili: {{profile}}",
+  "optical.film.readBanner":
+    "Voit valita nimikkeen, vaikka levyä luetaan vielä. Tuonti alkaa, kun lukeminen on valmis ja valintasi on vahvistettu.",
+  "optical.film.readDone": "Levy on luettu.",
+  "optical.film.chooseTitle":
+    "Valitse, mikä tämän levyn nimike on elokuva. Vain se nimike tuodaan.",
+  "optical.mapping.discTitle": "Levyn nimike",
+  "optical.mapping.episodes": "Jaksot",
+  "optical.mapping.overlap": "Jakso on myös toisella nimikkeellä",
+  "optical.split.chaptersOf": "{{title}}, luvut {{chapters}}",
+  "optical.split.chapterOf": "{{title}}, luku {{chapters}}",
+  "optical.split.open": "Jaa lukujen mukaan",
+  "optical.split.heading": "Jaa {{title}} lukujen mukaan",
+  "optical.split.intro":
+    "Valitse jokainen luku, josta jakso alkaa. Jokaisesta jaksosta tulee oma tiedostonsa.",
+  "optical.split.chapterAt": "Luku {{chapter}} · {{time}}",
+  "optical.split.cutClean": "Siisti alku",
+  "optical.split.cutInside":
+    "Jakso voi alkaa tästä, mutta leikkaus ei ole yhtä siisti.",
+  "optical.split.cutNotPossible":
+    "Jakso ei voi alkaa tästä: levyllä ei ole turvallista leikkauskohtaa tämän luvun kohdalla.",
+  "optical.split.lastChapter": "Viimeinen käytettävä luku",
+  "optical.split.useWhole": "Käytä koko nimikettä",
+  "optical.split.followMenu": "Jaa kuten levyn valikossa",
+  "optical.split.listing": "Päivitetään nimikkeitä…",
+  "optical.split.unused": "Käyttämättömät luvut: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "Jaettu lukujen mukaan. Anna jaksot alla oleville osille.",
+  "optical.split.cleared":
+    "Ei enää linkitetty, koska nimike jaettiin toisin tai se ei ole enää luettelossa: {{episodes}}",
+  "optical.split.noMenu":
+    "Ei jaettu: levyllä ei ole valikkoa, joka näyttäisi jaksojen alkukohdat.",
+  "optical.split.menuNotRead": "Ei vielä jaettu: levyn valikkoa ei ole luettu.",
+  "optical.split.noChapterButtons":
+    "Ei jaettu: mikään levyn valikon painike ei johda tämän nimikkeen lukuun.",
+  "optical.split.startsUnclear":
+    "Ei jaettu: levyn valikosta ei näy selvästi, mistä kukin jakso alkaa.",
+  "optical.split.separateTitles":
+    "Ei jaettu: levyllä jaksot ovat omina nimikkeinään.",
+  "optical.split.notSplittable": "Tätä nimikettä ei voi jakaa lukujen mukaan.",
+  "optical.mapping.partOf": "Kohde {{number}} nimikkeestä {{title}}",
+  "optical.mapping.playsParts": "Toistaa {{count}} kohdettaan peräkkäin",
+  "optical.mapping.playAllNotOffered":
+    "Toista kaikki: toistaa levyn muut nimikkeet peräkkäin, eikä sitä tuoda. Anna jaksot niille nimikkeille.",
+  "optical.mapping.possiblePlayAll":
+    "Toistaa kaksi luettelon nimikettä peräkkäin. Linkitä joko tämä nimike tai ne kaksi.",
+  "optical.mapping.menuButton": "Valikkopainike nimikkeelle {{title}}",
+  "optical.mapping.chooseEpisodes": "Jaksot nimikkeelle {{title}}",
+  "optical.mapping.chooseEpisodesPlaceholder": "Valitse jaksot",
+  "optical.mapping.playClip": "Toista leike",
+  "optical.makemkvKey.title": "MakeMKV-rekisteröintiavain",
+  "optical.makemkvKey.help":
+    "Valinnainen. Lähetetään jokaiselle workerille, joka lukee levyjä MakeMKV:llä eikä omista omaa rekisteröintiä. Workerin oma rekisteröinti on etusijalla.",
+  "optical.makemkvKey.label": "Rekisteröintiavain",
+  "optical.makemkvKey.note":
+    "Tallennetaan salattuna. Scryer ei näytä sitä enää koskaan.",
+  "optical.makemkvKey.set": "Rekisteröintiavain on tallennettu.",
+  "optical.makemkvKey.replace": "Korvaa",
+  "optical.makemkvKey.savedStatus": "MakeMKV-rekisteröintiavain tallennettu.",
+  "optical.makemkvKey.removedStatus": "MakeMKV-rekisteröintiavain poistettu.",
+  "optical.registration.worker": "MakeMKV-rekisteröinti: workerin oma",
+  "optical.registration.scryer": "MakeMKV-rekisteröinti: Scryerin avain",
+  "optical.registration.unregistered": "MakeMKV-rekisteröinti: ei ole",
+  "optical.registration.unsupported":
+    "MakeMKV-rekisteröinti: vain workerissa itsessään, sillä se ei ota avainta Scryeriltä",
+  "optical.registration.unknown": "MakeMKV-rekisteröinti: lähde tuntematon",
+  "optical.registration.keyUnused":
+    "MakeMKV käyttää rekisteröintiä, joka on jo työntekijän isäntäkoneella. Työntekijällä olevaa avainta ei käytetä.",
+  "optical.registration.enter": "Anna avain",
+  "optical.keyFiles.title": "Omat avaintiedostot",
+  "optical.keyFiles.help":
+    "Valinnainen. Lisäämäsi avaintiedostot lähetetään jokaiselle levyjä lukevalle workerille sen omien avainten lisäksi.",
+  "optical.keyFiles.never":
+    "Scryer ei koskaan lataa avaimia. Vain tähän lisäämäsi tiedostot lähetetään.",
+  "optical.keyFiles.add": "Lisää avaintiedosto",
+  "optical.keyFiles.empty":
+    "Avaintiedostoja ei ole lisätty. Workerit käyttävät jo olemassa olevia avaimiaan.",
+  "optical.keyFiles.added": "Lisätty {{date}}",
+  "optical.keyFiles.heldBy": "Workereilla: {{count}}",
+  "optical.keyFiles.unrecorded": "Avaintiedosto ilman tietuetta",
+  "optical.keyFiles.unrecordedHelp":
+    "Se on Scryerin avainkansiossa mutta ei tietokannassa, esimerkiksi vanhemman varmuuskopion palauttamisen jälkeen. Sitä ei lähetetä workereille. Scryer säilyttää sen, kunnes poistat sen.",
+  "optical.keyFiles.addedStatus": "Avaintiedosto lisätty.",
+  "optical.keyFiles.removedStatus": "Avaintiedosto poistettu.",
+  "optical.keyFiles.uploading": "Ladataan avaintiedostoa… {{percent}} %",
+  "optical.workers.startedWithout":
+    "Tämä worker käynnistettiin ilman levyjen lukua, joten sitä ei voi kytkeä päälle täällä.",
+  "optical.workers.readDiscs": "Lue levyjä",
+  "optical.refusal.selectionLocked":
+    "Valittua nimikettä kopioidaan jo tai se on kirjastossa, joten valintaa ei voi enää muuttaa.",
+  "optical.refusal.selectionInvalid":
+    "Näitä nimikkeitä ei voi tuoda yhdessä. Valitse levyllä olevia nimikkeitä, kukin kerran.",
+  "optical.refusal.episodesRequired":
+    "Anna jokaiselle valitulle nimikkeelle sen jaksot tai jätä se pois.",
+  "optical.refusal.episodeChosenTwice":
+    "Tällä nimikkeellä on jakso, joka on myös toisella nimikkeellä. Anna kukin jakso yhdelle nimikkeelle.",
+  "optical.refusal.episodeNotInTitle":
+    "Tämän nimikkeen jakso ei ole sarjan jaksoja. Valitse sen jaksot uudelleen.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Tämän nimikkeen jaksot ovat eri tuotantokausilta. Yksi nimike sisältää yhden kauden jaksoja.",
+  "optical.refusal.titlePlayAll":
+    "Tämä nimike toistaa muut valitut nimikkeet peräkkäin. Jätä se pois.",
+  "optical.refusal.titleDuplicate":
+    "Tämä nimike toistaa saman kuin toinen valittu nimike. Valitse niistä yksi.",
+  "optical.refusal.titleUnsupported":
+    "Scryer ei voi kopioida tätä nimikettä: levyn lukija ei pystynyt kuvaamaan sen sisältöä. Jätä se pois.",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer ei pystynyt seuraamaan, miten levy toistaa tämän nimikkeen, joten sen sisältöä ei tunneta.",
+  "optical.refusal.titleStill": "Tämä nimike on pysäytyskuva.",
+  "optical.refusal.titleRepeatsClip":
+    "Tämä nimike toistaa saman kohdan levystä useammin kuin kerran, kuten valikon taustalla pyörivä silmukka.",
+  "optical.refusal.titleDeleted":
+    "Kirjaston nimike poistettiin ennen kuin tämä nimike sijoitettiin.",
+  "optical.refusal.importCancelled":
+    "Tuonti peruttiin ennen kuin tämä nimike sijoitettiin.",
+  "optical.refusal.titleNotRetryable":
+    "Mikään nimike ei päättynyt ilman tiedostoaan, joten mitään ei ole yritettävä uudelleen.",
+  "optical.refusal.readNotAcceptable":
+    "Mikään valittu nimike ei odota tiedostoa, jota luku ei voinut lukea kokonaan, joten hyväksyttävää lukua ei ole.",
+  "optical.refusal.noTranscodePolicy":
+    "Nimikkeen laatuprofiililla ei ole transkoodauskäytäntöä, joten levyn nimikkeitä ei voi kopioida.",
+  "optical.workers.title": "Levyjen luku",
+  "optical.workers.help":
+    "Lukeeko Scryer levyjä kullakin workerilla ja mitkä lukijat kullakin workerilla on.",
+  "optical.workers.empty": "Mikään yhdistetty worker ei lue levyjä.",
+  "optical.workers.unnamed": "Nimetön worker",
+  "optical.workers.builtIn": "Sisäänrakennettu",
+  "optical.title.running": "Kopioidaan",
+  "optical.title.placed": "Kirjastossa",
+  "optical.title.held": "Pidätetty",
+  "optical.title.failed": "Epäonnistui",
+  "optical.title.cancelled": "Peruttu",
+  "optical.import.chosenTitles": "Valitut nimikkeet",
+  "optical.import.titlesPlaced": "{{placed}}/{{total}} kirjastossa",
+  "optical.import.confirm": "Vahvista valinta",
+  "optical.import.retry": "Yritä uudelleen",
+  "optical.import.retryAll": "Yritä kaikkia uudelleen",
+  "optical.import.unreadableHeld":
+    "Osa tästä nimikkeestä on ehkä jäänyt lukematta: {{files}}. Käytä tätä lukua sellaisenaan tai puhdista levy ja lue se uudelleen.",
+  "optical.import.readsDisagreeHeld":
+    "Kaksi levyn lukua antoi eri tiedot tiedostoista: {{files}}. Käytä ensimmäistä kopiota sellaisenaan tai puhdista levy ja lue se uudelleen.",
+  "optical.import.acceptRead": "Käytä tätä lukua",
+  "optical.import.acceptReadAll": "Käytä lukua kaikille",
+  "optical.import.unlistedTitle": "Nimike, jota levy ei enää luettele",
+  "optical.refusal.driveReadError":
+    "Osaa levystä ei voitu lukea. Syy voi olla levyssä (naarmu, tahra tai pöly) tai itse asemassa. Puhdista levy varovasti keskeltä reunoja kohti ja lue se uudelleen. Jos luku pysähtyy taas, kokeile toista asemaa.",
+  "optical.refusal.readHashMismatch":
+    "Osa luetusta ei vastannut levyn omia tarkistussummia. Levyn lukeminen uudelleen korjaa tämän yleensä.",
+  "optical.refusal.readsDisagree":
+    "Kaksi levyn lukua antoi samasta tiedostosta eri tiedot.",
+  "optical.refusal.readerAuthRefused":
+    "Asema ei antanut lukijan avata tätä levyä. Lue se uudelleen tai valitse alta toinen lukija.",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV ei pystynyt tunnistamaan, missä asemassa tämä levy on, joten mitään ei luettu. Lue se uudelleen tai valitse alta toinen lukija.",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV ei tarjoa tätä nimikettä erikseen. Tuo se kopioimalla koko levy.",
+  "optical.refusal.titleTooLarge":
+    "Tästä nimikkeestä tuli suurempi kuin sille varattu tila, joten sitä ei lähetetty. Lue se uudelleen.",
+  "optical.refusal.titlesModeUnavailable":
+    "Työntekijän MakeMKV ei voi lukea yksittäisiä nimikkeitä. Kopioi sen sijaan koko levy.",
+  "optical.refusal.titleScanRequired":
+    "Luettele ensin levyn nimikkeet MakeMKV:llä.",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV:ltä kesti liian kauan luetella levyn nimikkeet. Yritä uudelleen tai kopioi koko levy.",
+  "optical.refusal.titleNotOffered":
+    "Valittua nimikettä ei voi lukea erikseen. Valitse muita tai kopioi koko levy.",
+  "optical.refusal.titleNotListed": "MakeMKV ei luettele tätä nimikettä.",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV tarjoaa tämän vain osana pidempää nimikettä.",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV luettelee useamman nimikkeen, joka voisi olla tämä.",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV:n versio tästä nimikkeestä toistaa eri videotiedostot.",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV kertoo tästä nimikkeestä liian vähän, jotta sen voisi lukea erikseen.",
+  "optical.refusal.pieceRangeInvalid": "Näitä lukuja ei ole tässä nimikkeessä.",
+  "optical.refusal.piecesOverlap":
+    "Kahdella valitulla nimikkeen osalla on yhteinen luku. Kukin luku voi olla vain yhdessä osassa.",
+  "optical.refusal.pieceMultiAngle":
+    "Tässä nimikkeessä on useita kamerakulmia, eikä sitä voi jakaa.",
+  "optical.refusal.pieceCutInsideClip":
+    "Levyllä ei ole turvallista leikkauskohtaa yhden näistä luvuista kohdalla. Aloita jakso toisesta luvusta.",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer ei pysty päättelemään, mistä yksi näistä luvuista alkaa levyllä. Valitse toinen luku.",
+  "optical.refusal.titlePartOfClip":
+    "Tämä nimike toistaa vain osan videotiedostosta, eikä MakeMKV voi lukea sitä erikseen.",
+  "optical.refusal.titleReadError":
+    "Levyä ei voitu lukea tämän nimikkeen osalta. Puhdista levy ja lue se uudelleen.",
+  "optical.refusal.titleHashMismatch":
+    "Tämä nimike ei saapunut sellaisena kuin työntekijä sen luki. Lue se uudelleen.",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV ei voinut luoda tiedostoa tästä nimikkeestä. Lue se uudelleen tai kopioi koko levy.",
+  "optical.refusal.titleNotRead":
+    "Tätä nimikettä ei luettu. Aseta levy takaisin ja lue se uudelleen.",
+  "optical.refusal.workerCopyGone":
+    "Työntekijällä ei ole enää kopiota tästä levystä. Aseta levy takaisin ja lue se uudelleen.",
+  "optical.refusal.workerCopyDamaged":
+    "Työntekijän kopio tästä levystä on vioittunut. Aseta levy takaisin ja lue se uudelleen.",
+  "optical.read.stoppedTitle": "Luku pysähtyi ennen loppua",
+  "optical.read.stoppedUnknown":
+    "Luku pysähtyi syystä, jota Scryer ei pystynyt nimeämään.",
+  "optical.read.nothingLost":
+    "Mitään ei menetetty: levy ja valintasi pysyvät ennallaan, ja luvun voi aloittaa uudelleen.",
+  "optical.read.earlierKept":
+    "Edellinen luku säilyy kaikkine tiedostoineen. Voit yhä käyttää sitä alla oleville nimikkeille tai lukea levyn uudelleen.",
+  "optical.read.triedHeading": "Kokeillut lukijat",
+  "optical.read.triedFinished": "Valmis",
+  "optical.read.triedSame": "Pysähtyi yllä mainitusta syystä",
+  "optical.read.workerSaid": "Mitä työntekijä ilmoitti",
+  "optical.cause.driveCheck": "Asemaa ei voitu tarkistaa ennen luvun alkua.",
+  "optical.cause.navigation": "Levyn navigointitiedostoja ei voitu lukea.",
+  "optical.cause.menuClips":
+    "Worker ei voinut hakea tiedostoja, joista levyn valikko piirretään.",
+  "optical.cause.scratchRoom":
+    "Työntekijällä ei ollut tarpeeksi vapaata tilaa levyn kopiointiin.",
+  "optical.cause.rereadRoom":
+    "Työntekijällä ei ollut tarpeeksi vapaata tilaa kopioida levyä uudelleen säilytettyjen tiedostojen rinnalle.",
+  "optical.cause.scratchFolder":
+    "Työntekijä ei voinut valmistella työkansiotaan.",
+  "optical.cause.notStarted":
+    "Tätä lukijaa ei voi käyttää tälle levylle, joten sitä ei käynnistetty.",
+  "optical.cause.output": "Työntekijä ei ymmärtänyt lukijan ilmoittamaa.",
+  "optical.cause.message": "Lukija pysähtyi omaan ilmoitukseensa.",
+  "optical.cause.error": "Lukija ilmoitti virheestä.",
+  "optical.cause.exited": "Lukija sulkeutui virheeseen.",
+  "optical.cause.killed": "Työntekijän järjestelmä lopetti lukijan.",
+  "optical.cause.noEnd": "Lukija pysähtyi kertomatta, miten se päättyi.",
+  "optical.cause.noTree":
+    "Lukija valmistui, mutta ei jättänyt käyttökelpoista kopiota levystä.",
+  "optical.cause.imageNotUnpacked":
+    "Työntekijä ei voinut purkaa lukijan tekemää levyn kopiota.",
+  "optical.cause.scanTimedOut":
+    "Levyn nimikkeiden luettelointi kesti liian kauan.",
+  "optical.cause.scanTooLarge":
+    "MakeMKV:n luettelo levyn nimikkeistä oli liian suuri tai puutteellinen.",
+  "optical.cause.fileNotReported":
+    "Lukija ei koskaan ilmoittanut yhtä levyn tiedostoista kopioiduksi.",
+  "optical.cause.fileIncomplete": "Lukija kopioi vain osan tiedostosta.",
+  "optical.cause.fileMissing": "Lukijan kopiosta puuttuu tiedosto.",
+  "optical.cause.fileAmbiguous":
+    "Työntekijä ei pystynyt päättelemään, mikä kopioiduista tiedostoista on oikea.",
+  "optical.cause.fileLength": "Kopioidun tiedoston koko on väärä.",
+  "optical.cause.fileUnopened":
+    "Työntekijä ei voinut avata kopioitua tiedostoa.",
+  "optical.cause.folder":
+    "Työntekijä ei voinut etsiä tiedostoa lukijan kopiosta.",
+  "optical.cause.upload":
+    "Tiedostoa ei voitu lähettää työntekijältä Scryeriin.",
+  "optical.cause.fileKept":
+    "Työntekijä ei voinut poistaa omaa kopiotaan jo lähetetystä tiedostosta.",
+  "optical.cause.keptInUse":
+    "Työntekijä käytti yhä tiedostoja, jotka se oli säilyttänyt tämän luvun aiemmasta yrityksestä.",
+  "optical.cause.damaged":
+    "Joissakin tiedostoissa on osia, joita lukija ei voinut lukea.",
+  "optical.cause.unvouched":
+    "Kaikki tiedostot kopioitiin, mutta lukija ei voi vahvistaa niiden oikeellisuutta.",
+  "optical.cause.readsDisagree":
+    "Kaksi levyn lukua antoi joistakin tiedostoista eri tiedot.",
+  "optical.cause.notHeld": "Luettava levy ei ollut enää asemassa.",
+  "optical.cause.titleNotSent": "Joitakin valituista nimikkeistä ei kopioitu.",
+  "optical.cause.titleNotMapped":
+    "MakeMKV ei tarjoa yhtä nimikettä, joka vastaisi tätä.",
+  "optical.cause.titleTooLarge": "Nimike on suurempi kuin sille varattu tila.",
+  "optical.cause.titleNoFile":
+    "MakeMKV ei tuottanut tiedostoa tälle nimikkeelle.",
+  "optical.upload.refused": "Scryer hylkäsi tiedoston.",
+  "optical.upload.busy":
+    "Scryer oli liian kiireinen ottamaan tiedostoa vastaan.",
+  "optical.upload.timedOut": "Scryer ei vastannut ajoissa.",
+  "optical.upload.connection": "Yhteys Scryeriin katkesi.",
+  "optical.upload.sourceUnreadable":
+    "Työntekijä ei voinut lukea lähettämäänsä tiedostoa.",
+  "optical.upload.sourceDamaged":
+    "Tiedosto, jonka työntekijä oli säilyttänyt lähetettäväksi, oli muuttunut levyltä lukemisen jälkeen.",
+  "optical.upload.storeFull": "Scryerin transkoodauksen työkansio on täynnä.",
+  "optical.upload.storeFailed":
+    "Scryer ei voinut kirjoittaa transkoodauksen työkansioonsa.",
+  "optical.upload.chunkMismatch":
+    "Osa tiedostosta ei saapunut sellaisena kuin se lähetettiin.",
+  "optical.upload.incomplete": "Osia tiedostosta ei saapunut.",
+  "optical.upload.stopped": "Työntekijä lopetti lähettämisen.",
+  "optical.upload.workerFailed": "Työntekijässä tapahtui sisäinen virhe.",
+  "optical.fact.file": "Tiedosto: {{file}}",
+  "optical.fact.affected": "Koskee: {{count}} / {{total}}",
+  "optical.fact.files": "Tiedostoja, joita tämä koskee: {{count}}",
+  "optical.fact.read": "Luettu levyltä: {{read}} / {{total}}",
+  "optical.fact.expected": "Odotettu: {{size}}",
+  "optical.fact.found": "Löytyi: {{size}}",
+  "optical.fact.needed": "Tarvitaan: {{size}}",
+  "optical.fact.free": "Vapaana: {{size}}",
+  "optical.fact.code": "Koodi: {{code}}",
+  "optical.read.gotAsFar":
+    "{{received}} / {{total}} oli ehtinyt Scryeriin, kun luku pysähtyi.",
+  "optical.read.readerLabel": "Lukija seuraavaan lukuun",
+  "optical.read.readerAutomatic": "Automaattinen",
+  "optical.read.readerAutomaticHelp":
+    "Ensin FreeMKV, sitten MakeMKV, kun automaattinen vaihto on päällä.",
+  "optical.read.readerAlone": "Vain tätä lukijaa käytetään, ilman vaihtoa.",
+  "optical.read.again": "Lue uudelleen",
+  "optical.attempt.of": "Yritys {{attempt}}/{{most}}",
+  "optical.attempt.filesKept":
+    "Valmiit ja säilytetyt tiedostot: {{finished}}/{{total}}",
+  "optical.attempt.nextAt": "Seuraava yritys: {{time}}",
+  "optical.attempt.paused":
+    "Kaikki yritykset epäonnistuivat. Valmiit tiedostot säilytetään: yritä uudelleen jatkaaksesi niistä tai peruuta tuonti.",
+  "optical.attempt.lastFailure": "Viimeisin virhe: {{reason}}",
+  "optical.read.hashesUnverified":
+    "Levyn tarkistussummia ei voitu tarkistaa tällä luvulla, joten sen tiedostot luettiin ilman tätä tarkistusta.",
+  "optical.disc.removable": "Levyn voi poistaa.",
+  "optical.disc.ejected": "Levy poistettiin asemasta, ja sen voi ottaa pois.",
+  "optical.disc.ejectFailed":
+    "Levyä ei poistettu asemasta: {{reason}} Sen voi ottaa pois käsin.",
+  "optical.mapping.intro":
+    "Anna jokaiselle tuotavalle levyn nimikkeelle sen jaksot. Nimikkeitä ilman jaksoa ei tuoda.",
+  "optical.mapping.season": "Kausi",
+  "optical.mapping.allSeasons": "Kaikki kaudet",
+  "optical.import.cancelDescription":
+    "Luku pysähtyy, ja levyltä tähän mennessä luettu kopio poistetaan. Kirjastoosi jo sijoitetut nimikkeet pysyvät paikoillaan.",
+  "optical.import.keepImport": "Säilytä tuonti",
+  "optical.mapping.confirmed": "Nämä jaksot on vahvistettu levyn nimikkeille.",
+  "optical.refusal.readUnvouched":
+    "Lukija sai luvun valmiiksi ilmoittamatta ongelmista, mutta ei voi vahvistaa lukeneensa tätä nimikettä kokonaan.",
+  "optical.refusal.existingFilesUnanswered":
+    "Valitulla jaksolla tai elokuvalla on jo tiedosto. Kerro, korvataanko se.",
+  "optical.refusal.existingFileKept":
+    "Kirjastossa on jo tiedosto tälle nimikkeelle, ja vastaus oli säilyttää se.",
+  "optical.refusal.dolbyVisionLost":
+    "Tällä laatuprofiililla valittu nimike menettäisi Dolby Visionin. Valitse laatuprofiili, joka kopioi videon muuttamattomana, tai jätä nimike pois.",
+  "optical.refusal.profileNotEncodable":
+    "Yksikään yhdistetty työntekijä ei voi koodata tällä laatuprofiililla. Yhdistä sellainen, joka voi, tai valitse toinen profiili.",
+  "optical.refusal.titleFailed":
+    "Tämä nimike epäonnistui, eikä Scryer kirjannut syytä. Yritä uudelleen.",
+  "optical.status.titleHeld": "Nimike vaatii huomiota",
+  "optical.refusal.readNotDescrambled":
+    "Osa tältä levyltä luetusta on yhä salattu, eikä sitä voi toistaa. Puhdista levy ja lue se uudelleen.",
+  "optical.refusal.readIncompleteTitle":
+    "Tältä levyltä luettu päättyy ennen tämän nimikkeen loppua. Puhdista levy ja lue se uudelleen.",
+  "optical.import.notDescrambledHeld":
+    "Osa tästä nimikkeestä on yhä salattu, eikä sitä voi toistaa: {{files}}. Puhdista levy ja lue se uudelleen tai käytä tätä lukua sellaisenaan.",
+  "optical.import.incompleteHeld":
+    "Tämä luku päättyy ennen tämän nimikkeen loppua: {{files}}. Puhdista levy ja lue se uudelleen tai käytä tätä lukua sellaisenaan.",
+  "optical.evidence.vouched": "Tarkistettu: tämä nimike luettiin kokonaan.",
+  "optical.evidence.damaged":
+    "Tarkistettu: osa tästä nimikkeestä on vioittunut.",
+  "optical.evidence.notDescrambled":
+    "Tarkistettu: osa tästä nimikkeestä on yhä salattu.",
+  "optical.evidence.incomplete": "Tarkistettu: tämän nimikkeen loppu puuttuu.",
+  "optical.evidence.inconclusive":
+    "Tarkistettu, mutta ei ole varmaa, että tämä nimike luettiin kokonaan.",
+  "optical.evidence.badAt":
+    "Viallista {{size}}, ensimmäisenä tiedostossa {{file}} sektorissa {{sector}}.",
+  "optical.import.unvouchedHeld":
+    "Lukija ei ilmoittanut ongelmista, mutta ei voi vahvistaa lukeneensa tätä nimikettä kokonaan: {{files}}. Käytä tätä lukua sellaisenaan tai lue levy uudelleen.",
+  "optical.film.inspectingNoTitle":
+    "Valitse kirjaston nimike, johon tämä levy kuuluu. Valitse sitten, mitä levyltä tuodaan.",
+  "optical.start.intro":
+    "Valitse, mitä tuodaan, vastaa alla oleviin kysymyksiin ja aloita. Sen jälkeen Scryer kysyy vain, jos jokin menee vikaan.",
+  "optical.start.underWay":
+    "Valintasi on tallennettu. Kun levy on luettu, sen nimikkeet koodataan ja tuodaan itsestään.",
+  "optical.start.series": "Lue levy ja tuo nimikkeet ({{count}})",
+  "optical.start.chosenTitles": "Lue vain nämä nimikkeet ja tuo ({{count}})",
+  "optical.start.film": "Lue levy ja tuo elokuva",
+  "optical.start.readOnly": "Lue levy nyt, valitse nimikkeet myöhemmin",
+  "optical.start.cannot": "Tätä tuontia ei voi vielä aloittaa. {{reason}}",
+  "optical.start.profileNotEncodable":
+    "Transkoodausprofiili ”{{profile}}” koodaa muotoon {{format}}, eikä yksikään yhdistetty työntekijä pysty siihen. Yhdistä sellainen, joka pystyy, tai valitse toinen laatuprofiili.",
+  "optical.start.paused":
+    "Transkoodaus on keskeytetty. Levyn voi lukea, mutta sen nimikkeet odottavat, kunnes transkoodausta jatketaan.",
+  "optical.start.scheduleOpens":
+    "Tämän työntekijän transkoodausaikataulu avautuu {{time}}. Levyn voi lukea nyt; sen nimikkeet koodataan siitä alkaen.",
+  "optical.start.scheduleNever":
+    "Tämän työntekijän transkoodausaikataulu ei salli koodausta koskaan. Levyn voi lukea, mutta sen nimikkeet odottavat, kunnes aikataulua muutetaan.",
+  "optical.answers.heading": "Tätä tuontia koskevat kysymykset",
+  "optical.answers.profileOfTitle": "Nimikkeen oma profiili",
+  "optical.answers.dolbyVision":
+    "Tällä laatuprofiililla Dolby Visionin menettäisivät: {{titles}}. Valitse profiili, joka kopioi videon muuttamattomana, tai jätä nämä nimikkeet pois.",
+  "optical.answers.unvouched": "Käytä lukua, jos lukija ei ilmoita ongelmista",
+  "optical.answers.unvouchedHelp":
+    "Jotkin lukijat eivät voi vahvistaa lukeneensa jokaista tiedostoa kokonaan. Nimikkeet, joista on ilmoitettu vaurio, odottavat silti sinua.",
+  "optical.answers.existing":
+    "Kirjastossa on jo tiedosto nimikkeelle: {{titles}}",
+  "optical.answers.replace": "Korvaa nykyinen tiedosto",
+  "optical.answers.replaceHelp":
+    "Vanha tiedosto poistetaan vasta, kun uusi on paikallaan, kuten missä tahansa päivityksessä.",
+  "optical.answers.keep": "Säilytä nykyinen tiedosto",
+  "optical.answers.keepHelp":
+    "Levyn nimikettä ei tuoda, ellet muuta tätä vastausta.",
+  "optical.answers.given": "Vastauksesi",
+  "optical.answers.unvouchedHeld":
+    "Nimike, jonka kokonaan lukemista lukija ei voi vahvistaa, odottaa sinua.",
+  "optical.answers.unvouchedUsed":
+    "Jos lukija ei ilmoita ongelmista, sen lukua käytetään.",
+  "optical.answers.unvouchedUsedBy":
+    "Jos lukija ei ilmoita ongelmista, sen lukua käytetään. Hyväksynyt {{name}}, {{time}}.",
+  "optical.answers.existingReplaced": "Nykyiset tiedostot korvataan.",
+  "optical.answers.existingKept": "Nykyiset tiedostot säilytetään.",
+  "optical.answers.save": "Tallenna vastaukset",
+  "optical.mapping.change": "Muuta",
+  "optical.mapping.notImported": "Ei tuoda",
+  "optical.assign.episode": "Linkitettävä jakso",
+  "optical.assign.choose": "Valitse jakso",
+  "optical.assign.allLinked": "Kaikki jaksot on linkitetty",
+  "optical.assign.instructions":
+    "Valitse jakso ja napsauta valikon läpi painikkeeseen, joka toistaa sen. Jokainen napsautus linkittää sen ja siirtyy seuraavaan linkittämättömään jaksoon.",
+  "optical.assign.onTitle": "· nimikkeessä {{title}}",
+  "optical.assign.unlink": "Poista linkitys",
+  "optical.assign.undo": "Kumoa",
+  "optical.assign.linked": "{{episode}} on linkitetty nimikkeeseen {{title}}.",
+  "optical.assign.added":
+    "{{title}} sisältää nyt jaksot {{others}} ja {{episode}} yhdessä, yhtenä tiedostona.",
+  "optical.assign.moved":
+    "{{episode}} siirrettiin nimikkeestä {{from}} nimikkeeseen {{title}}.",
+  "optical.assign.already": "{{title}} sisältää jo jakson {{episode}}.",
+  "optical.assign.otherSeason":
+    "{{title}} sisältää toisen kauden jaksoja, ja yksi nimike on yksi tiedosto yhdessä kausikansiossa. Mitään ei linkitetty.",
+  "optical.assign.playAll":
+    "Tämä painike toistaa kaikki jaksot peräkkäin, joten sitä ei voi linkittää yhteen jaksoon. Napsauta jakson omaa painiketta.",
+  "optical.assign.listing":
+    "Lisätään {{title}} luetteloon ennen linkittämistä…",
+  "optical.assign.notImportable":
+    "Nimikettä {{title}} ei voi tuoda, joten mitään ei linkitetty.",
+  "optical.assign.unlinked": "{{episode}} ei ole enää linkitetty.",
+  "optical.assign.undone": "Kumottu: {{episode}} on taas siellä, missä se oli.",
+  "optical.assign.buttonHolds": "{{action}}; sisältää {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}?",
+  "optical.suggestions.buttonSuggests": "{{action}}; ehdotus: {{episode}}",
+  "optical.suggestions.suggested": "Ehdotus: {{episode}}",
+  "optical.suggestions.accept": "Hyväksy",
+  "optical.suggestions.acceptLabel":
+    "Linkitä {{episode}} nimikkeeseen {{title}} ehdotuksen mukaan",
+  "optical.suggestions.loading":
+    "Kysytään TheDiscDB:ltä, mitä jaksoja levyllä on…",
+  "optical.suggestions.noRecord": "TheDiscDB:ssä ei ole jaksoja tälle levylle.",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB tuntee levyn, mutta ei tämän sarjan levynä, joten mitään ei ehdoteta.",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB:n ehdotukset eivät ole käytettävissä: tällä sarjalla ei ole Scryerissä TMDB- eikä IMDb-tunnusta.",
+  "optical.suggestions.unavailable":
+    "TheDiscDB:hen ei saatu yhteyttä. Kysytään uudelleen, kun tämä tuonti avataan seuraavan kerran.",
+  "optical.suggestions.available":
+    "TheDiscDB ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
+  "optical.suggestions.noMatch":
+    "TheDiscDB tuntee levyn, mutta mikään sen jaksoista ei vastaa tämän sarjan jaksoja.",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB:stä",
+  "optical.suggestions.sourceMenuText": "levyn valikosta",
+  "optical.suggestions.sourceMenuPageLink": "levyn valikon sivulta",
+  "optical.suggestions.sourceBoth": "TheDiscDB:stä ja levyn valikosta",
+  "optical.suggestions.menuAvailable":
+    "Levyn valikon painikkeiden teksti ehdottaa jaksoja levyn nimikkeille. Mitään ei linkitetä, ennen kuin hyväksyt ehdotuksen.",
+  "optical.suggestions.menuNoMatch":
+    "Levyn valikon painikkeiden teksti ei vastaa selvästi tämän sarjan jaksojen nimiä.",
+  "optical.suggestions.menuNoTitles":
+    "Levyn valikko on luettu, mutta ei tiedetä, mitä nimikkeitä sen painikkeet toistavat, joten sen teksti ei ehdota mitään.",
+  "optical.suggestions.menuUnavailable":
+    "Levyn valikon piirtänyt worker ei osaa lukea sen painikkeiden tekstiä.",
+  "optical.suggestions.menuFailed":
+    "Levyn valikon painikkeiden tekstiä ei voitu lukea.",
+  "optical.suggestions.useAll": "Käytä ehdotuksia",
+  "optical.suggestions.used":
+    "Ehdotetut jaksot on linkitetty nimikkeisiin, joilla ei ollut jaksoa.",
+  "optical.suggestions.undone": "Kumottu: ehdotetut linkit on poistettu.",
   "networkShares.title": "Verkkojaot",
   "networkShares.help": "Scryer yhdistää itse NAS-laitteen tai toisen tietokoneen jakoon.",
   "networkShares.empty": "Ei vielä verkkojakoja.",

@@ -33,12 +33,12 @@ pub fn encode_script_output_tail(text: &str) -> Result<Vec<u8>, ScriptOutputCode
 /// frame are treated as legacy raw text.
 pub fn decode_script_output_tail(bytes: &[u8]) -> Result<String, ScriptOutputCodecError> {
     if !bytes.starts_with(&ZSTD_FRAME_MAGIC) {
-        return Ok(String::from_utf8_lossy(bytes).into_owned());
+        return Ok(scryer_codec::text::utf8_lossy(bytes).into_owned());
     }
     let decoded = zstd::stream::decode_all(bytes).map_err(|error| {
         ScriptOutputCodecError(format!("failed to decompress script output: {error}"))
     })?;
-    Ok(String::from_utf8_lossy(&decoded).into_owned())
+    Ok(scryer_codec::text::utf8_owned_lossy(decoded))
 }
 
 #[cfg(test)]

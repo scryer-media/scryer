@@ -5,8 +5,8 @@ use aws_lc_rs::{
     aead::{AES_256_GCM_SIV, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey},
     hmac,
 };
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use scryer_application::{AppError, AppResult, error_reasons::indexer_clients as reasons};
+use base64_simd::URL_SAFE_NO_PAD;
+use scryer_application::{AppError, AppResult};
 
 const PREFIX: &str = "nab1.";
 const CONTEXT: &[u8] = b"scryer-indexer-artifact-reference-v1";
@@ -63,12 +63,17 @@ impl ArtifactReferenceCipher {
         let mut envelope = Vec::with_capacity(NONCE_LEN + encrypted.len());
         envelope.extend_from_slice(&nonce_bytes);
         envelope.extend_from_slice(&encrypted);
-        Ok(format!("{PREFIX}{}", URL_SAFE_NO_PAD.encode(envelope)))
+        Ok(format!(
+            "{PREFIX}{}",
+            URL_SAFE_NO_PAD.encode_to_string(envelope)
+        ))
     }
 
     pub fn open(&self, reference: &str) -> AppResult<Vec<u8>> {
         let encoded = reference.strip_prefix(PREFIX).ok_or_else(invalid)?;
-        let mut envelope = URL_SAFE_NO_PAD.decode(encoded).map_err(|_| invalid())?;
+        let mut envelope = URL_SAFE_NO_PAD
+            .decode_to_vec(encoded)
+            .map_err(|_| invalid())?;
         if envelope.len() < NONCE_LEN + AES_256_GCM_SIV.tag_len() {
             return Err(invalid());
         }
@@ -83,7 +88,10 @@ impl ArtifactReferenceCipher {
 }
 
 fn invalid() -> AppError {
-    AppError::unauthorized_reason(reasons::REFERENCE_INVALID, "Invalid artifact reference")
+    AppError::unauthorized_reason(
+        scryer_application::IndexerClientReason::ReferenceInvalid,
+        "Invalid artifact reference",
+    )
 }
 
 #[cfg(test)]
@@ -108,8 +116,9 @@ mod tests {
             ArtifactReferenceCipher::new(&EncryptionKey::from_bytes([43; 32]))
                 .open(&reference)
                 .unwrap_err()
-                .reason(),
-            Some(reasons::REFERENCE_INVALID)
+                .reason()
+                .and_then(scryer_application::IndexerClientReason::parse),
+            Some(scryer_application::IndexerClientReason::ReferenceInvalid)
         );
     }
 
@@ -125,23 +134,31 @@ mod tests {
             "nab1.++++",
         ] {
             assert_eq!(
-                cipher.open(input).unwrap_err().reason(),
-                Some(reasons::REFERENCE_INVALID)
+                cipher
+                    .open(input)
+                    .unwrap_err()
+                    .reason()
+                    .and_then(scryer_application::IndexerClientReason::parse),
+                Some(scryer_application::IndexerClientReason::ReferenceInvalid)
             );
         }
         let reference = cipher.seal(b"fixture payload").unwrap();
         let original = URL_SAFE_NO_PAD
-            .decode(reference.strip_prefix(PREFIX).unwrap())
+            .decode_to_vec(reference.strip_prefix(PREFIX).unwrap())
             .unwrap();
         for position in [0, NONCE_LEN, original.len() - 1] {
             let mut corrupted = original.clone();
             corrupted[position] ^= 1;
             assert_eq!(
                 cipher
-                    .open(&format!("{PREFIX}{}", URL_SAFE_NO_PAD.encode(corrupted)))
+                    .open(&format!(
+                        "{PREFIX}{}",
+                        URL_SAFE_NO_PAD.encode_to_string(corrupted)
+                    ))
                     .unwrap_err()
-                    .reason(),
-                Some(reasons::REFERENCE_INVALID)
+                    .reason()
+                    .and_then(scryer_application::IndexerClientReason::parse),
+                Some(scryer_application::IndexerClientReason::ReferenceInvalid)
             );
         }
     }

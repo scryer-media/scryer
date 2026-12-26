@@ -15,13 +15,14 @@ fn managed_rule(id: &str) -> RuleSet {
         evaluation_phase: RuleEvaluationPhase::Additional,
         exclusive_group: None,
         disabled_reason: None,
-        applied_facets: Vec::new(),
+        applied_facets: Default::default(),
         created_at: now,
         updated_at: now,
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
-        facet_scope: Vec::new(),
+        facet_scope: Default::default(),
+        unreadable: Default::default(),
     }
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "scryer-infrastructure-acquisition"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 publish = false
 build = "build.rs"
@@ -8,6 +8,7 @@ build = "build.rs"
 [dependencies]
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
+scryer-codec = { path = "../scryer-codec" }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
 scryer-rules = { path = "../scryer-rules" }
 scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }
@@ -15,7 +16,7 @@ scryer-infrastructure-crypto = { path = "../scryer-infrastructure-crypto" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 async-compression = { version = "0.4", default-features = false, features = ["tokio", "zstd", "gzip", "zlib"] }
 async-trait = { workspace = true }
-base64 = { workspace = true }
+base64-simd = { workspace = true }
 chrono = { workspace = true }
 aws-lc-rs = { workspace = true }
 futures-util = "0.3"
@@ -52,4 +53,4 @@ wiremock = { workspace = true }
 [build-dependencies]
 # Build-time validation of the GraphQL documents, with the parser the server
 # already ships.
-async-graphql-parser.workspace = true
+graphql-turbo-parser.workspace = true

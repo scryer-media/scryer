@@ -384,7 +384,7 @@ export function SettingsPosterOverlaysSection({
             title={t("settings.overlays.librariesTitle")}
             flush
           >
-            <Table>
+            <Table stacked>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("settings.overlays.library")}</TableHead>
@@ -422,7 +422,7 @@ export function SettingsPosterOverlaysSection({
                         <FacetTags values={[library.facet]} emptyLabel={null} />
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label={t("settings.overlays.template")}>
                       <Select
                         value={library.templateId ?? defaultPosterTemplateId}
                         disabled={disabled}
@@ -460,7 +460,10 @@ export function SettingsPosterOverlaysSection({
                         </SelectContent>
                       </Select>
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("settings.overlays.enabled")}
+                      className="text-center"
+                    >
                       <Checkbox
                         id={selectorId(
                           "settings-poster-overlays-enabled",
@@ -484,7 +487,10 @@ export function SettingsPosterOverlaysSection({
                       />
                     </TableCell>
                     {episodesOffered ? (
-                      <TableCell className="text-center">
+                      <TableCell
+                        data-label={t("settings.overlays.episodes")}
+                        className="text-center"
+                      >
                         {showsEpisodeSwitch(library) ? (
                           <Checkbox
                             id={selectorId(
@@ -512,7 +518,9 @@ export function SettingsPosterOverlaysSection({
                       </TableCell>
                     ) : null}
                     {episodesOffered && episodeTemplatesOffered ? (
-                      <TableCell>
+                      <TableCell
+                        data-label={t("settings.overlays.episodeTemplate")}
+                      >
                         {showsEpisodeSwitch(library) ? (
                           <Select
                             value={
@@ -715,7 +723,7 @@ function TemplateListPanel({
       flush
     >
       {templates.length > 0 ? (
-        <Table {...menuGesture}>
+        <Table stacked {...menuGesture}>
           <TableHeader>
             <TableRow>
               <TableHead>{t("settings.overlays.templateName")}</TableHead>

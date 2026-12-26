@@ -66,7 +66,8 @@ export function ScriptChoiceGroup({
         type="single"
         aria-labelledby={labelId}
         // Wraps instead of overflowing when the options outgrow a narrow form.
-        className="inline-flex max-w-full flex-wrap rounded-md border border-border p-1"
+        // On touch, wrapped lines stand apart so their tap areas do not meet.
+        className="inline-flex max-w-full flex-wrap pointer-coarse:gap-y-3 rounded-md border border-border p-1"
         value={value}
         disabled={disabled}
         onValueChange={(next) => {

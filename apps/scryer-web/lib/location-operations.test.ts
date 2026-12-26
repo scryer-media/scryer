@@ -1826,6 +1826,10 @@ test("operationGuidanceKey maps a known reason code and refuses the rest", () =>
     "move.reason.catalog_write_failed",
   );
   assert.equal(operationGuidanceKey("canceled"), "move.reason.canceled");
+  assert.equal(
+    operationGuidanceKey("root_holds_unreadable_titles"),
+    "rootChange.refusal.root_holds_unreadable_titles",
+  );
   assert.equal(operationGuidanceKey(null), null);
   assert.equal(operationGuidanceKey(undefined), null);
   assert.equal(operationGuidanceKey(""), null);

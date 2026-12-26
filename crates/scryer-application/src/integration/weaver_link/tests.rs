@@ -15,7 +15,7 @@ use tokio::sync::Semaphore;
 use url::Url;
 
 use super::*;
-use crate::{AppError, AppResult, AppUseCase};
+use crate::{AppError, AppResult, AppUseCase, HealthCheckReason};
 
 const CLIENT: &str = "weaver-1";
 const ORIGIN: &str = "https://scryer.example";
@@ -893,8 +893,10 @@ async fn a_link_that_stopped_working_is_reported_by_the_health_check() {
     let reasons = |results: Vec<crate::HealthCheckResult>| {
         results
             .into_iter()
-            .filter_map(|result| result.reason)
-            .filter(|code| code.starts_with("WEAVER_LINK_"))
+            .filter_map(|result| match result.reason {
+                Some(HealthCheckReason::WeaverLink(reason)) => Some(reason),
+                _ => None,
+            })
             .collect::<HashSet<_>>()
     };
     assert!(reasons(it.app.run_health_checks().await).is_empty());
@@ -916,6 +918,6 @@ async fn a_link_that_stopped_working_is_reported_by_the_health_check() {
     assert_eq!(view.problem, Some(WeaverLinkReason::Ended));
     assert_eq!(
         reasons(it.app.run_health_checks().await),
-        HashSet::from(["WEAVER_LINK_ENDED"])
+        HashSet::from([WeaverLinkReason::Ended])
     );
 }

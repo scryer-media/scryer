@@ -20,6 +20,19 @@ use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreData
 
 /// Ids one `IN (...)` statement binds when the whole list does not fit.
 const ID_CHUNK: usize = 900;
+/// The rows whose stored facet this build can read. The few others are found
+/// once, by the gaps between the known facets in the due index, so a count of
+/// a library still reads only its own index.
+const READABLE_FACET_SQL: &str = "media_file_id NOT IN (SELECT unreadable.media_file_id \
+     FROM subtitle_missing unreadable \
+     WHERE unreadable.monitored = TRUE \
+       AND (unreadable.facet < 'anime' \
+        OR (unreadable.facet > 'anime' AND unreadable.facet < 'movie') \
+        OR (unreadable.facet > 'movie' AND unreadable.facet < 'series') \
+        OR unreadable.facet > 'series') \
+       AND LOWER(unreadable.facet) NOT IN ('anime', 'movie', 'series'))";
+/// The same condition for the OCR reads, which read each row they consider.
+const READABLE_OCR_FACET_SQL: &str = "LOWER(facet) IN ('anime', 'movie', 'series')";
 /// Marks one `DELETE` clears: two binds each.
 const MARK_CHUNK: usize = 400;
 
@@ -65,13 +78,13 @@ fn now_text() -> String {
     due_text(Utc::now())
 }
 
-fn json_err(error: serde_json::Error) -> AppError {
+fn json_err(error: scryer_codec::json::JsonError) -> AppError {
     AppError::Repository(format!("subtitle profile JSON: {error}"))
 }
 
 fn profile_from_row(row: &SqlRow) -> AppResult<SubtitleLanguageProfile> {
     let items: Vec<SubtitleProfileItem> =
-        serde_json::from_str(&row.text("items_json")?).map_err(json_err)?;
+        scryer_codec::json::from_str(&row.text("items_json")?).map_err(json_err)?;
     Ok(SubtitleLanguageProfile {
         id: row.text("id")?,
         name: row.text("name")?,
@@ -85,7 +98,7 @@ fn profile_from_row(row: &SqlRow) -> AppResult<SubtitleLanguageProfile> {
 
 fn missing_from_row(row: &SqlRow) -> AppResult<SubtitleMissingRow> {
     let missing: Vec<SubtitleLanguagePref> =
-        serde_json::from_str(&row.text("missing_json")?).map_err(json_err)?;
+        scryer_codec::json::from_str(&row.text("missing_json")?).map_err(json_err)?;
     Ok(SubtitleMissingRow {
         media_file_id: row.text("media_file_id")?,
         title_id: row.text("title_id")?,
@@ -164,7 +177,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
     }
 
     async fn save_subtitle_profile(&self, profile: &SubtitleLanguageProfile) -> AppResult<()> {
-        let items_json = serde_json::to_string(&profile.items).map_err(json_err)?;
+        let items_json = scryer_codec::json::to_string(&profile.items).map_err(json_err)?;
         let profile = profile.clone();
         let now = now_text();
         SqlRuntime::run_in_transaction(&self.datastore, "save_subtitle_profile", move |tx| {
@@ -183,7 +196,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                 .await?;
                 if taken.is_some() {
                     return Err(AppError::validation_refused(
-                        scryer_application::error_reasons::subtitles::PROFILE_NAME_TAKEN,
+                        scryer_application::SubtitleReason::ProfileNameTaken,
                         "another subtitle language profile has this name",
                     ));
                 }
@@ -360,7 +373,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                 facet: row.facet.clone(),
                 monitored: row.monitored,
                 sort_title: row.sort_title.clone(),
-                missing: serde_json::to_string(&row.missing).map_err(json_err)?,
+                missing: scryer_codec::json::to_string(&row.missing).map_err(json_err)?,
                 due_at: due_text(row.due_at),
                 ocr_state: row.ocr_state.map(SubtitleOcrState::as_str),
                 ocr_failure_reason: row.ocr_failure_reason.clone(),
@@ -513,6 +526,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                    LEFT JOIN titles t ON t.id = m.title_id
                    LEFT JOIN media_files f ON f.id = m.media_file_id
                   WHERE m.library_id = {{}} AND m.monitored = {{}} {ocr} {keyset}
+                    AND m.{READABLE_FACET_SQL}
                   ORDER BY m.sort_title, m.media_file_id
                   LIMIT {{}}"
             );
@@ -562,7 +576,8 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
             args.push(SqlArg::Bool(true));
             let sql = format!(
                 "SELECT COUNT(*) AS total FROM subtitle_missing
-                  WHERE library_id IN ({}) AND monitored = {{}} {ocr}",
+                  WHERE library_id IN ({}) AND monitored = {{}} {ocr}
+                    AND {READABLE_FACET_SQL}",
                 placeholders(chunk.len())
             );
             total += SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args)
@@ -617,6 +632,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
             "SELECT {MISSING_COLUMNS}
                FROM subtitle_missing
               WHERE ocr_state = '{state}' AND monitored = {{}} {skip} {keyset}
+                AND {READABLE_OCR_FACET_SQL}
               ORDER BY ocr_state, media_file_id
               LIMIT {{}}"
         );
@@ -631,7 +647,8 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
         let state = state.as_str();
         let sql = format!(
             "SELECT COUNT(*) AS total FROM subtitle_missing
-              WHERE ocr_state = '{state}' AND monitored = {{}}"
+              WHERE ocr_state = '{state}' AND monitored = {{}}
+                AND {READABLE_OCR_FACET_SQL}"
         );
         SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &[SqlArg::Bool(true)])
             .await?

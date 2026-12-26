@@ -68,14 +68,18 @@ fn plan_import(raw: Option<&str>) -> AppResult<Vec<DelayProfile>> {
 }
 
 /// `(table, column, values)` for each set a profile owns.
-fn profile_sets(profile: &DelayProfile) -> [(&'static str, &'static str, &[String]); 3] {
+fn profile_sets(profile: &DelayProfile) -> [(&'static str, &'static str, Vec<String>); 3] {
     [
-        ("delay_profile_facets", "facet", &profile.applies_to_facets),
-        ("delay_profile_tags", "label", &profile.tags),
+        (
+            "delay_profile_facets",
+            "facet",
+            profile.applies_to_facets.to_strings(),
+        ),
+        ("delay_profile_tags", "label", profile.tags.clone()),
         (
             "delay_profile_libraries",
             "library_id",
-            &profile.library_ids,
+            profile.library_ids.clone(),
         ),
     ]
 }
@@ -249,7 +253,10 @@ mod tests {
         assert_eq!(profiles.len(), 1);
         assert_eq!(profiles[0].id, "padded");
         assert_eq!(profiles[0].name, "Padded");
-        assert_eq!(profiles[0].applies_to_facets, vec!["movie"]);
+        assert_eq!(
+            profiles[0].applies_to_facets.to_strings(),
+            vec!["movie", "bogus"]
+        );
         assert_eq!(profiles[0].tags, vec!["keep", "other"]);
         assert!(profiles[0].library_ids.is_empty());
         assert!(profiles[0].enabled, "missing toggles keep their defaults");

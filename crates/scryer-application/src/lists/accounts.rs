@@ -1,9 +1,9 @@
 //! Owner-only provider accounts and short-lived, single-use linking sessions.
 use super::account_transport::*;
 use super::privacy::ensure_account_owner;
-use super::refusal::{self, refused};
+use super::refusal::{ListReason, refused};
 use crate::{AppError, AppResult, AppUseCase, plugin_codes};
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Duration, Utc};
 use scryer_domain::{
     Id, ListAccountCredential, ListPolicy, User, UserListAccount, UserListAccountStatus,
@@ -267,7 +267,7 @@ fn refresh_pending(backoff: Option<RefreshBackoff>, now: DateTime<Utc>) -> AppEr
 }
 fn reconnect_this_account() -> AppError {
     refused(
-        refusal::ACCOUNT_RECONNECT_REQUIRED,
+        ListReason::AccountReconnectRequired,
         "reconnect this list account",
     )
 }
@@ -625,7 +625,7 @@ fn member_key(value: &str) -> AppResult<String> {
         || !key.bytes().all(|byte| byte.is_ascii_graphic())
     {
         return Err(refused(
-            refusal::ACCOUNT_KEY_INVALID,
+            ListReason::AccountKeyInvalid,
             "enter the key as one line without spaces",
         ));
     }
@@ -633,25 +633,25 @@ fn member_key(value: &str) -> AppResult<String> {
 }
 fn key_unsupported() -> AppError {
     refused(
-        refusal::ACCOUNT_KEY_UNSUPPORTED,
+        ListReason::AccountKeyUnsupported,
         "this provider's accounts are not linked with a key",
     )
 }
 fn key_required() -> AppError {
     refused(
-        refusal::ACCOUNT_KEY_REQUIRED,
+        ListReason::AccountKeyRequired,
         "this provider's accounts are linked with the member's own key",
     )
 }
 fn key_rejected() -> AppError {
     refused(
-        refusal::ACCOUNT_KEY_REJECTED,
+        ListReason::AccountKeyRejected,
         "the provider refused this key",
     )
 }
 fn missing() -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::lists::ACCOUNT_LINK_NOT_FOUND,
+        ListReason::AccountLinkNotFound,
         "list account link not found or expired",
     )
 }
@@ -659,22 +659,22 @@ fn random_token() -> AppResult<String> {
     let mut bytes = [0u8; 32];
     aws_lc_rs::rand::fill(&mut bytes).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::lists::COULD_NOT_START_ACCOUNT_LINK,
+            ListReason::CouldNotStartAccountLink,
             "could not start account link",
         )
     })?;
-    Ok(URL_SAFE_NO_PAD.encode(bytes))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(bytes))
 }
 fn origin(value: &str) -> AppResult<String> {
     if value.len() > 2048 {
         return Err(refused(
-            refusal::ACCOUNT_LINK_ORIGIN_INVALID,
+            ListReason::AccountLinkOriginInvalid,
             "invalid account link origin",
         ));
     }
     let url = url::Url::parse(value).map_err(|_| {
         refused(
-            refusal::ACCOUNT_LINK_ORIGIN_INVALID,
+            ListReason::AccountLinkOriginInvalid,
             "an account link needs a valid origin",
         )
     })?;
@@ -687,7 +687,7 @@ fn origin(value: &str) -> AppResult<String> {
         || url.path() != "/"
     {
         return Err(refused(
-            refusal::ACCOUNT_LINK_ORIGIN_INVALID,
+            ListReason::AccountLinkOriginInvalid,
             "an account link needs a valid origin",
         ));
     }
@@ -771,13 +771,13 @@ impl AppUseCase {
     pub(crate) async fn require_personal_lists_allowed(&self, actor: &User) -> AppResult<()> {
         if !actor.authorization.login_status.is_enabled() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::lists::ACCOUNT_DISABLED,
+                ListReason::AccountDisabled,
                 "account is disabled",
             ));
         }
         if self.personal_lists_refused_by_policy(actor).await? {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::lists::PERSONAL_LISTS_NOT_ALLOWED_MEMBER,
+                ListReason::PersonalListsNotAllowedMember,
                 "personal lists are not allowed for this member",
             ));
         }
@@ -826,10 +826,7 @@ impl AppUseCase {
             .refresh_list_account_interactive(id, |account| ensure_account_owner(actor, account))
             .await?;
         let account = account.ok_or_else(|| {
-            AppError::not_found_reason(
-                crate::error_reasons::lists::ACCOUNT_NOT_FOUND,
-                "list account not found",
-            )
+            AppError::not_found_reason(ListReason::AccountNotFound, "list account not found")
         })?;
         let runtime = &self.services.lists.account_runtime;
         // Only a working account answers from an earlier read; one that needs
@@ -857,10 +854,7 @@ impl AppUseCase {
             .get_by_id(id)
             .await?
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::lists::ACCOUNT_NOT_FOUND,
-                    "list account not found",
-                )
+                AppError::not_found_reason(ListReason::AccountNotFound, "list account not found")
             })?;
         ensure_account_owner(actor, &account)?;
         Ok(account)
@@ -878,10 +872,7 @@ impl AppUseCase {
                 })
             })
             .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::error_reasons::lists::PROVIDER_NOT_FOUND,
-                    "list provider not found",
-                )
+                AppError::not_found_reason(ListReason::ProviderNotFound, "list provider not found")
             })
     }
     pub async fn start_list_account_link(
@@ -943,7 +934,7 @@ impl AppUseCase {
                 }
                 let origin = browser_origin.ok_or_else(|| {
                     refused(
-                        refusal::ACCOUNT_LINK_ORIGIN_INVALID,
+                        ListReason::AccountLinkOriginInvalid,
                         "an account link needs a valid origin",
                     )
                 })?;
@@ -972,7 +963,7 @@ impl AppUseCase {
             || !list.capabilities.account
         {
             return Err(refused(
-                refusal::ACCOUNT_LINKING_UNSUPPORTED,
+                ListReason::AccountLinkingUnsupported,
                 "this provider does not support account linking",
             ));
         }
@@ -1015,7 +1006,7 @@ impl AppUseCase {
                     >= 8
             {
                 return Err(refused(
-                    refusal::ACCOUNT_LINKS_TOO_MANY,
+                    ListReason::AccountLinksTooMany,
                     "too many pending account links",
                 ));
             }
@@ -1098,7 +1089,7 @@ impl AppUseCase {
         self.require_personal_lists_allowed(actor).await?;
         if code.trim().is_empty() || code.len() > 8192 {
             return Err(refused(
-                refusal::ACCOUNT_LINK_RESULT_INVALID,
+                ListReason::AccountLinkResultInvalid,
                 "invalid account link result",
             ));
         }
@@ -1111,7 +1102,7 @@ impl AppUseCase {
         )?;
         if session.provider == "simkl" && issuer != Some("https://simkl.com") {
             return Err(refused(
-                refusal::ACCOUNT_LINK_ISSUER_INVALID,
+                ListReason::AccountLinkIssuerInvalid,
                 "invalid account link issuer",
             ));
         }
@@ -1239,7 +1230,7 @@ impl AppUseCase {
                 let Some(token) = session.poll_token.as_deref() else {
                     claim.end();
                     return Err(refused(
-                        refusal::ACCOUNT_LINK_NOT_POLLED,
+                        ListReason::AccountLinkNotPolled,
                         "this account link does not use polling",
                     ));
                 };
@@ -1348,7 +1339,7 @@ impl AppUseCase {
         self.require_personal_lists_allowed(&current).await?;
         if sources.external_user_id.trim().is_empty() {
             return Err(refused(
-                refusal::ACCOUNT_IDENTITY_MISSING,
+                ListReason::AccountIdentityMissing,
                 "provider returned no account identity",
             ));
         }
@@ -1467,7 +1458,7 @@ impl AppUseCase {
             .client_for_provider(provider, &config)
             .ok_or_else(|| {
                 refused(
-                    refusal::PROVIDER_UNAVAILABLE,
+                    ListReason::ProviderUnavailable,
                     "list provider is unavailable",
                 )
             })?;
@@ -1509,7 +1500,7 @@ impl AppUseCase {
                 Err(key_rejected())
             }
             _ => Err(refused(
-                refusal::ACCOUNT_IDENTITY_UNVERIFIED,
+                ListReason::AccountIdentityUnverified,
                 "list account identity could not be verified; reconnect the account",
             )),
         }

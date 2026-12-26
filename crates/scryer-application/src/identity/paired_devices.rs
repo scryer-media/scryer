@@ -1,10 +1,19 @@
 //! The devices paired with an instance that an app runs on a phone or TV:
 //! pairing one with the code on the screen, listing them, removing one, and
 //! the check every request from a paired device passes.
+//!
+//! The owner signs in by holding the device that runs the instance, so there
+//! is no password to give to a second one. It types the code instead; the
+//! code and what a wrong one costs are the pairing engine's,
+//! [`crate::identity::pairing`].
+
+use std::time::Duration;
 
 use chrono::{DateTime, Utc};
+use tokio::time::Instant;
 
-use super::pairing::{PairingOffer, PairingRefusal};
+use super::pairing::typed::{CodeLimits, PairingDesk, TypedKind};
+use super::pairing::{PairingCondition, PairingKind, PairingOffer};
 use crate::{AppError, AppResult, AppUseCase, RefusalFact};
 use scryer_domain::{CallerAuthentication, Id, User};
 
@@ -164,40 +173,105 @@ pub struct PairedDeviceSession {
     pub owner: User,
 }
 
-fn refused(refusal: PairingRefusal, message: &'static str) -> AppError {
-    let facts = match refusal {
-        PairingRefusal::Paused { retry_after } => vec![RefusalFact::new(
-            RETRY_AFTER_SECONDS_FACT,
-            retry_after.as_secs().max(1).to_string(),
-        )],
-        PairingRefusal::NotOffered
-        | PairingRefusal::WrongCode
-        | PairingRefusal::DeviceLimit
-        | PairingRefusal::Removed
-        | PairingRefusal::OwnScreenOnly
-        | PairingRefusal::SessionFixed => Vec::new(),
-    };
-    AppError::ValidationRefused {
-        message: message.to_string(),
-        reason: refusal.code(),
-        facts,
-        diagnostics: Vec::new(),
+crate::reason_codes! {
+    /// Why a device was not paired, or a paired one was refused.
+    pub enum PairingRefusal {
+        /// No code is on offer: the screen is not showing one, or it ran out.
+        NotOffered => "DEVICE_PAIRING_NOT_OFFERED",
+        /// The code is not the one on offer.
+        WrongCode => "DEVICE_PAIRING_CODE_WRONG",
+        /// Too many wrong codes; nothing is accepted until the pause ends.
+        Paused => "DEVICE_PAIRING_PAUSED",
+        /// As many devices are paired as an instance keeps; one must be removed.
+        DeviceLimit => "DEVICE_PAIRING_DEVICE_LIMIT",
+        /// The device was removed; its session is over.
+        Removed => "DEVICE_PAIRING_REMOVED",
+        /// Only the screen of the app that runs this instance offers codes and
+        /// removes devices.
+        OwnScreenOnly => "DEVICE_PAIRING_OWN_SCREEN_ONLY",
+        /// A paired device asked for another session; it keeps the one it has.
+        SessionFixed => "DEVICE_PAIRING_SESSION_FIXED",
     }
 }
 
-fn refusal_message(refusal: PairingRefusal) -> &'static str {
-    match refusal {
-        PairingRefusal::NotOffered => "no pairing code is on offer",
-        PairingRefusal::WrongCode => "that is not the code on the screen",
-        PairingRefusal::Paused { .. } => "pairing is paused after too many wrong codes",
-        PairingRefusal::DeviceLimit => "too many devices are paired",
-        PairingRefusal::Removed => "this device was removed",
-        PairingRefusal::OwnScreenOnly => {
-            "only the screen of the app that runs Scryer manages paired devices"
+impl PairingRefusal {
+    /// The sentence shown beside the code.
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::NotOffered => "no pairing code is on offer",
+            Self::WrongCode => "that is not the code on the screen",
+            Self::Paused => "pairing is paused after too many wrong codes",
+            Self::DeviceLimit => "too many devices are paired",
+            Self::Removed => "this device was removed",
+            Self::OwnScreenOnly => {
+                "only the screen of the app that runs Scryer manages paired devices"
+            }
+            Self::SessionFixed => "a paired device keeps the session it was given",
         }
-        PairingRefusal::SessionFixed => "a paired device keeps the session it was given",
+    }
+
+    /// The error this refusal makes.
+    pub fn refusal(self) -> AppError {
+        match self {
+            Self::Removed | Self::OwnScreenOnly | Self::SessionFixed => {
+                AppError::unauthorized_reason(self, self.message())
+            }
+            Self::NotOffered | Self::WrongCode | Self::Paused | Self::DeviceLimit => {
+                AppError::validation_refused(self, self.message())
+            }
+        }
     }
 }
+
+/// A second device as a kind of thing that pairs. The right code grants it a
+/// session.
+pub(crate) enum DevicePairing {}
+
+impl TypedKind for DevicePairing {
+    const KIND: PairingKind = PairingKind::Device;
+    const LIMITS: CodeLimits = CodeLimits {
+        // Nothing in it reads like another symbol on a television across a
+        // room: no `0`, `1`, `I`, `L`, `O` or `Q`, and one of each pair below.
+        alphabet: b"23456789ACDEFHJKMNPRTUWXY",
+        lookalikes: &[
+            (b'Z', b'2'),
+            (b'S', b'5'),
+            (b'G', b'6'),
+            (b'B', b'8'),
+            (b'V', b'U'),
+        ],
+        length: 6,
+        lifetime: Duration::from_mins(5),
+        most_wrong: 5,
+        pause: Duration::from_mins(1),
+    };
+    type Refusal = AppError;
+
+    fn refused(condition: PairingCondition) -> AppError {
+        match condition {
+            // Nothing waits and nothing is committed to when a code is typed,
+            // so the last two are never met.
+            PairingCondition::NotFound
+            | PairingCondition::Busy
+            | PairingCondition::CommitmentMismatch => PairingRefusal::NotOffered.refusal(),
+            PairingCondition::WrongCode => PairingRefusal::WrongCode.refusal(),
+            PairingCondition::Paused { retry_after } => AppError::validation_refused_with_facts(
+                PairingRefusal::Paused,
+                PairingRefusal::Paused.message(),
+                vec![RefusalFact::new(
+                    RETRY_AFTER_SECONDS_FACT,
+                    retry_after.as_secs().max(1).to_string(),
+                )],
+            ),
+            PairingCondition::NoRandomness => {
+                AppError::Repository("no random pairing code could be made".into())
+            }
+        }
+    }
+}
+
+/// The code on the screen of the app that runs this instance.
+pub(crate) type DeviceDesk = PairingDesk<DevicePairing>;
 
 impl AppUseCase {
     /// Only the screen of the app that runs the instance offers codes and
@@ -206,19 +280,14 @@ impl AppUseCase {
         if actor.caller().authentication == CallerAuthentication::DeviceSession {
             return Ok(());
         }
-        Err(AppError::unauthorized_reason(
-            PairingRefusal::OwnScreenOnly.code(),
-            refusal_message(PairingRefusal::OwnScreenOnly),
-        ))
+        Err(PairingRefusal::OwnScreenOnly.refusal())
     }
 
     /// What the pairing screen shows now; asking again at the deadline gives
     /// the next code.
     pub fn show_device_pairing(&self, actor: &User) -> AppResult<PairingOffer> {
         Self::require_own_screen(actor)?;
-        self.pairing_desk
-            .show()
-            .ok_or_else(|| AppError::Repository("no random pairing code could be made".into()))
+        self.pairing_desk.show(Instant::now())
     }
 
     /// The pairing screen was left; no code is on offer.
@@ -235,15 +304,10 @@ impl AppUseCase {
         code: &str,
         user_agent: Option<&str>,
     ) -> AppResult<PairedDeviceSession> {
-        self.pairing_desk
-            .redeem(code)
-            .map_err(|refusal| refused(refusal, refusal_message(refusal)))?;
+        self.pairing_desk.redeem(code, Instant::now())?;
         let paired = self.services.identity.oauth.count_paired_devices().await?;
         if paired >= MAX_PAIRED_DEVICES {
-            return Err(refused(
-                PairingRefusal::DeviceLimit,
-                refusal_message(PairingRefusal::DeviceLimit),
-            ));
+            return Err(PairingRefusal::DeviceLimit.refusal());
         }
         let owner = self.find_or_create_default_user().await?;
         let (browser, platform) = classify_user_agent(user_agent);
@@ -309,12 +373,12 @@ impl AppUseCase {
         {
             return Ok(());
         }
-        Err(AppError::unauthorized_reason(
-            PairingRefusal::Removed.code(),
-            refusal_message(PairingRefusal::Removed),
-        ))
+        Err(PairingRefusal::Removed.refusal())
     }
 }
+
+#[cfg(test)]
+mod pairing_tests;
 
 #[cfg(test)]
 mod tests {

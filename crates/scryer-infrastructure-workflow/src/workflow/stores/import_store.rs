@@ -26,7 +26,7 @@ pub(super) fn archive_import_has_pending_sources(row: &SqlRow) -> AppResult<bool
 /// download is still pending: the hold that waits, as opposed to a disc
 /// import's mark that keeps the download for good.
 pub(super) fn import_delivery_pending(row: &SqlRow) -> AppResult<bool> {
-    let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+    let payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(row)?)
         .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
     Ok(payload["archive_processing_pending"].as_bool() == Some(true))
 }
@@ -35,13 +35,17 @@ pub(super) fn import_delivery_pending(row: &SqlRow) -> AppResult<bool> {
 /// that placed, or will place, a file copied from it: this one, or another of
 /// the client job.
 pub(super) fn import_keeps_disc_download(row: &SqlRow) -> AppResult<bool> {
-    let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+    let payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(row)?)
         .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
     Ok(payload_keeps_disc_download(&payload))
 }
 
+// Import payloads stay `serde_json::Value` here: the application owns their
+// open shape and its readers (`disc_download_held`, `UnsettledLibraryFile`)
+// take a `Value`; this store only adds or removes its own marks and must keep
+// every other key byte for byte. Decode and encode go through the codec.
 fn payload_text_holds_sources(payload: &str) -> AppResult<bool> {
-    let payload: serde_json::Value = serde_json::from_str(payload)
+    let payload: serde_json::Value = scryer_codec::json::from_str(payload)
         .map_err(|_| AppError::Repository("import preservation metadata is unavailable".into()))?;
     Ok(payload_holds_sources(&payload))
 }
@@ -117,8 +121,399 @@ async fn active_binding_download_id(
     .transpose()
 }
 
+#[path = "disc_import_titles.rs"]
+mod disc_import_titles;
+#[path = "optical_import.rs"]
+mod optical_import;
+#[path = "optical_key_files.rs"]
+mod optical_key_files;
+#[path = "optical_previews.rs"]
+mod optical_previews;
+#[path = "optical_read_evidence.rs"]
+mod optical_read_evidence;
+
 #[async_trait]
 impl ImportRepository for ImportStore {
+    async fn create_optical_import(&self, row: &scryer_domain::OpticalImport) -> AppResult<bool> {
+        optical_import::create(&self.datastore, row).await
+    }
+
+    async fn optical_import(&self, id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        optical_import::get(&self.datastore, id).await
+    }
+
+    async fn optical_drive_busy(&self, worker_id: &str, drive_id: &str) -> AppResult<bool> {
+        optical_import::busy(&self.datastore, worker_id, drive_id).await
+    }
+
+    async fn finish_optical_navigation(
+        &self,
+        row: &scryer_domain::OpticalImport,
+    ) -> AppResult<bool> {
+        optical_import::finish(&self.datastore, row).await
+    }
+
+    async fn end_stale_optical_navigation(
+        &self,
+        worker_id: Option<&str>,
+        running: &std::collections::HashSet<String>,
+        code: scryer_application::optical::refusal::OpticalReason,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<scryer_domain::EndedOpticalNavigation>> {
+        optical_import::end_stale_navigation(&self.datastore, worker_id, running, code.code(), at)
+            .await
+    }
+
+    async fn start_optical_title_scan(
+        &self,
+        id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<scryer_domain::OpticalTitleScanStart> {
+        optical_import::start_title_scan(&self.datastore, id, at).await
+    }
+
+    async fn finish_optical_title_scan(
+        &self,
+        id: &str,
+        failed: Option<scryer_application::optical::refusal::OpticalReason>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::finish_title_scan(
+            &self.datastore,
+            id,
+            failed.map(|reason| reason.code()),
+            at,
+        )
+        .await
+    }
+
+    async fn queue_optical_read(
+        &self,
+        reservation: &scryer_domain::OpticalReadReservation,
+    ) -> AppResult<scryer_domain::OpticalReadQueued> {
+        optical_import::queue_read(&self.datastore, reservation).await
+    }
+
+    async fn change_optical_read(
+        &self,
+        change: &scryer_domain::OpticalReadChange,
+    ) -> AppResult<bool> {
+        optical_import::change_read(&self.datastore, change).await
+    }
+
+    async fn note_optical_read_held(
+        &self,
+        id: &str,
+        job_id: &str,
+        held_bytes: u64,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_read_held(&self.datastore, id, job_id, held_bytes, at).await
+    }
+
+    async fn unqueue_optical_read(
+        &self,
+        id: &str,
+        job_id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::unqueue_read(&self.datastore, id, job_id, at).await
+    }
+
+    async fn expire_optical_imports(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+        code: scryer_application::optical::refusal::OpticalReason,
+    ) -> AppResult<Vec<String>> {
+        optical_import::expire(&self.datastore, now, code.code()).await
+    }
+
+    async fn optical_reads_without_job(&self) -> AppResult<Vec<String>> {
+        optical_import::reads_without_job(&self.datastore).await
+    }
+
+    async fn fail_optical_reads_without_job(
+        &self,
+        ids: &[String],
+        code: scryer_application::optical::refusal::OpticalReason,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<String>> {
+        optical_import::fail_reads_without_job(&self.datastore, ids, code.code(), at).await
+    }
+
+    async fn insert_optical_preview(
+        &self,
+        preview: &scryer_application::optical::previews::OpticalPreviewRecord,
+    ) -> AppResult<()> {
+        optical_previews::insert(&self.datastore, preview).await
+    }
+
+    async fn change_optical_previews(
+        &self,
+        changes: &[scryer_application::optical::previews::OpticalPreviewChange],
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<usize> {
+        optical_previews::change(&self.datastore, changes, at).await
+    }
+
+    async fn delete_optical_preview(&self, job_id: &str) -> AppResult<()> {
+        optical_previews::delete(&self.datastore, job_id).await
+    }
+
+    async fn delete_optical_previews_of(&self, import_id: &str) -> AppResult<()> {
+        optical_previews::delete_of(&self.datastore, import_id).await
+    }
+
+    async fn end_open_optical_previews(
+        &self,
+        code: scryer_application::optical::refusal::OpticalReason,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<scryer_application::optical::previews::OpticalPreviewRecord>> {
+        optical_previews::end_open(&self.datastore, code.code(), at).await
+    }
+
+    async fn optical_previews(
+        &self,
+    ) -> AppResult<Vec<scryer_application::optical::previews::OpticalPreviewRecord>> {
+        optical_previews::list(&self.datastore).await
+    }
+
+    async fn optical_import_summary(
+        &self,
+        id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        optical_import::summary(&self.datastore, id).await
+    }
+
+    async fn list_optical_imports(
+        &self,
+        listing: &scryer_domain::OpticalImportListing,
+    ) -> AppResult<Vec<scryer_domain::OpticalImport>> {
+        optical_import::list(&self.datastore, listing).await
+    }
+
+    async fn open_optical_import_on_drive(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+    ) -> AppResult<Option<(String, String, scryer_domain::OpticalReadPhase)>> {
+        optical_import::open_on_drive(&self.datastore, worker_id, drive_id).await
+    }
+
+    async fn cancel_optical_import(
+        &self,
+        id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::cancel(&self.datastore, id, at).await
+    }
+
+    async fn note_optical_read_report(
+        &self,
+        job_id: &str,
+        report: &scryer_domain::OpticalReadReport,
+        delivered: bool,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_read_report(&self.datastore, job_id, report, delivered, at).await
+    }
+
+    async fn select_optical_reader(
+        &self,
+        id: &str,
+        reader: Option<scryer_domain::OpticalReaderKind>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::select_reader(&self.datastore, id, reader, at).await
+    }
+
+    async fn optical_key_files(&self) -> AppResult<Vec<scryer_domain::OpticalKeyFile>> {
+        optical_key_files::list(&self.datastore).await
+    }
+
+    async fn insert_optical_key_file(
+        &self,
+        file: &scryer_domain::OpticalKeyFile,
+    ) -> AppResult<bool> {
+        optical_key_files::insert(&self.datastore, file).await
+    }
+
+    async fn delete_optical_key_file(&self, id: &str) -> AppResult<bool> {
+        optical_key_files::delete(&self.datastore, id).await
+    }
+
+    async fn ready_optical_imports(
+        &self,
+    ) -> AppResult<Vec<scryer_application::ReadyOpticalImport>> {
+        optical_import::ready(&self.datastore).await
+    }
+
+    async fn ended_optical_imports_among(&self, ids: &[String]) -> AppResult<Vec<String>> {
+        optical_import::ended_among(&self.datastore, ids).await
+    }
+
+    async fn disc_import_titles(
+        &self,
+        import_id: &str,
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitle>> {
+        disc_import_titles::list(&self.datastore, import_id).await
+    }
+
+    async fn insert_disc_import_title(
+        &self,
+        title: &scryer_domain::DiscImportTitle,
+    ) -> AppResult<bool> {
+        disc_import_titles::insert(&self.datastore, title).await
+    }
+
+    async fn confirm_optical_selection(
+        &self,
+        optical_id: &str,
+        import_id: &str,
+        titles: &[scryer_domain::DiscImportTitle],
+        answers: Option<&scryer_domain::OpticalAnswersGiven>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        disc_import_titles::confirm_selection(
+            &self.datastore,
+            optical_id,
+            import_id,
+            titles,
+            answers,
+            at,
+        )
+        .await
+    }
+
+    async fn disc_import_title_counts(
+        &self,
+        import_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitleCount>> {
+        disc_import_titles::count_states(&self.datastore, import_ids).await
+    }
+
+    async fn optical_import_of_record(
+        &self,
+        import_id: &str,
+    ) -> AppResult<Option<scryer_application::optical::OpticalImportChanged>> {
+        optical_import::of_record(&self.datastore, import_id).await
+    }
+
+    async fn answer_optical_import(
+        &self,
+        optical_id: &str,
+        answers: &scryer_domain::OpticalAnswersGiven,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Option<u64>> {
+        disc_import_titles::answer(&self.datastore, optical_id, answers, at).await
+    }
+
+    async fn return_optical_selection(
+        &self,
+        optical_id: &str,
+        code: scryer_application::optical::refusal::OpticalReason,
+        facts_json: Option<String>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        disc_import_titles::return_to_review(
+            &self.datastore,
+            optical_id,
+            code.code(),
+            facts_json,
+            at,
+        )
+        .await
+    }
+
+    async fn change_disc_import_title(
+        &self,
+        change: &scryer_domain::DiscImportTitleChange,
+    ) -> AppResult<bool> {
+        disc_import_titles::change(&self.datastore, change).await
+    }
+
+    async fn change_disc_import_titles(
+        &self,
+        changes: &[scryer_domain::DiscImportTitleChange],
+    ) -> AppResult<Vec<bool>> {
+        disc_import_titles::change_many(&self.datastore, changes).await
+    }
+
+    async fn reset_disc_import_titles(
+        &self,
+        import_id: &str,
+        disc_title_id: Option<&str>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        disc_import_titles::reset(&self.datastore, import_id, disc_title_id, at).await
+    }
+
+    async fn accept_unreadable_disc_import_titles(
+        &self,
+        import_id: &str,
+        disc_title_id: Option<&str>,
+        accepted_by: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        disc_import_titles::accept_unreadable(
+            &self.datastore,
+            import_id,
+            disc_title_id,
+            accepted_by,
+            at,
+        )
+        .await
+    }
+
+    async fn note_optical_disc_eject(
+        &self,
+        id: &str,
+        eject: scryer_domain::OpticalDiscEject,
+        code: Option<scryer_domain::OpticalEjectCode>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_disc_eject(&self.datastore, id, eject, code, at).await
+    }
+
+    async fn note_optical_menu_fetch(
+        &self,
+        id: &str,
+        outcome: scryer_domain::OpticalMenuFetch,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_menu_fetch(&self.datastore, id, outcome, at).await
+    }
+
+    async fn optical_unreadable_files(
+        &self,
+        optical_id: &str,
+    ) -> AppResult<Vec<scryer_domain::OpticalUnreadableFile>> {
+        optical_import::unreadable_files(&self.datastore, optical_id).await
+    }
+
+    async fn optical_read_evidence(
+        &self,
+        optical_id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalReadEvidence>> {
+        optical_read_evidence::read(&self.datastore, optical_id).await
+    }
+
+    async fn complete_optical_import(
+        &self,
+        optical_id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        disc_import_titles::complete_optical(&self.datastore, optical_id, at).await
+    }
+
+    async fn link_optical_import_record(
+        &self,
+        optical_id: &str,
+        record: &scryer_domain::ImportRecord,
+    ) -> AppResult<Option<String>> {
+        disc_import_titles::link_record(&self.datastore, optical_id, record).await
+    }
+
     async fn set_archive_processing_pending(
         &self,
         import_id: &str,
@@ -140,7 +535,7 @@ impl ImportRepository for ImportStore {
                         return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
                     }
                 }
-                let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
+                let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                 let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
                 if pending {
@@ -151,7 +546,7 @@ impl ImportRepository for ImportStore {
                     object.remove("archive_processing_pending");
                     object.remove(scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY);
                 }
-                let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                     &[payload, SqlArg::Text(import_id)]).await?;
@@ -179,7 +574,7 @@ impl ImportRepository for ImportStore {
                         return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
                     }
                 }
-                let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
+                let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                 if scryer_application::own_disc_download_held(&payload) {
                     return Ok(());
@@ -192,7 +587,7 @@ impl ImportRepository for ImportStore {
                 if let Some(object) = payload.as_object_mut() {
                     object.remove(scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY);
                 }
-                let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                     &[payload, SqlArg::Text(import_id)]).await?;
@@ -223,14 +618,14 @@ impl ImportRepository for ImportStore {
                     &[SqlArg::Text(download_id.clone())]).await?;
                 let mut imports = Vec::with_capacity(rows.len());
                 for row in &rows {
-                    let payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+                    let payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(row)?)
                         .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                     imports.push((row.text("id")?, row.text("status")?, payload, json_text_from_row(row, "result_json")?));
                 }
                 let Some((_, status, payload, result)) = imports.iter().find(|(id, ..)| id == &import_id) else {
                     return Ok(false);
                 };
-                if status != "completed"
+                if ImportStatus::parse(status) != Some(ImportStatus::Completed)
                     || payload[scryer_application::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY].as_bool() != Some(true)
                 {
                     return Ok(false);
@@ -255,7 +650,7 @@ impl ImportRepository for ImportStore {
                     object.remove("archive_processing_pending");
                     object.remove(scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY);
                     object.insert(scryer_application::DISC_DOWNLOAD_RELEASED_PAYLOAD_KEY.into(), serde_json::Value::Bool(true));
-                    let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                    let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                     let payload = json_arg_for_tx(tx, Some(&encoded))?;
                     SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                         &[payload, SqlArg::Text(id)]).await?;
@@ -290,7 +685,7 @@ impl ImportRepository for ImportStore {
                     return Ok(());
                 };
                 let mut payload: serde_json::Value =
-                    serde_json::from_str(&import_payload_json(&row)?).map_err(|_| {
+                    scryer_codec::json::from_str(&import_payload_json(&row)?).map_err(|_| {
                         AppError::Repository("import payload is unavailable".into())
                     })?;
                 // Annotates an existing hold only; never creates one.
@@ -314,7 +709,7 @@ impl ImportRepository for ImportStore {
                     scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY.into(),
                     serde_json::Value::String(reason),
                 );
-                let encoded = serde_json::to_string(&payload)
+                let encoded = scryer_codec::json::to_string(&payload)
                     .map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(
@@ -366,14 +761,14 @@ impl ImportRepository for ImportStore {
                     }
                     let listed = import_ids.contains(&id);
                     let held = archive_import_has_pending_sources(row)?;
-                    if held && serde_json::from_str::<serde_json::Value>(&import_payload_json(row)?)
+                    if held && scryer_codec::json::from_str::<serde_json::Value>(&import_payload_json(row)?)
                         .map_err(|_| AppError::Repository("import payload is unavailable".into()))
                         .map(|payload| payload_keeps_disc_download(&payload))?
                     {
                         return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_DISC_DOWNLOAD_KEPT, "a disc import of this download placed a file copied from it, so its sources stay; remove the download to let it go"));
                     }
                     if listed {
-                        if status != "completed" {
+                        if ImportStatus::parse(&status) != Some(ImportStatus::Completed) {
                             return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_IMPORT_RELEASE_STALE, "the import changed while its release was requested; refresh the queue"));
                         }
                         if held {
@@ -389,13 +784,13 @@ impl ImportRepository for ImportStore {
                 for id in releasable {
                     let row = rows.iter().find(|row| row.text("id").is_ok_and(|row_id| row_id == id))
                         .ok_or_else(|| AppError::Repository("released import disappeared".into()))?;
-                    let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(row)?)
+                    let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(row)?)
                         .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                     let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
                     object.remove("archive_processing_pending");
                     object.remove(scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY);
                     object.insert(scryer_application::ARCHIVE_HOLD_RELEASED_PAYLOAD_KEY.into(), serde_json::Value::Bool(true));
-                    let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                    let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                     let payload = json_arg_for_tx(tx, Some(&encoded))?;
                     SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                         &[payload, SqlArg::Text(id)]).await?;
@@ -461,8 +856,8 @@ impl ImportRepository for ImportStore {
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), sql, &args).await?;
         let mut answer = scryer_application::DownloadImportSources::default();
         for row in rows {
-            let payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
-                .map_err(|_| {
+            let payload: serde_json::Value =
+                scryer_codec::json::from_str(&import_payload_json(&row)?).map_err(|_| {
                     AppError::Repository("import preservation metadata is unavailable".into())
                 })?;
             answer.add_payload(&payload);
@@ -498,7 +893,7 @@ impl ImportRepository for ImportStore {
                     &[SqlArg::Text(download_id)]).await?.is_some() {
                     return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
                 }
-                let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
+                let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                 let mut recorded = scryer_application::UnsettledLibraryFile::from_payload(&payload);
                 for file in files {
@@ -506,10 +901,11 @@ impl ImportRepository for ImportStore {
                         recorded.push(file);
                     }
                 }
+                // Inserted into the open payload object above, so it must be a `Value`.
                 let entries = serde_json::to_value(&recorded).map_err(|error| AppError::Repository(error.to_string()))?;
                 let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
                 object.insert(scryer_application::LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY.into(), entries);
-                let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                     &[payload, SqlArg::Text(import_id)]).await?;
@@ -537,10 +933,10 @@ impl ImportRepository for ImportStore {
                 // Only the imports of this one download that left the
                 // question open are rewritten, in this one transaction.
                 for row in rows {
-                    let mut payload: serde_json::Value =
-                        serde_json::from_str(&import_payload_json(&row)?).map_err(|_| {
-                            AppError::Repository("import payload is unavailable".into())
-                        })?;
+                    let mut payload: serde_json::Value = scryer_codec::json::from_str(
+                        &import_payload_json(&row)?,
+                    )
+                    .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                     let Some(object) = payload.as_object_mut() else {
                         continue;
                     };
@@ -556,7 +952,7 @@ impl ImportRepository for ImportStore {
                             serde_json::Value::Bool(true),
                         );
                     }
-                    let encoded = serde_json::to_string(&payload)
+                    let encoded = scryer_codec::json::to_string(&payload)
                         .map_err(|error| AppError::Repository(error.to_string()))?;
                     let payload = json_arg_for_tx(tx, Some(&encoded))?;
                     SqlRuntime::execute(
@@ -594,11 +990,11 @@ impl ImportRepository for ImportStore {
                     &[SqlArg::Text(download_id)]).await?.is_some() {
                     return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
                 }
-                let mut payload: serde_json::Value = serde_json::from_str(&import_payload_json(&row)?)
+                let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
                 let object = payload.as_object_mut().ok_or_else(|| AppError::Repository("invalid import payload".into()))?;
                 object.insert(scryer_application::LIBRARY_HOLDS_PAYLOAD_KEY.into(), serde_json::Value::Bool(true));
-                let encoded = serde_json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
+                let encoded = scryer_codec::json::to_string(&payload).map_err(|error| AppError::Repository(error.to_string()))?;
                 let payload = json_arg_for_tx(tx, Some(&encoded))?;
                 SqlRuntime::execute(SqlExec::Tx(tx), "UPDATE imports SET payload_json = {} WHERE id = {}",
                     &[payload, SqlArg::Text(import_id)]).await?;
@@ -761,7 +1157,7 @@ impl ImportRepository for ImportStore {
         )
         .await?;
         row.map(|row| {
-            serde_json::from_str(&row.text("detail")?)
+            scryer_codec::json::from_str(&row.text("detail")?)
                 .map_err(|e| AppError::Repository(format!("invalid import retry marker: {e}")))
         })
         .transpose()

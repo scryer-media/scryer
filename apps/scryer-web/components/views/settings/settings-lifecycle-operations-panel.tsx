@@ -290,7 +290,10 @@ export function LifecycleInstanceSwitches({
     );
   }
   return (
-    <div id="settings-lifecycle-switches" className="grid gap-3 md:grid-cols-2">
+    <div
+      id="settings-lifecycle-switches"
+      className="grid grid-cols-1 gap-3 md:grid-cols-2"
+    >
       {INSTANCE_SWITCHES.map(({ key, label, help }) => (
         <div
           key={key}
@@ -415,7 +418,7 @@ function candidateHasDetail(candidate: LifecycleCandidate): boolean {
 function CandidateDetail({ candidate }: { candidate: LifecycleCandidate }) {
   const t = useTranslate();
   return (
-    <div className="grid gap-4 py-1 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 py-1 md:grid-cols-2">
       <div className="space-y-1.5">
         <p className="text-xs font-medium text-[var(--scry-muted)]">
           {t("settings.lifecyclePreviewColReasons")}
@@ -479,7 +482,7 @@ function CandidateRows({
         {...recordMenuItem(candidate.id)}
         className={cn(RECORD_MENU_CLASS, expanded && "border-b-0")}
       >
-        <TableCell className="w-[1%] pr-0">
+        <TableCell stack="lead" className="w-[1%] pr-0">
           {hasDetail ? (
             <TableDisclosureButton
               id={selectorId(
@@ -509,7 +512,7 @@ function CandidateRows({
             ) : null}
           </SubjectCell>
         </TableCell>
-        <TableCell>
+        <TableCell data-label={t("settings.lifecycleCandidatesColRule")}>
           <div className="flex flex-col gap-1">
             <span className="text-[13px] text-[var(--scry-ink2)]">
               {candidate.ruleName}
@@ -525,7 +528,7 @@ function CandidateRows({
             ) : null}
           </div>
         </TableCell>
-        <TableCell>
+        <TableCell data-label={t("settings.lifecycleCandidatesColState")}>
           <div className="flex flex-col gap-1">
             <Badge
               tone={candidateStateBadgeTone(candidate.state)}
@@ -545,10 +548,14 @@ function CandidateRows({
             ) : null}
           </div>
         </TableCell>
-        <TableCell className="hidden whitespace-nowrap text-[var(--scry-muted)] lg:table-cell">
+        <TableCell
+          data-label={t("settings.lifecycleCandidatesColFirstMatched")}
+          className="hidden whitespace-nowrap text-[var(--scry-muted)] lg:table-cell"
+        >
           {timestamp(candidate.firstMatchedAt, dateTimeFormat)}
         </TableCell>
         <TableCell
+          data-label={t("settings.lifecycleCandidatesColDue")}
           className="whitespace-nowrap"
           title={timestamp(candidate.dueAt, dateTimeFormat)}
         >
@@ -725,6 +732,7 @@ export function LifecycleCandidatesPanel({
         </PaneEmpty>
       ) : (
         <Table
+          stacked
           id="settings-lifecycle-candidates-table"
           wrapperClassName={TABLE_SHELL}
           {...menuGesture}
@@ -971,6 +979,7 @@ export function LifecycleRunsPanel({
           </PaneEmpty>
         ) : (
           <Table
+            stacked
             id="settings-lifecycle-evaluation-runs"
             wrapperClassName={TABLE_SHELL}
           >
@@ -1002,7 +1011,9 @@ export function LifecycleRunsPanel({
                   <TableCell className="whitespace-nowrap text-[var(--scry-muted)]">
                     {timestamp(run.startedAt, dateTimeFormat)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell
+                    data-label={t("settings.lifecycleCandidatesColRule")}
+                  >
                     <span className="inline-flex flex-wrap items-center gap-1.5">
                       <span className="text-[13px] font-medium text-[var(--scry-ink2)]">
                         {ruleNames.get(run.ruleSetId) ?? run.ruleSetId}
@@ -1014,13 +1025,19 @@ export function LifecycleRunsPanel({
                       </Badge>
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.lifecycleRunColStatus")}>
                     <RunOutcome status={run.status} error={run.error} />
                   </TableCell>
-                  <TableCell className="text-xs text-[var(--scry-muted)]">
+                  <TableCell
+                    data-label={t("settings.lifecycleRunColCounts")}
+                    className="text-xs text-[var(--scry-muted)]"
+                  >
                     {runCounts(run, t)}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-right text-[var(--scry-muted)]">
+                  <TableCell
+                    data-label={t("settings.lifecycleRunColDuration")}
+                    className="whitespace-nowrap text-right text-[var(--scry-muted)]"
+                  >
                     {run.durationMs === null
                       ? "—"
                       : t("settings.lifecycleRunDuration", {
@@ -1050,6 +1067,7 @@ export function LifecycleRunsPanel({
           </PaneEmpty>
         ) : (
           <Table
+            stacked
             id="settings-lifecycle-action-runs"
             wrapperClassName={TABLE_SHELL}
           >
@@ -1143,6 +1161,7 @@ export function LifecycleExclusionsPanel({
         </PaneEmpty>
       ) : (
         <Table
+          stacked
           id="settings-lifecycle-exclusions"
           wrapperClassName={TABLE_SHELL}
           {...menuGesture}
@@ -1181,7 +1200,9 @@ export function LifecycleExclusionsPanel({
                     subjectLabel={exclusion.subjectLabel}
                   />
                 </TableCell>
-                <TableCell>
+                <TableCell
+                  data-label={t("settings.lifecycleExclusionColScope")}
+                >
                   {exclusion.ruleSetId ? (
                     <Badge tone="outline">
                       {ruleNames.get(exclusion.ruleSetId) ??
@@ -1194,12 +1215,16 @@ export function LifecycleExclusionsPanel({
                   )}
                 </TableCell>
                 <TableCell
+                  data-label={t("settings.lifecycleExclusionColReason")}
                   className="hidden max-w-[320px] truncate text-[var(--scry-muted)] md:table-cell"
                   title={exclusion.reason || undefined}
                 >
                   {exclusion.reason || "—"}
                 </TableCell>
-                <TableCell className="hidden whitespace-nowrap text-[var(--scry-muted)] md:table-cell">
+                <TableCell
+                  data-label={t("settings.lifecycleExclusionColCreated")}
+                  className="hidden whitespace-nowrap text-[var(--scry-muted)] md:table-cell"
+                >
                   {timestamp(exclusion.createdAt, dateTimeFormat)}
                 </TableCell>
                 <TableCell className="text-right">
@@ -1248,7 +1273,7 @@ function ActionRunRows({
         id={selectorId("settings-lifecycle-action-run-row", run.id)}
         className={cn("[&>td]:align-top", expanded && "border-b-0")}
       >
-        <TableCell className="w-[1%] pr-0">
+        <TableCell stack="lead" className="w-[1%] pr-0">
           {results ? (
             <TableDisclosureButton
               id={selectorId("settings-lifecycle-action-run-toggle", run.id)}
@@ -1262,14 +1287,14 @@ function ActionRunRows({
         <TableCell className="whitespace-nowrap text-[var(--scry-muted)]">
           {timestamp(run.startedAt, dateTimeFormat)}
         </TableCell>
-        <TableCell>
+        <TableCell data-label={t("label.title")}>
           <SubjectCell
             titleName={run.titleName}
             subjectKind={run.subjectKind}
             subjectLabel={run.subjectLabel}
           />
         </TableCell>
-        <TableCell>
+        <TableCell data-label={t("settings.lifecycleRuleAction")}>
           {run.actionSequence === null ? (
             <span className="text-[13px] text-[var(--scry-ink2)]">
               <ActionKindLabel kind={run.actionKind} />
@@ -1280,7 +1305,7 @@ function ActionRunRows({
             progress={run.sequenceSteps}
           />
         </TableCell>
-        <TableCell>
+        <TableCell data-label={t("settings.lifecycleRunColStatus")}>
           <RunOutcome
             status={run.status}
             holdReason={run.holdReason}
@@ -1294,7 +1319,10 @@ function ActionRunRows({
             ) : null}
           </RunOutcome>
         </TableCell>
-        <TableCell className="text-right tabular-nums text-[var(--scry-muted)]">
+        <TableCell
+          data-label={t("settings.lifecycleActionRunColAttempt")}
+          className="text-right tabular-nums text-[var(--scry-muted)]"
+        >
           {run.attempt}
         </TableCell>
       </TableRow>

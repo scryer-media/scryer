@@ -44,8 +44,8 @@ fn waits_for_disc_copy(item: &DownloadQueueItem) -> bool {
     matches!(
         item.import_status,
         Some(ImportStatus::Skipped | ImportStatus::Failed)
-    ) && item.attention_reason_code.as_deref()
-        == Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
+    ) && item.attention_reason_code.as_deref().and_then(crate::error_reasons::disc::DiscImportReason::parse)
+        == Some(crate::error_reasons::disc::DiscImportReason::RemuxQueued)
 }
 fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDisplayState {
     if matches!(item.tracked_state, Some(TrackedDownloadState::Ignored | TrackedDownloadState::ImportDismissed)) {
@@ -137,7 +137,7 @@ fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDispla
     match item.state {
         DownloadQueueState::Queued => DownloadDisplayState::Queued,
         DownloadQueueState::Downloading => {
-            if is_post_processing_reason(item.attention_reason.as_deref()) {
+            if item.post_processing_stage.is_some() {
                 DownloadDisplayState::PostProcessing
             } else {
                 DownloadDisplayState::Downloading
@@ -296,19 +296,19 @@ pub fn derive_download_queue_import_actions(item: &DownloadQueueItem) -> Downloa
         display_state,
         DownloadDisplayState::Importing | DownloadDisplayState::Removing
     );
+    // A download whose facet is missing or not known offers neither import.
     let facet = item
         .facet
         .as_deref()
-        .map_or_default(str::trim)
-        .to_ascii_lowercase();
+        .and_then(|facet| crate::facet_definition_by_id(&facet.trim().to_ascii_lowercase()));
     let manual_import = item.title_id.is_some() && download_queue_item_allows_manual_import(item);
 
     DownloadImportActions {
         dismiss_import_warning: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),
         resume_import_tracking: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportDismissed),
         retry_import_now: automatic_import_waits_in_retry_backoff(item, display_state),
-        manual_import_interactive: manual_import && matches!(facet.as_str(), "series" | "anime"),
-        manual_import_direct: manual_import && facet == "movie",
+        manual_import_interactive: manual_import && facet.is_some_and(|facet| facet.title_files == crate::TitleFiles::OnePerEpisode),
+        manual_import_direct: manual_import && facet.is_some_and(|facet| facet.title_files == crate::TitleFiles::OnePrimary),
         assign_title: !busy && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),
         ignore: download_queue_item_allows_ignore(item),
         // Failure cleanup blocklists, deletes and searches again, so it is

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { resolveFacetId } from "../facets/visibility.ts";
 import {
   diskSpaceReason,
   importTitleHref,
@@ -30,7 +31,7 @@ test("matched facets use existing overview routes; unmatched and unknown identit
     ["MOVIE", "movies"],
     ["SERIES", "series"],
     ["ANIME", "anime"],
-  ]) {
+  ] as const) {
     const href = importTitleHref({
       titleId: "title-1",
       facet,
@@ -57,50 +58,41 @@ test("matched facets use existing overview routes; unmatched and unknown identit
   assert.equal(
     importTitleHref({
       titleId: "title-1",
-      facet: "UNKNOWN",
+      facet: resolveFacetId("UNKNOWN"),
       trackedMatchType: null,
     }),
     null,
   );
 });
 
-test("disk-space labels prefer typed errors and accept only the existing legacy format", () => {
+test("a row waits for disk space by its codes, never by its text", () => {
   const item = {
     displayState: "IMPORT_PENDING" as const,
     importErrorCode: null,
-    importErrorMessage: null,
-    trackedStatusMessages: [] as string[],
+    attentionReasonCode: null,
   };
+  assert.equal(isWaitingForDiskSpace(item), false);
   assert.equal(
     isWaitingForDiskSpace({ ...item, importErrorCode: "DISK_FULL" }),
     true,
   );
-  const legacy = {
-    ...item,
-    trackedStatusMessages: [
-      "insufficient disk space: 0.5 GB available, need 12.0 GB. Retrying automatically",
-    ],
-  };
-  assert.equal(isWaitingForDiskSpace(legacy), true);
   assert.equal(
-    isWaitingForDiskSpace({ ...legacy, importErrorCode: "PERMISSION_DENIED" }),
-    false,
-  );
-  assert.equal(
-    isWaitingForDiskSpace({ ...legacy, displayState: "COMPLETED" }),
-    false,
+    isWaitingForDiskSpace({ ...item, attentionReasonCode: "IMPORT_DISK_FULL" }),
+    true,
   );
   assert.equal(
     isWaitingForDiskSpace({
       ...item,
-      importErrorMessage: "could not measure disk space",
+      attentionReasonCode: "IMPORT_DISK_FULL",
+      importErrorCode: "PERMISSION_DENIED",
     }),
     false,
   );
   assert.equal(
     isWaitingForDiskSpace({
       ...item,
-      importErrorMessage: "insufficient disk space",
+      attentionReasonCode: "IMPORT_DISK_FULL",
+      displayState: "COMPLETED",
     }),
     false,
   );

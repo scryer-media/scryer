@@ -49,19 +49,19 @@ fn validate_auto_backup_key_update(
     if let Some(replacement_key) = replacement_key
         && auto_backup_key_non_whitespace_len(replacement_key) < AUTO_BACKUP_KEY_MIN_LENGTH
     {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE, format!(
+        return Err(AppError::validation_refused(crate::SettingsReason::AutomaticBackupKeyOutOfRange, format!(
             "automatic backup key must be at least {AUTO_BACKUP_KEY_MIN_LENGTH} non-whitespace characters"
         )));
     }
     if clear_auto_backup_key && replacement_key_present {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST, "automatic backup key cannot be replaced and cleared in the same request".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::AutomaticBackupKeyCannotReplacedClearedSameRequest, "automatic backup key cannot be replaced and cleared in the same request".to_string()));
     }
     if enabled && clear_auto_backup_key {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED, "automatic backup key cannot be cleared while automatic backups are enabled"
+        return Err(AppError::validation_refused(crate::SettingsReason::AutomaticBackupKeyCannotClearedWhileAutomaticBackupsDisabled, "automatic backup key cannot be cleared while automatic backups are enabled"
                 .to_string()));
     }
     if enabled && !existing_auto_backup_key_present && !replacement_key_present {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY, "automatic backups require a backup key".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::AutomaticBackupsRequireBackupKey, "automatic backups require a backup key".to_string()));
     }
 
     Ok(())
@@ -85,12 +85,12 @@ fn split_pem_certificate_blocks(bundle_pem: &str) -> AppResult<Vec<String>> {
         .collect::<Vec<_>>();
 
     if blocks.is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::TRUSTED_CERTIFICATE_BUNDLE_INVALID, "trusted certificate bundle must contain PEM-encoded X.509 certificates".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::TrustedCertificateBundleInvalid, "trusted certificate bundle must contain PEM-encoded X.509 certificates".to_string()));
     }
 
     let remaining = PEM_CERT_BLOCK_RE.replace_all(trimmed, "");
     if !remaining.trim().is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS, "trusted certificate bundle may only contain X.509 certificate PEM blocks".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::TrustedCertificateBundleMayOnlyContainX509CertificatePemBlocks, "trusted certificate bundle may only contain X.509 certificate PEM blocks".to_string()));
     }
 
     Ok(blocks)
@@ -100,11 +100,11 @@ fn parse_pem_certificate_der(block_pem: &str) -> AppResult<Vec<u8>> {
     let certificate = certificates
         .next()
         .ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::settings::CERTIFICATE_BUNDLE_EMPTY, "trusted certificate bundle did not contain a readable X.509 certificate"
+            AppError::validation_refused(crate::SettingsReason::CertificateBundleEmpty, "trusted certificate bundle did not contain a readable X.509 certificate"
                     .to_string())
         })?
         .map_err(|error| {
-            AppError::validation_refused(crate::error_reasons::settings::FAILED_PARSE_TRUSTED_CERTIFICATE_PEM_BLOCK, format!(
+            AppError::validation_refused(crate::SettingsReason::FailedParseTrustedCertificatePemBlock, format!(
                 "failed to parse trusted certificate PEM block: {error}"
             ))
         })?;
@@ -113,13 +113,13 @@ fn parse_pem_certificate_der(block_pem: &str) -> AppResult<Vec<u8>> {
         .next()
         .transpose()
         .map_err(|error| {
-            AppError::validation_refused(crate::error_reasons::settings::FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE, format!(
+            AppError::validation_refused(crate::SettingsReason::FailedParseTrailingPemContentTrustedCertificate, format!(
                 "failed to parse trailing PEM content for trusted certificate: {error}"
             ))
         })?
         .is_some()
     {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID, "each trusted certificate entry must contain exactly one X.509 certificate".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::EachTrustedCertificateEntryInvalid, "each trusted certificate entry must contain exactly one X.509 certificate".to_string()));
     }
 
     Ok(certificate.as_ref().to_vec())
@@ -169,8 +169,15 @@ pub struct GeneralSettings {
     /// [`Subsystem::ALL`] order.
     pub hidden_subsystems: Vec<Subsystem>,
     pub personalized_discovery_enabled: bool,
+    pub discovery_country: DiscoveryCountry,
     pub srrdb_filename_recovery_enabled: bool,
     pub thediscdb_lookup_enabled: bool,
+    /// Whether adult content is allowed on this instance. Each user still
+    /// opts in for themselves.
+    pub adult_content_allowed: bool,
+    /// Whether Scryer announces itself on the local network, which it does
+    /// only while transcoding is on.
+    pub local_network_announce_enabled: bool,
     pub keep_history_forever: bool,
     pub history_retention_days: i32,
     pub image_cache_max_size_mb: i32,
@@ -211,8 +218,12 @@ pub struct UpdateGeneralSettings {
     /// Replaces the hidden subsystems; `None` keeps the saved list.
     pub hidden_subsystems: Option<Vec<Subsystem>>,
     pub personalized_discovery_enabled: Option<bool>,
+    /// Country discovery is read for; `None` keeps the saved one.
+    pub discovery_country: Option<DiscoveryCountry>,
     pub srrdb_filename_recovery_enabled: Option<bool>,
     pub thediscdb_lookup_enabled: Option<bool>,
+    pub adult_content_allowed: Option<bool>,
+    pub local_network_announce_enabled: Option<bool>,
     pub keep_history_forever: Option<bool>,
     pub history_retention_days: Option<i32>,
     pub image_cache_max_size_mb: Option<i32>,
@@ -244,7 +255,7 @@ fn normalize_backup_path_setting(value: Option<String>) -> AppResult<Option<Path
     };
     let path = PathBuf::from(value);
     if !path.is_absolute() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::BACKUP_PATH_INVALID, "backup path must be an absolute server path".to_string()));
+        return Err(AppError::validation_refused(crate::SettingsReason::BackupPathInvalid, "backup path must be an absolute server path".to_string()));
     }
     Ok(Some(path))
 }
@@ -259,7 +270,7 @@ async fn validate_backup_storage_dir(path: &Path) -> AppResult<()> {
     // Creating the directory and its parents succeeds only when the path
     // ends up a directory, so no separate check follows.
     disk.create_dir(path, Parents::Create).await.map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::settings::FAILED_CREATE_BACKUP_DIRECTORY, format!("failed to create backup directory: {error}"))
+        AppError::validation_refused(crate::SettingsReason::FailedCreateBackupDirectory, format!("failed to create backup directory: {error}"))
     })?;
 
     let timestamp = chrono::Utc::now().timestamp_nanos_opt().unwrap_or_default();
@@ -269,9 +280,9 @@ async fn validate_backup_storage_dir(path: &Path) -> AppResult<()> {
     ));
     disk.write(&probe_path, b"scryer backup path probe".to_vec(), Replace::Allowed, Access::Default)
         .await
-        .map_err(|error| AppError::validation_refused(crate::error_reasons::settings::BACKUP_PATH_NOT_WRITABLE, format!("backup path is not writable: {error}")))?;
+        .map_err(|error| AppError::validation_refused(crate::SettingsReason::BackupPathNotWritable, format!("backup path is not writable: {error}")))?;
     disk.remove(&probe_path, Remove::File).await.map_err(|error| {
-        AppError::validation_refused(crate::error_reasons::settings::FAILED_REMOVE_BACKUP_PATH_PROBE, format!("failed to remove backup path probe: {error}"))
+        AppError::validation_refused(crate::SettingsReason::FailedRemoveBackupPathProbe, format!("failed to remove backup path probe: {error}"))
     })?;
     Ok(())
 }
@@ -284,14 +295,19 @@ pub struct InstanceFeatures {
     pub personalized_discovery_enabled: bool,
     pub disabled_facets: Vec<MediaFacet>,
     pub hidden_subsystems: Vec<Subsystem>,
+    /// An administrator allows adult content, so a user may opt in to it.
+    pub adult_content_allowed: bool,
     /// The host turned transcoding off with `SCRYER_DISABLE_TRANSCODING`.
     pub transcoding_disabled_by_environment: bool,
 }
 
 /// A part of Scryer an administrator can hide in the web app for the whole
-/// instance because nobody there uses it. Hiding is a display choice only:
-/// the API, the background work and everything saved stay exactly as they
-/// are, so a hidden subsystem that is set up keeps running.
+/// instance because nobody there uses it. The API, the background work and
+/// everything saved stay exactly as they are, so a hidden subsystem that is
+/// set up keeps running. One thing on the server follows the choice: while
+/// transcoding is hidden, no new worker can pair with Scryer and Scryer does
+/// not announce itself on the local network
+/// ([`AppUseCase::transcoding_turned_on`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Subsystem {
     /// External subtitle search, download and sync.
@@ -339,7 +355,9 @@ impl Subsystem {
 
     /// The subsystem a stored code names, if any.
     pub fn parse(value: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|subsystem| subsystem.as_str() == value)
+        Self::ALL
+            .into_iter()
+            .find(|subsystem| subsystem.as_str() == value)
     }
 }
 
@@ -361,12 +379,11 @@ fn hidden_subsystems_from_stored(stored: &[String]) -> Vec<Subsystem> {
     )
 }
 
-const FACET_ORDER: [MediaFacet; 3] = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
-
 /// Facets in facet order without duplicates.
 fn normalize_disabled_facets(facets: &[MediaFacet]) -> Vec<MediaFacet> {
-    FACET_ORDER
+    crate::facet_definitions()
         .iter()
+        .map(|definition| &definition.facet)
         .filter(|facet| facets.contains(facet))
         .cloned()
         .collect()
@@ -380,7 +397,7 @@ fn normalize_disabled_facets(facets: &[MediaFacet]) -> Vec<MediaFacet> {
 fn episode_facet_turned_on(before: &[MediaFacet], after: &[MediaFacet]) -> bool {
     before
         .iter()
-        .any(|facet| matches!(facet, MediaFacet::Series | MediaFacet::Anime) && !after.contains(facet))
+        .any(|facet| crate::facet_definition(facet).has_episodes && !after.contains(facet))
 }
 
 fn disabled_facets_from_stored(stored: &[String]) -> Vec<MediaFacet> {
@@ -390,7 +407,7 @@ fn disabled_facets_from_stored(stored: &[String]) -> Vec<MediaFacet> {
             .filter_map(|value| MediaFacet::parse(value))
             .collect::<Vec<_>>(),
     );
-    if facets.len() >= FACET_ORDER.len() {
+    if facets.len() >= crate::facet_definitions().len() {
         Vec::new()
     } else {
         facets
@@ -425,8 +442,9 @@ impl AppUseCase {
     }
 
     /// Subsystems an administrator hid in the web app for the whole
-    /// instance. Only the web app reads this, to decide what to offer; no
-    /// server work consults it. Until a list is saved this is the default,
+    /// instance. The web app reads this to decide what to offer; the only
+    /// server work that does is behind [`Self::transcoding_turned_on`].
+    /// Until a list is saved this is the default,
     /// [`Subsystem::HIDDEN_BY_DEFAULT`]; a saved empty list hides nothing.
     pub async fn hidden_subsystems(&self) -> AppResult<Vec<Subsystem>> {
         let stored = self
@@ -447,7 +465,7 @@ impl AppUseCase {
     pub async fn ensure_facet_enabled(&self, facet: &MediaFacet, what: &str) -> AppResult<()> {
         if self.facet_disabled(facet).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::FACET_DISABLED,
+                crate::SettingsReason::FacetDisabled,
                 format!("{what} is off because the {} facet is turned off", facet.as_str()),
             ));
         }
@@ -491,6 +509,16 @@ impl AppUseCase {
             .unwrap_or(false))
     }
 
+    /// Whether Scryer may announce itself on the local network, so that a
+    /// worker's desktop app can offer its address. It does so only while
+    /// transcoding is on. This is the single place the default lives.
+    pub async fn local_network_announce_enabled(&self) -> AppResult<bool> {
+        Ok(self
+            .read_setting_bool_value(LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY, None)
+            .await?
+            .unwrap_or(true))
+    }
+
     /// Read effective feature visibility for an authenticated actor. Public
     /// switches are shared; administrator-only surfaces also require permission.
     pub async fn instance_features(&self, actor: &User) -> AppResult<InstanceFeatures> {
@@ -503,6 +531,7 @@ impl AppUseCase {
             personalized_discovery_enabled: self.personalized_discovery_enabled().await?,
             disabled_facets: self.disabled_facets().await?,
             hidden_subsystems: self.hidden_subsystems().await?,
+            adult_content_allowed: self.adult_content_allowed().await?,
             transcoding_disabled_by_environment: self.transcoding_disabled_by_environment(),
         })
     }
@@ -515,8 +544,11 @@ impl AppUseCase {
         let disabled_facets = self.disabled_facets().await?;
         let hidden_subsystems = self.hidden_subsystems().await?;
         let personalized_discovery_enabled = self.personalized_discovery_enabled().await?;
+        let discovery_country = self.discovery_country().await?;
         let srrdb_filename_recovery_enabled = self.srrdb_filename_recovery_enabled().await?;
         let thediscdb_lookup_enabled = self.thediscdb_lookup_enabled().await?;
+        let adult_content_allowed = self.adult_content_allowed().await?;
+        let local_network_announce_enabled = self.local_network_announce_enabled().await?;
         let keep_history_forever = self
             .read_setting_bool_value(HISTORY_KEEP_FOREVER_KEY, None)
             .await?
@@ -563,8 +595,11 @@ impl AppUseCase {
             disabled_facets,
             hidden_subsystems,
             personalized_discovery_enabled,
+            discovery_country,
             srrdb_filename_recovery_enabled,
             thediscdb_lookup_enabled,
+            adult_content_allowed,
+            local_network_announce_enabled,
             keep_history_forever,
             history_retention_days,
             image_cache_max_size_mb,
@@ -710,10 +745,10 @@ impl AppUseCase {
             .map(normalize_disabled_facets);
         if disabled_facets_update
             .as_ref()
-            .is_some_and(|facets| facets.len() >= FACET_ORDER.len())
+            .is_some_and(|facets| facets.len() >= crate::facet_definitions().len())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::ALL_FACETS_DISABLED,
+                crate::SettingsReason::AllFacetsDisabled,
                 "at least one facet must stay turned on".to_string(),
             ));
         }
@@ -730,12 +765,19 @@ impl AppUseCase {
         let personalized_discovery_enabled = input
             .personalized_discovery_enabled
             .unwrap_or(current.personalized_discovery_enabled);
+        let discovery_country = input.discovery_country.unwrap_or(current.discovery_country);
         let srrdb_filename_recovery_enabled = input
             .srrdb_filename_recovery_enabled
             .unwrap_or(current.srrdb_filename_recovery_enabled);
         let thediscdb_lookup_enabled = input
             .thediscdb_lookup_enabled
             .unwrap_or(current.thediscdb_lookup_enabled);
+        let adult_content_allowed = input
+            .adult_content_allowed
+            .unwrap_or(current.adult_content_allowed);
+        let local_network_announce_enabled = input
+            .local_network_announce_enabled
+            .unwrap_or(current.local_network_announce_enabled);
         let keep_history_forever = input
             .keep_history_forever
             .unwrap_or(current.keep_history_forever);
@@ -753,10 +795,10 @@ impl AppUseCase {
             .unwrap_or(current.image_cache_max_size_mb);
 
         if history_retention_days < 1 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::HISTORY_RETENTION_DAYS_OUT_OF_RANGE, "history retention days must be at least 1".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::HistoryRetentionDaysOutOfRange, "history retention days must be at least 1".to_string()));
         }
         if image_cache_max_size_mb < 1 {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE, "image cache maximum size must be at least 1 MiB".to_string()));
+            return Err(AppError::validation_refused(crate::SettingsReason::ImageCacheMaximumSizeOutOfRange, "image cache maximum size must be at least 1 MiB".to_string()));
         }
         let plugin_http_ca_bundle_pem_update = input
             .plugin_http_ca_bundle_pem
@@ -831,12 +873,8 @@ impl AppUseCase {
                 .iter()
                 .map(|subsystem| subsystem.as_str().to_string())
                 .collect::<Vec<_>>();
-            self.upsert_system_setting_json(
-                HIDDEN_SUBSYSTEMS_KEY,
-                &stored,
-                Some(actor.id.clone()),
-            )
-            .await?;
+            self.upsert_system_setting_json(HIDDEN_SUBSYSTEMS_KEY, &stored, Some(actor.id.clone()))
+                .await?;
             changed_keys.push(HIDDEN_SUBSYSTEMS_KEY.to_string());
         }
         if input.personalized_discovery_enabled.is_some() {
@@ -847,6 +885,16 @@ impl AppUseCase {
             )
             .await?;
             changed_keys.push(DISCOVERY_PERSONALIZED_ENABLED_KEY.to_string());
+        }
+        if discovery_country != current.discovery_country {
+            self.upsert_system_setting_json(
+                DISCOVERY_REGION_KEY,
+                &discovery_country.as_str(),
+                Some(actor.id.clone()),
+            )
+            .await?;
+            changed_keys.push(DISCOVERY_REGION_KEY.to_string());
+            self.refresh_discovery_for_country(discovery_country);
         }
         if input.srrdb_filename_recovery_enabled.is_some() {
             self.upsert_system_setting_json(
@@ -865,6 +913,24 @@ impl AppUseCase {
             )
             .await?;
             changed_keys.push(THEDISCDB_LOOKUP_ENABLED_KEY.to_string());
+        }
+        if input.adult_content_allowed.is_some() {
+            self.upsert_system_setting_json(
+                ADULT_CONTENT_ALLOWED_KEY,
+                &adult_content_allowed,
+                Some(actor.id.clone()),
+            )
+            .await?;
+            changed_keys.push(ADULT_CONTENT_ALLOWED_KEY.to_string());
+        }
+        if input.local_network_announce_enabled.is_some() {
+            self.upsert_system_setting_json(
+                LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY,
+                &local_network_announce_enabled,
+                Some(actor.id.clone()),
+            )
+            .await?;
+            changed_keys.push(LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY.to_string());
         }
         if input.keep_history_forever.is_some() {
             self.upsert_system_setting_json(
@@ -927,8 +993,11 @@ impl AppUseCase {
             disabled_facets,
             hidden_subsystems,
             personalized_discovery_enabled,
+            discovery_country,
             srrdb_filename_recovery_enabled,
             thediscdb_lookup_enabled,
+            adult_content_allowed,
+            local_network_announce_enabled,
             keep_history_forever,
             history_retention_days,
             image_cache_max_size_mb,

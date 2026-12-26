@@ -18,7 +18,7 @@ const MANAGED_CHILD_LOCAL_DISABLES_KEY: &str = "locally_disabled_children";
 
 fn managed_child_is_locally_disabled(metadata: Option<&str>, child_key: &str) -> bool {
     metadata
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| {
             value
                 .get(MANAGED_CHILD_LOCAL_DISABLES_KEY)?
@@ -38,7 +38,7 @@ fn with_managed_child_local_disable(
     locally_disabled: bool,
 ) -> AppResult<Option<String>> {
     let mut value = match metadata.map(str::trim).filter(|raw| !raw.is_empty()) {
-        Some(raw) => serde_json::from_str::<serde_json::Value>(raw).map_err(|error| {
+        Some(raw) => scryer_codec::json::from_str::<serde_json::Value>(raw).map_err(|error| {
             AppError::Repository(format!("invalid managed child metadata: {error}"))
         })?,
         None => serde_json::json!({}),
@@ -78,7 +78,7 @@ fn with_managed_child_local_disable(
     if object.is_empty() {
         Ok(None)
     } else {
-        serde_json::to_string(&value)
+        scryer_codec::json::to_string(&value)
             .map(Some)
             .map_err(|error| AppError::Repository(error.to_string()))
     }
@@ -90,7 +90,7 @@ fn merge_managed_child_metadata(existing: Option<&str>, desired: Option<&str>) -
         return None;
     }
 
-    let mut desired_value = serde_json::from_str::<serde_json::Value>(desired).ok()?;
+    let mut desired_value = scryer_codec::json::from_str::<serde_json::Value>(desired).ok()?;
     let desired_object = desired_value.as_object_mut()?;
     if desired_object
         .get("caps_snapshot")
@@ -100,13 +100,13 @@ fn merge_managed_child_metadata(existing: Option<&str>, desired: Option<&str>) -
     }
 
     let existing_snapshot = existing
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+        .and_then(|raw| scryer_codec::json::from_str::<serde_json::Value>(raw).ok())
         .and_then(|value| value.as_object().cloned())
         .and_then(|object| object.get("caps_snapshot").cloned())
         .filter(|value| !value.is_null())?;
 
     desired_object.insert("caps_snapshot".to_string(), existing_snapshot);
-    serde_json::to_string(&desired_value).ok()
+    scryer_codec::json::to_string(&desired_value).ok()
 }
 
 /// Whether a sync rewrite of a managed child changed anything besides its
@@ -125,8 +125,8 @@ fn validate_max_queries_per_minute(
     syncs_managed_children: bool,
 ) -> AppResult<Option<i64>> {
     match value {
-        Some(budget) if budget < 1 => Err(AppError::validation_refused(crate::error_reasons::integration::MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE, "max queries per minute must be at least 1, or empty for no budget")),
-        Some(_) if syncs_managed_children => Err(AppError::validation_refused(crate::error_reasons::integration::MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM, "max queries per minute is set on each managed indexer, not on the indexer that syncs them"
+        Some(budget) if budget < 1 => Err(AppError::validation_refused(crate::IntegrationReason::MaxQueriesPerMinuteOutOfRange, "max queries per minute must be at least 1, or empty for no budget")),
+        Some(_) if syncs_managed_children => Err(AppError::validation_refused(crate::IntegrationReason::MaxQueriesPerMinuteSetEachManagedIndexerNotIndexerSyncsThem, "max queries per minute is set on each managed indexer, not on the indexer that syncs them"
                 )),
         other => Ok(other),
     }
@@ -136,7 +136,7 @@ fn validate_monthly_indexer_limit(value: Option<i64>, name: &str) -> AppResult<O
     validate_indexer_usage_limit(
         value,
         name,
-        crate::error_reasons::indexer_monthly_quota::CONFIGURATION_INVALID,
+        crate::IndexerMonthlyQuotaReason::ConfigurationInvalid.into(),
     )
 }
 
@@ -144,14 +144,14 @@ fn validate_daily_indexer_limit(value: Option<i64>, name: &str) -> AppResult<Opt
     validate_indexer_usage_limit(
         value,
         name,
-        crate::error_reasons::indexer_daily_quota::CONFIGURATION_INVALID,
+        crate::IndexerDailyQuotaReason::ConfigurationInvalid.into(),
     )
 }
 
 fn validate_indexer_usage_limit(
     value: Option<i64>,
     name: &str,
-    reason: &'static str,
+    reason: crate::IndexerUsageLimitReason,
 ) -> AppResult<Option<i64>> {
     match value {
         Some(limit) if limit < 1 => Err(AppError::validation_refused(
@@ -196,15 +196,15 @@ fn parse_indexer_config_json(
         return Ok(serde_json::Map::new());
     }
 
-    let parsed: serde_json::Value = serde_json::from_str(raw).map_err(|error| {
+    let parsed: serde_json::Value = scryer_codec::json::from_str(raw).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::integration::INDEXER_CONFIG_INVALID,
+            crate::IntegrationReason::IndexerConfigInvalid,
             error.to_string(),
         )
     })?;
     parsed.as_object().cloned().ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::integration::INDEXER_CONFIG_JSON_INVALID,
+            crate::IntegrationReason::IndexerConfigJsonInvalid,
             "indexer config_json must be a JSON object",
         )
     })
@@ -219,7 +219,7 @@ fn indexer_connection_url_field(
         return Ok(None);
     };
     if connection_fields.next().is_some() {
-        return Err(AppError::validation_refused(crate::error_reasons::integration::INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS, "indexer provider declares multiple connection_url config fields"));
+        return Err(AppError::validation_refused(crate::IntegrationReason::IndexerProviderDeclaresMultipleConnectionUrlConfigFields, "indexer provider declares multiple connection_url config fields"));
     }
     Ok(Some(field))
 }
@@ -244,7 +244,7 @@ pub(crate) fn derive_indexer_base_url_from_config_fields(
         .filter(|value| !value.is_empty())
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::integration::INDEXER_CONNECTION_URL_REQUIRED,
+                crate::IntegrationReason::IndexerConnectionUrlRequired,
                 "indexer connection URL is required",
             )
         })?;
@@ -331,7 +331,7 @@ pub(crate) fn normalize_indexer_config_json(
             {
                 object.insert(field.key.clone(), stored.clone());
             } else if masked {
-                return Err(AppError::validation_refused(crate::error_reasons::integration::API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY, "API key appears to be a masked placeholder — enter the real key"));
+                return Err(AppError::validation_refused(crate::IntegrationReason::ApiKeyAppearsMaskedPlaceholderEnterRealKey, "API key appears to be a masked placeholder — enter the real key"));
             }
         }
     }
@@ -389,7 +389,7 @@ pub(crate) fn normalize_indexer_config_json(
             && config_value_is_empty(object.get(&field.key))
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::FIELD_REQUIRED,
+                crate::IntegrationReason::FieldRequired,
                 format!("{} is required", field.label.trim()),
             ));
         }
@@ -400,12 +400,12 @@ pub(crate) fn normalize_indexer_config_json(
         && config_value_is_empty(object.get(&connection_field.key))
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::integration::FIELD_REQUIRED,
+            crate::IntegrationReason::FieldRequired,
             format!("{} is required", connection_field.label.trim()),
         ));
     }
 
-    serde_json::to_string(&serde_json::Value::Object(object))
+    scryer_codec::json::to_string(&serde_json::Value::Object(object))
         .map_err(|error| AppError::Repository(error.to_string()))
 }
 impl AppUseCase {
@@ -416,7 +416,7 @@ impl AppUseCase {
         let normalized = provider_type.trim().to_lowercase();
         let Some(provider) = self.services.integrations.plugin_provider.available() else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::INDEXER_PROVIDER_UNAVAILABLE,
+                crate::IntegrationReason::IndexerProviderUnavailable,
                 "indexer provider is unavailable",
             ));
         };
@@ -426,7 +426,7 @@ impl AppUseCase {
             .any(|value| value == normalized)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::INDEXER_PROVIDER_TYPE_UNSUPPORTED,
+                crate::IntegrationReason::IndexerProviderTypeUnsupported,
                 format!("unsupported indexer provider type '{provider_type}'"),
             ));
         }
@@ -499,13 +499,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::PROXY_CONFIGURATION_NOT_FOUND,
+                    crate::IntegrationReason::ProxyConfigurationNotFound,
                     "Proxy configuration was not found.",
                 )
             })?;
         if !proxy.is_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::PROXY_DISABLED_INDEXER,
+                crate::IntegrationReason::ProxyDisabledIndexer,
                 "Proxy is disabled for this indexer.",
             ));
         }
@@ -574,7 +574,7 @@ impl AppUseCase {
             .set_last_error_if_unchanged(
                 config,
                 Some(message),
-                Some(crate::error_reasons::indexer_caps::REFRESH_FAILED.to_string()),
+                Some(crate::IndexerCapsReason::RefreshFailed.code().to_string()),
             )
             .await
         {
@@ -613,7 +613,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::integration::ACTION_PERMISSION_DENIED,
+                crate::IntegrationReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ));
         }
@@ -694,8 +694,11 @@ impl AppUseCase {
                         )
                         .await;
                     }
-                    if updated.last_error_code.as_deref()
-                        == Some(crate::error_reasons::indexer_caps::REFRESH_FAILED)
+                    if updated
+                        .last_error_code
+                        .as_deref()
+                        .and_then(crate::IndexerCapsReason::parse)
+                        == Some(crate::IndexerCapsReason::RefreshFailed)
                         && let Err(error) = self
                             .services
                             .integrations
@@ -770,7 +773,7 @@ impl AppUseCase {
         let id = raw_id.trim();
         if id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::PROXY_CONFIG_ID_REQUIRED,
+                crate::IntegrationReason::ProxyConfigIdRequired,
                 "proxy config id cannot be empty",
             ));
         }
@@ -782,13 +785,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::PROXY_CONFIGURATION_NOT_FOUND,
+                    crate::IntegrationReason::ProxyConfigurationNotFound,
                     "Proxy configuration was not found.",
                 )
             })?;
         if !config.is_enabled {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::PROXY_DISABLED_INDEXER,
+                crate::IntegrationReason::ProxyDisabledIndexer,
                 "Proxy is disabled for this indexer.",
             ));
         }
@@ -797,7 +800,7 @@ impl AppUseCase {
         // proxies only carry bytes and remain allowed.
         if config.is_challenge_solver() && provider_type.trim().eq_ignore_ascii_case("prowlarr") {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS,
+                crate::IntegrationReason::ProwlarrIndexersCannotUseChallengeSolvers,
                 "Prowlarr indexers cannot use challenge solvers; Prowlarr owns challenge handling.",
             ));
         }
@@ -841,7 +844,7 @@ impl AppUseCase {
         let name = input.name.trim().to_string();
         if name.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::INDEXER_NAME_REQUIRED,
+                crate::IntegrationReason::IndexerNameRequired,
                 "indexer name is required",
             ));
         }
@@ -849,7 +852,7 @@ impl AppUseCase {
         let provider_type = input.provider_type.trim().to_lowercase();
         if provider_type.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::PROVIDER_TYPE_REQUIRED,
+                crate::IntegrationReason::ProviderTypeRequired,
                 "provider type is required",
             ));
         }
@@ -955,7 +958,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::integration::DOWNLOAD_CLIENT_CONFIG_NOT_FOUND,
+                        crate::IntegrationReason::DownloadClientConfigNotFound,
                         format!("download client config '{client_id}' not found"),
                     )
                 })?;
@@ -1031,13 +1034,13 @@ impl AppUseCase {
         let config_id = update.id.trim();
         if config_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::INDEXER_CONFIG_ID_REQUIRED,
+                crate::IntegrationReason::IndexerConfigIdRequired,
                 "indexer config id is required",
             ));
         }
         if !update.has_changes() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::INDEXER_FIELD_REQUIRED,
+                crate::IntegrationReason::IndexerFieldRequired,
                 "at least one indexer field must be provided",
             ));
         }
@@ -1087,7 +1090,7 @@ impl AppUseCase {
         let normalized_name = update.name.map(|value| value.trim().to_string());
         if normalized_name.as_ref().is_some_and(String::is_empty) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::INDEXER_NAME_REQUIRED,
+                crate::IntegrationReason::IndexerNameRequired,
                 "indexer name cannot be empty",
             ));
         }
@@ -1097,7 +1100,7 @@ impl AppUseCase {
             .map(|value| value.trim().to_lowercase());
         if normalized_provider.as_ref().is_some_and(String::is_empty) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::PROVIDER_TYPE_REQUIRED,
+                crate::IntegrationReason::ProviderTypeRequired,
                 "provider type cannot be empty",
             ));
         }
@@ -1110,13 +1113,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::integration::INDEXER_CONFIG_NOT_FOUND,
+                    crate::IntegrationReason::IndexerConfigNotFound,
                     format!("indexer config '{config_id}' not found"),
                 )
             })?;
         if existing.managed_parent_config_id.is_some() {
             if !managed_local_only {
-                return Err(AppError::validation_refused(crate::error_reasons::integration::MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC_CANNOT_EDITED_DIRECTLY, "managed child indexers are controlled by their parent sync and cannot be edited directly"
+                return Err(AppError::validation_refused(crate::IntegrationReason::ManagedChildIndexersControlledTheirParentSyncCannotEditedDirectly, "managed child indexers are controlled by their parent sync and cannot be edited directly"
                         ));
             }
             let mut updated = existing.clone();
@@ -1229,7 +1232,7 @@ impl AppUseCase {
             Some(Some(id)) => {
                 if existing.managed_parent_config_id.is_some() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::integration::MANAGED_INDEXERS_CANNOT_USE_PROXY,
+                        crate::IntegrationReason::ManagedIndexersCannotUseProxy,
                         "managed indexers cannot use a proxy; the managing application owns challenge solving",
                     ));
                 }
@@ -1327,7 +1330,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::integration::MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS,
+                        crate::IntegrationReason::MappedDownloadClientNoLongerExists,
                         format!("mapped download client '{client_id}' no longer exists"),
                     )
                 })?;
@@ -1519,12 +1522,12 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::integration::INDEXER_CONFIG_NOT_FOUND,
+                    crate::IntegrationReason::IndexerConfigNotFound,
                     format!("indexer config '{config_id}' not found"),
                 )
             })?;
         if config.managed_parent_config_id.is_some() && !allow_managed_child {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC, "managed child indexers are controlled by their parent sync"));
+            return Err(AppError::validation_refused(crate::IntegrationReason::ManagedChildIndexersControlledTheirParentSync, "managed child indexers are controlled by their parent sync"));
         }
 
         let configs = self
@@ -1668,7 +1671,7 @@ impl AppUseCase {
         let config_id = config_id.trim();
         if config_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::INDEXER_CONFIG_ID_REQUIRED,
+                crate::IntegrationReason::IndexerConfigIdRequired,
                 "indexer config id is required",
             ));
         }
@@ -1703,13 +1706,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::integration::INDEXER_CONFIG_NOT_FOUND,
+                    crate::IntegrationReason::IndexerConfigNotFound,
                     format!("indexer config '{config_id}' not found"),
                 )
             })?;
         if parent.managed_parent_config_id.is_some() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::MANAGED_CHILD_INDEXERS_CANNOT_SYNCED_DIRECTLY,
+                crate::IntegrationReason::ManagedChildIndexersCannotSyncedDirectly,
                 "managed child indexers cannot be synced directly",
             ));
         }
@@ -1723,7 +1726,7 @@ impl AppUseCase {
         let management_capabilities =
             provider.management_capabilities_for_provider(&parent.provider_type);
         if !management_capabilities.supports_managed_children_sync {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC, format!(
+            return Err(AppError::validation_refused(crate::IntegrationReason::ProviderTypeDoesNotSupportManagedChildSync, format!(
                 "provider type '{}' does not support managed child sync",
                 parent.provider_type
             )));
@@ -1749,7 +1752,7 @@ impl AppUseCase {
 
         let client = try_sync_step!(provider.management_client_for_provider(&parent).ok_or_else(
             || {
-                AppError::validation_refused(crate::error_reasons::integration::NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE, format!(
+                AppError::validation_refused(crate::IntegrationReason::NoIndexerManagementClientAvailableProviderType, format!(
                     "no indexer management client available for provider type '{}'",
                     parent.provider_type
                 ))
@@ -2002,7 +2005,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::integration::INDEXER_CONFIG_NOT_FOUND,
+                    crate::IntegrationReason::IndexerConfigNotFound,
                     format!("indexer config '{child_id}' not found"),
                 )
             })
@@ -2030,19 +2033,19 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::integration::INDEXER_CONFIG_NOT_FOUND,
+                        crate::IntegrationReason::IndexerConfigNotFound,
                         format!("indexer config '{child_id}' not found"),
                     )
                 })?;
             let parent_id = current.managed_parent_config_id.clone().ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::MANAGED_CHILD_INDEXER_REQUIRES_PARENT,
+                    crate::IntegrationReason::ManagedChildIndexerRequiresParent,
                     "managed child indexer requires a parent",
                 )
             })?;
             let child_key = current.managed_child_key.as_deref().ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::integration::MANAGED_CHILD_INDEXER_REQUIRES_CHILD_KEY,
+                    crate::IntegrationReason::ManagedChildIndexerRequiresChildKey,
                     "managed child indexer requires a child key",
                 )
             })?;
@@ -2054,7 +2057,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::integration::INDEXER_CONFIG_NOT_FOUND,
+                        crate::IntegrationReason::IndexerConfigNotFound,
                         format!("indexer config '{parent_id}' not found"),
                     )
                 })?;
@@ -2126,7 +2129,7 @@ impl AppUseCase {
         actor: &User,
     ) -> AppResult<HashMap<String, Vec<IndexerRoutingSettingsEntry>>> {
         let mut routing_by_scope = HashMap::new();
-        for scope_id in MANAGED_INDEXER_SCOPE_IDS {
+        for scope_id in managed_indexer_scope_ids() {
             routing_by_scope.insert(
                 scope_id.to_string(),
                 self.get_indexer_routing(actor, scope_id).await?,
@@ -2141,8 +2144,8 @@ impl AppUseCase {
         actor: &User,
         mut routing_by_scope: HashMap<String, Vec<IndexerRoutingSettingsEntry>>,
     ) -> AppResult<()> {
-        for scope_id in MANAGED_INDEXER_SCOPE_IDS {
-            let Some(entries) = routing_by_scope.remove(*scope_id) else {
+        for scope_id in managed_indexer_scope_ids() {
+            let Some(entries) = routing_by_scope.remove(scope_id) else {
                 continue;
             };
             self.update_indexer_routing_without_sync_lock(actor, scope_id, entries)
@@ -2315,13 +2318,13 @@ impl AppUseCase {
         if indexer.provider_type.eq_ignore_ascii_case("prowlarr")
             && indexer.managed_parent_config_id.is_none()
         {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::PROWLARR_MANAGEMENT_PARENTS_CANNOT_MAPPED_DOWNLOAD_CLIENT, "Prowlarr management parents cannot be mapped to a download client"));
+            return Err(AppError::validation_refused(crate::IntegrationReason::ProwlarrManagementParentsCannotMappedDownloadClient, "Prowlarr management parents cannot be mapped to a download client"));
         }
 
         let required_families = self
             .indexer_download_mapping_families(&indexer.provider_type)
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::integration::INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY, format!(
+                AppError::validation_refused(crate::IntegrationReason::IndexerProviderDoesNotDeclareSupportedProtocolFamily, format!(
                     "indexer provider '{}' does not declare a supported protocol family",
                     indexer.provider_type
                 ))
@@ -2338,7 +2341,7 @@ impl AppUseCase {
             &required_families,
             indexer_http.as_ref(),
         ) {
-            return Err(AppError::validation_refused(crate::error_reasons::integration::DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_ALL_PROTOCOL_FAMILIES_REQUIRED_INDEXER, format!(
+            return Err(AppError::validation_refused(crate::IntegrationReason::DownloadClientDoesNotSupportAllProtocolFamiliesRequiredIndexer, format!(
                 "download client '{}' does not support all protocol families required by indexer '{}'",
                 client.name, indexer.name
             )));
@@ -2357,7 +2360,7 @@ impl AppUseCase {
         let indexer_id = indexer_id.trim();
         if indexer_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::integration::INDEXER_ID_REQUIRED,
+                crate::IntegrationReason::IndexerIdRequired,
                 "indexer id is required",
             ));
         }
@@ -2373,7 +2376,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::integration::INDEXER_CONFIG_NOT_FOUND,
+                    crate::IntegrationReason::IndexerConfigNotFound,
                     format!("indexer config '{indexer_id}' not found"),
                 )
             })?;
@@ -2386,7 +2389,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::integration::DOWNLOAD_CLIENT_CONFIG_NOT_FOUND,
+                        crate::IntegrationReason::DownloadClientConfigNotFound,
                         format!("download client config '{client_id}' not found"),
                     )
                 })?;

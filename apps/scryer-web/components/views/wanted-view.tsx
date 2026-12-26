@@ -1,3 +1,4 @@
+import { Hint } from "@/components/common/hint";
 import {
   Fragment,
   useEffect,
@@ -21,7 +22,14 @@ import type {
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { Translate } from "@/components/root/types";
+import { viewFromFacet } from "@/lib/facets/helpers";
+import { resolveFacetId } from "@/lib/facets/visibility";
 import { buildViewPath } from "@/lib/utils/routing";
+import {
+  wantedDecisionText,
+  wantedDecisionTone,
+  type WantedDecisionTone,
+} from "@/lib/utils/wanted-decision-code";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
@@ -33,6 +41,7 @@ import {
   isHeldOnAvailability,
   movieAvailabilityHold,
 } from "@/lib/utils/movie-availability-hold";
+import { pendingReleaseReasonText } from "@/lib/utils/pending-release-reason";
 import { parseDecisionExplanation } from "@/lib/utils/release-decision-explanation";
 import { qualityProfileRowLabel } from "@/lib/types/title-quality-profiles";
 import { Button } from "@/components/ui/button";
@@ -100,7 +109,7 @@ import type {
 } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
-import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { PAGE_GUTTER_CLASS, TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 import { cn } from "@/lib/utils";
 
 /** The search button also carries the item's id, so the row is named too. */
@@ -186,34 +195,6 @@ function formatWantedStatus(status: WantedStatus, t: Translate) {
   return t(key[status]);
 }
 
-function formatWantedDecisionCode(code: string, t: Translate) {
-  const key = {
-    eligible: "wanted.decision.eligible",
-    title_mismatch: "wanted.decision.titleMismatch",
-    title_year_mismatch: "wanted.decision.titleYearMismatch",
-    episodic_release_for_movie: "wanted.decision.episodicReleaseForMovie",
-    episode_mismatch: "wanted.decision.episodeMismatch",
-    category_mismatch: "wanted.decision.categoryMismatch",
-    ambiguous_identity: "wanted.decision.ambiguousIdentity",
-    quality_blocked: "wanted.decision.qualityBlocked",
-    episode_availability_blocked: "wanted.decision.episodeAvailabilityBlocked",
-    minimum_seeders: "wanted.decision.minimumSeeders",
-    pack_below_missing_threshold: "wanted.decision.packBelowMissingThreshold",
-    pack_for_single_episode: "wanted.decision.packForSingleEpisode",
-    upgrade_rejected: "wanted.decision.upgradeRejected",
-    pending_delay: "wanted.decision.pendingDelay",
-    already_active: "wanted.decision.alreadyActive",
-    queued_item_blocks_upgrade: "wanted.decision.queuedItemBlocksUpgrade",
-    held_for_other_profile: "wanted.decision.heldForOtherProfile",
-    accept_initial: "wanted.decision.acceptInitial",
-    accept_upgrade: "wanted.decision.acceptUpgrade",
-    reject_insufficient_delta: "wanted.decision.rejectInsufficientDelta",
-    reject_cooldown: "wanted.decision.rejectCooldown",
-    reject_not_allowed: "wanted.decision.rejectNotAllowed",
-  }[code];
-  return key ? t(key) : code;
-}
-
 function wantedItemContext(item: WantedItem, t: Translate) {
   if (item.mediaType === "SERIES_MOVIE") {
     return t("wanted.context.seriesMovie");
@@ -230,16 +211,8 @@ function wantedItemContext(item: WantedItem, t: Translate) {
 }
 
 function wantedItemOverviewView(item: WantedItem): ViewId | null {
-  switch (item.titleFacet) {
-    case "movie":
-      return "movies";
-    case "series":
-      return "series";
-    case "anime":
-      return "anime";
-    default:
-      return null;
-  }
+  const facet = resolveFacetId(item.titleFacet);
+  return facet ? viewFromFacet(facet) : null;
 }
 
 function wantedItemOverviewTarget(
@@ -312,50 +285,20 @@ function statusBadge(status: WantedStatus, t: Translate) {
   );
 }
 
+const DECISION_TONE_CLASSES: Record<WantedDecisionTone, string> = {
+  neutral: "bg-muted text-muted-foreground",
+  success: "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
+  warning: "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
+  danger:
+    "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
+};
+
 function decisionBadge(code: string, t: Translate) {
-  const colors: Record<string, string> = {
-    eligible:
-      "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
-    title_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    title_year_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    episodic_release_for_movie:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    episode_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    category_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    ambiguous_identity:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    quality_blocked:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    upgrade_rejected:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    pending_delay:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    already_active: "bg-muted text-muted-foreground",
-    held_for_other_profile: "bg-muted text-muted-foreground",
-    download_client_unavailable:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    repack_group_mismatch:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    accept_initial:
-      "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
-    accept_upgrade:
-      "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text)]",
-    reject_insufficient_delta:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-    reject_cooldown:
-      "bg-[var(--scry-warning-bg-strong)] text-[var(--scry-warning-text)]",
-    reject_not_allowed:
-      "bg-[var(--scry-danger-bg-strong)] text-[var(--scry-danger-text-soft)]",
-  };
   return (
     <span
-      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${colors[code] ?? "bg-muted text-muted-foreground"}`}
+      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${DECISION_TONE_CLASSES[wantedDecisionTone(code)]}`}
     >
-      {formatWantedDecisionCode(code, t)}
+      {wantedDecisionText(code, t)}
     </span>
   );
 }
@@ -525,7 +468,7 @@ function StandbyChip({
   return (
     <button
       type="button"
-      className="rounded border border-[rgba(var(--scry-accent-rgb),0.35)] bg-[rgba(var(--scry-accent-rgb),0.12)] px-2 py-0.5 text-xs font-medium text-[var(--scry-accent-text)] hover:bg-[rgba(var(--scry-accent-rgb),0.2)]"
+      className="touch-target rounded border border-[rgba(var(--scry-accent-rgb),0.35)] bg-[rgba(var(--scry-accent-rgb),0.12)] px-2 py-0.5 text-xs font-medium text-[var(--scry-accent-text)] hover:bg-[rgba(var(--scry-accent-rgb),0.2)]"
       title={tooltip}
       aria-label={tooltip}
       aria-expanded={expanded}
@@ -686,7 +629,9 @@ export function WantedView({
     <div className="md:flex md:h-full md:min-h-0 md:flex-row">
       {itemMenu.element}
       <main className="min-w-0 flex-1 overflow-y-auto bg-transparent">
-        <div className="mx-auto flex min-h-full w-full max-w-none flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <div
+          className={`mx-auto flex min-h-full w-full max-w-none flex-col md:pb-[60px] ${PAGE_GUTTER_CLASS}`}
+        >
           <PageHeader
             className="mb-3"
             trail={[t("nav.group.automation")]}
@@ -979,7 +924,9 @@ function WantedItemsCard({
                           {wantedItemSubtitle(item, t)}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {item.libraryName ?? item.libraryId ?? "Library"}
+                          {item.libraryName ??
+                            item.libraryId ??
+                            t("nav.library")}
                         </p>
                         {item.sourceProvider ? (
                           <p className="mt-1 truncate text-xs text-muted-foreground">
@@ -987,7 +934,7 @@ function WantedItemsCard({
                           </p>
                         ) : null}
                       </button>
-                      <div className="mt-2 flex flex-wrap gap-2">
+                      <div className="mt-2 flex flex-wrap gap-2 pointer-coarse:mt-3 pointer-coarse:gap-y-6">
                         {statusBadge(item.status, t)}
                         <WantedProgress item={item} />
                         <NoStandbyCandidates item={item} />
@@ -1005,7 +952,7 @@ function WantedItemsCard({
                     </div>
                     <button
                       type="button"
-                      className="p-0.5 text-muted-foreground hover:text-foreground"
+                      className="touch-target [--touch-spread:10px] p-0.5 text-muted-foreground hover:text-foreground"
                       onClick={() =>
                         void loadItemDetails(item.id, item.standbyCount)
                       }
@@ -1030,7 +977,7 @@ function WantedItemsCard({
                       </span>
                       <span className="text-foreground">
                         {item.latestReleaseDecision
-                          ? formatWantedDecisionCode(
+                          ? wantedDecisionText(
                               item.latestReleaseDecision.decisionCode,
                               t,
                             )
@@ -1053,7 +1000,7 @@ function WantedItemsCard({
                       <Button
                         size="sm"
                         variant="secondary"
-                        className="flex-1"
+                        className="flex-1 max-sm:h-10"
                         onClick={() => void triggerSearch(item.id)}
                       >
                         <Zap className="h-4 w-4" />
@@ -1064,7 +1011,7 @@ function WantedItemsCard({
                       <Button
                         size="sm"
                         variant="secondary"
-                        className="flex-1"
+                        className="flex-1 max-sm:h-10"
                         onClick={() => void resumeItem(item.id)}
                       >
                         <Play className="h-4 w-4" />
@@ -1074,7 +1021,7 @@ function WantedItemsCard({
                       <Button
                         size="sm"
                         variant="secondary"
-                        className="flex-1"
+                        className="flex-1 max-sm:h-10"
                         onClick={() => void pauseItem(item.id)}
                       >
                         <Pause className="h-4 w-4" />
@@ -1085,7 +1032,7 @@ function WantedItemsCard({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="w-full"
+                        className="w-full max-sm:h-10"
                         onClick={() =>
                           void triggerMismatchRecovery(item.titleId)
                         }
@@ -1159,7 +1106,7 @@ function WantedItemsCard({
                                   <div className="mt-3 border-t border-border pt-3">
                                     <button
                                       type="button"
-                                      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                                      className="touch-target inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                                       onClick={() =>
                                         toggleDecisionScoring(d.id)
                                       }
@@ -1269,7 +1216,7 @@ function WantedItemsCard({
                     >
                       <TableCell className="text-center">
                         <button
-                          className="p-0.5 text-muted-foreground hover:text-foreground"
+                          className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                           onClick={() =>
                             void loadItemDetails(item.id, item.standbyCount)
                           }
@@ -1288,7 +1235,7 @@ function WantedItemsCard({
                         <button
                           type="button"
                           data-wanted-item-open
-                          className="block min-w-0 max-w-full text-left hover:text-foreground"
+                          className="block min-w-0 max-w-full text-left hover:text-foreground pointer-coarse:min-h-10"
                           onClick={() => openWantedItemOverview(item)}
                         >
                           <div className="whitespace-normal break-words font-medium hover:underline">
@@ -1303,7 +1250,7 @@ function WantedItemsCard({
                             </div>
                           ) : null}
                         </button>
-                        <div className="mt-1">
+                        <div className="mt-1 pointer-coarse:mt-3">
                           <StandbyChip
                             item={item}
                             expanded={expandedItemId === item.id}
@@ -1315,7 +1262,9 @@ function WantedItemsCard({
                       </TableCell>
                       <TableCell className="text-center text-xs text-muted-foreground">
                         <span className="block truncate">
-                          {item.libraryName ?? item.libraryId ?? "Library"}
+                          {item.libraryName ??
+                            item.libraryId ??
+                            t("nav.library")}
                         </span>
                       </TableCell>
                       <TableCell className="text-center">
@@ -1356,7 +1305,7 @@ function WantedItemsCard({
                         {item.indexersCovered}/{item.indexersRouted}
                       </TableCodeCell>
                       <TableActionsCell className="min-w-[120px]">
-                        <div className="flex flex-wrap justify-center gap-1">
+                        <div className="flex flex-wrap justify-center gap-1 pointer-coarse:gap-4">
                           {isHeldOnAvailability(
                             item.movieAvailability,
                           ) ? null : (
@@ -1472,7 +1421,7 @@ function WantedItemsCard({
                                           {hasScoringBreakdown ? (
                                             <button
                                               type="button"
-                                              className="p-0.5 text-muted-foreground hover:text-foreground"
+                                              className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                                               onClick={() =>
                                                 toggleDecisionScoring(d.id)
                                               }
@@ -1553,7 +1502,7 @@ function WantedItemsCard({
         {total > limit && (
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <Button
-              className="w-full sm:w-auto"
+              className="w-full max-sm:h-10 sm:w-auto"
               size="sm"
               variant="outline"
               disabled={!hasPrev}
@@ -1561,11 +1510,11 @@ function WantedItemsCard({
             >
               {t("wanted.prev")}
             </Button>
-            <span className="text-sm text-muted-foreground">
+            <span className="text-sm max-sm:text-center text-muted-foreground">
               {offset + 1}–{Math.min(offset + limit, total)} / {total}
             </span>
             <Button
-              className="w-full sm:w-auto"
+              className="w-full max-sm:h-10 sm:w-auto"
               size="sm"
               variant="outline"
               disabled={!hasNext}
@@ -1593,18 +1542,27 @@ function formatTimeRemaining(delayUntil: string, t: Translate): string {
   return t("wanted.timeMinutes", { minutes });
 }
 
-function formatPendingStatus(
-  status: PendingReleaseStatus,
-  t: Translate,
-): string {
-  if (status === "NEEDS_REVIEW") {
-    return t("pending.status.needsReview");
-  }
-  return status
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
+const PENDING_STATUS_LABEL_KEYS: Record<PendingReleaseStatus, string> = {
+  WAITING: "pending.status.waiting",
+  STANDBY: "pending.status.standby",
+  PROCESSING: "pending.status.processing",
+  GRABBED: "wanted.status.grabbed",
+  SUPERSEDED: "pending.status.superseded",
+  EXPIRED: "pending.status.expired",
+  DISMISSED: "pending.status.dismissed",
+  NEEDS_REVIEW: "pending.status.needsReview",
+};
+
+const PENDING_PHASE_LABEL_KEYS: Record<PendingReleaseStatus, string> = {
+  WAITING: "pending.phase.scheduled",
+  STANDBY: "pending.phase.scheduled",
+  PROCESSING: "pending.status.processing",
+  GRABBED: "wanted.status.grabbed",
+  SUPERSEDED: "pending.status.superseded",
+  EXPIRED: "pending.phase.closed",
+  DISMISSED: "pending.phase.closed",
+  NEEDS_REVIEW: "pending.phase.needsReview",
+};
 
 function pendingStatusBadge(status: PendingReleaseStatus, t: Translate) {
   const cls =
@@ -1621,27 +1579,15 @@ function pendingStatusBadge(status: PendingReleaseStatus, t: Translate) {
     <span
       className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${cls}`}
     >
-      {formatPendingStatus(status, t)}
+      {t(PENDING_STATUS_LABEL_KEYS[status])}
     </span>
   );
 }
 
 function pendingPhaseBadge(status: PendingReleaseStatus, t: Translate) {
-  const label =
-    status === "PROCESSING"
-      ? "Processing"
-      : status === "GRABBED"
-        ? "Grabbed"
-        : status === "EXPIRED" || status === "DISMISSED"
-          ? "Closed"
-          : status === "SUPERSEDED"
-            ? "Superseded"
-            : status === "NEEDS_REVIEW"
-              ? t("pending.phase.needsReview")
-              : "Scheduled";
   return (
     <span className="inline-flex rounded-full border border-[rgba(var(--scry-accent-rgb),0.24)] bg-[rgba(var(--scry-accent-rgb),0.13)] px-2 py-0.5 text-xs font-medium text-[var(--scry-accent-text)]">
-      {label}
+      {t(PENDING_PHASE_LABEL_KEYS[status])}
     </span>
   );
 }
@@ -1782,7 +1728,7 @@ function PendingReleasesCard({
                       <div className="flex items-start gap-2">
                         <button
                           type="button"
-                          className="mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
+                          className="touch-target [--touch-spread:10px] mt-0.5 p-0.5 text-muted-foreground hover:text-foreground"
                           onClick={() => togglePendingExpanded(item.id)}
                         >
                           {expanded ? (
@@ -1831,19 +1777,22 @@ function PendingReleasesCard({
                           <span className="block">
                             {t("pending.colDelayUntil")}
                           </span>
-                          <span
+                          <Hint
                             className="text-foreground"
-                            title={formatDate(item.delayUntil, dateTimeFormat)}
+                            hint={formatDate(item.delayUntil, dateTimeFormat)}
                           >
                             {formatTimeRemaining(item.delayUntil, t)}
-                          </span>
+                          </Hint>
                         </div>
                         <div>
                           <span className="block">
                             {t("pending.colReason")}
                           </span>
                           <span className="text-foreground">
-                            {item.lastDecisionCode ?? "—"}
+                            {pendingReleaseReasonText(
+                              item.lastDecisionCode,
+                              t,
+                            ) ?? "—"}
                           </span>
                         </div>
                         <div>
@@ -1889,7 +1838,7 @@ function PendingReleasesCard({
                             "force-grab-card",
                             item.id,
                           )}
-                          className="flex-1"
+                          className="flex-1 max-sm:h-10"
                           onClick={() => void forceGrab(item.id)}
                         >
                           <Download className="h-4 w-4" />
@@ -1903,7 +1852,7 @@ function PendingReleasesCard({
                             "dismiss-card",
                             item.id,
                           )}
-                          className="flex-1"
+                          className="flex-1 max-sm:h-10"
                           onClick={() => void dismiss(item.id)}
                         >
                           <ThumbsDown className="h-4 w-4" />
@@ -1981,7 +1930,7 @@ function PendingReleasesCard({
                                 "expand",
                                 item.id,
                               )}
-                              className="p-0.5 text-muted-foreground hover:text-foreground"
+                              className="touch-target p-0.5 text-muted-foreground hover:text-foreground"
                               onClick={() => togglePendingExpanded(item.id)}
                             >
                               {expanded ? (
@@ -2034,9 +1983,17 @@ function PendingReleasesCard({
                           </TableCell>
                           <TableCell
                             className="truncate text-center text-xs"
-                            title={item.lastDecisionCode ?? undefined}
+                            title={
+                              pendingReleaseReasonText(
+                                item.lastDecisionCode,
+                                t,
+                              ) ?? undefined
+                            }
                           >
-                            {item.lastDecisionCode ?? "—"}
+                            {pendingReleaseReasonText(
+                              item.lastDecisionCode,
+                              t,
+                            ) ?? "—"}
                           </TableCell>
                           <TableCell className="text-center text-xs">
                             {item.role === "PRIMARY"
@@ -2080,7 +2037,7 @@ function PendingReleasesCard({
                               colSpan={12}
                               className="bg-background/30 p-4"
                             >
-                              <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                              <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                                 <div>
                                   <span className="block text-muted-foreground">
                                     {t(
@@ -2123,7 +2080,10 @@ function PendingReleasesCard({
                                     {t("pending.colReason")}
                                   </span>
                                   <span className="text-foreground">
-                                    {item.lastDecisionCode ?? "—"}
+                                    {pendingReleaseReasonText(
+                                      item.lastDecisionCode,
+                                      t,
+                                    ) ?? "—"}
                                   </span>
                                 </div>
                                 <div>

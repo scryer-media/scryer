@@ -1,5 +1,6 @@
 import { LifecycleRulesIcon } from "@/components/common/lifecycle-rules-icon";
 import * as React from "react";
+import { useRequester } from "@/lib/context/requester-context";
 import { useTours } from "@/lib/context/tours-context";
 import type { LucideIcon } from "lucide-react";
 import type {
@@ -44,6 +45,7 @@ import {
   Clock,
   Repeat2,
   Database,
+  Disc3,
   Download,
   FileText,
   FolderCog,
@@ -58,6 +60,7 @@ import {
   Layers,
   MessagesSquare,
   Palette,
+  RefreshCw,
   Network,
   Puzzle,
   Rss,
@@ -65,6 +68,7 @@ import {
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   SquareTerminal,
   Tag,
   TextSearch,
@@ -97,6 +101,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import { isStandaloneDisplay } from "@/lib/pwa/standalone-display";
 import { publicAssetUrl } from "@/lib/runtime-config";
 import { cn } from "@/lib/utils";
 import type { PendingImportCounts } from "@/lib/types";
@@ -603,6 +609,7 @@ const ACTIVITY_SUB_PAGES: Array<{
   { id: "import", labelKey: "activity.import", icon: FolderInput },
   { id: "activity", labelKey: "activity.activity", icon: Activity },
   { id: "history", labelKey: "activity.history", icon: History },
+  { id: "optical", labelKey: "activity.optical", icon: Disc3 },
 ];
 
 const WANTED_SUB_PAGES: Array<{
@@ -791,6 +798,13 @@ function getMediaSettingsLabel(_viewId: ViewId, t: Translate): string {
   return t("nav.settings");
 }
 
+type RequesterNavItem = {
+  id: ViewId;
+  settingsSection?: SettingsSection;
+  label: string;
+  icon: LucideIcon;
+};
+
 function RootSidebarContent({
   topNav,
   view,
@@ -841,6 +855,7 @@ function RootSidebarContent({
       ? publicAssetUrl("scryer-lockup-dark.webp")
       : publicAssetUrl("scryer-lockup-light.webp");
   const { activeTourId } = useTours();
+  const { requestOnly, pendingCount: ownPendingRequestCount } = useRequester();
   const [collapsedTopNavGroups, setCollapsedTopNavGroups] = React.useState<
     ReadonlySet<string>
   >(readCollapsedTopNavGroups);
@@ -990,6 +1005,21 @@ function RootSidebarContent({
       user,
     ],
   );
+  // A request-only user gets one flat list: no groups, nothing to collapse.
+  const requesterNav: RequesterNavItem[] = [
+    {
+      id: "discovery",
+      label: t("nav.group.discover"),
+      icon: Sparkles,
+    },
+    { id: "requests", label: t("requests.myTitle"), icon: Inbox },
+    {
+      id: "settings",
+      settingsSection: "profile",
+      label: t("settings.profile"),
+      icon: User,
+    },
+  ];
   const groupedTopNav = React.useMemo<TopNavGroup[]>(() => {
     const itemsById = new Map(visibleTopNav.map((item) => [item.id, item]));
     const settingsEntriesById = new Map(
@@ -1157,8 +1187,12 @@ function RootSidebarContent({
     () =>
       canViewLibraryInternals
         ? ACTIVITY_SUB_PAGES
-        : ACTIVITY_SUB_PAGES.filter((entry) => entry.id === "import"),
-    [canViewLibraryInternals],
+        : ACTIVITY_SUB_PAGES.filter(
+            (entry) =>
+              entry.id === "import" ||
+              (entry.id === "optical" && canResolveImports),
+          ),
+    [canResolveImports, canViewLibraryInternals],
   );
   const hasVisibleActivitySubnav = React.useMemo(
     () => visibleActivitySubPages.some((entry) => entry.id !== "activity"),
@@ -1352,7 +1386,40 @@ function RootSidebarContent({
             ref={navScrollRef}
             className="overflow-y-auto px-3 pb-3 [scrollbar-color:var(--scry-border2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-[3px] [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--scry-border2)] [&::-webkit-scrollbar-thumb]:bg-clip-content"
           >
-            {groupedTopNav.map((group) => {
+            {requestOnly ? (
+              <SidebarGroup className="px-0 py-1 first:pt-0">
+                <SidebarMenu
+                  id="root-sidebar-requester-nav"
+                  className="space-y-0.5"
+                >
+                  {requesterNav.map(
+                    ({ id, settingsSection: section, label, icon: Icon }) => (
+                      <SidebarMenuItem key={id}>
+                        <SidebarMenuButton
+                          id={selectorId("root-sidebar-nav", id)}
+                          isActive={view === id}
+                          className={TOP_NAV_BUTTON_CLASS}
+                          onClick={(event) => {
+                            handleNavigate(event, id, section);
+                          }}
+                        >
+                          <Icon className="h-4 w-4" />
+                          <span className="min-w-0 flex-1 truncate">
+                            {label}
+                          </span>
+                          {id === "requests" && ownPendingRequestCount > 0 ? (
+                            <TopNavBadge tone="request">
+                              {ownPendingRequestCount}
+                            </TopNavBadge>
+                          ) : null}
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ),
+                  )}
+                </SidebarMenu>
+              </SidebarGroup>
+            ) : null}
+            {(requestOnly ? [] : groupedTopNav).map((group) => {
               const isCollapsed = collapsedTopNavGroups.has(group.id);
               const groupContentId = selectorId("root-sidebar-group", group.id);
 
@@ -2152,12 +2219,26 @@ function RootSidebarContent({
           />
         </div>
         <SidebarFooter className="space-y-1.5 border-t border-[var(--scry-border3)] px-3.5 py-2.5">
+          {/* An installed app has no browser reload button. */}
+          {isMobile && isStandaloneDisplay() ? (
+            <Button
+              id="root-sidebar-reload"
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="w-full"
+              onClick={() => window.location.reload()}
+            >
+              <RefreshCw className="size-4" />
+              {t("label.refresh")}
+            </Button>
+          ) : null}
           <div
             className={cn(
               "grid grid-cols-2 gap-1.5 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center",
             )}
           >
-            {!uiSettings.hideSponsorButton ? (
+            {!requestOnly && !uiSettings.hideSponsorButton ? (
               <a
                 id="root-sidebar-sponsor-link"
                 href="https://www.scryer.media/scryer/donate/"
@@ -2194,110 +2275,117 @@ function RootSidebarContent({
                 </PopoverContent>
               </Popover>
             ) : null}
-            <a
-              id="root-sidebar-docs-link"
-              href="https://www.scryer.media/scryer/docs/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition hover:border-[var(--scry-border2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 group-data-[collapsible=icon]:hidden"
-            >
-              <BookOpen className="h-4 w-4" />
-              <span className="truncate">{t("settings.pluginDocs")}</span>
-            </a>
-            <div
-              className={cn(
-                "relative min-w-0 group-data-[collapsible=icon]:hidden",
-                uiSettings.hideSponsorButton && "col-span-2",
-              )}
-            >
-              <Popover open={socialMenuOpen} onOpenChange={setSocialMenuOpen}>
-                <PopoverTrigger asChild>
-                  <button
-                    id="root-sidebar-social-links"
-                    ref={socialTriggerRef}
-                    type="button"
-                    aria-haspopup="menu"
-                    onPointerEnter={(event) => {
-                      if (event.pointerType !== "mouse") return;
-                      socialOpenedByPointerRef.current = true;
-                      setSocialMenuOpen(true);
-                    }}
-                    onPointerLeave={handleSocialPointerLeave}
-                    onPointerDown={() => {
-                      socialOpenedByPointerRef.current = false;
-                    }}
-                    onKeyDown={() => {
-                      socialOpenedByPointerRef.current = false;
-                    }}
-                    className="flex w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition hover:border-[var(--scry-border2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
-                  >
-                    <MessagesSquare className="h-4 w-4" />
-                    <span className="truncate">{t("uiText.social")}</span>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent
-                  ref={socialContentRef}
-                  data-slot="social-menu-bridge"
-                  side="right"
-                  align="end"
-                  sideOffset={0}
-                  collisionPadding={8}
-                  avoidCollisions={false}
-                  onPointerLeave={handleSocialPointerLeave}
-                  onOpenAutoFocus={(event) => {
-                    event.preventDefault();
-                    if (!socialOpenedByPointerRef.current) {
-                      socialContentRef.current
-                        ?.querySelector<HTMLElement>('[role="menuitem"]')
-                        ?.focus();
-                    }
-                  }}
-                  onCloseAutoFocus={(event) => {
-                    if (socialOpenedByPointerRef.current)
-                      event.preventDefault();
-                  }}
-                  className="z-[90] w-40 max-w-[var(--radix-popover-content-available-width)] border-0 bg-transparent p-0 pl-2.5 shadow-none"
+            {requestOnly ? null : (
+              <>
+                <a
+                  id="root-sidebar-docs-link"
+                  href="https://www.scryer.media/scryer/docs/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-w-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition hover:border-[var(--scry-border2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 group-data-[collapsible=icon]:hidden"
                 >
-                  <div
-                    role="menu"
-                    aria-label={t("uiAttr.Social_links")}
-                    data-slot="floating-panel"
-                    className="space-y-0.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-1.5 shadow-xl"
+                  <BookOpen className="h-4 w-4" />
+                  <span className="truncate">{t("settings.pluginDocs")}</span>
+                </a>
+                <div
+                  className={cn(
+                    "relative min-w-0 group-data-[collapsible=icon]:hidden",
+                    uiSettings.hideSponsorButton && "col-span-2",
+                  )}
+                >
+                  <Popover
+                    open={socialMenuOpen}
+                    onOpenChange={setSocialMenuOpen}
                   >
-                    <a
-                      href="https://www.reddit.com/r/scryer_media/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      role="menuitem"
-                      className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                    <PopoverTrigger asChild>
+                      <button
+                        id="root-sidebar-social-links"
+                        ref={socialTriggerRef}
+                        type="button"
+                        aria-haspopup="menu"
+                        onPointerEnter={(event) => {
+                          if (event.pointerType !== "mouse") return;
+                          socialOpenedByPointerRef.current = true;
+                          setSocialMenuOpen(true);
+                        }}
+                        onPointerLeave={handleSocialPointerLeave}
+                        onPointerDown={() => {
+                          socialOpenedByPointerRef.current = false;
+                        }}
+                        onKeyDown={() => {
+                          socialOpenedByPointerRef.current = false;
+                        }}
+                        className="flex w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-[var(--scry-muted)] transition hover:border-[var(--scry-border2)] hover:bg-[var(--scry-hover)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+                      >
+                        <MessagesSquare className="h-4 w-4" />
+                        <span className="truncate">{t("uiText.social")}</span>
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      ref={socialContentRef}
+                      data-slot="social-menu-bridge"
+                      side="right"
+                      align="end"
+                      sideOffset={0}
+                      collisionPadding={8}
+                      avoidCollisions={false}
+                      onPointerLeave={handleSocialPointerLeave}
+                      onOpenAutoFocus={(event) => {
+                        event.preventDefault();
+                        if (!socialOpenedByPointerRef.current) {
+                          socialContentRef.current
+                            ?.querySelector<HTMLElement>('[role="menuitem"]')
+                            ?.focus();
+                        }
+                      }}
+                      onCloseAutoFocus={(event) => {
+                        if (socialOpenedByPointerRef.current)
+                          event.preventDefault();
+                      }}
+                      className="z-[90] w-40 max-w-[var(--radix-popover-content-available-width)] border-0 bg-transparent p-0 pl-2.5 shadow-none"
                     >
-                      <img
-                        src={publicAssetUrl("social/reddit.svg")}
-                        alt=""
-                        aria-hidden="true"
-                        className="h-4 w-4 shrink-0"
-                      />
-                      <span>Reddit</span>
-                    </a>
-                    <a
-                      href="https://discord.gg/SQmtZTanqm"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      role="menuitem"
-                      className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
-                    >
-                      <img
-                        src={publicAssetUrl("social/discord.svg")}
-                        alt=""
-                        aria-hidden="true"
-                        className="h-4 w-4 shrink-0"
-                      />
-                      <span>Discord</span>
-                    </a>
-                  </div>
-                </PopoverContent>
-              </Popover>
-            </div>
+                      <div
+                        role="menu"
+                        aria-label={t("uiAttr.Social_links")}
+                        data-slot="floating-panel"
+                        className="space-y-0.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-1.5 shadow-xl"
+                      >
+                        <a
+                          href="https://www.reddit.com/r/scryer_media/"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          role="menuitem"
+                          className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                        >
+                          <img
+                            src={publicAssetUrl("social/reddit.svg")}
+                            alt=""
+                            aria-hidden="true"
+                            className="h-4 w-4 shrink-0"
+                          />
+                          <span>Reddit</span>
+                        </a>
+                        <a
+                          href="https://discord.gg/SQmtZTanqm"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          role="menuitem"
+                          className="flex items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-[13px] font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
+                        >
+                          <img
+                            src={publicAssetUrl("social/discord.svg")}
+                            alt=""
+                            aria-hidden="true"
+                            className="h-4 w-4 shrink-0"
+                          />
+                          <span>Discord</span>
+                        </a>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              </>
+            )}
           </div>
         </SidebarFooter>
       </Sidebar>

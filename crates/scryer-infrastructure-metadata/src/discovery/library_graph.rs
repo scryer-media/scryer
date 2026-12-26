@@ -6,6 +6,7 @@
 //! newest failed one. Committing a graph removes every other run of the facet
 //! together with its payload.
 
+use scryer_application::reason_codes::StoredReason;
 use scryer_application::{AppError, AppResult, LibraryGraphRunRecord, LibraryGraphSnapshotRecord};
 use std::sync::Arc;
 
@@ -48,7 +49,7 @@ fn run_args(run: &LibraryGraphRunRecord) -> AppResult<Vec<SqlArg>> {
         SqlArg::I64(run.subject_count),
         SqlArg::I64(run.submitted_count),
         SqlArg::OptText(run.generated_at.clone()),
-        SqlArg::OptText(run.error_code.clone()),
+        SqlArg::OptText(run.error_code.as_ref().map(|code| code.code().to_string())),
         SqlArg::OptText(run.error_text.clone()),
         SqlArg::OptI64(run.retry_after_seconds),
         SqlArg::Text(string_list_json(&run.omitted_subject_keys)?),
@@ -68,7 +69,10 @@ fn run_from_row(row: &SqlRow) -> AppResult<LibraryGraphRunRecord> {
         subject_count: row.i64("subject_count")?,
         submitted_count: row.i64("submitted_count")?,
         generated_at: row.opt_text("generated_at")?,
-        error_code: row.opt_text("error_code")?,
+        error_code: row
+            .opt_text("error_code")?
+            .as_deref()
+            .map(StoredReason::parse),
         error_text: row.opt_text("error_text")?,
         retry_after_seconds: row.opt_i64("retry_after_seconds")?,
         omitted_subject_keys: string_list_from_json(&row.text("omitted_subject_keys_json")?)?,
@@ -80,14 +84,14 @@ fn run_from_row(row: &SqlRow) -> AppResult<LibraryGraphRunRecord> {
 }
 
 fn string_list_json(values: &[String]) -> AppResult<String> {
-    serde_json::to_string(values).map_err(repo_err)
+    scryer_codec::json::to_string(values).map_err(repo_err)
 }
 
 fn string_list_from_json(raw: &str) -> AppResult<Vec<String>> {
     if raw.trim().is_empty() {
         return Ok(Vec::new());
     }
-    serde_json::from_str(raw).map_err(repo_err)
+    scryer_codec::json::from_str(raw).map_err(repo_err)
 }
 
 async fn insert_run_tx(tx: &mut SqlTx<'_>, run: &LibraryGraphRunRecord) -> AppResult<()> {
@@ -461,7 +465,7 @@ mod tests {
         // A failure keeps the complete graph and is the newest run.
         let mut failed = run("library-graph-failed", "movie", "failed", 5);
         failed.generated_at = None;
-        failed.error_code = Some("LIBRARY_GRAPH_GATEWAY_QUEUE_FULL".to_string());
+        failed.error_code = Some(scryer_application::LibraryGraphReason::GatewayQueueFull.into());
         failed.error_text = Some("at capacity".to_string());
         failed.retry_after_seconds = Some(900);
         failed.omitted_subject_keys = Vec::new();

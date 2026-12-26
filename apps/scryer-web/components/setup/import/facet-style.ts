@@ -10,14 +10,16 @@ export {
   type FacetStyle,
 } from "@/lib/facets/style";
 
-/** i18n key for a facet's display label. */
+const FACET_LABEL_KEYS: Record<WizardFacet, string> = {
+  MOVIE: "setup.facetMovies",
+  SERIES: "setup.facetSeries",
+  ANIME: "setup.facetAnime",
+};
+
+/**
+ * i18n key for a facet's display label; a generic one for a facet this build
+ * does not know.
+ */
 export function facetLabelKey(facet: WizardFacet): string {
-  switch (facet) {
-    case "MOVIE":
-      return "setup.facetMovies";
-    case "SERIES":
-      return "setup.facetSeries";
-    case "ANIME":
-      return "setup.facetAnime";
-  }
+  return FACET_LABEL_KEYS[facet] ?? "label.unknown";
 }

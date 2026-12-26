@@ -101,10 +101,7 @@ function LifecycleUpcomingSettingsDialog({
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent
-        id={idPrefix}
-        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
-      >
+      <DialogContent id={idPrefix} className="sm:max-h-[90dvh] sm:max-w-lg">
         <form className="min-w-0 space-y-4" onSubmit={apply}>
           <DialogHeader>
             <DialogTitle>
@@ -122,6 +119,7 @@ function LifecycleUpcomingSettingsDialog({
               {t("dashboard.lifecycleUpcomingName")}
             </Label>
             <Input
+              enterKeyHint="done"
               id={selectorId(idPrefix, "name")}
               value={name}
               maxLength={LIFECYCLE_UPCOMING_NAME_MAX_LENGTH}
@@ -144,7 +142,7 @@ function LifecycleUpcomingSettingsDialog({
                 }
               }}
             />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {LIFECYCLE_UPCOMING_ACTION_GROUPS.map((group) => (
                 <CheckboxField
                   key={group}

@@ -189,8 +189,14 @@ pub struct LoginCaptchaRequest {
     pub challenge_type: String,
     /// The image's media type, as the tracker sent it.
     pub content_type: String,
-    /// The image bytes, standard base64.
+    /// The image bytes, standard base64. Empty when `held_image` names them.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub image_data: String,
+    /// The image as a payload the host holds, in place of `image_data`. Only
+    /// for an indexer that declares
+    /// [`host_held_payload`](crate::IndexerCapabilities::host_held_payload).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_image: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

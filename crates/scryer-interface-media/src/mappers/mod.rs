@@ -1,6 +1,6 @@
 use crate::types::*;
-use async_graphql::ID;
 use chrono::{DateTime, Utc};
+use graphql_turbo::ID;
 use scryer_application::stored_paths::stored_path_to_path_buf;
 use scryer_application::{
     ActivityEvent, ActivityWindowCounts, AppUseCase, BackupInfo, CapacityCaveat,
@@ -10,27 +10,28 @@ use scryer_application::{
     DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult,
     DiscoveryItemDetailQuery, DiscoveryItemRecord, DiscoveryItemsQuery, DiscoveryItemsResult,
     DiscoveryNumberCondition, DiscoveryNumberField, DiscoverySectionItemsQuery,
-    DiscoverySectionResult, DiscoverySectionSort, DiscoverySyncStateRecord, DiscoverySyncStatus,
-    DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField,
-    DownloadClientRoutingSettingsEntry, EpisodeMediaAvailability, EpisodeMediaAvailabilityState,
-    FacetScoringPersonaSelection, IgnorePendingImportResult, ImageProxyKind, ImageProxyOwnerType,
-    IndexerRoutingSettingsEntry, IndexerSearchResult, JobDefinition, JobRun, LibraryPathsSettings,
-    LibraryScanSummary, LibrarySettings, ManualPluginPreview, MediaRequestCounts, MediaSettings,
-    ParsedEpisodeMetadata, ParsedReleaseMetadata, PendingImportConnection, PendingImportCounts,
-    PendingImportItem, PendingImportSearchAttempt, PendingRelease, PluginCatalogStatus,
-    ProxyTestResult, QualityProfile, QualityProfileCriteria, QualityProfileDecision,
-    QualityProfileSelection, QualityProfileSettings, RegistryPlugin, RenameApplyItemResult,
-    RenameApplyResult, RenamePlan, RenamePlanItem, ResolvePendingImportResult, RssSyncReport,
-    ScoringEntry, ScoringSource, ServiceSettings, SmgScryerUpdateNotice,
-    SmgVersionCompatibilityNotice, StorageRootUsage, SubmissionScope, SystemHealth, TitleCredit,
-    TitleHistoryPage, TitleRatingSummary, TitleReleaseBlocklistEntry,
+    DiscoverySectionResult, DiscoverySectionSeed, DiscoverySectionSort, DiscoverySyncStateRecord,
+    DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
+    DiscoveryValueField, DownloadClientRoutingSettingsEntry, EpisodeMediaAvailability,
+    EpisodeMediaAvailabilityState, FacetScoringPersonaSelection, IgnorePendingImportResult,
+    ImageProxyKind, ImageProxyOwnerType, IndexerRoutingSettingsEntry, IndexerSearchResult,
+    JobDefinition, JobRun, LibraryPathsSettings, LibraryScanSummary, LibrarySettings,
+    ManualPluginPreview, MediaRequestCounts, MediaSettings, ParsedEpisodeMetadata,
+    ParsedReleaseMetadata, PendingImportConnection, PendingImportCounts, PendingImportItem,
+    PendingImportSearchAttempt, PendingRelease, PluginCatalogStatus, ProxyTestResult,
+    QualityProfile, QualityProfileCriteria, QualityProfileDecision, QualityProfileSelection,
+    QualityProfileSettings, RegistryPlugin, RenameApplyItemResult, RenameApplyResult, RenamePlan,
+    RenamePlanItem, ResolvePendingImportResult, RssSyncReport, ScoringEntry, ScoringSource,
+    ServiceSettings, SmgScryerUpdateNotice, SmgVersionCompatibilityNotice, StorageRootUsage,
+    SubmissionScope, SystemHealth, TitleCredit, TitleHistoryPage, TitleRatingSummary,
+    TitleReleaseBlocklistEntry,
 };
 use scryer_domain::{
     CalendarEpisode, Collection, ConfigFieldDef, ConfigFieldType, DomainEvent,
     DownloadClientConfig, DownloadQueueItem, Episode, IndexerConfig, Library, MediaFacet,
-    MediaRequest, PluginInstallation, PluginSupportTier, PostImportTracking, ProxyConfig, RuleSet,
-    SeasonPackSeedMode, SeedGoalMetAction, SeedingProfile, SubtitleProviderConfig, Title,
-    TitleHistoryRecord, User,
+    MediaRequest, PluginInstallation, PluginSupportTier, PostImportTracking, ProxyConfig,
+    RulePackInstallation, RuleSet, SeasonPackSeedMode, SeedGoalMetAction, SeedingProfile,
+    SubtitleProviderConfig, Title, TitleHistoryRecord, User,
 };
 use scryer_rules;
 use serde_json::Value;
@@ -65,7 +66,9 @@ use scalars::{parse_date, parse_datetime, parse_optional_datetime, parse_require
 
 #[cfg(test)]
 mod tests {
-    use super::discovery::{discovery_surface_value, preferred_discovery_poster_source};
+    use super::discovery::{
+        discovery_surface_value, from_discovery_section_seed, preferred_discovery_poster_source,
+    };
     use super::{
         discovery_home_query_from_input, from_download_queue_item, from_import_record,
         from_indexer_config_with_fields, from_proxy_config, from_title_history_record,
@@ -87,13 +90,13 @@ mod tests {
     use chrono::Utc;
     use scryer_application::{
         AcquisitionScopeState, AcquisitionScopeStatus, DiscoveryNumberCondition,
-        DiscoveryNumberField, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
-        DiscoveryValueField,
+        DiscoveryNumberField, DiscoverySectionSeed, DiscoveryTextCondition, DiscoveryTextField,
+        DiscoveryValueCondition, DiscoveryValueField,
     };
     use scryer_domain::{
         ChallengeSolverProtocol, CompletedDownload, ConfigFieldDef, ConfigFieldType,
-        ConfigFieldValueSource, ImportRecord, ImportStatus, ImportType, IndexerConfig, ProxyConfig,
-        ProxyProviderType, TitleHistoryEventType, TitleHistoryRecord,
+        ConfigFieldValueSource, ImportRecord, ImportStatus, ImportType, IndexerConfig, MediaFacet,
+        ProxyConfig, ProxyProviderType, TitleHistoryEventType, TitleHistoryRecord,
     };
     use serde_json::{Value, json};
 
@@ -573,11 +576,13 @@ mod tests {
             );
             // The GraphQL value is the stored code itself.
             assert_eq!(
-                async_graphql::Name::new(fault.code()),
-                match async_graphql::InputType::to_value(&ImportSourceFaultValue::from_domain(
+                graphql_turbo::Name::new(fault.code()),
+                match graphql_turbo::InputType::to_value(&ImportSourceFaultValue::from_domain(
                     fault
-                )) {
-                    async_graphql::Value::Enum(name) => name,
+                ))
+                .expect("an enum value")
+                {
+                    graphql_turbo::Value::Enum(name) => name,
                     other => panic!("not an enum value: {other:?}"),
                 }
             );
@@ -789,6 +794,24 @@ mod tests {
     }
 
     #[test]
+    fn a_discovery_section_seed_keeps_its_title_and_library_facet() {
+        for (facet, expected) in [
+            (MediaFacet::Movie, MediaFacetValue::Movie),
+            (MediaFacet::Series, MediaFacetValue::Series),
+            (MediaFacet::Anime, MediaFacetValue::Anime),
+        ] {
+            let payload = from_discovery_section_seed(DiscoverySectionSeed {
+                title_id: "title-1".to_string(),
+                title: "Example Title".to_string(),
+                facet,
+            });
+            assert_eq!(payload.title_id.as_str(), "title-1");
+            assert_eq!(payload.title, "Example Title");
+            assert!(payload.facet == expected);
+        }
+    }
+
+    #[test]
     fn discovery_home_section_rejects_unknown_surface_without_panicking() {
         let error = discovery_surface_value("unknown")
             .err()
@@ -808,6 +831,7 @@ mod tests {
 
     fn torrent_queue_item() -> scryer_domain::DownloadQueueItem {
         scryer_domain::DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,

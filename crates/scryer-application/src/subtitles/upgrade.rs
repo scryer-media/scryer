@@ -303,8 +303,7 @@ async fn unedited_version(path: &Path, recorded_hash: &str) -> Option<(String, u
     let (after, _) = crate::location::resolution::regular_file_snapshot(path)
         .await
         .ok()?;
-    Disk::process()
-        .version_holds(&after, &before)
+    crate::location::resolution::version_still_holds(&after, &before)
         .then_some((before, bytes.len() as u64))
 }
 

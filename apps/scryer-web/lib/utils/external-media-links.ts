@@ -18,7 +18,7 @@ export function buildTvdbSeriesUrl(
   slugValue?: string | null,
   tvdbIdValue?: string | null,
 ) {
-  // A TMDB-primary series has no TVDB id, and its slug is not a TheTVDB
+  // A series TVDB does not have has no TVDB id, and its slug is not a TheTVDB
   // slug, so it gets no TheTVDB link at all.
   const tvdbId = tvdbIdValue?.trim();
   if (!tvdbId) {

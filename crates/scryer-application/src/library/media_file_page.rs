@@ -161,8 +161,9 @@ pub struct LibraryMediaFileRow {
     pub title_id: String,
     pub title_name: String,
     pub title_year: Option<i32>,
-    /// The title's tags, read only when profile names were asked for.
-    pub title_tags: Vec<String>,
+    /// The title's own quality profile, read only when profile names were asked
+    /// for.
+    pub title_quality_profile_id: Option<String>,
     pub library_id: String,
     pub facet: MediaFacet,
     pub profile_slot: ProfileSlot,
@@ -378,7 +379,11 @@ impl AppUseCase {
         for row in rows {
             row.quality_profile_name = if row.profile_slot.is_main() {
                 names
-                    .name_for_scopes(&row.title_tags, &row.library_id, &row.facet)
+                    .name_for_scopes(
+                        row.title_quality_profile_id.as_deref(),
+                        &row.library_id,
+                        &row.facet,
+                    )
                     .map(str::to_string)
             } else {
                 added

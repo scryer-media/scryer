@@ -13,6 +13,7 @@ import {
 } from "@/lib/constants/subtitle-languages";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 export type SubtitleLanguagePickerProps = {
   value: string[];
@@ -35,6 +36,8 @@ export type SubtitleLanguagePickerProps = {
   tone?: "default" | "danger";
   placeholder?: string;
   searchPlaceholder?: string;
+  /** Shown when nothing matches the search. */
+  emptyMessage?: string;
   /** Called when the panel opens or closes, e.g. to load its options. */
   onOpenChange?: (open: boolean) => void;
   /** A short note under the list, e.g. that it is incomplete. */
@@ -70,6 +73,7 @@ export const SubtitleLanguagePicker = React.memo(
     tone = "default",
     placeholder,
     searchPlaceholder,
+    emptyMessage,
     onOpenChange,
     note,
   }: SubtitleLanguagePickerProps) {
@@ -124,7 +128,7 @@ export const SubtitleLanguagePicker = React.memo(
     );
 
     React.useEffect(() => {
-      if (!isOpen || typeof window === "undefined") {
+      if (!isOpen || !focusesFieldOnOpen()) {
         return;
       }
       const frame = window.requestAnimationFrame(() => {
@@ -181,7 +185,7 @@ export const SubtitleLanguagePicker = React.memo(
       >
         {/* Search input */}
         <div className="border-b border-border p-2">
-          <div className="flex items-center gap-2 rounded-md border border-input bg-field px-2 py-1">
+          <label className="flex items-center gap-2 rounded-md border border-input bg-field px-2 py-1 pointer-coarse:min-h-10">
             <Search className="h-3.5 w-3.5 text-muted-foreground" />
             <input
               id={searchInputId}
@@ -194,14 +198,14 @@ export const SubtitleLanguagePicker = React.memo(
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
-          </div>
+          </label>
         </div>
 
         {/* Language list */}
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           {filteredLanguages.length === 0 ? (
             <p className="px-2 py-3 text-center text-sm text-muted-foreground">
-              {t("settings.sub.languagePickerEmpty")}
+              {emptyMessage ?? t("settings.sub.languagePickerEmpty")}
             </p>
           ) : (
             <div className="space-y-0.5">
@@ -213,7 +217,7 @@ export const SubtitleLanguagePicker = React.memo(
                       ? `${optionIdPrefix}-${lang.code}`
                       : undefined
                   }
-                  className="flex items-center gap-3 rounded-md px-2 py-1.5 text-sm text-foreground hover:bg-accent/60"
+                  className="flex items-center gap-3 rounded-md px-2 py-1.5 text-sm text-foreground hover:bg-accent/60 pointer-coarse:min-h-10"
                 >
                   <Checkbox
                     checked={selectedSet.has(lang.code)}

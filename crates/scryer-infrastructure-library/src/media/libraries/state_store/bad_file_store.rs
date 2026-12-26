@@ -61,7 +61,7 @@ fn media_issue_row(row: &SqlRow) -> AppResult<MediaIssue> {
     let execution_status = text_enum("execution_status")?;
     let decode_ids = |column: &str| -> AppResult<Vec<String>> {
         let json = row.text(column)?;
-        serde_json::from_str(&json).map_err(|_| invalid(column, &json))
+        scryer_codec::json::from_str(&json).map_err(|_| invalid(column, &json))
     };
     Ok(MediaIssue {
         id: row.text("id")?,
@@ -559,7 +559,7 @@ pub(super) async fn confirm_media_issue(
         SqlArg::OptText(
             confirm
                 .reviewer_limit
-                .map(serde_json::to_string)
+                .map(scryer_codec::json::to_string)
                 .transpose()
                 .map_err(|error| AppError::Repository(error.to_string()))?,
         ),
@@ -716,7 +716,11 @@ pub(super) async fn confirm_media_issue(
                         // carries both identities.
                         found => {
                             let id = Id::new().0;
-                            let named = if found.is_none() { release.clone() } else { None };
+                            let named = if found.is_none() {
+                                release.clone()
+                            } else {
+                                None
+                            };
                             let (release_name, normalized, indexer_id, info_hash) = named
                                 .map(|(name, normalized, indexer, hash)| {
                                     (Some(name), normalized, indexer, hash)
@@ -811,7 +815,7 @@ pub(super) async fn confirm_media_issue(
             }
             if stamped == 0 {
                 return Err(AppError::validation_refused(
-                    scryer_application::error_reasons::media::REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION,
+                    scryer_application::MediaReason::RegisteredMediaPathChangedBeforeInspection,
                     "the reported file changed before approval",
                 ));
             }
@@ -911,7 +915,7 @@ pub(super) async fn interrupted_media_issue_recycles(
             actor_id: row.text("reviewed_by_user_id")?,
             actor_limit: row
                 .opt_text("reviewed_by_limit_json")?
-                .map(|json| serde_json::from_str(&json))
+                .map(|json| scryer_codec::json::from_str(&json))
                 .transpose()
                 .map_err(|error| AppError::Repository(error.to_string()))?,
             preview_fingerprint: row.text("recycle_preview_fingerprint")?,
@@ -939,7 +943,7 @@ pub(super) async fn save_media_issue_recycle_receipt(
     if written == 0 {
         // The report stopped being an authorized recycle; nothing may move.
         return Err(AppError::validation_refused(
-            scryer_application::error_reasons::media::REMEDIATION_NOT_AVAILABLE,
+            scryer_application::MediaReason::RemediationNotAvailable,
             "the report is no longer an authorized recycle",
         ));
     }

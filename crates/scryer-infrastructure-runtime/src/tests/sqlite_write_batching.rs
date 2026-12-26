@@ -59,7 +59,7 @@ fn scan_progress_event(session_id: &str, sequence_hint: i64) -> NewDomainEvent {
         payload: DomainEventPayload::LibraryScanProgressed(
             scryer_domain::LibraryScanProgressedEventData {
                 session_id: session_id.to_string(),
-                status: "running".to_string(),
+                status: scryer_domain::LibraryScanStatus::Running,
                 found_titles: sequence_hint,
                 title_match_completed: sequence_hint,
                 title_match_total_known: true,

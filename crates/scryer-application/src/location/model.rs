@@ -235,6 +235,10 @@ pub enum LocationReasonCode {
     /// A root the plan needs is not mounted; the operation is left interrupted.
     /// Resume once it is back, or abandon.
     RootUnavailable,
+    /// A root of the plan holds a title whose media type this version cannot
+    /// read; the operation is left interrupted. Resume with a version that
+    /// reads it, or abandon.
+    UnreadableTitles,
 }
 
 impl LocationReasonCode {
@@ -251,6 +255,9 @@ impl LocationReasonCode {
             Self::Canceled => "canceled",
             Self::Abandoned => "abandoned",
             Self::RootUnavailable => "root_unavailable",
+            Self::UnreadableTitles => {
+                crate::location::root_scope::RootScopeTitleRefusal::UnreadableTitles.as_str()
+            }
         }
     }
 
@@ -268,6 +275,7 @@ impl LocationReasonCode {
             "canceled" => Some(Self::Canceled),
             "abandoned" => Some(Self::Abandoned),
             "root_unavailable" => Some(Self::RootUnavailable),
+            "root_holds_unreadable_titles" => Some(Self::UnreadableTitles),
             _ => None,
         }
     }
@@ -293,7 +301,8 @@ impl LocationReasonCode {
             | Self::Stranded
             | Self::Canceled
             | Self::Abandoned
-            | Self::RootUnavailable => 1,
+            | Self::RootUnavailable
+            | Self::UnreadableTitles => 1,
         }
     }
 }

@@ -94,6 +94,37 @@ fn the_seek_lands_before_the_earliest_place_counted_from_the_source_start() {
     assert_eq!(resume.first_segment, 2);
 }
 
+/// A pass that repeats film's rate reads from far enough before its trim for
+/// the worker, counted from the picture's first frame: the usual margin
+/// does, and a picture that starts late moves the seek earlier.
+#[test]
+fn a_film_rate_pass_seeks_far_enough_before_its_trim() {
+    use super::super::plan::{FieldTreatment, FoundFields, PlannedFields};
+    use crate::transcoding::record::{FieldsOutcome, FilmRateOutcome};
+    for (first_frame_us, seek_cs) in [(0, 30_038), (1_500_000, 29_986)] {
+        let mut pass = copy_copy_opus();
+        pass.tracks.clear();
+        pass.opus.clear();
+        pass.video.as_mut().expect("encoded").fields = Some(PlannedFields {
+            found: Some(FoundFields {
+                class: FieldsOutcome::SoftTelecine,
+                treatment: FieldTreatment::FilmRate { first_frame_us },
+                film_rate: Some(FilmRateOutcome::Applied),
+            }),
+            ..PlannedFields::sampled(1_331_500_000)
+        });
+        let point = resume_point(&pass, video(2, 0, 301_383), &[]);
+        let resume = point.resume.expect("resume");
+        assert_eq!(resume.seek_cs, seek_cs);
+        assert!(
+            resume.trim_us.expect("trimmed")
+                >= first_frame_us
+                    + u64::from(resume.seek_cs) * 10_000
+                    + scryer_transcode_command::FILM_RATE_REACH_US
+        );
+    }
+}
+
 #[test]
 fn an_mpegts_source_seeks_further_back() {
     let mut pass = copy_copy_opus();
@@ -333,7 +364,7 @@ async fn an_opus_track_with_no_one_phase_starts_over_and_the_rest_resume() {
     let mut pass = with_grid(copy_copy_opus());
     let mut cuts = opus_cuts();
     let failure = PieceReadFailure {
-        code: Some(super::super::refusal::RESUME_OPUS_NO_CUES.to_string()),
+        code: Some(super::super::refusal::JobReason::ResumeOpusNoCues.into()),
         detail: "no cues".to_string(),
     };
     let phases = Phases::new(vec![Err(PhaseMiss::StartOver(failure))]);
@@ -373,8 +404,8 @@ async fn a_seek_moved_back_past_its_reach_starts_the_track_over() {
     .await;
     assert_eq!(over.len(), 1);
     assert_eq!(
-        over[0].1.code.as_deref(),
-        Some(super::super::refusal::RESUME_OPUS_PHASE_BREAK)
+        over[0].1.code.as_ref().map(|reason| reason.code()),
+        Some(super::super::refusal::JobReason::ResumeOpusPhaseBreak.code())
     );
     assert!(!pass.opus.contains_key(&2));
     assert_eq!(point.resume.expect("resumes").seek_cs, 0);

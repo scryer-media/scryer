@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use image::RgbaImage;
 
 use super::Rgba8;
+use super::codec::avif::pool_threads;
 
 const WARMUP: usize = 3;
 const ITERATIONS: usize = 21;
@@ -139,8 +140,13 @@ fn poster_pixel(x: u32, y: u32, width: u32, height: u32, state: u32) -> image::R
     image::Rgba([level(rgb[0]), level(rgb[1]), level(rgb[2]), 255])
 }
 
-#[path = "bin/resize_harness/counting.rs"]
+#[path = "counting.rs"]
 mod counting;
+
+#[path = "jpeg_measurements.rs"]
+mod jpeg_paths;
+#[path = "jpeg_trials.rs"]
+mod jpeg_trials;
 
 #[global_allocator]
 static ALLOCATOR: counting::Counting = counting::Counting;
@@ -179,10 +185,7 @@ fn orient_memory() {
 
 fn photo_jpeg(width: u32, height: u32) -> Vec<u8> {
     let rgb = image::DynamicImage::ImageRgba8(source(width, height, Source::PhotoLike)).to_rgb8();
-    let mut out = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
-        .encode_image(&rgb)
-        .unwrap();
+    let out = crate::test_jpeg::rgb(&rgb, 90);
     out
 }
 
@@ -376,4 +379,330 @@ fn avif_encode_threads() {
             );
         }
     }
+}
+
+/// The files of the folder that the environment variable `name` gives, in
+/// name order, from its subfolder `within`.
+fn files(name: &str, within: &str) -> Vec<(String, Vec<u8>)> {
+    let folder = std::env::var_os(name).unwrap_or_else(|| panic!("set {name} to a folder"));
+    let mut paths: Vec<_> = std::fs::read_dir(std::path::Path::new(&folder).join(within))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    paths.sort();
+    paths
+        .into_iter()
+        .map(|path| {
+            let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
+            (stem, std::fs::read(path).unwrap())
+        })
+        .collect()
+}
+
+/// Every AVIF in the folder `SCRYER_MEASURE_AVIFS` names, decoded to
+/// premultiplied RGBA on one thread as an overlay render does, beside the
+/// same decode with the planes held whole before they are converted.
+#[test]
+#[ignore = "timing run, not a check"]
+fn avif_decode_of_files() {
+    use crate::codec::avif_decode::{AlphaOutput, read_avif};
+    println!(
+        "| file | size | rows median ms | rows min ms | rows peak heap | planes median ms | planes min ms | planes peak heap |"
+    );
+    println!("|---|---|---|---|---|---|---|---|");
+    for (name, avif) in files("SCRYER_MEASURE_AVIFS", "") {
+        let by_rows = || {
+            let picture = read_avif(&avif, u64::MAX).unwrap();
+            let mut rgba = vec![0; picture.rgba_len()];
+            picture
+                .write_rgba(&mut rgba, AlphaOutput::Premultiplied)
+                .unwrap();
+            rgba
+        };
+        let by_planes = || {
+            let picture = avif_turbo::decode(&avif, u64::MAX).unwrap();
+            let mut rgba = vec![0; picture.rgba_len()];
+            picture
+                .write_rgba8(&mut rgba, AlphaOutput::Premultiplied)
+                .unwrap();
+            rgba
+        };
+        let (width, height) = {
+            let picture = read_avif(&avif, u64::MAX).unwrap();
+            (picture.width(), picture.height())
+        };
+        assert!(by_rows() == by_planes(), "{name}");
+        let (rows, rows_min) = time(by_rows);
+        let (_, rows_peak) = counting::peak_every_thread(by_rows);
+        let (planes, planes_min) = time(by_planes);
+        let (_, planes_peak) = counting::peak_every_thread(by_planes);
+        println!(
+            "| {name} | {width}x{height} | {rows:.2} | {rows_min:.2} | {} | {planes:.2} | {planes_min:.2} | {} |",
+            mib(rows_peak),
+            mib(planes_peak)
+        );
+    }
+}
+
+/// Every PNG in the subfolders `w250`, `w70` and `w1280` of the folder
+/// `SCRYER_MEASURE_ARTWORK` names, encoded at the settings that size is
+/// stored with, on artwork pools of one and of four threads.
+#[test]
+#[ignore = "timing run, not a check"]
+fn avif_encode_of_files() {
+    println!(
+        "| file | size | speed q | threads | median ms | min ms | peak heap beyond the input | bytes out |"
+    );
+    println!("|---|---|---|---|---|---|---|---|");
+    let pools = [pool(1), pool(4)];
+    for (within, speed, quality) in [("w250", 4, 85), ("w70", 4, 85), ("w1280", 7, 80)] {
+        for (name, png) in files("SCRYER_MEASURE_ARTWORK", within) {
+            let picture = crate::png::decode_png(&png, u64::MAX).unwrap();
+            let encode = || {
+                crate::artwork::encode_avif(picture.view(), speed, quality, pool_threads()).unwrap()
+            };
+            for pool in &pools {
+                let (median, least) = time(|| pool.install(encode));
+                let (out, peak) = counting::peak_every_thread(|| pool.install(encode));
+                println!(
+                    "| {name} | {}x{} | {speed} q{quality} | {} | {median:.2} | {least:.2} | {} | {} |",
+                    picture.width(),
+                    picture.height(),
+                    pool.current_num_threads(),
+                    mib(peak),
+                    out.len()
+                );
+            }
+        }
+    }
+}
+
+/// The least of `ITERATIONS` timed runs of `run`, after `WARMUP` untimed
+/// ones, in milliseconds; what `prepare` makes for each is not timed.
+fn least_of<I, T>(mut prepare: impl FnMut() -> I, mut run: impl FnMut(I) -> T) -> f64 {
+    let mut least = f64::INFINITY;
+    for at in 0..WARMUP + ITERATIONS {
+        let input = prepare();
+        let start = Instant::now();
+        std::hint::black_box(run(input));
+        let took = start.elapsed().as_secs_f64() * 1000.0;
+        if at >= WARMUP {
+            least = least.min(took);
+        }
+    }
+    least
+}
+
+/// What a JPEG is decoded to on its own.
+#[derive(Clone, Copy, Debug)]
+enum Colours {
+    Rgb,
+    /// The components as the file stores them, neither upsampled nor
+    /// converted.
+    Stored,
+}
+
+/// A JPEG decoded to rows of `colours` that go nowhere.
+fn decode_to(jpeg: &[u8], colours: Colours, progressive: crate::jpeg::ProgressiveRows) {
+    let still = jpeg_turbo::read(jpeg, u64::MAX)
+        .unwrap()
+        .with_progressive_bands(progressive == crate::jpeg::ProgressiveRows::Banded);
+    match colours {
+        Colours::Rgb => still.decode_rgb_rows(|rows| {
+            std::hint::black_box(rows.pixels());
+            Ok::<_, jpeg_turbo::DecodeError>(())
+        }),
+        Colours::Stored => still.decode_coded_rows(|rows| {
+            std::hint::black_box(rows.planes());
+            Ok(())
+        }),
+    }
+    .unwrap();
+}
+
+/// What the encoder's conversion of an opaque RGBA picture costs, its scan
+/// for alpha included: a grey picture encoded from RGBA and from the planes
+/// it converts to, which are the same file.
+fn conversion_ms((width, height): (u32, u32)) -> (f64, f64) {
+    use avif_turbo::{Cicp, EncodeOptions, InputPlane, Layout, PlanarImage, Samples};
+    let grey = [128, 128, 128, 255].repeat(width as usize * height as usize);
+    let plane = vec![128; width as usize * height as usize];
+    let planes = [InputPlane::new(Samples::U8(&plane), width as usize); 3];
+    let cicp = Cicp::new(1, 13, 6, true);
+    let options = EncodeOptions::new(10, 80);
+    let from_rgba = least_of(
+        || grey.clone(),
+        |rgba| avif_turbo::encode_rgba8(rgba, width, height, &options).unwrap(),
+    );
+    let from_planes = least_of(
+        || (),
+        |()| {
+            let image = PlanarImage::new(width, height, Layout::I444, 8, cicp, &planes);
+            avif_turbo::encode_planes(&image, &options).unwrap()
+        },
+    );
+    (from_rgba, from_planes)
+}
+
+/// Title artwork stage by stage: every JPEG in the subfolders `posters` and
+/// `backdrops` of the folder `SCRYER_MEASURE_JPEGS` names, through the calls
+/// the title image path makes for its variants, on an artwork pool of one
+/// thread. Each figure is the least of its runs. Peak heaps count what the
+/// stage's own inputs hold, except the JPEG's bytes, listed beside them.
+#[test]
+#[ignore = "timing run, not a check"]
+fn title_artwork_stages() {
+    use crate::artwork::{encode_avif_owned, scaled_height};
+    use crate::jpeg::{ProgressiveRows, decode_jpeg_rows, jpeg_dimensions, resize_jpeg_rows};
+    use image_resize_turbo::{OpaqueResize, PixelLayout, ResizeOptions};
+
+    let pools = [pool(1), pool(4)];
+    let ms = |from: Instant| from.elapsed().as_secs_f64() * 1000.0;
+    for (within, widths, speed, quality) in [
+        ("posters", &[250, 70][..], 4, 85),
+        ("backdrops", &[1280][..], 7, 80),
+    ] {
+        for (name, jpeg) in files("SCRYER_MEASURE_JPEGS", within) {
+            let source = jpeg_dimensions(&jpeg, u64::MAX).unwrap();
+            let sizes: Vec<(u32, u32)> = widths
+                .iter()
+                .map(|&width| (width, scaled_height(source.0, source.1, width)))
+                .collect();
+            println!(
+                "{within} {name}: {}x{}, {} bytes, to {sizes:?}",
+                source.0,
+                source.1,
+                jpeg.len()
+            );
+            let new_resize = |sizes: &[(u32, u32)]| {
+                OpaqueResize::new(PixelLayout::Rgb, source, sizes, &ResizeOptions::new()).unwrap()
+            };
+
+            for progressive in [ProgressiveRows::WholePlanes, ProgressiveRows::Banded] {
+                let whole = || {
+                    jpeg_dimensions(&jpeg, u64::MAX).unwrap();
+                    resize_jpeg_rows(&jpeg, u64::MAX, progressive, 1, &sizes)
+                        .unwrap()
+                        .into_iter()
+                        .map(|variant| {
+                            encode_avif_owned(variant, speed, quality, pool_threads()).unwrap()
+                        })
+                        .collect::<Vec<_>>()
+                };
+                for pool in &pools {
+                    let least = pool.install(|| least_of(|| (), |()| whole()));
+                    let (_, peak) = counting::peak_every_thread(|| pool.install(whole));
+                    println!(
+                        "  {progressive:?} whole path, {} threads: {least:.2} ms, {}",
+                        pool.current_num_threads(),
+                        mib(peak)
+                    );
+                }
+                pools[0].install(|| {
+                    // Dimensions, decode, resize, then each encode.
+                    let mut stages = vec![f64::INFINITY; 3 + sizes.len()];
+                    for at in 0..WARMUP + ITERATIONS {
+                        let mut took = Vec::with_capacity(stages.len());
+                        let start = Instant::now();
+                        jpeg_dimensions(&jpeg, u64::MAX).unwrap();
+                        took.push(ms(start));
+                        let start = Instant::now();
+                        let mut resize = new_resize(&sizes);
+                        let mut resizing = start.elapsed();
+                        decode_jpeg_rows(&jpeg, u64::MAX, progressive, |row| {
+                            let start = Instant::now();
+                            let pushed = resize.push(row);
+                            resizing += start.elapsed();
+                            Ok(pushed?)
+                        })
+                        .unwrap();
+                        let finishing = Instant::now();
+                        let resized = crate::pictures(resize.finish()).unwrap();
+                        resizing += finishing.elapsed();
+                        let resizing = resizing.as_secs_f64() * 1000.0;
+                        took.extend([ms(start) - resizing, resizing]);
+                        for variant in resized {
+                            let start = Instant::now();
+                            std::hint::black_box(
+                                encode_avif_owned(variant, speed, quality, pool_threads()).unwrap(),
+                            );
+                            took.push(ms(start));
+                        }
+                        if at >= WARMUP {
+                            for (least, took) in stages.iter_mut().zip(took) {
+                                *least = least.min(took);
+                            }
+                        }
+                    }
+                    println!(
+                        "  {progressive:?} dimensions, decode, resize, encodes: {stages:.2?} ms"
+                    );
+                    for colours in [Colours::Rgb, Colours::Stored] {
+                        let least = least_of(|| (), |()| decode_to(&jpeg, colours, progressive));
+                        let (_, peak) = counting::peak(|| decode_to(&jpeg, colours, progressive));
+                        println!(
+                            "  {progressive:?} decode alone to {colours:?}: {least:.2} ms, {}",
+                            mib(peak)
+                        );
+                    }
+                    let (_, peak) = counting::peak(|| {
+                        resize_jpeg_rows(&jpeg, u64::MAX, progressive, 1, &sizes).unwrap()
+                    });
+                    println!("  {progressive:?} decode into resize: {}", mib(peak));
+                });
+            }
+
+            pools[0].install(|| {
+                let mut rgb = Vec::new();
+                decode_jpeg_rows(&jpeg, u64::MAX, ProgressiveRows::WholePlanes, |row| {
+                    rgb.extend_from_slice(row);
+                    Ok(())
+                })
+                .unwrap();
+                let resize = |sizes: &[(u32, u32)]| {
+                    let mut resize = new_resize(sizes);
+                    for row in rgb.chunks_exact(source.0 as usize * 3) {
+                        resize.push(row).unwrap();
+                    }
+                    crate::pictures(resize.finish()).unwrap()
+                };
+                for only in sizes.iter().map(std::slice::from_ref).chain([&sizes[..]]) {
+                    let least = least_of(|| (), |()| resize(only));
+                    let (_, peak) = counting::peak(|| resize(only));
+                    println!("  resize alone to {only:?}: {least:.2} ms, {}", mib(peak));
+                }
+                for variant in resize(&sizes) {
+                    let size = (variant.width(), variant.height());
+                    let (avif, peak) = counting::peak_every_thread(|| {
+                        encode_avif_owned(variant.clone(), speed, quality, pool_threads()).unwrap()
+                    });
+                    // The container alone: a tiny file with and without a
+                    // payload as long as this one's.
+                    let grey = [128, 128, 128, 255].repeat(16 * 16);
+                    let tiny = |xmp: &[u8]| {
+                        let options = avif_turbo::EncodeOptions::new(10, 80).with_xmp(xmp);
+                        least_of(
+                            || (),
+                            |()| avif_turbo::encode_rgba8(&grey, 16, 16, &options).unwrap(),
+                        )
+                    };
+                    println!(
+                        "  encode {size:?} s{speed} q{quality}: {} with its input, {} bytes; tiny file {:.3} ms, with that payload {:.3} ms",
+                        mib(peak),
+                        avif.len(),
+                        tiny(&[0]),
+                        tiny(&avif)
+                    );
+                }
+            });
+        }
+    }
+    pools[0].install(|| {
+        for size in [(250, 375), (70, 105), (1280, 720)] {
+            let (rgba, planes) = conversion_ms(size);
+            println!(
+                "conversion {size:?}: grey from RGBA {rgba:.3} ms, from planes {planes:.3} ms"
+            );
+        }
+    });
 }

@@ -97,6 +97,7 @@ import type { RuleBuilderSchemaStatus } from "@/lib/hooks/use-rule-builder-schem
 import { RuleEditorSurface } from "@/components/views/settings/rule-editor-surface";
 import type { RuleBuilderModel } from "@/lib/utils/rule-builder";
 import type { RuleEditorMode } from "@/lib/utils/rule-builder-mode";
+import { ruleDisabledReasonMessage } from "@/lib/utils/rule-disabled-reason";
 import { trashLocalePacks } from "@/lib/utils/trash-packs";
 import { productLogoUrl } from "@/components/setup/import/import-instance-pill";
 
@@ -184,7 +185,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
         </span>
       </h4>
       <div className="overflow-x-auto">
-        <Table>
+        <Table stacked>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[220px]">
@@ -204,7 +205,7 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {section.path}.{f.field}
                   </code>
                 </TableCell>
-                <TableCell>
+                <TableCell data-label={t("settings.refColType")}>
                   <code
                     data-code-font
                     className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -212,7 +213,10 @@ function RefFieldTable({ section }: { section: RefSectionDef }) {
                     {f.type}
                   </code>
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell
+                  data-label={t("settings.refColDescription")}
+                  className="text-muted-foreground"
+                >
                   {t(f.descKey)}
                 </TableCell>
               </TableRow>
@@ -302,7 +306,7 @@ function RulesContextReference() {
             {t("settings.refBuiltinsIntro")}
           </p>
           <div className="overflow-x-auto">
-            <Table>
+            <Table stacked>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[280px]">
@@ -321,7 +325,7 @@ function RulesContextReference() {
                       scryer.block_score()
                     </code>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.refColReturns")}>
                     <code
                       data-code-font
                       className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -329,7 +333,10 @@ function RulesContextReference() {
                       number
                     </code>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    data-label={t("settings.refColDescription")}
+                    className="text-muted-foreground"
+                  >
                     {t("settings.refFnBlockScore")}
                   </TableCell>
                 </TableRow>
@@ -339,7 +346,7 @@ function RulesContextReference() {
                       scryer.size_gib(bytes)
                     </code>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.refColReturns")}>
                     <code
                       data-code-font
                       className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -347,7 +354,10 @@ function RulesContextReference() {
                       float
                     </code>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    data-label={t("settings.refColDescription")}
+                    className="text-muted-foreground"
+                  >
                     {t("settings.refFnSizeGib")}
                   </TableCell>
                 </TableRow>
@@ -357,7 +367,7 @@ function RulesContextReference() {
                       scryer.lang_matches(code, pattern)
                     </code>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.refColReturns")}>
                     <code
                       data-code-font
                       className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -365,7 +375,10 @@ function RulesContextReference() {
                       bool
                     </code>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    data-label={t("settings.refColDescription")}
+                    className="text-muted-foreground"
+                  >
                     {t("settings.refFnLangMatches")}
                   </TableCell>
                 </TableRow>
@@ -375,7 +388,7 @@ function RulesContextReference() {
                       scryer.normalize_source(raw)
                     </code>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.refColReturns")}>
                     <code
                       data-code-font
                       className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -383,7 +396,10 @@ function RulesContextReference() {
                       string
                     </code>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    data-label={t("settings.refColDescription")}
+                    className="text-muted-foreground"
+                  >
                     {t("settings.refFnNormalizeSource")}
                   </TableCell>
                 </TableRow>
@@ -393,7 +409,7 @@ function RulesContextReference() {
                       scryer.normalize_codec(raw)
                     </code>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label={t("settings.refColReturns")}>
                     <code
                       data-code-font
                       className="rounded bg-muted px-1 py-0.5 text-xs text-muted-foreground"
@@ -401,7 +417,10 @@ function RulesContextReference() {
                       string
                     </code>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell
+                    data-label={t("settings.refColDescription")}
+                    className="text-muted-foreground"
+                  >
                     {t("settings.refFnNormalizeCodec")}
                   </TableCell>
                 </TableRow>
@@ -450,7 +469,10 @@ function managedRuleLabel(key: string): string {
 
 function ManagedBadge({ managedKey }: { managedKey: string }) {
   return (
-    <Badge tone="info" className="ml-2 rounded-full text-[10px]">
+    <Badge
+      tone="info"
+      className="ml-2 rounded-full text-[10px] max-sm:text-[11px]"
+    >
       {managedRuleLabel(managedKey)}
     </Badge>
   );
@@ -533,7 +555,7 @@ function TrashLocalePacksCard({
           </Badge>
         </CardHeader>
         <CollapsibleContent>
-          <CardContent className="grid gap-2 md:grid-cols-2">
+          <CardContent className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {packs.map((record) => (
               <div
                 key={record.id}
@@ -660,13 +682,17 @@ function TemplateGrid({
             {t(`rules.template.${tpl.id}.description`)}
           </p>
           <div className="mt-2 flex items-center gap-2">
-            <Badge tone="neutral" className="text-[10px]">
+            <Badge tone="neutral" className="text-[10px] max-sm:text-[11px]">
               {t(`rules.category.${tpl.category}`)}
             </Badge>
             {tpl.appliedFacets
               ?.filter((f) => f.toLowerCase() !== tpl.category.toLowerCase())
               .map((f) => (
-                <Badge key={f} tone="info" className="text-[10px]">
+                <Badge
+                  key={f}
+                  tone="info"
+                  className="text-[10px] max-sm:text-[11px]"
+                >
                   {f}
                 </Badge>
               ))}
@@ -726,6 +752,12 @@ export function SettingsRulesSection({
     panelProps: sidePanelProps,
     close: closeSidePanel,
   } = useRuleSidePanels<ScoringSidePanel>();
+  const editingRuleSet = ruleSetRecords.find(
+    (record) => record.id === editingRuleSetId,
+  );
+  const editingDisabledReason = editingRuleSet
+    ? ruleDisabledReasonMessage(editingRuleSet, t)
+    : null;
   const [isArrImportOpen, setIsArrImportOpen] = React.useState(false);
   // Held here rather than in the lazy dialog, so a connected import keeps its
   // run and refreshes the rule list even after the dialog closes.
@@ -903,7 +935,7 @@ export function SettingsRulesSection({
               flush
             >
               <div className="overflow-x-auto">
-                <Table {...menuGesture}>
+                <Table stacked {...menuGesture}>
                   <TableHeader>
                     <TableRow>
                       {(
@@ -957,25 +989,35 @@ export function SettingsRulesSection({
                           >
                             {record.name}
                           </span>
-                          {record.disabledReason ? (
+                          {ruleDisabledReasonMessage(record, t) ? (
                             <p className="mt-1 max-w-md text-sm font-normal text-amber-400">
-                              {record.disabledReason}
+                              {ruleDisabledReasonMessage(record, t)}
                             </p>
                           ) : null}
                           {record.isManaged && record.managedKey ? (
                             <ManagedBadge managedKey={record.managedKey} />
                           ) : null}
                         </TableCell>
-                        <TableCell className="max-w-[200px] truncate text-muted-foreground">
+                        <TableCell
+                          data-label={t("settings.ruleDescription")}
+                          className="max-w-[200px] truncate text-muted-foreground"
+                        >
                           {record.description || "—"}
                         </TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.ruleAppliedFacets")}>
                           <FacetTags
                             values={record.appliedFacets}
-                            emptyLabel={t("uiAttr.Global")}
+                            emptyLabel={
+                              record.disabledReasonCode === "FACETS_UNREADABLE"
+                                ? "—"
+                                : t("uiAttr.Global")
+                            }
                           />
                         </TableCell>
-                        <TableCell className="text-center">
+                        <TableCell
+                          data-label={t("label.enabled")}
+                          className="text-center"
+                        >
                           <RenderBooleanIcon
                             value={record.enabled}
                             label={`${t("label.enabled")}: ${record.name}`}
@@ -1096,21 +1138,15 @@ export function SettingsRulesSection({
                       className="space-y-3"
                       onSubmit={submitRuleSet}
                     >
-                      {ruleSetRecords.find(
-                        (record) => record.id === editingRuleSetId,
-                      )?.disabledReason ? (
+                      {editingDisabledReason ? (
                         <p
                           role="status"
                           className="rounded-md border border-amber-500/30 p-3 text-sm text-amber-400"
                         >
-                          {
-                            ruleSetRecords.find(
-                              (record) => record.id === editingRuleSetId,
-                            )?.disabledReason
-                          }
+                          {editingDisabledReason}
                         </p>
                       ) : null}
-                      <div className="grid gap-3 md:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <label>
                           <Label className="mb-2 block">
                             {t("label.name")}
@@ -1216,7 +1252,7 @@ export function SettingsRulesSection({
                         />
                       </div>
 
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           id="settings-rule-save"
                           type="submit"

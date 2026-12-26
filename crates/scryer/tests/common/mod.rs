@@ -7,7 +7,6 @@ use std::{
     sync::{Arc, Once},
 };
 
-use async_graphql_axum::GraphQLRequest;
 use async_trait::async_trait;
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -15,6 +14,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, Request as HttpRequest, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use graphql_turbo_axum::GraphQLRequest;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tower::ServiceExt as _;
@@ -163,7 +163,10 @@ pub struct TestContext {
     /// a test starts it.
     pub transcode_link: Arc<scryer_interface_transcode_link::TranscodeLink>,
     /// The managed ffmpeg the app sees: none until a test sets one.
-    pub managed_ffmpeg: Arc<scryer_application::transcoding::local_ffmpeg::InMemoryManagedFfmpeg>,
+    pub managed_ffmpeg: Arc<scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary>,
+    /// The managed worker the app starts as its own worker: none until a
+    /// test sets one.
+    pub managed_worker: Arc<scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary>,
 }
 
 #[derive(Clone)]
@@ -291,6 +294,16 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
         self.wanted.get_acquisition_scope_state_by_id(id).await
     }
 
+    async fn get_acquisition_scope_state_by_id_reading(
+        &self,
+        id: &str,
+        explanation: scryer_application::ExplanationRead,
+    ) -> AppResult<Option<scryer_application::AcquisitionScopeState>> {
+        self.wanted
+            .get_acquisition_scope_state_by_id_reading(id, explanation)
+            .await
+    }
+
     async fn list_acquisition_scope_states(
         &self,
         query: scryer_application::AcquisitionScopeStatesQuery,
@@ -403,9 +416,10 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
     async fn list_latest_release_decisions_for_acquisition_scope_states(
         &self,
         ids: &[String],
+        explanation: scryer_application::ExplanationRead,
     ) -> AppResult<std::collections::HashMap<String, scryer_application::ReleaseDecision>> {
         self.wanted
-            .list_latest_release_decisions_for_acquisition_scope_states(ids)
+            .list_latest_release_decisions_for_acquisition_scope_states(ids, explanation)
             .await
     }
 
@@ -423,9 +437,10 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
         title_id: &str,
         limit: i64,
         offset: i64,
+        explanation: scryer_application::ExplanationRead,
     ) -> AppResult<Vec<scryer_application::ReleaseDecision>> {
         self.wanted
-            .list_release_decisions_for_title(title_id, limit, offset)
+            .list_release_decisions_for_title(title_id, limit, offset, explanation)
             .await
     }
 
@@ -434,9 +449,15 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
         wanted_item_id: &str,
         limit: i64,
         offset: i64,
+        explanation: scryer_application::ExplanationRead,
     ) -> AppResult<Vec<scryer_application::ReleaseDecision>> {
         self.wanted
-            .list_release_decisions_for_acquisition_scope_state(wanted_item_id, limit, offset)
+            .list_release_decisions_for_acquisition_scope_state(
+                wanted_item_id,
+                limit,
+                offset,
+                explanation,
+            )
             .await
     }
 
@@ -1354,7 +1375,10 @@ impl TestContext {
                 .with_scratch(app_data_dir.path().join("transcode-scratch")),
         );
         let managed_ffmpeg = Arc::new(
-            scryer_application::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::new(None),
+            scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary::new(None),
+        );
+        let managed_worker = Arc::new(
+            scryer_application::transcoding::local_ffmpeg::InMemoryManagedBinary::new(None),
         );
         let services = AppServices::builder(
             titles,
@@ -1407,12 +1431,8 @@ impl TestContext {
             .with_encryption_key(db.encryption_key_state()),
         ))
         .with_transcode_worker_connections(transcode_link.clone())
-        // The local transcode worker is this package's own binary, in its
-        // hidden worker mode. Cargo names it to integration tests only.
-        .with_transcode_worker_executable(
-            option_env!("CARGO_BIN_EXE_scryer").map(std::path::PathBuf::from),
-        )
         .with_managed_ffmpeg(managed_ffmpeg.clone())
+        .with_managed_worker(managed_worker.clone())
         // Scryer's own worker is tested whatever the runner's size.
         .with_host_tier(Some(scryer_application::host_tier::HostTier::Standard))
         .with_proxy_config_store(proxy_config_store)
@@ -1527,10 +1547,18 @@ impl TestContext {
             },
             facet_registry,
         );
+        // Turning transcoding on this machine on installs the managed worker
+        // when it is missing; a test reads its releases from a closed local
+        // port, so it never reaches GitHub. Tests that need the worker set
+        // `managed_worker` themselves.
+        scryer_application::testing::AppUseCaseTestExt::read_managed_worker_releases_from(
+            &app,
+            "http://127.0.0.1:9",
+        );
 
         // Build the GraphQL schema with authentication disabled.
         let auth_runtime = disabled_auth_runtime_handle();
-        let schema = build_schema(app.clone(), auth_runtime.clone());
+        let schema = build_schema(app.clone(), auth_runtime.clone()).expect("the schema is valid");
 
         // Start axum server on a random port
         let listener = TcpListener::bind("127.0.0.1:0")
@@ -1574,6 +1602,7 @@ impl TestContext {
             staged_nzb_dir,
             transcode_link,
             managed_ffmpeg,
+            managed_worker,
         }
     }
 
@@ -1961,6 +1990,7 @@ fn search_titles_batch_response(request: &Request) -> ResponseTemplate {
                 "total_results": 1,
                 "results": [{
                     "title_id": title_id,
+                    "is_adult": false,
                     "kind": "movie",
                     "primary_source": "tvdb",
                     "tvdb_id": tvdb_id,
@@ -2092,7 +2122,12 @@ fn build_test_router_with(
 ) -> Router {
     Router::new().route(
         "/graphql",
-        post(test_graphql_handler).with_state((app, schema, auth_runtime, request_loaders)),
+        post(test_graphql_handler)
+            // The body limit the product serves `/graphql` with.
+            .layer(graphql_turbo_axum::GraphQLOptions(
+                graphql_turbo::http::RequestOptions::default().max_json_size(64 * 1024 * 1024),
+            ))
+            .with_state((app, schema, auth_runtime, request_loaders)),
     )
 }
 
@@ -2206,7 +2241,7 @@ async fn test_graphql_handler(
     {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
-    let mut response = async_graphql_axum::GraphQLResponse::from(graphql_response).into_response();
+    let mut response = graphql_turbo_axum::GraphQLResponse::from(graphql_response).into_response();
     *response.status_mut() = response_status;
     response
 }
@@ -2222,7 +2257,7 @@ fn authorization_token_from_headers(headers: &HeaderMap) -> Option<&str> {
     Some(token)
 }
 
-fn graphql_response_status(request: &mut async_graphql::Request) -> StatusCode {
+fn graphql_response_status(request: &mut graphql_turbo::Request) -> StatusCode {
     let _ = request;
     StatusCode::OK
 }

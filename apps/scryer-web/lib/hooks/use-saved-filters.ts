@@ -19,6 +19,7 @@ export const SAVED_FILTER_SCOPES: readonly SavedFilterScope[] = [
   "WANTED",
   "CALENDAR",
   "HISTORY",
+  "FILES",
 ];
 
 export function savedFilterScopeForFacet(facet: Facet): SavedFilterScope {
@@ -42,6 +43,8 @@ export function savedFilterScopeLabelKey(scope: SavedFilterScope): string {
       return "nav.calendar";
     case "HISTORY":
       return "history.title";
+    case "FILES":
+      return "title.files";
   }
 }
 

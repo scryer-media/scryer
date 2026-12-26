@@ -90,10 +90,7 @@ impl LifecycleQualityProfiles {
     /// [`Self::main_id`] for `title` as it stands.
     pub(crate) fn main_id_of(&self, title: &scryer_domain::Title) -> Option<String> {
         self.main_id(
-            title
-                .tags
-                .iter()
-                .find_map(|tag| tag.strip_prefix(super::facts::QUALITY_PROFILE_TAG_PREFIX)),
+            title.options.quality_profile_id.as_deref(),
             &title.library_id,
             title.facet.as_str(),
         )
@@ -116,19 +113,15 @@ impl AppUseCase {
                 .map(|profile| profile.id.clone())
         };
         let mut by_facet = HashMap::new();
-        for facet in [
-            scryer_domain::MediaFacet::Movie,
-            scryer_domain::MediaFacet::Series,
-            scryer_domain::MediaFacet::Anime,
-        ] {
+        for definition in crate::facet_definitions() {
             if let Some(configured) = self
                 .read_setting_string_value_explicit(
                     crate::QUALITY_PROFILE_ID_KEY,
-                    Some(facet.as_str()),
+                    Some(definition.id),
                 )
                 .await?
             {
-                by_facet.insert(facet.as_str().to_string(), known(configured));
+                by_facet.insert(definition.id.to_string(), known(configured));
             }
         }
         let library_ids: Vec<String> = self
@@ -307,7 +300,8 @@ pub(crate) fn own_profile_switch_off(
     {
         return None;
     }
-    let provenance = serde_json::from_str::<serde_json::Value>(&run.provenance_json).ok()?;
+    let provenance =
+        scryer_codec::json::from_str::<serde_json::Value>(&run.provenance_json).ok()?;
     if provenance
         .get("profile_switched_off")
         .and_then(serde_json::Value::as_bool)
@@ -315,7 +309,7 @@ pub(crate) fn own_profile_switch_off(
     {
         return None;
     }
-    let before = serde_json::from_str::<serde_json::Value>(&run.before_state_json).ok()?;
+    let before = scryer_codec::json::from_str::<serde_json::Value>(&run.before_state_json).ok()?;
     if before
         .get("profile_slot")
         .and_then(serde_json::Value::as_str)

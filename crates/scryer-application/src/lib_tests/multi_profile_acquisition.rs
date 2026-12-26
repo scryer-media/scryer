@@ -781,10 +781,10 @@ async fn series_profiles_fixture_with_alias(
                 name: name.into(),
                 facet: MediaFacet::Series,
                 monitored: true,
-                tags: search_alias
-                    .map(|alias| format!("{}{alias}", scryer_domain::SEARCH_ALIASES_TAG_PREFIX))
-                    .into_iter()
-                    .collect(),
+                options: scryer_domain::TitleOptions {
+                    search_aliases: search_alias.map(str::to_owned).into_iter().collect(),
+                    ..Default::default()
+                },
                 ..Default::default()
             },
         )
@@ -1349,6 +1349,7 @@ async fn the_wanted_list_keeps_each_profile_view_and_row_apart() {
             crate::WantedViewFilter::default(),
             50,
             0,
+            crate::ExplanationRead::Read,
         )
         .await
         .expect("wanted list");
@@ -1374,6 +1375,7 @@ async fn missing_view_keys(fixture: &MultiProfileFixture) -> Vec<String> {
             crate::WantedViewFilter::default(),
             50,
             0,
+            crate::ExplanationRead::Read,
         )
         .await
         .expect("wanted list");
@@ -1660,7 +1662,7 @@ async fn seed_profile_file(
         size_bytes: 1_024,
         role: MediaFileRole::Primary,
         profile_slot,
-        scan_status: "scanned".to_string(),
+        scan_status: crate::MediaFileScanStatus::Scanned,
         quality_label: Some(quality.to_string()),
         resolution: Some(quality.to_string()),
         ..TitleMediaFile::default()
@@ -2021,7 +2023,7 @@ async fn landed_bars_read_added_profiles_once_per_page() {
                 size_bytes: 1_024,
                 role: MediaFileRole::Primary,
                 profile_slot,
-                scan_status: "scanned".to_string(),
+                scan_status: crate::MediaFileScanStatus::Scanned,
                 quality_label: Some(quality.to_string()),
                 resolution: Some(quality.to_string()),
                 ..TitleMediaFile::default()
@@ -2091,7 +2093,7 @@ async fn each_quality_profile_is_an_episode_cutoff_target_by_its_own_files() {
             size_bytes: 1_024,
             role: MediaFileRole::Primary,
             profile_slot,
-            scan_status: "scanned".to_string(),
+            scan_status: crate::MediaFileScanStatus::Scanned,
             quality_label: Some(quality.to_string()),
             resolution: Some(quality.to_string()),
             ..TitleMediaFile::default()
@@ -2286,8 +2288,10 @@ async fn a_search_naming_a_title_and_another_titles_wanted_item_is_refused() {
         .await
         .expect_err("the wanted item is another title's");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::acquisition::WANTED_ITEM_OTHER_TITLE)
+        refused
+            .validation_reason()
+            .and_then(crate::AcquisitionReason::parse),
+        Some(crate::AcquisitionReason::WantedItemOtherTitle)
     );
 
     let scopes = fixture

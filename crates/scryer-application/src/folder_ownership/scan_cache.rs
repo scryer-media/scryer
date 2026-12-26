@@ -762,12 +762,7 @@ impl ScanOwnershipContext {
         let stage = Instant::now();
         let roots: Vec<_> = match ScanFolderRoots::current_all() {
             Some(roots) => roots,
-            None => app
-                .all_library_root_folders()
-                .await?
-                .into_iter()
-                .map(|root| root.path)
-                .collect(),
+            None => app.all_library_root_paths().await?,
         };
         let roots_ms = elapsed_ms(stage);
         let title_id = title.id.clone();

@@ -29,6 +29,14 @@ export function facetSelectOptions<T extends string>(
     );
 }
 
+/** Whether any stored value names a facet this build does not know. */
+export function hasUnknownFacet(values: readonly string[]): boolean {
+  return values.some((value) => {
+    const facet = value.trim().toUpperCase();
+    return facet !== "" && !facetById(facet);
+  });
+}
+
 export function isFacetSelected<T extends string>(
   selected: readonly T[],
   value: T,

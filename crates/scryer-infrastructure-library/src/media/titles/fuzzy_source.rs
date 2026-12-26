@@ -175,7 +175,7 @@ impl TitleTermSource for DatastoreTitleTermSource {
             SqlArg::Text(format!("{lenient_query}%")),
             SqlArg::I64(lanes.prefix),
             SqlArg::I64(lanes.contains),
-            SqlArg::Json(serde_json::Value::from(term_ids.to_vec())),
+            scryer_infrastructure_sql::json::json_list_arg(term_ids),
             SqlArg::Text(format!("%{lenient_query}%")),
         ];
         if facets.len() < 3 {

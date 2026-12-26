@@ -11,18 +11,17 @@
 use crate::lifecycle_rules::maintainerr::{
     ArrKind, MAINTAINERR_FAILED_NAME_PREFIX, MAINTAINERR_NAME_PREFIX, MaintainerrDiagnostic,
     MaintainerrDiagnosticSeverity, MaintainerrRuleStatus, MaintainerrTranslateContext,
-    MaintainerrTranslatedRule, codes, translate_maintainerr_rule_group_values,
+    MaintainerrTranslatedRule, codes, translate_decoded_maintainerr_rule_groups,
 };
 use crate::lifecycle_rules::service::LifecycleRuleDraft;
 use crate::rule_import::{
     FetchedMaintainerrRules, MAX_ITEMS, PlannedRuleImportItem, PlannedRuleImportTranslation,
-    RuleImportFact, RuleImportItemState, RuleImportPlanContext, RuleImportSaveContext,
-    RuleImportSaveOutcome, refusal,
+    RuleImportFact, RuleImportFactDetails, RuleImportFactSeverity, RuleImportItemState,
+    RuleImportPlanContext, RuleImportSaveContext, RuleImportSaveOutcome, refusal,
 };
 use crate::rules::builder_model::BuilderModelChange;
 use crate::{AppError, AppResult, AppUseCase};
 use scryer_domain::User;
-use serde_json::json;
 
 pub mod reasons {
     /// The rule group could not be translated, so it was saved as a disabled
@@ -50,13 +49,14 @@ pub struct PlannedMaintainerrLifecycleRule {
 
 fn diagnostic_fact(diagnostic: MaintainerrDiagnostic) -> RuleImportFact {
     let severity = match diagnostic.severity {
-        MaintainerrDiagnosticSeverity::Error => "ERROR",
-        MaintainerrDiagnosticSeverity::Warning => "WARNING",
+        MaintainerrDiagnosticSeverity::Error => RuleImportFactSeverity::Error,
+        MaintainerrDiagnosticSeverity::Warning => RuleImportFactSeverity::Warning,
     };
-    RuleImportFact::new(diagnostic.code, diagnostic.message).with_details(json!({
-        "severity": severity,
-        "ruleIndex": diagnostic.rule_index,
-    }))
+    RuleImportFact::new(diagnostic.code, diagnostic.message).with_details(RuleImportFactDetails {
+        severity: Some(severity),
+        rule_index: Some(diagnostic.rule_index),
+        ..RuleImportFactDetails::default()
+    })
 }
 
 /// The warning that a group tied to one media-server library imports as a
@@ -139,11 +139,11 @@ pub fn plan_maintainerr_rule_import(
     ] {
         for (settings_id, body) in profiles {
             translate
-                .add_arr_profile_values(kind, *settings_id, body)
+                .add_decoded_arr_profiles(kind, *settings_id, body)
                 .map_err(|refusal| refusal.into_app_error())?;
         }
     }
-    let translated = translate_maintainerr_rule_group_values(
+    let translated = translate_decoded_maintainerr_rule_groups(
         &fetched.rule_groups,
         &fetched.constants,
         &translate,

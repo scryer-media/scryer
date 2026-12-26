@@ -42,8 +42,8 @@ use crate::folder_ownership::{
     title_owns_folder,
 };
 use crate::library_scan_unmatched::{
-    LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER, build_title_bound_unmatched_scan_item,
-    clear_library_scan_unmatched_item, persist_library_scan_unmatched_item,
+    LibraryScanReason, build_title_bound_unmatched_scan_item, clear_library_scan_unmatched_item,
+    persist_library_scan_unmatched_item,
 };
 use crate::stored_paths::{
     path_to_stored_string, stored_path_is_within_folder, stored_path_to_path_buf,
@@ -156,7 +156,7 @@ pub struct DisplacedTitleRepair {
     /// The folder it no longer owns.
     pub previous_folder_path: String,
     /// Reason code recorded on its unmatched-discovery item.
-    pub repair_reason_code: String,
+    pub repair_reason_code: crate::StoredPendingImportReason,
 }
 
 /// Everything the **Change folder** dialog must state before the user confirms
@@ -276,7 +276,7 @@ async fn tracked_media_count_in_folder(
         .services
         .library
         .media_files
-        .list_media_files_for_title(title_id)
+        .list_media_file_summaries_for_title(title_id)
         .await?
         .into_iter()
         .filter(|media_file| stored_path_is_within_folder(folder, &media_file.file_path))
@@ -299,7 +299,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -317,7 +317,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::location::LIBRARY_NOT_FOUND,
+                    crate::LocationReason::LibraryNotFound,
                     format!("library {}", title.library_id),
                 )
             })?;
@@ -325,7 +325,7 @@ impl AppUseCase {
         let selected_folder = folder_path.trim();
         if selected_folder.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::FOLDER_PATH_REQUIRED,
+                crate::LocationReason::FolderPathRequired,
                 "folder path is required",
             ));
         }
@@ -333,7 +333,7 @@ impl AppUseCase {
         // would pass for a folder inside the root.
         if crate::title_folder_rules::path_has_dot_segments(selected_folder) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::PATH_COMPONENT_INVALID,
+                crate::LocationReason::PathComponentInvalid,
                 format!("folder {selected_folder} must not contain . or .. components"),
             ));
         }
@@ -347,7 +347,7 @@ impl AppUseCase {
             .cloned()
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::location::FOLDER_NOT_INSIDE_ROOT_LIBRARY,
+                    crate::LocationReason::FolderNotInsideRootLibrary,
                     format!(
                         "folder {} is not inside a root of library {}",
                         crate::stored_paths::stored_path_to_display_string(&selected_folder),
@@ -358,7 +358,7 @@ impl AppUseCase {
 
         if crate::folder_ownership::folder_spans_a_library_root(self, &selected_folder).await? {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::FOLDER_NOT_TITLE_BOUNDARY,
+                crate::LocationReason::FolderNotTitleBoundary,
                 format!(
                     "folder {} is a library root, not a title folder",
                     crate::stored_paths::stored_path_to_display_string(&selected_folder)
@@ -372,7 +372,7 @@ impl AppUseCase {
         let resolved_root = crate::folder_ownership::resolved_folder_identity(&root_path)?;
         if resolved == resolved_root || !resolved.starts_with(&resolved_root) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::PATH_OUTSIDE_LIBRARY_ROOT,
+                crate::LocationReason::PathOutsideLibraryRoot,
                 "selected folder resolves outside its library root",
             ));
         }
@@ -419,7 +419,7 @@ impl AppUseCase {
                             return Err(crate::library_discovery::existing_title_boundary_refusal());
                         }
                         return Err(AppError::validation_refused(
-                            crate::error_reasons::location::SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER,
+                            crate::LocationReason::SelectedFolderOverlapsAnotherTitleSFolder,
                             "selected folder overlaps another title's folder; no ownership was changed",
                         ));
                     }
@@ -440,6 +440,27 @@ impl AppUseCase {
         let owner =
             crate::folder_ownership::find_other_folder_owner(self, &title, &selected_folder)
                 .await?;
+        let owner = match owner {
+            Some(owner) => Some(
+                self.services
+                    .catalog
+                    .titles
+                    .get_by_id_without_external_ids(&owner.title_id)
+                    .await?
+                    // Its facet cannot be read, so it can neither trade
+                    // folders nor be made to give this one up.
+                    .ok_or_else(|| {
+                        AppError::validation_refused(
+                            crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
+                            format!(
+                                "folder {selected_folder} is already owned by title {}",
+                                owner.title_name
+                            ),
+                        )
+                    })?,
+            ),
+            None => None,
+        };
         if empty_folder_repair && owner.is_some() {
             return Err(crate::library_discovery::existing_title_boundary_refusal());
         }
@@ -606,7 +627,7 @@ impl AppUseCase {
                 self.apply_folder_assignment(actor, context).await
             }
             (FolderMatchOwnership::Unowned, resolution) => Err(AppError::validation_refused(
-                crate::error_reasons::location::FOLDER_NOT_OWNED_ANOTHER_TITLE,
+                crate::LocationReason::FolderNotOwnedAnotherTitle,
                 format!(
                     "folder {} is not owned by another title; resolution {} does not apply",
                     crate::stored_paths::stored_path_to_display_string(&context.selected_folder),
@@ -618,7 +639,7 @@ impl AppUseCase {
             (FolderMatchOwnership::OwnedByAnotherTitle, FolderMatchResolution::Assign) => {
                 let owner = context.owner.as_ref().expect("owner present");
                 Err(AppError::validation_refused(
-                    crate::error_reasons::location::FOLDER_ALREADY_OWNED_TITLE,
+                    crate::LocationReason::FolderAlreadyOwnedTitle,
                     format!(
                         "folder {} is already owned by title {}; choose swap or take over",
                         crate::stored_paths::stored_path_to_display_string(
@@ -820,7 +841,7 @@ impl AppUseCase {
             .current_folder()
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::location::TITLE_OWNS_NO_FOLDER_SWAP,
+                    crate::LocationReason::TitleOwnsNoFolderSwap,
                     format!(
                         "title {} owns no folder to swap; take over the folder instead",
                         context.title.name
@@ -832,7 +853,7 @@ impl AppUseCase {
         // rescan would then read every file under it as its own.
         if context.current_folder_spans_a_library_root {
             return Err(AppError::validation_refused(
-                crate::error_reasons::location::RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP,
+                crate::LocationReason::RecordedFolderLibraryRootNotFolderSwap,
                 format!(
                     "the recorded folder for {} ({}) is a library root, not a folder to swap; take over the folder instead",
                     context.title.name,
@@ -1002,7 +1023,7 @@ impl AppUseCase {
                 title_id: owner.id,
                 title_name: owner.name,
                 previous_folder_path: owner_folder,
-                repair_reason_code: LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER.to_string(),
+                repair_reason_code: LibraryScanReason::FolderOwnershipChangedByUser.into(),
             }),
         })
     }
@@ -1043,7 +1064,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })
@@ -1078,7 +1099,7 @@ impl AppUseCase {
             &display_name,
             &displaced.name,
             displaced.year.map(|year| year as u32),
-            LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER,
+            LibraryScanReason::FolderOwnershipChangedByUser,
             // Folder-shaped, so there is no single file size to record.
             None,
         );
@@ -1086,7 +1107,7 @@ impl AppUseCase {
         tracing::info!(
             title_id = %displaced.id,
             folder_path = %displaced_folder,
-            reason_code = LIBRARY_SCAN_FOLDER_OWNERSHIP_CHANGED_BY_USER,
+            reason_code = %LibraryScanReason::FolderOwnershipChangedByUser,
             "title displaced by a folder takeover now needs repair"
         );
         Ok(())

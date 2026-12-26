@@ -498,6 +498,8 @@ impl MediaFileRepository for FailingPathUpdateMediaFileRepo {
 
 async fn seed_title(ctx: &TestContext, id: &str) -> Title {
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: "Test Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -562,6 +564,8 @@ async fn seed_title_for_library(
             .map(|root| root.id.clone())
             .expect("library should have a root at the seeded path");
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -1083,8 +1087,8 @@ async fn upgrade_is_refused_when_the_renumbered_placement_holds_other_content() 
     };
 
     assert!(
-        error.reason()
-            == Some(scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED),
+        scryer_application::ImportReason::of(&error)
+            == Some(scryer_application::ImportReason::DestinationParentChanged),
         "{error}"
     );
     assert_eq!(
@@ -1153,7 +1157,7 @@ async fn upgrade_refuses_an_incumbent_of_another_quality_profile() {
     };
     assert_eq!(
         rejection.recycle_reason,
-        scryer_application::error_reasons::import::INCUMBENT_OTHER_QUALITY_PROFILE
+        scryer_application::ImportReason::IncumbentOtherQualityProfile.code()
     );
     assert_eq!(
         std::fs::read(&old_path).expect("the incumbent stays"),
@@ -2077,6 +2081,8 @@ async fn housekeeping_reconciles_same_path_guard_before_db_swap() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-recovery".to_string(),
         name: "Recovery Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -2260,6 +2266,8 @@ async fn recover_old_moved_guard(staged: StagedReplacement) -> bool {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-old-moved-recovery".to_string(),
         name: "Old Moved Recovery Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -2422,6 +2430,8 @@ async fn housekeeping_skips_recent_same_path_guard() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-recent-recovery".to_string(),
         name: "Recent Recovery Movie".to_string(),
         facet: MediaFacet::Movie,
@@ -2565,6 +2575,8 @@ async fn housekeeping_disposes_db_swapped_guard_with_encoded_media_root() {
         .expect("create library");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: "title-encoded-recovery".to_string(),
         name: "Encoded Recovery Movie".to_string(),
         facet: MediaFacet::Movie,

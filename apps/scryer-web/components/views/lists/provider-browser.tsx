@@ -96,7 +96,7 @@ export function ProviderBrowser({
   return (
     <div
       id="lists-catalog"
-      className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]"
+      className="grid grid-cols-1 gap-4 md:grid-cols-[220px_minmax(0,1fr)]"
     >
       {catalog.length === 0 ? (
         <p

@@ -1690,7 +1690,9 @@ impl AppUseCase {
                 {
                     return None;
                 }
-                if summary.episode_id.is_none() && title.facet != MediaFacet::Movie {
+                if summary.episode_id.is_none()
+                    && crate::facet_definition(&title.facet).has_episodes
+                {
                     return None;
                 }
                 if summary.episode_id.is_none()

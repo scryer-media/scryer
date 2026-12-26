@@ -775,7 +775,7 @@ function RenameTokenReferenceList({
       <h3 className="text-xs font-semibold uppercase text-muted-foreground">
         {t("settings.renameReferenceTokens")}
       </h3>
-      <div className="grid gap-1.5 2xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-1.5 2xl:grid-cols-2">
         {tokens.map((item) => (
           <div
             key={item.token}
@@ -800,7 +800,7 @@ function RenameTokenReferenceList({
                     <button
                       type="button"
                       aria-label={applicabilityLabels[scope]}
-                      className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
+                      className="touch-target inline-flex size-7 items-center justify-center rounded-full border border-border bg-background/70 text-muted-foreground transition-colors hover:border-[var(--scry-accent)] hover:bg-accent hover:text-foreground"
                       onClick={() => applicabilityActions[scope](item.token)}
                     >
                       <Icon className="size-3.5" aria-hidden="true" />
@@ -866,7 +866,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           <p className="mt-1 text-xs leading-snug text-muted-foreground">
             {t("settings.renameFunctionWhitespaceDescription")}
           </p>
-          <div className="mt-2 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
             {RENAME_SPACE_FILTER_REFERENCES.map((item) => (
               <div
                 key={item.code}
@@ -883,7 +883,7 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
           <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
             <p className="text-sm font-medium text-card-foreground">
               {t("settings.renameFunctionPaddingTitle")}
@@ -969,7 +969,7 @@ function RenameSettingsSection({
   children?: React.ReactNode;
 }) {
   return (
-    <section className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 sm:p-6">
+    <section className="rounded-[16px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-3 sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <Icon className="h-[17px] w-[17px] text-[var(--scry-accent-text)]" />

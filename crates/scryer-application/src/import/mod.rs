@@ -7,6 +7,7 @@ pub(crate) mod archive_extractor;
 #[path = "archive_extractor_stub.rs"]
 pub(crate) mod archive_extractor;
 pub(crate) mod archive_passwords;
+pub(crate) mod attention_code;
 pub(crate) mod checks;
 pub mod completed_download;
 pub(crate) mod coverage_validation;
@@ -19,6 +20,7 @@ pub mod failed_download;
 pub(crate) mod parameters;
 pub(crate) mod post_download_gate;
 pub mod post_processing;
+pub(crate) mod refusal;
 pub(crate) mod seeding_gate;
 pub(crate) mod source_fault;
 pub(crate) mod srrdb;

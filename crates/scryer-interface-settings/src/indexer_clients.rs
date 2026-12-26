@@ -1,46 +1,22 @@
-use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
-use scryer_application::indexer_clients::{
-    IndexerClientConfiguration, IndexerClientGrant, IndexerClientProtocol, IndexerClientRecord,
-    IndexerClientUseOutcome,
-};
-use scryer_interface_core::{
-    AuthlessDefaultSession, InteractiveSession, actor_from_ctx, app_from_ctx,
-    auth_runtime_from_ctx, mfa_verification_from_ctx, to_gql_error,
-};
+use crate::resolve::*;
+use graphql_turbo::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
+
 use scryer_interface_media::types::Long;
 
 /// Compatibility protocol an indexer client may use.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
-enum IndexerClientProtocolValue {
+pub(crate) enum IndexerClientProtocolValue {
     /// Newznab feeds for Usenet releases.
     Newznab,
     /// Torznab feeds for torrent releases.
     Torznab,
 }
 
-impl From<IndexerClientProtocolValue> for IndexerClientProtocol {
-    fn from(value: IndexerClientProtocolValue) -> Self {
-        match value {
-            IndexerClientProtocolValue::Newznab => Self::Newznab,
-            IndexerClientProtocolValue::Torznab => Self::Torznab,
-        }
-    }
-}
-
-impl From<IndexerClientProtocol> for IndexerClientProtocolValue {
-    fn from(value: IndexerClientProtocol) -> Self {
-        match value {
-            IndexerClientProtocol::Newznab => Self::Newznab,
-            IndexerClientProtocol::Torznab => Self::Torznab,
-        }
-    }
-}
-
 /// How Scryer finished preparing the most recent request from an indexer client.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
-enum IndexerClientRequestOutcomeValue {
+pub(crate) enum IndexerClientRequestOutcomeValue {
     /// A capabilities response was prepared.
     CapsReady,
     /// A search page was prepared with every granted source answering.
@@ -57,143 +33,63 @@ enum IndexerClientRequestOutcomeValue {
     Failed,
 }
 
-impl From<IndexerClientUseOutcome> for IndexerClientRequestOutcomeValue {
-    fn from(value: IndexerClientUseOutcome) -> Self {
-        match value {
-            IndexerClientUseOutcome::CapsReady => Self::CapsReady,
-            IndexerClientUseOutcome::SearchReady => Self::SearchReady,
-            IndexerClientUseOutcome::SearchPartial => Self::SearchPartial,
-            IndexerClientUseOutcome::ArtifactReady => Self::ArtifactReady,
-            IndexerClientUseOutcome::Refused => Self::Refused,
-            IndexerClientUseOutcome::Unavailable => Self::Unavailable,
-            IndexerClientUseOutcome::Failed => Self::Failed,
-        }
-    }
-}
-
-/// Reads a persisted outcome code back into its outcome. A code this build
-/// does not write maps to null rather than failing the whole client list.
-fn stored_outcome(code: &str) -> Option<IndexerClientRequestOutcomeValue> {
-    [
-        IndexerClientUseOutcome::CapsReady,
-        IndexerClientUseOutcome::SearchReady,
-        IndexerClientUseOutcome::SearchPartial,
-        IndexerClientUseOutcome::ArtifactReady,
-        IndexerClientUseOutcome::Refused,
-        IndexerClientUseOutcome::Unavailable,
-        IndexerClientUseOutcome::Failed,
-    ]
-    .into_iter()
-    .find(|outcome| outcome.code() == code)
-    .map(Into::into)
-}
-
 #[derive(InputObject)]
 /// Explicit access to one existing source, including a managed child.
-struct IndexerClientGrantInput {
+pub(crate) struct IndexerClientGrantInput {
     /// Existing indexer configuration identity.
-    indexer_id: ID,
+    pub(crate) indexer_id: ID,
     /// Null permits all source categories; an empty list permits none.
-    categories: Option<Vec<String>>,
+    pub(crate) categories: Option<Vec<String>>,
 }
 
 #[derive(InputObject)]
 /// Operator configuration for a client sharing Scryer's existing indexers.
-struct IndexerClientConfigurationInput {
+pub(crate) struct IndexerClientConfigurationInput {
     /// Operator-visible client name.
-    name: String,
+    pub(crate) name: String,
     /// Whether this client may authenticate.
-    enabled: bool,
+    pub(crate) enabled: bool,
     /// Compatibility protocols this key is allowed to access.
-    protocols: Vec<IndexerClientProtocolValue>,
+    pub(crate) protocols: Vec<IndexerClientProtocolValue>,
     /// Explicit source and category grants; an empty list grants no sources.
-    grants: Vec<IndexerClientGrantInput>,
-}
-
-impl From<IndexerClientConfigurationInput> for IndexerClientConfiguration {
-    fn from(value: IndexerClientConfigurationInput) -> Self {
-        Self {
-            name: value.name,
-            enabled: value.enabled,
-            protocols: value.protocols.into_iter().map(Into::into).collect(),
-            grants: value
-                .grants
-                .into_iter()
-                .map(|grant| IndexerClientGrant {
-                    indexer_id: grant.indexer_id.to_string(),
-                    categories: grant.categories,
-                })
-                .collect(),
-        }
-    }
+    pub(crate) grants: Vec<IndexerClientGrantInput>,
 }
 
 #[derive(SimpleObject)]
 /// Effective access to one existing indexer.
-struct IndexerClientGrantPayload {
+pub(crate) struct IndexerClientGrantPayload {
     /// Existing indexer configuration identity.
-    indexer_id: ID,
+    pub(crate) indexer_id: ID,
     /// Null permits all categories; an empty list permits none.
-    categories: Option<Vec<String>>,
+    pub(crate) categories: Option<Vec<String>>,
 }
 
 /// Management record for an indexer client. This projection intentionally has
 /// no lookup identifier or key verification material.
 #[derive(SimpleObject)]
-struct IndexerClientPayload {
+pub(crate) struct IndexerClientPayload {
     /// Stable client identity.
-    id: ID,
+    pub(crate) id: ID,
     /// Operator-visible name.
-    name: String,
+    pub(crate) name: String,
     /// Whether this client may authenticate.
-    enabled: bool,
+    pub(crate) enabled: bool,
     /// Allowed compatibility protocols.
-    protocols: Vec<IndexerClientProtocolValue>,
+    pub(crate) protocols: Vec<IndexerClientProtocolValue>,
     /// Explicit source and category grants.
-    grants: Vec<IndexerClientGrantPayload>,
+    pub(crate) grants: Vec<IndexerClientGrantPayload>,
     /// Whether the client has a key that has not been revoked.
-    key_active: bool,
+    pub(crate) key_active: bool,
     /// Current client revision required by update, rotate and revoke.
-    revision: Long,
+    pub(crate) revision: Long,
     /// When the most recent request from this client was recorded, or null if never.
-    last_used_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub(crate) last_used_at: Option<chrono::DateTime<chrono::Utc>>,
     /// Outcome of the most recently recorded request, or null if none was recorded.
-    last_outcome: Option<IndexerClientRequestOutcomeValue>,
+    pub(crate) last_outcome: Option<IndexerClientRequestOutcomeValue>,
     /// When this client was created.
-    created_at: chrono::DateTime<chrono::Utc>,
+    pub(crate) created_at: chrono::DateTime<chrono::Utc>,
     /// When its configuration or key last changed.
-    updated_at: chrono::DateTime<chrono::Utc>,
-}
-
-impl From<IndexerClientRecord> for IndexerClientPayload {
-    fn from(value: IndexerClientRecord) -> Self {
-        Self {
-            id: value.id.into(),
-            name: value.configuration.name,
-            enabled: value.configuration.enabled,
-            protocols: value
-                .configuration
-                .protocols
-                .into_iter()
-                .map(Into::into)
-                .collect(),
-            grants: value
-                .configuration
-                .grants
-                .into_iter()
-                .map(|grant| IndexerClientGrantPayload {
-                    indexer_id: grant.indexer_id.into(),
-                    categories: grant.categories,
-                })
-                .collect(),
-            key_active: value.secret_hash.is_some(),
-            revision: Long::from_u64_saturating(value.revision),
-            last_used_at: value.last_used_at,
-            last_outcome: value.last_outcome_code.as_deref().and_then(stored_outcome),
-            created_at: value.created_at,
-            updated_at: value.updated_at,
-        }
-    }
+    pub(crate) updated_at: chrono::DateTime<chrono::Utc>,
 }
 
 #[derive(SimpleObject)]
@@ -203,31 +99,6 @@ struct IssuedIndexerClientKeyPayload {
     client: IndexerClientPayload,
     /// Returned once. Scryer does not persist this secret.
     api_key: String,
-}
-
-/// A signed-in session, or the default actor while form login is off for the
-/// whole instance. While login is on, the default actor is the local-IP login
-/// bypass and is refused. Login is read live so a change applies to the next
-/// request.
-fn management_session(ctx: &Context<'_>) -> bool {
-    if ctx.data_opt::<AuthlessDefaultSession>().is_some() {
-        return !auth_runtime_from_ctx(ctx)
-            .snapshot()
-            .effective_form_login_enabled;
-    }
-    ctx.data_opt::<InteractiveSession>().is_some()
-}
-
-fn revision(value: Long) -> GqlResult<u64> {
-    u64::try_from(value.0)
-        .ok()
-        .filter(|revision| *revision > 0)
-        .ok_or_else(|| {
-            to_gql_error(scryer_application::AppError::validation_refused(
-                scryer_application::error_reasons::indexer_clients::CONFIGURATION_CHANGED,
-                "Indexer client revision is invalid; reload it",
-            ))
-        })
 }
 
 #[derive(Default)]

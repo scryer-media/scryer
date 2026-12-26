@@ -8,9 +8,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use async_graphql::parser::Positioned;
-use async_graphql::parser::parse_schema;
-use async_graphql::parser::types::{
+use graphql_turbo::parser::Positioned;
+use graphql_turbo::parser::parse_schema;
+use graphql_turbo::parser::types::{
     BaseType, InputValueDefinition, Type, TypeKind, TypeSystemDefinition,
 };
 

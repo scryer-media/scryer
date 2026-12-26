@@ -7,8 +7,7 @@ use std::net::IpAddr;
 use std::time::SystemTime;
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
 use scryer_domain::{
     ActorCapability, AppPermission, CallerAuthentication, ExternalAccountProvider,
@@ -108,7 +107,7 @@ pub(crate) fn random_token() -> AppResult<String> {
     SystemRandom::new()
         .fill(&mut bytes)
         .map_err(|_| AppError::Repository("failed to generate a random value".into()))?;
-    Ok(URL_SAFE_NO_PAD.encode(bytes))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(bytes))
 }
 
 fn unix_now() -> i64 {
@@ -683,7 +682,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;
@@ -1042,7 +1041,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::security::USER_NOT_FOUND,
+                    crate::SecurityReason::UserNotFound,
                     format!("user {user_id}"),
                 )
             })?;

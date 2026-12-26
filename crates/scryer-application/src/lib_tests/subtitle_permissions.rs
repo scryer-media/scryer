@@ -297,12 +297,18 @@ impl crate::SubtitleProviderConfigRepository for StubSubtitleProviderConfigRepo 
         &self,
         update: crate::SubtitleProviderConfigUpdate,
     ) -> AppResult<SubtitleProviderConfig> {
-        let configs = self.configs.lock().await;
-        configs
-            .iter()
+        let mut configs = self.configs.lock().await;
+        let config = configs
+            .iter_mut()
             .find(|config| config.id == update.id)
-            .cloned()
-            .ok_or_else(|| AppError::NotFound(format!("subtitle provider config {}", update.id)))
+            .ok_or_else(|| AppError::NotFound(format!("subtitle provider config {}", update.id)))?;
+        if let Some(name) = update.name {
+            config.name = name;
+        }
+        if let Some(enabled_facets) = update.enabled_facets {
+            config.enabled_facets = enabled_facets;
+        }
+        Ok(config.clone())
     }
 
     async fn delete(&self, id: &str) -> AppResult<()> {
@@ -311,13 +317,16 @@ impl crate::SubtitleProviderConfigRepository for StubSubtitleProviderConfigRepo 
     }
 }
 
+/// Calls recorded in order.
+type Recorded<T> = Arc<std::sync::Mutex<Vec<T>>>;
+
 /// What the stub provider answers, and a record of what it was asked.
 #[derive(Clone, Default)]
 struct StubSearchControl {
     /// `(title, language)` of every search, in order.
     searches: Arc<std::sync::Mutex<Vec<(String, String)>>>,
     /// `(season, episode)` of every search, in order.
-    episodes: Arc<std::sync::Mutex<Vec<(Option<i32>, Option<i32>)>>>,
+    episodes: Recorded<(Option<i32>, Option<i32>)>,
     /// When set, only these languages have a subtitle; the default finds every
     /// language.
     found_languages: Arc<std::sync::Mutex<Option<HashSet<String>>>>,
@@ -339,7 +348,7 @@ struct StubSearchControl {
     /// When set, a cleanup plugin is installed that answers these bytes.
     cleanup_output: Arc<std::sync::Mutex<Option<Vec<u8>>>>,
     /// The staged stream of every generate call, and where it was staged.
-    generated_from: Arc<std::sync::Mutex<Vec<(std::path::PathBuf, Vec<u8>)>>>,
+    generated_from: Recorded<(std::path::PathBuf, Vec<u8>)>,
     /// The content of every cleanup call.
     cleaned: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
     /// When set, every generate call waits for a permit of this gate.
@@ -471,13 +480,12 @@ impl crate::ports::SubtitleSyncClient for StubSyncClient {
     async fn align_subtitle(
         &self,
         job: crate::ports::SubtitleSyncJob,
-    ) -> AppResult<scryer_plugin_sdk::SubtitleSyncAlignResponse> {
-        use base64::Engine as _;
-        Ok(scryer_plugin_sdk::SubtitleSyncAlignResponse {
+    ) -> AppResult<crate::ports::SubtitleSyncAlignment> {
+        Ok(crate::ports::SubtitleSyncAlignment {
             applied: true,
             offset_ms: -1500,
-            rewritten_subtitle: Some(scryer_plugin_sdk::SubtitleSyncRewrittenSubtitle {
-                content_base64: base64::engine::general_purpose::STANDARD.encode(&self.rewrite),
+            rewritten_subtitle: Some(crate::ports::SubtitleSyncRewrite {
+                content: self.rewrite.clone(),
                 format: job.subtitle_format,
             }),
             score: Some(42.0),
@@ -556,7 +564,7 @@ impl crate::SubtitleProviderClient for StubGeneratorClient {
             .cleaned
             .lock()
             .unwrap()
-            .push(request.content.clone());
+            .push(request.content.to_vec());
         let content = self
             .control
             .cleanup_output
@@ -676,11 +684,7 @@ fn stub_provider_config() -> SubtitleProviderConfig {
         name: "Stub subtitles".to_string(),
         provider_type: STUB_PROVIDER_TYPE.to_string(),
         config_json: "{}".to_string(),
-        enabled_facets: vec![
-            "movie".to_string(),
-            "series".to_string(),
-            "anime".to_string(),
-        ],
+        enabled_facets: scryer_domain::StoredFacets::read(["movie", "series", "anime"]),
         is_enabled: true,
         last_health_status: None,
         last_error: None,
@@ -1882,6 +1886,52 @@ async fn subtitle_missing_batch_asks_for_the_episode_a_series_file_is_linked_to(
     );
 }
 
+/// A stored row whose facet cannot be read is not searched for.
+#[tokio::test]
+async fn subtitle_missing_batch_leaves_out_a_row_with_an_unreadable_facet() {
+    let (fixture, title_id, _) = seed_subtitle_batch_linking(1).await;
+    let title = fixture
+        .app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title_id)
+        .await
+        .unwrap()
+        .unwrap();
+    fixture
+        .app
+        .services
+        .workflow
+        .subtitle_wanted
+        .apply_subtitle_missing_changes(
+            &[crate::subtitles::missing::SubtitleMissingRow {
+                media_file_id: fixture.series_media_file_id.clone(),
+                title_id: title_id.clone(),
+                library_id: title.library_id.clone(),
+                facet: "synthetic-facet".to_string(),
+                monitored: true,
+                sort_title: title.name.clone(),
+                missing: vec![wanted("swe")],
+                due_at: crate::subtitles::missing::due_now(),
+                ocr_state: None,
+                ocr_failure_reason: None,
+            }],
+            &[],
+        )
+        .await
+        .unwrap();
+    let files = fixture
+        .app
+        .missing_batch_files(
+            std::slice::from_ref(&title.library_id),
+            crate::subtitles::missing::SubtitleMissingOcrFilter::Any,
+        )
+        .await
+        .unwrap();
+    assert!(files.is_empty());
+}
+
 /// A file linked to two episodes is for no single one: the batch asks for
 /// none and leaves the episode to the release name.
 #[tokio::test]
@@ -1991,8 +2041,10 @@ async fn subtitle_batch_validates_selection_and_permissions_before_acceptance() 
             .await
             .unwrap_err();
         assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::subtitles::BATCH_SELECTION_INVALID)
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::BatchSelectionInvalid)
         );
     }
     for actor in [
@@ -2013,8 +2065,10 @@ async fn subtitle_batch_validates_selection_and_permissions_before_acceptance() 
         .await
         .unwrap_err();
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::BATCH_DISABLED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::BatchDisabled)
     );
     app.upsert_system_setting_json("subtitles.enabled", &true, None)
         .await
@@ -2026,8 +2080,9 @@ async fn subtitle_batch_validates_selection_and_permissions_before_acceptance() 
         app.start_episode_subtitle_search(&fixture.admin, &title_id, episodes)
             .await
             .unwrap_err()
-            .validation_reason(),
-        Some(crate::error_reasons::subtitles::BATCH_LANGUAGES_REQUIRED)
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::BatchLanguagesRequired)
     );
     assert!(
         app.active_job_runs(&fixture.admin)
@@ -2052,7 +2107,7 @@ async fn subtitle_batch_rechecks_revoked_permissions_after_waiting_for_a_file() 
             permissions: *permissions,
         })
         .collect();
-    set_test_library_grants(&app, &actor.id, grants)
+    set_test_library_grants(app, &actor.id, grants)
         .await
         .unwrap();
     let guard = app
@@ -2074,7 +2129,7 @@ async fn subtitle_batch_rechecks_revoked_permissions_after_waiting_for_a_file() 
             .len(),
         1
     );
-    set_test_library_grants(&app, &actor.id, vec![])
+    set_test_library_grants(app, &actor.id, vec![])
         .await
         .unwrap();
     drop(guard);
@@ -2335,8 +2390,10 @@ async fn subtitle_batch_is_refused_for_a_facet_turned_off() {
         .await
         .unwrap_err();
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::settings::FACET_DISABLED)
+        error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::FacetDisabled)
     );
     assert!(
         app.active_job_runs(&fixture.admin)
@@ -2584,6 +2641,39 @@ async fn subtitle_batch_periodic_unavailable_provider_stops_before_library_walk(
     );
 }
 
+/// The provider form always sends the facets it was shown.
+#[tokio::test]
+async fn renaming_a_subtitle_provider_keeps_the_facets_this_build_does_not_know() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let stored = ["unknown", "movie"];
+    let mut config = stub_provider_config();
+    config.enabled_facets = scryer_domain::StoredFacets::read(stored);
+    let id = config.id.clone();
+    let configs = Arc::new(StubSubtitleProviderConfigRepo::with_configs(vec![config]));
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_subtitle_provider_configs(configs.clone()));
+    for (submitted, kept) in [
+        (vec!["movie"], &stored[..]),
+        (vec!["movie", "anime"], &["movie", "anime"]),
+    ] {
+        let saved = app
+            .update_subtitle_provider_config(
+                &fixture.admin,
+                crate::SubtitleProviderConfigUpdate {
+                    id: id.clone(),
+                    name: Some("Renamed".to_string()),
+                    enabled_facets: Some(scryer_domain::StoredFacets::read(submitted)),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(saved.name, "Renamed");
+        assert_eq!(saved.enabled_facets.to_strings(), kept);
+    }
+}
+
 #[tokio::test]
 async fn subtitle_batch_reloads_provider_facets_between_files() {
     let (mut fixture, title_id, episodes) = seed_subtitle_batch().await;
@@ -2642,7 +2732,7 @@ async fn subtitle_batch_reloads_provider_facets_between_files() {
     })
     .await
     .expect("first file should finish");
-    configs.configs.lock().await[0].enabled_facets = vec!["movie".into()];
+    configs.configs.lock().await[0].enabled_facets = scryer_domain::StoredFacets::read(["movie"]);
     drop(guard);
     let done = wait_subtitle_batch(&mut events, &run.id).await;
     let summary: serde_json::Value =
@@ -3229,8 +3319,11 @@ async fn a_manual_download_onto_an_unrecorded_subtitle_is_refused_before_the_pro
         .await;
 
     assert_eq!(
-        result.unwrap_err().validation_reason(),
-        Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+        result
+            .unwrap_err()
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ExistingSubtitleNotDownloaded)
     );
     assert_eq!(fixture.downloads(), 0);
     assert_eq!(std::fs::read(&operator).unwrap(), b"operator subtitle");
@@ -3572,8 +3665,10 @@ async fn the_missing_list_follows_profile_changes_and_a_profile_in_use_is_kept()
         .await
         .expect_err("a profile in use is kept");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::PROFILE_IN_USE)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ProfileInUse)
     );
     let error = app
         .delete_subtitle_profile(
@@ -3583,8 +3678,10 @@ async fn the_missing_list_follows_profile_changes_and_a_profile_in_use_is_kept()
         .await
         .expect_err("the default profile is kept");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::PROFILE_DEFAULT_NOT_DELETABLE)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ProfileDefaultNotDeletable)
     );
 
     // Back on the default, then a change to the default's languages.
@@ -3618,7 +3715,7 @@ async fn the_automatic_search_reads_only_the_stored_rows() {
     app.services
         .workflow
         .subtitle_wanted
-        .apply_subtitle_missing_changes(&[], &[fixture.movie_media_file_id.clone()])
+        .apply_subtitle_missing_changes(&[], std::slice::from_ref(&fixture.movie_media_file_id))
         .await
         .unwrap();
 
@@ -3720,7 +3817,7 @@ async fn a_backoff_with_nanoseconds_is_written_once() {
     app.services
         .workflow
         .subtitle_downloads
-        .apply_search_backoffs(&file.id, &[backoff.clone()], &[])
+        .apply_search_backoffs(&file.id, std::slice::from_ref(&backoff), &[])
         .await
         .unwrap();
 
@@ -3856,8 +3953,10 @@ async fn an_upload_needs_manage_subtitles_and_never_replaces_a_file() {
         .await
         .expect_err("a taken name is refused");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::subtitles::UPLOAD_DESTINATION_TAKEN)
+        refused
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::UploadDestinationTaken)
     );
     assert_eq!(std::fs::read(&existing_path).unwrap(), b"subtitle");
     assert_eq!(
@@ -3878,12 +3977,12 @@ async fn an_upload_needs_manage_subtitles_and_never_replaces_a_file() {
         (
             "synthetic.srt",
             &b""[..],
-            crate::error_reasons::subtitles::UPLOAD_EMPTY,
+            crate::SubtitleReason::UploadEmpty,
         ),
         (
             "synthetic.sub",
             &b"{1}{2}line"[..],
-            crate::error_reasons::subtitles::UPLOAD_FORMAT_UNSUPPORTED,
+            crate::SubtitleReason::UploadFormatUnsupported,
         ),
     ] {
         let mut request = upload_request(&fixture.movie_media_file_id, "fin", content);
@@ -3893,7 +3992,13 @@ async fn an_upload_needs_manage_subtitles_and_never_replaces_a_file() {
             .upload_subtitle(&subtitle_manager_for(library), request)
             .await
             .expect_err("refused");
-        assert_eq!(error.validation_reason(), Some(reason), "{name}");
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(reason),
+            "{name}"
+        );
     }
     let mut too_large = upload_request(&fixture.movie_media_file_id, "fin", SYNTHETIC_SRT);
     too_large.content = vec![b'x'; crate::subtitles::manual::MAX_MANUAL_SUBTITLE_BYTES + 1];
@@ -3903,8 +4008,9 @@ async fn an_upload_needs_manage_subtitles_and_never_replaces_a_file() {
             .upload_subtitle(&subtitle_manager_for(library), too_large)
             .await
             .expect_err("too large")
-            .validation_reason(),
-        Some(crate::error_reasons::subtitles::UPLOAD_TOO_LARGE)
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::UploadTooLarge)
     );
     assert!(!folder.join("Lumen Drift.fin.srt").exists());
 }
@@ -3980,8 +4086,9 @@ async fn preview_and_shift_read_the_subtitle_and_change_nothing() {
             )
             .await
             .expect_err("out of range")
-            .validation_reason(),
-        Some(crate::error_reasons::subtitles::SHIFT_OUT_OF_RANGE)
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ShiftOutOfRange)
     );
 }
 
@@ -4008,24 +4115,24 @@ async fn a_resync_refuses_targets_it_cannot_use() {
     let cases = [
         (
             request(Some(&fixture.movie_subtitle_id), None, None),
-            crate::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
+            crate::SubtitleReason::ResyncReferenceInvalid,
         ),
         (
             request(Some(&fixture.series_subtitle_id), None, None),
-            crate::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
+            crate::SubtitleReason::ResyncReferenceInvalid,
         ),
         (
             request(None, None, Some(0)),
-            crate::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
+            crate::SubtitleReason::ResyncReferenceInvalid,
         ),
         (
             request(None, Some(0), None),
-            crate::error_reasons::subtitles::RESYNC_AUDIO_TRACK_INVALID,
+            crate::SubtitleReason::ResyncAudioTrackInvalid,
         ),
         // Valid targets, but the stub plugin host has no sync engine.
         (
             request(None, None, None),
-            crate::error_reasons::subtitles::SYNC_PLUGIN_UNAVAILABLE,
+            crate::SubtitleReason::SyncPluginUnavailable,
         ),
     ];
     for (index, (request, reason)) in cases.into_iter().enumerate() {
@@ -4034,7 +4141,13 @@ async fn a_resync_refuses_targets_it_cannot_use() {
             .preview_subtitle_resync(&subtitle_manager_for(library), request)
             .await
             .expect_err("refused");
-        assert_eq!(error.validation_reason(), Some(reason), "case {index}");
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(reason),
+            "case {index}"
+        );
     }
 }
 
@@ -4068,8 +4181,10 @@ async fn an_upload_that_cannot_be_recorded_takes_back_only_its_own_file() {
         .await
         .expect_err("recording fails");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::UPLOAD_NOT_RECORDED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::UploadNotRecorded)
     );
     assert_eq!(
         folder_names(&folder),
@@ -4299,8 +4414,11 @@ async fn an_adjusted_subtitle_is_kept_from_downloads_and_discovery_but_stays_man
         )
         .await;
     assert_eq!(
-        refused.unwrap_err().validation_reason(),
-        Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+        refused
+            .unwrap_err()
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ExistingSubtitleNotDownloaded)
     );
     assert_eq!(fixture.downloads(), 0);
     assert_eq!(std::fs::read_to_string(&path).unwrap(), second.text);
@@ -4428,8 +4546,10 @@ async fn with_the_recycle_bin_off_an_apply_is_refused_and_nothing_is_touched() {
         .await
         .expect_err("refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::APPLY_RECYCLE_BIN_UNAVAILABLE)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ApplyRecycleBinUnavailable)
     );
     assert_eq!(std::fs::read(&path).unwrap(), SYNTHETIC_SRT);
     assert!(recycled_files(fixture._tempdir.path()).is_empty());
@@ -4459,8 +4579,10 @@ async fn a_linked_subtitle_is_refused_and_its_target_is_never_touched() {
         .await
         .expect_err("refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::SIDECAR_SYMLINK_FORBIDDEN)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::SidecarSymlinkForbidden)
     );
     assert_eq!(
         std::fs::read_link(&path).unwrap(),
@@ -4580,8 +4702,10 @@ async fn an_apply_that_would_write_something_other_than_the_preview_is_refused()
         .await
         .expect_err("refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::APPLY_PREVIEW_CHANGED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ApplyPreviewChanged)
     );
 
     *fixture.search_control.sync_rewrite.lock().unwrap() = Some(PREVIEWED.to_vec());
@@ -4604,8 +4728,10 @@ async fn an_apply_that_would_write_something_other_than_the_preview_is_refused()
         .await
         .expect_err("refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::APPLY_PREVIEW_CHANGED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ApplyPreviewChanged)
     );
 
     assert_eq!(std::fs::read(&path).unwrap(), SYNTHETIC_SRT);
@@ -4756,8 +4882,10 @@ async fn generation_onto_a_recorded_subtitle_is_refused_before_any_work() {
         .await
         .expect_err("the English subtitle is already recorded");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::GENERATE_DESTINATION_TAKEN)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::GenerateDestinationTaken)
     );
     assert!(
         fixture
@@ -4793,7 +4921,7 @@ async fn generation_never_replaces_a_file_scryer_does_not_record() {
     let run = wait_subtitle_batch(&mut events, &accepted.id).await;
     assert_eq!(
         run.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::subtitles::GENERATE_DESTINATION_TAKEN)
+        Some(crate::SubtitleReason::GenerateDestinationTaken.code())
     );
     assert_eq!(
         std::fs::read(&dest).unwrap(),
@@ -4833,7 +4961,7 @@ async fn a_generated_subtitle_that_cannot_be_recorded_is_removed_and_nothing_els
     let run = wait_subtitle_batch(&mut events, &accepted.id).await;
     assert_eq!(
         run.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::subtitles::GENERATE_NOT_RECORDED)
+        Some(crate::SubtitleReason::GenerateNotRecorded.code())
     );
     assert!(!video.with_extension("fra.srt").exists());
     assert_neighbours_kept(&neighbours);
@@ -4868,17 +4996,17 @@ async fn generation_requires_manage_subtitles_and_an_installed_generator() {
         (
             "sup:Another Film.sup".to_string(),
             Some("fra"),
-            crate::error_reasons::subtitles::GENERATE_SOURCE_INVALID,
+            crate::SubtitleReason::GenerateSourceInvalid,
         ),
         (
             "sup:../Lumen Drift.sup".to_string(),
             Some("fra"),
-            crate::error_reasons::subtitles::GENERATE_SOURCE_INVALID,
+            crate::SubtitleReason::GenerateSourceInvalid,
         ),
         (
             sup_source(&sup),
             None,
-            crate::error_reasons::subtitles::GENERATE_LANGUAGE_REQUIRED,
+            crate::SubtitleReason::GenerateLanguageRequired,
         ),
     ] {
         let error = fixture
@@ -4891,7 +5019,13 @@ async fn generation_requires_manage_subtitles_and_an_installed_generator() {
             )
             .await
             .expect_err("refused");
-        assert_eq!(error.validation_reason(), Some(reason), "{source}");
+        assert_eq!(
+            error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(reason),
+            "{source}"
+        );
     }
 
     *fixture.search_control.generator_output.lock().unwrap() = None;
@@ -4906,8 +5040,10 @@ async fn generation_requires_manage_subtitles_and_an_installed_generator() {
         .await
         .expect_err("no generator");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::GENERATE_GENERATOR_UNAVAILABLE)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::GenerateGeneratorUnavailable)
     );
     assert!(
         fixture

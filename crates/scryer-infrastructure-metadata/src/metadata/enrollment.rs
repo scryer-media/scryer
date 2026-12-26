@@ -9,8 +9,7 @@ use aws_lc_rs::{
     rand::SecureRandom,
     signature::{KeyPair as _, ML_DSA_65_SIGNING, PqdsaKeyPair},
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64_simd::URL_SAFE_NO_PAD;
 use scryer_application::lists::{
     GATEWAY_LIST_CLIENT_ID_PROVIDERS, gateway_list_client_id_setting_key,
 };
@@ -22,7 +21,7 @@ use scryer_outbound_http::{
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info, warn};
 
-use crate::metadata::response_body::read_response_body_preview;
+use crate::metadata::response_body::read_response_body_prefix;
 
 const SETTINGS_SCOPE_SYSTEM: &str = "system";
 const PQ_CLIENT_FAMILY: &str = "scryer-stable";
@@ -59,13 +58,13 @@ pub fn generate_pq_auth_nonce() -> Result<String, String> {
     let mut nonce = [0u8; PQ_AUTH_NONCE_BYTES];
     rng.fill(&mut nonce)
         .map_err(|_| "failed to generate SMG PQ auth nonce".to_string())?;
-    Ok(URL_SAFE_NO_PAD.encode(nonce))
+    Ok(URL_SAFE_NO_PAD.encode_to_string(nonce))
 }
 
 /// Returned when SMG reports a version compatibility issue.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct VersionIncompatible {
-    pub status: String,
+    pub status: VersionCompatibilityStatus,
     pub minimum_version: String,
     pub your_version: String,
     pub message: String,
@@ -119,6 +118,83 @@ pub struct EnrollmentState {
     pub pq_public_key_b64: Option<String>,
     pub pq_key_id: Option<String>,
     pub pq_enrollment_generation: Option<i64>,
+}
+
+/// Largest enrollment answer read from SMG: a challenge, or a key id with a
+/// few client ids. Far above either.
+const ENROLLMENT_RESPONSE_MAX_BYTES: usize = 1024 * 1024;
+
+/// The `error` code SMG puts on a version compatibility refusal.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+pub(crate) enum VersionCompatibilityErrorCode {
+    #[serde(rename = "version_incompatible")]
+    VersionIncompatible,
+    #[serde(other)]
+    Other,
+}
+
+/// SMG's compatibility verdict for this Scryer version, shared with the
+/// stored notice the application reads back.
+pub use scryer_application::SmgVersionCompatibilityStatus as VersionCompatibilityStatus;
+
+/// `/api/register-challenge` request body.
+#[derive(Serialize)]
+struct PqChallengeRequest<'a> {
+    client_family: &'a str,
+    instance_id: &'a str,
+    secret_id: &'a str,
+    version: &'a str,
+}
+
+/// `/api/register-key` request body.
+#[derive(Serialize)]
+struct PqRegisterRequest<'a> {
+    challenge_id: &'a str,
+    client_family: &'a str,
+    instance_id: &'a str,
+    secret_id: &'a str,
+    version: &'a str,
+    public_key: &'a str,
+    key_id: &'a str,
+    proof_signature: &'a str,
+    bootstrap_mac: &'a str,
+}
+
+/// `/api/register-rotate-challenge` request body.
+#[derive(Serialize)]
+struct PqRotateChallengeRequest<'a> {
+    client_family: &'a str,
+    instance_id: &'a str,
+    version: &'a str,
+}
+
+/// `/api/register-rotate` request body.
+#[derive(Serialize)]
+struct PqRotateRequest<'a> {
+    challenge_id: &'a str,
+    client_family: &'a str,
+    instance_id: &'a str,
+    version: &'a str,
+    public_key: &'a str,
+    key_id: &'a str,
+    proof_signature: &'a str,
+}
+
+/// A refused registration answer, read for a version incompatibility.
+#[derive(Deserialize)]
+struct RegistrationErrorBody {
+    #[serde(default)]
+    error: Option<VersionCompatibilityErrorCode>,
+    #[serde(default)]
+    status: Option<VersionCompatibilityStatus>,
+    #[serde(default)]
+    minimum_version: Option<String>,
+    #[serde(default)]
+    your_version: Option<String>,
+    #[serde(default)]
+    message: Option<String>,
+    #[serde(default)]
+    upgrade_deadline: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -249,12 +325,13 @@ async fn enroll_pq_with_smg(
     let challenge_url = derive_registration_endpoint(registration_url, "/api/register-challenge")?;
     let register_key_url = derive_registration_endpoint(registration_url, "/api/register-key")?;
     let http = enrollment_outbound_http_client();
-    let challenge_payload = serde_json::json!({
-        "client_family": PQ_CLIENT_FAMILY,
-        "instance_id": instance_id,
-        "secret_id": PQ_CLIENT_FAMILY,
-        "version": env!("CARGO_PKG_VERSION"),
-    });
+    let challenge_payload = scryer_codec::json::to_vec(&PqChallengeRequest {
+        client_family: PQ_CLIENT_FAMILY,
+        instance_id,
+        secret_id: PQ_CLIENT_FAMILY,
+        version: env!("CARGO_PKG_VERSION"),
+    })
+    .map_err(|e| EnrollmentError::Other(format!("failed to serialize PQ payload: {e}")))?;
     let challenge_response = send_enrollment_request_with_retry(
         &http,
         "smg_pq_challenge",
@@ -263,7 +340,8 @@ async fn enroll_pq_with_smg(
             std::future::ready(Ok(http
                 .client()
                 .post(challenge_url.clone())
-                .json(&challenge_payload)))
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(challenge_payload.clone())))
         },
     )
     .await?;
@@ -272,11 +350,14 @@ async fn enroll_pq_with_smg(
         return Err(registration_response_error(challenge_response, "SMG PQ challenge").await);
     }
 
-    let challenge: PqChallengeResponse = challenge_response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!("failed to parse SMG PQ challenge response: {e}"))
-    })?;
-    let nonce = base64::engine::general_purpose::STANDARD
-        .decode(challenge.nonce.as_bytes())
+    let challenge: PqChallengeResponse =
+        scryer_outbound_http::read_json(challenge_response, ENROLLMENT_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|e| {
+                EnrollmentError::Other(format!("failed to parse SMG PQ challenge response: {e}"))
+            })?;
+    let nonce = base64_simd::STANDARD
+        .decode_to_vec(challenge.nonce.as_bytes())
         .map_err(|e| EnrollmentError::Other(format!("invalid PQ challenge nonce: {e}")))?;
     let pq_key = generate_pq_keypair().await?;
     let proof_message = pq_registration_proof_message(
@@ -293,17 +374,18 @@ async fn enroll_pq_with_smg(
         .map_err(EnrollmentError::Other)?;
     let bootstrap_mac = sign_bootstrap_mac(registration_secret, &proof_message);
 
-    let register_payload = serde_json::json!({
-        "challenge_id": challenge.challenge_id,
-        "client_family": PQ_CLIENT_FAMILY,
-        "instance_id": instance_id,
-        "secret_id": PQ_CLIENT_FAMILY,
-        "version": env!("CARGO_PKG_VERSION"),
-        "public_key": pq_key.public_key_b64,
-        "key_id": pq_key.key_id,
-        "proof_signature": proof_signature,
-        "bootstrap_mac": bootstrap_mac,
-    });
+    let register_payload = scryer_codec::json::to_vec(&PqRegisterRequest {
+        challenge_id: &challenge.challenge_id,
+        client_family: PQ_CLIENT_FAMILY,
+        instance_id,
+        secret_id: PQ_CLIENT_FAMILY,
+        version: env!("CARGO_PKG_VERSION"),
+        public_key: &pq_key.public_key_b64,
+        key_id: &pq_key.key_id,
+        proof_signature: &proof_signature,
+        bootstrap_mac: &bootstrap_mac,
+    })
+    .map_err(|e| EnrollmentError::Other(format!("failed to serialize PQ payload: {e}")))?;
     let response = send_enrollment_request_with_retry(
         &http,
         "smg_pq_register",
@@ -312,7 +394,8 @@ async fn enroll_pq_with_smg(
             std::future::ready(Ok(http
                 .client()
                 .post(register_key_url.clone())
-                .json(&register_payload)))
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(register_payload.clone())))
         },
     )
     .await?;
@@ -321,9 +404,12 @@ async fn enroll_pq_with_smg(
         return Err(registration_response_error(response, "SMG PQ registration").await);
     }
 
-    let reg: PqRegisterResponse = response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!("failed to parse SMG PQ registration response: {e}"))
-    })?;
+    let reg: PqRegisterResponse =
+        scryer_outbound_http::read_json(response, ENROLLMENT_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|e| {
+                EnrollmentError::Other(format!("failed to parse SMG PQ registration response: {e}"))
+            })?;
     if reg.key_id != pq_key.key_id {
         return Err(EnrollmentError::Other(
             "SMG PQ registration returned mismatched key_id".to_string(),
@@ -386,11 +472,11 @@ pub async fn rotate_pq_enrollment(
         &challenge_url,
         current_seed_b64,
         current_key_id,
-        &serde_json::json!({
-            "client_family": PQ_CLIENT_FAMILY,
-            "instance_id": instance_id,
-            "version": env!("CARGO_PKG_VERSION"),
-        }),
+        &PqRotateChallengeRequest {
+            client_family: PQ_CLIENT_FAMILY,
+            instance_id,
+            version: env!("CARGO_PKG_VERSION"),
+        },
     )
     .await?;
 
@@ -400,13 +486,16 @@ pub async fn rotate_pq_enrollment(
         );
     }
 
-    let challenge: PqChallengeResponse = challenge_response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!(
-            "failed to parse SMG PQ rotation challenge response: {e}"
-        ))
-    })?;
-    let nonce = base64::engine::general_purpose::STANDARD
-        .decode(challenge.nonce.as_bytes())
+    let challenge: PqChallengeResponse =
+        scryer_outbound_http::read_json(challenge_response, ENROLLMENT_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|e| {
+                EnrollmentError::Other(format!(
+                    "failed to parse SMG PQ rotation challenge response: {e}"
+                ))
+            })?;
+    let nonce = base64_simd::STANDARD
+        .decode_to_vec(challenge.nonce.as_bytes())
         .map_err(|e| EnrollmentError::Other(format!("invalid PQ rotation challenge nonce: {e}")))?;
     let next_key = generate_pq_keypair().await?;
     let proof_message = pq_registration_proof_message(
@@ -427,15 +516,15 @@ pub async fn rotate_pq_enrollment(
         &rotate_url,
         current_seed_b64,
         current_key_id,
-        &serde_json::json!({
-            "challenge_id": challenge.challenge_id,
-            "client_family": PQ_CLIENT_FAMILY,
-            "instance_id": instance_id,
-            "version": env!("CARGO_PKG_VERSION"),
-            "public_key": next_key.public_key_b64,
-            "key_id": next_key.key_id,
-            "proof_signature": proof_signature,
-        }),
+        &PqRotateRequest {
+            challenge_id: &challenge.challenge_id,
+            client_family: PQ_CLIENT_FAMILY,
+            instance_id,
+            version: env!("CARGO_PKG_VERSION"),
+            public_key: &next_key.public_key_b64,
+            key_id: &next_key.key_id,
+            proof_signature: &proof_signature,
+        },
     )
     .await?;
 
@@ -443,9 +532,12 @@ pub async fn rotate_pq_enrollment(
         return Err(registration_response_error(response, "SMG PQ rotation").await);
     }
 
-    let reg: PqRegisterResponse = response.json().await.map_err(|e| {
-        EnrollmentError::Other(format!("failed to parse SMG PQ rotation response: {e}"))
-    })?;
+    let reg: PqRegisterResponse =
+        scryer_outbound_http::read_json(response, ENROLLMENT_RESPONSE_MAX_BYTES)
+            .await
+            .map_err(|e| {
+                EnrollmentError::Other(format!("failed to parse SMG PQ rotation response: {e}"))
+            })?;
     if reg.key_id != next_key.key_id {
         return Err(EnrollmentError::Other(
             "SMG PQ rotation returned mismatched key_id".to_string(),
@@ -596,8 +688,8 @@ fn generate_pq_keypair_sync() -> Result<PqKeypair, EnrollmentError> {
     let public_key_bytes = keypair.public_key().as_ref();
 
     Ok(PqKeypair {
-        seed_b64: base64::engine::general_purpose::STANDARD.encode(seed_bytes),
-        public_key_b64: base64::engine::general_purpose::STANDARD.encode(public_key_bytes),
+        seed_b64: base64_simd::STANDARD.encode_to_string(seed_bytes),
+        public_key_b64: base64_simd::STANDARD.encode_to_string(public_key_bytes),
         key_id: sha256_hex_bytes(public_key_bytes),
     })
 }
@@ -710,11 +802,11 @@ async fn send_authenticated_pq_registration_request(
     url: &str,
     current_seed_b64: &str,
     current_key_id: &str,
-    payload: &serde_json::Value,
+    payload: &impl Serialize,
 ) -> Result<reqwest::Response, EnrollmentError> {
     let endpoint_url = reqwest::Url::parse(url)
         .map_err(|e| EnrollmentError::Other(format!("invalid registration URL: {e}")))?;
-    let body_bytes = serde_json::to_vec(payload)
+    let body_bytes = scryer_codec::json::to_vec(payload)
         .map_err(|e| EnrollmentError::Other(format!("failed to serialize PQ payload: {e}")))?;
     let host = canonical_request_host(&endpoint_url)?;
     let path_and_query = canonical_request_path_and_query(&endpoint_url);
@@ -785,8 +877,8 @@ pub async fn registration_response_error(
         .and_then(|header| header.to_str().ok())
         .and_then(parse_retry_after)
         .map(|(delay, _source)| delay);
-    let preview = match read_response_body_preview(response, operation).await {
-        Ok(preview) => preview,
+    let prefix = match read_response_body_prefix(response, operation).await {
+        Ok(prefix) => prefix,
         Err(error) => {
             return EnrollmentError::Other(format!(
                 "{operation} failed (HTTP {status}): response body read failed: {error}"
@@ -795,39 +887,24 @@ pub async fn registration_response_error(
     };
 
     if status.as_u16() == 422
-        && !preview.truncated
-        && let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&preview.text)
-        && parsed.get("error").and_then(|v| v.as_str()) == Some("version_incompatible")
+        && prefix.is_complete()
+        && let Ok(parsed) = scryer_codec::json::from_slice::<RegistrationErrorBody>(&prefix.bytes)
+        && parsed.error == Some(VersionCompatibilityErrorCode::VersionIncompatible)
     {
         return EnrollmentError::VersionIncompatible(VersionIncompatible {
-            status: parsed
-                .get("status")
-                .and_then(|v| v.as_str())
-                .unwrap_or("blocked")
-                .to_string(),
+            status: parsed.status.unwrap_or(VersionCompatibilityStatus::Blocked),
             minimum_version: parsed
-                .get("minimum_version")
-                .and_then(|v| v.as_str())
-                .unwrap_or("unknown")
-                .to_string(),
-            your_version: parsed
-                .get("your_version")
-                .and_then(|v| v.as_str())
-                .unwrap_or("unknown")
-                .to_string(),
-            message: parsed
-                .get("message")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string(),
+                .minimum_version
+                .unwrap_or_else(|| "unknown".to_string()),
+            your_version: parsed.your_version.unwrap_or_else(|| "unknown".to_string()),
+            message: parsed.message.unwrap_or_default(),
             upgrade_deadline: parsed
-                .get("upgrade_deadline")
-                .and_then(|v| v.as_str())
-                .map(str::to_string)
+                .upgrade_deadline
                 .filter(|value| !value.trim().is_empty()),
         });
     }
 
+    let preview = prefix.preview();
     warn!(
         operation,
         status = %status,
@@ -870,7 +947,7 @@ fn pq_registration_proof_message(
 fn sign_bootstrap_mac(registration_secret: &str, message: &[u8]) -> String {
     let secret_hash = sha256_bytes(registration_secret.trim().as_bytes());
     let key = hmac::Key::new(hmac::HMAC_SHA256, &secret_hash);
-    base64::engine::general_purpose::STANDARD.encode(hmac::sign(&key, message).as_ref())
+    base64_simd::STANDARD.encode_to_string(hmac::sign(&key, message).as_ref())
 }
 
 #[expect(
@@ -934,8 +1011,8 @@ async fn sign_pq_seed(seed_b64: &str, message: &[u8]) -> Result<String, String> 
 }
 
 fn sign_pq_seed_sync(seed_b64: &str, message: &[u8]) -> Result<String, String> {
-    let seed_bytes = base64::engine::general_purpose::STANDARD
-        .decode(seed_b64.as_bytes())
+    let seed_bytes = base64_simd::STANDARD
+        .decode_to_vec(seed_b64.as_bytes())
         .map_err(|e| format!("failed to decode ML-DSA seed: {e}"))?;
     if seed_bytes.len() != 32 {
         return Err(format!(
@@ -950,7 +1027,7 @@ fn sign_pq_seed_sync(seed_b64: &str, message: &[u8]) -> Result<String, String> {
         .sign(message, &mut signature)
         .map_err(|_| "failed to sign with ML-DSA keypair".to_string())?;
     signature.truncate(signature_len);
-    Ok(base64::engine::general_purpose::STANDARD.encode(signature))
+    Ok(base64_simd::STANDARD.encode_to_string(signature))
 }
 
 fn canonical_pq_request_message_v2(
@@ -1055,7 +1132,7 @@ async fn persist_setting_json<T: Serialize + ?Sized>(
     value: &T,
 ) -> Result<(), String> {
     let value_json =
-        serde_json::to_string(value).map_err(|e| format!("failed to encode {key}: {e}"))?;
+        scryer_codec::json::to_string(value).map_err(|e| format!("failed to encode {key}: {e}"))?;
     db.upsert_setting_json(
         SETTINGS_SCOPE_SYSTEM,
         key,
@@ -1074,9 +1151,9 @@ fn parse_string_json(raw: &str) -> Option<String> {
     if trimmed.is_empty() || trimmed == "null" {
         return None;
     }
-    match serde_json::from_str::<serde_json::Value>(trimmed) {
-        Ok(serde_json::Value::String(s)) if !s.is_empty() => Some(s),
-        _ => None,
+    match scryer_codec::json::from_str::<scryer_codec::json::lenient::Text>(trimmed) {
+        Ok(text) => text.into_inner().filter(|s| !s.is_empty()),
+        Err(_) => None,
     }
 }
 
@@ -1110,7 +1187,6 @@ mod tests {
         is_transient_enrollment_status, pq_registration_proof_message,
         send_enrollment_request_with_retry, sign_bootstrap_mac, sign_pq_request,
     };
-    use base64::Engine as _;
     use scryer_outbound_http::parse_retry_after;
     use std::sync::{
         Arc,
@@ -1119,6 +1195,47 @@ mod tests {
     use std::time::Duration;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    /// The stored notice keeps the status text byte for byte, known or not,
+    /// and the application reads back the same verdict.
+    #[test]
+    fn stored_compatibility_notice_round_trips_its_status() {
+        use super::{VersionCompatibilityStatus, VersionIncompatible};
+        use scryer_application::SmgVersionCompatibilityNotice;
+
+        for (status, wire) in [
+            (VersionCompatibilityStatus::Blocked, "blocked"),
+            (VersionCompatibilityStatus::Deprecated, "deprecated"),
+            (VersionCompatibilityStatus::Unknown, "unknown"),
+            (
+                VersionCompatibilityStatus::Unrecognized("Sunset-Soon".to_string()),
+                "Sunset-Soon",
+            ),
+        ] {
+            let notice = VersionIncompatible {
+                status: status.clone(),
+                minimum_version: "0.14.2".to_string(),
+                your_version: "0.14.1".to_string(),
+                message: String::new(),
+                upgrade_deadline: None,
+            };
+            let stored = scryer_codec::json::to_string(&notice).unwrap();
+            assert!(
+                stored.contains(&format!("\"status\":\"{wire}\"")),
+                "{stored}"
+            );
+            let read: SmgVersionCompatibilityNotice =
+                scryer_codec::json::from_str(&stored).unwrap();
+            assert_eq!(read.status, status);
+            assert_eq!(read.status.as_wire(), wire);
+            assert_eq!(scryer_codec::json::to_string(&read).unwrap(), stored);
+        }
+        // SMG's wire is read without regard to case.
+        assert_eq!(
+            VersionCompatibilityStatus::from_wire("BLOCKED"),
+            VersionCompatibilityStatus::Blocked
+        );
+    }
 
     /// System settings held in memory, keyed by setting name.
     #[derive(Default)]
@@ -1205,7 +1322,7 @@ mod tests {
     fn challenge_answer() -> ResponseTemplate {
         ResponseTemplate::new(200).set_body_json(serde_json::json!({
             "challenge_id": "synthetic-challenge",
-            "nonce": base64::engine::general_purpose::STANDARD.encode([7_u8; 16]),
+            "nonce": base64_simd::STANDARD.encode_to_string([7_u8; 16]),
         }))
     }
 
@@ -1631,11 +1748,11 @@ mod tests {
             .await
             .expect("signed v2 pq request");
 
-            let public_key = base64::engine::general_purpose::STANDARD
-                .decode(&keypair.public_key_b64)
+            let public_key = base64_simd::STANDARD
+                .decode_to_vec(&keypair.public_key_b64)
                 .expect("decode public key");
-            let signature = base64::engine::general_purpose::STANDARD
-                .decode(&v2_signature)
+            let signature = base64_simd::STANDARD
+                .decode_to_vec(&v2_signature)
                 .expect("decode signature");
             let message = canonical_pq_request_message_v2(
                 "get",

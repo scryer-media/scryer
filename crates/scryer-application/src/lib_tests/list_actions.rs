@@ -820,6 +820,7 @@ fn series_item(tvdb_id: u32) -> crate::lists::resolve::ResolvedItem {
     item
 }
 
+/// `tags` is the title's synthesised tag bag: labels, then settings entries.
 fn assert_carries_route_layout(tags: &[String]) {
     for expected in [
         "scryer:monitor-specials:false",
@@ -865,12 +866,12 @@ async fn a_list_add_creates_the_title_with_every_route_option() {
         LIST_LABEL,
     ] {
         assert!(
-            title.tags.iter().any(|tag| tag == expected),
+            title.legacy_tag_bag().iter().any(|tag| tag == expected),
             "{expected} missing from {:?}",
-            title.tags
+            title.legacy_tag_bag()
         );
     }
-    assert_carries_route_layout(&title.tags);
+    assert_carries_route_layout(&title.legacy_tag_bag());
 }
 
 #[tokio::test]
@@ -929,7 +930,7 @@ async fn a_held_list_request_offers_the_list_labels_and_lands_the_route_options(
             "approver tags {clears}: {:?}",
             title.tags
         );
-        assert_carries_route_layout(&title.tags);
+        assert_carries_route_layout(&title.legacy_tag_bag());
         let route = &list.routes[0];
         assert_eq!(Some(&title.root_folder_id), route.root_folder_id.as_ref());
         assert_eq!(title.library_id, library_id);
@@ -972,7 +973,7 @@ async fn a_list_request_whose_route_root_is_gone_still_approves() {
         .find(|title| title.id == approved.title_id)
         .expect("title");
     assert_ne!(title.root_folder_id, "root-removed");
-    assert_carries_route_layout(&title.tags);
+    assert_carries_route_layout(&title.legacy_tag_bag());
 }
 
 fn list_audio_codes(codes: &[&str]) -> Vec<String> {

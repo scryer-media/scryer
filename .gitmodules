@@ -1,3 +1,0 @@
-[submodule "crates/scryer-libwebp-sys/libwebp"]
-	path = crates/scryer-libwebp-sys/libwebp
-	url = https://chromium.googlesource.com/webm/libwebp

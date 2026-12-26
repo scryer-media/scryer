@@ -81,7 +81,7 @@ export function ProviderSettingsCard({
     <form
       id={`lists-provider-settings-${providerType}`}
       onSubmit={(event) => void submit(event)}
-      className="space-y-3 rounded-[12px] border border-[var(--scry-border3)] bg-[var(--scry-surf)] p-4"
+      className="space-y-3 rounded-[12px] border border-[var(--scry-border3)] bg-[var(--scry-surf)] p-4 max-sm:p-3"
     >
       <div className="flex items-start gap-2">
         <KeyRound className="mt-0.5 h-4 w-4 flex-none text-[var(--scry-muted)]" />

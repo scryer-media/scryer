@@ -350,8 +350,7 @@ async fn load_episodes(
         .map(|row| {
             Ok(EpisodeIdentityFacts {
                 id: row.text("id")?,
-                episode_type: EpisodeType::parse(row.text("episode_type")?.as_str())
-                    .unwrap_or_default(),
+                episode_type: EpisodeType::from_stored(&row.text("episode_type")?),
                 season_number: row.opt_text("season_number")?,
                 episode_number: row.opt_text("episode_number")?,
                 absolute_number: row.opt_text("absolute_number")?,
@@ -376,8 +375,7 @@ async fn load_collections(
         .map(|row| {
             Ok(CollectionIdentityFacts {
                 id: row.text("id")?,
-                collection_type: CollectionType::parse(row.text("collection_type")?.as_str())
-                    .unwrap_or_default(),
+                collection_type: CollectionType::from_stored(&row.text("collection_type")?),
                 collection_index: row.text("collection_index")?,
             })
         })
@@ -1259,7 +1257,7 @@ async fn carry_blocklist_and_media_issues(
     // file's episodes are compared with them later; the destination ids are
     // put back in that order.
     let remap = |json: &str, ids: &std::collections::BTreeMap<String, String>, sorted: bool| {
-        let Ok(mut values) = serde_json::from_str::<Vec<String>>(json) else {
+        let Ok(mut values) = scryer_codec::json::from_str::<Vec<String>>(json) else {
             return None;
         };
         let mut changed = false;
@@ -1273,7 +1271,7 @@ async fn carry_blocklist_and_media_issues(
             values.sort_unstable();
             values.dedup();
         }
-        changed.then(|| serde_json::to_string(&values).unwrap_or_else(|_| json.to_string()))
+        changed.then(|| scryer_codec::json::to_string(&values).unwrap_or_else(|_| json.to_string()))
     };
     let mut rewritten = 0u64;
     for issue in &issues {

@@ -11,8 +11,10 @@ import { tvActivityQuery, tvFinishedQuery } from "@/lib/graphql/queries";
 import {
   formatBytes,
   formatRemainingDuration,
+  queueStateLabels,
 } from "@/lib/utils/activity-utils";
 import { formatUiDate, formatUiTime } from "@/lib/utils/date-format";
+import { downloadDisplayStateFromWire } from "@/lib/utils/download-queue-wire";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import {
   TV_FINISHED_FILTER,
@@ -25,8 +27,6 @@ import {
 import {
   TV_ACTIVITY_FILTERS,
   TV_ACTIVITY_LIMIT,
-  TV_DOWNLOAD_STATE_KEYS,
-  tvDownloadState,
   tvDownloadTone,
   tvTitlePath,
 } from "@/lib/utils/tv-app";
@@ -173,8 +173,8 @@ export function TvActivity() {
   });
 
   const runningRow = (item: TvActivityItem) => {
-    const state = tvDownloadState(item.displayState);
-    const tone = state ? tvDownloadTone(state) : "idle";
+    const state = downloadDisplayStateFromWire(item.displayState);
+    const tone = tvDownloadTone(state);
     const left =
       state === "DOWNLOADING"
         ? formatRemainingDuration(item.remainingSeconds)
@@ -198,7 +198,7 @@ export function TvActivity() {
         </span>
         <span className="tva-act-end">
           <span className="tva-act-state">
-            {state ? t(TV_DOWNLOAD_STATE_KEYS[state]) : item.displayState}
+            {t(queueStateLabels[state])}
           </span>
           <span className="tva-act-sub">
             {left

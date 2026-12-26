@@ -25,9 +25,12 @@ async fn library_scan_unmatched_items_round_trip_and_preserve_created_at() {
         display_name: "Unknown.Movie.2020".to_string(),
         query: "Unknown Movie".to_string(),
         year_hint: Some(2020),
-        reason_code: "no_metadata_search_results".to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse(
+            "no_metadata_search_results",
+        ),
         error_message: None,
         search_attempts: vec![LibraryScanUnmatchedSearchAttempt {
+            adult_results: Default::default(),
             query: "Unknown Movie".to_string(),
             result_count: 0,
             top_results: Vec::new(),
@@ -73,8 +76,11 @@ async fn library_scan_unmatched_items_round_trip_and_preserve_created_at() {
     // would); the upsert must keep the size the earlier scan recorded.
     let updated = LibraryScanUnmatchedItem {
         scan_session_id: "session-2".to_string(),
-        reason_code: "no_acceptable_metadata_match".to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse(
+            "no_acceptable_metadata_match",
+        ),
         search_attempts: vec![LibraryScanUnmatchedSearchAttempt {
+            adult_results: Default::default(),
             query: "Unknown Movie 2020".to_string(),
             result_count: 2,
             top_results: vec![
@@ -106,7 +112,7 @@ async fn library_scan_unmatched_items_round_trip_and_preserve_created_at() {
     assert_eq!(listed_after_update.len(), 1);
     assert_eq!(listed_after_update[0].scan_session_id, "session-2");
     assert_eq!(
-        listed_after_update[0].reason_code,
+        listed_after_update[0].reason_code.code(),
         "no_acceptable_metadata_match"
     );
     assert_eq!(listed_after_update[0].created_at, item.created_at);
@@ -177,7 +183,7 @@ async fn library_scan_unmatched_upsert_heals_legacy_id_on_library_path_conflict(
         display_name: "4f8e2c7a91b6d3e0".to_string(),
         query: "Harbor Pals".to_string(),
         year_hint: None,
-        reason_code: "legacy_row".to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse("legacy_row"),
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
@@ -203,9 +209,10 @@ async fn library_scan_unmatched_upsert_heals_legacy_id_on_library_path_conflict(
         display_name: "4f8e2c7a91b6d3e0".to_string(),
         query: "Harbor Pals".to_string(),
         year_hint: None,
-        reason_code: "scan_refresh".to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse("scan_refresh"),
         error_message: None,
         search_attempts: vec![LibraryScanUnmatchedSearchAttempt {
+            adult_results: Default::default(),
             query: "Harbor Pals".to_string(),
             result_count: 1,
             top_results: vec!["Harbor Pals".to_string()],
@@ -238,7 +245,7 @@ async fn library_scan_unmatched_upsert_heals_legacy_id_on_library_path_conflict(
         .expect("healed unmatched item should exist");
     assert_eq!(healed.id, current_id);
     assert_eq!(healed.scan_session_id, "current-session");
-    assert_eq!(healed.reason_code, "scan_refresh");
+    assert_eq!(healed.reason_code.code(), "scan_refresh");
     assert_eq!(healed.created_at, created_at);
 
     let legacy_lookup = library_scan_unmatched
@@ -273,7 +280,9 @@ async fn library_scan_unmatched_upsert_preserves_ignored_status_for_scan_refresh
         display_name: "Unknown.Movie.2020".to_string(),
         query: "Unknown Movie".to_string(),
         year_hint: Some(2020),
-        reason_code: "no_metadata_search_results".to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse(
+            "no_metadata_search_results",
+        ),
         error_message: None,
         search_attempts: vec![],
         size_bytes: None,
@@ -352,7 +361,9 @@ async fn library_scan_unmatched_items_delete_for_title_keeps_other_rows() {
         display_name: id.to_string(),
         query: id.to_string(),
         year_hint: None,
-        reason_code: "episode_identity_missing".to_string(),
+        reason_code: scryer_application::StoredPendingImportReason::parse(
+            "episode_identity_missing",
+        ),
         error_message: None,
         search_attempts: Vec::new(),
         size_bytes: None,
@@ -444,7 +455,9 @@ async fn deleting_several_unmatched_items_removes_only_the_named_rows() {
                 display_name: item_path.to_string(),
                 query: "Emberfall".to_string(),
                 year_hint: None,
-                reason_code: "no_metadata_search_results".to_string(),
+                reason_code: scryer_application::StoredPendingImportReason::parse(
+                    "no_metadata_search_results",
+                ),
                 error_message: None,
                 search_attempts: Vec::new(),
                 size_bytes: None,

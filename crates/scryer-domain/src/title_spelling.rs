@@ -486,6 +486,87 @@ pub fn title_lookup_form_without_apostrophes(value: &str) -> Option<String> {
     (!form.is_empty() && form != title_lookup_form(value)).then_some(form)
 }
 
+/// The words a release name writes where a catalog name in `language` has
+/// `&`: that language's own conjunction, then English `and`.
+///
+/// English is always offered because release names are sanitized in English:
+/// a literal `&` in one is read as `and` whatever the title's language. A
+/// language without an entry, or no language, gives `and` alone, so a short
+/// word such as `e` or `y` is a conjunction only for a name tagged with the
+/// language that uses it.
+pub fn ampersand_words(language: Option<&str>) -> &'static [&'static str] {
+    let language = language
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase()
+        .replace('_', "-");
+    let root = language.split('-').next().unwrap_or("");
+    AMPERSAND_WORDS
+        .iter()
+        .find(|(codes, _)| codes.contains(&root))
+        .map_or(&["and"], |(_, words)| words)
+}
+
+/// Each language's `&` words, keyed by the codes a catalog tags it with.
+const AMPERSAND_WORDS: &[(&[&str], &[&str])] = &[
+    (&["de", "deu", "ger"], &["und", "and"]),
+    (&["fr", "fra", "fre"], &["et", "and"]),
+    (&["es", "spa"], &["y", "and"]),
+    (&["it", "ita", "pt", "por", "pob"], &["e", "and"]),
+    (&["nl", "nld", "dut"], &["en", "and"]),
+    (&["sv", "swe"], &["och", "and"]),
+    (
+        &["da", "dan", "nb", "nob", "nn", "nno", "no", "nor"],
+        &["og", "and"],
+    ),
+    (&["fi", "fin"], &["ja", "and"]),
+    (&["pl", "pol"], &["i", "and"]),
+    (&["cs", "ces", "cze"], &["a", "and"]),
+    (&["hu", "hun"], &["és", "and"]),
+    (&["ro", "ron", "rum"], &["și", "and"]),
+    (&["tr", "tur"], &["ve", "and"]),
+    (&["el", "ell", "gre"], &["και", "and"]),
+    (&["ru", "rus", "bg", "bul", "sr", "srp"], &["и", "and"]),
+    (&["uk", "ukr"], &["і", "and"]),
+];
+
+/// Whether `word`, a word of a [`title_lookup_form`], is one that
+/// [`ampersand_words`] gives for `language`.
+pub fn is_ampersand_word(word: &str, language: Option<&str>) -> bool {
+    ampersand_words(language)
+        .iter()
+        .any(|written| ampersand_lookup_word(written) == word)
+}
+
+/// Every language's own `&` word as a [`title_lookup_form`] writes it, with
+/// the codes that language is tagged by. `and` belongs to all of them.
+pub fn ampersand_lookup_words() -> impl Iterator<Item = (&'static str, &'static str)> {
+    AMPERSAND_WORDS
+        .iter()
+        .map(|(codes, words)| (codes[0], ampersand_lookup_word(words[0])))
+}
+
+/// The lookup form drops a Latin letter's diacritic.
+fn ampersand_lookup_word(word: &'static str) -> &'static str {
+    match word {
+        "és" => "es",
+        "și" => "si",
+        other => other,
+    }
+}
+
+/// `value` with every `&` written as each of [`ampersand_words`] for
+/// `language`, one spelling per word. Empty when the name has no `&`.
+pub fn ampersand_written_forms(value: &str, language: Option<&str>) -> Vec<String> {
+    if !value.contains('&') {
+        return Vec::new();
+    }
+    ampersand_words(language)
+        .iter()
+        .map(|word| value.replace('&', &format!(" {word} ")))
+        .collect()
+}
+
 /// The form a person typing into the library search box is matched against:
 /// [`normalize_title_spelling`] with diacritics folded away and two
 /// affordances a keyboard needs.
@@ -733,7 +814,7 @@ pub fn title_collation_data_version() -> &'static str {
 
 /// Bumped whenever the fingerprint must move for a reason its probes cannot
 /// show, so every installed index rebuilds once.
-const TITLE_SPELLING_SEED: &[u8] = b"title-spelling-collation-v5";
+const TITLE_SPELLING_SEED: &[u8] = b"title-spelling-collation-v6";
 
 pub(crate) fn title_spelling_fingerprint(romanization: &[&dyn LanguageRules]) -> String {
     title_spelling_fingerprint_seeded(TITLE_SPELLING_SEED, COLLATION_PROFILES, romanization)
@@ -985,6 +1066,48 @@ pub fn compare_title_spelling_for_resolution(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ampersand_lookup_words_are_the_lookup_forms_of_the_written_words() {
+        for (codes, words) in AMPERSAND_WORDS {
+            for word in *words {
+                assert_eq!(title_lookup_form(word), ampersand_lookup_word(word));
+                assert!(is_ampersand_word(&title_lookup_form(word), Some(codes[0])));
+            }
+            for code in *codes {
+                assert_eq!(ampersand_words(Some(code)), *words, "{code}");
+            }
+        }
+        assert!(is_ampersand_word("and", None));
+        assert!(!is_ampersand_word("und", None));
+        assert!(!is_ampersand_word("e", Some("de")));
+    }
+
+    #[test]
+    fn an_ampersand_is_written_as_the_conjunction_of_the_names_language() {
+        for (language, expected) in [
+            (None, vec!["Copper and Slate"]),
+            (Some("en"), vec!["Copper and Slate"]),
+            (Some("xx"), vec!["Copper and Slate"]),
+            (Some("de"), vec!["Copper und Slate", "Copper and Slate"]),
+            (Some("deu"), vec!["Copper und Slate", "Copper and Slate"]),
+            (Some("fr-FR"), vec!["Copper et Slate", "Copper and Slate"]),
+            (Some("es"), vec!["Copper y Slate", "Copper and Slate"]),
+            (Some("pt_BR"), vec!["Copper e Slate", "Copper and Slate"]),
+            (Some("ru"), vec!["Copper и Slate", "Copper and Slate"]),
+        ] {
+            let forms = ampersand_written_forms("Copper & Slate", language)
+                .iter()
+                .map(|form| form.split_whitespace().collect::<Vec<_>>().join(" "))
+                .collect::<Vec<_>>();
+            assert_eq!(forms, expected, "{language:?}");
+        }
+        assert!(ampersand_written_forms("Copper and Slate", Some("de")).is_empty());
+        assert_eq!(
+            title_lookup_form(&ampersand_written_forms("Copper&Slate", None)[0]),
+            "copper and slate"
+        );
+    }
     use std::assert_matches;
 
     #[test]

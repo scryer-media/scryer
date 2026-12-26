@@ -1,13 +1,13 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
-    AppError, AppResult, SavedFilter, SavedFilterDraft, SavedFilterScope, SavedFilterUpdate,
-    SortDirection, UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
-    UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat,
-    UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet,
-    UiSettingsUpdate, UiSidebarMode, UiStyle, UiTableColumnSetting, UiTableViewMode, UiTheme,
-    UiTourOutcome, UiTourProgress, UserExternalAccountRepository, UserLoginSnapshot,
-    UserRepository, UserUiSettingsRepository,
+    AdultOptIn, AppError, AppResult, SavedFilter, SavedFilterDraft, SavedFilterScope,
+    SavedFilterUpdate, SortDirection, UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting,
+    UiCatalogViewUpdate, UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem,
+    UiDateTimeFormat, UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings,
+    UiSettingsFacet, UiSettingsUpdate, UiSidebarMode, UiStyle, UiTableColumnSetting,
+    UiTableViewMode, UiTheme, UiTourOutcome, UiTourProgress, UserExternalAccountRepository,
+    UserLoginSnapshot, UserRepository, UserUiSettingsRepository,
 };
 use scryer_domain::{
     ExternalAccountProvider, ExternalAccountStatus, PermissionSet, User, UserAccountKind,
@@ -40,7 +40,7 @@ impl UserRepository for UserStore {
         let row = SqlRuntime::fetch_optional(self.datastore.read_exec(),
             "SELECT CAST(value_json AS TEXT) AS state FROM settings_values WHERE id = 'initial-authentication-setup'", &[]).await?;
         row.map(|row| {
-            serde_json::from_str(&row.text("state")?)
+            scryer_codec::json::from_str(&row.text("state")?)
                 .map_err(|_| AppError::Repository("invalid initial authentication state".into()))
         })
         .transpose()
@@ -83,7 +83,7 @@ impl UserRepository for UserStore {
                     "SELECT CAST(value_json AS TEXT) AS state FROM settings_values WHERE id = 'initial-authentication-setup'", &[]).await? else {
                     return Ok(None);
                 };
-                let previous: SetupState = serde_json::from_str(&row.text("state")?)
+                let previous: SetupState = scryer_codec::json::from_str(&row.text("state")?)
                     .map_err(|_| AppError::Repository("invalid initial authentication state".into()))?;
                 if !previous.is_pending() { return Ok(None); }
                 if !transition_initial_auth_tx(tx, &previous, &SetupState::PasswordReplacement { user_id: id.clone() }).await? {
@@ -680,7 +680,7 @@ impl UserUiSettingsRepository for UserStore {
                         .await?;
                     if updated == 0 {
                         return Err(AppError::validation_refused(
-                            scryer_application::error_reasons::settings::CATALOG_VIEW_MODE_REQUIRED,
+                            scryer_application::SettingsReason::CatalogViewModeRequired,
                             "a catalog sort needs a saved layout; save it with a view mode",
                         ));
                     }
@@ -1168,7 +1168,7 @@ fn saved_filter_write_refusal(error: AppError) -> AppError {
     match error.repository_kind() {
         Some(scryer_application::RepositoryErrorKind::UniqueViolation) => {
             AppError::validation_refused(
-                scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN,
+                scryer_application::SettingsReason::SavedFilterNameTaken,
                 "a saved filter with this name already exists",
             )
         }
@@ -1183,11 +1183,12 @@ fn row_to_saved_filter(
     let id = row.text("id")?;
     let scope = SavedFilterScope::parse(&row.text("scope")?)
         .ok_or_else(|| AppError::Repository("invalid saved filter scope".into()))?;
-    let conditions = serde_json::from_str(&row.text("conditions_json")?).map_err(|error| {
-        AppError::Repository(format!("invalid saved filter conditions: {error}"))
-    })?;
+    let conditions =
+        scryer_codec::json::from_str(&row.text("conditions_json")?).map_err(|error| {
+            AppError::Repository(format!("invalid saved filter conditions: {error}"))
+        })?;
     let view = match row.opt_text("view_json")? {
-        Some(view) => Some(serde_json::from_str(&view).map_err(|error| {
+        Some(view) => Some(scryer_codec::json::from_str(&view).map_err(|error| {
             AppError::Repository(format!("invalid saved filter view: {error}"))
         })?),
         None => None,
@@ -1727,6 +1728,8 @@ async fn transition_initial_auth_tx(
     expected: &scryer_application::initial_auth::SetupState,
     next: &scryer_application::initial_auth::SetupState,
 ) -> AppResult<bool> {
+    // serde_json: the SQL binding takes a `Value`, and `expected` is compared
+    // with the stored text, which the same `Value` rendering wrote.
     Ok(tx.execute(
         "UPDATE settings_values SET value_json = {}, updated_at = {} WHERE id = 'initial-authentication-setup' AND value_json = {}",
         &[SqlArg::Json(serde_json::to_value(next).map_err(|e| AppError::Repository(e.to_string()))?),
@@ -1808,8 +1811,8 @@ fn row_to_user(row: &SqlRow) -> AppResult<User> {
 const UI_SETTINGS_SELECT: &str =
     "SELECT user_id, theme, palette, style, date_time_format, highlight_color, secondary_color, high_contrast_mode,
             reduce_motion, hide_sponsor_button, discovery_grid_hide_owned,
-            discovery_grid_hide_requested, restore_last_catalog_filters, density, sidebar_mode,
-            default_landing_view, hidden_facets,
+            discovery_grid_hide_requested, discovery_hide_watched, discovery_show_adult,
+            restore_last_catalog_filters, density, sidebar_mode, default_landing_view, hidden_facets,
             (SELECT locale FROM users WHERE users.id = user_ui_settings.user_id) AS language,
             created_at, updated_at
        FROM user_ui_settings
@@ -1908,10 +1911,11 @@ async fn upsert_ui_settings_tx(
         "INSERT INTO user_ui_settings (
              user_id, theme, palette, style, date_time_format, highlight_color, secondary_color, high_contrast_mode, reduce_motion,
              hide_sponsor_button, discovery_grid_hide_owned, discovery_grid_hide_requested,
-             restore_last_catalog_filters, density, sidebar_mode, default_landing_view, hidden_facets,
+             discovery_hide_watched, discovery_show_adult, restore_last_catalog_filters, density, sidebar_mode,
+             default_landing_view, hidden_facets,
              created_at, updated_at
          )
-         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
          ON CONFLICT(user_id) DO UPDATE SET
              theme = excluded.theme,
              palette = excluded.palette,
@@ -1924,6 +1928,8 @@ async fn upsert_ui_settings_tx(
              hide_sponsor_button = excluded.hide_sponsor_button,
              discovery_grid_hide_owned = excluded.discovery_grid_hide_owned,
              discovery_grid_hide_requested = excluded.discovery_grid_hide_requested,
+             discovery_hide_watched = excluded.discovery_hide_watched,
+             discovery_show_adult = excluded.discovery_show_adult,
              restore_last_catalog_filters = excluded.restore_last_catalog_filters,
              density = excluded.density,
              sidebar_mode = excluded.sidebar_mode,
@@ -1943,6 +1949,8 @@ async fn upsert_ui_settings_tx(
             SqlArg::Bool(settings.hide_sponsor_button),
             SqlArg::Bool(settings.discovery_grid_hide_owned),
             SqlArg::Bool(settings.discovery_grid_hide_requested),
+            SqlArg::Bool(settings.discovery_hide_watched),
+            SqlArg::Bool(settings.discovery_show_adult.saved_choice()),
             SqlArg::Bool(settings.restore_last_catalog_filters),
             SqlArg::Text(settings.density.as_str().to_string()),
             SqlArg::Text(settings.sidebar_mode.as_str().to_string()),
@@ -2044,6 +2052,8 @@ fn row_to_ui_settings(row: &SqlRow) -> AppResult<UiSettings> {
         hide_sponsor_button: row.bool("hide_sponsor_button")?,
         discovery_grid_hide_owned: row.bool("discovery_grid_hide_owned")?,
         discovery_grid_hide_requested: row.bool("discovery_grid_hide_requested")?,
+        discovery_hide_watched: row.bool("discovery_hide_watched")?,
+        discovery_show_adult: AdultOptIn::from_saved(row.bool("discovery_show_adult")?),
         restore_last_catalog_filters: row.bool("restore_last_catalog_filters")?,
         density: parse_ui_density(row.text("density")?)?,
         sidebar_mode: parse_ui_sidebar_mode(row.text("sidebar_mode")?)?,
@@ -2197,7 +2207,7 @@ async fn load_ui_dashboard_layouts(
 /// NULL; text that no longer parses as a JSON object is treated as no settings
 /// so one damaged panel cannot keep the dashboard from loading.
 fn parse_ui_dashboard_panel_settings(value: Option<String>) -> Option<serde_json::Value> {
-    let parsed = serde_json::from_str::<serde_json::Value>(&value?).ok()?;
+    let parsed = scryer_codec::json::from_str::<serde_json::Value>(&value?).ok()?;
     parsed.is_object().then_some(parsed)
 }
 
@@ -2754,6 +2764,8 @@ mod tests {
                 hide_sponsor_button INTEGER NOT NULL DEFAULT 0,
                 discovery_grid_hide_owned INTEGER NOT NULL DEFAULT 1,
                 discovery_grid_hide_requested INTEGER NOT NULL DEFAULT 0,
+                discovery_hide_watched INTEGER NOT NULL DEFAULT 1,
+                discovery_show_adult INTEGER NOT NULL DEFAULT 0,
                 density TEXT NOT NULL DEFAULT 'comfortable',
                 sidebar_mode TEXT NOT NULL DEFAULT 'expanded',
                 default_landing_view TEXT NOT NULL DEFAULT 'movies',
@@ -3192,6 +3204,7 @@ mod tests {
             .expect("load missing UI settings")
             .expect("unsaved settings read as defaults");
         assert_eq!(missing, UiSettings::defaults_for_user(user.id.clone()));
+        assert!(!missing.discovery_show_adult.saved_choice());
 
         let stored = UserUiSettingsRepository::upsert(
             &store,
@@ -3208,6 +3221,8 @@ mod tests {
                 hide_sponsor_button: true,
                 discovery_grid_hide_owned: false,
                 discovery_grid_hide_requested: true,
+                discovery_hide_watched: false,
+                discovery_show_adult: AdultOptIn::from_saved(true),
                 restore_last_catalog_filters: false,
                 density: UiDensity::Compact,
                 sidebar_mode: UiSidebarMode::Collapsed,
@@ -3244,6 +3259,8 @@ mod tests {
         assert!(stored.hide_sponsor_button);
         assert!(!stored.discovery_grid_hide_owned);
         assert!(stored.discovery_grid_hide_requested);
+        assert!(!stored.discovery_hide_watched);
+        assert!(stored.discovery_show_adult.saved_choice());
         assert!(!stored.restore_last_catalog_filters);
         assert_eq!(stored.hidden_facets, vec![UiSettingsFacet::Anime]);
         assert_eq!(stored.table_columns.len(), 2);
@@ -3267,6 +3284,8 @@ mod tests {
                 hide_sponsor_button: false,
                 discovery_grid_hide_owned: true,
                 discovery_grid_hide_requested: false,
+                discovery_hide_watched: true,
+                discovery_show_adult: AdultOptIn::from_saved(false),
                 restore_last_catalog_filters: true,
                 density: UiDensity::Comfortable,
                 sidebar_mode: UiSidebarMode::Expanded,
@@ -3437,6 +3456,8 @@ mod tests {
             hide_sponsor_button: true,
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
+            discovery_hide_watched: true,
+            discovery_show_adult: AdultOptIn::from_saved(false),
             restore_last_catalog_filters: true,
             density: loaded.density,
             sidebar_mode: loaded.sidebar_mode,
@@ -3471,14 +3492,14 @@ mod tests {
     #[test]
     fn saved_filter_unique_violations_refuse_by_index() {
         use scryer_application::RepositoryErrorKind;
-        use scryer_application::error_reasons::settings;
         let refusal = |kind| {
             saved_filter_write_refusal(AppError::repository_failure(kind, "driver"))
                 .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse)
         };
         assert_eq!(
             refusal(RepositoryErrorKind::UniqueViolation),
-            Some(settings::SAVED_FILTER_NAME_TAKEN)
+            Some(scryer_application::SettingsReason::SavedFilterNameTaken)
         );
         assert_eq!(refusal(RepositoryErrorKind::Other), None);
     }
@@ -3539,6 +3560,73 @@ mod tests {
         assert_eq!(discover[0].default_for, [SavedFilterScope::Discover]);
         UserUiSettingsRepository::create_saved_filter(
             &store,
+            &user_a.id,
+            SavedFilterDraft {
+                view: Some(serde_json::json!({ "sort": { "key": "SIZE" } })),
+                ..saved_filter_draft(SavedFilterScope::Files, "Zulu picks", true)
+            },
+        )
+        .await
+        .expect("same name on Files");
+        let files_taken = UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_a.id,
+            saved_filter_draft(SavedFilterScope::Files, " zulu PICKS", false),
+        )
+        .await
+        .expect_err("duplicate name on Files");
+        assert_eq!(
+            files_taken
+                .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse),
+            Some(scryer_application::SettingsReason::SavedFilterNameTaken)
+        );
+        let files_second = UserUiSettingsRepository::create_saved_filter(
+            &store,
+            &user_a.id,
+            saved_filter_draft(SavedFilterScope::Files, "Yankee picks", true),
+        )
+        .await
+        .expect("second filter on Files");
+        let files = UserUiSettingsRepository::list_saved_filters(
+            &store,
+            &user_a.id,
+            Some(SavedFilterScope::Files),
+        )
+        .await
+        .expect("list files");
+        let summary: Vec<_> = files
+            .iter()
+            .map(|filter| {
+                (
+                    filter.name.as_str(),
+                    filter.scope,
+                    filter.default_for.clone(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                (
+                    "Yankee picks",
+                    SavedFilterScope::Files,
+                    vec![SavedFilterScope::Files]
+                ),
+                ("Zulu picks", SavedFilterScope::Files, Vec::new()),
+            ]
+        );
+        assert_eq!(
+            files[1].view,
+            Some(serde_json::json!({ "sort": { "key": "SIZE" } }))
+        );
+        assert!(
+            UserUiSettingsRepository::delete_saved_filter(&store, &user_a.id, &files_second.id)
+                .await
+                .expect("delete on Files")
+        );
+        UserUiSettingsRepository::create_saved_filter(
+            &store,
             &user_b.id,
             saved_filter_draft(movies, "Zulu picks", false),
         )
@@ -3554,8 +3642,10 @@ mod tests {
         .await
         .expect_err("duplicate name");
         assert_eq!(
-            taken.validation_reason(),
-            Some(scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN)
+            taken
+                .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse),
+            Some(scryer_application::SettingsReason::SavedFilterNameTaken)
         );
 
         // Ordered by name; the newer default replaced the older one.
@@ -3626,7 +3716,7 @@ mod tests {
         let everything = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, None)
             .await
             .expect("list every page");
-        assert_eq!(everything.len(), 4);
+        assert_eq!(everything.len(), 5);
         assert_eq!(
             everything
                 .iter()
@@ -3680,8 +3770,10 @@ mod tests {
         .await
         .expect_err("rename onto a taken name");
         assert_eq!(
-            rename.validation_reason(),
-            Some(scryer_application::error_reasons::settings::SAVED_FILTER_NAME_TAKEN)
+            rename
+                .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse),
+            Some(scryer_application::SettingsReason::SavedFilterNameTaken)
         );
         let updated = UserUiSettingsRepository::update_saved_filter(
             &store,
@@ -3724,10 +3816,10 @@ mod tests {
             2,
             "the series and Discover defaults remain"
         );
-        // The renamed movies filter, the series one and the Discover one remain.
+        // The renamed movies filter and the series, Discover and Files ones remain.
         assert_eq!(
             count_user_rows(&store, "user_saved_filters", &user_a.id).await,
-            3
+            4
         );
 
         UserRepository::delete(&store, &user_a.id)
@@ -4000,8 +4092,10 @@ mod tests {
         .await
         .expect_err("sort without a layout");
         assert_eq!(
-            refused.validation_reason(),
-            Some(scryer_application::error_reasons::settings::CATALOG_VIEW_MODE_REQUIRED)
+            refused
+                .validation_reason()
+                .and_then(scryer_application::SettingsReason::parse),
+            Some(scryer_application::SettingsReason::CatalogViewModeRequired)
         );
 
         // Saved with the view mode, the sort is returned with it.
@@ -4252,6 +4346,8 @@ mod tests {
             hide_sponsor_button: false,
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
+            discovery_hide_watched: true,
+            discovery_show_adult: AdultOptIn::from_saved(false),
             restore_last_catalog_filters: true,
             density: current.density,
             sidebar_mode: current.sidebar_mode,

@@ -78,23 +78,24 @@ export function rowsForBulkAction<Row extends { candidateId: string }>(
 /**
  * `mappings` with each of `rows` set to `targetOf(row)`. A row for which
  * `targetOf` returns `null` keeps its target. Returns the same object when
- * nothing changes.
+ * nothing changes. `same` compares targets that are not plain values.
  */
-export function withRowTargets<Row extends { candidateId: string }>(
-  mappings: Readonly<Record<string, string>>,
+export function withRowTargets<Row extends { candidateId: string }, Target>(
+  mappings: Readonly<Record<string, Target>>,
   rows: readonly Row[],
-  targetOf: (row: Row) => string | null,
-): Record<string, string> {
-  let next: Record<string, string> | null = null;
+  targetOf: (row: Row) => Target | null,
+  same: (left: Target, right: Target) => boolean = Object.is,
+): Record<string, Target> {
+  let next: Record<string, Target> | null = null;
   for (const row of rows) {
     const target = targetOf(row);
-    if (target === null || mappings[row.candidateId] === target) {
+    if (target === null || same(mappings[row.candidateId], target)) {
       continue;
     }
     next ??= { ...mappings };
     next[row.candidateId] = target;
   }
-  return next ?? (mappings as Record<string, string>);
+  return next ?? (mappings as Record<string, Target>);
 }
 
 /**
@@ -102,14 +103,15 @@ export function withRowTargets<Row extends { candidateId: string }>(
  * target when no row is selected, otherwise only the selected rows with one.
  * `unassigned` is the target value of a row that is skipped.
  */
-export function mappingsToQueue(
-  mappings: Readonly<Record<string, string>>,
+export function mappingsToQueue<Target>(
+  mappings: Readonly<Record<string, Target>>,
   selected: ReadonlySet<string>,
-  unassigned: string,
-): [string, string][] {
+  unassigned: Target,
+  same: (left: Target, right: Target) => boolean = Object.is,
+): [string, Target][] {
   return Object.entries(mappings).filter(
     ([candidateId, target]) =>
-      target !== unassigned &&
+      !same(target, unassigned) &&
       (selected.size === 0 || selected.has(candidateId)),
   );
 }
@@ -119,13 +121,14 @@ export function mappingsToQueue(
  * selection cleared, so the Queue button goes back to every row that still
  * has a target instead of counting the rows just skipped.
  */
-export function afterSkippingRows<Row extends { candidateId: string }>(
-  mappings: Readonly<Record<string, string>>,
+export function afterSkippingRows<Row extends { candidateId: string }, Target>(
+  mappings: Readonly<Record<string, Target>>,
   rows: readonly Row[],
-  unassigned: string,
-): { mappings: Record<string, string>; selected: Set<string> } {
+  unassigned: Target,
+  same: (left: Target, right: Target) => boolean = Object.is,
+): { mappings: Record<string, Target>; selected: Set<string> } {
   return {
-    mappings: withRowTargets(mappings, rows, () => unassigned),
+    mappings: withRowTargets(mappings, rows, () => unassigned, same),
     selected: new Set(),
   };
 }

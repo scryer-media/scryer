@@ -10,7 +10,7 @@ use scryer_domain::Title;
 pub(crate) const FAILED_GRAB_RESEARCH_COOLDOWN_MINUTES: i64 = 20;
 
 pub(crate) fn extract_grabbed_release_title(raw: Option<&str>) -> Option<String> {
-    raw.and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+    raw.and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
         .and_then(|value| {
             value
                 .get("title")
@@ -279,7 +279,7 @@ impl AppUseCase {
         category_hint: Option<&str>,
     ) -> AppResult<QualityProfile> {
         self.resolve_quality_profile(QualityProfileLookup {
-            title_tags: &title.tags,
+            title_quality_profile_id: title.options.quality_profile_id.as_deref(),
             library_id: Some(title.library_id.as_str()),
             imdb_id: title.imdb_id.as_deref(),
             tvdb_id: tvdb_id_from_external_ids(&title.external_ids).as_deref(),
@@ -565,7 +565,7 @@ fn quality_profile_in_catalog(
         .cloned()
         .ok_or_else(|| {
             crate::AppError::validation_refused(
-                crate::error_reasons::catalog::CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG,
+                crate::CatalogReason::ConfiguredQualityProfileMissingCatalog,
                 format!(
                     "quality profile '{profile_id}' of an added quality profile is missing from the catalog"
                 ),
@@ -592,6 +592,8 @@ mod tests {
 
     fn make_title(facet: MediaFacet) -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             name: "Example".to_string(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),

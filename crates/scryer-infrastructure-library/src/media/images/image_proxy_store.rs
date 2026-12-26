@@ -454,7 +454,7 @@ pub(super) fn approved_upstream_url(raw: &str) -> Option<String> {
     }
     let host = parsed.host_str()?.to_ascii_lowercase();
     match host.as_str() {
-        "image.tmdb.org" | "artworks.thetvdb.com" | "cdn.myanimelist.net" => {}
+        "image.tmdb.org" | "artworks.thetvdb.com" | "cdn.myanimelist.net" | "cdn.anidb.net" => {}
         _ if is_anilist_cdn_host(&host) => {}
         _ => return None,
     }
@@ -659,6 +659,18 @@ mod tests {
         assert!(approved_upstream_url("https://s4.anilist.co.evil.test/a.jpg").is_none());
         assert!(approved_upstream_url("https://evil-s4.anilist.co/a.jpg").is_none());
         assert!(approved_upstream_url("https://cdn.myanimelist.net.evil.test/a.jpg").is_none());
+    }
+
+    #[test]
+    fn source_allowlist_admits_anidb_posters() {
+        // A series known only to AniDB has its poster on AniDB's image host.
+        assert_eq!(
+            approved_upstream_url("http://cdn.anidb.net/images/main/900001.jpg").as_deref(),
+            Some("https://cdn.anidb.net/images/main/900001.jpg")
+        );
+        assert!(approved_upstream_url("https://anidb.net/images/main/900001.jpg").is_none());
+        assert!(approved_upstream_url("https://cdn.anidb.net.evil.test/a.jpg").is_none());
+        assert!(approved_upstream_url("https://evil-cdn.anidb.net/a.jpg").is_none());
     }
 
     #[tokio::test]

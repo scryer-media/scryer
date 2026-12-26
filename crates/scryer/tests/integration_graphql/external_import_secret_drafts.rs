@@ -1,5 +1,5 @@
 use super::*;
-use async_graphql::Variables;
+use graphql_turbo::Variables;
 
 async fn schema_exec_with_variables(
     ctx: &TestContext,
@@ -7,7 +7,7 @@ async fn schema_exec_with_variables(
     variables: Value,
     user: &User,
 ) -> Value {
-    let req = async_graphql::Request::new(query)
+    let req = graphql_turbo::Request::new(query)
         .variables(Variables::from_json(variables))
         .data(user.clone());
     let resp = ctx.schema.execute(req).await;

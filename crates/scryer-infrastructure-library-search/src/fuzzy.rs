@@ -50,6 +50,7 @@ use scryer_application::disk::{
     Disk, DiskError, EntryKind, Open, Parents, PathReading, PlaceRefusal, Remove, placement, reason,
 };
 use scryer_application::{AppError, AppResult};
+use scryer_domain::MediaFacet;
 use tantivy::collector::{DocSetCollector, TopDocs};
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{BooleanQuery, FuzzyTermQuery, Occur, Query, QueryClone, TermQuery};
@@ -579,7 +580,12 @@ impl TitleFuzzyIndex {
                 writer.delete_term(Term::from_field_text(fields.title_id, title_id));
             }
             for chunk in terms.chunks(BATCH_TERMS) {
-                for term in chunk {
+                // Every read of the index names readable facets or none at
+                // all, so the names of an unreadable one stay out of it.
+                for term in chunk
+                    .iter()
+                    .filter(|term| MediaFacet::from_stored(&term.facet).is_ok())
+                {
                     writer
                         .add_document(document_for(&fields, term))
                         .map_err(|error| AppError::Repository(error.to_string()))?;
@@ -630,12 +636,16 @@ impl TitleFuzzyIndex {
     }
 
     fn write_meta(&self, stamp: &ProjectionStamp) -> AppResult<()> {
-        let payload = serde_json::json!({
-            "schema_version": FUZZY_SCHEMA_VERSION,
-            "stamp": stamp,
-        });
-        let bytes = serde_json::to_vec(&payload)
-            .map_err(|error| AppError::Repository(error.to_string()))?;
+        #[derive(serde::Serialize)]
+        struct Meta<'a> {
+            schema_version: u32,
+            stamp: &'a ProjectionStamp,
+        }
+        let bytes = scryer_codec::json::to_vec(&Meta {
+            schema_version: FUZZY_SCHEMA_VERSION,
+            stamp,
+        })
+        .map_err(|error| AppError::Repository(error.to_string()))?;
         // Never follow a symlink: the stamp must not land elsewhere.
         let path = self.meta_path();
         Disk::process()
@@ -990,7 +1000,7 @@ fn read_meta_file(path: &Path) -> Option<ProjectionStamp> {
         stamp: ProjectionStamp,
     }
     let bytes = Disk::process().read_blocking(path).ok()?;
-    let meta = serde_json::from_slice::<Meta>(&bytes).ok()?;
+    let meta = scryer_codec::json::from_slice::<Meta>(&bytes).ok()?;
     (meta.schema_version == FUZZY_SCHEMA_VERSION).then_some(meta.stamp)
 }
 

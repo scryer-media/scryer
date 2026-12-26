@@ -1,6 +1,6 @@
 [package]
 name = "scryer-outbound-http"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 
 [dependencies]
@@ -17,6 +17,9 @@ tracing = { workspace = true }
 metrics = { workspace = true }
 chrono = { workspace = true }
 governor = { workspace = true }
+# Response bodies decode through the workspace codec: sonic-rs for JSON.
+scryer-codec = { path = "../scryer-codec" }
+serde = { workspace = true }
 
 # Same verifier reqwest builds internally for its rustls backend; taken as a
 # direct dependency so the platform root store is loaded once per process

@@ -149,18 +149,27 @@ fn each_level_accepts_its_own_settings() {
 fn a_profile_needs_a_name_of_bounded_length_and_something_to_convert() {
     assert_eq!(
         refusal_of(&simple_draft("").normalized()),
-        (refusal::NAME_REQUIRED, Some("name".to_string()))
+        (
+            refusal::TranscodeProfileReason::NameRequired.code(),
+            Some("name".to_string())
+        )
     );
     assert_eq!(
         refusal_of(&simple_draft("   ").normalized()),
-        (refusal::NAME_REQUIRED, Some("name".to_string()))
+        (
+            refusal::TranscodeProfileReason::NameRequired.code(),
+            Some("name".to_string())
+        )
     );
     simple_draft(&"n".repeat(NAME_MAX_CHARS))
         .validate()
         .expect("a name at the limit");
     assert_eq!(
         refusal_of(&simple_draft(&"n".repeat(NAME_MAX_CHARS + 1))),
-        (refusal::NAME_TOO_LONG, Some("name".to_string()))
+        (
+            refusal::TranscodeProfileReason::NameTooLong.code(),
+            Some("name".to_string())
+        )
     );
     // An Encode profile that copies everything is refused: that is Remux.
     let mut copies_everything = simple_draft("Copy");
@@ -168,7 +177,10 @@ fn a_profile_needs_a_name_of_bounded_length_and_something_to_convert() {
     copies_everything.audio = None;
     assert_eq!(
         refusal_of(&copies_everything),
-        (refusal::NOTHING_TO_ENCODE, Some("video".to_string()))
+        (
+            refusal::TranscodeProfileReason::NothingToEncode.code(),
+            Some("video".to_string())
+        )
     );
 }
 
@@ -178,7 +190,10 @@ fn an_encode_profile_needs_a_level_and_a_remux_profile_takes_no_settings() {
     no_level.level = None;
     assert_eq!(
         refusal_of(&no_level),
-        (refusal::SETTING_REQUIRED, Some("level".to_string()))
+        (
+            refusal::TranscodeProfileReason::SettingRequired.code(),
+            Some("level".to_string())
+        )
     );
 
     #[allow(clippy::type_complexity)]
@@ -201,7 +216,10 @@ fn an_encode_profile_needs_a_level_and_a_remux_profile_takes_no_settings() {
         change(&mut draft);
         assert_eq!(
             refusal_of(&draft),
-            (refusal::SETTING_NOT_FOR_KIND, Some(field.to_string())),
+            (
+                refusal::TranscodeProfileReason::SettingNotForKind.code(),
+                Some(field.to_string())
+            ),
             "{field}"
         );
     }
@@ -213,31 +231,46 @@ fn expert_on_a_worker_takes_arguments_only() {
     with_video.video = Some(simple_video());
     assert_eq!(
         refusal_of(&with_video),
-        (refusal::SETTING_NOT_AT_LEVEL, Some("video".to_string()))
+        (
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
+            Some("video".to_string())
+        )
     );
     let mut with_audio = expert_arguments_draft(Some("-c:v libsvtav1"), None);
     with_audio.audio = Some(simple_audio());
     assert_eq!(
         refusal_of(&with_audio),
-        (refusal::SETTING_NOT_AT_LEVEL, Some("audio".to_string()))
+        (
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
+            Some("audio".to_string())
+        )
     );
     let mut none = expert_arguments_draft(None, None);
     none.expert = None;
     assert_eq!(
         refusal_of(&none),
-        (refusal::NOTHING_TO_ENCODE, Some("expert".to_string()))
+        (
+            refusal::TranscodeProfileReason::NothingToEncode.code(),
+            Some("expert".to_string())
+        )
     );
     // Blank texts are dropped by normalizing, which leaves nothing.
     assert_eq!(
         refusal_of(&expert_arguments_draft(Some("   "), Some("")).normalized()),
-        (refusal::NOTHING_TO_ENCODE, Some("expert".to_string()))
+        (
+            refusal::TranscodeProfileReason::NothingToEncode.code(),
+            Some("expert".to_string())
+        )
     );
 
     let mut arguments_at_intermediate = intermediate_draft();
     arguments_at_intermediate.expert = expert_arguments_draft(Some("-c:v libsvtav1"), None).expert;
     assert_eq!(
         refusal_of(&arguments_at_intermediate),
-        (refusal::SETTING_NOT_AT_LEVEL, Some("expert".to_string()))
+        (
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
+            Some("expert".to_string())
+        )
     );
     // Expert takes ffmpeg arguments only, never the modelled settings.
     let mut modelled_at_expert = intermediate_draft();
@@ -245,7 +278,10 @@ fn expert_on_a_worker_takes_arguments_only() {
     modelled_at_expert.expert = expert_arguments_draft(Some("-c:v libsvtav1"), None).expert;
     assert_eq!(
         refusal_of(&modelled_at_expert),
-        (refusal::SETTING_NOT_AT_LEVEL, Some("video".to_string()))
+        (
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
+            Some("video".to_string())
+        )
     );
 }
 
@@ -344,52 +380,52 @@ fn simple_offers_only_its_own_choices() {
     let cases: Vec<(fn(&mut TranscodeProfileDraft), &str, &str)> = vec![
         (
             |d| d.video.as_mut().unwrap().resolution = TranscodeResolution::P2160,
-            refusal::SETTING_NOT_AT_LEVEL,
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
             "video.resolution",
         ),
         (
             |d| d.video.as_mut().unwrap().quality_scale = Some(5),
-            refusal::SETTING_NOT_AT_LEVEL,
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
             "video.qualityScale",
         ),
         (
             |d| d.video.as_mut().unwrap().quality_preset = None,
-            refusal::SETTING_REQUIRED,
+            refusal::TranscodeProfileReason::SettingRequired.code(),
             "video.qualityPreset",
         ),
         (
             |d| d.video.as_mut().unwrap().hdr = TranscodeHdr::KeepDropDolbyVision,
-            refusal::SETTING_NOT_AT_LEVEL,
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
             "video.hdr",
         ),
         (
             |d| d.video.as_mut().unwrap().effort = TranscodeEffort::Fast,
-            refusal::SETTING_NOT_AT_LEVEL,
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
             "video.effort",
         ),
         (
             |d| d.video.as_mut().unwrap().by_content = false,
-            refusal::SETTING_NOT_AT_LEVEL,
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
             "video.byContent",
         ),
         (
             |d| d.audio.as_mut().unwrap().bitrate_per_channel_kbps = Some(64),
-            refusal::SETTING_NOT_AT_LEVEL,
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
             "audio.bitratePerChannelKbps",
         ),
         (
             |d| d.audio.as_mut().unwrap().quality_preset = None,
-            refusal::SETTING_REQUIRED,
+            refusal::TranscodeProfileReason::SettingRequired.code(),
             "audio.qualityPreset",
         ),
         (
             |d| d.audio.as_mut().unwrap().format = TranscodeAudioFormat::Aac,
-            refusal::SETTING_NOT_AT_LEVEL,
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
             "audio.format",
         ),
         (
             |d| d.audio.as_mut().unwrap().languages = TranscodeAudioLanguages::OriginalAndUser,
-            refusal::SETTING_NOT_AT_LEVEL,
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
             "audio.languages",
         ),
     ];
@@ -415,7 +451,7 @@ fn intermediate_takes_a_bounded_scale_and_an_offered_bitrate() {
             assert_eq!(
                 refusal_of(&draft),
                 (
-                    refusal::QUALITY_OUT_OF_RANGE,
+                    refusal::TranscodeProfileReason::QualityOutOfRange.code(),
                     Some("video.qualityScale".to_string())
                 )
             );
@@ -426,7 +462,7 @@ fn intermediate_takes_a_bounded_scale_and_an_offered_bitrate() {
     assert_eq!(
         refusal_of(&no_scale),
         (
-            refusal::SETTING_REQUIRED,
+            refusal::TranscodeProfileReason::SettingRequired.code(),
             Some("video.qualityScale".to_string())
         )
     );
@@ -434,14 +470,17 @@ fn intermediate_takes_a_bounded_scale_and_an_offered_bitrate() {
     automatic.video.as_mut().unwrap().hdr = TranscodeHdr::Automatic;
     assert_eq!(
         refusal_of(&automatic),
-        (refusal::SETTING_NOT_AT_LEVEL, Some("video.hdr".to_string()))
+        (
+            refusal::TranscodeProfileReason::SettingNotAtLevel.code(),
+            Some("video.hdr".to_string())
+        )
     );
     let mut odd_bitrate = intermediate_draft();
     odd_bitrate.audio.as_mut().unwrap().bitrate_per_channel_kbps = Some(65);
     assert_eq!(
         refusal_of(&odd_bitrate),
         (
-            refusal::AUDIO_BITRATE_NOT_OFFERED,
+            refusal::TranscodeProfileReason::AudioBitrateNotOffered.code(),
             Some("audio.bitratePerChannelKbps".to_string())
         )
     );
@@ -639,7 +678,10 @@ fn a_setting_no_transcode_carries_out_is_refused_by_its_field() {
         change(&mut draft);
         assert_eq!(
             refusal_of(&draft),
-            (refusal::SETTING_NOT_CARRIED_OUT, Some(field.to_string())),
+            (
+                refusal::TranscodeProfileReason::SettingNotCarriedOut.code(),
+                Some(field.to_string())
+            ),
             "{field}"
         );
     }
@@ -668,11 +710,17 @@ fn h264_is_8_bit_sdr_only() {
         .expect("8-bit SDR H.264 is kept");
     assert_eq!(
         refusal_of(&h264(TranscodeHdr::Keep, TranscodeBitDepth::Eight)),
-        (refusal::SDR_ONLY_FORMAT, Some("video.hdr".to_string()))
+        (
+            refusal::TranscodeProfileReason::SdrOnlyFormat.code(),
+            Some("video.hdr".to_string())
+        )
     );
     assert_eq!(
         refusal_of(&h264(TranscodeHdr::ToSdr, TranscodeBitDepth::Ten)),
-        (refusal::SDR_ONLY_FORMAT, Some("video.bitDepth".to_string()))
+        (
+            refusal::TranscodeProfileReason::SdrOnlyFormat.code(),
+            Some("video.bitDepth".to_string())
+        )
     );
     // Simple's fixed bit depth is 8 bits for H.264.
     let mut simple = simple_draft("H.264");
@@ -684,7 +732,10 @@ fn h264_is_8_bit_sdr_only() {
     simple.video.as_mut().unwrap().bit_depth = TranscodeBitDepth::Ten;
     assert_eq!(
         refusal_of(&simple),
-        (refusal::SDR_ONLY_FORMAT, Some("video.bitDepth".to_string()))
+        (
+            refusal::TranscodeProfileReason::SdrOnlyFormat.code(),
+            Some("video.bitDepth".to_string())
+        )
     );
 }
 

@@ -1063,12 +1063,8 @@ async fn an_enforced_approval_creates_the_title_with_the_policy_tags_and_a_dorma
     let titles = harness.titles.store.lock().await;
     assert_eq!(titles.len(), 1, "the enforced approval created the title");
     let title = &titles[0];
-    assert!(
-        title.tags.iter().any(|tag| tag == "auto-approved"),
-        "policy tags land on the title as plain labels: {:?}",
-        title.tags
-    );
-    assert!(title.tags.iter().any(|tag| tag.starts_with("scryer:")));
+    assert_eq!(title.tags, vec!["auto-approved"]);
+    assert_eq!(title.options.quality_profile_id.as_deref(), Some("1080p"));
     let title_id = title.id.clone();
     drop(titles);
 
@@ -3014,11 +3010,11 @@ async fn the_builder_model_round_trips_and_is_bounded() {
     for (bad, code) in [
         (
             serde_json::json!(["not", "an", "object"]),
-            crate::error_reasons::rules::BUILDER_MODEL_INVALID,
+            crate::RuleReason::BuilderModelInvalid,
         ),
         (
             serde_json::json!({ "family": "lifecycle", "version": 1 }),
-            crate::error_reasons::rules::BUILDER_MODEL_INVALID,
+            crate::RuleReason::BuilderModelInvalid,
         ),
         (
             serde_json::json!({
@@ -3026,7 +3022,7 @@ async fn the_builder_model_round_trips_and_is_bounded() {
                 "version": 1,
                 "blob": "x".repeat(crate::rules::builder_model::MAX_BUILDER_MODEL_BYTES),
             }),
-            crate::error_reasons::rules::BUILDER_MODEL_TOO_LARGE,
+            crate::RuleReason::BuilderModelTooLarge,
         ),
     ] {
         let refusal = harness
@@ -3034,7 +3030,12 @@ async fn the_builder_model_round_trips_and_is_bounded() {
             .update_request_rule_source(&harness.manager, &id, DENY_EVERYTHING, Some(Some(bad)))
             .await
             .expect_err("refused");
-        assert_eq!(refusal.validation_reason(), Some(code));
+        assert_eq!(
+            refusal
+                .validation_reason()
+                .and_then(crate::RuleReason::parse),
+            Some(code)
+        );
     }
 
     // Null clears it.
@@ -3377,7 +3378,7 @@ async fn an_automatic_approval_applies_the_shaped_monitor_and_audio_languages() 
     assert!(!title.monitored);
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:unmonitored"),
         "{:?}",
@@ -3431,14 +3432,11 @@ async fn an_automatic_approval_applies_the_shaped_monitor_and_audio_languages() 
 /// condition refuses with its own reason, and the sentence names the tag.
 #[test]
 fn an_approver_tag_list_is_checked_like_a_rule_tag() {
-    use crate::error_reasons::request_rules::{
-        TAG_CONTAINS_UNSUPPORTED_CHARACTER, TAG_LIMIT_EXCEEDED, TAG_REQUIRED, TAG_TOO_LONG,
-        TAG_USES_RESERVED_PREFIX,
-    };
+    use crate::RequestRuleReason;
     use crate::request_rules::validate_tag_list;
     use scryer_rules::policy::{MAX_TAG_LEN, MAX_TAGS, RESERVED_TAG_PREFIX};
 
-    fn refusal(tags: &[&str]) -> (&'static str, String) {
+    fn refusal(tags: &[&str]) -> (RequestRuleReason, String) {
         let error = validate_tag_list(tags.iter().map(|tag| tag.to_string()).collect())
             .expect_err("refused");
         match error {
@@ -3450,7 +3448,10 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
             } => {
                 assert!(facts.is_empty(), "{tags:?}");
                 assert!(diagnostics.is_empty(), "{tags:?}");
-                (reason, message)
+                (
+                    RequestRuleReason::parse(reason).expect("a request rule reason"),
+                    message,
+                )
             }
             other => panic!("{tags:?}: {other:?}"),
         }
@@ -3483,7 +3484,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     assert_eq!(
         refusal(&too_many),
         (
-            TAG_LIMIT_EXCEEDED,
+            RequestRuleReason::TagLimitExceeded,
             format!(
                 "a request may carry at most {MAX_TAGS} tags, {} were supplied",
                 MAX_TAGS + 1
@@ -3493,14 +3494,17 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     for empty in ["", "   ", "\t"] {
         assert_eq!(
             refusal(&["ok", empty]),
-            (TAG_REQUIRED, "tag must not be empty".to_string()),
+            (
+                RequestRuleReason::TagRequired,
+                "tag must not be empty".to_string()
+            ),
             "{empty:?}"
         );
     }
     assert_eq!(
         refusal(&[too_long.as_str()]),
         (
-            TAG_TOO_LONG,
+            RequestRuleReason::TagTooLong,
             format!(
                 "tag is {} characters, at most {MAX_TAG_LEN} are allowed",
                 MAX_TAG_LEN + 1
@@ -3510,7 +3514,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     assert_eq!(
         refusal(&[wide.as_str()]),
         (
-            TAG_TOO_LONG,
+            RequestRuleReason::TagTooLong,
             format!(
                 "tag is {} characters, at most {MAX_TAG_LEN} are allowed",
                 wide.len()
@@ -3520,7 +3524,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
     assert_eq!(
         refusal(&[reserved.as_str()]),
         (
-            TAG_USES_RESERVED_PREFIX,
+            RequestRuleReason::TagUsesReservedPrefix,
             format!("tag '{reserved}' uses the reserved '{RESERVED_TAG_PREFIX}' prefix")
         )
     );
@@ -3533,7 +3537,7 @@ fn an_approver_tag_list_is_checked_like_a_rule_tag() {
         assert_eq!(
             refusal(&[tag]),
             (
-                TAG_CONTAINS_UNSUPPORTED_CHARACTER,
+                RequestRuleReason::TagContainsUnsupportedCharacter,
                 format!(
                     "tag '{tag}' contains unsupported character '{bad}'; use letters, digits, \
                      '.', '_', '-', or spaces"
@@ -3789,7 +3793,7 @@ async fn an_automatic_approval_monitors_only_the_seasons_a_rule_picked() {
         .expect("title stored");
     assert!(
         title
-            .tags
+            .legacy_tag_bag()
             .iter()
             .any(|tag| tag == "scryer:monitor-type:advanced"),
         "{:?}",

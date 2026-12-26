@@ -134,7 +134,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let unknown = || {
             AppError::validation_refused(
-                refusal::DOWNLOAD_CLIENT_UNKNOWN,
+                refusal::ArrCompatRefusal::DownloadClientUnknown.code(),
                 format!("Download client {} does not exist", test.arr_id),
             )
         };
@@ -151,20 +151,21 @@ impl AppUseCase {
             .await?
             .ok_or_else(unknown)?;
         let client_type = config.client_type.trim().to_lowercase();
-        let mut settings: Value = serde_json::from_str(&config.config_json).unwrap_or(Value::Null);
+        let mut settings: Value =
+            scryer_codec::json::from_str(&config.config_json).unwrap_or(Value::Null);
         let saved = client_address(&settings);
         if !crate::NATIVE_DOWNLOAD_CLIENT_TYPES.contains(&client_type.as_str())
             || !settings.is_object()
             || setting_string(&settings, &["host"]).is_none()
         {
             return Err(AppError::validation_refused(
-                refusal::DOWNLOAD_CLIENT_TEST_UNSUPPORTED,
+                refusal::ArrCompatRefusal::DownloadClientTestUnsupported.code(),
                 format!("Download client {} cannot be tested here", config.name),
             ));
         }
         if !same_address(&saved, &test) {
             return Err(AppError::validation_refused(
-                refusal::DOWNLOAD_CLIENT_ADDRESS_MISMATCH,
+                refusal::ArrCompatRefusal::DownloadClientAddressMismatch.code(),
                 "Only the URL base of a download client may change in a test",
             ));
         }
@@ -289,7 +290,7 @@ fn client_view(
     routing: DownloadClientRoutingEntry,
     default_category: &str,
 ) -> ArrDownloadClientView {
-    let settings: Value = serde_json::from_str(&config.config_json).unwrap_or(Value::Null);
+    let settings: Value = scryer_codec::json::from_str(&config.config_json).unwrap_or(Value::Null);
     let address = client_address(&settings);
     ArrDownloadClientView {
         arr_id,

@@ -28,68 +28,38 @@ impl ParkedAnnouncementRun {
     }
 }
 
-/// The explanation a parked release stores. `explanation` is the text the
-/// decision row records, `release_decision_explanation_for(candidate,
-/// decision_code)`; a parked external release also carries its announcement.
+/// The explanation a parked release stores: `explanation`, the one the
+/// decision row records, with the announcement a parked external release
+/// carries.
 pub(super) fn pending_explanation_for(
     candidate: &IndexerSearchResult,
-    decision_code: ReleaseAutoDecisionCode,
-    explanation: &str,
+    explanation: &crate::ReleaseDecisionExplanation,
 ) -> Option<String> {
-    let Some(announcement) = candidate.extra.get("external_announcement") else {
-        return Some(explanation.to_owned());
-    };
-    if !explanation_reads_back_as_written(explanation) {
-        let value = serde_json::from_str(explanation).ok();
-        return Some(with_announcement(value, announcement));
+    match candidate.extra.get("external_announcement") {
+        Some(announcement) => {
+            scryer_codec::json::to_string(&explanation.clone().with_announcement(
+                crate::acquisition::decision_explanation::RecordedAnnouncement::from_extra(
+                    announcement,
+                ),
+            ))
+            .ok()
+        }
+        None => scryer_codec::json::to_string(explanation).ok(),
     }
-    // The serializer's own text reads back as the value it was written
-    // from, so the value is extended directly instead of being read back.
-    let value = decision_explanation_value_for(candidate, decision_code);
-    Some(with_announcement(Some(value), announcement))
 }
 
-fn with_announcement(value: Option<serde_json::Value>, announcement: &serde_json::Value) -> String {
-    let mut value = value.unwrap_or_else(|| serde_json::json!({}));
-    value["external_announcement"] = announcement.clone();
-    value.to_string()
+/// The announcement a stored scoring log carries, every other key skipped.
+#[derive(Default)]
+struct AnnouncementOf<'a> {
+    /// `Value` on purpose: the announcement goes back into the release's
+    /// `extra` map as given. `null` is kept.
+    external_announcement: Option<serde_json::Value>,
+    log: std::marker::PhantomData<&'a str>,
 }
 
-/// Whether reading the serializer's `text` back gives the value it was
-/// written from. It does unless an object's key is serde_json's raw-value
-/// marker, which the reader expands, or the nesting is deep enough for the
-/// reader's recursion limit; both are left to an actual read.
-fn explanation_reads_back_as_written(text: &str) -> bool {
-    const RAW_VALUE_TOKEN: &str = "$serde_json::private::RawValue";
-    const SAFE_NESTING: usize = 100;
-    if text.contains(RAW_VALUE_TOKEN) {
-        return false;
-    }
-    let (mut depth, mut in_string, mut escaped) = (0usize, false, false);
-    for byte in text.bytes() {
-        if in_string {
-            match byte {
-                _ if escaped => escaped = false,
-                b'\\' => escaped = true,
-                b'"' => in_string = false,
-                _ => {}
-            }
-            continue;
-        }
-        match byte {
-            b'"' => in_string = true,
-            b'[' | b'{' => {
-                depth += 1;
-                if depth > SAFE_NESTING {
-                    return false;
-                }
-            }
-            b']' | b'}' => depth = depth.saturating_sub(1),
-            _ => {}
-        }
-    }
-    true
-}
+scryer_codec::lenient_record!(AnnouncementOf {
+    "external_announcement" => external_announcement via scryer_codec::json::lenient::present_entry,
+});
 
 pub(super) fn restore_announcement(
     pending: &PendingRelease,
@@ -98,8 +68,13 @@ pub(super) fn restore_announcement(
     let announcement = pending
         .scoring_log_json
         .as_deref()
-        .and_then(|value| serde_json::from_str::<serde_json::Value>(value).ok())
-        .and_then(|value| value.get("external_announcement").cloned());
+        .and_then(|value| {
+            scryer_codec::json::from_str::<
+                scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>,
+            >(value)
+            .ok()
+        })
+        .and_then(|stored| stored.into_inner()?.external_announcement);
     let Some(announcement) = announcement else {
         return IndexerResponseAttributes::default();
     };
@@ -182,19 +157,19 @@ impl ExternalReleaseInput {
         let download_url = self.download_url.trim();
         if download_url.len() > 16_384 || self.flags.len() > 32 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::RELEASE_URL_FLAG_LIST_EXCEEDS_INPUT_LIMIT,
+                crate::AcquisitionReason::ReleaseUrlFlagListExceedsInputLimit,
                 "release URL or flag list exceeds the input limit",
             ));
         }
         if name.is_empty() || name.len() > 2048 || source.is_empty() || source.len() > 256 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::RELEASE_NAME_SOURCE_REQUIRED_INVALID,
+                crate::AcquisitionReason::ReleaseNameSourceRequiredInvalid,
                 "release name and source are required and must be bounded",
             ));
         }
         if self.size_bytes.is_some_and(|size| size < 0) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::RELEASE_SIZE_OUT_OF_RANGE,
+                crate::AcquisitionReason::ReleaseSizeOutOfRange,
                 "release size must not be negative",
             ));
         }
@@ -202,7 +177,7 @@ impl ExternalReleaseInput {
         let source_kind = if magnet_hash.is_some() {
             if self.protocol != ExternalReleaseProtocol::Torrent {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::MAGNET_REQUIRES_TORRENT_PROTOCOL,
+                    crate::AcquisitionReason::MagnetRequiresTorrentProtocol,
                     "a magnet requires the torrent protocol",
                 ));
             }
@@ -210,13 +185,13 @@ impl ExternalReleaseInput {
         } else {
             let url = url::Url::parse(download_url).map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::acquisition::RELEASE_DOWNLOAD_URL_INVALID,
+                    crate::AcquisitionReason::ReleaseDownloadUrlInvalid,
                     "release download URL is invalid",
                 )
             })?;
             if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::RELEASE_URL_INVALID,
+                    crate::AcquisitionReason::ReleaseUrlInvalid,
                     "release URL must use HTTP, HTTPS, or a valid magnet",
                 ));
             }
@@ -254,7 +229,7 @@ impl ExternalReleaseInput {
                     | "approved"
             ) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::RELEASE_FLAG_UNSUPPORTED,
+                    crate::AcquisitionReason::ReleaseFlagUnsupported,
                     format!("unsupported release flag: {flag}"),
                 ));
             }
@@ -334,7 +309,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::acquisition::MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                    crate::AcquisitionReason::MatchedTitleNoLongerExistsNotFound,
                     "matched title no longer exists",
                 )
             })?;
@@ -651,24 +626,6 @@ impl AppUseCase {
 #[cfg(test)]
 mod pending_explanation_tests {
     use super::*;
-    use crate::acquisition_release_search::{
-        annotate_auto_decision, serialize_decision_explanation,
-    };
-
-    /// What a parked release stored before: the annotated copy's explanation,
-    /// read back and extended when it carries an announcement.
-    fn reparsed_pending_explanation(candidate: &IndexerSearchResult) -> Option<String> {
-        let explanation = serialize_decision_explanation(candidate);
-        let Some(announcement) = candidate.extra.get("external_announcement") else {
-            return explanation;
-        };
-        let mut value: serde_json::Value = explanation
-            .as_deref()
-            .and_then(|value| serde_json::from_str(value).ok())
-            .unwrap_or_else(|| serde_json::json!({}));
-        value["external_announcement"] = announcement.clone();
-        Some(value.to_string())
-    }
 
     fn synthetic_candidate(title: &str) -> IndexerSearchResult {
         IndexerSearchResult {
@@ -687,7 +644,7 @@ mod pending_explanation_tests {
             indexer_subtitles: None,
             indexer_grabs: None,
             password_hint: None,
-            parsed_release_metadata: Some(crate::parse_release_metadata(title)),
+            parsed_release_metadata: None,
             quality_profile_decision: None,
             extra: Default::default(),
             response_attributes: Default::default(),
@@ -704,59 +661,68 @@ mod pending_explanation_tests {
         }
     }
 
-    fn nested(depth: usize) -> serde_json::Value {
-        (0..depth).fold(serde_json::json!(1), |inner, _| serde_json::json!([inner]))
+    /// A parked release stores the decision row's explanation, and a parked
+    /// external release adds its announcement as the last member.
+    #[test]
+    fn parked_text_is_the_decision_explanation_with_its_announcement() {
+        let code = ReleaseAutoDecisionCode::PendingDelay;
+        let mut candidate = synthetic_candidate("Synthetic.Show.S01E02.1080p.WEB-DL-SYNTH");
+        let explanation = release_decision_explanation_for(&candidate, code);
+        let plain = scryer_codec::json::to_string(&explanation).expect("explanation encodes");
+        assert_eq!(
+            pending_explanation_for(&candidate, &explanation).as_deref(),
+            Some(plain.as_str())
+        );
+        candidate.extra.insert(
+            "external_announcement".into(),
+            serde_json::json!({
+                "flags": ["freeleech", "internal"],
+                "tvdb_id": "101",
+                "tmdb_id": null,
+                "imdb_id": "tt0000001",
+            }),
+        );
+        let explanation = release_decision_explanation_for(&candidate, code);
+        let expected = format!(
+            "{},\"external_announcement\":{{\"flags\":[\"freeleech\",\"internal\"],\"tvdb_id\":\"101\",\"tmdb_id\":null,\"imdb_id\":\"tt0000001\"}}}}",
+            plain.strip_suffix('}').expect("an object")
+        );
+        assert_eq!(
+            pending_explanation_for(&candidate, &explanation).as_deref(),
+            Some(expected.as_str())
+        );
+    }
+}
+
+#[cfg(test)]
+mod announcement_read_tests {
+    use super::*;
+
+    fn read(raw: &str) -> Option<serde_json::Value> {
+        scryer_codec::json::from_str::<
+            scryer_codec::json::lenient::OptionalObject<AnnouncementOf<'_>>,
+        >(raw)
+        .ok()?
+        .into_inner()?
+        .external_announcement
     }
 
     #[test]
-    fn parked_text_matches_reading_the_explanation_back() {
-        let announcement = serde_json::json!({
-            "flags": ["freeleech", "internal"],
-            "tvdb_id": 101,
-            "tmdb_id": null,
-            "imdb_id": "tt0000001",
-        });
-        let conflicts = [
-            None,
-            Some(serde_json::json!([{"kind": "tvdb", "expected": "1", "actual": "2", "f": 0.1}])),
-            Some(serde_json::json!({"$serde_json::private::RawValue": "[1,2]"})),
-            Some(nested(110)),
-            Some(nested(140)),
-        ];
-        let codes = [
-            ReleaseAutoDecisionCode::PendingDelay,
-            ReleaseAutoDecisionCode::MinimumAge,
-            ReleaseAutoDecisionCode::ReleaseAgeUnknown,
-            ReleaseAutoDecisionCode::DownloadClientUnavailable,
-        ];
-        for title in [
-            "Synthetic.Show.S01E02.1080p.WEB-DL-SYNTH",
-            "Synthetic \"Film\" é 2026",
-        ] {
-            for conflict in &conflicts {
-                for with_announcement in [false, true] {
-                    let mut candidate = synthetic_candidate(title);
-                    if let Some(conflict) = conflict {
-                        candidate
-                            .extra
-                            .insert("scryer_external_id_conflicts".into(), conflict.clone());
-                    }
-                    if with_announcement {
-                        candidate
-                            .extra
-                            .insert("external_announcement".into(), announcement.clone());
-                    }
-                    for code in codes {
-                        let mut annotated = candidate.clone();
-                        annotate_auto_decision(&mut annotated, code);
-                        let expected = reparsed_pending_explanation(&annotated);
-                        let explanation = release_decision_explanation_for(&candidate, code);
-                        let parked =
-                            pending_explanation_for(&candidate, code, explanation.as_str());
-                        assert_eq!(parked, expected, "code {}", code.as_str());
-                    }
-                }
-            }
-        }
+    fn a_stored_log_yields_its_announcement_as_given() {
+        assert_eq!(
+            read(r#"{"score":1.5,"external_announcement":{"flags":["internal"]},"rest":[1]}"#),
+            Some(serde_json::json!({"flags": ["internal"]}))
+        );
+        assert_eq!(
+            read(r#"{"external_announcement":null}"#),
+            Some(serde_json::Value::Null)
+        );
+        assert_eq!(
+            read(r#"{"external_announcement":1,"external_announcement":"last"}"#),
+            Some(serde_json::json!("last"))
+        );
+        assert_eq!(read(r#"{"score":1}"#), None);
+        assert_eq!(read(r#"[{"external_announcement":1}]"#), None);
+        assert_eq!(read("not json"), None);
     }
 }

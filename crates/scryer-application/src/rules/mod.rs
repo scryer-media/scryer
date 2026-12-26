@@ -7,6 +7,7 @@ pub(crate) mod metrics;
 pub mod preview;
 #[cfg(test)]
 mod preview_tests;
+pub(crate) mod reasons;
 pub mod refusal;
 pub(crate) mod tracked_packs;
 pub(crate) mod user_rule_input;

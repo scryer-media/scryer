@@ -84,8 +84,16 @@ export function copyRuleSetDraft(
     enabled: record.enabled,
     priority: record.priority,
     appliedFacets: [...record.appliedFacets],
+    ...(record.facetsUnreadable ? { facetsRequired: true as const } : {}),
     builderModel,
   };
+}
+
+/// Whether the draft must name facets before it can be saved.
+export function isMissingRuleSetFacets(
+  draft: Pick<RuleSetDraft, "facetsRequired" | "appliedFacets">,
+): boolean {
+  return draft.facetsRequired === true && draft.appliedFacets.length === 0;
 }
 
 export function createRuleSetInput(

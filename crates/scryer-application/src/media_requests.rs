@@ -1,3 +1,4 @@
+pub(crate) mod reasons;
 pub mod snapshot;
 
 use super::*;
@@ -8,15 +9,11 @@ use crate::ports::MediaRequestResolution;
 use scryer_domain::{
     DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType, LibraryPermission,
     LifecycleClaim, LifecycleClaimKind, LifecycleClaimProducer, LifecycleClaimState,
-    MONITOR_TYPE_ADVANCED, MONITOR_TYPE_ALL_SEASON_PILOTS, MONITOR_TYPE_FIRST_SEASON,
-    MONITOR_TYPE_PILOT, MediaRequestOrigin, MediaRequestResolvedEventData, MediaRequestStatus,
+    MONITOR_TYPE_ADVANCED, MediaRequestOrigin, MediaRequestResolvedEventData, MediaRequestStatus,
     MediaRequestSubmittedEventData, MonitorSelection, RequestDecisionOutcome,
 };
 use snapshot::{MediaRequestMetadataSnapshot, MediaRequestMetadataSnapshotExt};
 use std::collections::BTreeSet;
-
-pub(crate) const TITLE_QUALITY_PROFILE_TAG_PREFIX: &str = "scryer:quality-profile:";
-pub(crate) const TITLE_MONITOR_TYPE_TAG_PREFIX: &str = "scryer:monitor-type:";
 
 impl AppUseCase {
     async fn prepare_request_approval_title(
@@ -47,7 +44,7 @@ impl AppUseCase {
             {
                 if existing_id.as_ref().is_some_and(|id| id != &existing.id) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::media_requests::EXTERNAL_IDS_MAP_MULTIPLE_TITLES,
+                        crate::MediaRequestReason::ExternalIdsMapMultipleTitles,
                         "external ids map to multiple titles",
                     ));
                 }
@@ -65,7 +62,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::media_requests::TITLE_BEING_MODIFIED,
+                    crate::MediaRequestReason::TitleBeingModified,
                     "title is being modified; retry approval",
                 )
             })?;
@@ -79,7 +76,7 @@ impl AppUseCase {
                 .is_none()
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::TITLE_CHANGED_DURING_APPROVAL,
+                crate::MediaRequestReason::TitleChangedDuringApproval,
                 "title changed during approval; retry",
             ));
         }
@@ -297,7 +294,7 @@ impl AppUseCase {
         let title = input.title.trim().to_string();
         if title.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::REQUEST_TITLE_REQUIRED,
+                crate::MediaRequestReason::RequestTitleRequired,
                 "request title is required",
             ));
         }
@@ -305,7 +302,7 @@ impl AppUseCase {
         let mut external_ids = normalize_media_request_external_ids(input.external_ids)?;
         if external_ids.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::MEDIA_REQUESTS_INVALID,
+                crate::MediaRequestReason::MediaRequestsInvalid,
                 "media requests must include SMG external identifiers",
             ));
         }
@@ -314,7 +311,7 @@ impl AppUseCase {
             .any(is_smg_request_correlation_external_id)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::MEDIA_REQUESTS_INVALID,
+                crate::MediaRequestReason::MediaRequestsInvalid,
                 "media requests must include a searchable SMG identifier",
             ));
         }
@@ -327,13 +324,16 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_requests::LIBRARY_NOT_FOUND,
+                    crate::MediaRequestReason::LibraryNotFound,
                     "library not found",
                 )
             })?;
 
         if library.facet != input.facet {
-            return Err(AppError::validation_refused(crate::error_reasons::media_requests::LIBRARY_FACET_DOES_NOT_MATCH_REQUESTED_MEDIA_FACET, "library facet does not match requested media facet"));
+            return Err(AppError::validation_refused(
+                crate::MediaRequestReason::LibraryFacetDoesNotMatchRequestedMediaFacet,
+                "library facet does not match requested media facet",
+            ));
         }
 
         self.require_request_submission_permission(actor, &library.id, input.admission)
@@ -814,7 +814,10 @@ impl AppUseCase {
             && (approved_monitor_type.as_deref() != Some("advanced")
                 || approved_monitor_selection != request.requested_monitor_selection)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::media_requests::LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE, "a list movie approval must retain its selected movie"));
+            return Err(AppError::validation_refused(
+                crate::MediaRequestReason::ListMovieApprovalMustRetainSelectedMovie,
+                "a list movie approval must retain its selected movie",
+            ));
         }
         let mut new_title = media_request_to_new_title(
             &request,
@@ -1097,7 +1100,7 @@ impl AppUseCase {
         let request_id = request_id.trim();
         if request_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::ID_REQUIRED,
+                crate::MediaRequestReason::IdRequired,
                 "media request id is required",
             ));
         }
@@ -1109,7 +1112,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_requests::RESOURCE_NOT_FOUND,
+                    crate::MediaRequestReason::ResourceNotFound,
                     "media request not found",
                 )
             })?;
@@ -1121,7 +1124,7 @@ impl AppUseCase {
         .await?;
         if request.status != MediaRequestStatus::Rejected {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::ONLY_DISMISSED_MEDIA_REQUEST_REOPENED,
+                crate::MediaRequestReason::OnlyDismissedMediaRequestReopened,
                 "only a dismissed media request can be reopened",
             ));
         }
@@ -1169,7 +1172,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_requests::LIBRARY_NOT_FOUND,
+                    crate::MediaRequestReason::LibraryNotFound,
                     "library not found",
                 )
             })?;
@@ -1196,7 +1199,7 @@ impl AppUseCase {
                 || requested_monitor_selection != request.requested_monitor_selection)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE,
+                crate::MediaRequestReason::ListMovieRequestMustRetainSelectedMovie,
                 "a list movie request must retain its selected movie",
             ));
         }
@@ -1286,7 +1289,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_requests::RESOURCE_NOT_FOUND,
+                    crate::MediaRequestReason::ResourceNotFound,
                     "media request not found",
                 )
             })
@@ -1345,7 +1348,7 @@ impl AppUseCase {
         match normalize_requested_monitor_type(&request.facet, chosen)? {
             Some(monitor_type) => Ok(Some(monitor_type)),
             None => {
-                self.new_title_default_monitor_type_tag_value(&request.library_id, &request.facet)
+                self.new_title_default_monitor_type_code(&request.library_id, &request.facet)
                     .await
             }
         }
@@ -1428,7 +1431,7 @@ impl AppUseCase {
                         .clone()
                         .ok_or_else(|| {
                             AppError::validation_refused(
-                                crate::error_reasons::media_requests::APPROVED_QUALITY_PROFILE_REQUIRED,
+                                crate::MediaRequestReason::ApprovedQualityProfileRequired,
                                 "approved quality profile is required",
                             )
                         })?,
@@ -1437,7 +1440,7 @@ impl AppUseCase {
                         .clone()
                         .ok_or_else(|| {
                             AppError::validation_refused(
-                                crate::error_reasons::media_requests::APPROVED_QUALITY_PROFILE_NAME_REQUIRED,
+                                crate::MediaRequestReason::ApprovedQualityProfileNameRequired,
                                 "approved quality profile name is required",
                             )
                         })?,
@@ -1785,7 +1788,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_requests::TITLE_NOT_FOUND,
+                    crate::MediaRequestReason::TitleNotFound,
                     "title not found",
                 )
             })?;
@@ -1817,7 +1820,10 @@ impl AppUseCase {
                 .expires_at
                 .is_some_and(|current| expires_at <= current)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::media_requests::CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE, "claim extension must lengthen a finite lease into the future"));
+            return Err(AppError::validation_refused(
+                crate::MediaRequestReason::ClaimExtensionMustLengthenFiniteLeaseIntoFuture,
+                "claim extension must lengthen a finite lease into the future",
+            ));
         }
         self.services
             .catalog
@@ -1858,7 +1864,7 @@ impl AppUseCase {
         let reason = reason.trim();
         if reason.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::RELEASE_REASON_REQUIRED,
+                crate::MediaRequestReason::ReleaseReasonRequired,
                 "a release reason is required".to_string(),
             ));
         }
@@ -1883,7 +1889,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_requests::LIFECYCLE_CLAIM_NOT_FOUND,
+                    crate::MediaRequestReason::LifecycleClaimNotFound,
                     "lifecycle claim not found",
                 )
             })?;
@@ -1900,7 +1906,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_requests::LIFECYCLE_CLAIM_NOT_FOUND,
+                    crate::MediaRequestReason::LifecycleClaimNotFound,
                     "lifecycle claim not found",
                 )
             })
@@ -2092,7 +2098,7 @@ impl AppUseCase {
         let request_id = request_id.trim();
         if request_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::ID_REQUIRED,
+                crate::MediaRequestReason::IdRequired,
                 "media request id is required",
             ));
         }
@@ -2105,13 +2111,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_requests::RESOURCE_NOT_FOUND,
+                    crate::MediaRequestReason::ResourceNotFound,
                     "media request not found",
                 )
             })?;
         if request.status != MediaRequestStatus::Pending {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::NO_LONGER_PENDING,
+                crate::MediaRequestReason::NoLongerPending,
                 "media request is no longer pending",
             ));
         }
@@ -2133,7 +2139,7 @@ impl AppUseCase {
         let request_id = request_id.trim();
         if request_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::ID_REQUIRED,
+                crate::MediaRequestReason::IdRequired,
                 "media request id is required",
             ));
         }
@@ -2146,7 +2152,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::media_requests::RESOURCE_NOT_FOUND,
+                    crate::MediaRequestReason::ResourceNotFound,
                     "media request not found",
                 )
             })?;
@@ -2160,14 +2166,14 @@ impl AppUseCase {
             .any(|requester| requester.user_id == actor.id)
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::media_requests::DO_NOT_OWN_MEDIA_REQUEST,
+                crate::MediaRequestReason::DoNotOwnMediaRequest,
                 "You do not own this media request".to_string(),
             ));
         }
 
         if request.status != MediaRequestStatus::Pending {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::NO_LONGER_PENDING,
+                crate::MediaRequestReason::NoLongerPending,
                 "media request is no longer pending",
             ));
         }
@@ -2212,7 +2218,7 @@ impl AppUseCase {
                 .await?;
             if !existing.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::media_requests::TITLE_ALREADY_EXISTS_TARGET_LIBRARY,
+                    crate::MediaRequestReason::TitleAlreadyExistsTargetLibrary,
                     "title already exists in the target library",
                 ));
             }
@@ -2236,7 +2242,7 @@ impl AppUseCase {
             .any(|profile_id| profile_id == &requested_quality_profile_id)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::media_requests::REQUESTED_QUALITY_PROFILE_NOT_ALLOWED_LIBRARY,
+                crate::MediaRequestReason::RequestedQualityProfileNotAllowedLibrary,
                 "requested quality profile is not allowed for this library",
             ));
         }
@@ -2252,7 +2258,7 @@ impl AppUseCase {
         let quality_profile_id = normalized_optional_string(Some(quality_profile_id.to_string()))
             .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::media_requests::QUALITY_PROFILE_ID_REQUIRED,
+                crate::MediaRequestReason::QualityProfileIdRequired,
                 "quality profile id is required",
             )
         })?;
@@ -2263,7 +2269,7 @@ impl AppUseCase {
         )?
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::media_requests::QUALITY_PROFILE_UNKNOWN,
+                crate::MediaRequestReason::QualityProfileUnknown,
                 format!("unknown quality profile {quality_profile_id}"),
             )
         })?;
@@ -2470,38 +2476,15 @@ fn movie_title_ref_from_external_ids(external_ids: &[ExternalId]) -> Option<crat
 }
 
 /// The identity a series (or anime) request names, read in the order SMG
-/// title id, TVDB id, TMDB id, IMDb id. TMDB and IMDb ids kinded as something
+/// title id, TVDB id, TMDB id, IMDb id, then the anime catalogues' ids for a
+/// series with no TVDB or TMDB id. TMDB and IMDb ids kinded as something
 /// other than a series (an anime request can carry its movies' ids) are not
 /// the series' own.
 fn series_title_ref_from_external_ids(
     external_ids: &[ExternalId],
 ) -> Option<crate::SeriesTitleRef> {
-    let external_id = |source: &str| {
-        let series_only = matches!(source, "tmdb" | "imdb");
-        external_ids
-            .iter()
-            .find(|external_id| {
-                external_id.source.trim().eq_ignore_ascii_case(source)
-                    && (!series_only
-                        || external_id.kind.as_deref().is_none_or(|kind| {
-                            let kind = kind.trim();
-                            kind.is_empty() || kind.eq_ignore_ascii_case("series")
-                        }))
-            })
-            .map(|external_id| external_id.value.trim())
-            .filter(|value| !value.is_empty())
-    };
-    let series_ref = crate::SeriesTitleRef {
-        smg_id: external_id("smg").and_then(|value| value.parse().ok()),
-        tvdb_id: external_id("tvdb").and_then(|value| value.parse().ok()),
-        tmdb_id: external_id("tmdb").and_then(|value| value.parse().ok()),
-        imdb_id: external_id("imdb").map(str::to_string),
-    };
-    (series_ref.smg_id.is_some()
-        || series_ref.tvdb_id.is_some()
-        || series_ref.tmdb_id.is_some()
-        || series_ref.imdb_id.is_some())
-    .then_some(series_ref)
+    let series_ref = crate::SeriesTitleRef::from_external_ids(external_ids);
+    series_ref.has_identity().then_some(series_ref)
 }
 
 /// The metadata one SMG read established for a request subject, in the shape
@@ -2603,7 +2586,8 @@ fn fresh_staged_request_metadata(
     if age >= STAGED_REQUEST_METADATA_FRESH_FOR {
         return None;
     }
-    let staged: MediaRequestMetadataEnrichment = serde_json::from_str(&record.payload_json).ok()?;
+    let staged: MediaRequestMetadataEnrichment =
+        scryer_codec::json::from_str(&record.payload_json).ok()?;
     if staged.is_unavailable() && age >= STAGED_REQUEST_METADATA_UNAVAILABLE_FRESH_FOR {
         return None;
     }
@@ -2670,15 +2654,15 @@ impl AppUseCase {
             if fresh.contains(subject.key.as_str()) {
                 continue;
             }
-            match subject.facet {
-                MediaFacet::Movie => {
+            match crate::facet_definition(&subject.facet).metadata_entity {
+                crate::MetadataEntity::Movie => {
                     if let Some(movie_ref) =
                         movie_title_ref_from_external_ids(&subject.external_ids)
                     {
                         movies.push((index, movie_ref));
                     }
                 }
-                MediaFacet::Series | MediaFacet::Anime => {
+                crate::MetadataEntity::Series => {
                     if self.facet_registry.get(&subject.facet).is_some()
                         && let Some(series_ref) =
                             series_title_ref_from_external_ids(&subject.external_ids)
@@ -2711,7 +2695,7 @@ impl AppUseCase {
                                 Some((movie, "smg_titles")),
                             ),
                             None => (
-                                Err(AppError::not_found_reason(crate::error_reasons::media_requests::MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND, "movie metadata response missing title".to_string())),
+                                Err(AppError::not_found_reason(crate::MediaRequestReason::MovieMetadataResponseMissingTitleNotFound, "movie metadata response missing title".to_string())),
                                 None,
                             ),
                         };
@@ -2741,12 +2725,16 @@ impl AppUseCase {
             // Only provider ids SMG may not hold yet (TMDB, IMDb): let SMG
             // resolve and, when it can, create the series, then address it by
             // its SMG title id. One call per facet for the whole chunk.
-            for facet in [MediaFacet::Series, MediaFacet::Anime] {
+            let series_facets = crate::facet_definitions()
+                .iter()
+                .filter(|definition| definition.metadata_entity == crate::MetadataEntity::Series)
+                .map(|definition| &definition.facet);
+            for facet in series_facets {
                 let unresolved: Vec<usize> = series
                     .iter()
                     .enumerate()
                     .filter(|(_, (index, series_ref))| {
-                        subjects[*index].facet == facet
+                        subjects[*index].facet == *facet
                             && series_ref.smg_id.is_none()
                             && series_ref.tvdb_id.is_none()
                     })
@@ -2762,7 +2750,7 @@ impl AppUseCase {
                         })
                         .collect();
                     match gateway
-                        .resolve_titles(&refs, crate::lists::gateway::gateway_kind(&facet), true)
+                        .resolve_titles(&refs, crate::lists::gateway::gateway_kind(facet), true)
                         .await
                     {
                         Ok(resolutions) => {
@@ -2804,6 +2792,7 @@ impl AppUseCase {
                             .ok_or_else(|| {
                                 crate::catalog_workflow::series_missing_from_gateway(
                                     &refs[position],
+                                    result.unresolved_reasons.get(&position).copied(),
                                 )
                             });
                         enrichments.push((
@@ -2831,7 +2820,7 @@ impl AppUseCase {
         let records: Vec<crate::StagedMediaRequestMetadata> = enrichments
             .into_iter()
             .filter_map(
-                |(index, enrichment)| match serde_json::to_string(&enrichment) {
+                |(index, enrichment)| match scryer_codec::json::to_string(&enrichment) {
                     Ok(payload_json) => Some(crate::StagedMediaRequestMetadata {
                         staging_key: subjects[index].key.clone(),
                         payload_json,
@@ -2909,7 +2898,7 @@ impl AppUseCase {
         let enrichment = self
             .enrich_media_request_metadata(facet, external_ids)
             .await;
-        match serde_json::to_string(&enrichment) {
+        match scryer_codec::json::to_string(&enrichment) {
             Ok(payload_json) => {
                 if let Err(error) = self
                     .services
@@ -2941,8 +2930,8 @@ impl AppUseCase {
         // The `MovieMetadata` the movie paths already fetched, kept so the snapshot is built from
         // the same read the hydration used instead of asking SMG a second time.
         let mut raw_movie: Option<(MovieMetadata, &'static str)> = None;
-        let result = match facet {
-            MediaFacet::Movie => {
+        let result = match crate::facet_definition(facet).metadata_entity {
+            crate::MetadataEntity::Movie => {
                 let Some(movie_ref) = movie_title_ref_from_external_ids(&external_ids) else {
                     return MediaRequestMetadataEnrichment::unavailable(
                         external_ids,
@@ -2967,12 +2956,12 @@ impl AppUseCase {
                             )
                         })
                         .ok_or_else(|| {
-                            AppError::not_found_reason(crate::error_reasons::media_requests::MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND, "movie metadata response missing title".to_string())
+                            AppError::not_found_reason(crate::MediaRequestReason::MovieMetadataResponseMissingTitleNotFound, "movie metadata response missing title".to_string())
                         }),
                     Err(error) => Err(error),
                 }
             }
-            MediaFacet::Series | MediaFacet::Anime => {
+            crate::MetadataEntity::Series => {
                 let Some(mut series_ref) = series_title_ref_from_external_ids(&external_ids) else {
                     return MediaRequestMetadataEnrichment::unavailable(
                         external_ids,
@@ -3147,13 +3136,12 @@ fn media_request_to_new_title(
     policy_tags: &[String],
 ) -> NewTitle {
     let monitored = monitor_type.map(monitor_type_to_monitored).unwrap_or(true);
-    let mut tags = quality_profile_id
-        .map(|profile_id| format!("{TITLE_QUALITY_PROFILE_TAG_PREFIX}{profile_id}"))
-        .into_iter()
-        .collect::<Vec<_>>();
-    if let Some(monitor_type) = monitor_type {
-        tags.push(format!("{TITLE_MONITOR_TYPE_TAG_PREFIX}{monitor_type}"));
-    }
+    let options = scryer_domain::TitleOptions {
+        quality_profile_id: quality_profile_id.map(str::to_owned),
+        monitor_type: monitor_type.and_then(scryer_domain::MonitorType::from_code),
+        ..scryer_domain::TitleOptions::default()
+    };
+    let mut tags: Vec<String> = Vec::new();
     if request.is_list_series_movie() {
         // The request's facts and user tags describe the selected movie, not
         // the series container. Hydration supplies the parent's own metadata.
@@ -3162,14 +3150,13 @@ fn media_request_to_new_title(
             facet: request.facet.clone(),
             monitored,
             tags,
+            options,
             external_ids: request.external_ids.clone(),
             ..NewTitle::default()
         };
     }
-    // Policy and approver tags are plain labels beside the structured
-    // `scryer:`-prefixed ones. The tag validator refuses that prefix, so a rule
-    // can never mint a tag the resolver would read as a quality profile or a
-    // monitor type. Both have already been reduced to registry-defined labels
+    // Policy and approver tags are labels. Both have already been reduced to
+    // registry-defined labels
     // upstream — policy tags when the evaluation produced them, an approver's
     // own list by `require_registered_title_tags` — so title creation's own
     // registry gate cannot refuse them here.
@@ -3185,6 +3172,7 @@ fn media_request_to_new_title(
         facet: request.facet.clone(),
         monitored,
         tags,
+        options,
         external_ids: request.external_ids.clone(),
         root_folder_id: None,
         min_availability: None,
@@ -3213,21 +3201,20 @@ pub(crate) fn normalize_requested_monitor_type(
         .filter(|ch| !ch.is_whitespace() && *ch != '-' && *ch != '_')
         .collect::<String>()
         .to_ascii_lowercase();
-    match normalized.as_str() {
-        MONITOR_TYPE_ADVANCED if *facet == MediaFacet::Movie => Err(AppError::validation_refused(crate::error_reasons::media_requests::ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES, "advanced monitoring is only valid for series and anime titles")),
-        "monitored"
-        | "unmonitored"
-        | "futureepisodes"
-        | "missingandfutureepisodes"
-        | "allepisodes"
-        | MONITOR_TYPE_PILOT
-        | MONITOR_TYPE_ALL_SEASON_PILOTS
-        | MONITOR_TYPE_FIRST_SEASON
-        | "none"
-        | MONITOR_TYPE_ADVANCED => Ok(Some(normalized)),
-        _ => Err(AppError::validation_refused(crate::error_reasons::media_requests::REQUEST_MONITOR_TYPE_UNSUPPORTED, format!(
-            "unsupported request monitor type {value}"
-        ))),
+    match scryer_domain::MonitorType::from_requested_code(&normalized) {
+        Some(scryer_domain::MonitorType::Advanced)
+            if !crate::facet_definition(facet).has_episodes =>
+        {
+            Err(AppError::validation_refused(
+                crate::MediaRequestReason::AdvancedMonitoringOnlyValidSeriesAnimeTitles,
+                "advanced monitoring is only valid for series and anime titles",
+            ))
+        }
+        Some(monitor_type) => Ok(Some(monitor_type.code().to_owned())),
+        None => Err(AppError::validation_refused(
+            crate::MediaRequestReason::RequestMonitorTypeUnsupported,
+            format!("unsupported request monitor type {value}"),
+        )),
     }
 }
 
@@ -3245,7 +3232,7 @@ pub(crate) fn normalize_requested_monitor_selection(
         .filter(|selection| !selection.is_empty())
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::media_requests::MONITORING_TARGET_REQUIRED,
+                crate::MediaRequestReason::MonitoringTargetRequired,
                 "advanced monitoring requires at least one season or series movie",
             )
         })?;

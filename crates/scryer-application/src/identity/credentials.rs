@@ -30,7 +30,7 @@ impl AppUseCase {
         let unverified =
             jsonwebtoken::dangerous::insecure_decode::<JwtClaims>(token).map_err(|err| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::MALFORMED_TOKEN,
+                    crate::SecurityReason::MalformedToken,
                     format!("malformed token: {err}"),
                 )
             })?;
@@ -51,7 +51,7 @@ impl AppUseCase {
             .cloned()
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::TOKEN_SUBJECT_UNKNOWN,
+                    crate::SecurityReason::TokenSubjectUnknown,
                     "unknown token subject",
                 )
             })?;
@@ -61,7 +61,7 @@ impl AppUseCase {
         let verified =
             jsonwebtoken::decode::<JwtClaims>(token, &key, &validation).map_err(|err| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::TOKEN_INVALID,
+                    crate::SecurityReason::TokenInvalid,
                     format!("invalid token: {err}"),
                 )
             })?;
@@ -70,14 +70,14 @@ impl AppUseCase {
         let oauth_grant_present = claims.oauth_grant_id.is_some();
         if oauth_client_present ^ oauth_grant_present {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_TOKEN_CLAIMS_INVALID,
+                crate::SecurityReason::OauthTokenClaimsInvalid,
                 "invalid OAuth token claims",
             ));
         }
         let is_oauth = oauth_client_present && oauth_grant_present;
         if is_oauth && claims.paired_device_id.is_some() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_TOKEN_CLAIMS_INVALID,
+                crate::SecurityReason::OauthTokenClaimsInvalid,
                 "invalid OAuth token claims",
             ));
         }
@@ -88,7 +88,7 @@ impl AppUseCase {
             );
         if is_oauth && !claims.app_permissions.is_empty() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS,
+                crate::SecurityReason::OauthTokensCannotCarryAppPermissions,
                 "OAuth tokens cannot carry app permissions",
             ));
         }
@@ -96,7 +96,7 @@ impl AppUseCase {
             && claims.auth_scope != JwtSessionScope::MfaEnrollment
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID,
+                crate::SecurityReason::PasswordChangeEnrollmentTokenClaimsInvalid,
                 "invalid password-change enrollment token claims",
             ));
         }
@@ -115,7 +115,7 @@ impl AppUseCase {
             let mask = AppUseCase::actor_capability_claims_to_mask(&claims.actor_capabilities)?;
             if is_oauth && !mask.is_empty() {
                 return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES,
+                    crate::SecurityReason::OauthTokensCannotCarryActorCapabilities,
                     "OAuth tokens cannot carry actor capabilities",
                 ));
             }
@@ -124,7 +124,7 @@ impl AppUseCase {
                 JwtSessionScope::MfaEnrollment | JwtSessionScope::PasswordChangeRequired
             ) && !mask.is_empty()
             {
-                return Err(AppError::unauthorized_reason(crate::error_reasons::security::RESTRICTED_AUTHENTICATION_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES, "restricted authentication tokens cannot carry actor capabilities"));
+                return Err(AppError::unauthorized_reason(crate::SecurityReason::RestrictedAuthenticationTokensCannotCarryActorCapabilities, "restricted authentication tokens cannot carry actor capabilities"));
             }
             mask
         };
@@ -153,7 +153,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::security::TOKEN_SUBJECT_NO_LONGER_EXISTS,
+                    crate::SecurityReason::TokenSubjectNoLongerExists,
                     "token subject no longer exists",
                 )
             })?;
@@ -167,7 +167,7 @@ impl AppUseCase {
             || paired_owner_allowed)
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::CREDENTIALS_UNAVAILABLE,
+                crate::SecurityReason::CredentialsUnavailable,
                 "credentials unavailable",
             ));
         }
@@ -177,10 +177,7 @@ impl AppUseCase {
 
     pub async fn authenticate_api_key(&self, raw_key: &str) -> AppResult<ApiKeyAuthentication> {
         let (lookup_id, secret) = parse_api_key(raw_key).ok_or_else(|| {
-            AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::VALUE_INVALID,
-                "invalid API key",
-            )
+            AppError::unauthorized_reason(crate::ApiKeyReason::ValueInvalid, "invalid API key")
         })?;
         let record = self
             .services
@@ -189,10 +186,7 @@ impl AppUseCase {
             .get_api_key_by_lookup_id(&lookup_id)
             .await?
             .ok_or_else(|| {
-                AppError::unauthorized_reason(
-                    crate::error_reasons::api_keys::VALUE_INVALID,
-                    "invalid API key",
-                )
+                AppError::unauthorized_reason(crate::ApiKeyReason::ValueInvalid, "invalid API key")
             })?;
         if record.revoked_at.is_some()
             || record
@@ -200,7 +194,7 @@ impl AppUseCase {
                 .is_some_and(|expires_at| expires_at <= Utc::now())
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::EXPIRED_REVOKED,
+                crate::ApiKeyReason::ExpiredRevoked,
                 "API key is expired or revoked",
             ));
         }
@@ -212,7 +206,7 @@ impl AppUseCase {
             &record.secret_hash,
         ) {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::VALUE_INVALID,
+                crate::ApiKeyReason::ValueInvalid,
                 "invalid API key",
             ));
         }
@@ -224,13 +218,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    crate::error_reasons::api_keys::OWNER_NO_LONGER_EXISTS,
+                    crate::ApiKeyReason::OwnerNoLongerExists,
                     "API key owner no longer exists",
                 )
             })?;
         if !user.login_status().is_enabled() {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::OWNER_DISABLED,
+                crate::ApiKeyReason::OwnerDisabled,
                 "API key owner is disabled",
             ));
         }
@@ -244,7 +238,7 @@ impl AppUseCase {
             .await?;
         if !still_active {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::EXPIRED_REVOKED,
+                crate::ApiKeyReason::ExpiredRevoked,
                 "API key is expired or revoked",
             ));
         }

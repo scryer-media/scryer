@@ -1,18 +1,9 @@
-use async_graphql::{Context, ID, Object, Result as GqlResult};
-use scryer_application::{
-    NotificationScopeIdUpdate, NotificationSubscriptionTargetCreate,
-    NotificationSubscriptionTargetUpdate,
-};
-use scryer_domain::AppPermission;
+use crate::resolve::*;
+use graphql_turbo::{Context, ID, Object, Result as GqlResult};
 
-use crate::context::{app_from_ctx, require_config_app_permission, to_gql_error};
-use crate::mappers::{
-    from_notification_channel_with_fields, from_notification_subscription,
-    provider_config_values_to_json,
-};
 use crate::types::*;
 
-fn notification_config_key_looks_secret(key: &str) -> bool {
+pub(crate) fn notification_config_key_looks_secret(key: &str) -> bool {
     let normalized = key.trim().to_ascii_lowercase();
     normalized.contains("password")
         || normalized.contains("secret")
@@ -20,52 +11,6 @@ fn notification_config_key_looks_secret(key: &str) -> bool {
         || normalized == "api_key"
         || normalized == "apikey"
         || normalized.contains("api_key")
-}
-
-fn merge_omitted_notification_secrets(
-    incoming_json: String,
-    existing_json: &str,
-    config_fields: &[scryer_domain::ConfigFieldDef],
-) -> scryer_application::AppResult<String> {
-    let mut incoming =
-        serde_json::from_str::<serde_json::Value>(&incoming_json).map_err(|error| {
-            scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_NOTIFICATION_JSON_INVALID,
-                error.to_string(),
-            )
-        })?;
-    let existing = serde_json::from_str::<serde_json::Value>(existing_json).map_err(|error| {
-        scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_NOTIFICATION_JSON_INVALID,
-            error.to_string(),
-        )
-    })?;
-    let Some(incoming_object) = incoming.as_object_mut() else {
-        return Ok(incoming_json);
-    };
-    let Some(existing_object) = existing.as_object() else {
-        return Ok(incoming_json);
-    };
-    let configured_secret_keys = config_fields
-        .iter()
-        .filter(|field| field.field_type == scryer_domain::ConfigFieldType::Password)
-        .map(|field| field.key.as_str())
-        .collect::<std::collections::HashSet<_>>();
-
-    for (key, value) in existing_object {
-        let is_secret = configured_secret_keys.contains(key.as_str())
-            || notification_config_key_looks_secret(key);
-        if is_secret && !incoming_object.contains_key(key) {
-            incoming_object.insert(key.clone(), value.clone());
-        }
-    }
-
-    serde_json::to_string(&incoming).map_err(|error| {
-        scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_NOTIFICATION_JSON_INVALID,
-            error.to_string(),
-        )
-    })
 }
 
 #[derive(Default)]

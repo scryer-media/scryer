@@ -17,12 +17,13 @@ pub use super::sync_targets::{SyncAudioTrack, SyncPreview, SyncReference, SyncTa
 use crate::{
     AppError, AppResult,
     disk::{Access, Disk, Open, Replace},
-    ports::{SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncReferenceSubtitle},
+    ports::{
+        SubtitleSyncAlignment, SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncReferenceSubtitle,
+    },
 };
-use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use scryer_plugin_sdk::{
-    SubtitleSyncAlignResponse, SubtitleSyncAlignSkipReason, SubtitleSyncAudioCodec,
-    SubtitleSyncMediaMetadataSnapshot, SubtitleSyncOptions,
+    SubtitleSyncAlignSkipReason, SubtitleSyncAudioCodec, SubtitleSyncMediaMetadataSnapshot,
+    SubtitleSyncOptions,
 };
 
 /// Result of a subtitle sync operation.
@@ -300,6 +301,7 @@ pub async fn sync_subtitle_with_plugin_sync(
 /// Works out the sync of `subtitle_path`, whose bytes the caller already
 /// read as `subtitle_content`, against `targets` without writing anything:
 /// the result, and the re-timed subtitle when the engine made one.
+#[allow(clippy::too_many_arguments)]
 pub async fn preview_subtitle_sync(
     video_path: &Path,
     subtitle_path: &Path,
@@ -453,18 +455,11 @@ async fn align_subtitle(
         ));
     }
 
-    let rewritten_subtitle = response.rewritten_subtitle.as_ref().ok_or_else(|| {
+    let rewritten_subtitle = response.rewritten_subtitle.ok_or_else(|| {
         AppError::Repository(
             "subtitle sync plugin reported applied without rewritten_subtitle".to_string(),
         )
     })?;
-    let bytes = BASE64
-        .decode(&rewritten_subtitle.content_base64)
-        .map_err(|error| {
-            AppError::Repository(format!(
-                "subtitle sync plugin returned invalid rewritten subtitle base64: {error}"
-            ))
-        })?;
     tracing::debug!(
         path = %subtitle_path.display(),
         backend = response.backend.as_str(),
@@ -481,7 +476,7 @@ async fn align_subtitle(
             split_score: response.split_score,
             skipped_reason: None,
         },
-        Some((bytes, prepared.subtitle_access)),
+        Some((rewritten_subtitle.content, prepared.subtitle_access)),
     ))
 }
 
@@ -583,7 +578,7 @@ fn missing_enhanced_sync_update_hint() -> String {
 
 fn sync_result_from_plugin_response(
     subtitle_format: SubtitleTimingFormat,
-    response: SubtitleSyncAlignResponse,
+    response: SubtitleSyncAlignment,
 ) -> SyncResult {
     skipped_sync_result(
         response.offset_ms,
@@ -716,8 +711,8 @@ const MAX_EMBEDDED_REFERENCE_CUES: usize = 20_000;
 /// each block of every track included: a whole day of 60 fps video with
 /// a dozen audio and subtitle tracks walks under 100 million. Both are far
 /// above any real file, to stop only a hostile one.
-const MAX_EMBEDDED_REFERENCE: scryer_matroska_join::TextTrackBudget =
-    scryer_matroska_join::TextTrackBudget {
+const MAX_EMBEDDED_REFERENCE: scryer_transcode_link::join::TextTrackBudget =
+    scryer_transcode_link::join::TextTrackBudget {
         bytes: 2 << 30,
         elements: 1 << 30,
     };
@@ -728,7 +723,7 @@ const MAX_EMBEDDED_REFERENCE: scryer_matroska_join::TextTrackBudget =
 fn embedded_reference_subtitle(
     video_path: &Path,
     ordinal: usize,
-    budget: scryer_matroska_join::TextTrackBudget,
+    budget: scryer_transcode_link::join::TextTrackBudget,
 ) -> AppResult<Option<SubtitleSyncReferenceSubtitle>> {
     let file = match Disk::process().open_blocking(video_path, Open::read()) {
         Ok(file) => file,
@@ -741,9 +736,9 @@ fn embedded_reference_subtitle(
             return Ok(None);
         }
     };
-    let read = scryer_matroska_join::text_track_cues(
+    let read = scryer_transcode_link::join::text_track_cues(
         file,
-        &scryer_matroska_join::JoinLimits::default(),
+        &scryer_transcode_link::join::JoinLimits::default(),
         ordinal,
         MAX_EMBEDDED_REFERENCE_CUES,
         budget,
@@ -764,15 +759,15 @@ fn embedded_reference_subtitle(
             }
         }
         Err(
-            scryer_matroska_join::TextTrackError::ReadLimit { .. }
-            | scryer_matroska_join::TextTrackError::ElementLimit { .. },
+            scryer_transcode_link::join::TextTrackError::ReadLimit { .. }
+            | scryer_transcode_link::join::TextTrackError::ElementLimit { .. },
         ) => {
             return Err(AppError::validation_refused(
-                crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT,
+                crate::SubtitleReason::ResyncEmbeddedReadLimit,
                 "the embedded subtitle track needs more of the video read than a re-sync reads",
             ));
         }
-        Err(scryer_matroska_join::TextTrackError::Join(error)) => {
+        Err(scryer_transcode_link::join::TextTrackError::Join(error)) => {
             tracing::debug!(
                 path = %video_path.display(),
                 error = %error,
@@ -782,7 +777,7 @@ fn embedded_reference_subtitle(
         }
     };
     Ok(Some(SubtitleSyncReferenceSubtitle {
-        content: scryer_matroska_join::cues_to_srt(&cues),
+        content: scryer_transcode_link::join::cues_to_srt(&cues),
         format: "srt".to_string(),
         file_name: Some(format!("embedded-{ordinal}.srt")),
         encoding_hint: Some("utf-8".to_string()),
@@ -875,7 +870,7 @@ mod tests {
         async fn align_subtitle(
             &self,
             job: crate::ports::SubtitleSyncJob,
-        ) -> AppResult<SubtitleSyncAlignResponse> {
+        ) -> AppResult<SubtitleSyncAlignment> {
             assert_eq!(job.subtitle_content, self.expected_subtitle_content);
             assert_eq!(job.subtitle_format, self.expected_subtitle_format);
             assert_eq!(
@@ -897,11 +892,11 @@ mod tests {
             assert_eq!(job.sync_options.max_subtitle_duration_ms, 10_000);
             assert!(job.sync_options.precise_framerate_search);
             assert_eq!(job.sync_options.output_encoding, "same");
-            Ok(SubtitleSyncAlignResponse {
+            Ok(SubtitleSyncAlignment {
                 applied: true,
                 offset_ms: -1000,
-                rewritten_subtitle: Some(scryer_plugin_sdk::SubtitleSyncRewrittenSubtitle {
-                    content_base64: BASE64.encode(&self.rewritten_subtitle_content),
+                rewritten_subtitle: Some(crate::ports::SubtitleSyncRewrite {
+                    content: self.rewritten_subtitle_content.clone(),
                     format: self.expected_subtitle_format.to_string(),
                 }),
                 score: Some(42.0),
@@ -1154,13 +1149,13 @@ mod tests {
         async fn align_subtitle(
             &self,
             job: crate::ports::SubtitleSyncJob,
-        ) -> AppResult<SubtitleSyncAlignResponse> {
+        ) -> AppResult<SubtitleSyncAlignment> {
             self.jobs.lock().unwrap().push(job);
-            Ok(SubtitleSyncAlignResponse {
+            Ok(SubtitleSyncAlignment {
                 applied: true,
                 offset_ms: 1500,
-                rewritten_subtitle: Some(scryer_plugin_sdk::SubtitleSyncRewrittenSubtitle {
-                    content_base64: BASE64.encode(b"1\n00:00:02,500 --> 00:00:03,500\nHello\n"),
+                rewritten_subtitle: Some(crate::ports::SubtitleSyncRewrite {
+                    content: b"1\n00:00:02,500 --> 00:00:03,500\nHello\n".to_vec(),
                     format: "srt".to_string(),
                 }),
                 score: None,
@@ -1253,7 +1248,9 @@ mod tests {
 
     #[test]
     fn an_embedded_track_past_the_read_limit_is_refused() {
-        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+        use scryer_transcode_link::join::synth::{
+            SynthFile, SynthPacket, SynthTrack, packet_bytes,
+        };
 
         let temp_dir = tempfile::tempdir().unwrap();
         let video_path = temp_dir.path().join("synthetic.mkv");
@@ -1271,7 +1268,8 @@ mod tests {
         let size = video.len() as u64;
         std::fs::write(&video_path, video).unwrap();
 
-        let budget = |bytes, elements| scryer_matroska_join::TextTrackBudget { bytes, elements };
+        let budget =
+            |bytes, elements| scryer_transcode_link::join::TextTrackBudget { bytes, elements };
         let whole = embedded_reference_subtitle(&video_path, 0, budget(size, 1_000))
             .unwrap()
             .expect("the whole file is within the budget");
@@ -1280,15 +1278,19 @@ mod tests {
         for over in [budget(64, 1_000), budget(size, 4)] {
             let error = embedded_reference_subtitle(&video_path, 0, over).unwrap_err();
             assert_eq!(
-                error.validation_reason(),
-                Some(crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT)
+                error
+                    .validation_reason()
+                    .and_then(crate::SubtitleReason::parse),
+                Some(crate::SubtitleReason::ResyncEmbeddedReadLimit)
             );
         }
     }
 
     #[tokio::test]
     async fn an_embedded_text_track_reaches_the_engine_as_an_srt_reference() {
-        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+        use scryer_transcode_link::join::synth::{
+            SynthFile, SynthPacket, SynthTrack, packet_bytes,
+        };
 
         let temp_dir = tempfile::tempdir().unwrap();
         let video_path = temp_dir.path().join("synthetic.mkv");
@@ -1325,17 +1327,18 @@ mod tests {
         .await
         .unwrap();
 
-        let jobs = client.jobs.lock().unwrap();
-        let reference = jobs[0].reference_subtitle.as_ref().expect("reference sent");
-        assert_eq!(reference.format, "srt");
-        assert_eq!(
-            reference.content,
-            b"1\n00:00:03,000 --> 00:00:04,000\nembedded line\n\n".to_vec()
-        );
-        assert_eq!(jobs[0].audio_language, None);
+        {
+            let jobs = client.jobs.lock().unwrap();
+            let reference = jobs[0].reference_subtitle.as_ref().expect("reference sent");
+            assert_eq!(reference.format, "srt");
+            assert_eq!(
+                reference.content,
+                b"1\n00:00:03,000 --> 00:00:04,000\nembedded line\n\n".to_vec()
+            );
+            assert_eq!(jobs[0].audio_language, None);
+        }
 
         // An image track gives no reference, and the sync still runs.
-        drop(jobs);
         preview_subtitle_sync(
             &video_path,
             &subtitle_path,
@@ -1399,8 +1402,8 @@ mod tests {
             async fn align_subtitle(
                 &self,
                 _job: crate::ports::SubtitleSyncJob,
-            ) -> AppResult<SubtitleSyncAlignResponse> {
-                Ok(SubtitleSyncAlignResponse {
+            ) -> AppResult<SubtitleSyncAlignment> {
+                Ok(SubtitleSyncAlignment {
                     applied: true,
                     offset_ms: 1000,
                     rewritten_subtitle: None,
@@ -1489,7 +1492,7 @@ mod tests {
             async fn align_subtitle(
                 &self,
                 job: crate::ports::SubtitleSyncJob,
-            ) -> AppResult<SubtitleSyncAlignResponse> {
+            ) -> AppResult<SubtitleSyncAlignment> {
                 assert_eq!(job.expected_codec, Some(SubtitleSyncAudioCodec::Eac3));
                 assert_eq!(
                     job.media_metadata
@@ -1497,7 +1500,7 @@ mod tests {
                         .and_then(|metadata| metadata.audio_codec.as_deref()),
                     Some("eac3")
                 );
-                Ok(SubtitleSyncAlignResponse {
+                Ok(SubtitleSyncAlignment {
                     applied: false,
                     offset_ms: 0,
                     rewritten_subtitle: None,

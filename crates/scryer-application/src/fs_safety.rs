@@ -7,42 +7,51 @@ use crate::disk::{
 };
 use crate::{AppError, AppResult};
 
-/// Why something on a network share is left as it is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ShareRefusal {
-    NotConnected,
-    AccessDenied,
-    Unreachable,
-    Unreadable,
-    /// The removal has to know how many hard links the file has, and a share
-    /// does not say.
-    LinkCountUnknown,
+crate::reason_codes! {
+    /// Every reason a configured media root that cannot be used, or a path on a
+    /// network share that gave no usable answer, is refused with.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum FsSafetyReason {
+        /// A configured media root is unavailable.
+        ConfiguredMediaRootUnavailable => "FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNAVAILABLE",
+        /// A configured media root is a symlink.
+        ConfiguredMediaRootSymlink => "FS_SAFETY_CONFIGURED_MEDIA_ROOT_SYMLINK",
+        /// A configured media root is not a directory.
+        ConfiguredMediaRootNotDirectory => "FS_SAFETY_CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY",
+        /// A configured media root is unreadable.
+        ConfiguredMediaRootUnreadable => "FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE",
+        /// A configured media root is empty.
+        ConfiguredMediaRootEmpty => "FS_SAFETY_CONFIGURED_MEDIA_ROOT_EMPTY",
+        /// The path is on a network share that is not connected, so nothing is
+        /// known about the file and nothing was changed.
+        NetworkShareNotConnected => "FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED",
+        /// The server refused this account, or refused it the path.
+        NetworkShareAccessDenied => "FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED",
+        /// The server did not answer, refused the connection or lost it, or no
+        /// longer has the share.
+        NetworkShareUnreachable => "FS_SAFETY_NETWORK_SHARE_UNREACHABLE",
+        /// The share answered, but not what is at the path.
+        NetworkShareUnreadable => "FS_SAFETY_NETWORK_SHARE_UNREADABLE",
+        /// A share does not say whether a file has other hard links, which this
+        /// removal has to know.
+        NetworkShareLinkCountUnknown => "FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN",
+    }
 }
 
-impl ShareRefusal {
-    pub(crate) fn of(cause: PathFaultCause) -> Self {
-        match cause {
-            PathFaultCause::ShareNotConnected => Self::NotConnected,
-            PathFaultCause::AccessDenied | PathFaultCause::SignInRefused => Self::AccessDenied,
-            PathFaultCause::HostUnreachable
-            | PathFaultCause::ConnectionRefused
-            | PathFaultCause::TimedOut
-            | PathFaultCause::ConnectionLost
-            | PathFaultCause::ShareNotFound => Self::Unreachable,
-            PathFaultCause::Missing | PathFaultCause::Other => Self::Unreadable,
+/// The reason a share's fault is refused with.
+pub(crate) fn share_fault_reason(cause: PathFaultCause) -> FsSafetyReason {
+    match cause {
+        PathFaultCause::ShareNotConnected => FsSafetyReason::NetworkShareNotConnected,
+        PathFaultCause::AccessDenied | PathFaultCause::SignInRefused => {
+            FsSafetyReason::NetworkShareAccessDenied
         }
-    }
-
-    /// The code a client sees. It is never stored, nor read back.
-    pub(crate) fn reason(self) -> &'static str {
-        use crate::error_reasons::fs_safety as reasons;
-        match self {
-            Self::NotConnected => reasons::NETWORK_SHARE_NOT_CONNECTED,
-            Self::AccessDenied => reasons::NETWORK_SHARE_ACCESS_DENIED,
-            Self::Unreachable => reasons::NETWORK_SHARE_UNREACHABLE,
-            Self::Unreadable => reasons::NETWORK_SHARE_UNREADABLE,
-            Self::LinkCountUnknown => reasons::NETWORK_SHARE_LINK_COUNT_UNKNOWN,
-        }
+        PathFaultCause::HostUnreachable
+        | PathFaultCause::ConnectionRefused
+        | PathFaultCause::TimedOut
+        | PathFaultCause::ConnectionLost
+        | PathFaultCause::ShareNotFound => FsSafetyReason::NetworkShareUnreachable,
+        PathFaultCause::Missing | PathFaultCause::Other => FsSafetyReason::NetworkShareUnreadable,
     }
 }
 
@@ -80,10 +89,7 @@ impl std::fmt::Display for ShareUnread {
 
 impl From<ShareUnread> for AppError {
     fn from(unread: ShareUnread) -> Self {
-        Self::validation_refused(
-            ShareRefusal::of(unread.cause()).reason(),
-            unread.to_string(),
-        )
+        Self::validation_refused(share_fault_reason(unread.cause()), unread.to_string())
     }
 }
 
@@ -171,7 +177,7 @@ pub(crate) async fn refuse_uncounted_links(path: &Path) -> AppResult<()> {
         return Ok(());
     }
     Err(AppError::validation_refused(
-        ShareRefusal::LinkCountUnknown.reason(),
+        FsSafetyReason::NetworkShareLinkCountUnknown,
         format!(
             "{} is on a network share, which does not say whether the file has other hard links; it was kept",
             path.display()
@@ -236,7 +242,7 @@ pub(crate) fn refuse_share_links_below_blocking(above: &Path, path: &Path) -> Ap
         let reading = settled_reading_blocking(&current)?;
         if reading.is(EntryKind::Symlink) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::library::SYMLINK_REFUSED,
+                crate::LibraryReason::SymlinkRefused,
                 format!(
                     "refusing to delete below {} because it is a link on a network share",
                     current.display()
@@ -317,28 +323,30 @@ pub(crate) fn containing_root_for_path(path: &Path, roots: &[PathBuf]) -> AppRes
 }
 
 pub(crate) fn ensure_root_available(root: &Path) -> AppResult<()> {
-    use crate::error_reasons::fs_safety as reasons;
     let disk = Disk::process();
     let reading = disk.uncached_blocking(root);
     let (code, problem) = match reading.kind() {
         Some(EntryKind::Directory) => match disk.has_entries_blocking(root) {
             Ok(true) => return Ok(()),
-            Ok(false) => (reasons::CONFIGURED_MEDIA_ROOT_EMPTY, "is empty".to_string()),
+            Ok(false) => (
+                FsSafetyReason::ConfiguredMediaRootEmpty,
+                "is empty".to_string(),
+            ),
             Err(error) => (
-                reasons::CONFIGURED_MEDIA_ROOT_UNREADABLE,
+                FsSafetyReason::ConfiguredMediaRootUnreadable,
                 format!("is unreadable: {}", error.words()),
             ),
         },
         Some(EntryKind::Symlink) => (
-            reasons::CONFIGURED_MEDIA_ROOT_SYMLINK,
+            FsSafetyReason::ConfiguredMediaRootSymlink,
             "is a symlink".into(),
         ),
         Some(_) => (
-            reasons::CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY,
+            FsSafetyReason::ConfiguredMediaRootNotDirectory,
             "is not a directory".into(),
         ),
         None => (
-            reasons::CONFIGURED_MEDIA_ROOT_UNAVAILABLE,
+            FsSafetyReason::ConfiguredMediaRootUnavailable,
             format!("is unavailable: {}", reading.describe_absence()),
         ),
     };
@@ -558,7 +566,6 @@ mod tests {
 
     #[test]
     fn root_availability_names_why_a_root_is_unusable() {
-        use crate::error_reasons::fs_safety as reasons;
         let tempdir = tempfile::tempdir().expect("create temp dir");
         let missing = tempdir.path().join("gone");
         let file = tempdir.path().join("plain-file");
@@ -566,14 +573,16 @@ mod tests {
         assert_eq!(
             ensure_root_available(&missing)
                 .expect_err("missing root")
-                .validation_reason(),
-            Some(reasons::CONFIGURED_MEDIA_ROOT_UNAVAILABLE)
+                .validation_reason()
+                .and_then(FsSafetyReason::parse),
+            Some(FsSafetyReason::ConfiguredMediaRootUnavailable)
         );
         assert_eq!(
             ensure_root_available(&file)
                 .expect_err("file root")
-                .validation_reason(),
-            Some(reasons::CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY)
+                .validation_reason()
+                .and_then(FsSafetyReason::parse),
+            Some(FsSafetyReason::ConfiguredMediaRootNotDirectory)
         );
         #[cfg(unix)]
         {
@@ -582,8 +591,9 @@ mod tests {
             assert_eq!(
                 ensure_root_available(&link)
                     .expect_err("linked root")
-                    .validation_reason(),
-                Some(reasons::CONFIGURED_MEDIA_ROOT_SYMLINK)
+                    .validation_reason()
+                    .and_then(FsSafetyReason::parse),
+                Some(FsSafetyReason::ConfiguredMediaRootSymlink)
             );
         }
     }

@@ -436,7 +436,9 @@ impl ListMembershipState {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ListSeriesMovieTarget {
     pub parent_smg_id: i64,
-    pub parent_tvdb_id: i64,
+    /// Absent for a series TVDB does not list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_tvdb_id: Option<i64>,
     pub parent_name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link_id: Option<String>,
@@ -463,6 +465,10 @@ pub struct ListMembership {
     pub external_ids: Vec<ExternalId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smg_title_id: Option<i64>,
+    /// Whether the metadata gateway marks the title adult. `None` until it
+    /// has answered, which is not the same as an answer of "no".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_adult: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

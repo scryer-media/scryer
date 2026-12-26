@@ -546,6 +546,10 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
     const isDeletingFile = deletingFileIds?.has(file.id) ?? false;
     const discAnalysis = discAnalysisOf(file);
     const fileDate = formatMediaFileDate(file.createdAt, dateTimeFormat);
+    const shownPath = file.filePath || reportLabel;
+    const baseName = mediaFileBaseName(shownPath) ?? shownPath;
+    // A path that ends in a separator has no name to split off.
+    const shownName = shownPath.endsWith(baseName) ? baseName : shownPath;
     const PathIcon = selectedTitlePresentation ? FileIcon : HardDrive;
     const unknownLabel = t("label.unknown");
     const selectedTitleAudio = selectedTitleAudioLabel(file);
@@ -613,10 +617,10 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             ? fileIndex === 0
               ? "bg-transparent"
               : "border-t border-[var(--scry-line3)] pt-4"
-            : "rounded-lg bg-card/55 px-4 py-4",
+            : "rounded-lg bg-card/55 px-4 py-4 max-sm:bg-transparent max-sm:px-0 max-sm:py-1",
         )}
       >
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0 space-y-3">
             {/* The path wraps, so the icon sits beside its first line. */}
             <div className="flex items-start gap-2.5">
@@ -636,13 +640,21 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                 }
                 title={file.filePath || reportLabel}
                 className={cn(
-                  "min-w-0 leading-5",
+                  // A phone leads with the file's name, its folder below.
+                  "min-w-0 leading-5 max-sm:flex max-sm:flex-col-reverse",
                   selectedTitlePresentation
                     ? "break-all font-[family-name:var(--font-code)] text-[12px] text-[var(--scry-text2)]"
                     : "break-all font-[family-name:var(--font-code)] text-sm text-muted-foreground",
                 )}
               >
-                {file.filePath || reportLabel}
+                {shownPath.length > shownName.length ? (
+                  <span className="max-sm:text-[11px] max-sm:leading-4 max-sm:text-[var(--scry-faint)]">
+                    {shownPath.slice(0, shownPath.length - shownName.length)}
+                  </span>
+                ) : null}
+                <span className="max-sm:text-[13px] max-sm:font-medium max-sm:text-[var(--scry-ink2)]">
+                  {shownName}
+                </span>
               </p>
             </div>
             <div
@@ -791,17 +803,17 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
           </div>
           <div
             className={cn(
-              "flex shrink-0 flex-col items-start gap-3 lg:items-end lg:self-start",
+              "flex shrink-0 flex-col items-start gap-3 max-sm:flex-row max-sm:items-center max-sm:justify-between lg:items-end lg:self-start",
               selectedTitlePresentation ? "lg:pl-4" : "lg:pl-6",
             )}
           >
-            <div className="w-full text-right">
+            <div className="w-full text-right max-sm:w-auto max-sm:shrink-0">
               <div
                 className={cn(
                   "font-semibold tracking-tight",
                   selectedTitlePresentation
-                    ? "text-[23px] text-foreground dark:text-white"
-                    : "text-3xl text-foreground sm:text-4xl",
+                    ? "text-[23px] text-foreground max-sm:text-sm dark:text-white"
+                    : "text-sm text-foreground sm:text-4xl",
                 )}
                 style={{
                   fontFamily:
@@ -820,7 +832,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             onDeleteFile ||
             reportAction ||
             discAnalysis ? (
-              <div className="flex w-full flex-wrap items-center justify-end gap-1.5">
+              <div className="flex w-full flex-wrap items-center justify-end gap-1.5 max-sm:w-auto">
                 {canSearchSubtitles ? (
                   <IconButton
                     id={selectorId(subtitleSearchIdPrefix, file.id)}

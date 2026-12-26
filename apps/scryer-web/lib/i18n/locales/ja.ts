@@ -123,25 +123,35 @@ const ja: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "API キーの所有者はもう存在しません。",
   "error.reason.API_KEY_VALUE_INVALID": "API キーが無効です。",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "API キーに付与できるのは、あなたが持つ権限だけです。",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "API キーはユーザーや権限を管理できません。",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "この API キーに選択したライブラリが存在しません。",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "API キーに付与できるのは、あなたが持つ権限だけです。",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "API キーはユーザーや権限を管理できません。",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "この API キーに選択したライブラリが存在しません。",
   "error.reason.API_KEY_NOT_FOUND": "この ID の有効な API キーはありません。",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "この API キーにはこの操作の権限が付与されていません。",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "この API キーにはこの操作の権限が付与されていません。",
   "apiKeys.permissions.selectEverything": "すべて付与",
-  "apiKeys.permissions.description": "キーができるのは、ここで付与した操作のうち、あなた自身にも許可されているものだけです。キーがユーザーや権限を管理することはできません。",
+  "apiKeys.permissions.description":
+    "キーができるのは、ここで付与した操作のうち、あなた自身にも許可されているものだけです。キーがユーザーや権限を管理することはできません。",
   "apiKeys.permissions.mcpAccess": "MCP を許可",
-  "apiKeys.permissions.mcpAccessDescription": "AI アシスタントが Scryer の MCP エンドポイント経由でこのキーを使えるようにします。",
-  "apiKeys.permissions.chooseSome": "この API キーの権限を 1 つ以上選択してください。",
-  "apiKeys.permissions.unableToSave": "この API キーのアクセスを保存できませんでした。",
+  "apiKeys.permissions.mcpAccessDescription":
+    "AI アシスタントが Scryer の MCP エンドポイント経由でこのキーを使えるようにします。",
+  "apiKeys.permissions.chooseSome":
+    "この API キーの権限を 1 つ以上選択してください。",
+  "apiKeys.permissions.unableToSave":
+    "この API キーのアクセスを保存できませんでした。",
   "apiKeys.permissions.fullAccess": "フルアクセス",
   "apiKeys.permissions.limited": "制限付き",
   "apiKeys.permissions.mcp": "MCP",
   "apiKeys.permissions.editAccess": "アクセスを編集",
   "apiKeys.permissions.editTitle": "API キーのアクセス",
-  "apiKeys.permissions.editDescription": "「{{label}}」に許可する操作を選択してください。",
+  "apiKeys.permissions.editDescription":
+    "「{{label}}」に許可する操作を選択してください。",
   "apiKeys.permissions.limitKey": "このキーを選択した権限に制限する",
-  "apiKeys.permissions.limitKeyDescription": "制限付きのキーを再びフルアクセスにすることはできません。",
+  "apiKeys.permissions.limitKeyDescription":
+    "制限付きのキーを再びフルアクセスにすることはできません。",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "アプリケーションの更新通知は利用できません。",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -192,6 +202,16 @@ const ja: LocaleDictionary = {
     "追加ファイルのキュー登録は、タイトルと単一エピソードの範囲のみに対応しています。",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "タイトル単位の追加ファイルのキュー登録は、映画タイトルのみに対応しています。",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "この AniDB ID は AniDB に存在しません。",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "このシリーズの利用可能な情報が AniDB にありません。",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "メタデータサービスは現在、AniDB または MyAnimeList の ID からのシリーズ追加を行っていません。",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "この MyAnimeList ID に対応するシリーズが見つかりませんでした。",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "このアニメのメタデータはまだ収集中です。後でもう一度お試しください。",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "最適なリリースの検索は、コレクション範囲には対応していません。",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
@@ -640,6 +660,8 @@ const ja: LocaleDictionary = {
     "ダウンロードクライアントの設定にあるフォルダー {{folder}} を使用できません。Scryer がアクセスできる既存のフォルダーのフルパスであることを確認してください。",
   "error.weaverVersionUnsupportedNamed":
     "トレントには Weaver {{requiredVersion}} 以降が必要です。この Weaver のバージョンは {{reportedVersion}} です。",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "ダウンロードクライアント {{clientName}} はこのリリースを受け取れません。必要なリクエストは {{requestBytes}} ですが、このクライアントの上限は {{limitBytes}} です。",
   "error.unprovenLinkLeftBehindNamed":
     "移動先に作成したリンクがソースであることを確認できず、削除もできなかったため、{{leftBehindPath}} に残っています。ソースは保持されています。再試行する前にそのパスを確認してください。",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -1741,6 +1763,8 @@ const ja: LocaleDictionary = {
     "そのフォルダーはすでにこのライブラリのルートです。再度追加せず、既存のルートをそのまま使用してください。",
   "error.reason.LIBRARY_ROOT_REQUIRED":
     "ライブラリには少なくとも 1 つのルートフォルダーが必要です。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "このライブラリまたはルートには、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、削除できません。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "削除するルートの下にあるタイトルが移動中または削除中です。完了してから再試行してください。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING":
@@ -1826,6 +1850,8 @@ const ja: LocaleDictionary = {
     "比較中に移動先が変更されました。ソースは保持されています。ファイルが変更されなくなってから再試行してください。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "移動先のコピーに、この移動でソースと同一であると確認した内容がなくなりました。ソースは保持されています。再試行してファイルを再度比較してください。",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "移動先に、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、タイトルを移動できません。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "移動先にこのファイルを保存する空き容量が不足しています。ソースは保持されています。移動先の空き容量を確保して再試行してください。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -2637,6 +2663,8 @@ const ja: LocaleDictionary = {
     "このプラグインはこのバージョンの Scryer ではブロックされているため、テストできません。",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "プラグインの brotli 展開はこのターゲットに組み込まれていません。",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "このプラグインは Scryer に組み込まれており、Scryer と一緒に更新されます。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "これは同梱プラグインです。ローカルビルドをアップロードする前に、ダウンロードした上書き版をアンインストールしてください。",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -2695,6 +2723,10 @@ const ja: LocaleDictionary = {
     "コンポーネントの置き換えによってプラグインの識別情報が変わりました。",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "インストール済みのコンポーネントにより、プラグインのアップグレードがブロックされています。",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "プラグインは Scryer が保持するペイロードを宣言していますが、そのコンポーネントはアクセスに必要なインターフェースをインポートしていません。",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "プラグインのコンポーネントは Scryer が保持するペイロードのインターフェースをインポートしていますが、記述子で宣言されていません。",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "展開後のペイロードが最大サイズを超えています。",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -3015,6 +3047,14 @@ const ja: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "エピソードが見つかりませんでした。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "シリーズまたはアニメのルールをテストするにはエピソードが必要です。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "このルールの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "このルールの対象となるタグを読み取れません。有効にする前に、タグを選択してください。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "このバージョンの Scryer では、このルールをいつ評価するかを判別できないため、有効にできません。",
+  "error.reason.RULE_FACET_INVALID":
+    "このルールには、Scryer が認識できるメディアタイプのみを選択してください。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
     "ルールエンジンの構築に失敗しました。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
@@ -3101,8 +3141,14 @@ const ja: LocaleDictionary = {
   "error.reason.RULE_VERSION_INVALID":
     "バージョンが有効なセマンティックバージョンではありません。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "投票数は負の値にできません。",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "詳細リンクは AnimeBytes または Nyaa のトレントページである必要があります。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "infohash は 16 進数 40 桁または base32 で 32 文字である必要があります。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "このスクリプトには、Scryer が認識できるメディアタイプのみを選択してください。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "このスクリプトの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID":
     "スクリプトのスケジュールが無効です。",
   "error.reason.STANDBY_NOT_FOUND": "この保存済み候補はもう存在しません。",
@@ -3763,6 +3809,8 @@ const ja: LocaleDictionary = {
     "Scryer はすでにこのネットワーク設定を使用しているため、再起動は不要です。",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "ここでは Scryer を自動的に再起動できません。起動したときと同じ方法で再起動してください。",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "2文字の国コードで国を選択してください。",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "遅延プロファイルのカタログが無効です。",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -3771,6 +3819,8 @@ const ja: LocaleDictionary = {
     "シードプロファイルが無効です。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "このダウンロードクライアントはダウンロードのファイルを削除できません。",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "このダウンロードクライアントはこのリリースを受け取れません。必要なリクエストが、Scryer がこのクライアントに送信できるサイズを超えています。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "インポートがまだこのダウンロードのファイルを使用しています。ファイルを残して削除するか、後でもう一度お試しください。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -3884,6 +3934,8 @@ const ja: LocaleDictionary = {
   "error.fallback.failedToSave": "保存できませんでした",
   "error.fallback.failedToUpdateFacetVisibility":
     "表示するメディアタイプを更新できませんでした。",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "成人向けタイトルの表示設定を更新できませんでした。",
   "error.fallback.failedToUpdateSponsorPreference":
     "スポンサー設定を更新できませんでした。",
   "error.fallback.importFailed": "インポートに失敗しました",
@@ -4434,6 +4486,26 @@ const ja: LocaleDictionary = {
     "信頼済みプロキシの設定を保存できません。",
   "mediaInfo.discIntactImport":
     "ディスクイメージは 1 つのファイルとしてインポートされます。エピソードにする場合は、オーサリングされた各タイトルを明示的に割り当ててください。",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "このタイトルの再生内容はディスクのコマンドが決めるため、内容を判別できません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "このタイトルの各パートはディスクの一覧の順序どおりにつながっていないため、再生順序がわかりません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "このタイトルは一度離れたパートに戻るため、再生順序がわかりません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "このタイトルの最後のパートはタイトル内に戻るため、終わりがはっきりしません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "このタイトルには複数のパートと複数のカメラアングルがあるため、再生順序がわかりません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "このタイトルのパートはトラックまたは字幕の色が異なるため、1 つのタイトルとして読み取れません。",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "このタイトルは静止画で停止するか、順番どおりに再生されません。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "ディスクのコマンドによって、このタイトルの再生内容が変わることがあります。",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "このタイトルのカメラアングルは交互に記録されているため、区別できません。",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "このタイトルの一部は静止画で停止するか、ディスクのコマンドを実行します。",
   "mediaInfo.discReviewRequired": "ディスクの解析結果の確認が必要です",
   "mediaInfo.discImportMovie": "映画としてインポート",
   "mediaInfo.discSkip": "スキップ（割り当てなし）",
@@ -4445,8 +4517,10 @@ const ja: LocaleDictionary = {
   "mediaInfo.discFolderHeld":
     "自動インポートはこのディスクを保留しています: {{reason}}",
   "mediaInfo.discFolderAutomatic": "自動選択",
-  "mediaInfo.discFolderMoreTitles":
-    "ディスクの {{count}} 個のタイトルのうち、映画本編になり得る長さのものは {{shown}} 個です。それ以外は表示されません。",
+  "mediaInfo.discFolderListedTitles":
+    "ディスクの {{total}} 個のタイトルのうち、映画本編になり得る長さのものは {{count}} 個です。それ以外は表示されません。",
+  "mediaInfo.discFolderListedTitles.one":
+    "ディスクの {{total}} 個のタイトルのうち、映画本編になり得る長さのものは {{count}} 個です。それ以外は表示されません。",
   "mediaInfo.discFolderTitleFacts":
     "チャプター {{chapters}} · クリップ {{clips}} · アングル {{angles}}",
   "mediaInfo.discFolderAudio": "音声: {{tracks}}",
@@ -4856,6 +4930,9 @@ const ja: LocaleDictionary = {
   "nav.requests": "リクエスト",
   "requests.empty": "このフィルターに該当する保留中のリクエストはありません。",
   "requests.emptyMine": "このフィルターに該当するリクエストはありません。",
+  "requests.requesterPreflightDeny": "このリクエストは却下されます。",
+  "requests.requesterEmpty":
+    "まだ何もリクエストしていません。観たい作品を見つけてリクエストしてください。",
   "requests.mode.admin": "キュー",
   "requests.mode.mine": "自分",
   "requests.approve": "承認",
@@ -4884,6 +4961,8 @@ const ja: LocaleDictionary = {
   "nav.group.overview": "概要",
   "nav.group.catalogs": "カタログ",
   "nav.group.discover": "見つける",
+  "discovery.requesterEmpty":
+    "ここにはまだ表示する作品がありません。観たい作品を検索してリクエストしてください。",
   "nav.group.requests": "リクエスト",
   "nav.group.automation": "自動化",
   "nav.group.integrations": "連携",
@@ -4989,6 +5068,24 @@ const ja: LocaleDictionary = {
   "dashboard.recycleBinWindow": "今後 72 時間",
   "dashboard.recycleBinDueNow": "期限到来",
   "dashboard.recycleBinDueIn": "{{hours}} 時間後",
+  "dashboard.panel.transcodingDescription":
+    "トランスコード中のファイル、待機中や失敗の件数、オンラインのワーカー数を表示します。",
+  "dashboard.transcodingEmpty":
+    "トランスコード中または待機中のものはありません。",
+  "dashboard.transcodingOff": "トランスコードはオフです。",
+  "dashboard.transcodingWorkers":
+    "オンラインのワーカー: {{online}} / {{total}}",
+  "dashboard.moreRows": "ほか {{count}} 件",
+  "dashboard.discReading": "ディスクの読み取り",
+  "dashboard.panel.discReadingDescription":
+    "読み取り中・インポート中のディスク、対応が必要なディスク、検査待ちのディスクを表示します。",
+  "dashboard.discReadingEmpty":
+    "読み取り中またはインポート中のディスクはありません。",
+  "dashboard.discReadingMore":
+    "ほかのインポートは「光ディスク」に表示されます。",
+  "dashboard.discReadingWaiting": "検査待ち",
+  "dashboard.discReadingStart": "インポートを開始",
+  "dashboard.discReadingInsert": "ディスクを戻してください",
   "dashboard.lifecycleUpcoming": "予定されているライフサイクルアクション",
   "dashboard.panel.lifecycleUpcomingDescription":
     "有効なライフサイクルルールがまもなく実行するアクションです。近い順に表示します。別のアクションを追跡するには、このパネルを複数追加してください。",
@@ -5073,7 +5170,7 @@ const ja: LocaleDictionary = {
   "discovery.studio": "スタジオ",
   "discovery.section.newOnStreaming": "配信開始",
   "discovery.section.newOnPhysical": "Blu-ray 新作",
-  "discovery.section.allTimeFavorites": "不朽の人気作",
+  "discovery.section.streamingFavorites": "配信の人気作",
   "discovery.section.rightNow": "いま話題",
   "discovery.section.fromYourTaste": "あなたの好みから",
   "settings.profile": "プロファイル",
@@ -5666,6 +5763,8 @@ const ja: LocaleDictionary = {
     "Weaver が Scryer を認識しなくなった Weaver ダウンロードクライアント: {{clients}}。",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
     "接続したものとは別の Weaver を指している Weaver ダウンロードクライアント: {{clients}}。",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "このバージョンの Scryer では読み取れないメディアタイプのタイトルが {{titles}} 件、ライブラリが {{libraries}} 件あります。これらには何も処理を行わず、ファイルはそのまま残しています。",
   "jobs.triggerSource.manual": "手動",
   "jobs.triggerSource.scheduledStartup": "起動時スケジュール",
   "jobs.triggerSource.scheduledInterval": "定期実行",
@@ -6189,6 +6288,7 @@ const ja: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "現在のダウンロードクライアントの編集内容は失われます。",
   "settings.downloadClientUseSsl": "SSL使用",
+  "settings.downloadClientOptionalField": "{{label}} (任意)",
   "settings.downloadClientUrlBase": "URLベース",
   "settings.downloadClientUrlPreview": "計算されたベースURL",
   "settings.downloadClientCategory": "カテゴリ",
@@ -6455,12 +6555,28 @@ const ja: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "実験的機能を有効にする",
   "settings.experimentalFeaturesHelp":
     "このインスタンスの全員に向けてまだ仕上げ中の機能を表示します。ライブラリやルート間でのタイトルの移動と、ライフサイクルルールです。",
+  "settings.discoveryCountryLabel": "ディスカバリーの国",
+  "settings.discoveryCountryHelp":
+    "ディスカバリーのリストと、タイトルを視聴できるサービスの取得に使う国です。変更するとディスカバリーが更新されます。",
+  "settings.discoveryCountrySearch": "国を検索...",
+  "settings.discoveryCountryNoMatch": "国が見つかりません",
+  "settings.discoveryCountryLoadFailed":
+    "ディスカバリーの国を読み込めませんでした。ページを再読み込みしてもう一度お試しください。",
+  "settings.discoveryCountrySaveFailed":
+    "ディスカバリーの国は保存されませんでした。",
   "settings.personalizedDiscoveryLabel": "パーソナライズされたディスカバリー",
   "settings.personalizedDiscoveryHelp":
-    "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。オフにすると、ディスカバリーは公開フィードのみを使用します。",
+    "ライブラリの概要をメタデータゲートウェイに送信し、所有している作品に基づいてディスカバリーがタイトルを推薦できるようにします。視聴データがゲートウェイに送信されることは一切ありません。あなたとユーザーが視聴した内容は、あなたのサーバーに残ります。オフにすると、ディスカバリーは公開フィードのみを使用します。",
   "settings.hiddenSubsystemsLabel": "機能",
   "settings.hiddenSubsystemsHelp":
-    "ここで誰も使わない機能をオフにすると、全員のメニューと検索から消えます。変わるのは表示だけです。設定済みのものは動き続け、何も削除されません。",
+    "ここで誰も使わない機能をオフにすると、全員のメニューと検索から消えます。変わるのは表示だけです。設定済みのものは動き続け、何も削除されません。ただしトランスコードは例外です。オフの間は、新しいワーカーは接続を要求できず、Scryer はローカルネットワークで通知されません。トランスコードをオンにすると、ワーカーが接続するポートが開きます。オフにしても、Scryer を再起動するまでそのポートは閉じません。",
+  "settings.localNetworkAnnounceLabel":
+    "ローカルネットワークで Scryer を通知する",
+  "settings.localNetworkAnnounceHelp":
+    "別のコンピューターのトランスコードアプリがこの Scryer を見つけ、URL を候補として表示できるようになります。トランスコードがオンの間だけ有効です。Docker 内の Scryer は通常この方法では見つかりません。アプリに URL を入力してください。",
+  "settings.adultContentAllowedLabel": "成人向けコンテンツを許可",
+  "settings.adultContentAllowedHelp":
+    "各ユーザーが、ディスカバリーと検索に成人向けタイトルを表示するかどうかを選べるようにします。本人が自分のプロフィールでもオンにするまで、誰にも表示されません。すでにあるタイトルには影響しません。",
   "settings.disabledFacetsLabel": "メディアタイプ",
   "settings.disabledFacetsHelp":
     "メディアタイプを全員に対してオフにします。ナビゲーション、ディスカバリー、検索、選択肢から外れ、その検索、スキャン、更新は停止します。すでにあるタイトルには引き続きアクセスできます。",
@@ -6545,11 +6661,28 @@ const ja: LocaleDictionary = {
   "discovery.section.empty":
     "これらのフィルターに一致するタイトルはありません。",
   "discovery.section.loadMore": "さらに読み込む",
+  "discovery.panel.inLibrary": "ライブラリにあります",
+  "discovery.panel.watchTrailer": "予告編を見る",
+  "discovery.panel.becauseOf": "{{titles}} に基づくおすすめ",
+  "discovery.panel.partOfCollection": "{{collection}} の一部",
+  "discovery.panel.detailFailed": "このタイトルの詳細を読み込めませんでした。",
+  "discovery.panel.seasonCount": "{{count}} シーズン",
+  "discovery.panel.titleUnavailable":
+    "ディスカバリーにはこのタイトルの詳細がまだありません。",
+  "discovery.panel.collectionFilms": "{{collection}}の他の作品",
+  "discovery.panel.collectionFilmsFailed": "他の映画を読み込めませんでした。",
+  "discovery.panel.whereToWatch": "視聴できるサービス",
+  "discovery.panel.watchStream": "見放題",
+  "discovery.panel.watchRent": "レンタル",
+  "discovery.panel.watchBuy": "購入",
+  "discovery.panel.watchAttribution": "配信情報の提供: JustWatch",
   "discovery.section.preferenceSaveFailed":
     "グリッドの設定を保存できませんでした。",
+  "discovery.section.becauseYouWatched": "「{{title}}」を視聴したあなたへ",
   "discovery.section.fromYourWatchlist": "ウォッチリストから",
   "discovery.section.almostComplete": "あと少しでコンプリート",
   "discovery.section.nextAnimeSeason": "次のアニメシーズン",
+  "discovery.section.mostAnticipatedAnime": "期待のアニメ",
   "discovery.section.popularInAnime": "人気のアニメ",
   "discovery.section.thisSeasonInAnime": "今期のアニメ",
   "discovery.section.comingSoonMovies": "近日公開: 映画",
@@ -6558,8 +6691,38 @@ const ja: LocaleDictionary = {
   "discovery.section.topRated": "高評価",
   "discovery.section.recommended": "おすすめ",
   "discovery.notInterested": "興味なし",
+  "discovery.topReason.directRelation": "ライブラリに関連",
+  "discovery.topReason.audienceOverlap": "ファンはこちらも視聴",
+  "discovery.topReason.sameCollection": "同じコレクション",
+  "discovery.topReason.sharedCollectionOrCreators":
+    "同じ制作者またはコレクション",
+  "discovery.topReason.similarTaste": "好みに合う",
+  "discovery.topReason.sharedGenresAndTags": "似たジャンルとタグ",
+  "discovery.topReason.similarStory": "似たストーリー",
+  "discovery.topReason.popular": "人気",
+  "discovery.topReason.charting": "ランキング入り",
+  "discovery.topReason.newRelease": "新作",
+  "discovery.topReason.curated": "厳選リスト",
   "discovery.hiddenTitles": "非表示のタイトル",
   "discovery.showHidden": "非表示を表示",
+  "discovery.dismissedToast": "「{{name}}」は今後おすすめされません。",
+  "discovery.undo": "元に戻す",
+  "discovery.dismissFailed": "タイトルを非表示にできませんでした。",
+  "discovery.restore": "復元",
+  "discovery.restoreTitle": "{{name}} を復元",
+  "discovery.restoreAll": "すべて復元",
+  "discovery.restoreFailed": "タイトルを元に戻せませんでした。",
+  "discovery.hiddenTitlesDescription":
+    "興味なしにしたタイトルです。復元すると、またおすすめに表示されるようになります。",
+  "discovery.hiddenTitlesEmpty": "非表示にしたタイトルはありません。",
+  "discovery.hiddenTitlesFailed": "非表示のタイトルを読み込めませんでした。",
+  "discovery.hideWatched": "視聴済みを非表示",
+  "discovery.hideWatchedHelp":
+    "リンクしたメディアサーバーで見終えた映画を、あなたへのおすすめから除きます。",
+  "discovery.refusal.dismissalTargetUnknown":
+    "このタイトルはディスカバリーにありません。",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "一度に指定したタイトルが多すぎます。数を減らしてください。",
   "discovery.updatePending": "更新待ち",
   "discovery.updatePendingHint":
     "ライブラリの新しい変更は次回の同期後に表示されます。",
@@ -6732,6 +6895,11 @@ const ja: LocaleDictionary = {
   "search.unavailable": "利用不可",
   "search.configureAdd": "追加オプションを設定",
   "search.request": "リクエスト",
+  "search.requesterPrompt": "観たい作品を検索…",
+  "search.requesterHint":
+    "タイトルを2文字以上入力して、観たい作品をリクエストしてください。",
+  "search.requesterNoMatches":
+    "見つかりませんか？表記を確認するか、別のタイトルをお試しください。",
   "search.requesting": "リクエスト中…",
   "search.addConfigLibrary": "ライブラリ",
   "search.addConfigQualityProfile": "品質プロファイル",
@@ -6788,6 +6956,9 @@ const ja: LocaleDictionary = {
   "label.copied": "コピーしました",
   "label.dismiss": "閉じる",
   "pwa.offline": "オフラインです。一部の機能が利用できない場合があります。",
+  "pwa.updateAvailable":
+    "Scryerの新しいバージョンが利用できます。再読み込みすると適用されます。",
+  "pwa.reload": "再読み込み",
   "pwa.installApp": "Scryerをインストール",
   "pwa.iosInstallHint":
     "共有ボタンをタップし、「ホーム画面に追加」を選択してインストールします。",
@@ -7083,6 +7254,10 @@ const ja: LocaleDictionary = {
     "映画の既定の利用可能性は announced、in_cinemas、released のいずれかにする必要があります。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
     "遅延プロファイル ID は必須です。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "この遅延プロファイルの対象となるメディアタイプを読み取れません。有効にする前に、メディアタイプを選択してください。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "この遅延プロファイルには、Scryer が認識できるメディアタイプのみを選択してください。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "遅延プロファイルが不明なライブラリを指定しています。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
@@ -7203,6 +7378,8 @@ const ja: LocaleDictionary = {
     "少なくとも 1 つのメディアタイプを表示したままにする必要があります。",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED":
     "少なくとも 1 つのメディアタイプをオンのままにする必要があります。",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED":
+    "このインスタンスでは成人向けコンテンツが許可されていません。",
   "error.reason.SETTINGS_FACET_DISABLED":
     "このメディアタイプはこのインスタンスでオフになっています。",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
@@ -7686,6 +7863,18 @@ const ja: LocaleDictionary = {
     "タイトルはすでに別のフォルダーを所有しています",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "メタデータの検索でこのフォルダーの外部 ID を解決できませんでした。次回のスキャンで再試行します",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "このアニメのメタデータはまだ収集中です。次回のスキャンでこのフォルダーを再確認します",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "メタデータサービスは現在このフォルダーの ID を検索できませんでした。次回のスキャンで再試行します",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "このフォルダーの AniDB ID に対応する利用可能な情報が AniDB にありません",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "このフォルダーの AniDB ID は AniDB に存在しません",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "このフォルダーの MyAnimeList ID に対応するシリーズが見つかりませんでした",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "メタデータサービスは現在、AniDB または MyAnimeList の ID からのシリーズ追加を行っていません",
   "tvdb.searchResults": "TVDB検索結果",
   "tvdb.searchPrompt": "上にタイトルを入力してTVDBを検索してください。",
   "tvdb.searchByTvdb": "TVDB検索",
@@ -7899,12 +8088,14 @@ const ja: LocaleDictionary = {
     "Scryer のトランスコード用一時フォルダーの空き容量を待っています。",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "エンコードが繰り返し失敗しました: 停止を指示しても ffmpeg が終了しませんでした。終了するまで、ワーカーは別のエンコードを受け付けません。",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "エンコードが繰り返し失敗しました: ソースの映像がインターレースかどうかを調べるサンプリングが時間内に終わりませんでした。",
   "transcoding.job.reason.sourceInterlaced":
-    "ソース映像はインターレースで、トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+    "ソース映像はインターレースです。エキスパート プロファイルのエンコード、または長さが不明なソースのエンコードではインターレース解除を行わないため、ジョブを開始しませんでした。",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "ソース映像はインターレース ({{order}}) で、トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+    "ソース映像はインターレース ({{order}}) です。エキスパート プロファイルのエンコード、または長さが不明なソースのエンコードではインターレース解除を行わないため、ジョブを開始しませんでした。",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "ソース映像はインターレースです: 読み取った {{pictures}} 枚のうち {{interlaced}} 枚がインターレースでした。トランスコードはまだインターレース解除を行わないため、ジョブを開始しませんでした。",
+    "ソース映像はインターレースです: 読み取った {{pictures}} 枚のうち {{interlaced}} 枚がインターレースでした。エキスパート プロファイルのエンコード、または長さが不明なソースのエンコードではインターレース解除を行わないため、ジョブを開始しませんでした。",
   "transcoding.job.reason.sourceScanUnknown":
     "解析でソース映像のピクチャを読み取っていないため、インターレースかどうか判断できません。ファイルを再解析すると判断できます。",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -7926,10 +8117,33 @@ const ja: LocaleDictionary = {
     "トランスコードキューがいっぱいです: 終わっていないジョブは最大 {{max}} 件までです。",
   "transcoding.job.reason.sourceNotAnalyzed":
     "ファイルがまだ解析されていないため、ストリームがわかりません。先に解析してください。",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "このファイルの解析結果は古いリリースのもので、再解析に失敗しました。ファイルが破損しているか、途中で終わっているか、映像がありません。",
+  "transcoding.job.reason.waitingForSource":
+    "ソースファイルの読み取りを待っています。ファイルを読み取れるようになるとジョブが開始します。",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer はこのジョブを準備できませんでした。ジョブはキューに残ります。",
+  "transcoding.job.sourceFolderAway":
+    "ライブラリフォルダーの内容を一覧できません。共有がマウントされていない可能性があります。",
+  "transcoding.job.reason.sourceGiveUp":
+    "{{time}} までにファイルを読み取れない場合、ジョブは終了します。",
+  "transcoding.job.reason.queueFromTitle":
+    "タイトルからファイルをもう一度キューに追加してください。",
+  "transcoding.job.sourceCause.readersBusy":
+    "ほかのファイルをまだ読み取り中のため、このファイルの読み取りは試行されませんでした。",
+  "transcoding.job.sourceCause.missing": "ファイルがパスにありません。",
+  "transcoding.job.sourceCause.unreachable":
+    "ディスクまたは共有が応答しません。",
+  "transcoding.job.sourceCause.timedOut":
+    "ファイルの読み取りに時間がかかりすぎました。",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer にファイルを読み取る権限がありません。",
+  "transcoding.job.sourceCause.io":
+    "ファイルの読み取り中にディスクまたは共有で障害が発生しました。",
   "transcoding.job.reason.sourceFormatUnsupported":
     "トランスコードはこのファイルのコンテナーを読み取れません。",
   "transcoding.job.reason.nothingToChange":
-    "これはリマックスプロファイルで、Blu-ray ディスクのみをコピーします。メディアファイルはそのままにします。",
+    "これはリマックスプロファイルで、Blu-ray または DVD ディスクのみをコピーします。メディアファイルはそのままにします。",
   "transcoding.job.reason.expertEncoderUnknown":
     "エキスパートの映像引数に、トランスコードで実行するエンコーダーが指定されていません。AV1 または HEVC のエンコーダーを -c:v で指定してください。",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -8007,6 +8221,14 @@ const ja: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "先のジョブを待っています。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "担当ワーカーの再接続を待っています。",
+  "transcoding.job.reason.waitingForDisc":
+    "ディスクがドライブに戻されるのを待っています。",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "ディスクのコピーを持つワーカーを待っています。",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "ディスクのコピーを持つワーカーの空き容量を待っています。",
+  "transcoding.job.reason.waitingToReadAgain":
+    "試行の失敗後、ディスクをもう一度読み取るのを待っています。",
   "transcoding.job.reason.notWorthEncoding":
     "トランスコード結果が元のファイルより小さくないため、ライブラリに追加しませんでした。",
   "transcoding.job.reason.outputRejected":
@@ -8065,10 +8287,20 @@ const ja: LocaleDictionary = {
     "ディスクの本編の一部に他の部分と同じトラックがないため、動画ファイルは作成されませんでした。ディスクはそのままです。",
   "transcoding.job.reason.discSourceChanged":
     "ジョブを登録した後にディスクの動画ファイルが変わったため、動画ファイルは作成されませんでした。インポートは確認待ちで保留されています。",
+  "transcoding.job.reason.discCopyGone":
+    "ワーカーにディスクのコピーがもうないため、ファイルは作成されませんでした。ディスクをもう一度読み取ってください。",
+  "transcoding.job.reason.discTitleChanged":
+    "エンコード中にワーカー上のタイトルのファイルが変わったため、ファイルは作成されませんでした。インポートを再試行してください。",
+  "transcoding.job.reason.discCopyDamaged":
+    "ワーカーにあるディスクのコピーが破損しているため、ファイルは作成されませんでした。ディスクをもう一度読み取ってください。",
   "transcoding.job.reason.discAppendFailed":
     "ディスクの本編の一部を動画ファイルに追加できませんでした。ディスクはそのままです。",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "ディスクの本編の Dolby Vision を動画ファイルに引き継げませんでした。レイヤーを結合できなかったか、トランスコードプロファイルが音声のみを変換します。動画ファイルは作成されませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.discVideoNotCarried":
+    "DVD のタイトルの一部に映像がないため、ファイルは作成されませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.discAudioNotCarried":
+    "DVD のタイトルの音声トラックがどれも映像ファイルに含まれていないため、ファイルは作成されませんでした。ディスクはそのままです。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "このファイルの Dolby Vision はこのエンコードに引き継げません。HEVC の Dolby Vision プロファイル 7 と 8 は AV1 にも HEVC にも引き継げますが、プロファイル 5 は HEVC にのみ引き継げます。HDR を保持して Dolby Vision を破棄するトランスコードプロファイルを選んでください。",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -8081,6 +8313,10 @@ const ja: LocaleDictionary = {
     "ソースは HDR ですが、解析結果から PQ か HLG かがわからないため、SDR に変換できません。",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 はこのファイルの Dolby Vision を HDR10 のマスタリングディスプレイ情報がある場合にのみ書き出せますが、ソースにはありません。元のファイルは残しました。このタイトルには、HDR を保持して Dolby Vision を破棄するトランスコードプロファイルか、AV1 にエンコードするものを選んでください。",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg がソースの開始位置へシークできなかったため、出力が誤った時刻から始まるところでした。",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpeg のソース内シークが 2 回とも指定時刻より後に着地したため、フレームが指定されたものになりませんでした。",
   "transcoding.job.reason.guardDolbyVision":
     "エンコーダーは Dolby Vision を書き出せません。書き出せるのは SVT-AV1、libaom、x265 のみで、10 ビットに限ります。",
   "transcoding.job.phase.encoding": "エンコード中",
@@ -8133,6 +8369,18 @@ const ja: LocaleDictionary = {
   "activity.selectImportItem": "インポート項目を選択",
   "activity.selectedImportCount": "{{count}} 件選択中",
   "activity.importEmpty": "インポート項目はありません。",
+  "activity.activeImport.cancelling": "キャンセル中",
+  "activity.activeImport.phase.queued": "インポート待ち",
+  "activity.activeImport.phase.extracting": "展開中",
+  "activity.activeImport.phase.placing": "配置中",
+  "activity.activeImport.phase.copying": "コピー中",
+  "activity.activeImport.phase.verifying": "検証中",
+  "activity.activeImport.phase.finalizing": "最終処理中",
+  "activity.activeImport.showFewer": "実行中のインポートの表示を減らす",
+  "activity.activeImport.showMore":
+    "実行中のインポートをさらに表示 ({{count}})",
+  "activity.seeding.showFewer": "シード中のダウンロードの表示を減らす",
+  "activity.seeding.showMore": "シード中のダウンロードをさらに表示 ({{count}})",
   "activity.activityEmpty": "実行中のダウンロードはありません。",
   "activity.queueStale":
     "キューのデータが古くなっています。最後に成功した更新の内容を表示しています。",
@@ -8199,6 +8447,13 @@ const ja: LocaleDictionary = {
   "queue.manualImportSelectedOnlyHint": "選択した行だけがキューに追加されます",
   "queue.manualImportSkipSelected": "選択項目をスキップ",
   "queue.manualImportAssignSelected": "選択項目に対象を割り当て…",
+  "queue.manualImportTargetFilterLabel": "インポート対象を絞り込む",
+  "queue.manualImportTargetListLabel": "インポート対象",
+  "queue.manualImportTargetNoMatches": "一致する対象はありません。",
+  "queue.manualImportTargetSelectPlaceholder": "対象を選択…",
+  "queue.manualImportScanningFiles": "ファイルをスキャン中…",
+  "queue.manualImportExtractingArchives":
+    "アーカイブを展開中です。しばらく時間がかかることがあります…",
   "queue.manualImportVerdict.UPGRADE": "アップグレード",
   "queue.manualImportVerdict.EQUAL": "同等の品質",
   "queue.manualImportVerdict.DOWNGRADE": "ダウングレード",
@@ -8374,6 +8629,12 @@ const ja: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "診断を準備しています…",
   "system.diagnosticsBundle.helper":
     "ログ、メトリクス、設定の概要をメンテナー向けに1つのファイルにまとめます。バンドルは可能な限りサニタイズされており、Discord のチケットでは安全に共有できますが、GitHub の Issue や Discord の公開チャンネルでの共有はおすすめしません。",
+  "system.logLevel.all": "すべてのレベル",
+  "system.logLevel.warn": "警告",
+  "system.logLevel.info": "情報",
+  "system.logLevel.debug": "デバッグ",
+  "system.logLevel.trace": "トレース",
+  "system.copyEventJson": "イベントの JSON をコピー",
   "system.diagnosticsBundle.failed":
     "診断バンドルをダウンロードできませんでした。",
   "system.diagnosticsBundle.refusal.authenticationRequired":
@@ -8530,6 +8791,10 @@ const ja: LocaleDictionary = {
   "settings.ruleConfirmDiscardTitle": "現在のルールの編集を破棄しますか？",
   "settings.ruleConfirmDiscardDescription":
     "現在のルールの編集内容は失われます。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "廃止された input.release.guide_facts を使用しています。有効にする前にルールのソースを更新してください",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "このバージョンでは認識できない理由により、Scryer がこのルールを無効にしました。",
   "settings.ruleDescription": "説明",
   "settings.ruleRegoSource": "Regoソース",
   "settings.ruleAppliedFacets": "適用タイプ",
@@ -8829,6 +9094,10 @@ const ja: LocaleDictionary = {
     "インデクサーの低評価の票数。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。インデクサーが票数を報告しなかった場合、および掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは null",
   "settings.refReleaseInfoHash":
     "掲載されたトレントの BitTorrent v1 infohash（小文字の 16 進数 40 桁）。Usenet、v2 専用トレント、インデクサーが報告しなかった場合は null",
+  "settings.refReleaseTracker":
+    "掲載情報のリンク先トレントページがあるトラッカー: animebytes または nyaa。その他の掲載情報では null",
+  "settings.refReleaseTrackerTorrentId":
+    "そのトラッカーでのトレント番号（文字列）。tracker が null の場合は常に null",
   "settings.refReleaseExtra":
     "インデクサー固有の掲載属性（単一の値と値のリスト）で、input.release.extra.<key> として読み取れます。リリースの取得時に固定されるインデクサーの掲載情報のファクトです。掲載情報のスナップショットを保持する前にスキャン、取り込み、インポートされたファイルでは空のオブジェクトになるため、input.release.extra.<key> の参照はすべて undefined（null ではない）となり、== null のような比較には一致しません",
   "settings.refReleaseProtocol":
@@ -8858,6 +9127,8 @@ const ja: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "高評価",
   "settings.ruleTestListingThumbsDown": "低評価",
   "settings.ruleTestListingInfoHash": "infohash",
+  "settings.ruleTestListingDetailsUrl": "詳細リンク（AnimeBytes または Nyaa）",
+  "settings.ruleTestListingTrackerTorrent": "トラッカー上のトレント",
   "settings.ruleTestListingPasswordProtected": "パスワード保護",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "はい",
@@ -10031,6 +10302,12 @@ const ja: LocaleDictionary = {
   "profile.facetVisibilityDisabledByAdmin":
     "管理者がこのメディアタイプを全員に対してオフにしています。",
   "profile.facetVisibilitySaved": "メディアタイプの設定を保存しました。",
+  "profile.discoveryShowAdult": "ディスカバリーと検索に成人向けタイトルを表示",
+  "profile.discoveryShowAdultDescription":
+    "オンにするまで、成人向けタイトルはディスカバリー、おすすめ、タイトル検索に表示されません。すでにあるタイトルには影響しません。",
+  "profile.discoveryShowAdultNotAllowed":
+    "管理者がこのインスタンスで成人向けコンテンツを許可していません。",
+  "profile.discoveryShowAdultSaved": "成人向けタイトルの設定を保存しました。",
   "profile.appearanceDescription":
     "アカウントでの Scryer の見た目をカスタマイズします。",
   "profile.highlightColor": "強調色",
@@ -10217,6 +10494,23 @@ const ja: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "アップグレード拒否",
   "wanted.decision.pendingDelay": "保留中の遅延",
   "wanted.decision.alreadyActive": "すでにアクティブ",
+  "wanted.decision.parseAmbiguous": "リリース名があいまい",
+  "wanted.decision.parseUnparseable": "リリース名を認識できない",
+  "wanted.decision.numberingPackUnresolved":
+    "パックに含まれるエピソードが不明確",
+  "wanted.decision.episodeNotMonitored": "エピソードはモニタリング対象外",
+  "wanted.decision.acquisitionPaused": "取得を一時停止中",
+  "wanted.decision.acquisitionStateUnavailable": "取得の状態を確認できない",
+  "wanted.decision.negativeScore": "マイナスのスコア",
+  "wanted.decision.cutoffReached": "カットオフ到達済み",
+  "wanted.decision.properForOldFile": "既存のファイルが古く PROPER の対象外",
+  "wanted.decision.queuedBetterOrEqual": "同等以上のリリースをダウンロード中",
+  "wanted.decision.protocolDisabled": "遅延プロファイルでプロトコルが無効",
+  "wanted.decision.downloadSourceGone": "インデクサーで提供終了",
+  "wanted.decision.repackGroupMismatch": "別グループの REPACK",
+  "wanted.decision.movieAvailabilityBlocked": "映画の公開待ち",
+  "wanted.decision.subtitlesOnly": "字幕のみで動画なし",
+  "wanted.decision.animeNumberingAmbiguous": "エピソード番号があいまい",
   "wanted.decision.queuedItemBlocksUpgrade": "現在のダウンロードを待機中",
   "wanted.decision.acceptInitial": "初回受理",
   "wanted.decision.acceptUpgrade": "アップグレード受理",
@@ -10358,6 +10652,12 @@ const ja: LocaleDictionary = {
   "pending.colDelayUntil": "利用可能",
   "pending.colReason": "理由",
   "pending.colRole": "役割",
+  "pending.reason.pendingDelay": "遅延プロファイルにより保留中",
+  "pending.reason.minimumAge": "Usenet の最小経過時間に達していません",
+  "pending.reason.releaseAgeUnknown": "リリースの経過時間が不明",
+  "pending.reason.downloadClientUnavailable":
+    "利用できるダウンロードクライアントがありません",
+  "pending.reason.ambiguousIdentity": "一致が不明確なため確認が必要",
   "pending.role.primary": "優先",
   "pending.role.fallback": "代替",
   "pending.status.needsReview": "要確認",
@@ -10384,13 +10684,20 @@ const ja: LocaleDictionary = {
     "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
   "setup.stepVisibility": "表示する内容",
   "setup.visibilityTitle": "表示する内容を選択",
-  "setup.visibilityNote": "ここでオフにしたものは、後から設定でオンにできます。",
-  "setup.visibilitySubtitles": "選択した言語の字幕を検索してダウンロードします。",
-  "setup.visibilityOverlays": "メディアサーバーのポスターに、解像度や音声などのバッジを追加します。",
-  "setup.visibilityTranscoding": "お使いのデバイスで再生できる形式とサイズにファイルを変換します。",
-  "setup.visibilityPostProcessing": "ダウンロードのインポート後に、独自のスクリプトを実行します。",
-  "setup.visibilityLists": "公開リストやランキングをフォローし、そのタイトルを自動で追加します。",
-  "setup.visibilityProxies": "インデクサーとダウンロードの通信を、設定したプロキシ経由にします。",
+  "setup.visibilityNote":
+    "ここでオフにしたものは、後から設定でオンにできます。",
+  "setup.visibilitySubtitles":
+    "選択した言語の字幕を検索してダウンロードします。",
+  "setup.visibilityOverlays":
+    "メディアサーバーのポスターに、解像度や音声などのバッジを追加します。",
+  "setup.visibilityTranscoding":
+    "お使いのデバイスで再生できる形式とサイズにファイルを変換します。",
+  "setup.visibilityPostProcessing":
+    "ダウンロードのインポート後に、独自のスクリプトを実行します。",
+  "setup.visibilityLists":
+    "公開リストやランキングをフォローし、そのタイトルを自動で追加します。",
+  "setup.visibilityProxies":
+    "インデクサーとダウンロードの通信を、設定したプロキシ経由にします。",
   "setup.stepPrivacy": "プライバシー",
   "setup.privacyTitle": "プライバシー",
   "setup.privacyDescription":
@@ -10399,7 +10706,7 @@ const ja: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "ライブラリ内のタイトルのメタデータ ID（TMDB、TVDB、AniDB など）のみを Scryer のメタデータゲートウェイに送信し、ディスカバリーが所有作品に似たタイトルを推薦できるようにします。",
   "setup.privacyDiscoveryIsNot":
-    "データは匿名で処理され、保存されません。ゲートウェイは推薦を作成する間だけデータを保持し、その後削除します。個人を特定できる情報は一切含まれません。",
+    "視聴データがゲートウェイに送信されることは一切ありません。あなたとユーザーが視聴した内容は、あなたのサーバーに残ります。ライブラリのデータは匿名で処理され、保存されません。ゲートウェイは推薦を作成する間だけデータを保持し、その後削除します。個人を特定できる情報は一切含まれません。",
   "setup.privacySrrdbIs":
     "SABnzbd または NZBGet のダウンロードのファイル名が難読化されている場合、Scryer は各動画ファイルのチェックサムとサイズを srrdb.com に送信して本来の名前を調べます。",
   "setup.privacySrrdbIsNot":
@@ -10516,7 +10823,7 @@ const ja: LocaleDictionary = {
   "setup.addMediaFolder": "フォルダーを追加",
   "setup.removeMediaFolder": "フォルダーを削除",
   "setup.mediaPathsNoneChosen":
-    "フォルダーが選択されていないため、このライブラリは現在のフォルダーを維持します。",
+    "フォルダーが選択されていないため、このライブラリは変更されません。",
   "setup.mediaPathNotReachable": "まだアクセスできません",
   "setup.mediaPathsNotReachableWarning":
     "一部のメディアパスにはまだアクセスできません。保存済みのため、後で設定から変更できます。",
@@ -10540,6 +10847,7 @@ const ja: LocaleDictionary = {
   "setup.summaryMediaPaths": "メディアパス",
   "setup.summaryDownloadClient": "ダウンロードクライアント",
   "setup.summaryIndexer": "インデクサー",
+  "setup.summarySkipped": "スキップ済み",
   "setup.next": "次へ",
   "setup.back": "戻る",
   "setup.finish": "セットアップを完了",
@@ -10602,6 +10910,9 @@ const ja: LocaleDictionary = {
   "setup.instanceName": "インスタンス名",
   "setup.unnamedInstance": "名前のないインスタンス",
   "setup.removeInstance": "インスタンスを削除",
+  "setup.prowlarrDiscoveryFailed":
+    "Prowlarr のインデクサーを検出できませんでした。",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "テストしています…",
   "setup.couldntConnect": "接続できませんでした",
   "setup.enterUrlAndKey": "確認するには URL と API キーを入力してください",
@@ -11835,6 +12146,8 @@ const ja: LocaleDictionary = {
     "そのパスは既に別のライブラリのルートとして設定されています。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "そのパスはカスタムのごみ箱と重なっています。ごみ箱を含むパスや、ごみ箱の内側にあるパスは使用できません。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "これらのルートのいずれかに、このバージョンの Scryer では読み取れないメディアタイプのタイトルがあるため、ルートを変更できません。",
   "rootChange.refusal.root_change_mode_not_supported":
     "ルートの変更では常にファイルを移動します。「ファイルはすでにそこにある」はここでは選べません。",
   "rootChange.refusal.root_consolidation_path_not_absolute":
@@ -12225,6 +12538,12 @@ const ja: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "確認待ちに送付",
   "requests.decisionOutcomeDeny": "ルールにより拒否",
   "requests.denyReason": "拒否の理由: {{reasons}}",
+  "requests.heldReason.titleDetails": "タイトルの詳細を取得できません",
+  "requests.heldReason.notCollected": "このタイトルではまだ収集されていません",
+  "requests.heldReason.libraryRecords": "ライブラリの記録を取得できません",
+  "requests.heldReason.watchlist": "ウォッチリストが最新ではありません",
+  "requests.heldReason.lists": "リストを取得できません",
+  "requests.heldReason.storage": "空き容量が不明です",
   "requests.policyTagsLabel": "付けられるタグ",
   "requests.voteApprove": "承認",
   "requests.voteDeny": "拒否",
@@ -14302,6 +14621,8 @@ const ja: LocaleDictionary = {
   "uiText.line": "行",
   "uiText.streamLive": "ライブ",
   "uiText.streamDisconnected": "切断",
+  "uiText.liveTailNotice":
+    "ライブモードでは、バッファー済みの {{buffered}} 件のうち最新の {{shown}} 行を表示しています。さらに履歴を確認するには、一時停止するか絞り込んでください。",
   "uiText.shown": "件を表示 ·",
   "uiText.matching": "件が一致",
   "uiText.noLogsAvailableYet": "ログはまだありません。",
@@ -14410,6 +14731,7 @@ const ja: LocaleDictionary = {
   "calendar.library": "ライブラリ: {{library}}",
   "calendar.typeLabel": "種類: {{type}}",
   "calendar.notMonitored": "（モニタリング対象外）",
+  "calendar.watchOptionsFor": "{{title}}の視聴オプション",
   "calendar.dateAtTime": "{{date}} {{time}}",
   "oauth.ui.OAuth_application_updated":
     "OAuth アプリケーションを更新しました。",
@@ -14632,26 +14954,19 @@ const ja: LocaleDictionary = {
   "jobs.builtin.CustomJob.description":
     "ユーザー定義のスクリプトを独自のスケジュールで実行します。",
   "jobs.builtinText.Manual_only": "手動のみ",
-  "jobs.builtinText.Every_2_hours": "2 時間ごと",
-  "jobs.builtinText.Every_6_hours": "6 時間ごと",
-  "jobs.builtinText.Every_8_hours": "8 時間ごと",
-  "jobs.builtinText.Every_12_hours": "12 時間ごと",
-  "jobs.builtinText.Every_24_hours": "24 時間ごと",
-  "jobs.builtinText.Every_15_minutes": "15 分ごと",
-  "jobs.builtinText.Every_hour": "毎時",
   "jobs.builtinText.Daily_at_configured_local_time":
     "毎日、設定したローカル時刻",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "動的なディスカバリー評価（毎日の補完実行あり）",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "30 分ごと、02:00–06:00（ホストのローカル時刻）",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}、{{start}}–{{end}}（ホストのローカル時刻）",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "RSS 同期の際に再評価",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "インデクサーごとにスケジューラーが調整（目標 15 分）",
+  "jobs.scheduleText.indexerPaced":
+    "インデクサーごとにスケジューラーが調整（目標 {{minutes}} 分）",
   "jobs.builtinText.Based_on_subtitle_settings_interval":
     "字幕設定の間隔に基づく",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "オーバーレイの同期設定に基づく、03:00–09:00（ホストのローカル時刻）",
+  "jobs.scheduleText.overlaySettings":
+    "オーバーレイの同期設定に基づく、{{start}}–{{end}}（ホストのローカル時刻）",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。保留中のアートワークを待機中です。",
   "providerConfig.Known_provider": "既知のプロバイダー",
@@ -14720,6 +15035,7 @@ const ja: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "字幕の管理",
   "permissions.selectAll": "すべて選択",
   "permissions.unselectAll": "すべて選択解除",
+  "permissions.includedBy": "「{{permission}}」に含まれます",
   "permissions.facet.MOVIE": "映画",
   "permissions.facet.SERIES": "シリーズ",
   "permissions.facet.ANIME": "アニメ",
@@ -14743,6 +15059,10 @@ const ja: LocaleDictionary = {
     "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。夜間の時間帯を待機中です。",
   "jobs.artworkWait.scan":
     "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。ライブラリのスキャンを待機中です。",
+  "jobs.artworkWait.retry":
+    "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。ジョブのエラー後、1 分待って再試行します。",
+  "jobs.artworkWait.repeatedErrors":
+    "保留中のアートワークをエンコードします。「今すぐ実行」は夜間の時間帯より優先されます。ジョブのエラーが続いたため、次の時間帯または新しいアートワークを待機中です。",
   "auth.mfaVerify": "確認",
   "auth.mfaVerifying": "確認中",
   "oauth.authorizeClient": "{{name}} を承認",
@@ -14964,15 +15284,21 @@ const ja: LocaleDictionary = {
   "tours.onboarding.welcome.title": "Scryer へようこそ",
   "tours.onboarding.welcome.body":
     "Scryer は映画、シリーズ、アニメを探してダウンロードし、整理します。簡単にご案内します。いつでもスキップできます。",
+  "tours.onboarding.welcome.requesterBody":
+    "観たい作品を見つけてリクエストしましょう。簡単にご案内します。いつでもスキップできます。",
   "tours.onboarding.search.title": "なんでも検索",
   "tours.onboarding.search.body":
     "タイトル、設定、操作をどこからでも探せます。⌘K または Ctrl+K でキーボードから検索を開けます。",
+  "tours.onboarding.search.requesterBody":
+    "どこからでもタイトルを探してリクエストできます。⌘K または Ctrl+K を押すと、キーボードから検索を開けます。",
   "tours.onboarding.libraries.title": "ライブラリ",
   "tours.onboarding.libraries.body":
     "映画、シリーズ、アニメにはそれぞれライブラリがあり、持っているもの、足りないもの、取得中のものが分かります。",
   "tours.onboarding.discover.title": "見つけてリクエスト",
   "tours.onboarding.discover.body":
     "ライブラリに基づくおすすめを眺めてタイトルをリクエストし、各リクエストは「リクエスト」で確認できます。",
+  "tours.onboarding.discover.requesterBody":
+    "おすすめを見て作品をリクエストし、「自分のリクエスト」で状況を確認できます。",
   "tours.onboarding.lists.title": "リスト",
   "tours.onboarding.lists.body":
     "Trakt や Plex のウォッチリストなどのリストをフォローできます。Scryer は同期を保ち、そのタイトルを追加またはリクエストします。",
@@ -15304,28 +15630,17 @@ const ja: LocaleDictionary = {
     "エディション名をカンマ区切りで入力します（例: Director's Cut, Extended）。すべてのエディションで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.genreValuesHelp":
     "Scryer に表示されるジャンル名をカンマ区切りで入力します（例: Science Fiction, Comedy）。すべてのジャンルで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
-  "settings.overlays.badgeKindContentRating":
-    "年齢区分",
-  "settings.overlays.badgeKindNetwork":
-    "放送局",
-  "settings.overlays.badgeKindStudio":
-    "スタジオ",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "配信オリジナル",
-  "settings.overlays.badgeKindAspectRatio":
-    "アスペクト比",
-  "settings.overlays.badgeKindFrameRate":
-    "フレームレート",
-  "settings.overlays.badgeKindBitDepth":
-    "ビット深度",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "原語",
-  "settings.overlays.conditionFieldCountry":
-    "国",
-  "settings.overlays.conditionFieldUserTag":
-    "タグ",
-  "settings.overlays.conditionFieldList":
-    "リスト",
+  "settings.overlays.badgeKindContentRating": "年齢区分",
+  "settings.overlays.badgeKindNetwork": "放送局",
+  "settings.overlays.badgeKindStudio": "スタジオ",
+  "settings.overlays.badgeKindStreamingOriginal": "配信オリジナル",
+  "settings.overlays.badgeKindAspectRatio": "アスペクト比",
+  "settings.overlays.badgeKindFrameRate": "フレームレート",
+  "settings.overlays.badgeKindBitDepth": "ビット深度",
+  "settings.overlays.conditionFieldOriginalLanguage": "原語",
+  "settings.overlays.conditionFieldCountry": "国",
+  "settings.overlays.conditionFieldUserTag": "タグ",
+  "settings.overlays.conditionFieldList": "リスト",
   "settings.overlays.namesValuesHelp":
     "Scryer に表示される名前をカンマ区切りで入力します（例: HBO, A24）。すべての値で表示するには「表示する条件」を空欄にします。非表示が優先されます。",
   "settings.overlays.codeValuesHelp":
@@ -15634,7 +15949,7 @@ const ja: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "このディスクの長いタイトルは、どれも静止画で停止するか入力を待ちます。",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "このディスクは Blu-ray ではありません。映画ファイルに変換できるのは Blu-ray ディスクだけです。",
+    "このディスクは Blu-ray でも DVD でもありません。映画ファイルに変換できるのは Blu-ray と DVD のディスクだけです。",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "ディスクを動画ファイルに変換しています。完了するとインポートが続行されます。",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -15793,6 +16108,8 @@ const ja: LocaleDictionary = {
   "qualityProfiles.title.saveFailed":
     "品質プロファイルの選択を保存できませんでした。",
   "qualityProfiles.title.useLibrary": "ライブラリの設定を使用",
+  "rename.blocked.episodeTypeUnknown":
+    "このファイルには、このバージョンの Scryer が認識できない種類のエピソードが含まれているため、現在の名前のままです。",
   "rename.blocked.qualityProfileNamesUnavailable":
     "このタイトルの品質プロファイル名を読み取れなかったため、ファイルは現在の名前のままです。",
   "settings.renameFunctionQualityProfileTitle": "品質プロファイル",
@@ -15820,6 +16137,11 @@ const ja: LocaleDictionary = {
   "transcoding.localWorker.heading": "このマシンのワーカー",
   "transcoding.localWorker.notStarted": "まだ起動していません",
   "transcoding.localWorker.restartingAt": "{{time}} に再起動します。",
+  "transcoding.localWorker.restart": "ワーカーを再起動",
+  "transcoding.localWorker.restartStarted": "ワーカーを再起動しています。",
+  "transcoding.localWorker.restartConfirmTitle": "ワーカーを再起動しますか？",
+  "transcoding.localWorker.restartConfirm":
+    "ジョブを処理中です。ジョブはキューに戻り、最初からやり直されます。",
   "transcoding.localWorker.exit.ended": "停止しました。",
   "transcoding.localWorker.exit.usage":
     "停止しました: Scryer が起動時に渡した引数を拒否しました。",
@@ -15829,10 +16151,18 @@ const ja: LocaleDictionary = {
     "停止しました: 作業フォルダーを使用できませんでした。",
   "transcoding.localWorker.exit.scratchLocked":
     "停止しました: 別のワーカープロセスが作業フォルダーを使用しています。",
+  "transcoding.localWorker.exit.notEnrolled":
+    "停止しました: Scryer に登録されていません。",
+  "transcoding.localWorker.exit.refused":
+    "停止しました: Scryer に拒否されました。",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "停止しました: 応答した Scryer は、登録先の Scryer ではありません。",
   "transcoding.localWorker.exit.failed":
     "エラーの後に停止しました。詳細は Scryer のログにあります。",
   "transcoding.localWorker.exit.killed":
     "強制終了されました。詳細は Scryer のログにあります。",
+  "transcoding.localWorker.exit.linkTimeout":
+    "接続で時間内に応答がなかったため、Scryer が停止しました。",
   "transcoding.localWorker.exit.startFailed":
     "起動できませんでした。詳細は Scryer のログにあります。",
   "transcoding.managedFfmpeg.title": "Scryer の ffmpeg",
@@ -15849,6 +16179,8 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "アップデートを確認",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} をインストール",
   "transcoding.managedFfmpeg.update": "{{version}} にアップグレード",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryer の ffmpeg {{installed}} は古すぎるため、ディスクの読み取り、メニューの表示、プレビューの作成ができません。ほかのトランスコードは引き続き実行します。ディスクを扱うには {{required}} にアップグレードしてください。",
   "transcoding.managedFfmpeg.installStarted":
     "Scryer の ffmpeg をバックグラウンドでインストールしています。",
   "transcoding.managedFfmpeg.updateStarted":
@@ -15910,6 +16242,62 @@ const ja: LocaleDictionary = {
     "Scryer の ffmpeg {{version}} はダウンロードされましたが、Scryer が必要とするより古いバージョンを報告したため、使用されていません。引き続き {{kept}} を使用します。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer の ffmpeg をインストールできませんでした。詳細はサーバーログを確認してください。",
+  "transcoding.managedWorker.heading": "トランスコードワーカー",
+  "transcoding.managedWorker.install": "ワーカー {{version}} をインストール",
+  "transcoding.managedWorker.installStarted":
+    "トランスコードワーカーをバックグラウンドでインストールしています。",
+  "transcoding.managedWorker.updateStarted":
+    "トランスコードワーカーをバックグラウンドで更新しています。",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "トランスコードワーカーの新しいリリースが公開されたらインストールします。新しいワーカーが検証されるまで、インストール済みのワーカーを使い続けます。",
+  "transcoding.managedWorker.binaryMissing":
+    "このリリースのワーカーが見つかりません。このマシンで再びトランスコードするには再インストールしてください。",
+  "transcoding.managedWorker.waiting":
+    "このマシンのトランスコードジョブは、ワーカーがインストールされるまで待機します。",
+  "transcoding.managedWorker.unavailable":
+    "このプラットフォーム向けのトランスコードワーカーは作られていません。",
+  "transcoding.managedWorker.outdated":
+    "ワーカー {{installed}} は、このバージョンの Scryer が必要とする {{required}} より古いため、起動されません。このマシンでトランスコードするには {{required}} をインストールしてください。",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "トランスコードワーカーはインストールされていません。",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "このマシンでのトランスコードがオフのため、再起動するワーカーはありません。",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer にトランスコード用の作業フォルダーがないため、このマシンのワーカーは実行できません。",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "トランスコードワーカーのインストールまたは更新がすでに実行中です。",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "トランスコードワーカーはすでにインストールされています。変更するには更新を使ってください。",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "トランスコードワーカーの新しいリリースは見つかっていません。",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "トランスコードワーカーのリリースをダウンロードできませんでした。後でもう一度お試しください。",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "トランスコードワーカーのリリースの署名を検証できなかったため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "トランスコードワーカーのリリースのマニフェストを Scryer が読めないため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "ダウンロードしたトランスコードワーカーのアーカイブがリリースと一致しないため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "トランスコードワーカーのアーカイブに安全でない項目が含まれているため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "トランスコードワーカーのアーカイブ内のプログラムがリリースと一致しないため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "トランスコードワーカーをこのマシンに保存できませんでした。",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "この Scryer のビルドはトランスコードワーカーのリリースを検証できないため、インストールしません。",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "このトランスコードワーカーのビルドには glibc {{required}} 以降が必要ですが、このマシンは glibc {{host}} のため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "トランスコードワーカーをインストールできませんでした。詳細はサーバーログを確認してください。",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "トランスコードワーカー {{version}} をダウンロードしましたが実行できなかったため、インストールしていません。",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "トランスコードワーカー {{version}} をダウンロードしましたが実行できなかったため、使用していません。{{kept}} を使い続けます。",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "トランスコードワーカー {{version}} をダウンロードしましたが別のバージョンを報告したため、インストールしていません。",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "トランスコードワーカー {{version}} をダウンロードしましたが別のバージョンを報告したため、使用していません。{{kept}} を使い続けます。",
   "transcoding.settings.addWindow": "時間帯を追加",
   "transcoding.settings.allowedAlways": "現在トランスコードを実行できます。",
   "transcoding.settings.allowedUntil":
@@ -15928,7 +16316,7 @@ const ja: LocaleDictionary = {
   "transcoding.settings.saved": "トランスコード設定を保存しました。",
   "transcoding.settings.schedule": "スケジュール",
   "transcoding.settings.scheduleHelp":
-    "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。",
+    "トランスコードは、このインスタンスの現地時間で、これらの時間帯の中でのみ実行されます。ワーカーごとに独自のスケジュールを設定できます。",
   "transcoding.settings.windowEnd": "終了",
   "transcoding.settings.windowHelp":
     "終了が開始より後でない時間帯は深夜 0 時をまたぎます。開始と終了が同じ場合は、開始から丸 24 時間です。",
@@ -15964,13 +16352,13 @@ const ja: LocaleDictionary = {
   "transcoding.profile.kindHelp.ENCODE":
     "映像、音声、またはその両方を再エンコードします。",
   "transcoding.profile.kindHelp.REMUX":
-    "Blu-ray ディスクを 1 つの MKV ファイルにコピーします。再エンコードは行わず、ほかのファイルには手を加えません。",
+    "Blu-ray または DVD ディスクを 1 つの MKV ファイルにコピーします。再エンコードは行わず、ほかのファイルには手を加えません。",
   "transcoding.profile.videoOffHelp":
     "オフにすると映像はそのままコピーされます。",
   "transcoding.profile.audioOffHelp":
     "オフにするとすべての音声トラックがそのままコピーされます。",
   "transcoding.profile.appliesTo": "対象",
-  "transcoding.profile.blurayDiscs": "Blu-ray ディスク",
+  "transcoding.profile.blurayDiscs": "Blu-ray または DVD ディスク",
   "transcoding.profile.remuxDiscs": "1 つの MKV にコピー",
   "transcoding.profile.otherFiles": "その他のファイル",
   "transcoding.profile.otherFilesLeft": "そのまま",
@@ -16115,6 +16503,38 @@ const ja: LocaleDictionary = {
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA":
     "HDR を維持（マスタリングメタデータなし）",
   "transcoding.record.hdr.TONE_MAPPED": "HDR を SDR に変換",
+  "transcoding.record.fields": "インターレース",
+  "transcoding.record.fields.PROGRESSIVE": "プログレッシブ、変更なし",
+  "transcoding.record.fields.SOFT_TELECINE":
+    "プルダウンフラグ付きのフィルム、変更なし",
+  "transcoding.record.fields.HARD_TELECINE":
+    "テレシネされたフィルム、フィルムのフレームレートへ逆テレシネ",
+  "transcoding.record.fields.INTERLACED":
+    "インターレース、フィールドレートでインターレース解除",
+  "transcoding.record.fields.MIXED":
+    "混在または不明、フィールドレートでインターレース解除",
+  "transcoding.record.fields.UNKNOWN": "このバージョンでは不明",
+  "transcoding.record.filmRate.APPLIED":
+    "プルダウンフラグ付きのフィルム、フィルムのフレームレートに設定",
+  "transcoding.record.filmRate.UNKNOWN":
+    "プルダウンフラグ付きのフィルム、結果はこのバージョンでは不明",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 最初のフレームにタイムスタンプがありません",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: タイムスタンプのないフレームがあります",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 2 または 3 フィールド分表示されないフレームがあります",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: フィルムのフレームレートに合わないフレームがあります",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: フレームのタイムスタンプを読み取れませんでした",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 全フレームの読み取りに時間がかかりすぎました",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 比較ではソースのタイミングを維持します",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "プルダウンフラグ付きのフィルム、ソースのタイミングを維持: 理由はこのバージョンでは不明です",
+  "transcoding.record.filmRate.atFrame": "{{reason}} (フレーム {{frame}})",
   "transcoding.record.bitDepth.SOURCE": "ソースと同じ",
   "transcoding.record.sourceBitDepth": "ソースのビット深度",
   "transcoding.record.bits": "{{count}} ビット",
@@ -16369,6 +16789,8 @@ const ja: LocaleDictionary = {
     "時間帯 {{window}} の開始または終了時刻が正しくありません。",
   "transcoding.refusal.windowWithoutDays":
     "時間帯 {{window}} に曜日が選ばれていません。",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "ここで設定できるのはワーカー独自の時間帯だけです。",
   "transcoding.refusal.workerAlreadyRevoked":
     "このワーカーは既に失効しています。",
   "transcoding.refusal.workerLimitReached":
@@ -16378,6 +16800,12 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "このワーカーは Scryer が自動で起動します。SSH ホストまたはローカルワーカーの設定から変更してください。",
   "transcoding.refusal.workerNameTaken": "この名前のワーカーは既にあります。",
+  "transcoding.refusal.pairingNotFound":
+    "このワーカーはもう待機していません。アプリからもう一度接続してください。",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "このコンピューターはすでにワーカーとして登録されています。もう一度接続するには、一覧から削除してください。",
+  "transcoding.refusal.pairingDisabled":
+    "トランスコードがオフの間、または Scryer がワーカーを受け付けていない間は、この方法でワーカーを接続できません。",
   "transcoding.refusal.workerNotFound": "このワーカーはもう存在しません。",
   "transcoding.health.scratchNotWritable":
     "作業フォルダーが書き込みテストに失敗しました。",
@@ -16392,10 +16820,26 @@ const ja: LocaleDictionary = {
     "ワーカーの時計と Scryer の時計の差が、接続で許される範囲を超えています。",
   "transcoding.health.sourceGuardUnavailable":
     "ワーカーは ffmpeg によるソースファイルの読み取りを保護できなかったため、ジョブを受け付けません。",
+  "transcoding.health.probing":
+    "ワーカーは起動中で、作業フォルダーと ffmpeg をテストしています。テストが終わるとジョブが割り当てられます。",
+  "transcoding.health.paused":
+    "ワーカーはそのマシン上で一時停止されています。そこで再開されるまで新しいジョブは割り当てられません。",
   "transcoding.health.ffmpegTooOld":
     "ワーカーの ffmpeg {{release}} は、Scryer が使う最も古いバージョン {{minimum}} より古いため、ジョブは割り当てられません。",
   "transcoding.health.ffmpegReleaseUnknown":
     "ワーカーの ffmpeg はバージョン番号を報告していません。Scryer には ffmpeg {{minimum}} 以降が必要なため、ジョブは割り当てられません。",
+  "transcoding.pairing.title": "接続待ち",
+  "transcoding.pairing.help":
+    "別のコンピューターでトランスコードアプリを開き、この Scryer の URL を入力してください。アプリにコードが表示され、ここで 5 分間待機します。コードが一致する場合にのみ承認してください。",
+  "transcoding.pairing.empty": "待機中のワーカーはありません。",
+  "transcoding.pairing.loadFailed": "待機中のワーカーを読み込めませんでした。",
+  "transcoding.pairing.code": "コード",
+  "transcoding.pairing.address": "アドレス",
+  "transcoding.pairing.timeLeft": "残り時間",
+  "transcoding.pairing.approveTitle": "このワーカーを承認しますか？",
+  "transcoding.pairing.approveHelp":
+    "アプリに同じコードが表示されている場合にのみ承認してください。承認すると、ワーカーは接続して Scryer のためにエンコードを行えるようになります。",
+  "transcoding.pairing.approved": "{{name}} を承認しました。接続できます。",
   "transcoding.workers.title": "ワーカー",
   "transcoding.workers.help":
     "ワーカーは Scryer のために ffmpeg でエンコードを行うマシンです。ここで登録してから、トークンを渡してください。",
@@ -16409,13 +16853,29 @@ const ja: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "この登録文字列をワーカーに渡して接続してください。Scryer のリンクアドレス、その鍵のフィンガープリント、トークンが含まれます。表示されるのは今だけで、1 回だけ使え、使われないと期限切れになります。",
   "transcoding.workers.linkNotListening":
-    "ワーカーリンクが待ち受けていないため、トークンのみを表示しています。SCRYER_TRANSCODE_LINK_BIND と SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
+    "このワーカーに渡せるアドレスがないため、トークンのみを表示しています。Scryer がワーカーを待ち受けている場合は、SCRYER_TRANSCODE_LINK_ADDRESS を設定して Scryer を再起動すると、登録文字列を発行できます。",
+  "transcoding.link.listening":
+    "ワーカーは TCP ポート {{port}} で Scryer に接続します。Scryer を Docker で実行している場合は、このポートも公開してください。",
+  "transcoding.link.portInUse":
+    "ワーカーは接続できません。このサーバーの別のプログラムが TCP ポート {{port}} を使用しています。ポートを空けてからトランスコードをオフにしてもう一度オンにするか、SCRYER_TRANSCODE_LINK_BIND に別のポートを設定して Scryer を再起動してください。",
+  "transcoding.link.settingInvalid":
+    "ワーカーは接続できません。SCRYER_TRANSCODE_LINK_BIND または SCRYER_TRANSCODE_LINK_ADDRESS が正しく設定されていません。修正して Scryer を再起動してください。",
+  "transcoding.link.failed":
+    "ワーカーは接続できません。Scryer がワーカー用のポートを開けませんでした。理由は Scryer のログに記録されています。",
+  "transcoding.link.stopped":
+    "ワーカーは接続できません。Scryer がワーカーの待ち受けを停止しました。トランスコードがオンの間、Scryer は自動的に待ち受けの再開を試みます。",
   "transcoding.workers.disconnected": "未接続",
   "transcoding.workers.holdsJob": "ジョブを保持中",
   "transcoding.workers.tokenExpires": "トークンの期限: {{time}}",
   "transcoding.workers.lastSeen": "最終確認: {{time}}",
+  "transcoding.workers.lastSeenLabel": "最終確認",
+  "transcoding.workers.linkProtocol": "接続プロトコル",
+  "transcoding.workers.health": "状態",
+  "transcoding.workers.healthOk": "報告された問題はありません",
+  "transcoding.workers.lastExit": "前回の停止",
   "transcoding.workers.busy": "エンコード中",
   "transcoding.workers.idle": "待機中",
+  "transcoding.workers.startingUp": "起動中",
   "transcoding.workers.takesNoJobs": "ジョブは割り当てられません",
   "transcoding.workers.rename": "名前を変更",
   "transcoding.workers.revoke": "失効",
@@ -16440,6 +16900,8 @@ const ja: LocaleDictionary = {
   "transcoding.workers.memory": "メモリ",
   "transcoding.workers.scratch": "作業領域",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中 {{free}} 空き",
+  "transcoding.workers.scratchKept":
+    "ディスクの読み取り分として {{kept}} を保持",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "見つかりません",
   "transcoding.workers.ffmpegNoRelease": "バージョン番号なし",
@@ -16448,6 +16910,11 @@ const ja: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "システムパスで検出",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin ビルド",
   "transcoding.workers.ffmpegSource.UNKNOWN": "入手元不明",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryer のビルド",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryer のビルド（ディスクとメニューには古すぎます）",
+  "transcoding.workers.ffmpegBuild.OUTSIDE":
+    "外部のビルド（ディスクとメニューは不可）",
   "transcoding.workers.encoders": "エンコーダー",
   "transcoding.workers.hardwareEncoders": "ハードウェアエンコーダー",
   "transcoding.workers.standing.behind": "アップデートあり: {{version}}",
@@ -16614,7 +17081,7 @@ const ja: LocaleDictionary = {
   "transcoding.refusal.sshHostProxyDisabled":
     "このホストを有効にする前に、プロキシを有効にしてください。",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "ffmpeg のようなプログラム名、または {{max}} 文字以内の完全なパスを入力してください。",
+    "{{max}} 文字以内の完全なパスを入力するか、ワーカーに付属の ffmpeg を使う場合は空のままにしてください。",
   "transcoding.refusal.sshHostScratchDirRequired":
     "エンコード出力用のホスト上のフォルダーを入力してください。",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -16629,6 +17096,8 @@ const ja: LocaleDictionary = {
     "ワーカーは、この Scryer が対応していない接続バージョンを使っています。対応する scryer-transcode-worker をインストールしてください。",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "ワーカーとの接続のハンドシェイクに失敗しました。",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "ワーカーが接続で時間内に応答しませんでした。",
   "transcoding.refusal.startedWorkerNotFound":
     "Scryer はこのワーカーを実行していません。",
   "transcoding.refusal.sshWorkerStreamsMissing":
@@ -16645,6 +17114,11 @@ const ja: LocaleDictionary = {
     "ワーカーは作業フォルダーを使えませんでした。",
   "transcoding.refusal.sshWorkerScratchLocked":
     "別のワーカーが作業フォルダーを使っています。",
+  "transcoding.refusal.sshWorkerNotEnrolled":
+    "ワーカーは Scryer に登録されていません。",
+  "transcoding.refusal.sshWorkerRefused": "Scryer がワーカーを拒否しました。",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "応答した Scryer は、ワーカーの登録先の Scryer ではありません。",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "ワーカーの起動前にホスト上の何かがテキストを出力しました。通常はシェルの起動ファイルです。端末がないときは何も出力しないようにしてください。",
   "transcoding.refusal.sshWorkerFailed": "ワーカーは失敗して終了しました。",
@@ -16680,6 +17154,18 @@ const ja: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer でのパス",
   "transcoding.mappings.hostPath": "このマシンでのパス",
   "transcoding.mappings.path": "パス",
+  "transcoding.workerSchedule.title": "{{name}} のスケジュール",
+  "transcoding.workerSchedule.help":
+    "このワーカーがエンコードを実行できる時間です。トランスコードを一時停止すると、これまでどおりすべてのワーカーが止まります。ディスクの読み取りはいつでも実行されます。",
+  "transcoding.workerSchedule.followInstance":
+    "インスタンスのスケジュールに従う",
+  "transcoding.workerSchedule.ownWindows": "独自の時間帯",
+  "transcoding.workerSchedule.always": "常に許可",
+  "transcoding.workerSchedule.noWindows":
+    "時間帯がまだありません。1 つ以上追加してください。",
+  "transcoding.workerSchedule.outside": "現在はスケジュール外です",
+  "transcoding.workerSchedule.outsideUntil":
+    "{{time}} まではスケジュール外です",
   "transcoding.threads.open": "CPU スレッド",
   "transcoding.threads.openCount": "CPU スレッド: {{count}}",
   "transcoding.threads.title": "{{name}} の CPU スレッド",
@@ -16722,10 +17208,10 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "SSH トンネルプロキシだけが表示されます。",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg のパス",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "ホストの PATH にあるプログラム名、または完全なパス。ffmpeg を使う場合は空のままにします。",
+    "ワーカーに付属の ffmpeg を使う場合は空のままにします。それ以外の ffmpeg は完全なパスが必要で、サポート対象外であり、ディスクやメニューを処理できません。",
   "transcoding.sshHosts.workerPath": "ワーカーのパス",
   "transcoding.sshHosts.workerPathHelp":
-    "ホスト上の実行ファイル scryer-transcode-worker の完全なパス。例: /usr/local/bin/scryer-transcode-worker",
+    "ホスト上の実行ファイル scryer-transcode-worker の完全なパス。例: /opt/scryer-transcode/scryer-transcode-worker。リリースのアーカイブの残りも、ffmpeg フォルダーを含めて同じ場所に置いてください。",
   "transcoding.sshHosts.scratchDir": "作業フォルダー",
   "transcoding.sshHosts.scratchDirHelp":
     "エンコードが出力を書き込むホスト上のフォルダー。",
@@ -16769,33 +17255,42 @@ const ja: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "現在このアートワークを取得できません。何も変更されていません。しばらくしてからもう一度お試しください。",
   "wanted.tabSubtitles": "字幕",
-  "subtitleMissing.noItems": "監視中のファイルで、必要な字幕が欠けているものはありません。",
+  "subtitleMissing.noItems":
+    "監視中のファイルで、必要な字幕が欠けているものはありません。",
   "subtitleMissing.loadFailed": "字幕のないファイルを読み込めませんでした。",
   "subtitleMissing.totalCount": "字幕のないファイル: {{count}}",
   "subtitleMissing.searchSelected": "選択項目を検索 ({{count}})",
   "subtitleMissing.searchAll": "すべて検索",
-  "subtitleMissing.searchAllHint": "このリストの先頭 1000 ファイルをバックグラウンドで検索します。",
+  "subtitleMissing.searchAllHint":
+    "このリストの先頭 1000 ファイルをバックグラウンドで検索します。",
   "subtitleMissing.selectPage": "このページのファイルをすべて選択",
   "subtitleMissing.selectFile": "{{name}} を選択",
   "subtitleMissing.columnFile": "ファイル",
   "subtitleMissing.columnMissing": "不足している言語",
   "subtitleMissing.stateSearchDue": "検索予定",
-  "subtitleMissing.stateNothingFound": "まだ見つかっていません。次回の検索: {{time}}",
-  "subtitleMissing.selectionInvalid": "このリストから 1～1000 個のファイルを選択してください。",
+  "subtitleMissing.stateNothingFound":
+    "まだ見つかっていません。次回の検索: {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "このリストから 1～1000 個のファイルを選択してください。",
   "subtitleMissing.alreadyRunning": "字幕検索のバッチがすでに実行中です。",
   "subtitle.titleProfileHeading": "字幕プロファイル",
   "subtitle.titleProfileHelp": "このタイトルで検索する字幕の言語です。",
   "subtitle.titleProfileFromLibrary": "ライブラリのプロファイル",
-  "subtitle.titleProfileFromLibraryNamed": "ライブラリのプロファイル ({{name}})",
+  "subtitle.titleProfileFromLibraryNamed":
+    "ライブラリのプロファイル ({{name}})",
   "subtitle.titleProfileSaveFailed": "字幕プロファイルを変更できませんでした。",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "このリストは古くなっています。再読み込みしてください。",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "このリストは古くなっています。再読み込みしてください。",
   "settings.sub.upgradeEnabled": "完全一致でない字幕をアップグレード",
-  "settings.sub.upgradeEnabledHelp": "Scryer が完全一致でないまま選んだ字幕について、12 時間ごとにより良い字幕を再検索し、明らかに良いものが見つかった場合にのみ置き換えます。古いファイルはごみ箱に移動します。ごみ箱が無効の場合は何も置き換えません。手動で選んだ字幕、インポートした字幕、編集した字幕には一切触れません。",
+  "settings.sub.upgradeEnabledHelp":
+    "Scryer が完全一致でないまま選んだ字幕について、12 時間ごとにより良い字幕を再検索し、明らかに良いものが見つかった場合にのみ置き換えます。古いファイルはごみ箱に移動します。ごみ箱が無効の場合は何も置き換えません。手動で選んだ字幕、インポートした字幕、編集した字幕には一切触れません。",
   "settings.sub.upgradeWindowDays": "アップグレードを検索する期間 (日)",
   "settings.recycleBinReasonSubtitleUpgrade": "字幕のアップグレード",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "字幕のアップグレード期間は 1〜30 日の範囲で指定してください。",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "字幕のアップグレード期間は 1〜30 日の範囲で指定してください。",
   "subtitle.tools.upload": "字幕をアップロード",
-  "subtitle.tools.uploadHint": "字幕は Scryer の字幕名で動画の横に保存されます。既存の字幕が置き換えられることはありません。",
+  "subtitle.tools.uploadHint":
+    "字幕は Scryer の字幕名で動画の横に保存されます。既存の字幕が置き換えられることはありません。",
   "subtitle.tools.file": "字幕ファイル",
   "subtitle.tools.language": "言語コード",
   "subtitle.tools.uploaded": "字幕をアップロードしました。",
@@ -16804,7 +17299,8 @@ const ja: LocaleDictionary = {
   "subtitle.tools.shift": "シフト",
   "subtitle.tools.resync": "再同期",
   "subtitle.tools.offsetMs": "オフセット（ミリ秒）",
-  "subtitle.tools.previewOnly": "プレビューのみです。ディスク上のファイルは変更されません。",
+  "subtitle.tools.previewOnly":
+    "プレビューのみです。ディスク上のファイルは変更されません。",
   "subtitle.tools.runPreview": "プレビュー",
   "subtitle.tools.truncated": "字幕の冒頭のみ表示しています。",
   "subtitle.tools.shiftedCues": "移動したキュー: {{count}}",
@@ -16815,26 +17311,39 @@ const ja: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "埋め込みトラック {{number}}",
   "subtitle.tools.aligned": "{{offset}} ms のオフセットで同期しました。",
   "subtitle.tools.skip.alreadyInSync": "字幕はすでに同期しています。",
-  "subtitle.tools.skip.offsetTooLarge": "検出したオフセットが許容最大値を超えています。",
+  "subtitle.tools.skip.offsetTooLarge":
+    "検出したオフセットが許容最大値を超えています。",
   "subtitle.tools.skip.audioUnreadable": "音声トラックを読み取れませんでした。",
-  "subtitle.tools.skip.formatUnsupported": "同期エンジンはこの字幕形式を読み取れません。",
-  "subtitle.tools.skip.pluginMissing": "字幕同期プラグインがインストールされていないか、古すぎます。",
+  "subtitle.tools.skip.formatUnsupported":
+    "同期エンジンはこの字幕形式を読み取れません。",
+  "subtitle.tools.skip.pluginMissing":
+    "字幕同期プラグインがインストールされていないか、古すぎます。",
   "subtitle.tools.skip.noMatch": "信頼できる同期位置が見つかりませんでした。",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "字幕が見つかりません。",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "アップロードされたファイルが空です。",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "アップロードされたファイルを読み取れませんでした。",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "アップロードされたファイルを読み取れませんでした。",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "字幕が 8 MiB を超えています。",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "SRT、ASS、SSA、WebVTT のいずれかの字幕をアップロードしてください。",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "このファイルには、この言語とフラグの字幕がすでにあります。",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "シフトできるのは SRT、WebVTT、ASS、SSA の字幕のみです。",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "シフトはどちらの方向にも最大 10 時間までです。",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "その参照はこの字幕には使用できません。",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "言語が設定された音声トラックを選択してください。",
-  "settings.sub.cleanDownloaded": "ダウンロードおよびアップロードした字幕をクリーンアップする",
-  "settings.sub.cleanDownloadedHelp": "ダウンロードまたはアップロードした SRT 字幕を、保存する前にその言語用のインストール済みクリーンアッププラグインのルールで処理します。既にディスク上にある字幕は変更されません。",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "SRT、ASS、SSA、WebVTT のいずれかの字幕をアップロードしてください。",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "このファイルには、この言語とフラグの字幕がすでにあります。",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "シフトできるのは SRT、WebVTT、ASS、SSA の字幕のみです。",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "シフトはどちらの方向にも最大 10 時間までです。",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "その参照はこの字幕には使用できません。",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "言語が設定された音声トラックを選択してください。",
+  "settings.sub.cleanDownloaded":
+    "ダウンロードおよびアップロードした字幕をクリーンアップする",
+  "settings.sub.cleanDownloadedHelp":
+    "ダウンロードまたはアップロードした SRT 字幕を、保存する前にその言語用のインストール済みクリーンアッププラグインのルールで処理します。既にディスク上にある字幕は変更されません。",
   "subtitle.generated": "生成",
   "subtitle.generate.title": "画像字幕から字幕を作成",
-  "subtitle.generate.hint": "PGS または VobSub 字幕を読み取り、認識したテキストを動画の横に保存します。既存のファイルが置き換えられることはありません。",
+  "subtitle.generate.hint":
+    "PGS または VobSub 字幕を読み取り、認識したテキストを動画の横に保存します。既存のファイルが置き換えられることはありません。",
   "subtitle.generate.none": "このファイルには画像字幕がありません。",
   "subtitle.generate.source": "画像字幕",
   "subtitle.generate.start": "開始",
@@ -16843,32 +17352,55 @@ const ja: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "トラック",
   "subtitle.generate.kindSup": "SUP ファイル",
   "subtitle.generate.kindIdxSub": "IDX/SUB ファイル",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "その画像字幕はこのファイルでは利用できません。",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "この画像字幕トラックは読み取れない形式で保存されています。",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "画像字幕を読み取れませんでした。",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "画像字幕に認識するテキストがありません。",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "画像字幕が大きすぎて処理できません。",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "このトラックを読み取るには、許可されているよりも多くの動画を読む必要があります。",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "この画像字幕からこの言語の字幕を作成できるプラグインがインストールされていません。",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "このファイルの字幕は既に作成中です。",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "このファイルには、この言語とフラグの字幕がすでにあります。",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "生成した字幕を記録できませんでした。",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "字幕の言語を選択してください。",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "プラグインの認識データをダウンロードできませんでした。",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "プラグイン記述子に無効なリソースが宣言されています。",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "字幕を再同期するには、字幕同期プラグインをインストールしてください。",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "埋め込みトラックが、再同期で読み取る動画の範囲を超えています。代わりに音声トラックか外部字幕を選択してください。",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "字幕を保存できませんでした。もう一度お試しください。",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "その画像字幕はこのファイルでは利用できません。",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "この画像字幕トラックは読み取れない形式で保存されています。",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "画像字幕を読み取れませんでした。",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "画像字幕に認識するテキストがありません。",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "画像字幕が大きすぎて処理できません。",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "このトラックを読み取るには、許可されているよりも多くの動画を読む必要があります。",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "この画像字幕からこの言語の字幕を作成できるプラグインがインストールされていません。",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "このファイルの字幕は既に作成中です。",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "このファイルには、この言語とフラグの字幕がすでにあります。",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "生成した字幕を記録できませんでした。",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "字幕の言語を選択してください。",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "プラグインの認識データをダウンロードできませんでした。",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "プラグイン記述子に無効なリソースが宣言されています。",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "字幕を再同期するには、字幕同期プラグインをインストールしてください。",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "埋め込みトラックが、再同期で読み取る動画の範囲を超えています。代わりに音声トラックか外部字幕を選択してください。",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "字幕を保存できませんでした。もう一度お試しください。",
   "subtitle.tools.apply": "適用",
-  "subtitle.tools.applyConfirm": "現在の字幕ファイルはごみ箱に移動し、このバージョンが同じ名前で置き換わります。",
-  "subtitle.tools.applied": "字幕を変更しました。古いファイルはごみ箱にあります。",
+  "subtitle.tools.applyConfirm":
+    "現在の字幕ファイルはごみ箱に移動し、このバージョンが同じ名前で置き換わります。",
+  "subtitle.tools.applied":
+    "字幕を変更しました。古いファイルはごみ箱にあります。",
   "settings.recycleBinReasonSubtitleAdjusted": "字幕のシフトまたは再同期",
-  "error.reason.SUBTITLES_APPLY_BUSY": "別の字幕タスクがこのファイルを処理中です。しばらくしてからもう一度お試しください。",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "ごみ箱がオフか、ファイルを受け入れられないため、古い字幕を保持できません。何も変更されていません。",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "変更の適用中に字幕ファイルが変わりました。何も置き換えていません。もう一度プレビューしてください。",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "別の字幕タスクがこのファイルを処理中です。しばらくしてからもう一度お試しください。",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "ごみ箱がオフか、ファイルを受け入れられないため、古い字幕を保持できません。何も変更されていません。",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "変更の適用中に字幕ファイルが変わりました。何も置き換えていません。もう一度プレビューしてください。",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "字幕はまったく変わりません。",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "同期エンジンが新しいタイミングを見つけられなかったため、適用するものがありません。",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "結果がプレビューと一致しなくなりました。適用する前にもう一度プレビューしてください。",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "同期エンジンが新しいタイミングを見つけられなかったため、適用するものがありません。",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "結果がプレビューと一致しなくなりました。適用する前にもう一度プレビューしてください。",
   "settings.groups.title": "グループ",
   "settings.groups.description":
     "グループは、メンバー自身のアカウントの権限に加えて権限を与えます。グループはアクセスを追加するだけです。",
@@ -16934,22 +17466,28 @@ const ja: LocaleDictionary = {
   "sso.clientSecret": "クライアントシークレット",
   "sso.clientSecretKept": "保存済み。空欄のままにすると現在の値を維持します。",
   "sso.requiredGroup": "必須のプロバイダーグループ",
-  "sso.requiredGroupHint": "空欄の場合、プロバイダーの誰でもサインインできます。",
+  "sso.requiredGroupHint":
+    "空欄の場合、プロバイダーの誰でもサインインできます。",
   "sso.callbackUrl": "プロバイダー用のリダイレクト URL",
   "sso.callbackUrlMissing": "先に 設定 → 一般 で公開 URL を設定してください。",
   "sso.addNewUsers": "初回サインイン時にアカウントを作成する",
   "sso.startingGroups": "新しいアカウントのグループ",
   "sso.requireSecondFactor": "Scryer の 2 要素認証も必須にする",
   "sso.caCertificate": "プロバイダーの CA 証明書(PEM、任意)",
-  "sso.backChannelNote": "プロバイダーのバックチャネルログアウト URL を /auth/oidc/backchannel-logout に設定すると、そこでのサインアウトで Scryer のセッションも終了します。API キーには影響しません。",
+  "sso.backChannelNote":
+    "プロバイダーのバックチャネルログアウト URL を /auth/oidc/backchannel-logout に設定すると、そこでのサインアウトで Scryer のセッションも終了します。API キーには影響しません。",
   "sso.test": "テスト",
-  "sso.testPassed": "プロバイダーのディスカバリードキュメントと鍵を読み込みました。",
+  "sso.testPassed":
+    "プロバイダーのディスカバリードキュメントと鍵を読み込みました。",
   "sso.testFailed": "プロバイダーを確認できませんでした。",
   "sso.saved": "シングルサインオンを保存しました。",
   "sso.delete": "プロバイダーを削除",
-  "sso.deleteConfirm": "シングルサインオンのプロバイダーを削除しますか?これだけでサインインしているユーザーは、別のサインイン方法が必要になります。",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "代わりに認証アプリまたはパスキーで確認してください。",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "サインインを始めたブラウザーで完了してください。",
+  "sso.deleteConfirm":
+    "シングルサインオンのプロバイダーを削除しますか?これだけでサインインしているユーザーは、別のサインイン方法が必要になります。",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "代わりに認証アプリまたはパスキーで確認してください。",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "サインインを始めたブラウザーで完了してください。",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
     "この Weaver は接続に対応していません。",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver にアクセスできませんでした。",
@@ -16984,16 +17522,20 @@ const ja: LocaleDictionary = {
     "Weaver は接続済みアプリにこの操作を許可していません。",
   "error.reason.WEAVER_LINK_FAILED": "Scryer は接続を完了できませんでした。",
   "sso.issuerChangeTitle": "発行者を変更しますか?",
-  "sso.issuerChangeConfirm": "新しい発行者は別のユーザーの集まりです。シングルサインオンのリンクと、プロバイダーが付与したグループのメンバーシップはすべて削除されます。",
+  "sso.issuerChangeConfirm":
+    "新しい発行者は別のユーザーの集まりです。シングルサインオンのリンクと、プロバイダーが付与したグループのメンバーシップはすべて削除されます。",
   "sso.linkedAccountCount": "シングルサインオンを失うユーザー: {{count}}",
   "sso.mappings": "グループの対応付け",
-  "sso.mappingsHint": "各プロバイダーグループは Scryer のグループを付与します。新しい対応付けは各ユーザーの次回サインインから適用されます。対応付けを削除すると、その対応付けが付与したアクセスだけが外れます。手動で付与したアクセスは変わりません。",
+  "sso.mappingsHint":
+    "各プロバイダーグループは Scryer のグループを付与します。新しい対応付けは各ユーザーの次回サインインから適用されます。対応付けを削除すると、その対応付けが付与したアクセスだけが外れます。手動で付与したアクセスは変わりません。",
   "sso.mappingProviderGroup": "プロバイダーグループ",
   "sso.mappingGroup": "Scryer グループ",
   "sso.signInWith": "{{name}} でサインイン",
-  "sso.signInFailed": "シングルサインオンが完了しませんでした。もう一度お試しください。",
+  "sso.signInFailed":
+    "シングルサインオンが完了しませんでした。もう一度お試しください。",
   "sso.claimTitle": "アカウントを接続",
-  "sso.claimDescription": "{{name}} でサインインして、既存の Scryer アカウントに接続します。このリンクは 1 回だけ使えます。",
+  "sso.claimDescription":
+    "{{name}} でサインインして、既存の Scryer アカウントに接続します。このリンクは 1 回だけ使えます。",
   "sso.confirmWith": "{{name}} で確認",
   "sso.linkWith": "{{name}} を連携",
   "sso.linkFailed": "連携を開始できませんでした。",
@@ -17001,43 +17543,71 @@ const ja: LocaleDictionary = {
   "sso.claimLinkCreate": "シングルサインオン用リンクを作成",
   "sso.claimLinkFailed": "リンクを作成できませんでした。",
   "sso.claimLinkCopied": "リンクをコピーしました。",
-  "sso.claimLinkHint": "この 1 回限りのリンクを本人に送ってください。次回のシングルサインオンがこのアカウントに接続されます。",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "シングルサインオンは設定されていません。",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "シングルサインオンには公開 URL が必要です。設定 → 一般 で設定してください。",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "プロバイダー名は 100 文字以内で入力してください。",
-  "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "クライアントシークレットを入力してください。",
+  "sso.claimLinkHint":
+    "この 1 回限りのリンクを本人に送ってください。次回のシングルサインオンがこのアカウントに接続されます。",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "シングルサインオンは設定されていません。",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "シングルサインオンには公開 URL が必要です。設定 → 一般 で設定してください。",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "プロバイダー名は 100 文字以内で入力してください。",
+  "error.reason.OIDC_CLIENT_SECRET_REQUIRED":
+    "クライアントシークレットを入力してください。",
   "error.reason.OIDC_REQUIRED_GROUP_INVALID": "必須グループの名前が無効です。",
-  "error.reason.OIDC_GROUP_MAPPING_INVALID": "このグループの対応付けは無効です。",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "サインインに時間がかかりすぎたか、別のブラウザーで開始されました。もう一度お試しください。",
-  "error.reason.OIDC_SIGN_IN_BUSY": "進行中のサインインが多すぎます。しばらくしてからもう一度お試しください。",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "このグループの対応付けは無効です。",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "サインインに時間がかかりすぎたか、別のブラウザーで開始されました。もう一度お試しください。",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "進行中のサインインが多すぎます。しばらくしてからもう一度お試しください。",
   "error.reason.OIDC_RETURN_PATH_INVALID": "戻り先のページが無効です。",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "このサインインに連携された Scryer アカウントはありません。管理者にリンクを依頼してください。",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "この Scryer アカウントはサインインできません。",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "プロバイダーのアカウントが、Scryer へのサインインを許可されたグループに入っていません。",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "プロバイダーのアカウントが所属するグループが多すぎて、Scryer が読み取れません。",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "このリンクは期限切れか、すでに使用されています。新しいリンクを依頼してください。",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "このプロバイダーアカウントはすでに別の Scryer アカウントに連携されています。",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "この Scryer アカウントはすでにプロバイダーアカウントに連携されています。",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "この Scryer アカウントに連携されたプロバイダーアカウントで確認してください。",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "プロバイダーがサインイン時刻を示さなかったため、確認できません。",
-  "error.reason.OIDC_CODE_INVALID": "このサインインは期限切れです。もう一度サインインしてください。",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "確認に使う前に、プロフィールでプロバイダーアカウントを連携してください。",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "このサインインに連携された Scryer アカウントはありません。管理者にリンクを依頼してください。",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "この Scryer アカウントはサインインできません。",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "プロバイダーのアカウントが、Scryer へのサインインを許可されたグループに入っていません。",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "プロバイダーのアカウントが所属するグループが多すぎて、Scryer が読み取れません。",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "このリンクは期限切れか、すでに使用されています。新しいリンクを依頼してください。",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "このプロバイダーアカウントはすでに別の Scryer アカウントに連携されています。",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "この Scryer アカウントはすでにプロバイダーアカウントに連携されています。",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "この Scryer アカウントに連携されたプロバイダーアカウントで確認してください。",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "プロバイダーがサインイン時刻を示さなかったため、確認できません。",
+  "error.reason.OIDC_CODE_INVALID":
+    "このサインインは期限切れです。もう一度サインインしてください。",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "確認に使う前に、プロフィールでプロバイダーアカウントを連携してください。",
   "settings.sub.ocrTitle": "画像字幕の OCR",
   "settings.sub.ocrEnabled": "画像字幕からテキスト字幕を作成する",
-  "settings.sub.ocrEnabledHelp": "ファイルに必要な言語の PGS または VobSub 字幕がある場合、プロバイダーを検索する代わりに、インストール済みの OCR プラグインがそれを読み取り、テキストを動画の横に保存します。新規およびアップグレードされたファイルはすぐに読み取られ、既にライブラリにあるファイルは夜間の実行を待ちます。",
+  "settings.sub.ocrEnabledHelp":
+    "ファイルに必要な言語の PGS または VobSub 字幕がある場合、プロバイダーを検索する代わりに、インストール済みの OCR プラグインがそれを読み取り、テキストを動画の横に保存します。新規およびアップグレードされたファイルはすぐに読み取られ、既にライブラリにあるファイルは夜間の実行を待ちます。",
   "settings.sub.ocrLanguages": "読み取れる言語: {{languages}}",
-  "settings.sub.ocrLanguagesAny": "インストール済みのプラグインは、モデルがあるすべての言語を読み取ります。",
+  "settings.sub.ocrLanguagesAny":
+    "インストール済みのプラグインは、モデルがあるすべての言語を読み取ります。",
   "settings.sub.ocrBacklogTime": "夜間の開始時刻",
   "settings.sub.ocrBacklogHours": "実行時間（時間）",
-  "settings.sub.ocrBacklogHelp": "既にライブラリにあるファイルは、開始時刻から実行時間が終わるまで 1 つずつ読み取られます。残りは次の夜を待ちます。",
-  "settings.sub.ocrModelNote": "ある言語の最初のファイルでその言語のモデルがダウンロードされるため、数分かかることがあります。",
+  "settings.sub.ocrBacklogHelp":
+    "既にライブラリにあるファイルは、開始時刻から実行時間が終わるまで 1 つずつ読み取られます。残りは次の夜を待ちます。",
+  "settings.sub.ocrModelNote":
+    "ある言語の最初のファイルでその言語のモデルがダウンロードされるため、数分かかることがあります。",
   "settings.sub.ocrPluginRequiredTitle": "OCR プラグインが必要です",
-  "settings.sub.ocrPluginRequiredDescription": "画像字幕からテキスト字幕を作成するには、{{plugin}} をインストールしてください。",
-  "settings.sub.ocrPluginUnavailable": "OCR プラグインはプラグインカタログにありません。",
-  "settings.sub.ocrPluginDisabled": "OCR プラグインはインストールされていますが無効です。画像字幕からテキスト字幕を作成するには、「プラグイン」で有効にしてください。",
-  "settings.sub.ocrPluginBlocked": "OCR プラグインをインストールできません: {{reason}}",
+  "settings.sub.ocrPluginRequiredDescription":
+    "画像字幕からテキスト字幕を作成するには、{{plugin}} をインストールしてください。",
+  "settings.sub.ocrPluginUnavailable":
+    "OCR プラグインはプラグインカタログにありません。",
+  "settings.sub.ocrPluginDisabled":
+    "OCR プラグインはインストールされていますが無効です。画像字幕からテキスト字幕を作成するには、「プラグイン」で有効にしてください。",
+  "settings.sub.ocrPluginBlocked":
+    "OCR プラグインをインストールできません: {{reason}}",
   "subtitle.tools.cleanup": "OCR の誤りを修正",
-  "subtitle.tools.cleanupHelp": "この字幕をその言語用のインストール済みクリーンアッププラグインのルールで処理し、結果をプレビューします。「適用」で保持されます。",
+  "subtitle.tools.cleanupHelp":
+    "この字幕をその言語用のインストール済みクリーンアッププラグインのルールで処理し、結果をプレビューします。「適用」で保持されます。",
   "subtitle.tools.cleanupChanges": "変更された行: {{count}}",
   "subtitleMissing.ocrImmediate": "OCR 待ち",
   "subtitleMissing.ocrBacklog": "夜間 OCR",
@@ -17046,21 +17616,35 @@ const ja: LocaleDictionary = {
   "subtitleMissing.ocrAll": "すべての OCR 状態",
   "subtitleMissing.ocrNone": "OCR なし",
   "jobs.builtin.SubtitleOcrBacklog.name": "画像字幕の OCR",
-  "jobs.builtin.SubtitleOcrBacklog.description": "OCR を待っているファイルの画像字幕トラックから、実行時間が終わるまで 1 つずつテキスト字幕を作成します。",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "毎日、OCR の開始時刻から OCR の実行時間のあいだ",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "OCR を待っているファイルの画像字幕トラックから、実行時間が終わるまで 1 つずつテキスト字幕を作成します。",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "毎日、OCR の開始時刻から OCR の実行時間のあいだ",
   "activity.jobs.services.subtitleOcrSchedule": "画像字幕の OCR",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "実行時間が終わったため停止しました。残りは次の実行を待ちます",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "一部のファイルが失敗しました。それらについては代わりにプロバイダーを検索します",
-  "error.reason.SUBTITLES_GENERATE_DISABLED": "画像字幕の OCR は字幕設定でオフになっています。",
-  "error.reason.SUBTITLES_GENERATE_NO_TEXT": "この画像字幕からテキストを認識できませんでした。",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "認識した字幕が許可されたサイズを超えています。",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "この画像字幕の読み取りに時間がかかりすぎたため、停止しました。",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR プラグインはこの画像字幕から字幕を作成できませんでした。",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "この字幕の言語のルールを持つクリーンアッププラグインがインストールされていません。",
-  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "クリーンアップできるのは SRT 字幕のみです。",
-  "error.reason.SUBTITLES_CLEANUP_FAILED": "クリーンアッププラグインはこの字幕をクリーンアップできませんでした。",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR の開始時刻は HH:MM 形式の時刻にしてください。",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR の実行時間は 1〜24 時間にしてください。",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "実行時間が終わったため停止しました。残りは次の実行を待ちます",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "一部のファイルが失敗しました。それらについては代わりにプロバイダーを検索します",
+  "error.reason.SUBTITLES_GENERATE_DISABLED":
+    "画像字幕の OCR は字幕設定でオフになっています。",
+  "error.reason.SUBTITLES_GENERATE_NO_TEXT":
+    "この画像字幕からテキストを認識できませんでした。",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "認識した字幕が許可されたサイズを超えています。",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "この画像字幕の読み取りに時間がかかりすぎたため、停止しました。",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR プラグインはこの画像字幕から字幕を作成できませんでした。",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "この字幕の言語のルールを持つクリーンアッププラグインがインストールされていません。",
+  "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED":
+    "クリーンアップできるのは SRT 字幕のみです。",
+  "error.reason.SUBTITLES_CLEANUP_FAILED":
+    "クリーンアッププラグインはこの字幕をクリーンアップできませんでした。",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "OCR の開始時刻は HH:MM 形式の時刻にしてください。",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "OCR の実行時間は 1〜24 時間にしてください。",
   "pairing.title": "ほかのデバイス",
   "pairing.addDevice": "デバイスを追加",
   "pairing.instructions": "コードをスキャンするか、このアドレスを開いて下のコードを入力してください。",
@@ -17221,6 +17805,825 @@ const ja: LocaleDictionary = {
   "tvApp.seasonEmpty": "このシーズンにはまだエピソードがありません",
   "tvApp.searchNewFailed": "新しいタイトルを検索できませんでした",
   "tvApp.emptyHomeSearchNote": "映画や番組を検索して追加できます。",
+  "label.scrollDownIn": "{{label}}: 下にスクロール",
+  "title.metadataInactive": "メタデータ無効",
+  "title.table.ratingScryer": "Scryer 評価",
+  "label.notApplicable": "該当なし",
+  "rulePacks.changesAdded": "追加 ({{count}})",
+  "rulePacks.changesChanged": "変更 ({{count}})",
+  "rulePacks.changesRemoved": "削除 ({{count}})",
+  "rulePacks.reviewChanges":
+    "適用する前に {{name}} の変更内容を確認してください。",
+  "rulePacks.removeConfirm":
+    "{{name}} と追跡中のルールを削除しますか？カスタムコピーは残ります。",
+  "manualImport.archivePluginRequired":
+    "ダウンロードにアーカイブファイルが含まれているため、このインポートはブロックされています。アーカイブ展開プラグインをインストール、更新、または有効にしてから、もう一度インポートしてください。",
+  "pending.status.waiting": "待機中",
+  "pending.status.standby": "予備",
+  "pending.status.processing": "処理中",
+  "pending.status.superseded": "置き換え済み",
+  "pending.status.expired": "期限切れ",
+  "pending.status.dismissed": "却下済み",
+  "pending.phase.closed": "終了",
+  "pending.phase.scheduled": "予定済み",
+  "label.scrollRight": "右にスクロール",
+  "label.scrollLeft": "左にスクロール",
+  "transcoding.tab.optical": "光ディスク",
+  "activity.optical": "光ディスク",
+  "optical.settings.title": "光ディスク",
+  "optical.settings.help":
+    "トランスコードワーカーのドライブにある Blu-ray や DVD から映画とエピソードをインポートします。",
+  "optical.settings.needsPermission":
+    "光ディスクの設定を変更できるのは、システム設定を管理する管理者だけです。",
+  "optical.settings.saved": "光ディスクの設定を保存しました。",
+  "optical.settings.enabled": "光ディスクからインポート",
+  "optical.settings.enabledHelp":
+    "オフの間はドライブが表示されず、ディスクも読み取れません。",
+  "optical.settings.autoFallback": "MakeMKV に切り替える",
+  "optical.settings.autoFallbackHelp":
+    "FreeMKV でディスクを読み取れないとき、MakeMKV の登録があるワーカーが自動で MakeMKV を試します。",
+  "optical.settings.ejectAfterRead": "読み取り後に取り出す",
+  "optical.settings.ejectAfterReadHelp":
+    "ディスクを正常に読み取ったらトレイを開きます。",
+  "optical.workerDrives": "光学ドライブ",
+  "optical.driveNumber": "ドライブ {{number}}",
+  "optical.inspecting": "検査中…",
+  "optical.noDrives": "接続されている光学ドライブはありません。",
+  "optical.noDrivesHelp":
+    "光ディスクからのインポートをオンにし、ドライブのあるワーカーが接続すると、ここにドライブが表示されます。",
+  "optical.driveState.EMPTY": "ディスクなし",
+  "optical.driveState.LOADING": "ディスクを読み込み中",
+  "optical.driveState.READY": "ディスク準備完了",
+  "optical.driveState.READING": "読み取り中",
+  "optical.driveState.PERMISSION_DENIED": "ドライブにアクセスできません",
+  "optical.driveState.UNAVAILABLE": "応答なし",
+  "optical.driveState.FAULTED": "ドライブの故障",
+  "optical.driveState.UNKNOWN": "不明",
+  "optical.discFormat.UNKNOWN": "その他の形式",
+  "optical.refusal.disabled": "光ディスクからのインポートはオフです。",
+  "optical.refusal.driveNotFound": "そのドライブはもう接続されていません。",
+  "optical.refusal.driveBusy": "ドライブは別のディスクを読み取り中です。",
+  "optical.refusal.drivePermissionDenied":
+    "ワーカーが光学ドライブにアクセスできません。",
+  "optical.refusal.discChanged":
+    "ドライブ内のディスクが変わりました。もう一度検査してください。",
+  "optical.refusal.discRemoved": "ドライブは空です。",
+  "optical.refusal.anotherDisc":
+    "ドライブに別のディスクが入っています。このインポートが読み取っていたディスクを戻してください。",
+  "optical.refusal.discUnreadable": "ディスクを読み取れません。",
+  "optical.refusal.discCopyProtected":
+    "コピー保護のため、ドライブがこのディスクの情報ファイルの読み取りを拒否しました。",
+  "optical.refusal.discFormatUnsupported":
+    "このディスク形式には対応していません。",
+  "optical.refusal.navigationTooLarge":
+    "ディスクのナビゲーションファイルが大きすぎて読み取れません。",
+  "optical.refusal.readerUnavailable":
+    "ワーカーで使えるディスク読み取りツールがありません。",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV ではこのディスクを復号できません。登録済みの MakeMKV で読み取るか、Blu-ray の場合は FreeMKV にキーファイルを指定してください。",
+  "optical.refusal.readerRegistrationRequired":
+    "このディスクを読み取るには、MakeMKV に登録キーが必要です。",
+  "optical.refusal.readerCannotOpen":
+    "読み取りツールがディスクを開けませんでした。",
+  "optical.refusal.readerFailed": "読み取りツールがエラーで停止しました。",
+  "optical.refusal.workerScratchInsufficient":
+    "ワーカーにディスクを読み取るための空き容量が足りません。",
+  "optical.refusal.scratchInsufficient":
+    "Scryer にディスクを受け取るための空き容量が足りません。",
+  "optical.refusal.workerDisconnected": "ワーカーの接続が切れました。",
+  "optical.refusal.workerBusy":
+    "ワーカーが別のジョブを処理中のため、拒否されました。もう一度お試しください。",
+  "optical.refusal.readIncomplete":
+    "ディスク全体を読み取る前に読み取りが終了しました。",
+  "optical.refusal.uploadFailed":
+    "ワーカーから Scryer へのコピーに失敗しました。もう一度お試しください。",
+  "optical.refusal.readerStalled":
+    "ディスクの読み取りが進まなくなりました。必要に応じてディスクを拭いてから、もう一度お試しください。",
+  "optical.refusal.workerFailed":
+    "ドライブのワーカーで内部エラーが発生しました。もう一度お試しください。",
+  "optical.refusal.workerRefused":
+    "ドライブのワーカーが自身の問題のため拒否しました。ワーカーを確認してから、もう一度お試しください。",
+  "optical.refusal.uploadVerificationFailed":
+    "ワーカーから受け取ったコピーが検証に失敗しました。",
+  "optical.refusal.selectionStale":
+    "ディスクのタイトルが変わりました。選択をもう一度確認してください。",
+  "optical.refusal.selectionTooLarge": "選択したタイトルが多すぎます。",
+  "optical.refusal.copyExpired": "このディスクのコピーは期限切れです。",
+  "optical.refusal.previewUnavailable":
+    "接続中のワーカーに、プレビューを作成できるものがありません。Scryer の ffmpeg を使うワーカーを接続してください。",
+  "optical.refusal.previewLimit":
+    "実行中のプレビューが多すぎます。しばらくしてからもう一度お試しください。",
+  "optical.refusal.settingInvalid":
+    "パスが長すぎるか、制御文字が含まれています。",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut":
+    "ワーカーがディスクのナビゲーションファイルを時間内に読み終えませんでした。",
+  "optical.refusal.importNotFound": "このディスクのインポートは存在しません。",
+  "optical.refusal.importNotReady":
+    "ディスクがまだ検査されていないか、読み取りがすでに始まっています。",
+  "optical.refusal.importEnded":
+    "このディスクのインポートはすでに終了しています。",
+  "optical.refusal.cursorInvalid":
+    "リストが変わりました。もう一度読み込んでください。",
+  "optical.refusal.ejectFailed": "ドライブのトレイを開けませんでした。",
+  "optical.refusal.workerDisabled":
+    "このワーカーではディスクの読み取りがオフになっています。",
+  "optical.refusal.workerFfmpegUnsupported":
+    "このワーカーは、Scryer の十分に新しい ffmpeg ビルドを使っていないため、ディスクの読み取り、メニューの表示、プレビューの作成ができません。ワーカーとその ffmpeg を更新し、別の ffmpeg を設定しないでください。",
+  "optical.refusal.workerPaused":
+    "このドライブのワーカーは、そのマシン上で一時停止されています。そこで再開してから、もう一度お試しください。",
+  "optical.refusal.keyFileNameInvalid":
+    "キーファイルには通常のファイル名を付けてください。",
+  "optical.refusal.makemkvKeyInvalid":
+    "これは MakeMKV の登録キーではありません。全体がコピーされているか確認してください。",
+  "optical.refusal.keyFileEmpty": "キーファイルが空です。",
+  "optical.refusal.keyFileTooLarge": "キーファイルは最大 256 MiB までです。",
+  "optical.refusal.keyFileLimit":
+    "Scryer が保持できるキーファイルは最大 16 個です。先に 1 つ削除してください。",
+  "optical.refusal.keyFileNotFound":
+    "そのキーファイルはもう保持されていません。",
+  "optical.refusal.keyFileUploadBusy":
+    "別のキーファイルをアップロード中です。完了してからもう一度お試しください。",
+  "optical.refusal.menuPictureNotFound":
+    "ディスクメニューにその画像はありません。",
+  "optical.refusal.previewNotFound":
+    "このインポートにそのプレビューはありません。",
+  "optical.refusal.previewCannotBeRemade":
+    "このプレビューは作り直せません。ディスクのコピーがすでに保存されていません。",
+  "optical.refusal.previewTimedOut":
+    "プレビューが時間内に作成されませんでした。",
+  "optical.refusal.previewTicketInvalid":
+    "このクリップは開けなくなりました。もう一度開いてください。",
+  "optical.refusal.previewTicketExpired":
+    "このクリップへのアクセスの有効期限が切れました。もう一度開いてください。",
+  "optical.drive.import": "インポート",
+  "optical.drive.viewImport": "インポートを表示",
+  "optical.drive.viewTitleImport": "このタイトルのインポートを表示",
+  "optical.drive.eject": "取り出し",
+  "optical.ejected": "ドライブのトレイを開きました。",
+  "optical.importCancelled": "ディスクのインポートをキャンセルしました。",
+  "optical.imports.title": "ディスクのインポート",
+  "optical.imports.empty": "ディスクのインポートはまだありません。",
+  "optical.importView.title": "ディスクのインポート",
+  "optical.discImport.action": "ディスクからインポート",
+  "optical.discImport.chooseDrive":
+    "ディスクが入っているドライブを選んでください。",
+  "optical.discImport.noReadyDrive":
+    "読み取り可能なディスクが入っているドライブはありません。",
+  "optical.discImport.titleHeading": "ディスクをインポート",
+  "optical.discImport.chooseTitle":
+    "このディスクのインポート先となるライブラリのタイトルを選んでください。",
+  "optical.discImport.titlePlaceholder": "ライブラリを検索",
+  "optical.menu.pending":
+    "ディスクのメニューは、ディスクのコピーが終わると表示されます。",
+  "optical.menu.fetchingAhead":
+    "ディスクのメニューを取得して描画しています… 何分もかかることがあります。その間もタイトルを選択できます。",
+  "optical.menu.fetchingProtected":
+    "ディスクから保護されたメニューを読み取り中: {{total}} 中 {{read}}",
+  "optical.menu.aheadNoRegistration":
+    "メニューはコピー後に表示されます。ワーカーの MakeMKV が登録済みであれば、コピーの前に表示できます。",
+  "optical.menu.aheadLibraryMissing":
+    "メニューはコピー後に表示されます。ワーカーに MakeMKV のライブラリがインストールされていません。",
+  "optical.menu.aheadNoRoom":
+    "メニューはコピー後に表示されます。ワーカーにメニューのファイルを置くための空き容量が足りません。",
+  "optical.menu.aheadCopyProtected":
+    "メニューはコピー後に表示されます。ディスクのコピー保護のため、ワーカーは事前にメニューを読み取れませんでした。",
+  "optical.menu.aheadStalled":
+    "メニューはコピー後に表示されます。ワーカーがメニューを読み取っている間に、ディスクからデータが届かなくなりました。",
+  "optical.menu.language": "メニューの言語: {{language}}",
+  "optical.menu.java":
+    "このディスクのメニューは Java メニューで、各項目が何を再生するかは不明です。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
+  "optical.menu.partial":
+    "このディスクのメニューをすべては表示できなかったため、足りないページや項目、画像があるかもしれません。",
+  "optical.menu.nothing":
+    "このディスクのメニューには、選択できるもののあるページがありません。",
+  "optical.menu.cutShort":
+    "このディスクのメニューの描画は、ページができる前に打ち切られました。",
+  "optical.menu.damaged":
+    "このディスクのメニューを表示できませんでした。必要なファイルがないか、壊れています。",
+  "optical.menu.scrambled":
+    "このディスクのメニューを表示できませんでした。ファイルがまだ暗号化されています。",
+  "optical.menu.limit":
+    "このディスクのメニューを表示できませんでした。割り当てを超えるメモリまたは時間が必要です。",
+  "optical.menu.none": "このディスクにはメニューがありません。",
+  "optical.menu.unreadable":
+    "ディスクのメニューを読み取れませんでした。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
+  "optical.menu.page": "{{count}} ページ中 {{number}} ページ",
+  "optical.menu.buttonLabel": "ボタン {{number}}: {{action}}",
+  "optical.menu.opensPage": "メニューページ {{number}} を開く",
+  "optical.menu.heading": "ディスクメニュー",
+  "optical.menu.hint":
+    "ボタンを選ぶと、そのボタンが再生するタイトルが選択されます。何も選択しないボタンは表示されますが、何も起こりません。",
+  "optical.menu.selectsTitle": "{{title}} を選択",
+  "optical.menu.selectsTitleChapter":
+    "{{title}} をチャプター {{chapter}} から選択",
+  "optical.menu.audioTrack": "音声トラック {{number}}",
+  "optical.menu.subtitleTrack": "字幕トラック {{number}}",
+  "optical.menu.angle": "アングル {{number}}",
+  "optical.menu.playAll":
+    "{{count}} 個のタイトルを順に再生し、何も選択しません",
+  "optical.menu.playAllAs": "{{title}} としてすべてを再生し、何も選択しません",
+  "optical.menu.titleNotOffered": "インポート対象ではないタイトルを再生します",
+  "optical.menu.selectsNothing": "このディスクでは何も選択しません",
+  "optical.menu.dependsOn.resume":
+    "メニューを開いたときに再生していたタイトルの続きを再生します",
+  "optical.menu.dependsOn.before":
+    "再生する内容は、前に選択または再生したものによって変わります",
+  "optical.menu.dependsOn.random": "ランダムに何かを再生します",
+  "optical.menu.dependsOn.timer": "再生する内容はタイマーによって変わります",
+  "optical.menu.dependsOn.selection":
+    "再生する内容は、別のページで選択されていたボタンによって変わります",
+  "optical.menu.dependsOn.position":
+    "再生する内容は、タイトルをどこまで再生したかによって変わります",
+  "optical.menu.dependsOn.unread":
+    "再生する内容は不明です。メニューの一部を読み取れませんでした",
+  "optical.menu.dependsOn.nowhere": "このディスクではどこにもつながりません",
+  "optical.menu.dependsOn.limit":
+    "再生する内容は不明です。コマンドが長すぎて追跡できません",
+  "optical.menu.dependsOn.unknown":
+    "再生する内容は、ディスクの再生中に初めて決まります",
+  "optical.preview.showFrames": "チャプターのフレームを表示",
+  "optical.preview.show": "プレビュー",
+  "optical.preview.hide": "プレビューを隠す",
+  "optical.preview.notReadYet":
+    "プレビューは、ディスクの読み取りが終わると利用できます。",
+  "optical.preview.titleNotCopiedYet":
+    "プレビューは、このタイトルがディスクからコピーされると利用できます。",
+  "optical.preview.readFailed":
+    "ディスクを読み取れなかったため、プレビューの作成に使うコピーがありません。",
+  "optical.preview.selectedTitlesOnly":
+    "プレビューにはディスク全体のコピーが必要です。このインポートでは、選択したタイトルだけがコピーされます。",
+  "optical.preview.discOnWorker":
+    "プレビューには Scryer 上のディスクのコピーが必要です。このディスクは読み取ったワーカーに残ります。",
+  "optical.preview.waiting": "プレビューを作成するワーカーを待っています…",
+  "optical.preview.running": "プレビューを作成しています…",
+  "optical.preview.failed": "プレビューを作成できませんでした。",
+  "optical.preview.remake": "もう一度作成",
+  "optical.preview.gone": "このプレビューは保存されていません。",
+  "optical.preview.readIncomplete":
+    "このプレビューを作成できませんでした。ディスクのコピーに必要なファイルがありません。",
+  "optical.preview.sheet": "フレーム、シート {{number}}",
+  "optical.status.inspecting": "検査中",
+  "optical.status.inspectionFailed": "検査に失敗しました",
+  "optical.status.inspected": "検査済み",
+  "optical.status.queued": "待機中",
+  "optical.status.reading": "読み取り中",
+  "optical.status.heldForDisc": "ディスク待ち",
+  "optical.status.waitingForWorker": "ワーカー待ち",
+  "optical.status.readFailed": "読み取りに失敗しました",
+  "optical.status.readPaused": "一時停止中",
+  "optical.status.awaitingSelection": "タイトルを選択",
+  "optical.status.importing": "インポート中",
+  "optical.status.titleFailed": "タイトルの 1 つが失敗しました",
+  "optical.status.completed": "完了",
+  "optical.status.cancelled": "キャンセル済み",
+  "optical.status.expired": "期限切れ",
+  "optical.status.failed": "失敗",
+  "optical.status.attentionUnknown": "このインポートには対応が必要です。",
+  "optical.progress.needsYou": "対応が必要",
+  "optical.progress.starting": "ワーカーでディスクの読み取りを開始しています",
+  "optical.progress.workerReadOf":
+    "ワーカーでディスクを読み取り中: {{total}} 中 {{read}}",
+  "optical.progress.checkingOf":
+    "ワーカーで読み取った内容を確認中: {{total}} 中 {{checked}}",
+  "optical.progress.copyOf": "Scryer へコピー中: {{total}} 中 {{received}}",
+  "optical.progress.copySoFar": "Scryer へコピー中: これまでに {{received}}",
+  "optical.progress.resuming":
+    "前回の読み取りを再開しています: {{total}} 中 {{received}} を受信済み",
+  "optical.action.view": "表示",
+  "optical.action.review": "確認",
+  "optical.action.tryMakemkv": "MakeMKV を試す",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV は実行時にネットワーク経由で提供元に接続します。Scryer はこれを無効にできません。",
+  "optical.copy.heading": "ディスクからコピーする内容",
+  "optical.copy.settingHelp":
+    "インポートで別の指定をしない限り使用されます。タイトル単位で読み取れないディスクは全体をコピーします。",
+  "optical.copy.wholeDisc": "ディスク全体",
+  "optical.copy.wholeDiscHelp":
+    "ディスクの内容をすべてコピーします。タイトルは読み取り中にも、後からディスクなしでも選択できます。",
+  "optical.place.worker":
+    "ディスクは読み取ったワーカーに残ります。そのワーカーがタイトルを作成し、タイトルだけを Scryer に送ります。",
+  "optical.place.profileEncodes":
+    "ディスクを読み取るワーカーが品質プロファイルでタイトルをエンコードできないため、ディスク全体を Scryer に送ります。",
+  "optical.place.discFormat": "DVD のため、ディスク全体を Scryer に送ります。",
+  "optical.place.titlesNotChosen":
+    "読み取り前にタイトルが選択されていないため、ディスク全体を Scryer に送ります。",
+  "optical.place.workerTooOld":
+    "このワーカーのバージョンでは自身のコピーからタイトルを作成できないため、ディスク全体を Scryer に送ります。",
+  "optical.place.workerCannotCopy":
+    "ワーカーがタイトルをコピーできないため、ディスク全体を Scryer に送ります。",
+  "optical.place.alreadyStarted":
+    "以前の読み取りですでに一部が送られているため、ディスク全体を Scryer に送ります。",
+  "optical.copy.selectedTitles": "選択したタイトルのみ (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "タイトルは読み取り前に選択します。ディスクメニュー、画像、クリップにはディスク全体が必要で、後からタイトルを追加するにはディスクが再度必要です。",
+  "optical.copy.chosenBanner":
+    "選択したタイトルだけが読み取られます。後から別のタイトルを追加するには、ディスクが再度必要です。",
+  "optical.copy.scan": "タイトルを一覧表示",
+  "optical.copy.scanIntro":
+    "まず MakeMKV が、このディスクから読み取れるタイトルを一覧にします。ディスクを開くため、約 1 分かかります。",
+  "optical.copy.scanning": "MakeMKV がディスクのタイトルを一覧にしています…",
+  "optical.copy.scanFailed": "タイトルを一覧にできませんでした: {{reason}}",
+  "optical.copy.notOffered": "単独では読み取れないタイトル",
+  "optical.copy.notOfferedHelp":
+    "これらをインポートするにはディスク全体をコピーしてください。MakeMKV が 1 つの長いタイトルとしてしか提供しないエピソードなどが該当します。",
+  "optical.copy.noneOffered":
+    "このディスクには単独で読み取れるタイトルがありません。インポートするにはディスク全体を選択してください。",
+  "optical.withheld.title": "Scryer がインポートできないタイトル",
+  "optical.withheld.help":
+    "これらのタイトルはエピソードになり得る長さなので、このディスクのエピソードが含まれている可能性があります。",
+  "optical.reader.ready": "{{reader}} 準備完了",
+  "optical.reader.missingExecutable": "{{reader}}: 未インストール",
+  "optical.reader.missingKeys": "{{reader}}: キーファイルがありません",
+  "optical.reader.missingRegistration": "{{reader}}: 登録がありません",
+  "optical.import.disc": "ディスク",
+  "optical.import.unlabelled": "ラベルのないディスク",
+  "optical.import.noTitle": "タイトルはまだ選択されていません",
+  "optical.import.copyKeptUntil": "コピーの保持期限: {{date}}",
+  "optical.film.target": "インポート先",
+  "optical.film.qualityProfile": "品質プロファイル: {{profile}}",
+  "optical.film.readBanner":
+    "ディスクの読み取り中でもタイトルを選択できます。読み取りが終わり、選択を確定するとインポートが始まります。",
+  "optical.film.readDone": "ディスクを読み取りました。",
+  "optical.film.chooseTitle":
+    "このディスクのどのタイトルが映画かを選択してください。そのタイトルだけがインポートされます。",
+  "optical.mapping.discTitle": "ディスクのタイトル",
+  "optical.mapping.episodes": "エピソード",
+  "optical.mapping.overlap": "エピソードが別のタイトルにもあります",
+  "optical.split.chaptersOf": "{{title}}、チャプター{{chapters}}",
+  "optical.split.chapterOf": "{{title}}、チャプター{{chapters}}",
+  "optical.split.open": "チャプターで分割",
+  "optical.split.heading": "{{title}}をチャプターで分割",
+  "optical.split.intro":
+    "エピソードが始まるチャプターにチェックを入れてください。エピソードごとに1つのファイルになります。",
+  "optical.split.chapterAt": "チャプター{{chapter}} · {{time}}",
+  "optical.split.cutClean": "きれいに始められます",
+  "optical.split.cutInside":
+    "ここからエピソードを始められますが、切れ目はあまりきれいではありません。",
+  "optical.split.cutNotPossible":
+    "ここからエピソードは始められません。このチャプターにはディスク上に安全な切れ目がありません。",
+  "optical.split.lastChapter": "使用する最後のチャプター",
+  "optical.split.useWhole": "タイトル全体を使用",
+  "optical.split.followMenu": "ディスクのメニューどおりに分割",
+  "optical.split.listing": "タイトルを更新しています…",
+  "optical.split.unused": "使用しないチャプター: {{chapters}}",
+  "optical.split.parentNotOffered":
+    "チャプターで分割済みです。エピソードは下の各部分に割り当ててください。",
+  "optical.split.cleared":
+    "タイトルの分割が変わったか一覧からなくなったため、関連付けが解除されました: {{episodes}}",
+  "optical.split.noMenu":
+    "未分割: エピソードの開始位置を示すメニューがディスクにありません。",
+  "optical.split.menuNotRead":
+    "まだ分割していません: ディスクのメニューが読み取られていません。",
+  "optical.split.noChapterButtons":
+    "未分割: ディスクのメニューに、このタイトルのチャプターへ進むボタンがありません。",
+  "optical.split.startsUnclear":
+    "未分割: ディスクのメニューからは各エピソードの開始位置がはっきりわかりません。",
+  "optical.split.separateTitles":
+    "未分割: ディスクではエピソードがそれぞれ独立したタイトルになっています。",
+  "optical.split.notSplittable": "このタイトルはチャプターで分割できません。",
+  "optical.mapping.partOf": "{{title}} の項目 {{number}}",
+  "optical.mapping.playsParts": "{{count}} 個の項目を順に再生します",
+  "optical.mapping.playAllNotOffered":
+    "すべて再生: ディスクの他のタイトルを順に再生するもので、インポートされません。エピソードはそれらのタイトルに割り当ててください。",
+  "optical.mapping.possiblePlayAll":
+    "一覧のタイトルのうち 2 つを続けて再生します。このタイトルか、その 2 つのどちらかをリンクしてください。",
+  "optical.mapping.menuButton": "{{title}} のメニューボタン",
+  "optical.mapping.chooseEpisodes": "{{title}} のエピソード",
+  "optical.mapping.chooseEpisodesPlaceholder": "エピソードを選択",
+  "optical.mapping.playClip": "クリップを再生",
+  "optical.makemkvKey.title": "MakeMKV 登録キー",
+  "optical.makemkvKey.help":
+    "任意。MakeMKV でディスクを読み取り、独自の登録を持たないすべてのワーカーに送られます。ワーカー自身の登録が優先されます。",
+  "optical.makemkvKey.label": "登録キー",
+  "optical.makemkvKey.note":
+    "暗号化して保存されます。Scryer が再び表示することはありません。",
+  "optical.makemkvKey.set": "登録キーが保存されています。",
+  "optical.makemkvKey.replace": "置き換え",
+  "optical.makemkvKey.savedStatus": "MakeMKV 登録キーを保存しました。",
+  "optical.makemkvKey.removedStatus": "MakeMKV 登録キーを削除しました。",
+  "optical.registration.worker": "MakeMKV の登録: ワーカー自身の登録",
+  "optical.registration.scryer": "MakeMKV の登録: Scryer のキー",
+  "optical.registration.unregistered": "MakeMKV の登録: なし",
+  "optical.registration.unsupported":
+    "MakeMKV の登録: ワーカー本体でのみ設定可能（Scryer からのキーは受け取りません）",
+  "optical.registration.unknown": "MakeMKV の登録: 出所不明",
+  "optical.registration.keyUnused":
+    "MakeMKV はワーカーのホストにすでにある登録を使っています。ワーカーが持つキーは使われていません。",
+  "optical.registration.enter": "キーを入力",
+  "optical.keyFiles.title": "自分のキーファイル",
+  "optical.keyFiles.help":
+    "任意。追加したキーファイルは、ディスクを読み取るすべてのワーカーに、ワーカーが既に持つキーに加えて送られます。",
+  "optical.keyFiles.never":
+    "Scryer がキーをダウンロードすることはありません。送られるのはここで追加したファイルだけです。",
+  "optical.keyFiles.add": "キーファイルを追加",
+  "optical.keyFiles.empty":
+    "キーファイルは追加されていません。ワーカーは既に持っているキーを使います。",
+  "optical.keyFiles.added": "追加日: {{date}}",
+  "optical.keyFiles.heldBy": "保持しているワーカー: {{count}}",
+  "optical.keyFiles.unrecorded": "記録のないキーファイル",
+  "optical.keyFiles.unrecordedHelp":
+    "Scryer のキーフォルダーにはありますが、データベースにはありません。古いバックアップを復元した後などに起こります。ワーカーには送られません。削除するまで Scryer が保持します。",
+  "optical.keyFiles.addedStatus": "キーファイルを追加しました。",
+  "optical.keyFiles.removedStatus": "キーファイルを削除しました。",
+  "optical.keyFiles.uploading": "キーファイルをアップロード中… {{percent}}%",
+  "optical.workers.startedWithout":
+    "このワーカーはディスク読み取りなしで起動されているため、ここでオンにできません。",
+  "optical.workers.readDiscs": "ディスクを読み取る",
+  "optical.refusal.selectionLocked":
+    "選択したタイトルはすでにコピー中かライブラリにあるため、選択を変更できません。",
+  "optical.refusal.selectionInvalid":
+    "これらのタイトルはまとめてインポートできません。このディスクにあるタイトルをそれぞれ一度ずつ選択してください。",
+  "optical.refusal.episodesRequired":
+    "選択した各タイトルにエピソードを割り当てるか、そのタイトルを外してください。",
+  "optical.refusal.episodeChosenTwice":
+    "このタイトルには、別のタイトルにもあるエピソードが含まれています。各エピソードは1つのタイトルに割り当ててください。",
+  "optical.refusal.episodeNotInTitle":
+    "このタイトルのエピソードに、シリーズのエピソードではないものがあります。エピソードを選び直してください。",
+  "optical.refusal.episodeSeasonsMixed":
+    "このタイトルのエピソードは異なるシーズンにまたがっています。1つのタイトルには1つのシーズンのエピソードを割り当てます。",
+  "optical.refusal.titlePlayAll":
+    "このタイトルは、選択した他のタイトルを順に再生します。このタイトルを外してください。",
+  "optical.refusal.titleDuplicate":
+    "このタイトルは、選択した別のタイトルと同じ内容を再生します。どちらか一方を選んでください。",
+  "optical.refusal.titleUnsupported":
+    "Scryer はこのタイトルをコピーできません。ディスクリーダーがその内容を判別できませんでした。このタイトルを外してください。",
+  "optical.refusal.titleNavigationUnsupported":
+    "ディスクがこのタイトルをどう再生するかを Scryer がたどれなかったため、内容は不明です。",
+  "optical.refusal.titleStill": "このタイトルは静止画です。",
+  "optical.refusal.titleRepeatsClip":
+    "このタイトルは、メニューの背景のループのように、ディスクの同じ部分を複数回再生します。",
+  "optical.refusal.titleDeleted":
+    "このタイトルが配置される前に、ライブラリのタイトルが削除されました。",
+  "optical.refusal.importCancelled":
+    "このタイトルが配置される前に、インポートがキャンセルされました。",
+  "optical.refusal.titleNotRetryable":
+    "ファイルなしで終了したタイトルがないため、再試行するものはありません。",
+  "optical.refusal.readNotAcceptable":
+    "読み取りで完全に読めなかったファイルを待っている選択済みタイトルがないため、承認する読み取りはありません。",
+  "optical.refusal.noTranscodePolicy":
+    "タイトルの品質プロファイルにトランスコードポリシーがないため、ディスクのタイトルをコピーできません。",
+  "optical.workers.title": "ディスク読み取り",
+  "optical.workers.help":
+    "各ワーカーで Scryer がディスクを読み取るかどうかと、各ワーカーにあるリーダー。",
+  "optical.workers.empty": "ディスクを読み取る接続済みワーカーはありません。",
+  "optical.workers.unnamed": "名前のないワーカー",
+  "optical.workers.builtIn": "内蔵",
+  "optical.title.running": "コピー中",
+  "optical.title.placed": "ライブラリ内",
+  "optical.title.held": "保留",
+  "optical.title.failed": "失敗",
+  "optical.title.cancelled": "キャンセル済み",
+  "optical.import.chosenTitles": "選択したタイトル",
+  "optical.import.titlesPlaced":
+    "{{total}} 件中 {{placed}} 件がライブラリにあります",
+  "optical.import.confirm": "選択を確定",
+  "optical.import.retry": "再試行",
+  "optical.import.retryAll": "すべて再試行",
+  "optical.import.unreadableHeld":
+    "このタイトルの一部が読み取れていない可能性があります: {{files}}。この読み取りをそのまま使うか、ディスクを清掃して再度読み取ってください。",
+  "optical.import.readsDisagreeHeld":
+    "ディスクを 2 回読み取った結果、データが異なりました: {{files}}。最初のコピーをそのまま使うか、ディスクを清掃して再度読み取ってください。",
+  "optical.import.acceptRead": "この読み取りを使う",
+  "optical.import.acceptReadAll": "すべてにこの読み取りを使う",
+  "optical.import.unlistedTitle": "ディスクに表示されなくなったタイトル",
+  "optical.refusal.driveReadError":
+    "ディスクの一部を読み取れませんでした。原因はディスク（傷、汚れ、ほこり）の場合も、ドライブ自体の場合もあります。ディスクを中心から外側へ向かってやさしく拭き、もう一度読み取ってください。再び止まる場合は、別のドライブを試してください。",
+  "optical.refusal.readHashMismatch":
+    "読み取った内容の一部がディスクのチェックサムと一致しませんでした。通常はもう一度読み取ると解決します。",
+  "optical.refusal.readsDisagree":
+    "ディスクを 2 回読み取った結果、同じファイルのデータが異なりました。",
+  "optical.refusal.readerAuthRefused":
+    "ドライブがリーダーにこのディスクのロック解除を許可しませんでした。もう一度読み取るか、下で別のリーダーを選択してください。",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV はこのディスクが入っているドライブを特定できなかったため、何も読み取られませんでした。もう一度読み取るか、下で別のリーダーを選んでください。",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV はこのタイトルを単独では提供していません。インポートするにはディスク全体をコピーしてください。",
+  "optical.refusal.titleTooLarge":
+    "このタイトルは確保した容量より大きくなったため、送信されませんでした。もう一度読み取ってください。",
+  "optical.refusal.titlesModeUnavailable":
+    "ワーカーの MakeMKV は個別のタイトルを読み取れません。代わりにディスク全体をコピーしてください。",
+  "optical.refusal.titleScanRequired":
+    "先に MakeMKV でディスクのタイトルを一覧にしてください。",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV によるディスクのタイトル一覧の作成に時間がかかりすぎました。もう一度試すか、ディスク全体をコピーしてください。",
+  "optical.refusal.titleNotOffered":
+    "選択したタイトルに単独で読み取れないものがあります。別のタイトルを選択するか、ディスク全体をコピーしてください。",
+  "optical.refusal.titleNotListed":
+    "MakeMKV の一覧にこのタイトルはありません。",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV では、より長いタイトルの一部としてのみ提供されています。",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV の一覧に、このタイトルに該当しうるものが複数あります。",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV 側のこのタイトルは、別の動画ファイルを再生します。",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV から得られるこのタイトルの情報が少なすぎるため、単独では読み取れません。",
+  "optical.refusal.pieceRangeInvalid":
+    "これらのチャプターはこのタイトルにありません。",
+  "optical.refusal.piecesOverlap":
+    "選択したタイトルの2つの部分に同じチャプターが含まれています。各チャプターは1つの部分にしか入れられません。",
+  "optical.refusal.pieceMultiAngle":
+    "このタイトルには複数のカメラアングルがあるため、分割できません。",
+  "optical.refusal.pieceCutInsideClip":
+    "これらのチャプターのいずれかには、ディスク上に安全な切れ目がありません。別のチャプターからエピソードを始めてください。",
+  "optical.refusal.pieceStartUnclear":
+    "これらのチャプターのいずれかがディスクのどこから始まるのか、Scryerには判断できません。別のチャプターを選んでください。",
+  "optical.refusal.titlePartOfClip":
+    "このタイトルは動画ファイルの一部だけを再生するため、MakeMKV では単独で読み取れません。",
+  "optical.refusal.titleReadError":
+    "このタイトルのディスク読み取りに失敗しました。ディスクを清掃してから、もう一度読み取ってください。",
+  "optical.refusal.titleHashMismatch":
+    "このタイトルは、ワーカーが読み取ったとおりに届きませんでした。もう一度読み取ってください。",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV はこのタイトルのファイルを作成できませんでした。もう一度読み取るか、ディスク全体をコピーしてください。",
+  "optical.refusal.titleNotRead":
+    "このタイトルは読み取られていません。ディスクを入れ直して、もう一度読み取ってください。",
+  "optical.refusal.workerCopyGone":
+    "ワーカーにこのディスクのコピーがもうありません。ディスクを入れ直して、もう一度読み取ってください。",
+  "optical.refusal.workerCopyDamaged":
+    "ワーカーにあるこのディスクのコピーが破損しています。ディスクを入れ直して、もう一度読み取ってください。",
+  "optical.read.stoppedTitle": "読み取りが最後まで終わる前に止まりました",
+  "optical.read.stoppedUnknown":
+    "Scryer が特定できない理由で読み取りが止まりました。",
+  "optical.read.nothingLost":
+    "失われたものはありません。ディスクと選択内容はそのままで、読み取りはもう一度始められます。",
+  "optical.read.earlierKept":
+    "前回の読み取りは、すべてのファイルとともに残っています。下のタイトルに引き続き使うことも、ディスクをもう一度読み取ることもできます。",
+  "optical.read.triedHeading": "試したリーダー",
+  "optical.read.triedFinished": "完了",
+  "optical.read.triedSame": "上記の理由で停止しました",
+  "optical.read.workerSaid": "ワーカーからのメッセージ",
+  "optical.cause.driveCheck":
+    "読み取りを始める前にドライブを確認できませんでした。",
+  "optical.cause.navigation":
+    "ディスクのナビゲーションファイルを読み取れませんでした。",
+  "optical.cause.menuClips":
+    "ワーカーは、ディスクのメニューの描画に使うファイルを取得できませんでした。",
+  "optical.cause.scratchRoom":
+    "ワーカーにディスクをコピーするための空き容量が足りませんでした。",
+  "optical.cause.rereadRoom":
+    "ワーカーに、保持しているファイルとは別にディスクをもう一度コピーする空き容量が足りませんでした。",
+  "optical.cause.scratchFolder":
+    "ワーカーが作業フォルダーを準備できませんでした。",
+  "optical.cause.notStarted":
+    "このリーダーはこのディスクに使用できないため、起動されませんでした。",
+  "optical.cause.output":
+    "リーダーの報告内容をワーカーが解釈できませんでした。",
+  "optical.cause.message": "リーダーが独自のメッセージを出して停止しました。",
+  "optical.cause.error": "リーダーがエラーを報告しました。",
+  "optical.cause.exited": "リーダーがエラーで終了しました。",
+  "optical.cause.killed": "ワーカーのシステムがリーダーを終了させました。",
+  "optical.cause.noEnd": "リーダーが結果を報告せずに停止しました。",
+  "optical.cause.noTree":
+    "リーダーは終了しましたが、使用できるディスクのコピーがありません。",
+  "optical.cause.imageNotUnpacked":
+    "ワーカーが、リーダーの作成したディスクのコピーを展開できませんでした。",
+  "optical.cause.scanTimedOut":
+    "ディスクのタイトル一覧の取得に時間がかかりすぎました。",
+  "optical.cause.scanTooLarge":
+    "MakeMKV が出力したディスクのタイトル一覧が大きすぎるか、不完全でした。",
+  "optical.cause.fileNotReported":
+    "ディスクのファイルの 1 つについて、リーダーからコピー完了の報告がありませんでした。",
+  "optical.cause.fileIncomplete":
+    "リーダーはファイルの一部しかコピーできませんでした。",
+  "optical.cause.fileMissing": "リーダーのコピーにファイルが不足しています。",
+  "optical.cause.fileAmbiguous":
+    "コピーされたどのファイルが必要なものか、ワーカーが判別できませんでした。",
+  "optical.cause.fileLength":
+    "コピーされたファイルのサイズが正しくありません。",
+  "optical.cause.fileUnopened":
+    "ワーカーがコピーされたファイルを開けませんでした。",
+  "optical.cause.folder":
+    "ワーカーがリーダーのコピー内でファイルを検索できませんでした。",
+  "optical.cause.upload":
+    "ワーカーから Scryer にファイルを送信できませんでした。",
+  "optical.cause.fileKept":
+    "ワーカーが送信済みファイルの手元のコピーを削除できませんでした。",
+  "optical.cause.keptInUse":
+    "ワーカーが、この読み取りの以前の試行から残していたファイルをまだ使用していました。",
+  "optical.cause.damaged":
+    "一部のファイルに、リーダーが読み取れなかった部分があります。",
+  "optical.cause.unvouched":
+    "すべてのファイルがコピーされましたが、リーダーは内容が正しいことを確認できません。",
+  "optical.cause.readsDisagree":
+    "ディスクを 2 回読み取った結果、一部のファイルのデータが異なりました。",
+  "optical.cause.notHeld":
+    "読み取り中のディスクがドライブからなくなっていました。",
+  "optical.cause.titleNotSent":
+    "選択したタイトルの一部がコピーされませんでした。",
+  "optical.cause.titleNotMapped":
+    "MakeMKV には、このタイトルに一致する単独のタイトルがありません。",
+  "optical.cause.titleTooLarge":
+    "タイトルが確保した容量より大きくなっています。",
+  "optical.cause.titleNoFile":
+    "MakeMKV はこのタイトルのファイルを出力しませんでした。",
+  "optical.upload.refused": "Scryer がファイルを拒否しました。",
+  "optical.upload.busy":
+    "Scryer が混み合っていてファイルを受け取れませんでした。",
+  "optical.upload.timedOut": "Scryer が時間内に応答しませんでした。",
+  "optical.upload.connection": "Scryer への接続に失敗しました。",
+  "optical.upload.sourceUnreadable":
+    "ワーカーが送信中のファイルを読み取れませんでした。",
+  "optical.upload.sourceDamaged":
+    "ワーカーが送信用に残していたファイルが、ディスクから読み取った時点から変わっていました。",
+  "optical.upload.storeFull":
+    "Scryer のトランスコード用一時フォルダーがいっぱいです。",
+  "optical.upload.storeFailed":
+    "Scryer がトランスコード用一時フォルダーに書き込めませんでした。",
+  "optical.upload.chunkMismatch":
+    "ファイルの一部が送信時と異なる内容で届きました。",
+  "optical.upload.incomplete": "ファイルの一部が届きませんでした。",
+  "optical.upload.stopped": "ワーカーが送信を停止しました。",
+  "optical.upload.workerFailed": "ワーカーで内部エラーが発生しました。",
+  "optical.fact.file": "ファイル: {{file}}",
+  "optical.fact.affected": "該当: {{total}} 件中 {{count}} 件",
+  "optical.fact.files": "該当ファイル数: {{count}}",
+  "optical.fact.read": "ディスクから読み取り済み: {{total}} 中 {{read}}",
+  "optical.fact.expected": "想定: {{size}}",
+  "optical.fact.found": "実際: {{size}}",
+  "optical.fact.needed": "必要: {{size}}",
+  "optical.fact.free": "空き: {{size}}",
+  "optical.fact.code": "コード: {{code}}",
+  "optical.read.gotAsFar":
+    "読み取りが止まった時点で、{{total}} 中 {{received}} が Scryer に届いていました。",
+  "optical.read.readerLabel": "次の読み取りに使うリーダー",
+  "optical.read.readerAutomatic": "自動",
+  "optical.read.readerAutomaticHelp":
+    "まず FreeMKV、自動切り替えがオンなら次に MakeMKV。",
+  "optical.read.readerAlone": "このリーダーだけを使い、切り替えません。",
+  "optical.read.again": "もう一度読み取る",
+  "optical.attempt.of": "試行 {{attempt}} / {{most}}",
+  "optical.attempt.filesKept":
+    "完了して保持しているファイル: {{finished}} / {{total}}",
+  "optical.attempt.nextAt": "次の試行: {{time}}",
+  "optical.attempt.paused":
+    "すべての試行が失敗しました。完了したファイルは保持されています。再試行して続きから読み取るか、インポートをキャンセルしてください。",
+  "optical.attempt.lastFailure": "前回の失敗: {{reason}}",
+  "optical.read.hashesUnverified":
+    "今回の読み取りではディスクのチェックサムを確認できなかったため、ファイルは確認なしで読み取られました。",
+  "optical.disc.removable": "ディスクを取り出せます。",
+  "optical.disc.ejected": "ディスクを排出しました。取り出せます。",
+  "optical.disc.ejectFailed":
+    "ディスクを排出できませんでした: {{reason}} 手動で取り出せます。",
+  "optical.mapping.intro":
+    "インポートするディスクのタイトルごとにエピソードを割り当ててください。エピソードのないタイトルはインポートされません。",
+  "optical.mapping.season": "シーズン",
+  "optical.mapping.allSeasons": "すべてのシーズン",
+  "optical.import.cancelDescription":
+    "読み取りを止め、これまでにディスクから読み取ったコピーを削除します。すでにライブラリに配置されたタイトルはそのまま残ります。",
+  "optical.import.keepImport": "インポートを続ける",
+  "optical.mapping.confirmed":
+    "これらのエピソードはディスクのタイトルに確定済みです。",
+  "optical.refusal.readUnvouched":
+    "読み取りツールは問題を報告せずに終了しましたが、このタイトル全体を読み取れたことを確認できません。",
+  "optical.refusal.existingFilesUnanswered":
+    "選択したエピソードまたは映画には既にファイルがあります。置き換えるかどうかを指定してください。",
+  "optical.refusal.existingFileKept":
+    "ライブラリにはこのタイトルのファイルが既にあり、残すと回答されています。",
+  "optical.refusal.dolbyVisionLost":
+    "この品質プロファイルでは、選択したタイトルの Dolby Vision が失われます。映像をそのままコピーする品質プロファイルを選ぶか、このタイトルを外してください。",
+  "optical.refusal.profileNotEncodable":
+    "この品質プロファイルでエンコードできる接続済みワーカーがありません。対応するワーカーを接続するか、別のプロファイルを選んでください。",
+  "optical.refusal.titleFailed":
+    "このタイトルは失敗しましたが、Scryer は原因を記録していません。もう一度お試しください。",
+  "optical.status.titleHeld": "対応が必要なタイトルがあります",
+  "optical.refusal.readNotDescrambled":
+    "このディスクから読み取った内容の一部は暗号化されたままで、再生できません。ディスクをきれいにして、もう一度読み取ってください。",
+  "optical.refusal.readIncompleteTitle":
+    "このディスクから読み取った内容は、このタイトルの終わりより前で途切れています。ディスクをきれいにして、もう一度読み取ってください。",
+  "optical.import.notDescrambledHeld":
+    "このタイトルの一部は暗号化されたままで、再生できません: {{files}}。ディスクをきれいにしてもう一度読み取るか、この読み取りをそのまま使ってください。",
+  "optical.import.incompleteHeld":
+    "この読み取りは、このタイトルの終わりより前で途切れています: {{files}}。ディスクをきれいにしてもう一度読み取るか、この読み取りをそのまま使ってください。",
+  "optical.evidence.vouched":
+    "確認済み: このタイトルは最後まで読み取られています。",
+  "optical.evidence.damaged": "確認済み: このタイトルの一部が破損しています。",
+  "optical.evidence.notDescrambled":
+    "確認済み: このタイトルの一部は暗号化されたままです。",
+  "optical.evidence.incomplete":
+    "確認済み: このタイトルの終わりの部分がありません。",
+  "optical.evidence.inconclusive":
+    "確認しましたが、このタイトルがすべて読み取られたかどうかは確かではありません。",
+  "optical.evidence.badAt":
+    "{{size}} が不良です。最初の箇所は {{file}} のセクター {{sector}} です。",
+  "optical.import.unvouchedHeld":
+    "読み取りツールは問題を報告していませんが、このタイトル全体を読み取れたことを確認できません: {{files}}。この読み取りをそのまま使うか、ディスクを再度読み取ってください。",
+  "optical.film.inspectingNoTitle":
+    "このディスクが属するライブラリのタイトルを選んでください。次に、ディスクからインポートするものを選びます。",
+  "optical.start.intro":
+    "インポートするものを選び、下の質問に答えてから開始してください。その後、Scryer が確認を求めるのは問題が起きたときだけです。",
+  "optical.start.underWay":
+    "選択内容は保存されました。ディスクの読み取りが終わると、タイトルは自動的にエンコードされ、インポートされます。",
+  "optical.start.series":
+    "ディスクを読み取ってタイトルをインポート ({{count}})",
+  "optical.start.chosenTitles":
+    "これらのタイトルだけを読み取ってインポート ({{count}})",
+  "optical.start.film": "ディスクを読み取って映画をインポート",
+  "optical.start.readOnly": "今すぐディスクを読み取り、タイトルは後で選ぶ",
+  "optical.start.cannot": "このインポートはまだ開始できません。{{reason}}",
+  "optical.start.profileNotEncodable":
+    "トランスコードプロファイル「{{profile}}」は {{format}} にエンコードしますが、対応できる接続済みワーカーがありません。対応するワーカーを接続するか、別の品質プロファイルを選んでください。",
+  "optical.start.paused":
+    "トランスコードは一時停止中です。ディスクは読み取れますが、タイトルはトランスコードが再開されるまで待機します。",
+  "optical.start.scheduleOpens":
+    "このワーカーのトランスコードのスケジュールは {{time}} に始まります。ディスクは今読み取れますが、タイトルのエンコードはそれ以降になります。",
+  "optical.start.scheduleNever":
+    "このワーカーのトランスコードのスケジュールではエンコードが許可される時間がありません。ディスクは読み取れますが、タイトルはスケジュールが変更されるまで待機します。",
+  "optical.answers.heading": "このインポートに関する質問",
+  "optical.answers.profileOfTitle": "タイトル自身のプロファイル",
+  "optical.answers.dolbyVision":
+    "この品質プロファイルでは次のタイトルの Dolby Vision が失われます: {{titles}}。映像をそのままコピーするものを選ぶか、これらのタイトルを外してください。",
+  "optical.answers.unvouched":
+    "読み取りツールが問題を報告しなければ読み取りを使う",
+  "optical.answers.unvouchedHelp":
+    "読み取りツールによっては、すべてのファイルを完全に読み取れたことを確認できません。損傷が報告されたタイトルは、引き続き確認を待ちます。",
+  "optical.answers.existing": "ライブラリに既にファイルがあります: {{titles}}",
+  "optical.answers.replace": "既存のファイルを置き換える",
+  "optical.answers.replaceHelp":
+    "古いファイルは、通常のアップグレードと同じく、新しいファイルが配置された後にのみ取り除かれます。",
+  "optical.answers.keep": "既存のファイルを残す",
+  "optical.answers.keepHelp":
+    "この回答を変更しない限り、ディスクのタイトルはインポートされません。",
+  "optical.answers.given": "回答",
+  "optical.answers.unvouchedHeld":
+    "読み取りツールが完全に読み取れたことを確認できないタイトルは、あなたの確認を待ちます。",
+  "optical.answers.unvouchedUsed":
+    "読み取りツールが問題を報告しなければ、その読み取りを使います。",
+  "optical.answers.unvouchedUsedBy":
+    "読み取りツールが問題を報告しなければ、その読み取りを使います。承認: {{name}}、{{time}}。",
+  "optical.answers.existingReplaced": "既存のファイルは置き換えられます。",
+  "optical.answers.existingKept": "既存のファイルは残されます。",
+  "optical.answers.save": "回答を保存",
+  "optical.mapping.change": "変更",
+  "optical.mapping.notImported": "インポートしない",
+  "optical.assign.episode": "リンクするエピソード",
+  "optical.assign.choose": "エピソードを選択",
+  "optical.assign.allLinked": "すべてのエピソードがリンク済みです",
+  "optical.assign.instructions":
+    "エピソードを選び、メニューをたどってそれを再生するボタンをクリックしてください。クリックごとにリンクされ、次の未リンクのエピソードに進みます。",
+  "optical.assign.onTitle": "· {{title}} に割り当て済み",
+  "optical.assign.unlink": "リンク解除",
+  "optical.assign.undo": "元に戻す",
+  "optical.assign.linked": "{{episode}} を {{title}} にリンクしました。",
+  "optical.assign.added":
+    "{{title}} には {{others}} と {{episode}} が 1 つのファイルとしてまとめて入ります。",
+  "optical.assign.moved":
+    "{{episode}} を {{from}} から {{title}} に移動しました。",
+  "optical.assign.already": "{{title}} にはすでに {{episode}} があります。",
+  "optical.assign.otherSeason":
+    "{{title}} には別のシーズンのエピソードがあります。1 つのタイトルは 1 つのシーズンフォルダー内の 1 ファイルです。何もリンクしていません。",
+  "optical.assign.playAll":
+    "このボタンはすべてのエピソードを順に再生するため、1 つのエピソードにはリンクできません。エピソード自体のボタンをクリックしてください。",
+  "optical.assign.listing": "リンクする前に {{title}} を一覧に追加しています…",
+  "optical.assign.notImportable":
+    "{{title}} はインポートできないため、何もリンクしていません。",
+  "optical.assign.unlinked": "{{episode}} のリンクを解除しました。",
+  "optical.assign.undone":
+    "元に戻しました: {{episode}} は元の場所に戻りました。",
+  "optical.assign.buttonHolds": "{{action}}、{{episodes}} を含む",
+  "optical.suggestions.badge": "{{tag}}？",
+  "optical.suggestions.buttonSuggests": "{{action}}。候補: {{episode}}",
+  "optical.suggestions.suggested": "候補: {{episode}}",
+  "optical.suggestions.accept": "採用",
+  "optical.suggestions.acceptLabel":
+    "候補どおり {{episode}} を {{title}} にリンク",
+  "optical.suggestions.loading":
+    "このディスクのエピソードを TheDiscDB に問い合わせています…",
+  "optical.suggestions.noRecord":
+    "TheDiscDB にこのディスクのエピソードはありません。",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB はこのディスクを知っていますが、このシリーズのものではないため、候補はありません。",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB の候補は利用できません: このシリーズには Scryer に TMDB または IMDb の ID がありません。",
+  "optical.suggestions.unavailable":
+    "TheDiscDB に接続できませんでした。次にこのインポートを開いたときに再度問い合わせます。",
+  "optical.suggestions.available":
+    "TheDiscDB がこのディスクのタイトルにエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
+  "optical.suggestions.noMatch":
+    "TheDiscDB はこのディスクを知っていますが、どのエピソードもこのシリーズのエピソードと一致しません。",
+  "optical.suggestions.sourceTheDiscDb": "TheDiscDB から",
+  "optical.suggestions.sourceMenuText": "ディスクメニューから",
+  "optical.suggestions.sourceMenuPageLink": "ディスクメニューのページから",
+  "optical.suggestions.sourceBoth": "TheDiscDB とディスクメニューから",
+  "optical.suggestions.menuAvailable":
+    "ディスクメニューのボタンの文字から、タイトルに対応するエピソードの候補を示しています。候補を採用するまで何もリンクされません。",
+  "optical.suggestions.menuNoMatch":
+    "ディスクメニューのボタンの文字は、このシリーズのエピソードタイトルとはっきり一致しません。",
+  "optical.suggestions.menuNoTitles":
+    "ディスクメニューは読み取れましたが、ボタンがどのタイトルを再生するか分からないため、その文字からは何も提案されません。",
+  "optical.suggestions.menuUnavailable":
+    "ディスクメニューを描画したワーカーは、ボタンの文字を読み取れません。",
+  "optical.suggestions.menuFailed":
+    "ディスクメニューのボタンの文字を読み取れませんでした。",
+  "optical.suggestions.useAll": "候補を使う",
+  "optical.suggestions.used":
+    "候補のエピソードを、エピソードのないタイトルにリンクしました。",
+  "optical.suggestions.undone": "元に戻しました: 候補のリンクを外しました。",
   "networkShares.title": "ネットワーク共有",
   "networkShares.help": "Scryer は NAS やほかのコンピューターの共有に自分で接続します。",
   "networkShares.empty": "ネットワーク共有はまだありません。",

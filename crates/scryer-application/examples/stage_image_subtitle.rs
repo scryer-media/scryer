@@ -11,6 +11,7 @@
 //! The sources are only read. `<out-dir>` must exist; it receives
 //! `track.stream` and, for VobSub, `track.idx`. One JSON line describing the
 //! staged input goes to standard output.
+#![allow(clippy::disallowed_methods)]
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -76,6 +77,11 @@ fn main() -> ExitCode {
         }
     };
     let out = Path::new(out);
+    // disk-guard: test, example and build-script code may call the filesystem directly.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "an example copies its staged files out directly"
+    )]
     let copy = |from: &Path, name: &str| std::fs::copy(from, out.join(name));
     if let Err(error) = copy(&staged.stream_path, "track.stream") {
         eprintln!("cannot write the staged stream: {error}");

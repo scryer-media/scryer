@@ -8,10 +8,14 @@
 //! — and the crypto/CRC cores, which now back the world's `crypto` import
 //! instead of a hand-registered linker namespace.
 //!
-//! Two package versions are served. `@1.1.0` adds the catalog `crc` import;
-//! its world exports are identical to `@1.0.0`, so both versions' `crypto`
+//! Three package versions are served. `@1.1.0` adds the catalog `crc` import;
+//! its world exports are identical to `@1.0.0`, so both `crypto`
 //! interfaces are registered in one linker and a single `@1.1.0` export
 //! binding drives either kind of guest.
+//!
+//! `@1.2.0` adds the `scryer:payload/held` import to 1.1. An extractor's
+//! content is in its preopened directories, so the interface has nothing to
+//! hold and every call answers `not-available`.
 //!
 //! Instance-per-request, exactly as the command protocol was: one `process`
 //! call per plugin invocation, then the whole `Store` is dropped.
@@ -28,6 +32,9 @@ use wasmtime_wasi::p2::pipe::MemoryOutputPipe;
 use wasmtime_wasi::{WasiCtx, WasiCtxView, WasiView};
 
 use crate::runtime_backing::PluginInstanceSpec;
+use crate::wasmtime_host::command_host::CommandHost;
+use crate::wasmtime_host::held_payload::HeldPayloads;
+use crate::wasmtime_host::held_payload_host::{self, HeldAccess, HoldsPayloads, PayloadEgress};
 use crate::wasmtime_host::sandbox::{self, HostLimits, PreparedComponentSandbox};
 use crate::wasmtime_host::{crypto_host, engine, error, module_cache};
 
@@ -87,6 +94,17 @@ impl WasiView for ArchiveComponentCtx {
         WasiCtxView {
             ctx: &mut self.wasi,
             table: &mut self.table,
+        }
+    }
+}
+
+impl HoldsPayloads for ArchiveComponentCtx {
+    /// A closed store, and no way out: the family has no content to hold and no
+    /// HTTP of its own.
+    fn held_access(&self) -> HeldAccess {
+        HeldAccess {
+            payloads: HeldPayloads::default(),
+            egress: PayloadEgress::Command(CommandHost::disabled()),
         }
     }
 }
@@ -253,11 +271,14 @@ impl ArchiveComponentRuntime {
             HasSelf<ArchiveComponentCtx>,
         >(&mut linker, |ctx| ctx)
         .map_err(|error| format!("failed to register archive 1.1 component host: {error:#}"))?;
+        held_payload_host::add_to_linker(&mut linker)
+            .map_err(|error| format!("failed to register archive payload host: {error:#}"))?;
         let raw_instance_pre = linker
             .instantiate_pre(&component)
             .map_err(|error| format!("failed to preinstantiate archive component: {error:#}"))?;
-        // The 1.0 and 1.1 worlds export the same functions, so the 1.1 export
-        // binding serves both; only the imports differ, and both are linked.
+        // The 1.0, 1.1 and 1.2 worlds export the same functions, so the 1.1
+        // export binding serves them all; only the imports differ, and all are
+        // linked.
         let instance_pre = contract_v1_1::ArchiveExtractorPre::new(raw_instance_pre).map_err(
             |error| {
                 format!(
@@ -365,7 +386,8 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
             stderr_suffix(&stderr_tail)
         )
     })?;
-    serde_json::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
         format!("archive component describe returned invalid PluginDescriptor JSON: {error}")
     })
 }
@@ -395,7 +417,7 @@ async fn prepare_archive_component(
 #[cfg(test)]
 pub(crate) async fn process_archive_component(
     spec: &PluginInstanceSpec,
-    request_json: &str,
+    request_json: &[u8],
     invocation: ArchiveInvocation<'_>,
 ) -> AppResult<ArchivePluginProcessResponse> {
     process_archive_component_with_limits(
@@ -409,7 +431,7 @@ pub(crate) async fn process_archive_component(
 
 pub(crate) async fn process_archive_component_with_limits(
     spec: &PluginInstanceSpec,
-    request_json: &str,
+    request_json: &[u8],
     invocation: ArchiveInvocation<'_>,
     filesystem_limits: ArchiveExtractionLimits,
 ) -> AppResult<ArchivePluginProcessResponse> {
@@ -430,13 +452,12 @@ pub(crate) async fn process_archive_component_with_limits(
 
 async fn instrumented_archive_component(
     spec: &PluginInstanceSpec,
-    request_json: &str,
+    request_json: &[u8],
     invocation: ArchiveInvocation<'_>,
     filesystem_limits: ArchiveExtractionLimits,
 ) -> AppResult<ArchivePluginProcessResponse> {
     let started = Instant::now();
-    let request_bytes = request_json.as_bytes().to_vec();
-    let request_len = request_bytes.len();
+    let request_len = request_json.len();
 
     let runtime = prepare_archive_component(Arc::clone(&spec.wasm), spec.timeout)
         .await
@@ -452,7 +473,7 @@ async fn instrumented_archive_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
+    } = sandbox::prepare_component_sandbox(&spec.preopens).await?;
 
     let (mut store, plugin) = match runtime
         .instantiate(wasi, spec.memory_max_bytes, spec.timeout, filesystem_limits)
@@ -472,7 +493,7 @@ async fn instrumented_archive_component(
         }
     };
 
-    let call_result = plugin.call_process(&mut store, &request_bytes).await;
+    let call_result = plugin.call_process(&mut store, request_json).await;
     // A guest may return while retaining a nonblocking file stream. Finish
     // admitted writes before output validation or publication observes it.
     let remaining = spec.timeout.saturating_sub(started.elapsed());
@@ -541,22 +562,24 @@ async fn instrumented_archive_component(
         ));
     }
 
-    let response: ArchivePluginProcessResponse = match serde_json::from_slice(&response_bytes) {
-        Ok(response) => response,
-        Err(error) => {
-            let failure = error::protocol_failure(format!(
-                "archive component returned invalid ArchivePluginProcessResponse JSON: {error}"
-            ));
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
+    // Plugin-produced JSON: decoded with the tolerance plugins were built against.
+    let response: ArchivePluginProcessResponse =
+        match scryer_codec::json::legacy::from_slice(&response_bytes) {
+            Ok(response) => response,
+            Err(error) => {
+                let failure = error::protocol_failure(format!(
+                    "archive component returned invalid ArchivePluginProcessResponse JSON: {error}"
+                ));
+                return Err(finish_error(
+                    &invocation,
+                    spec.timeout,
+                    &stderr_tail,
+                    &failure,
+                    started,
+                    request_len,
+                ));
+            }
+        };
 
     tracing::debug!(
         target: "scryer_plugins::archive",
@@ -653,7 +676,8 @@ fn tail_of(pipe: &MemoryOutputPipe) -> String {
 }
 
 fn diagnostic_tail(bytes: &[u8]) -> String {
-    let safe = scryer_application::redact_archive_diagnostic(&String::from_utf8_lossy(bytes));
+    let safe =
+        scryer_application::redact_archive_diagnostic(&scryer_codec::text::utf8_lossy(bytes));
     let mut start = safe.len().saturating_sub(STDERR_TAIL_BYTES);
     while !safe.is_char_boundary(start) {
         start += 1;
@@ -1200,7 +1224,7 @@ mod tests {
         let spec = test_spec(fixture_component());
         let response = process_archive_component(
             &spec,
-            &inspect_request_json(),
+            inspect_request_json().as_bytes(),
             ArchiveInvocation {
                 plugin_id: "fixture-archive",
                 plugin_version: "1.0.0",
@@ -1227,7 +1251,7 @@ mod tests {
         let spec = test_spec(fixture_component_for(Contract::V1_1));
         let response = process_archive_component(
             &spec,
-            &inspect_request_json(),
+            inspect_request_json().as_bytes(),
             ArchiveInvocation {
                 plugin_id: "fixture-archive",
                 plugin_version: "1.0.0",
@@ -1260,7 +1284,7 @@ mod tests {
 
         let error = process_archive_component(
             &spec,
-            &inspect_request_json(),
+            inspect_request_json().as_bytes(),
             ArchiveInvocation {
                 plugin_id: "fixture-archive",
                 plugin_version: "1.0.0",
@@ -1274,5 +1298,60 @@ mod tests {
             error.to_string().contains("ArchivePluginProcessResponse"),
             "{error}"
         );
+    }
+
+    /// 1.2 imports the held payload interface, which has nothing to hold here:
+    /// an extractor is told so, and works as before otherwise.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_1_2_component_runs_and_finds_no_payloads() {
+        use crate::held_guest_tests::{FAULT, GuestReply, GuestWorld, HeldStep, guest};
+
+        let mut descriptor: PluginDescriptor =
+            serde_json::from_str(&archive_descriptor_json()).expect("a descriptor");
+        let scryer_plugin_sdk::ProviderDescriptor::ArchiveExtractor(extractor) =
+            &mut descriptor.provider
+        else {
+            panic!("the fixture is an archive extractor");
+        };
+        extractor.capabilities.host_held_payload = true;
+        for (steps, status, message) in [
+            // Ignored for a number the store does not know, and so harmless.
+            (
+                HeldStep::Release { payload: 0 },
+                ArchivePluginStatus::Ok,
+                None,
+            ),
+            (
+                HeldStep::Create,
+                ArchivePluginStatus::Failed,
+                Some("refused aa"),
+            ),
+        ] {
+            let wasm = guest(
+                GuestWorld::Archive,
+                &descriptor,
+                &[steps],
+                GuestReply::whole(r#"{"status":"ok"}"#),
+                &format!(r#"{{"status":"failed","message":"refused {FAULT}"}}"#),
+            );
+            assert!(
+                archive_component_describe(&wasm)
+                    .expect("the component describes itself")
+                    .host_held_payload()
+            );
+            let response = process_archive_component(
+                &test_spec(wasm),
+                inspect_request_json().as_bytes(),
+                ArchiveInvocation {
+                    plugin_id: "fixture-archive",
+                    plugin_version: "1.0.0",
+                    operation: "Inspect",
+                },
+            )
+            .await
+            .expect("a reply");
+            assert_eq!(response.status, status);
+            assert_eq!(response.message.as_deref(), message);
+        }
     }
 }

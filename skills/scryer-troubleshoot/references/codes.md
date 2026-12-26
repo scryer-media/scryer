@@ -19,6 +19,9 @@ settings**.
 
 ## Release decision codes (`decisionCode`, `summary.release_decisions.by_code`)
 
+A release decision's `decision` and a pending release's `lastDecision` give the
+same code as an enum, in capitals; null for a code outside the enum.
+
 Format: code: meaning → usual next look.
 
 - `eligible`: automatic search would grab it → if nothing grabbed: download
@@ -181,7 +184,9 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   `IMPORT_DISC_TITLE_UNCLEAR`: no title, too many titles, several titles of
   similar length, or more than one disc in the download could be the film. A
   long title that holds on a still or cannot be read counts as a possible film
-  here; one that repeats a single clip does not.
+  here; one that repeats a single clip does not. So does a DVD title whose
+  play order the disc does not give, whatever the movie's runtime; the hold's
+  `discTitle` fact names it.
   `IMPORT_DISC_STREAMS_UNCLEAR`: the
   film's tracks differ between the clips it plays, or one cannot be carried
   over. `IMPORT_DISC_SCRAMBLED`: the disc is still copy-protected.
@@ -189,14 +194,14 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   film plays is missing or unreadable. `IMPORT_DISC_MULTI_ANGLE`: the film has several camera angles.
   `IMPORT_DISC_BDJ_UNRESOLVED`: the disc starts its titles from Java
   programs. `IMPORT_DISC_STILL_OR_INTERACTIVE`: the long titles hold on a
-  still or wait for input. `IMPORT_DISC_FORMAT_UNSUPPORTED`: the disc is a
-  DVD or HD DVD, not a Blu-ray. Nothing in the download is moved or removed.
-  For a Blu-ray folder, manual import lists the titles long enough to be the
+  still or wait for input. `IMPORT_DISC_FORMAT_UNSUPPORTED`: the disc is an
+  HD DVD, not a Blu-ray or a DVD. Nothing in the download is moved or removed.
+  For a Blu-ray or DVD folder, manual import lists the titles long enough to be the
   film, longest first, with the hold code and the one Scryer would choose
   marked, so the operator picks the film there. The picked title is copied by
   a transcode job exactly as a clear film is, and the same profile codes
-  apply. A title chosen for a file that is neither an ISO image nor a clip of
-  a Blu-ray folder is refused with `MEDIA_DISC_SELECTION_REQUIRES_DISC`.
+  apply. A title chosen for a file that is neither an ISO image nor a file of
+  a Blu-ray or DVD folder is refused with `MEDIA_DISC_SELECTION_REQUIRES_DISC`.
   One import copies one title at a time: while a copy of the download is
   queued or runs, opening Manual Import for it or queueing another pick is
   refused with `IMPORT_DISC_OTHER_TITLE_QUEUED`, and nothing is queued.
@@ -222,7 +227,9 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `TRANSCODE_DISABLED_BY_ENVIRONMENT`: the server's host set
   `SCRYER_DISABLE_TRANSCODING` to a value other than `false`, `0`, `no`,
   `n`, `off` or empty. Starting, resuming or setting up transcoding is refused,
-  and so is a disc pick in manual import; reads, pause, cancel and removals
+  and so are a disc pick in manual import, starting the read of an
+  optical disc import (`startOpticalImport`) and making an optical disc
+  preview (`requestOpticalPreview`); reads, pause, cancel and removals
   still work. Open jobs stay as they are and continue after the host unsets
   the variable and restarts Scryer. No setting in Scryer turns it back on.
   `instanceFeatures.transcodingDisabledByEnvironment` reads it, and the
@@ -416,9 +423,10 @@ A search no indexer answered is refused with `TEMPORARY_UNAVAILABLE`:
 ## Health checks
 
 From `HealthChecks.graphql`: `summaryJson.checks[] = {source, status, message, reason?, facts?}`.
-`ArchiveWorkspaces` and a Weaver connection's `DownloadClient` warning send a
-`reason` code, with their counts in `facts`; branch on `source` and `status`
-for the others.
+`ArchiveWorkspaces`, `UnreadableFacets` and a Weaver connection's
+`DownloadClient` warning send a `reason` code, with their counts in `facts`.
+`RootFolder` sends a `reason` without facts when a network share gives no
+usable answer. Branch on `source` and `status` for the others.
 
 | source | status | condition |
 |---|---|---|
@@ -428,12 +436,17 @@ for the others.
 | Indexer | warning | no indexer configured, or all disabled |
 | Indexer | error | all indexers failing |
 | RootFolder | error / warning | root folder missing / read-only |
+| RootFolder | error | `FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED`: root folder is on a network share that is not connected |
+| RootFolder | error | `FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED`: the server refused the share's saved account, or refused it the folder |
+| RootFolder | error | `FS_SAFETY_NETWORK_SHARE_UNREACHABLE`: the server did not answer, refused or lost the connection, or no longer has the share |
+| RootFolder | error | `FS_SAFETY_NETWORK_SHARE_UNREADABLE`: the share answered, but the folder could not be read |
 | RecycleBin | error | recycle bin cleanup disabled |
 | DiskSpace | error / warning | under 100 MB / under 500 MB free |
 | ReleaseAgeUnknown | warning | an indexer returns releases with no publish time |
 | ArchiveWorkspaces | ok | `ARCHIVE_WORKSPACE_SCRATCH_IN_USE`: download workspaces hold extracted archives; facts `workspaces`, `bytes` |
 | ArchiveWorkspaces | warning | `ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED`: extractions failed on every attempt and wait for an import retry; fact `blocked` |
 | ArchiveWorkspaces | warning | `ARCHIVE_WORKSPACE_UNMARKED_ENTRIES`: items in a library root's `.scry-ex` folder that Scryer did not make, left in place; fact `unmarked` |
+| UnreadableFacets | warning | `CATALOG_FACET_UNREADABLE`: stored titles or libraries have a media type this version cannot read; nothing is done for them and their files are left in place; facts `titles`, `libraries` |
 
 ## Upgrade
 

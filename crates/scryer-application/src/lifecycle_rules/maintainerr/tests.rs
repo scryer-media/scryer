@@ -486,10 +486,10 @@ fn refusals_carry_their_reason() {
         MaintainerrImportRefusal::GroupsTooMany,
         MaintainerrImportRefusal::ProfilesJsonInvalid,
     ] {
-        assert!(crate::error_reasons::maintainerr_import::ALL.contains(&refusal.reason()));
+        assert!(crate::error_reasons::maintainerr_import::ALL.contains(&refusal.reason().code()));
         assert_eq!(
             refusal.into_app_error().validation_reason(),
-            Some(refusal.reason())
+            Some(refusal.reason().code())
         );
     }
 }

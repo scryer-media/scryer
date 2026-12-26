@@ -60,8 +60,10 @@ async fn a_cleanup_is_refused_without_rules_for_the_language_or_on_a_failure() {
         .await
         .expect_err("no rules");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::CLEANUP_LANGUAGE_UNSUPPORTED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::CleanupLanguageUnsupported)
     );
 
     with_cleanup(&fixture, CLEANUP_FAILS);
@@ -71,8 +73,10 @@ async fn a_cleanup_is_refused_without_rules_for_the_language_or_on_a_failure() {
         .await
         .expect_err("the plugin fails");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::CLEANUP_FAILED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::CleanupFailed)
     );
 
     // The rules change nothing: there is nothing to apply.
@@ -88,8 +92,10 @@ async fn a_cleanup_is_refused_without_rules_for_the_language_or_on_a_failure() {
         .await
         .expect_err("unchanged");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::APPLY_UNCHANGED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ApplyUnchanged)
     );
 
     // The rules now give something other than what was previewed.
@@ -100,8 +106,10 @@ async fn a_cleanup_is_refused_without_rules_for_the_language_or_on_a_failure() {
         .await
         .expect_err("preview changed");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::APPLY_PREVIEW_CHANGED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ApplyPreviewChanged)
     );
 
     assert_eq!(std::fs::read(&path).unwrap(), SYNTHETIC_SRT);
@@ -125,8 +133,10 @@ async fn a_cleanup_of_a_subtitle_that_is_not_utf8_srt_is_refused() {
         .await
         .expect_err("not UTF-8");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::CLEANUP_FORMAT_UNSUPPORTED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::CleanupFormatUnsupported)
     );
     assert!(fixture.search_control.cleaned.lock().unwrap().is_empty());
 }
@@ -161,8 +171,10 @@ async fn with_the_recycle_bin_off_a_cleanup_apply_is_refused_and_nothing_is_touc
         .await
         .expect_err("refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::APPLY_RECYCLE_BIN_UNAVAILABLE)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::ApplyRecycleBinUnavailable)
     );
     assert_eq!(std::fs::read(&path).unwrap(), SYNTHETIC_SRT);
     assert!(recycled_files(fixture._tempdir.path()).is_empty());
@@ -190,8 +202,10 @@ async fn a_linked_subtitle_is_never_cleaned() {
         .await
         .expect_err("refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::SIDECAR_SYMLINK_FORBIDDEN)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::SidecarSymlinkForbidden)
     );
     assert_eq!(std::fs::read_link(&path).unwrap(), target);
     assert_eq!(std::fs::read(&target).unwrap(), SYNTHETIC_SRT);

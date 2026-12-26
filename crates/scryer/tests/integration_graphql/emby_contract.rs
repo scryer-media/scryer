@@ -203,14 +203,14 @@ async fn graphql_emby_connection_payload_reports_presence_without_echoing_secret
 async fn graphql_emby_validation_errors_do_not_echo_submitted_credentials() {
     let ctx = TestContext::new().await;
     let admin = ctx.app.find_or_create_default_user().await.unwrap();
-    let request = async_graphql::Request::new(
+    let request = graphql_turbo::Request::new(
         r#"
         mutation InvalidEmbySetup($input: CreateMediaServerConnectionInput!) {
           createMediaServerConnection(input: $input) { id }
         }
         "#,
     )
-    .variables(async_graphql::Variables::from_json(json!({
+    .variables(graphql_turbo::Variables::from_json(json!({
         "input": {
             "provider": "EMBY",
             "displayName": "Invalid Emby",

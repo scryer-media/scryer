@@ -47,10 +47,20 @@ pub use notification::{
     PluginNotificationTargetResult, coalesce_media_updates, rich_embed_from_request,
     to_script_environment, to_webhook_json,
 };
-pub const SDK_VERSION: &str = "3.23.0";
+pub const SDK_VERSION: &str = "3.24.0";
 
+/// The constraint of a plugin that needs the SDK it was built with: only hosts
+/// on that minor version or a later one are offered it. A plugin that uses
+/// nothing that new states its own floor with [`sdk_constraint_since`].
 pub fn current_sdk_constraint() -> String {
     legacy_sdk_constraint(SDK_VERSION)
+}
+
+/// The constraint of a plugin that runs on hosts from SDK `major.minor` on,
+/// whatever SDK it was built with. The floor is a promise: the plugin uses no
+/// field, host call or contract added after it. Added in SDK 3.24.0.
+pub fn sdk_constraint_since(major: u64, minor: u64) -> String {
+    legacy_sdk_constraint(&Version::new(major, minor, 0).to_string())
 }
 
 pub fn sdk_constraint_or_legacy(sdk_version: &str, sdk_constraint: &str) -> String {
@@ -139,22 +149,142 @@ pub fn validate_plugin_descriptor_sdk_contract(
         &descriptor.sdk_constraint,
         host_sdk_version,
     )?;
-    if descriptor
-        .indexer()
-        .is_some_and(|indexer| indexer.capabilities.resolve_network_endpoints)
-    {
-        let minimum = Version::new(3, 16, 0);
-        // Both versions were parsed by validate_sdk_contract above.
-        if Version::parse(descriptor.sdk_version.trim()).unwrap() < minimum
-            || Version::parse(host_sdk_version).unwrap() < minimum
-        {
-            return Err(format!(
-                "{}: resolve_network_endpoints requires plugin and host SDK >=3.16.0",
-                descriptor.id
-            ));
+    check_capability_sdk(descriptor, host_sdk_version)
+        .map_err(|refusal| format!("{}: {refusal}", descriptor.id))
+}
+
+/// A capability that needs a newer SDK than its major version promises.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SdkGatedCapability {
+    /// `IndexerCapabilities::resolve_network_endpoints`.
+    ResolveNetworkEndpoints,
+    /// `host_held_payload`, which every family's capabilities have.
+    HostHeldPayload,
+}
+
+impl SdkGatedCapability {
+    fn field(self) -> &'static str {
+        match self {
+            Self::ResolveNetworkEndpoints => "resolve_network_endpoints",
+            Self::HostHeldPayload => "host_held_payload",
+        }
+    }
+
+    /// The first SDK that has the capability.
+    fn minimum(self) -> Version {
+        match self {
+            Self::ResolveNetworkEndpoints => Version::new(3, 16, 0),
+            Self::HostHeldPayload => Version::new(3, 24, 0),
+        }
+    }
+
+    fn declared_by(self, descriptor: &PluginDescriptor) -> bool {
+        match self {
+            Self::ResolveNetworkEndpoints => descriptor
+                .indexer()
+                .is_some_and(|indexer| indexer.capabilities.resolve_network_endpoints),
+            Self::HostHeldPayload => descriptor.host_held_payload(),
+        }
+    }
+
+    /// Whether the plugin's own constraint must keep it from older hosts.
+    /// Plugins with endpoint resolution were released before this was checked.
+    fn needs_its_own_floor(self) -> bool {
+        match self {
+            Self::ResolveNetworkEndpoints => false,
+            Self::HostHeldPayload => true,
+        }
+    }
+}
+
+/// Why a declared capability does not fit the SDK versions around it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SdkCapabilityRefusal {
+    /// The plugin or the host is on an SDK older than the capability.
+    SdkTooOld(SdkGatedCapability),
+    /// The plugin's `sdk_constraint` admits hosts older than the capability,
+    /// so they would be offered a plugin they cannot run.
+    ConstraintTooLow(SdkGatedCapability),
+}
+
+impl std::fmt::Display for SdkCapabilityRefusal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SdkTooOld(capability) => write!(
+                formatter,
+                "{} requires plugin and host SDK >={}",
+                capability.field(),
+                capability.minimum()
+            ),
+            Self::ConstraintTooLow(capability) => write!(
+                formatter,
+                "{} requires an sdk_constraint that starts at {} or later",
+                capability.field(),
+                capability.minimum()
+            ),
+        }
+    }
+}
+
+impl std::error::Error for SdkCapabilityRefusal {}
+
+/// Checks the capabilities that need a newer SDK than the major version alone
+/// promises. Part of [`validate_plugin_descriptor_sdk_contract`].
+pub fn check_capability_sdk(
+    descriptor: &PluginDescriptor,
+    host_sdk_version: &str,
+) -> Result<(), SdkCapabilityRefusal> {
+    for capability in [
+        SdkGatedCapability::ResolveNetworkEndpoints,
+        SdkGatedCapability::HostHeldPayload,
+    ] {
+        if !capability.declared_by(descriptor) {
+            continue;
+        }
+        let minimum = capability.minimum();
+        let has_it =
+            |version: &str| Version::parse(version.trim()).is_ok_and(|version| version >= minimum);
+        if !has_it(&descriptor.sdk_version) || !has_it(host_sdk_version) {
+            return Err(SdkCapabilityRefusal::SdkTooOld(capability));
+        }
+        let constraint = effective_host_sdk_constraint(
+            Some(&descriptor.sdk_version),
+            &descriptor.sdk_constraint,
+        );
+        if capability.needs_its_own_floor() && !constraint_starts_at(&constraint, &minimum) {
+            return Err(SdkCapabilityRefusal::ConstraintTooLow(capability));
         }
     }
     Ok(())
+}
+
+/// Whether `constraint` admits nothing below `minimum`. A version must satisfy
+/// every comparator, so one with a high enough floor is enough.
+fn constraint_starts_at(constraint: &str, minimum: &Version) -> bool {
+    use semver::Op;
+
+    let Ok(required) = VersionReq::parse(constraint.trim()) else {
+        return false;
+    };
+    required.comparators.iter().any(|comparator| {
+        let floor = match (comparator.op, comparator.minor, comparator.patch) {
+            (Op::Greater, None, _) => Version::new(comparator.major.saturating_add(1), 0, 0),
+            (Op::Greater, Some(minor), None) => {
+                Version::new(comparator.major, minor.saturating_add(1), 0)
+            }
+            (
+                Op::Exact | Op::Greater | Op::GreaterEq | Op::Tilde | Op::Caret | Op::Wildcard,
+                minor,
+                patch,
+            ) => Version {
+                pre: comparator.pre.clone(),
+                ..Version::new(comparator.major, minor.unwrap_or(0), patch.unwrap_or(0))
+            },
+            // `<`, `<=` and any operator added later promise no floor.
+            _ => return false,
+        };
+        floor >= *minimum
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -443,6 +573,21 @@ impl PluginDescriptor {
         }
     }
 
+    /// Whether the plugin declares `host_held_payload`: it works on content the
+    /// host keeps, and its world imports the interface that reaches it.
+    pub fn host_held_payload(&self) -> bool {
+        match &self.provider {
+            ProviderDescriptor::Indexer(provider) => provider.capabilities.host_held_payload,
+            ProviderDescriptor::DownloadClient(provider) => provider.capabilities.host_held_payload,
+            ProviderDescriptor::Subtitle(provider) => provider.capabilities.host_held_payload,
+            ProviderDescriptor::Notification(provider) => provider.capabilities.host_held_payload,
+            ProviderDescriptor::ArchiveExtractor(provider) => {
+                provider.capabilities.host_held_payload
+            }
+            ProviderDescriptor::ListProvider(provider) => provider.capabilities.host_held_payload,
+        }
+    }
+
     pub fn provider_type(&self) -> &str {
         match &self.provider {
             ProviderDescriptor::Indexer(provider) => provider.provider_type.as_str(),
@@ -723,6 +868,15 @@ pub struct ArchiveExtractorCapabilities {
     /// Enforces the caller's `limits` envelope while extracting and staging.
     #[serde(default)]
     pub enforced_limits: bool,
+    /// The plugin's component imports `scryer:payload/held@1.0.0`. An extractor
+    /// has its archive and its output in preopened directories, so the host has
+    /// nothing to hold for it: every call of the interface answers
+    /// `not-available`.
+    ///
+    /// Requires the `scryer:archive/archive-extractor@1.2.0` world and an SDK of
+    /// at least 3.24.0 on both sides. Added in SDK 3.24.0.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub host_held_payload: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -816,6 +970,12 @@ pub struct IndexerCapabilities {
     /// older than SDK 3.18 ignores it the same way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dynamic_config_fields: Option<DynamicConfigFieldsCapability>,
+    /// The plugin leaves what a `grab` or a sign-in challenge fetches on the
+    /// host, through the `scryer:payload/held` import, and names it in the
+    /// reply (`held_body`, `heldImage`). Needs SDK 3.24 on both sides, and an
+    /// `sdk_constraint` that starts there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub host_held_payload: bool,
 }
 
 /// Opt-in to config fields that depend on the values the operator has
@@ -875,6 +1035,7 @@ impl Default for IndexerCapabilities {
             response_features: None,
             http: None,
             dynamic_config_fields: None,
+            host_held_payload: false,
         }
     }
 }
@@ -903,6 +1064,14 @@ pub struct NotificationCapabilities {
     pub supported_events: Vec<NotificationEventType>,
     #[serde(default)]
     pub event_options: NotificationEventOptions,
+    /// The plugin keeps HTTP bodies on the host while it sends a notification: it
+    /// can fetch a picture and send it on as part of another request through the
+    /// `scryer:payload/held@1.0.0` import. Requests and replies are unchanged.
+    ///
+    /// Requires the `scryer:notification/notification@1.1.0` world and an SDK of
+    /// at least 3.24.0 on both sides. Added in SDK 3.24.0.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub host_held_payload: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
@@ -944,6 +1113,16 @@ pub struct DownloadClientCapabilities {
     /// Present only for clients that accept `DownloadInputKind::HttpResource`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub http: Option<DownloadHttpCapabilities>,
+    /// The client takes torrent and NZB bytes from the host instead of from
+    /// the add request. Such an add arrives with
+    /// `PluginDownloadSource.torrent_bytes_base64` and `nzb_bytes_base64`
+    /// absent, and the bytes are reached through the
+    /// `scryer:download-client/payload@1.1.0` import.
+    ///
+    /// Requires the `scryer:download-client/download-client@1.1.0` world and an
+    /// SDK of at least 3.24.0 on both sides. Added in SDK 3.24.0.
+    #[serde(default)]
+    pub host_held_payload: bool,
 }
 
 /// What an HTTP-family download client can take from a `PluginHttpRelease`.
@@ -1079,6 +1258,15 @@ pub struct SubtitleCapabilities {
     /// `supports_text_cleanup` means the plugin takes any language.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub text_cleanup_languages: Vec<String>,
+    /// The plugin leaves subtitle content on the host: `download`, `generate`
+    /// and `cleanup` name it in `held_content` instead of carrying it in
+    /// base64, and cleanup receives its input the same way. The content is
+    /// reached through the `scryer:payload/held@1.0.0` import.
+    ///
+    /// Requires the `scryer:subtitle/subtitle-provider@1.2.0` world and an SDK
+    /// of at least 3.24.0 on both sides. Added in SDK 3.24.0.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub host_held_payload: bool,
 }
 
 impl SubtitleCapabilities {
@@ -2152,7 +2340,14 @@ pub struct SubtitlePluginDownloadRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SubtitlePluginDownloadResponse {
+    /// Empty when `held_content` names the content.
+    #[serde(default)]
     pub content_base64: String,
+    /// The number of the content the plugin left on the host, in place of
+    /// `content_base64`. Only from a plugin that declares
+    /// [`SubtitleCapabilities::host_held_payload`]. Added in SDK 3.24.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_content: Option<u32>,
     pub format: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filename: Option<String>,
@@ -2228,7 +2423,14 @@ pub enum SubtitleCleanupSource {
 /// A text subtitle to repair. Added in SDK 3.23.0.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SubtitlePluginCleanupRequest {
+    /// Empty when `held_content` names the content.
+    #[serde(default)]
     pub content_base64: String,
+    /// The number of the content the host holds, in place of
+    /// `content_base64`. Only for a plugin that declares
+    /// [`SubtitleCapabilities::host_held_payload`]. Added in SDK 3.24.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_content: Option<u32>,
     /// The subtitle format, for example `srt`.
     pub format: String,
     /// The subtitle's language, a code as subtitle search uses it (`eng`,
@@ -2241,7 +2443,14 @@ pub struct SubtitlePluginCleanupRequest {
 /// The repaired subtitle. Added in SDK 3.23.0.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SubtitlePluginCleanupResponse {
+    /// Empty when `held_content` names the content.
+    #[serde(default)]
     pub content_base64: String,
+    /// The number of the content the plugin left on the host, in place of
+    /// `content_base64`. Only from a plugin that declares
+    /// [`SubtitleCapabilities::host_held_payload`]. Added in SDK 3.24.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_content: Option<u32>,
     pub format: String,
     /// How many changes were made, counted the plugin's own way (changed
     /// cues or single replacements). Zero means the content is unchanged.
@@ -2251,7 +2460,14 @@ pub struct SubtitlePluginCleanupResponse {
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct SubtitlePluginGenerateResponse {
+    /// Empty when `held_content` names the content.
+    #[serde(default)]
     pub content_base64: String,
+    /// The number of the content the plugin left on the host, in place of
+    /// `content_base64`. Only from a plugin that declares
+    /// [`SubtitleCapabilities::host_held_payload`]. Added in SDK 3.24.0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_content: Option<u32>,
     pub format: String,
 }
 
@@ -2706,6 +2922,8 @@ pub struct PluginDownloadSource {
     pub download_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magnet_uri: Option<String>,
+    /// The torrent file. Absent, with `kind` still `TorrentBytes`, for a client
+    /// that declares [`DownloadClientCapabilities::host_held_payload`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub torrent_bytes_base64: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2714,6 +2932,8 @@ pub struct PluginDownloadSource {
     pub torrent_file_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub torrent_content_type: Option<String>,
+    /// The NZB file. Absent, with `kind` still `Nzb`, for a client that declares
+    /// [`DownloadClientCapabilities::host_held_payload`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nzb_bytes_base64: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -4313,6 +4533,10 @@ struct PluginSdkSchemaDocument {
     list_health_result: PluginResult<ListPluginHealthResponse>,
 }
 
+// Plugin wire contract: the SDK is compiled into plugins, which do not link
+// the codec. An `allow`, not an `expect`: a build outside this workspace has no
+// such ban, and an `expect` with nothing to expect is itself reported.
+#[allow(clippy::disallowed_methods)]
 pub fn plugin_sdk_schema_json() -> String {
     serde_json::to_string_pretty(&schema_for!(PluginSdkSchemaDocument)).unwrap() + "\n"
 }
@@ -4411,6 +4635,262 @@ mod tests {
         let err = validate_sdk_contract("sdk2-plugin", "2.3.0", ">=2.3.0, <3.0.0", SDK_VERSION)
             .expect_err("SDK 2 plugin should not load on SDK 3 host");
         assert!(err.contains(&format!("host sdk_version {SDK_VERSION}")));
+    }
+
+    /// A download client built on SDK 3.24.0.
+    fn client_on_sdk_324(host_held_payload: bool, sdk_constraint: &str) -> PluginDescriptor {
+        let mut descriptor = download_fixture("fixture", DownloadTorrentCapabilities::default());
+        descriptor.sdk_version = "3.24.0".into();
+        descriptor.sdk_constraint = sdk_constraint.into();
+        let ProviderDescriptor::DownloadClient(client) = &mut descriptor.provider else {
+            panic!("a download client descriptor");
+        };
+        client.capabilities.host_held_payload = host_held_payload;
+        descriptor
+    }
+
+    #[test]
+    fn a_host_held_payload_requires_sdk_324_on_both_sides() {
+        let too_old = Err(SdkCapabilityRefusal::SdkTooOld(
+            SdkGatedCapability::HostHeldPayload,
+        ));
+        let mut descriptor = client_on_sdk_324(true, ">=3.24.0, <4.0.0");
+        assert_eq!(check_capability_sdk(&descriptor, "3.24.0"), Ok(()));
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "3.24.0").is_ok());
+        assert_eq!(check_capability_sdk(&descriptor, "3.23.0"), too_old);
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "3.23.0").is_err());
+        descriptor.sdk_version = "3.23.0".into();
+        assert_eq!(check_capability_sdk(&descriptor, "3.24.0"), too_old);
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "3.24.0").is_err());
+    }
+
+    /// An older host ignores the capability it does not know, so the constraint
+    /// has to keep the plugin away from it.
+    #[test]
+    fn a_host_held_payload_requires_a_constraint_that_starts_at_324() {
+        for constraint in [
+            "",
+            ">=3.24.0, <4.0.0",
+            ">=3.24.0, <3.25.0",
+            "<4.0.0, >=3.24.0",
+            "^3.24",
+            "~3.24",
+            "=3.24.0",
+            "3.24.*",
+            ">3.23",
+        ] {
+            let descriptor = client_on_sdk_324(true, constraint);
+            assert_eq!(
+                check_capability_sdk(&descriptor, "3.24.0"),
+                Ok(()),
+                "{constraint}"
+            );
+            assert!(
+                validate_plugin_descriptor_sdk_contract(&descriptor, "3.24.0").is_ok(),
+                "{constraint}"
+            );
+        }
+        for constraint in [
+            ">=3.18.0, <4.0.0",
+            ">=3.23.9, <4.0.0",
+            ">3.23.0",
+            ">=3.24.0-rc.1, <4.0.0",
+            "^3",
+            "<4.0.0",
+            "*",
+        ] {
+            let descriptor = client_on_sdk_324(true, constraint);
+            assert_eq!(
+                check_capability_sdk(&descriptor, "3.24.0"),
+                Err(SdkCapabilityRefusal::ConstraintTooLow(
+                    SdkGatedCapability::HostHeldPayload
+                )),
+                "{constraint}"
+            );
+            assert!(
+                validate_plugin_descriptor_sdk_contract(&descriptor, "3.24.0").is_err(),
+                "{constraint}"
+            );
+        }
+    }
+
+    /// A plugin that uses nothing new keeps serving older hosts after it moves
+    /// to this SDK, on every host SDK since the floor it states.
+    #[test]
+    fn a_stated_floor_keeps_a_plugin_on_older_hosts() {
+        assert_eq!(sdk_constraint_since(3, 18), ">=3.18.0, <4.0.0");
+        assert_eq!(sdk_constraint_since(3, 24), ">=3.24.0, <4.0.0");
+
+        let descriptor = client_on_sdk_324(false, &sdk_constraint_since(3, 18));
+        for host in ["3.18.0", "3.19.0", "3.20.0", "3.22.0", "3.24.0"] {
+            assert!(
+                validate_plugin_descriptor_sdk_contract(&descriptor, host).is_ok(),
+                "{host}"
+            );
+            // The catalog asks this of a release before offering it.
+            let offered = effective_host_sdk_constraint(None, &descriptor.sdk_constraint);
+            assert_eq!(
+                host_version_matches_constraint(host, &offered),
+                Ok(true),
+                "{host}"
+            );
+        }
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "3.17.0").is_err());
+        assert!(validate_plugin_descriptor_sdk_contract(&descriptor, "4.0.0").is_err());
+    }
+
+    #[test]
+    fn a_subtitle_provider_that_holds_payloads_requires_sdk_324() {
+        let mut descriptor = client_on_sdk_324(false, "^3.0");
+        let mut subtitle = SubtitleDescriptor {
+            provider_type: "fixture".into(),
+            provider_aliases: vec![],
+            config_fields: vec![],
+            default_base_url: None,
+            allowed_hosts: vec![],
+            capabilities: SubtitleCapabilities::default(),
+        };
+        let plain = serde_json::to_string(&subtitle.capabilities).unwrap();
+        assert!(!plain.contains("host_held_payload"), "{plain}");
+        descriptor.provider = ProviderDescriptor::Subtitle(subtitle.clone());
+        assert_eq!(check_capability_sdk(&descriptor, "3.24.0"), Ok(()));
+
+        subtitle.capabilities.host_held_payload = true;
+        descriptor.provider = ProviderDescriptor::Subtitle(subtitle);
+        assert_eq!(
+            check_capability_sdk(&descriptor, "3.24.0"),
+            Err(SdkCapabilityRefusal::ConstraintTooLow(
+                SdkGatedCapability::HostHeldPayload
+            ))
+        );
+        descriptor.sdk_constraint = ">=3.24.0, <4.0.0".into();
+        assert_eq!(check_capability_sdk(&descriptor, "3.24.0"), Ok(()));
+        assert_eq!(
+            check_capability_sdk(&descriptor, "3.23.0"),
+            Err(SdkCapabilityRefusal::SdkTooOld(
+                SdkGatedCapability::HostHeldPayload
+            ))
+        );
+    }
+
+    #[test]
+    fn an_indexer_that_holds_payloads_is_gated_as_a_download_client_is() {
+        let mut descriptor = client_on_sdk_324(false, ">=3.18.0, <4.0.0");
+        let mut indexer = IndexerDescriptor {
+            provider_type: "fixture".into(),
+            provider_aliases: vec![],
+            provider_profiles: vec![],
+            source_kind: IndexerSourceKind::Torrent,
+            capabilities: IndexerCapabilities::default(),
+            scoring_policies: vec![],
+            config_fields: vec![],
+            allowed_hosts: vec![],
+            rate_limit_seconds: None,
+            search_semantics_version: None,
+            strategy_plan: None,
+        };
+        descriptor.provider = ProviderDescriptor::Indexer(indexer.clone());
+        assert_eq!(check_capability_sdk(&descriptor, "3.24.0"), Ok(()));
+        // Written only by a plugin that uses it.
+        let plain = serde_json::to_string(&indexer.capabilities).expect("capabilities encode");
+        assert!(!plain.contains("host_held_payload"), "{plain}");
+
+        indexer.capabilities.host_held_payload = true;
+        descriptor.provider = ProviderDescriptor::Indexer(indexer);
+        assert_eq!(
+            check_capability_sdk(&descriptor, "3.24.0"),
+            Err(SdkCapabilityRefusal::ConstraintTooLow(
+                SdkGatedCapability::HostHeldPayload
+            ))
+        );
+        descriptor.sdk_constraint = ">=3.24.0, <4.0.0".into();
+        assert_eq!(check_capability_sdk(&descriptor, "3.24.0"), Ok(()));
+        assert_eq!(
+            check_capability_sdk(&descriptor, "3.23.0"),
+            Err(SdkCapabilityRefusal::SdkTooOld(
+                SdkGatedCapability::HostHeldPayload
+            ))
+        );
+    }
+
+    /// The families whose requests and replies name no payload are gated by the
+    /// same flag, and write it only when it is set.
+    #[test]
+    fn a_list_notification_or_archive_plugin_that_holds_payloads_requires_sdk_324() {
+        for (family, provider) in [
+            (
+                "list_provider",
+                serde_json::json!({ "provider_type": "fixture" }),
+            ),
+            (
+                "notification",
+                serde_json::json!({ "provider_type": "fixture" }),
+            ),
+            (
+                "archive_extractor",
+                serde_json::json!({ "provider_type": "fixture" }),
+            ),
+        ] {
+            let with = |held: bool, constraint: &str| {
+                let mut provider = provider.clone();
+                if held {
+                    provider["capabilities"] = serde_json::json!({ "host_held_payload": true });
+                }
+                let mut descriptor = client_on_sdk_324(false, constraint);
+                descriptor.provider = match family {
+                    "list_provider" => ProviderDescriptor::ListProvider(
+                        serde_json::from_value(provider).expect("a list provider"),
+                    ),
+                    "notification" => ProviderDescriptor::Notification(
+                        serde_json::from_value(provider).expect("a notification channel"),
+                    ),
+                    _ => ProviderDescriptor::ArchiveExtractor(
+                        serde_json::from_value(provider).expect("an archive extractor"),
+                    ),
+                };
+                descriptor
+            };
+            let plain = with(false, "^3.0");
+            assert!(!plain.host_held_payload(), "{family}");
+            let written = serde_json::to_string(&plain).expect("the descriptor encodes");
+            assert!(!written.contains("host_held_payload"), "{written}");
+            assert_eq!(check_capability_sdk(&plain, "3.24.0"), Ok(()), "{family}");
+
+            assert_eq!(
+                check_capability_sdk(&with(true, "^3.0"), "3.24.0"),
+                Err(SdkCapabilityRefusal::ConstraintTooLow(
+                    SdkGatedCapability::HostHeldPayload
+                )),
+                "{family}"
+            );
+            let holding = with(true, ">=3.24.0, <4.0.0");
+            assert!(holding.host_held_payload(), "{family}");
+            assert_eq!(check_capability_sdk(&holding, "3.24.0"), Ok(()), "{family}");
+            assert_eq!(
+                check_capability_sdk(&holding, "3.23.0"),
+                Err(SdkCapabilityRefusal::SdkTooOld(
+                    SdkGatedCapability::HostHeldPayload
+                )),
+                "{family}"
+            );
+        }
+    }
+
+    #[test]
+    fn capabilities_written_before_the_held_payload_decode_without_it() {
+        let mut written = serde_json::to_value(DownloadClientCapabilities {
+            host_held_payload: true,
+            ..DownloadClientCapabilities::default()
+        })
+        .expect("capabilities encode");
+        written
+            .as_object_mut()
+            .expect("an object")
+            .remove("host_held_payload")
+            .expect("the capability is written");
+        let read: DownloadClientCapabilities =
+            serde_json::from_value(written).expect("the older form decodes");
+        assert!(!read.host_held_payload);
     }
 
     #[test]
@@ -6559,6 +7039,19 @@ mod tests {
         assert_eq!(request.challenge_type, "image");
         assert_eq!(request.content_type, "image/png");
         assert_eq!(request.image_data, "AQID");
+        assert_eq!(request.held_image, None);
+        let held: crate::command::LoginChallengeResponse =
+            serde_json::from_value(serde_json::json!({
+                "captchaRequest": {
+                    "type": "image",
+                    "contentType": "image/png",
+                    "heldImage": 3
+                }
+            }))
+            .unwrap();
+        let request = held.captcha_request.unwrap();
+        assert_eq!(request.held_image, Some(3));
+        assert_eq!(request.image_data, "");
         let nothing: crate::command::LoginChallengeResponse =
             serde_json::from_value(serde_json::json!({})).unwrap();
         assert_eq!(nothing.captcha_request, None);
@@ -6680,6 +7173,7 @@ mod generator_contract_tests {
         let command =
             crate::command::PluginSubtitleCommand::Cleanup(SubtitlePluginCleanupRequest {
                 content_base64: String::new(),
+                held_content: None,
                 format: "srt".into(),
                 language: "eng".into(),
                 source: SubtitleCleanupSource::Download,
@@ -6687,6 +7181,25 @@ mod generator_contract_tests {
         let value = serde_json::to_value(&command).unwrap();
         assert_eq!(value["operation"], "cleanup");
         assert_eq!(value["request"]["source"], "download");
+        // Plugins built before the held payload require the field.
+        assert_eq!(value["request"]["content_base64"], "");
+        assert!(value["request"].get("held_content").is_none());
+    }
+
+    #[test]
+    fn a_subtitle_reply_names_held_content_or_carries_it() {
+        let held: SubtitlePluginDownloadResponse =
+            serde_json::from_str(r#"{"held_content":3,"format":"srt"}"#).unwrap();
+        assert_eq!(held.held_content, Some(3));
+        assert!(held.content_base64.is_empty());
+
+        let carried: SubtitlePluginDownloadResponse =
+            serde_json::from_str(r#"{"content_base64":"QQ==","format":"srt"}"#).unwrap();
+        assert_eq!(carried.held_content, None);
+        assert_eq!(
+            serde_json::to_string(&carried).unwrap(),
+            r#"{"content_base64":"QQ==","format":"srt"}"#
+        );
     }
 
     #[test]

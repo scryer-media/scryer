@@ -163,8 +163,41 @@ pub fn solver_solve_request(
 
 #[derive(Deserialize)]
 struct ChallengeSolverResponse {
-    status: Option<String>,
+    status: Option<SolverReplyStatus>,
     solution: Option<ChallengeSolverSolution>,
+}
+
+/// The solve endpoint's own `status`. Only `error` (any case, surrounding
+/// whitespace ignored) changes the outcome; every other string, `ok`
+/// included, is [`SolverReplyStatus::Other`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SolverReplyStatus {
+    Error,
+    Other,
+}
+
+impl<'de> Deserialize<'de> for SolverReplyStatus {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct StatusVisitor;
+
+        impl serde::de::Visitor<'_> for StatusVisitor {
+            type Value = SolverReplyStatus;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a status string")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(if value.trim().eq_ignore_ascii_case("error") {
+                    SolverReplyStatus::Error
+                } else {
+                    SolverReplyStatus::Other
+                })
+            }
+        }
+
+        deserializer.deserialize_str(StatusVisitor)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -202,13 +235,10 @@ pub fn parse_solver_solution(
     body: &[u8],
 ) -> Result<ChallengeSolverSolution, ChallengeSolverParseError> {
     let parsed: ChallengeSolverResponse =
-        serde_json::from_slice(body).map_err(|_| ChallengeSolverParseError::Malformed)?;
-    if parsed
-        .status
-        .as_deref()
-        .is_some_and(|status| status.trim().eq_ignore_ascii_case("error"))
-    {
-        return Err(ChallengeSolverParseError::ServiceError);
+        scryer_codec::json::from_slice(body).map_err(|_| ChallengeSolverParseError::Malformed)?;
+    match parsed.status {
+        Some(SolverReplyStatus::Error) => return Err(ChallengeSolverParseError::ServiceError),
+        Some(SolverReplyStatus::Other) | None => {}
     }
     parsed
         .solution
@@ -919,6 +949,19 @@ mod tests {
         assert_eq!(
             parse_solver_solution(br#"{"status":"ok","message":""}"#).unwrap_err(),
             ChallengeSolverParseError::MissingSolution
+        );
+        assert_eq!(
+            parse_solver_solution(br#"{"status":" ERROR ","solution":{}}"#).unwrap_err(),
+            ChallengeSolverParseError::ServiceError
+        );
+        assert_eq!(
+            parse_solver_solution(br#"{"status":"\u0065rror","solution":{}}"#).unwrap_err(),
+            ChallengeSolverParseError::ServiceError
+        );
+        assert!(parse_solver_solution(br#"{"status":"pending","solution":{}}"#).is_ok());
+        assert_eq!(
+            parse_solver_solution(br#"{"status":1,"solution":{}}"#).unwrap_err(),
+            ChallengeSolverParseError::Malformed
         );
         let solution = parse_solver_solution(
             br#"{"status":"ok","message":"","version":"2.0.0","solution":{"url":"https://example.com/","status":200,"headers":{"content-type":"text/html"},"cookies":[{"name":"cf_clearance","value":"abc"}],"userAgent":"UA","response":"<html>Trawl</html>"}}"#,

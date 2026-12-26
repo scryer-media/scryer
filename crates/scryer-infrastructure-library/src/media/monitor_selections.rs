@@ -65,9 +65,10 @@ pub(crate) async fn replace_monitor_selection_tx(
         let Some(entry_key) = movie.canonical_key() else {
             continue;
         };
-        let external_ids_json = serde_json::to_string(&movie.external_ids).map_err(|error| {
-            AppError::Repository(format!("serialize monitor selection movie ids: {error}"))
-        })?;
+        let external_ids_json =
+            scryer_codec::json::to_string(&movie.external_ids).map_err(|error| {
+                AppError::Repository(format!("serialize monitor selection movie ids: {error}"))
+            })?;
         tx.execute(
             "INSERT INTO monitor_selections (
                 owner_kind, owner_id, entry_kind, entry_key, label, external_ids_json,
@@ -260,8 +261,8 @@ fn collect_selections(rows: &[SqlRow]) -> AppResult<HashMap<String, MonitorSelec
             }
             ENTRY_KIND_SERIES_MOVIE => {
                 let raw_ids = row.text("external_ids_json")?;
-                let external_ids: Vec<ExternalId> =
-                    serde_json::from_str(&raw_ids).map_err(|error| {
+                let external_ids: Vec<ExternalId> = scryer_codec::json::from_str(&raw_ids)
+                    .map_err(|error| {
                         AppError::Repository(format!(
                             "deserialize monitor selection movie ids: {error}"
                         ))

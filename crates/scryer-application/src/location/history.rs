@@ -74,7 +74,7 @@ impl TitleCompletionRecorder for LocationTitleHistory<'_> {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {surviving_id}"),
                 )
             })?;
@@ -105,7 +105,7 @@ impl TitleCompletionRecorder for LocationTitleHistory<'_> {
             .services
             .library
             .media_files
-            .list_media_files_for_title(surviving_id)
+            .list_media_file_summaries_for_title(surviving_id)
             .await
             .map(|files| {
                 files

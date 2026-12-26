@@ -6,7 +6,66 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
+crate::reason_codes! {
+    /// Why an image processing run (artwork encoding, the title image cache
+    /// refresh, the poster overlay pass) ended the way it did.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum ImageJobReason {
+        /// A scheduled artwork run stopped because the nightly window closed;
+        /// the remaining artwork waits for the next window.
+        OutsideWindow => "IMAGE_JOB_OUTSIDE_WINDOW",
+        /// The run finished, but some images failed and stay pending for a
+        /// later run.
+        ImagesFailed => "IMAGE_JOB_IMAGES_FAILED",
+        /// The poster overlay pass finished, but syncing overlay collections to
+        /// the media servers failed.
+        CollectionSyncFailed => "IMAGE_JOB_COLLECTION_SYNC_FAILED",
+    }
+}
+
 const SCHEDULE_POLL: Duration = Duration::from_mins(1);
+
+/// The host-local hours artwork is encoded in unless someone starts it.
+pub(crate) const ARTWORK_WINDOW: crate::JobScheduleWindow = crate::JobScheduleWindow {
+    start_hour: 3,
+    end_hour: 9,
+};
+
+/// What the artwork job is doing, as its listing says it.
+#[derive(Clone, Debug)]
+pub(crate) enum ArtworkJobState {
+    Waiting(crate::JobWaitReason),
+    /// The progress line of the current or last run.
+    Progress(String),
+}
+
+impl ArtworkJobState {
+    pub(crate) fn wait_reason(&self) -> Option<crate::JobWaitReason> {
+        match self {
+            Self::Waiting(reason) => Some(*reason),
+            Self::Progress(_) => None,
+        }
+    }
+}
+
+impl std::fmt::Display for ArtworkJobState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use crate::JobWaitReason;
+        f.write_str(match self {
+            Self::Progress(text) => text,
+            Self::Waiting(JobWaitReason::NightlyWindow) => "Waiting for the nightly window",
+            Self::Waiting(JobWaitReason::LibraryScans) => "Waiting for library scans",
+            Self::Waiting(JobWaitReason::PendingWork) => "Waiting for pending artwork",
+            Self::Waiting(JobWaitReason::RetryAfterError) => {
+                "Waiting one minute to retry after an artwork job error"
+            }
+            Self::Waiting(JobWaitReason::RepeatedErrors) => {
+                "Waiting for the next window or artwork wake after repeated job errors"
+            }
+        })
+    }
+}
 
 /// How many refresh candidates one selection query fetches. Sized well above the
 /// encode concurrency so the `titles` scan is amortised across many encode groups,
@@ -14,7 +73,7 @@ const SCHEDULE_POLL: Duration = Duration::from_mins(1);
 const ARTWORK_SELECTION_BATCH: usize = 128;
 
 pub(crate) fn artwork_window_open<T: TimeZone>(now: &DateTime<T>) -> bool {
-    (3..9).contains(&now.hour())
+    (ARTWORK_WINDOW.start_hour..ARTWORK_WINDOW.end_hour).contains(&now.hour())
 }
 
 /// Resolve each calendar day's opening independently so DST never becomes a 24-hour timer.
@@ -27,12 +86,12 @@ pub(crate) fn next_artwork_window<T: TimeZone>(
     }
     let zone = now.timezone();
     let mut date = now.date_naive();
-    if now.hour() >= 3 {
+    if now.hour() >= ARTWORK_WINDOW.start_hour {
         date = date.succ_opt()?;
     }
     for _ in 0..3 {
         // If 03:00 does not exist, use the first valid minute within the window.
-        for minute in 3 * 60..9 * 60 {
+        for minute in ARTWORK_WINDOW.start_hour * 60..ARTWORK_WINDOW.end_hour * 60 {
             let local = date.and_hms_opt(minute / 60, minute % 60, 0)?;
             if let Some(candidate) = zone.from_local_datetime(&local).earliest()
                 && candidate > *now
@@ -99,7 +158,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let mut current = run.clone();
         current.progress_json = Some(
-            serde_json::to_string(summary)
+            scryer_codec::json::to_string(summary)
                 .map_err(|error| AppError::Repository(error.to_string()))?,
         );
         current.summary_text = Some(summary.text());
@@ -127,7 +186,8 @@ impl AppUseCase {
             .job_run_tracker
             .upsert_active_run(JobRun::from_record(&current, None))
             .await;
-        *self.runtime.catalog.artwork_wait_reason.write().await = summary.text();
+        *self.runtime.catalog.artwork_job_state.write().await =
+            ArtworkJobState::Progress(summary.text());
         Ok(())
     }
 
@@ -209,7 +269,7 @@ impl AppUseCase {
             }
             if !manual && !artwork_window_open(&now()) {
                 summary.reason = "Waiting for the next nightly window".into();
-                summary.outcome = Some(crate::error_reasons::image_jobs::OUTSIDE_WINDOW);
+                summary.outcome = Some(crate::ImageJobReason::OutsideWindow.code());
                 break;
             }
             if !self
@@ -289,7 +349,7 @@ impl AppUseCase {
                 }
                 .into();
                 summary.outcome =
-                    (summary.failed > 0).then_some(crate::error_reasons::image_jobs::IMAGES_FAILED);
+                    (summary.failed > 0).then_some(crate::ImageJobReason::ImagesFailed.code());
                 break;
             }
 
@@ -442,13 +502,13 @@ pub async fn start_background_title_image_loop(app: AppUseCase, token: Cancellat
                     .await
                     .is_empty();
             let reason = if !open {
-                "Waiting for the nightly window"
+                crate::JobWaitReason::NightlyWindow
             } else if waiting_on_scans {
-                "Waiting for library scans"
+                crate::JobWaitReason::LibraryScans
             } else {
-                "Waiting for pending artwork"
+                crate::JobWaitReason::PendingWork
             };
-            *app.runtime.catalog.artwork_wait_reason.write().await = reason.into();
+            *app.runtime.catalog.artwork_job_state.write().await = ArtworkJobState::Waiting(reason);
             let next = next_artwork_window(&now, open && pending_wake);
             if let Some(next) = next
                 && app
@@ -503,12 +563,12 @@ pub async fn start_background_title_image_loop(app: AppUseCase, token: Cancellat
                     consecutive_failures += 1;
                     pending_wake = consecutive_failures < 3;
                     warn!(%error, consecutive_failures, retrying = pending_wake, "scheduled artwork attempt failed");
-                    *app.runtime.catalog.artwork_wait_reason.write().await = if pending_wake {
-                        "Waiting one minute to retry after an artwork job error"
-                    } else {
-                        "Waiting for the next window or artwork wake after repeated job errors"
-                    }
-                    .into();
+                    *app.runtime.catalog.artwork_job_state.write().await =
+                        ArtworkJobState::Waiting(if pending_wake {
+                            crate::JobWaitReason::RetryAfterError
+                        } else {
+                            crate::JobWaitReason::RepeatedErrors
+                        });
                     // Keep transient failures retryable without spinning on a broken repository.
                     // Every retry returns through the wall-clock, scan, and shutdown gates.
                     tokio::select! {
@@ -535,6 +595,34 @@ pub async fn start_background_title_image_loop(app: AppUseCase, token: Cancellat
 mod tests {
     use super::*;
     use chrono::FixedOffset;
+
+    #[test]
+    fn the_listing_keeps_its_wording_for_every_state() {
+        use crate::JobWaitReason;
+        for (reason, text) in [
+            (
+                JobWaitReason::NightlyWindow,
+                "Waiting for the nightly window",
+            ),
+            (JobWaitReason::LibraryScans, "Waiting for library scans"),
+            (JobWaitReason::PendingWork, "Waiting for pending artwork"),
+            (
+                JobWaitReason::RetryAfterError,
+                "Waiting one minute to retry after an artwork job error",
+            ),
+            (
+                JobWaitReason::RepeatedErrors,
+                "Waiting for the next window or artwork wake after repeated job errors",
+            ),
+        ] {
+            let state = ArtworkJobState::Waiting(reason);
+            assert_eq!(state.to_string(), text);
+            assert_eq!(state.wait_reason(), Some(reason));
+        }
+        let running = ArtworkJobState::Progress("3 processed".into());
+        assert_eq!(running.to_string(), "3 processed");
+        assert_eq!(running.wait_reason(), None);
+    }
 
     #[test]
     fn window_boundaries_and_next_day_follow_local_wall_clock() {

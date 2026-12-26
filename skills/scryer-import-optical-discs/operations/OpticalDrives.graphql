@@ -1,0 +1,11 @@
+# The drives of workers that read discs. Variables: none.
+query OpticalDrives {
+  opticalDrives {
+    id
+    workerId
+    workerName
+    state
+    formats
+    label
+  }
+}

@@ -74,7 +74,7 @@ pub enum Hop {
 /// A response body, read a chunk at a time.
 #[async_trait]
 pub trait BodyChunks: Send {
-    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, ResourceError>;
+    async fn next_chunk(&mut self) -> Result<Option<bytes::Bytes>, ResourceError>;
 }
 
 /// How a hop is requested. The real transport applies the egress rules;
@@ -94,11 +94,10 @@ struct ReqwestBody(reqwest::Response);
 
 #[async_trait]
 impl BodyChunks for ReqwestBody {
-    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, ResourceError> {
+    async fn next_chunk(&mut self) -> Result<Option<bytes::Bytes>, ResourceError> {
         self.0
             .chunk()
             .await
-            .map(|chunk| chunk.map(|bytes| bytes.to_vec()))
             .map_err(|error| ResourceError::Transport(error.to_string()))
     }
 }
@@ -389,8 +388,8 @@ mod tests {
 
     #[async_trait]
     impl BodyChunks for Chunks {
-        async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, ResourceError> {
-            Ok((!self.0.is_empty()).then(|| self.0.remove(0)))
+        async fn next_chunk(&mut self) -> Result<Option<bytes::Bytes>, ResourceError> {
+            Ok((!self.0.is_empty()).then(|| self.0.remove(0).into()))
         }
     }
 
@@ -407,9 +406,9 @@ mod tests {
 
     #[async_trait]
     impl BodyChunks for ThenSilence {
-        async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, ResourceError> {
+        async fn next_chunk(&mut self) -> Result<Option<bytes::Bytes>, ResourceError> {
             match self.0.take() {
-                Some(bytes) => Ok(Some(bytes)),
+                Some(bytes) => Ok(Some(bytes.into())),
                 None => std::future::pending().await,
             }
         }

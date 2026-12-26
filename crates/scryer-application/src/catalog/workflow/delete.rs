@@ -540,7 +540,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", id),
                 )
             })?;
@@ -713,7 +713,7 @@ impl AppUseCase {
             }
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", item.title_id),
                 )
             })?;
@@ -771,7 +771,7 @@ impl AppUseCase {
                 .operation_type(format!("title_deletion:{}", accepted_title_ids.len()))
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&TitleDeletionProgress {
+                    scryer_codec::json::to_string(&TitleDeletionProgress {
                         status: JobRunStatus::Running.as_str().to_string(),
                         phase: "queued".to_string(),
                         total: accepted_title_ids.len(),
@@ -1008,7 +1008,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", item.title_id),
                 )
             })?;
@@ -1159,7 +1159,7 @@ impl AppUseCase {
             let item = &items[index];
             let Some(title) = titles.remove(&item.title_id) else {
                 results[index] = Some(Err(AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", item.title_id),
                 )));
                 delete_guards[index] = None;
@@ -1518,7 +1518,7 @@ impl AppUseCase {
         run: &mut JobRunRecord,
         progress: TitleDeletionProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         // Live updates remain available even if a checkpoint write fails.
         self.runtime
@@ -1556,7 +1556,7 @@ impl AppUseCase {
             .to_string(),
         );
         run.summary_text = Some(summary_text);
-        run.summary_json = serde_json::to_string(&summary).ok();
+        run.summary_json = scryer_codec::json::to_string(&summary).ok();
         run.error_text =
             (status == JobRunStatus::Failed).then(|| "all title deletions failed".to_string());
         run.completed_at = Some(completed_at);
@@ -1896,7 +1896,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::catalog::MEDIA_FILE_DELETION_ALREADY_RUNNING,
+                    crate::CatalogReason::MediaFileDeletionAlreadyRunning,
                     format!("a media file deletion is already running for {file_id}"),
                 )
             })?;
@@ -1990,7 +1990,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;
@@ -2002,7 +2002,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", media_file.title_id),
                 )
             })?;
@@ -2055,7 +2055,7 @@ impl AppUseCase {
                 self.ensure_paired_film_file_recyclable(other).await?;
             }
         } else if delete_from_disk {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk"));
+            return Err(AppError::validation_refused(crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk, "delete preview confirmation is required before deleting files on disk"));
         }
 
         Ok(library_id)
@@ -2146,7 +2146,7 @@ impl AppUseCase {
             .to_string(),
         );
         run.summary_text = Some(summary_text);
-        run.summary_json = serde_json::to_string(&MediaFileDeletionSummary {
+        run.summary_json = scryer_codec::json::to_string(&MediaFileDeletionSummary {
             file_id: file_id.to_string(),
             delete_from_disk,
             unmonitored,
@@ -2283,11 +2283,11 @@ impl AppUseCase {
             .await
         {
             Err(error)
-                if error.validation_reason()
-                    == Some(crate::error_reasons::film_link::DELETE_CHOICE_REQUIRED) =>
+                if error.validation_reason().and_then(crate::FilmLinkReason::parse)
+                    == Some(crate::FilmLinkReason::DeleteChoiceRequired) =>
             {
                 Err(AppError::validation_refused(
-                    crate::error_reasons::film_link::FILE_ONLY_DELETE_SHARED_FILE,
+                    crate::FilmLinkReason::FileOnlyDeleteSharedFile,
                     "this film file is shared with another title; delete it from the delete dialog, which asks which names go",
                 ))
             }
@@ -2335,7 +2335,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {}", file_id),
                 )
             })?;
@@ -2347,7 +2347,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {}", media_file.title_id),
                 )
             })?;
@@ -2361,7 +2361,7 @@ impl AppUseCase {
             MediaFileDiskDeletion::RemoveFileOnly
         } else if delete_from_disk {
             let confirmation = delete_confirmation.ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk")
+                AppError::validation_refused(crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk, "delete preview confirmation is required before deleting files on disk")
             })?;
             match disposal {
                 MediaFileJobDisposal::Confirmed | MediaFileJobDisposal::FileOnly => {
@@ -2663,7 +2663,7 @@ impl AppUseCase {
                 preview_fingerprint,
                 typed_confirmation,
             } = delete_confirmation.ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk")
+                AppError::validation_refused(crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk, "delete preview confirmation is required before deleting files on disk")
             })?;
             crate::library::user_delete::ensure_aggregate_delete_confirmation(
                 &preview.preview,
@@ -2680,7 +2680,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    crate::CatalogReason::TitleNotFound,
                     format!("title {title_id}"),
                 )
             })?;
@@ -2773,7 +2773,7 @@ impl AppUseCase {
         let mut library_ids = std::collections::BTreeSet::new();
         if delete_from_disk {
             let confirmation = delete_confirmation.ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::catalog::DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK, "delete preview confirmation is required before deleting files on disk")
+                AppError::validation_refused(crate::CatalogReason::DeletePreviewConfirmationRequiredBeforeDeletingFilesDisk, "delete preview confirmation is required before deleting files on disk")
             })?;
             let preview = self.preview_delete_media_files(actor, file_ids).await?;
             crate::library::user_delete::ensure_aggregate_delete_confirmation(
@@ -2904,7 +2904,7 @@ impl AppUseCase {
                 .await
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::catalog::MEDIA_FILE_DELETION_ALREADY_RUNNING,
+                        crate::CatalogReason::MediaFileDeletionAlreadyRunning,
                         format!(
                             "a media file deletion is already running for {}",
                             item.file_id
@@ -2926,7 +2926,7 @@ impl AppUseCase {
                 .operation_type(operation_type)
                 .owner(Some(actor.id.clone()))
                 .progress_json(
-                    serde_json::to_string(&MediaFileBatchProgress {
+                    scryer_codec::json::to_string(&MediaFileBatchProgress {
                         status: JobRunStatus::Running,
                         phase: MediaFileBatchPhase::Queued,
                         title_id: batch.title_id().map(str::to_string),
@@ -3241,15 +3241,15 @@ impl AppUseCase {
             if !file.main_file {
                 continue;
             }
-            match title.facet {
-                MediaFacet::Movie => {
+            match crate::facet_definition(&title.facet).title_files {
+                crate::TitleFiles::OnePrimary => {
                     if title.monitored {
                         film_title_ids.insert(file.title_id.clone());
                     }
                 }
                 // Titles of episodes in either facet: a film of theirs is a
                 // series movie, never the title itself.
-                MediaFacet::Series | MediaFacet::Anime => {
+                crate::TitleFiles::OnePerEpisode => {
                     if !file.series_movie_link_ids.is_empty() {
                         series_movies
                             .entry(file.title_id.clone())
@@ -3563,7 +3563,7 @@ impl AppUseCase {
         run: &mut JobRunRecord,
         progress: MediaFileBatchProgress,
     ) -> AppResult<()> {
-        run.progress_json = serde_json::to_string(&progress).ok();
+        run.progress_json = scryer_codec::json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
         let updated = self.services.events.job_runs.update_job_run(run).await?;
         *run = updated.clone();
@@ -3588,7 +3588,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         let completed_at = chrono::Utc::now();
         run.status = status;
-        run.progress_json = serde_json::to_string(&MediaFileBatchProgress {
+        run.progress_json = scryer_codec::json::to_string(&MediaFileBatchProgress {
             status,
             phase: MediaFileBatchPhase::Completed,
             title_id: summary.title_id.clone(),
@@ -3601,7 +3601,7 @@ impl AppUseCase {
         })
         .ok();
         run.summary_text = Some(summary_text);
-        run.summary_json = serde_json::to_string(&summary).ok();
+        run.summary_json = scryer_codec::json::to_string(&summary).ok();
         run.error_text = error_text;
         run.completed_at = Some(completed_at);
         run.updated_at = completed_at;
@@ -3654,7 +3654,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                    crate::CatalogReason::MediaFileNotFound,
                     format!("media file {file_id}"),
                 )
             })?;

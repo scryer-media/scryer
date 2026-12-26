@@ -1,6 +1,6 @@
 [package]
 name = "scryer-mock-apis"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 
 [[bin]]
@@ -9,6 +9,7 @@ path = "src/main.rs"
 
 [dependencies]
 axum = { version = "0.8", features = ["json"] }
+scryer-codec = { path = "../scryer-codec" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }

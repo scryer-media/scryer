@@ -129,7 +129,7 @@ async fn import_completed_download_with_identity_policy_for_download(
         .execution_coordinator
         .try_acquire_source(completed)
         .await
-        .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_ALREADY_BEING_IMPORTED, "this download is already being imported"))?;
+        .ok_or_else(|| AppError::validation_refused(crate::ImportReason::DownloadAlreadyBeingImported, "this download is already being imported"))?;
     let source = completed_download_identity(completed);
     let canonical = match canonical_download_id {
         Some(id) => Some(*id),
@@ -144,7 +144,7 @@ async fn import_completed_download_with_identity_policy_for_download(
             .await?
             .is_some()
     {
-        return Err(AppError::validation_refused(crate::error_reasons::import::DOWNLOAD_AWAITING_IMPORT_RETRY_RECONCILIATION, "this download is awaiting import retry reconciliation"));
+        return Err(AppError::validation_refused(crate::ImportReason::DownloadAwaitingImportRetryReconciliation, "this download is awaiting import retry reconciliation"));
     }
     let request = match prepare_completed_import_request(
         app,
@@ -550,7 +550,7 @@ async fn prepare_completed_import_request(
         .await?
         .into_iter()
         .find_map(|DownloadImportRecord { record, attributed }| {
-            serde_json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json)
+            scryer_codec::json::from_str::<StoredCompletedImportRequestPayload>(&record.payload_json)
                 .ok()
                 .and_then(|payload| match payload {
                     StoredCompletedImportRequestPayload::Current(payload) => {
@@ -607,7 +607,7 @@ async fn prepare_completed_import_request(
         .queue_import_request_with_identity_for_download(
             source_identity,
             import_type.as_str().to_string(),
-            serde_json::to_string(&CompletedImportRequestPayload {
+            scryer_codec::json::to_string(&CompletedImportRequestPayload {
                 completed: completed.clone(),
                 release_evidence: release_evidence.clone(),
                 target_title_id: resolved_target_title_id.clone(),
@@ -655,7 +655,7 @@ async fn validate_completed_import_source_and_mark_processing(
                 request.started_at,
             )
         };
-        let result_json = serde_json::to_string(&result).ok();
+        let result_json = scryer_codec::json::to_string(&result).ok();
         let _ = app
             .update_import_status_and_notify(&request.import_id, ImportStatus::Skipped, result_json)
             .await;
@@ -773,7 +773,7 @@ async fn finalize_completed_import_error(
             request.started_at,
         )
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     // Decide retryability BEFORE the status write: a `Failed` write emits an
     // `ImportRejected` domain event (history + notifications), which must not
     // fire for an attempt the tracked layer is about to re-run automatically.
@@ -800,6 +800,7 @@ pub(crate) fn completed_import_error_skip_reason(error: &AppError) -> Option<Imp
         Some(ImportSkipReason::ArchiveExtractionTimedOut)
     } else if error
         .validation_reason()
+        .and_then(crate::ArchiveExtractionReason::parse)
         .is_some_and(archive_extraction_waits_for_operator)
     {
         Some(ImportSkipReason::ArchiveExtractionBlocked)
@@ -819,14 +820,12 @@ pub(crate) fn completed_import_error_skip_reason(error: &AppError) -> Option<Imp
 /// Extraction refusals that stand until an operator retries the import: the
 /// archives failed every attempt, the workspace path is held by something
 /// else, or the extraction was blocked before its cause was recorded.
-fn archive_extraction_waits_for_operator(reason: &str) -> bool {
-    use crate::error_reasons::archive_extraction as extraction;
-    [
-        extraction::BLOCKED,
-        extraction::WORKSPACE_OCCUPIED,
-        extraction::HELD,
-    ]
-    .contains(&reason)
+fn archive_extraction_waits_for_operator(reason: crate::ArchiveExtractionReason) -> bool {
+    use crate::ArchiveExtractionReason as Reason;
+    match reason {
+        Reason::Blocked | Reason::WorkspaceOccupied | Reason::Held => true,
+        Reason::InProgress | Reason::Interrupted | Reason::Failed | Reason::PasswordRequired | Reason::TimedOut | Reason::Waiting => false,
+    }
 }
 
 /// Folder refusals that stay true until the operator changes a title's folder
@@ -858,7 +857,7 @@ mod poller_tests {
     fn a_destination_folder_that_changed_during_placement_is_retried() {
         let changed = AppError::RepositoryFailed {
             message: "the destination folder changed".into(),
-            reason: crate::error_reasons::import::DESTINATION_PARENT_CHANGED,
+            reason: crate::ImportReason::DestinationParentChanged.code(),
         };
         assert_eq!(completed_import_error_skip_reason(&changed), None);
         let result = ImportResult {

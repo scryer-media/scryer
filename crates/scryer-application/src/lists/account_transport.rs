@@ -1,5 +1,5 @@
 //! Host-owned account authentication transport. Tokens never cross public APIs.
-use super::refusal::{self, refused};
+use super::refusal::{ListReason, refused};
 use crate::{AppError, AppResult};
 use async_trait::async_trait;
 use scryer_domain::ListAccountCredential;
@@ -56,27 +56,27 @@ pub enum AuthFailureClass {
 /// The stable reason a client is told for an account authentication failure
 /// code, or `None` for a code outside `AUTH_FAILURE_CODES`. A client explains
 /// the failure from this, never from the message.
-pub fn auth_failure_reason(code: &str) -> Option<&'static str> {
+pub fn auth_failure_reason(code: &str) -> Option<ListReason> {
     Some(match code {
-        ACCESS_DENIED => refusal::ACCOUNT_AUTH_ACCESS_DENIED,
-        "authorization_failed" => refusal::ACCOUNT_AUTH_AUTHORIZATION_FAILED,
-        "busy" => refusal::ACCOUNT_AUTH_BUSY,
-        "instance_auth_required" => refusal::ACCOUNT_AUTH_INSTANCE_AUTH_REQUIRED,
-        "instance_auth_unavailable" => refusal::ACCOUNT_AUTH_INSTANCE_AUTH_UNAVAILABLE,
-        "invalid_provider_app" => refusal::ACCOUNT_AUTH_INVALID_PROVIDER_APP,
-        "invalid_provider_response" => refusal::ACCOUNT_AUTH_INVALID_PROVIDER_RESPONSE,
-        "invalid_request" => refusal::ACCOUNT_AUTH_INVALID_REQUEST,
-        "provider_not_configured" => refusal::ACCOUNT_AUTH_PROVIDER_NOT_CONFIGURED,
-        PROVIDER_REJECTED => refusal::ACCOUNT_AUTH_PROVIDER_REJECTED,
-        "provider_unavailable" => refusal::ACCOUNT_AUTH_PROVIDER_UNAVAILABLE,
-        RATE_LIMITED => refusal::ACCOUNT_AUTH_RATE_LIMITED,
-        RECONNECT_REQUIRED => refusal::ACCOUNT_AUTH_RECONNECT_REQUIRED,
-        "relay_unavailable" => refusal::ACCOUNT_AUTH_RELAY_UNAVAILABLE,
-        "transport_unavailable" => refusal::ACCOUNT_AUTH_TRANSPORT_UNAVAILABLE,
-        "unsupported_exchange" => refusal::ACCOUNT_AUTH_UNSUPPORTED_EXCHANGE,
-        "unsupported_poll" => refusal::ACCOUNT_AUTH_UNSUPPORTED_POLL,
-        "unsupported_provider" => refusal::ACCOUNT_AUTH_UNSUPPORTED_PROVIDER,
-        "unsupported_provider_app" => refusal::ACCOUNT_AUTH_UNSUPPORTED_PROVIDER_APP,
+        ACCESS_DENIED => ListReason::AccountAuthAccessDenied,
+        "authorization_failed" => ListReason::AccountAuthAuthorizationFailed,
+        "busy" => ListReason::AccountAuthBusy,
+        "instance_auth_required" => ListReason::AccountAuthInstanceAuthRequired,
+        "instance_auth_unavailable" => ListReason::AccountAuthInstanceAuthUnavailable,
+        "invalid_provider_app" => ListReason::AccountAuthInvalidProviderApp,
+        "invalid_provider_response" => ListReason::AccountAuthInvalidProviderResponse,
+        "invalid_request" => ListReason::AccountAuthInvalidRequest,
+        "provider_not_configured" => ListReason::AccountAuthProviderNotConfigured,
+        PROVIDER_REJECTED => ListReason::AccountAuthProviderRejected,
+        "provider_unavailable" => ListReason::AccountAuthProviderUnavailable,
+        RATE_LIMITED => ListReason::AccountAuthRateLimited,
+        RECONNECT_REQUIRED => ListReason::AccountAuthReconnectRequired,
+        "relay_unavailable" => ListReason::AccountAuthRelayUnavailable,
+        "transport_unavailable" => ListReason::AccountAuthTransportUnavailable,
+        "unsupported_exchange" => ListReason::AccountAuthUnsupportedExchange,
+        "unsupported_poll" => ListReason::AccountAuthUnsupportedPoll,
+        "unsupported_provider" => ListReason::AccountAuthUnsupportedProvider,
+        "unsupported_provider_app" => ListReason::AccountAuthUnsupportedProviderApp,
         _ => return None,
     })
 }
@@ -87,7 +87,7 @@ pub fn auth_failure(code: &str) -> AppError {
     let message = format!("{AUTH_FAILURE_PREFIX}{code}");
     match auth_failure_reason(code) {
         Some(reason) => refused(reason, message),
-        None => refused(refusal::ACCOUNT_AUTH_PROVIDER_REJECTED, message),
+        None => refused(ListReason::AccountAuthProviderRejected, message),
     }
 }
 
@@ -95,7 +95,7 @@ pub fn auth_failure(code: &str) -> AppError {
 /// `auth_failure` but carries the provider's requested pause.
 pub fn rate_limited_failure(retry_after: Option<std::time::Duration>) -> AppError {
     AppError::temporary_unavailable_reason(
-        refusal::ACCOUNT_AUTH_RATE_LIMITED,
+        ListReason::AccountAuthRateLimited.code(),
         format!("{AUTH_FAILURE_PREFIX}{RATE_LIMITED}"),
         retry_after,
     )
@@ -108,7 +108,7 @@ pub fn auth_failure_code(error: &AppError) -> Option<&str> {
         AUTH_FAILURE_CODES
             .iter()
             .copied()
-            .find(|code| auth_failure_reason(code) == Some(reason))
+            .find(|code| auth_failure_reason(code).is_some_and(|named| named.code() == reason))
     })
 }
 
@@ -117,9 +117,9 @@ pub fn auth_failure_code(error: &AppError) -> Option<&str> {
 /// layer asks here for the reason to send beside its own code.
 pub fn temporary_failure_reason(error: &AppError) -> Option<&'static str> {
     match error {
-        AppError::TemporaryUnavailable { .. } => {
-            auth_failure_code(error).and_then(auth_failure_reason)
-        }
+        AppError::TemporaryUnavailable { .. } => auth_failure_code(error)
+            .and_then(auth_failure_reason)
+            .map(ListReason::code),
         _ => None,
     }
 }
@@ -240,7 +240,7 @@ impl ListAccountAuthGateway for NullListAccountAuthGateway {
 }
 fn unavailable() -> AppError {
     refused(
-        refusal::ACCOUNT_AUTH_UNAVAILABLE,
+        ListReason::AccountAuthUnavailable,
         "list account authentication is unavailable",
     )
 }

@@ -1,0 +1,7 @@
+# Stop keeping the operator's MakeMKV registration key; every worker it was
+# handed to is told to drop it. Needs the operator's yes. Variables: none.
+mutation RemoveOpticalMakemkvKey {
+  removeOpticalMakemkvKey {
+    makemkvKeySet
+  }
+}

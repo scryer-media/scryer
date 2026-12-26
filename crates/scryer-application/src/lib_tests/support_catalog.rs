@@ -80,6 +80,13 @@ pub(crate) struct MockTitleRepo {
     /// `title_search_terms` only, so they are kept apart here too: a read of
     /// the row never returns them, and only the index reads below do.
     pub(super) index_only_names: Arc<Mutex<HashMap<String, Vec<scryer_domain::TaggedAlias>>>>,
+    /// Lookup keys that a title of an unreadable facet answers to, with that
+    /// title's year.
+    pub(super) unreadable_title_years: Arc<Mutex<HashMap<String, Option<i32>>>>,
+    /// Reads of whether there is any such title, and of the ones a set of
+    /// lookup keys names.
+    pub(super) unreadable_title_checks: AtomicUsize,
+    pub(super) unreadable_title_year_reads: AtomicUsize,
     /// The library store the fixture's libraries live in, so folder writes
     /// are checked against the configured roots the way the real store
     /// checks them.
@@ -288,6 +295,17 @@ impl JobRunRepository for RecordingJobRunRepo {
                 .collect(),
             limit,
         ))
+    }
+
+    async fn count_undismissed_failed_job_runs(
+        &self,
+        job_keys: &[JobKey],
+        actor_user_id: Option<&str>,
+    ) -> AppResult<u64> {
+        let runs = self
+            .list_undismissed_failed_job_runs(job_keys, actor_user_id, usize::MAX)
+            .await?;
+        Ok(runs.len() as u64)
     }
 
     async fn dismiss_failed_job_runs(
@@ -848,7 +866,7 @@ impl TitleRepository for MockTitleRepo {
             .iter()
             .filter(|tag| !crate::is_reserved_title_tag(tag))
             .count();
-        if user_tag_count > crate::MAX_USER_TAGS_PER_TITLE {
+        if !crate::title_tag_count_allowed(user_tag_count, title.tags.len()) {
             return Err(AppError::Validation(format!(
                 "a title can carry at most {} tags; this change would leave it with {user_tag_count}",
                 crate::MAX_USER_TAGS_PER_TITLE
@@ -1009,6 +1027,24 @@ impl TitleRepository for MockTitleRepo {
             keys,
         );
         self.rows_of(found).await
+    }
+
+    async fn unreadable_title_years_by_lookup_keys(
+        &self,
+        keys: &[String],
+    ) -> AppResult<Vec<Option<i32>>> {
+        self.unreadable_title_year_reads
+            .fetch_add(1, Ordering::SeqCst);
+        let years = self.unreadable_title_years.lock().await;
+        Ok(keys
+            .iter()
+            .filter_map(|key| years.get(key).copied())
+            .collect())
+    }
+
+    async fn may_hold_unreadable_titles(&self) -> AppResult<bool> {
+        self.unreadable_title_checks.fetch_add(1, Ordering::SeqCst);
+        Ok(!self.unreadable_title_years.lock().await.is_empty())
     }
 
     async fn find_titles_by_lookup_key_shapes(&self, keys: &[String]) -> AppResult<Vec<Title>> {
@@ -1283,15 +1319,9 @@ impl TitleRepository for MockTitleRepo {
             .find(|existing| existing.id == outcome.title.id)
             .expect("reused title should remain stored");
         if let Some(profile_id) = options_patch.quality_profile_id {
-            existing
-                .tags
-                .retain(|tag| !tag.starts_with("scryer:quality-profile:"));
-            if let Some(profile_id) = profile_id.filter(|profile_id| !profile_id.trim().is_empty())
-            {
-                existing
-                    .tags
-                    .push(format!("scryer:quality-profile:{}", profile_id.trim()));
-            }
+            existing.options.quality_profile_id = profile_id
+                .map(|profile_id| profile_id.trim().to_string())
+                .filter(|profile_id| !profile_id.is_empty());
         }
 
         Ok(CreateTitleOutcome {
@@ -1359,7 +1389,9 @@ impl TitleRepository for MockTitleRepo {
                     && item.facet == title.facet
                     && (item.title_id.is_none()
                         || (title.facet == MediaFacet::Movie
-                            && item.reason_code == crate::location::conflicts::PENDING_REASON))
+                            && item
+                                .reason_code
+                                .is(crate::location::conflicts::PENDING_REASON)))
             })
             .ok_or_else(|| {
                 AppError::Validation(format!(
@@ -1521,7 +1553,7 @@ impl TitleRepository for MockTitleRepo {
         id: &str,
         name: Option<String>,
         facet: Option<MediaFacet>,
-        tags: Option<Vec<String>>,
+        settings: Option<scryer_domain::TitleSettingsPatch>,
         root_folder_id: Option<String>,
     ) -> AppResult<Title> {
         let mut list = self.store.lock().await;
@@ -1548,8 +1580,11 @@ impl TitleRepository for MockTitleRepo {
             title.facet = facet;
         }
 
-        if let Some(tags) = tags {
-            title.tags = tags;
+        if let Some(settings) = settings {
+            settings.apply_to_options(&mut title.options);
+            if let Some(labels) = settings.labels {
+                title.tags = labels;
+            }
         }
 
         if let Some(root_folder_id) = root_folder_id {
@@ -1582,11 +1617,17 @@ impl TitleRepository for MockTitleRepo {
         // under the old facet go with it.
         if let Some(facet) = facet {
             title.facet = facet;
-            title.tags.retain(|tag| {
+            // The store drops by the legacy prefix the plan names, through the
+            // synthesised bag; the layout flag is the store's alone.
+            let library_layout_applied = title.options.library_layout_applied;
+            let mut bag = title.legacy_tag_bag();
+            bag.retain(|tag| {
                 !drop_tag_prefixes
                     .iter()
                     .any(|prefix| tag.starts_with(prefix))
             });
+            title.assign_from_tag_bag(&bag);
+            title.options.library_layout_applied = library_layout_applied;
         }
         Ok(())
     }
@@ -1655,25 +1696,18 @@ impl TitleRepository for MockTitleRepo {
                 .retain(|candidate| candidate.source != external_id.source);
             title.external_ids.push(external_id);
         }
-        // The community layout availability tag is the one hydration-derived
-        // reserved tag tests read back, so only it is merged here.
-        let layout_prefix = scryer_domain::COMMUNITY_LAYOUT_TAG_PREFIX;
-        if metadata
-            .removed_tag_prefixes
-            .iter()
-            .any(|prefix| prefix == layout_prefix)
-        {
-            title.tags.retain(|tag| !tag.starts_with(layout_prefix));
+        let facts = metadata.anime_facts;
+        if facts.mal_score.is_some() {
+            title.anime_facts.mal_score = facts.mal_score;
         }
-        for tag in metadata
-            .extra_tags
-            .iter()
-            .filter(|tag| tag.starts_with(layout_prefix))
-        {
-            title
-                .tags
-                .retain(|existing| !existing.starts_with(layout_prefix));
-            title.tags.push(tag.clone());
+        if facts.media_type.is_some() {
+            title.anime_facts.media_type = facts.media_type;
+        }
+        if facts.status.is_some() {
+            title.anime_facts.status = facts.status;
+        }
+        if let Some(available) = metadata.community_layout_available {
+            title.options.community_layout_available = available;
         }
         Ok(title.clone())
     }
@@ -1682,7 +1716,6 @@ impl TitleRepository for MockTitleRepo {
         &self,
         id: &str,
         external_ids: Vec<ExternalId>,
-        tags: Vec<String>,
     ) -> AppResult<Title> {
         let mut list = self.store.lock().await;
         let title = list
@@ -1690,7 +1723,7 @@ impl TitleRepository for MockTitleRepo {
             .find(|entry| entry.id == id)
             .ok_or_else(|| AppError::NotFound(format!("title {}", id)))?;
         title.external_ids = external_ids;
-        title.tags = tags;
+        title.anime_facts = scryer_domain::AnimeFacts::default();
         Ok(title.clone())
     }
 

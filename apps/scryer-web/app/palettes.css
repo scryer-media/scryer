@@ -2105,6 +2105,13 @@ html[data-style="GLASS"] [id^="title-context-panel"] {
     var(--glass-lift) !important;
 }
 
+/* On a phone the title panel is the page, so it reaches both edges. */
+@media (max-width: 639px) {
+  html[data-style="GLASS"] [id^="title-context-panel"] {
+    border-radius: 0 !important;
+  }
+}
+
 html[data-style="GLASS"]
   [data-slot="sidebar"]:not([data-mobile="true"])
   [data-slot="sidebar-header"] {

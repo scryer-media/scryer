@@ -75,7 +75,7 @@ pub fn video_encoder(arguments: &[String]) -> AppResult<PlannedEncoder> {
                 facts.push(RefusalFact::new(refusal::ENCODER_FACT, named));
             }
             AppError::validation_refused_with_facts(
-                refusal::EXPERT_ENCODER_UNKNOWN,
+                refusal::JobReason::ExpertEncoderUnknown.code(),
                 "The video arguments do not name an AV1 or HEVC encoder a transcode runs.",
                 facts,
             )
@@ -147,7 +147,7 @@ mod tests {
         let error = video_encoder(&words("-c:v mpeg2video")).unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(refusal::EXPERT_ENCODER_UNKNOWN)
+            Some(refusal::JobReason::ExpertEncoderUnknown.code())
         );
     }
 

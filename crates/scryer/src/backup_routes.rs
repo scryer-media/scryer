@@ -294,7 +294,7 @@ async fn load_backup_metadata(backup_dir: &Path, filename: &str) -> Result<Backu
             format!("backup metadata not found: {}", error.words()),
         )
     })?;
-    serde_json::from_slice::<BackupInfo>(&bytes)
+    scryer_codec::json::from_slice::<BackupInfo>(&bytes)
         .map_err(|error| AppError::Repository(format!("backup metadata is invalid: {error}")))
 }
 

@@ -25,7 +25,9 @@ pub const MAX_NAME_CHARS: usize = 64;
 pub const MAX_FFMPEG_PATH_CHARS: usize = 1024;
 /// The longest a scratch folder may be, in characters.
 pub const MAX_SCRATCH_DIR_CHARS: usize = 4096;
-/// The ffmpeg a host runs when none is named: whatever its `PATH` finds.
+/// Stored for a host no ffmpeg is named for: its worker runs the ffmpeg
+/// shipped with it, at `ffmpeg/ffmpeg` beside the worker's own program, and
+/// never looks on the host's `PATH`.
 pub const DEFAULT_FFMPEG_PATH: &str = "ffmpeg";
 
 /// An SSH host as stored.
@@ -35,10 +37,13 @@ pub struct TranscodeSshHost {
     pub name: String,
     /// The SSH tunnel proxy configuration the host is reached through.
     pub proxy_config_id: String,
-    /// The ffmpeg to run: a bare program name found on the host's `PATH`, or
-    /// an absolute path.
+    /// [`DEFAULT_FFMPEG_PATH`] for the ffmpeg shipped with the worker, or the
+    /// absolute path of another, which is not supported and does no disc or
+    /// menu work.
     pub ffmpeg_path: String,
-    /// The absolute path of the host's `scryer-transcode-worker`.
+    /// The absolute path of the host's `scryer-transcode-worker`. The operator
+    /// installs it there with the rest of its release archive: the helper and
+    /// the `ffmpeg` folder stay beside it.
     pub worker_path: String,
     /// The folder on the host a pass writes its output to before Scryer
     /// takes it.
@@ -66,7 +71,8 @@ pub struct TranscodeSshHostView {
 pub struct TranscodeSshHostInput {
     pub name: String,
     pub proxy_config_id: String,
-    /// `None` or blank runs [`DEFAULT_FFMPEG_PATH`].
+    /// `None`, blank or [`DEFAULT_FFMPEG_PATH`] runs the ffmpeg shipped with
+    /// the worker.
     pub ffmpeg_path: Option<String>,
     /// The absolute path of the host's `scryer-transcode-worker`.
     pub worker_path: String,
@@ -75,19 +81,22 @@ pub struct TranscodeSshHostInput {
 }
 
 pub fn not_found(id: &str) -> AppError {
-    AppError::not_found_reason(refusal::NOT_FOUND, format!("SSH transcode host {id}"))
+    AppError::not_found_reason(
+        refusal::SshHostReason::NotFound.code(),
+        format!("SSH transcode host {id}"),
+    )
 }
 
 pub fn name_taken(name: &str) -> AppError {
     AppError::validation_refused(
-        refusal::NAME_TAKEN,
+        refusal::SshHostReason::NameTaken.code(),
         format!("Another SSH transcode host is named {name:?}."),
     )
 }
 
 pub fn limit_reached() -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::LIMIT_REACHED,
+        refusal::SshHostReason::LimitReached.code(),
         format!("At most {MAX_SSH_HOSTS} SSH transcode hosts can be registered."),
         vec![RefusalFact::new(
             refusal::MAX_SSH_HOSTS_FACT,
@@ -101,13 +110,13 @@ fn checked_name(name: &str) -> AppResult<String> {
     let name = name.trim().to_string();
     if name.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::NAME_REQUIRED,
+            refusal::SshHostReason::NameRequired.code(),
             "An SSH transcode host needs a name.",
         ));
     }
     if name.chars().count() > MAX_NAME_CHARS {
         return Err(AppError::validation_refused_with_facts(
-            refusal::NAME_TOO_LONG,
+            refusal::SshHostReason::NameTooLong.code(),
             format!("An SSH transcode host's name is at most {MAX_NAME_CHARS} characters."),
             vec![RefusalFact::new(
                 refusal::MAX_NAME_CHARS_FACT,
@@ -125,18 +134,18 @@ fn posix_path_with_backslash(path: &str) -> bool {
     path.starts_with('/') && path.contains('\\')
 }
 
-/// The ffmpeg path as stored: blank becomes [`DEFAULT_FFMPEG_PATH`]; a bare
-/// program name or an absolute path is kept as written. It is an argument
-/// of the worker's command, so it may not start with `-`.
+/// The ffmpeg path as stored: blank becomes [`DEFAULT_FFMPEG_PATH`], the
+/// ffmpeg shipped with the worker; an absolute path is kept as written. Any
+/// other program name is refused: nothing is looked up on the host's `PATH`.
 pub fn checked_ffmpeg_path(path: Option<&str>) -> AppResult<String> {
     let path = path.map(str::trim).unwrap_or_default();
-    if path.is_empty() {
+    if path.is_empty() || path == DEFAULT_FFMPEG_PATH {
         return Ok(DEFAULT_FFMPEG_PATH.to_string());
     }
     let invalid = || {
         AppError::validation_refused_with_facts(
-            refusal::FFMPEG_PATH_INVALID,
-            "The ffmpeg path must be a program name or an absolute path.",
+            refusal::SshHostReason::FfmpegPathInvalid.code(),
+            "The ffmpeg path must be an absolute path, or left empty for the ffmpeg that comes with the worker.",
             vec![RefusalFact::new(
                 refusal::MAX_PATH_CHARS_FACT,
                 MAX_FFMPEG_PATH_CHARS.to_string(),
@@ -144,17 +153,13 @@ pub fn checked_ffmpeg_path(path: Option<&str>) -> AppResult<String> {
         )
     };
     if path.chars().count() > MAX_FFMPEG_PATH_CHARS
-        || path.starts_with('-')
         || path.chars().any(char::is_control)
         || posix_path_with_backslash(path)
+        || AbsolutePath::parse(path).is_err()
     {
         return Err(invalid());
     }
-    let bare = !path.contains(['/', '\\']) && !path.contains(':') && path != "." && path != "..";
-    if bare || AbsolutePath::parse(path).is_ok() {
-        return Ok(path.to_string());
-    }
-    Err(invalid())
+    Ok(path.to_string())
 }
 
 /// The worker path as stored: an absolute POSIX or Windows path, written in
@@ -165,13 +170,13 @@ pub fn checked_worker_path(path: &str) -> AppResult<String> {
     let path = path.trim();
     if path.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::WORKER_PATH_REQUIRED,
+            refusal::SshHostReason::WorkerPathRequired.code(),
             "An SSH transcode host needs the path of its scryer-transcode-worker.",
         ));
     }
     let invalid = || {
         AppError::validation_refused_with_facts(
-            refusal::WORKER_PATH_INVALID,
+            refusal::SshHostReason::WorkerPathInvalid.code(),
             "The worker path must be an absolute path on the host.",
             vec![RefusalFact::new(
                 refusal::MAX_PATH_CHARS_FACT,
@@ -197,13 +202,13 @@ pub fn checked_scratch_dir(dir: &str) -> AppResult<String> {
     let dir = dir.trim();
     if dir.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::SCRATCH_DIR_REQUIRED,
+            refusal::SshHostReason::ScratchDirRequired.code(),
             "An SSH transcode host needs a scratch folder.",
         ));
     }
     let invalid = || {
         AppError::validation_refused_with_facts(
-            refusal::SCRATCH_DIR_INVALID,
+            refusal::SshHostReason::ScratchDirInvalid.code(),
             "The scratch folder must be an absolute path on the host.",
             vec![RefusalFact::new(
                 refusal::MAX_PATH_CHARS_FACT,
@@ -227,7 +232,7 @@ pub fn checked_scratch_dir(dir: &str) -> AppResult<String> {
 fn check_scratch_dir_characters(dir: &str) -> AppResult<()> {
     if dir.chars().any(|c| c == '%' || c.is_control()) {
         return Err(AppError::validation_refused(
-            refusal::SCRATCH_DIR_UNSAFE,
+            refusal::SshHostReason::ScratchDirUnsafe.code(),
             "The scratch folder must not contain % or control characters.",
         ));
     }
@@ -255,7 +260,7 @@ impl AppUseCase {
     async fn check_ssh_host_proxy(&self, proxy_config_id: &str, enabled: bool) -> AppResult<()> {
         if proxy_config_id.is_empty() {
             return Err(AppError::validation_refused(
-                refusal::PROXY_REQUIRED,
+                refusal::SshHostReason::ProxyRequired.code(),
                 "An SSH transcode host needs an SSH tunnel proxy to be reached through.",
             ));
         }
@@ -267,19 +272,19 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::PROXY_NOT_FOUND,
+                    refusal::SshHostReason::ProxyNotFound.code(),
                     format!("No proxy configuration has the id {proxy_config_id}."),
                 )
             })?;
         if proxy.provider_type != scryer_domain::ProxyProviderType::SshTunnel {
             return Err(AppError::validation_refused(
-                refusal::PROXY_NOT_SSH_TUNNEL,
+                refusal::SshHostReason::ProxyNotSshTunnel.code(),
                 "An SSH transcode host is reached through an SSH tunnel proxy.",
             ));
         }
         if enabled && !proxy.is_enabled {
             return Err(AppError::validation_refused(
-                refusal::PROXY_DISABLED,
+                refusal::SshHostReason::ProxyDisabled.code(),
                 "An enabled SSH transcode host needs its SSH tunnel proxy turned on.",
             ));
         }
@@ -307,7 +312,7 @@ impl AppUseCase {
         };
         let (reason, message) = if enabled_only {
             (
-                crate::error_reasons::integration::PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS,
+                crate::IntegrationReason::ProxyConfigUsedByEnabledTranscodeSshHosts,
                 format!(
                     "proxy config is how {} enabled SSH transcode host(s) are reached, {first:?} among them",
                     names.len()
@@ -315,7 +320,7 @@ impl AppUseCase {
             )
         } else {
             (
-                crate::error_reasons::integration::PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS,
+                crate::IntegrationReason::ProxyConfigUsedByTranscodeSshHosts,
                 format!(
                     "proxy config is how {} SSH transcode host(s) are reached, {first:?} among them",
                     names.len()

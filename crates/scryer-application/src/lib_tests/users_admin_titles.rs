@@ -89,8 +89,8 @@ async fn a_permission_manager_lists_users_but_gains_no_other_user_call() {
         .await
         .expect_err("setting a password still needs Manage Users");
     assert_eq!(
-        refused.reason(),
-        Some(crate::error_reasons::authorization::ACTION_PERMISSION_DENIED)
+        crate::AuthorizationReason::of(&refused),
+        Some(crate::AuthorizationReason::ActionPermissionDenied)
     );
 
     let curator = test_user_with_app_permissions(
@@ -102,8 +102,8 @@ async fn a_permission_manager_lists_users_but_gains_no_other_user_call() {
         .await
         .expect_err("neither permission refuses the listing");
     assert_eq!(
-        refused.reason(),
-        Some(crate::error_reasons::authorization::ACTION_PERMISSION_DENIED)
+        crate::AuthorizationReason::of(&refused),
+        Some(crate::AuthorizationReason::ActionPermissionDenied)
     );
 }
 
@@ -320,8 +320,8 @@ async fn create_user_rejects_anonymous_username() {
         panic!("anonymous username should be reserved");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution)
     );
     assert!(message.contains("anonymous is reserved"));
 }
@@ -339,8 +339,8 @@ async fn ensure_default_admin_rejects_anonymous_username() {
         panic!("anonymous default admin username should be reserved");
     };
     assert_eq!(
-        reason,
-        crate::error_reasons::security::ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION
+        crate::SecurityReason::parse(reason),
+        Some(crate::SecurityReason::AnonymousReservedAuthlessAuditAttribution)
     );
     assert!(message.contains("anonymous is reserved"));
 }
@@ -1254,6 +1254,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
 
     *download_client.queue_items.lock().await = vec![
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1302,6 +1303,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             attention_source_fault: None,
         },
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,
@@ -1350,6 +1352,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             attention_source_fault: None,
         },
         DownloadQueueItem {
+            post_processing_stage: None,
             supports_pause: true,
             supports_resume: true,
             client_job_protocol: None,

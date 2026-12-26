@@ -2,6 +2,7 @@ import * as React from "react";
 import { Check, type LucideIcon } from "lucide-react";
 
 import { Choice } from "@/components/setup/tv/tv-kit";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 
 import "./tv-title.css";
 
@@ -36,6 +37,7 @@ export function TvMenu({
   const menu = React.useRef<HTMLDivElement | null>(null);
   const heading = React.useId();
   const close = React.useEffectEvent(onClose);
+  useBackLayer(true, onClose, "menu");
 
   React.useEffect(() => {
     const opener = document.activeElement;
@@ -82,7 +84,6 @@ export function TvMenu({
           ref={menu}
           className="tva-menu-list"
           role="menu"
-          data-state="open"
           data-tvf-trap=""
           data-tvf-scroll=""
           aria-labelledby={heading}

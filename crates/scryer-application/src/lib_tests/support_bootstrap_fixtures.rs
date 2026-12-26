@@ -669,6 +669,8 @@ pub(super) fn bootstrap_with_metadata_gateway_settings_and_titles(
 
 pub(crate) fn make_due_hydration_title(id: &str, facet: MediaFacet, tvdb_id: i64) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: format!("Title {id}"),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
@@ -1708,6 +1710,7 @@ impl MetadataGateway for FixedBatchSearchMetadataGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
@@ -1893,7 +1896,7 @@ pub(super) fn build_test_unmatched_item(
         display_name: display_name.to_string(),
         query: query.to_string(),
         year_hint,
-        reason_code: "no_metadata_match".to_string(),
+        reason_code: crate::LibraryScanReason::NoMetadataMatch.into(),
         error_message: None,
         search_attempts: vec![],
         size_bytes: None,
@@ -2129,6 +2132,7 @@ pub(super) fn queue_history_fixture_item(
     last_updated_at: i64,
 ) -> DownloadQueueItem {
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
@@ -2232,7 +2236,7 @@ pub(super) async fn insert_tracked_download_snapshot(
                 client_id: "primary".to_string(),
                 client_type: "nzbget".to_string(),
                 title_id,
-                facet,
+                facet: crate::RecordedFacet::from_stored(facet),
                 source_title,
                 state,
                 status: scryer_domain::TrackedDownloadStatus::Warning,
@@ -2299,6 +2303,7 @@ pub(super) fn failed_history_item(
     title_name: &str,
 ) -> DownloadQueueItem {
     DownloadQueueItem {
+        post_processing_stage: None,
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,

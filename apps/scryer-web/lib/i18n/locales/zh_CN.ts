@@ -99,15 +99,19 @@ const zh_CN: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_DISABLED": "API 密钥拥有者已禁用。",
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS": "API 密钥拥有者已不存在。",
   "error.reason.API_KEY_VALUE_INVALID": "API 密钥无效。",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "只能为 API 密钥授予您拥有的权限。",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "只能为 API 密钥授予您拥有的权限。",
   "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "API 密钥不能管理用户或权限。",
   "error.reason.API_KEY_LIBRARY_NOT_FOUND": "为此 API 密钥选择的媒体库不存在。",
   "error.reason.API_KEY_NOT_FOUND": "您没有使用此 ID 的有效 API 密钥。",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "此 API 密钥未获授权执行此操作。",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "此 API 密钥未获授权执行此操作。",
   "apiKeys.permissions.selectEverything": "全部授予",
-  "apiKeys.permissions.description": "密钥只能执行此处授予且您本人也有权执行的操作。密钥永远不能管理用户或权限。",
+  "apiKeys.permissions.description":
+    "密钥只能执行此处授予且您本人也有权执行的操作。密钥永远不能管理用户或权限。",
   "apiKeys.permissions.mcpAccess": "允许 MCP",
-  "apiKeys.permissions.mcpAccessDescription": "允许 AI 助手通过 Scryer 的 MCP 端点使用此密钥。",
+  "apiKeys.permissions.mcpAccessDescription":
+    "允许 AI 助手通过 Scryer 的 MCP 端点使用此密钥。",
   "apiKeys.permissions.chooseSome": "请为此 API 密钥至少选择一项权限。",
   "apiKeys.permissions.unableToSave": "无法保存此 API 密钥的访问权限。",
   "apiKeys.permissions.fullAccess": "完全访问",
@@ -168,6 +172,16 @@ const zh_CN: LocaleDictionary = {
     "额外文件排入队列只支持作品与单一集数范围。",
   "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
     "额外文件的作品排入队列只支持电影作品。",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_ID_UNKNOWN":
+    "AniDB 中不存在此 AniDB ID。",
+  "error.reason.CATALOG_ANIME_SERIES_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB 中没有此剧集的可用记录。",
+  "error.reason.CATALOG_ANIME_SERIES_CREATE_DISABLED":
+    "元数据服务目前不会根据 AniDB 或 MyAnimeList ID 添加剧集。",
+  "error.reason.CATALOG_ANIME_SERIES_MAL_ID_UNKNOWN":
+    "未找到与此 MyAnimeList ID 对应的剧集。",
+  "error.reason.CATALOG_ANIME_SERIES_PENDING":
+    "此动漫的元数据仍在收集中。请稍后重试。",
   "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
     "合集范围不支持最佳发布搜索。",
   "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND": "找不到黑名单项目。",
@@ -567,6 +581,8 @@ const zh_CN: LocaleDictionary = {
     "无法使用下载客户端设置中的文件夹 {{folder}}。请确认它是 Scryer 可以访问的现有文件夹的完整路径。",
   "error.weaverVersionUnsupportedNamed":
     "Torrent 需要 Weaver {{requiredVersion}} 或更新版本；此 Weaver 报告的版本为 {{reportedVersion}}。",
+  "error.downloadSubmitPayloadTooLargeForClientNamed":
+    "下载客户端 {{clientName}} 无法接收此发布：所需的请求大小为 {{requestBytes}}，而此客户端的上限为 {{limitBytes}}。",
   "error.unprovenLinkLeftBehindNamed":
     "在目的地创建的链接无法证明是来源文件，且无法移除，因此仍位于 {{leftBehindPath}}。来源已保留；再试之前请先检查该路径。",
   "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
@@ -1566,6 +1582,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIBRARY_ROOT_ID_REQUIRED":
     "该文件夹已是此媒体库的根目录。请保留现有的根目录，不要再次添加。",
   "error.reason.LIBRARY_ROOT_REQUIRED": "媒体库至少需要一个根目录。",
+  "error.reason.LIBRARY_HOLDS_UNREADABLE_TITLES":
+    "此媒体库或根目录中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法移除。",
   "error.reason.LIBRARY_ROOT_TITLES_BUSY":
     "要移除的根目录下有作品正在移动或删除。完成后请再试一次。",
   "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "媒体库扫描已在执行中。",
@@ -1635,6 +1653,8 @@ const zh_CN: LocaleDictionary = {
     "比较期间目的地已变更。已保留来源；请在文件不再变动时再试一次。",
   "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
     "目的地副本已不再保有此次移动证实与来源相同的内容。已保留来源；请重试以再次比较文件。",
+  "error.reason.LOCATION_DESTINATION_HOLDS_UNREADABLE_TITLES":
+    "目的地中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法将作品移动到那里。",
   "error.reason.LOCATION_DESTINATION_NO_SPACE":
     "目的地没有足够的可用空间存放此文件。已保留来源；请释出空间后再试一次。",
   "error.reason.LOCATION_DESTINATION_OCCUPIED":
@@ -2325,6 +2345,8 @@ const zh_CN: LocaleDictionary = {
     "此插件在此版本的 Scryer 上已被封锁，因此无法测试。",
   "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
     "此目标未编译插件 brotli 解压缩功能。",
+  "error.reason.PLUGIN_BUILT_INTO_HOST":
+    "此插件内建于 Scryer，并随 Scryer 一起更新。",
   "error.reason.PLUGIN_BUNDLED_PLUGIN":
     "这是内建的插件；上传本地建置前，请先卸载任何已下载的覆写版本。",
   "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
@@ -2380,6 +2402,10 @@ const zh_CN: LocaleDictionary = {
     "元件取代变更了插件身分。",
   "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
     "插件升级被已安装的元件封锁。",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_IMPORTED":
+    "插件声明了由 Scryer 保存的数据，但其元件未导入用于访问这些数据的接口。",
+  "error.reason.PLUGIN_HELD_PAYLOAD_NOT_DECLARED":
+    "插件的元件导入了用于访问 Scryer 所保存数据的接口，但其描述未声明这些数据。",
   "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
     "解压缩后的内容超过大小上限。",
   "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
@@ -2660,6 +2686,13 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_EPISODE_NOT_FOUND": "找不到该集。",
   "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
     "测试剧集或动漫规则时必须选择集数。",
+  "error.reason.RULE_FACETS_UNREADABLE":
+    "无法读取此规则所限定的媒体类型。请先选择其媒体类型，再启用规则。",
+  "error.reason.RULE_TAG_FILTER_UNREADABLE":
+    "无法读取此规则所限定的标签。请先选择其标签，再启用规则。",
+  "error.reason.RULE_EVALUATION_PHASE_UNREADABLE":
+    "此版本的 Scryer 不知道何时评估此规则，因此无法启用。",
+  "error.reason.RULE_FACET_INVALID": "请仅为此规则选择 Scryer 支持的媒体类型。",
   "error.reason.RULE_FAILED_BUILD_RULES_ENGINE": "无法创建规则引擎。",
   "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
     "索引器语言过多，无法进行评分预览。",
@@ -2732,8 +2765,14 @@ const zh_CN: LocaleDictionary = {
   "error.reason.RULE_VALIDATION_FAILED": "规则验证失败。",
   "error.reason.RULE_VERSION_INVALID": "此版本不是有效的语意化版本。",
   "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "票数不能为负数。",
+  "error.reason.RULE_TEST_DETAILS_URL_UNSUPPORTED":
+    "详情链接必须是 AnimeBytes 或 Nyaa 上的种子页面。",
   "error.reason.RULE_TEST_INFO_HASH_INVALID":
     "信息哈希必须是 40 位十六进制数字或 32 个 base32 字符。",
+  "error.reason.SCRIPTS_FACET_INVALID":
+    "请仅为此脚本选择 Scryer 支持的媒体类型。",
+  "error.reason.SCRIPTS_FACETS_UNREADABLE":
+    "无法读取此脚本所限定的媒体类型。请先选择其媒体类型，再启用脚本。",
   "error.reason.SCRIPTS_SCHEDULE_INVALID": "脚本计划无效。",
   "error.reason.STANDBY_NOT_FOUND": "此已保存的候选版本已不存在。",
   "error.reason.STANDBY_NOT_AVAILABLE":
@@ -3330,6 +3369,8 @@ const zh_CN: LocaleDictionary = {
     "Scryer 已在使用此网络设置，无须重新启动。",
   "error.reason.NETWORK_RESTART_UNAVAILABLE":
     "Scryer 无法在此自行重新启动。请以您启动它的方式重新启动。",
+  "error.reason.SETTINGS_DISCOVERY_COUNTRY_INVALID":
+    "请按两位字母代码选择国家/地区。",
   "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
     "延迟配置文件目录无效。",
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
@@ -3337,6 +3378,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID": "做种配置文件无效。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
     "此下载客户端无法删除下载的文件。",
+  "error.reason.DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT":
+    "此下载客户端无法接收此发布：所需的请求超出 Scryer 向此客户端发送的大小上限。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
     "导入仍在使用此下载的文件。请在保留文件的情况下移除，或稍后再试。",
   "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
@@ -3427,6 +3470,8 @@ const zh_CN: LocaleDictionary = {
     "无法重新开始 Prowlarr 探索",
   "error.fallback.failedToSave": "无法保存",
   "error.fallback.failedToUpdateFacetVisibility": "无法更新要显示的媒体类型。",
+  "error.fallback.failedToUpdateDiscoveryShowAdult":
+    "无法更新是否显示成人作品。",
   "error.fallback.failedToUpdateSponsorPreference": "无法更新赞助偏好设置。",
   "error.fallback.importFailed": "导入失败",
   "error.fallback.theCreateResultIsUncertainReloadOAuthApplicationsBeforeTryingAgain":
@@ -3909,6 +3954,26 @@ const zh_CN: LocaleDictionary = {
   "settings.trustedProxiesSaveError": "无法保存受信任的 Proxy 设置。",
   "mediaInfo.discIntactImport":
     "光碟镜像将作为单一文件导入。若为剧集，请为各单集明确对应已制作的标题。",
+  "mediaInfo.dvdNavigation.DYNAMIC_NAVIGATION":
+    "此标题播放什么由光盘自身的命令决定，因此无法得知其内容。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAINS_NOT_LINKED":
+    "此标题的各部分没有按光盘列出的顺序相连，因此无法得知播放顺序。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_REVISITED":
+    "此标题会返回已经离开的部分，因此无法得知播放顺序。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_LOOP":
+    "此标题的最后一部分又链接回标题内部，因此没有明确的结尾。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_ANGLES":
+    "此标题有多个部分和多个摄像机角度，因此无法得知播放顺序。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_STREAMS_DIFFER":
+    "此标题各部分的轨道或字幕颜色不同，因此无法作为一个标题读取。",
+  "mediaInfo.dvdNavigation.INTERACTIVE_PROGRAM_CHAIN":
+    "此标题会停在静止画面，或不按顺序播放。",
+  "mediaInfo.dvdNavigation.PROGRAM_CHAIN_COMMANDS":
+    "光盘自身的命令可能会改变此标题播放的内容。",
+  "mediaInfo.dvdNavigation.INTERLEAVED_ANGLES":
+    "此标题的摄像机角度交错存储，因此无法区分。",
+  "mediaInfo.dvdNavigation.CELL_NAVIGATION":
+    "此标题的一部分会停在静止画面，或执行光盘的命令。",
   "mediaInfo.discReviewRequired": "光碟分析需要审查",
   "mediaInfo.discImportMovie": "导入电影",
   "mediaInfo.discSkip": "跳过 (未分配)",
@@ -3919,8 +3984,10 @@ const zh_CN: LocaleDictionary = {
     "此服务器无法使用转码，因此无法在这里选择光盘标题。",
   "mediaInfo.discFolderHeld": "自动导入暂缓了此光盘：{{reason}}",
   "mediaInfo.discFolderAutomatic": "自动选择",
-  "mediaInfo.discFolderMoreTitles":
-    "光碟的 {{count}} 个标题中有 {{shown}} 个长度足以成为正片；其余未列出。",
+  "mediaInfo.discFolderListedTitles":
+    "光碟的 {{total}} 个标题中有 {{count}} 个长度足以成为正片；其余未列出。",
+  "mediaInfo.discFolderListedTitles.one":
+    "光碟的 {{total}} 个标题中有 {{count}} 个长度足以成为正片；其余未列出。",
   "mediaInfo.discFolderTitleFacts":
     "章节 {{chapters}} · 片段 {{clips}} · 视角 {{angles}}",
   "mediaInfo.discFolderAudio": "音频：{{tracks}}",
@@ -4160,6 +4227,10 @@ const zh_CN: LocaleDictionary = {
   "settings.refReleaseThumbsDown": "索引器差评 / 反对票数",
   "settings.refReleaseInfoHash":
     "所列种子的 BitTorrent v1 信息哈希，为 40 位小写十六进制数字。Usenet、仅 v2 的种子以及索引器未报告时为 null",
+  "settings.refReleaseTracker":
+    "列表条目所链接种子页面的 Tracker：animebytes 或 nyaa。其他条目均为 null",
+  "settings.refReleaseTrackerTorrentId":
+    "该种子在此 Tracker 上的编号（文本）。tracker 为 null 时始终为 null",
   "settings.refReleaseExtra":
     "插件提供的中继数据对象，可通过 input.release.extra.<key> 读取",
   "settings.refReleaseProtocol":
@@ -4186,6 +4257,8 @@ const zh_CN: LocaleDictionary = {
   "settings.ruleTestListingThumbsUp": "赞",
   "settings.ruleTestListingThumbsDown": "倒赞",
   "settings.ruleTestListingInfoHash": "信息哈希",
+  "settings.ruleTestListingDetailsUrl": "详情链接（AnimeBytes 或 Nyaa）",
+  "settings.ruleTestListingTrackerTorrent": "Tracker 上的种子",
   "settings.ruleTestListingPasswordProtected": "受密码保护",
   "settings.ruleTestListingUnknown": "不明",
   "settings.ruleTestListingYes": "是",
@@ -4629,6 +4702,8 @@ const zh_CN: LocaleDictionary = {
   "nav.requests": "请求",
   "requests.empty": "此筛选条件下没有待处理的请求。",
   "requests.emptyMine": "此筛选条件下没有您的请求。",
+  "requests.requesterPreflightDeny": "此请求将被拒绝。",
+  "requests.requesterEmpty": "你还没有请求任何内容。找到想看的内容并提交请求。",
   "requests.mode.admin": "队列",
   "requests.mode.mine": "我的请求",
   "requests.approve": "批准",
@@ -4657,6 +4732,8 @@ const zh_CN: LocaleDictionary = {
   "nav.group.overview": "概览",
   "nav.group.catalogs": "目录",
   "nav.group.discover": "探索",
+  "discovery.requesterEmpty":
+    "这里还没有可浏览的内容。搜索想看的内容并提交请求。",
   "nav.group.requests": "请求",
   "nav.group.automation": "自动化",
   "nav.group.integrations": "集成",
@@ -4757,6 +4834,20 @@ const zh_CN: LocaleDictionary = {
   "dashboard.recycleBinWindow": "未来 72 小时",
   "dashboard.recycleBinDueNow": "现在到期",
   "dashboard.recycleBinDueIn": "{{hours}} 小时后",
+  "dashboard.panel.transcodingDescription":
+    "正在转码的文件、等待或失败的数量，以及在线的工作节点数量。",
+  "dashboard.transcodingEmpty": "没有正在转码或等待的内容。",
+  "dashboard.transcodingOff": "转码已关闭。",
+  "dashboard.transcodingWorkers": "在线工作节点：{{online}} / {{total}}",
+  "dashboard.moreRows": "还有 {{count}} 项",
+  "dashboard.discReading": "光盘读取",
+  "dashboard.panel.discReadingDescription":
+    "正在读取和导入的光盘、需要你处理的光盘，以及等待检查的光盘。",
+  "dashboard.discReadingEmpty": "没有正在读取或导入的光盘。",
+  "dashboard.discReadingMore": "更多导入列在“光盘”中。",
+  "dashboard.discReadingWaiting": "等待检查",
+  "dashboard.discReadingStart": "开始导入",
+  "dashboard.discReadingInsert": "请放回光盘",
   "dashboard.lifecycleUpcoming": "即将执行的生命周期动作",
   "dashboard.panel.lifecycleUpcomingDescription":
     "已启用的生命周期规则即将执行的动作，最近的在前。可多次添加以追踪不同的动作。",
@@ -4831,7 +4922,7 @@ const zh_CN: LocaleDictionary = {
   "discovery.studio": "制片商",
   "discovery.section.newOnStreaming": "串流新上架",
   "discovery.section.newOnPhysical": "蓝光新发布",
-  "discovery.section.allTimeFavorites": "历年最爱",
+  "discovery.section.streamingFavorites": "串流最爱",
   "discovery.section.rightNow": "当前热门",
   "discovery.section.fromYourTaste": "依您的喜好推荐",
   "settings.profile": "配置",
@@ -5378,6 +5469,8 @@ const zh_CN: LocaleDictionary = {
     "其 Weaver 不再识别 Scryer 的 Weaver 下载客户端：{{clients}} 个。",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
     "现在指向其他 Weaver 的 Weaver 下载客户端：{{clients}} 个。",
+  "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
+    "有 {{titles}} 个作品和 {{libraries}} 个媒体库的媒体类型无法被此版本的 Scryer 读取。Scryer 不会对其执行任何操作，其文件保留原处。",
   "jobs.triggerSource.manual": "手动",
   "jobs.triggerSource.scheduledStartup": "计划启动",
   "jobs.triggerSource.scheduledInterval": "计划间隔",
@@ -5842,6 +5935,7 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientConfirmDiscardDescription":
     "您当前的下载客户端编辑内容将会遗失。",
   "settings.downloadClientUseSsl": "使用 SSL",
+  "settings.downloadClientOptionalField": "{{label}}（可选）",
   "settings.downloadClientUrlBase": "URL 基础路径",
   "settings.downloadClientUrlPreview": "计算的基础 URL",
   "settings.downloadClientCategory": "分类",
@@ -6089,12 +6183,26 @@ const zh_CN: LocaleDictionary = {
   "settings.experimentalFeaturesLabel": "启用实验性功能",
   "settings.experimentalFeaturesHelp":
     "显示仍在为此实例上的所有人完善的功能：在媒体库和根目录之间移动条目，以及生命周期规则。",
+  "settings.discoveryCountryLabel": "发现所用国家/地区",
+  "settings.discoveryCountryHelp":
+    "用于获取发现列表和标题观看渠道的国家/地区。更改后会刷新发现。",
+  "settings.discoveryCountrySearch": "搜索国家/地区...",
+  "settings.discoveryCountryNoMatch": "未找到国家/地区",
+  "settings.discoveryCountryLoadFailed":
+    "无法加载发现所用的国家/地区。请重新加载页面后重试。",
+  "settings.discoveryCountrySaveFailed": "发现所用的国家/地区未保存。",
   "settings.personalizedDiscoveryLabel": "个性化发现",
   "settings.personalizedDiscoveryHelp":
-    "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。关闭后，发现页仅使用公共信息流。",
+    "将你的媒体库摘要发送到元数据网关，让发现页可以根据你拥有的内容推荐条目。观看数据绝不会发送到网关：你和你的用户观看的内容只保留在你的服务器上。关闭后，发现页仅使用公共信息流。",
   "settings.hiddenSubsystemsLabel": "功能",
   "settings.hiddenSubsystemsHelp":
-    "关闭这里没人使用的功能，它会从所有人的菜单和搜索中移除。这只改变显示的内容：已设置的一切会继续运行，不会删除任何内容。",
+    "关闭这里没人使用的功能，它会从所有人的菜单和搜索中移除。这只改变显示的内容：已设置的一切会继续运行，不会删除任何内容。转码是例外：关闭后，新的工作节点无法请求连接，Scryer 也不会在本地网络上广播自己。开启转码会打开工作节点所连接的端口；关闭转码后，该端口要到 Scryer 重启时才会关闭。",
+  "settings.localNetworkAnnounceLabel": "在本地网络上广播 Scryer",
+  "settings.localNetworkAnnounceHelp":
+    "另一台电脑上的转码应用便可找到此 Scryer 并提供其 URL。仅在转码开启时生效。Docker 中的 Scryer 通常无法以这种方式找到，请改为在应用中输入其 URL。",
+  "settings.adultContentAllowedLabel": "允许成人内容",
+  "settings.adultContentAllowedHelp":
+    "允许每位用户自行选择是否在探索和搜索中显示成人作品。在用户也于自己的个人资料中开启之前，不会向任何人显示。已拥有的作品不受影响。",
   "settings.disabledFacetsLabel": "媒体类型",
   "settings.disabledFacetsHelp":
     "为所有人关闭某个媒体类型。它会从导览、探索、搜索与选择器中消失，其搜索、扫描与刷新也会停止。已拥有的作品仍可访问。",
@@ -6174,10 +6282,26 @@ const zh_CN: LocaleDictionary = {
   "discovery.section.hideRequested": "隐藏已请求",
   "discovery.section.empty": "没有符合这些筛选条件的作品。",
   "discovery.section.loadMore": "加载更多",
+  "discovery.panel.inLibrary": "已在你的媒体库中",
+  "discovery.panel.watchTrailer": "观看预告片",
+  "discovery.panel.becauseOf": "因 {{titles}} 而推荐",
+  "discovery.panel.partOfCollection": "属于 {{collection}}",
+  "discovery.panel.detailFailed": "无法加载此标题的更多信息。",
+  "discovery.panel.seasonCount": "{{count}} 季",
+  "discovery.panel.titleUnavailable": "发现中暂无此标题的详细信息。",
+  "discovery.panel.collectionFilms": "{{collection}} 的其他影片",
+  "discovery.panel.collectionFilmsFailed": "无法加载其他影片。",
+  "discovery.panel.whereToWatch": "观看渠道",
+  "discovery.panel.watchStream": "流媒体",
+  "discovery.panel.watchRent": "租赁",
+  "discovery.panel.watchBuy": "购买",
+  "discovery.panel.watchAttribution": "播放渠道数据来自 JustWatch。",
   "discovery.section.preferenceSaveFailed": "无法保存格状检视偏好设置。",
+  "discovery.section.becauseYouWatched": "因为你看过《{{title}}》",
   "discovery.section.fromYourWatchlist": "来自你的待看清单",
   "discovery.section.almostComplete": "即将完整",
   "discovery.section.nextAnimeSeason": "下季新番",
+  "discovery.section.mostAnticipatedAnime": "最受期待的动画",
   "discovery.section.popularInAnime": "热门动画",
   "discovery.section.thisSeasonInAnime": "本季新番",
   "discovery.section.comingSoonMovies": "即将上映电影",
@@ -6186,8 +6310,36 @@ const zh_CN: LocaleDictionary = {
   "discovery.section.topRated": "最高评分",
   "discovery.section.recommended": "推荐",
   "discovery.notInterested": "不感兴趣",
+  "discovery.topReason.directRelation": "与媒体库相关",
+  "discovery.topReason.audienceOverlap": "粉丝也在看",
+  "discovery.topReason.sameCollection": "同一合集",
+  "discovery.topReason.sharedCollectionOrCreators": "相同创作者或合集",
+  "discovery.topReason.similarTaste": "符合口味",
+  "discovery.topReason.sharedGenresAndTags": "类型和标签相近",
+  "discovery.topReason.similarStory": "剧情相似",
+  "discovery.topReason.popular": "热门",
+  "discovery.topReason.charting": "登上榜单",
+  "discovery.topReason.newRelease": "新发行",
+  "discovery.topReason.curated": "精选片单",
   "discovery.hiddenTitles": "已隐藏作品",
   "discovery.showHidden": "显示已隐藏",
+  "discovery.dismissedToast": "不会再向你推荐“{{name}}”。",
+  "discovery.undo": "撤销",
+  "discovery.dismissFailed": "无法隐藏该作品。",
+  "discovery.restore": "恢复",
+  "discovery.restoreTitle": "恢复 {{name}}",
+  "discovery.restoreAll": "全部恢复",
+  "discovery.restoreFailed": "无法恢复该作品。",
+  "discovery.hiddenTitlesDescription":
+    "你标记为不感兴趣的作品。恢复后可能会再次推荐。",
+  "discovery.hiddenTitlesEmpty": "你没有隐藏任何作品。",
+  "discovery.hiddenTitlesFailed": "无法加载已隐藏的作品。",
+  "discovery.hideWatched": "隐藏我看过的内容",
+  "discovery.hideWatchedHelp":
+    "在已关联的媒体服务器上看完的电影不会出现在你的个人推荐中。",
+  "discovery.refusal.dismissalTargetUnknown": "该作品已不在探索中。",
+  "discovery.refusal.dismissalBatchTooLarge":
+    "一次选择的作品过多，请减少数量。",
   "discovery.updatePending": "等待更新",
   "discovery.updatePendingHint": "新的媒体库变更将在下次同步后显示。",
   "discovery.rail.becauseYouLike.action": "因为你喜欢动作",
@@ -6334,6 +6486,9 @@ const zh_CN: LocaleDictionary = {
   "search.unavailable": "不可用",
   "search.configureAdd": "配置添加选项",
   "search.request": "请求",
+  "search.requesterPrompt": "搜索想看的内容…",
+  "search.requesterHint": "输入片名中的至少 2 个字符，然后请求你想看的内容。",
+  "search.requesterNoMatches": "找不到？请检查拼写或尝试其他片名。",
   "search.requesting": "请求中…",
   "search.addConfigLibrary": "媒体库",
   "search.addConfigQualityProfile": "质量配置",
@@ -6388,6 +6543,8 @@ const zh_CN: LocaleDictionary = {
   "label.copied": "已复制",
   "label.dismiss": "关闭",
   "pwa.offline": "您处于离线状态。部分功能可能不可用。",
+  "pwa.updateAvailable": "Scryer 新版本已就绪。重新加载页面即可使用。",
+  "pwa.reload": "重新加载",
   "pwa.installApp": "安装 Scryer",
   "pwa.iosInstallHint": "点击共享按钮并选择“添加到主屏幕”进行安装。",
   "smgUpgrade.deprecatedTitle": "建议更新 Scryer",
@@ -6664,6 +6821,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
     "默认电影可用性必须是 announced、in_cinemas 或 released 之一。",
   "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED": "延迟配置文件 ID 为必填。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE":
+    "无法读取此延迟配置文件所限定的媒体类型。请先选择其媒体类型，再启用配置文件。",
+  "error.reason.SETTINGS_DELAY_PROFILE_FACET_INVALID":
+    "请仅为此延迟配置文件选择 Scryer 支持的媒体类型。",
   "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
     "某个延迟配置文件指定了不明的媒体库。",
   "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND": "找不到延迟配置文件。",
@@ -6774,6 +6935,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_UI_ALL_FACETS_HIDDEN":
     "至少必须保持一种媒体类型可见。",
   "error.reason.SETTINGS_ALL_FACETS_DISABLED": "至少必须保持一种媒体类型开启。",
+  "error.reason.SETTINGS_ADULT_CONTENT_NOT_ALLOWED": "此实例不允许成人内容。",
   "error.reason.SETTINGS_FACET_DISABLED": "此实例已关闭此媒体类型。",
   "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
     "表格的字段设置多次列出同一个字段。",
@@ -7199,6 +7361,18 @@ const zh_CN: LocaleDictionary = {
     "作品已拥有另一个文件夹",
   "pendingImports.reason.metadata_id_lookup_unresolved":
     "中继数据查询无法解析此文件夹的外部 ID；下次扫描将重试",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_PENDING":
+    "此动漫的元数据仍在收集中；下次扫描将重新检查此文件夹",
+  "pendingImports.reason.LIBRARY_SCAN_GATEWAY_UNAVAILABLE":
+    "元数据服务暂时无法查询此文件夹的 ID；下次扫描将重试",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_RECORD_UNAVAILABLE":
+    "AniDB 中没有与此文件夹的 AniDB ID 对应的可用记录",
+  "pendingImports.reason.LIBRARY_SCAN_ANIDB_ID_UNKNOWN":
+    "AniDB 中不存在此文件夹的 AniDB ID",
+  "pendingImports.reason.LIBRARY_SCAN_MAL_ID_UNKNOWN":
+    "未找到与此文件夹的 MyAnimeList ID 对应的剧集",
+  "pendingImports.reason.LIBRARY_SCAN_ANIME_CREATE_DISABLED":
+    "元数据服务目前不会根据 AniDB 或 MyAnimeList ID 添加剧集",
   "tvdb.searchResults": "TVDB 搜索结果",
   "tvdb.searchPrompt": "在上方输入标题以搜索 TVDB。",
   "tvdb.searchByTvdb": "搜索 TVDB",
@@ -7398,12 +7572,14 @@ const zh_CN: LocaleDictionary = {
     "正在等待 Scryer 的转码临时文件夹腾出可用空间。",
   "transcoding.job.reason.passEnd.stopTimedOut":
     "编码多次失败：已要求 ffmpeg 停止，但它没有停止。在它结束之前，该工作节点不会接受其他编码。",
+  "transcoding.job.reason.passEnd.fieldScanTimedOut":
+    "编码反复失败：用于判断源画面是否为隔行扫描的采样未能及时完成。",
   "transcoding.job.reason.sourceInterlaced":
-    "源视频为隔行扫描，而转码暂不进行去隔行处理，因此未启动该任务。",
+    "源视频为隔行扫描。使用专家配置文件的编码，或时长未知的源的编码，不进行去隔行处理，因此未启动该任务。",
   "transcoding.job.reason.sourceInterlacedOrder":
-    "源视频为隔行扫描（{{order}}），而转码暂不进行去隔行处理，因此未启动该任务。",
+    "源视频为隔行扫描（{{order}}）。使用专家配置文件的编码，或时长未知的源的编码，不进行去隔行处理，因此未启动该任务。",
   "transcoding.job.reason.sourceInterlacedCounted":
-    "源视频为隔行扫描：读取的 {{pictures}} 帧中有 {{interlaced}} 帧为隔行。转码暂不进行去隔行处理，因此未启动该任务。",
+    "源视频为隔行扫描：读取的 {{pictures}} 帧中有 {{interlaced}} 帧为隔行。使用专家配置文件的编码，或时长未知的源的编码，不进行去隔行处理，因此未启动该任务。",
   "transcoding.job.reason.sourceScanUnknown":
     "分析未读取源视频的帧，因此无法判断它们是否为隔行扫描。重新分析该文件即可确定。",
   "transcoding.job.reason.sourceScanUnknownCodec":
@@ -7421,10 +7597,30 @@ const zh_CN: LocaleDictionary = {
     "转码队列已满：最多容纳 {{max}} 个未结束的任务。",
   "transcoding.job.reason.sourceNotAnalyzed":
     "该文件尚未分析，因此其流信息未知。请先分析。",
+  "transcoding.job.reason.sourceAnalysisFailed":
+    "该文件的分析来自旧版本，重新分析失败：文件已损坏、提前结束或没有视频。",
+  "transcoding.job.reason.waitingForSource":
+    "正在等待读取源文件。文件可读取后，任务即会开始。",
+  "transcoding.job.reason.waitingToPlan":
+    "Scryer 无法准备此任务。任务仍在队列中。",
+  "transcoding.job.sourceFolderAway":
+    "无法列出其媒体库文件夹的内容。其共享可能未挂载。",
+  "transcoding.job.reason.sourceGiveUp":
+    "如果到 {{time}} 仍无法读取文件，任务将结束。",
+  "transcoding.job.reason.queueFromTitle":
+    "请从该文件的作品页面重新将其加入队列。",
+  "transcoding.job.sourceCause.readersBusy":
+    "其他文件仍在读取，因此未尝试读取此文件。",
+  "transcoding.job.sourceCause.missing": "文件不在其路径上。",
+  "transcoding.job.sourceCause.unreachable": "磁盘或共享没有响应。",
+  "transcoding.job.sourceCause.timedOut": "读取文件耗时过长。",
+  "transcoding.job.sourceCause.permissionDenied":
+    "Scryer 没有读取该文件的权限。",
+  "transcoding.job.sourceCause.io": "读取文件时磁盘或共享发生故障。",
   "transcoding.job.reason.sourceFormatUnsupported":
     "转码无法读取此文件的容器。",
   "transcoding.job.reason.nothingToChange":
-    "这是重新封装配置，只复制蓝光光盘，不会改动媒体文件。",
+    "这是重新封装配置，只复制蓝光或 DVD 光盘，不会改动媒体文件。",
   "transcoding.job.reason.expertEncoderUnknown":
     "专家视频参数未指定转码可运行的编码器。请用 -c:v 指定 AV1 或 HEVC 编码器。",
   "transcoding.job.reason.expertEncoderUnknownNamed":
@@ -7493,6 +7689,13 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.waitingInQueue": "正在等待之前的任务。",
   "transcoding.job.reason.waitingForWorkerReturn":
     "正在等待其工作节点重新连接。",
+  "transcoding.job.reason.waitingForDisc": "正在等待将其光盘放回驱动器。",
+  "transcoding.job.reason.waitingForDiscCopyWorker":
+    "正在等待拥有其光盘副本的工作节点。",
+  "transcoding.job.reason.waitingForWorkerScratch":
+    "正在等待拥有其光盘副本的工作节点腾出可用空间。",
+  "transcoding.job.reason.waitingToReadAgain":
+    "尝试失败后，正在等待重新读取其光盘。",
   "transcoding.job.reason.notWorthEncoding":
     "转码结果不小于原文件，因此未加入媒体库。",
   "transcoding.job.reason.outputRejected":
@@ -7550,10 +7753,20 @@ const zh_CN: LocaleDictionary = {
     "光盘正片的某个部分与其余部分的轨道不同，因此没有生成影片文件。光盘保持不变。",
   "transcoding.job.reason.discSourceChanged":
     "任务加入队列后，光盘的视频文件发生了变化，因此没有生成影片文件。导入已暂停，等待检查。",
+  "transcoding.job.reason.discCopyGone":
+    "工作节点已没有光盘的副本，因此未生成文件。请再次读取光盘。",
+  "transcoding.job.reason.discTitleChanged":
+    "编码期间，工作节点上的标题文件发生了变化，因此未生成文件。请重试导入。",
+  "transcoding.job.reason.discCopyDamaged":
+    "工作节点上的光盘副本已损坏，因此未生成文件。请再次读取光盘。",
   "transcoding.job.reason.discAppendFailed":
     "将光盘正片的一部分添加到影片文件失败。光盘保持不变。",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "光盘正片的杜比视界无法带入影片文件：其图层无法合并，或转码配置只转换音频。未生成影片文件。光盘保持不变。",
+  "transcoding.job.reason.discVideoNotCarried":
+    "DVD 标题的某一部分没有视频，因此未生成文件。光盘保持原样。",
+  "transcoding.job.reason.discAudioNotCarried":
+    "DVD 标题的音轨都不在其视频文件中，因此未生成文件。光盘保持原样。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "此文件的杜比视界无法带入此编码。HEVC 中的杜比视界 Profile 7 和 8 可以带入 AV1 或 HEVC，Profile 5 只能带入 HEVC。请选择保留 HDR 并舍弃杜比视界的转码配置。",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
@@ -7566,6 +7779,10 @@ const zh_CN: LocaleDictionary = {
     "源为 HDR，但其分析未说明是 PQ 还是 HLG，因此无法转换为 SDR。",
   "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
     "x265 只有在具备 HDR10 母版显示器信息时才能写入此文件的杜比视界，而源文件没有。已保留原文件。请为此标题选择保留 HDR 并舍弃杜比视界的转码配置，或编码 AV1 的转码配置。",
+  "transcoding.job.reason.inputSeekFailed":
+    "ffmpeg 无法在源中跳转到起点，输出将从错误的时间开始。",
+  "transcoding.job.reason.inputSeekLandedLate":
+    "ffmpeg 在源中的跳转两次都落在所请求的时间之后，画面将不是所请求的画面。",
   "transcoding.job.reason.guardDolbyVision":
     "编码器无法写入杜比视界：只有 SVT-AV1、libaom 和 x265 能写入，且须为 10 位。",
   "transcoding.job.phase.encoding": "编码中",
@@ -7609,6 +7826,17 @@ const zh_CN: LocaleDictionary = {
   "activity.selectImportItem": "选择导入项目",
   "activity.selectedImportCount": "已选择 {{count}} 个",
   "activity.importEmpty": "没有导入项目。",
+  "activity.activeImport.cancelling": "正在取消",
+  "activity.activeImport.phase.queued": "排队等待导入",
+  "activity.activeImport.phase.extracting": "正在解压缩",
+  "activity.activeImport.phase.placing": "正在放置",
+  "activity.activeImport.phase.copying": "正在复制",
+  "activity.activeImport.phase.verifying": "校验中",
+  "activity.activeImport.phase.finalizing": "正在完成",
+  "activity.activeImport.showFewer": "显示较少进行中的导入",
+  "activity.activeImport.showMore": "显示更多进行中的导入（{{count}}）",
+  "activity.seeding.showFewer": "显示较少做种中的下载",
+  "activity.seeding.showMore": "显示更多做种中的下载（{{count}}）",
   "activity.activityEmpty": "没有进行中的下载。",
   "activity.queueStale": "队列数据已过期；显示上次成功刷新的结果。",
   "queue.title": "标题",
@@ -7670,6 +7898,13 @@ const zh_CN: LocaleDictionary = {
   "queue.manualImportSelectedOnlyHint": "只有所选的行会加入队列",
   "queue.manualImportSkipSelected": "跳过所选项",
   "queue.manualImportAssignSelected": "为所选项指定目标…",
+  "queue.manualImportTargetFilterLabel": "筛选导入目标",
+  "queue.manualImportTargetListLabel": "导入目标",
+  "queue.manualImportTargetNoMatches": "没有匹配的目标。",
+  "queue.manualImportTargetSelectPlaceholder": "选择目标…",
+  "queue.manualImportScanningFiles": "正在扫描文件…",
+  "queue.manualImportExtractingArchives":
+    "正在解压缩压缩包。这可能需要一些时间…",
   "queue.manualImportVerdict.UPGRADE": "升级",
   "queue.manualImportVerdict.EQUAL": "质量相同",
   "queue.manualImportVerdict.DOWNGRADE": "降级",
@@ -7828,6 +8063,12 @@ const zh_CN: LocaleDictionary = {
   "system.diagnosticsBundle.preparing": "正在准备诊断…",
   "system.diagnosticsBundle.helper":
     "将日志、指标和设置摘要打包成一个文件发给维护者。诊断包已尽力脱敏，可以安全地在 Discord 工单中分享，但不建议在 GitHub issue 或 Discord 公开频道中分享。",
+  "system.logLevel.all": "所有层级",
+  "system.logLevel.warn": "警告",
+  "system.logLevel.info": "信息",
+  "system.logLevel.debug": "调试",
+  "system.logLevel.trace": "跟踪",
+  "system.copyEventJson": "复制事件 JSON",
   "system.diagnosticsBundle.failed": "无法下载诊断包。",
   "system.diagnosticsBundle.refusal.authenticationRequired":
     "请重新登录后下载诊断。",
@@ -7969,6 +8210,10 @@ const zh_CN: LocaleDictionary = {
   "settings.ruleApplyTemplate": "套用模板",
   "settings.ruleConfirmDiscardTitle": "放弃当前的规则编辑？",
   "settings.ruleConfirmDiscardDescription": "您当前的规则编辑内容将会遗失。",
+  "settings.ruleDisabledReason.RULE_INPUT_RETIRED":
+    "使用了已淘汰的 input.release.guide_facts；启用前请更新规则源代码",
+  "settings.ruleDisabledReason.UNRECOGNIZED":
+    "Scryer 因此版本无法识别的原因停用了此规则。",
   "settings.ruleDescription": "描述",
   "settings.ruleRegoSource": "Rego 源码",
   "settings.ruleAppliedFacets": "适用类型",
@@ -8921,6 +9166,11 @@ const zh_CN: LocaleDictionary = {
   "profile.facetVisibilityLastVisible": "至少必须保持一种媒体类型可见。",
   "profile.facetVisibilityDisabledByAdmin": "管理员已为所有人关闭此媒体类型。",
   "profile.facetVisibilitySaved": "已保存媒体类型偏好设置。",
+  "profile.discoveryShowAdult": "在探索和搜索中显示成人作品",
+  "profile.discoveryShowAdultDescription":
+    "开启此项之前，探索、推荐和作品搜索中不会出现成人作品。您已拥有的作品不受影响。",
+  "profile.discoveryShowAdultNotAllowed": "管理员尚未在此实例上允许成人内容。",
+  "profile.discoveryShowAdultSaved": "已保存成人作品偏好设置。",
   "profile.appearanceDescription": "个人化您账号的 Scryer 外观样式。",
   "profile.highlightColor": "强调色彩",
   "profile.highlightColorHelp": "用于选择项目、当前导览、徽章及主要操作。",
@@ -9094,6 +9344,22 @@ const zh_CN: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "升级被拒绝",
   "wanted.decision.pendingDelay": "等待延迟",
   "wanted.decision.alreadyActive": "已在活动中",
+  "wanted.decision.parseAmbiguous": "版本名称不明确",
+  "wanted.decision.parseUnparseable": "无法识别版本名称",
+  "wanted.decision.numberingPackUnresolved": "合集包含的单集不明确",
+  "wanted.decision.episodeNotMonitored": "单集未监控",
+  "wanted.decision.acquisitionPaused": "获取已暂停",
+  "wanted.decision.acquisitionStateUnavailable": "无法检查获取状态",
+  "wanted.decision.negativeScore": "评分为负",
+  "wanted.decision.cutoffReached": "已达阈值",
+  "wanted.decision.properForOldFile": "现有文件过旧，不替换为 PROPER",
+  "wanted.decision.queuedBetterOrEqual": "正在下载同等或更好的版本",
+  "wanted.decision.protocolDisabled": "协议已被延迟配置停用",
+  "wanted.decision.downloadSourceGone": "索引器已不再提供",
+  "wanted.decision.repackGroupMismatch": "来自其他小组的 REPACK",
+  "wanted.decision.movieAvailabilityBlocked": "等待电影可用",
+  "wanted.decision.subtitlesOnly": "仅有字幕，没有视频",
+  "wanted.decision.animeNumberingAmbiguous": "单集编号不明确",
   "wanted.decision.queuedItemBlocksUpgrade": "等待当前的下载",
   "wanted.decision.acceptInitial": "接受首次结果",
   "wanted.decision.acceptUpgrade": "接受升级",
@@ -9219,6 +9485,11 @@ const zh_CN: LocaleDictionary = {
   "pending.colDelayUntil": "可用时间",
   "pending.colReason": "原因",
   "pending.colRole": "角色",
+  "pending.reason.pendingDelay": "被延迟配置暂缓",
+  "pending.reason.minimumAge": "未达到 Usenet 最小发布时长",
+  "pending.reason.releaseAgeUnknown": "版本发布时长未知",
+  "pending.reason.downloadClientUnavailable": "没有可用的下载客户端",
+  "pending.reason.ambiguousIdentity": "匹配不明确，需要检查",
   "pending.role.primary": "主要",
   "pending.role.fallback": "备选",
   "pending.status.needsReview": "需要审查",
@@ -9258,7 +9529,7 @@ const zh_CN: LocaleDictionary = {
   "setup.privacyDiscoveryIs":
     "仅将您媒体库中条目的元数据 ID（TMDB、TVDB、AniDB 等）发送到 Scryer 元数据网关，让发现页可以推荐与您拥有的内容相似的条目。",
   "setup.privacyDiscoveryIsNot":
-    "这些数据以匿名方式处理，不会被保存。网关只在生成推荐期间保留数据，之后即删除。数据绝不包含个人身份信息。",
+    "观看数据绝不会发送到网关：你和你的用户观看的内容只保留在你的服务器上。媒体库数据以匿名方式处理，不会被保存。网关只在生成推荐期间保留数据，之后即删除。数据绝不包含个人身份信息。",
   "setup.privacySrrdbIs":
     "当来自 SABnzbd 或 NZBGet 的下载文件名被混淆时，Scryer 会将每个视频文件的校验和与大小发送到 srrdb.com，以查找其真实名称。",
   "setup.privacySrrdbIsNot":
@@ -9365,8 +9636,7 @@ const zh_CN: LocaleDictionary = {
   "setup.browse": "浏览",
   "setup.addMediaFolder": "添加文件夹",
   "setup.removeMediaFolder": "移除文件夹",
-  "setup.mediaPathsNoneChosen":
-    "未选择任何文件夹，因此此媒体库保留其既有文件夹。",
+  "setup.mediaPathsNoneChosen": "未选择文件夹，因此此媒体库保持不变。",
   "setup.mediaPathNotReachable": "尚不可访问",
   "setup.mediaPathsNotReachableWarning":
     "部分媒体路径尚不可访问。路径已保存，稍后可在设置中更改。",
@@ -9388,6 +9658,7 @@ const zh_CN: LocaleDictionary = {
   "setup.summaryMediaPaths": "媒体路径",
   "setup.summaryDownloadClient": "下载客户端",
   "setup.summaryIndexer": "索引器",
+  "setup.summarySkipped": "已跳过",
   "setup.next": "下一步",
   "setup.back": "上一步",
   "setup.finish": "完成设置",
@@ -9447,6 +9718,8 @@ const zh_CN: LocaleDictionary = {
   "setup.instanceName": "实例名称",
   "setup.unnamedInstance": "未命名实例",
   "setup.removeInstance": "移除实例",
+  "setup.prowlarrDiscoveryFailed": "探索 Prowlarr 索引器失败。",
+  "setup.importInstanceUrl": "URL",
   "setup.testing": "正在测试…",
   "setup.couldntConnect": "无法连接",
   "setup.enterUrlAndKey": "输入 URL 与 API 密钥以验证",
@@ -10579,6 +10852,8 @@ const zh_CN: LocaleDictionary = {
     "该路径已被配置为另一个媒体库的根目录。",
   "rootChange.refusal.root_change_destination_conflicts_with_recycle_bin":
     "该路径与自定义回收站重叠：它既不能包含回收站，也不能位于回收站之内。",
+  "rootChange.refusal.root_holds_unreadable_titles":
+    "这些根目录之一中有作品的媒体类型无法被此版本的 Scryer 读取，因此无法更改根目录。",
   "rootChange.refusal.root_change_mode_not_supported":
     "更改根目录总是移动文件；此处不提供“文件已就位”。",
   "rootChange.refusal.root_consolidation_path_not_absolute": "请填写绝对路径。",
@@ -10938,6 +11213,12 @@ const zh_CN: LocaleDictionary = {
   "requests.decisionOutcomeManualReview": "送交人工审核",
   "requests.decisionOutcomeDeny": "依规则拒绝",
   "requests.denyReason": "拒绝原因：{{reasons}}",
+  "requests.heldReason.titleDetails": "作品详情不可用",
+  "requests.heldReason.notCollected": "尚未收集此作品的信息",
+  "requests.heldReason.libraryRecords": "媒体库记录不可用",
+  "requests.heldReason.watchlist": "待看清单不是最新",
+  "requests.heldReason.lists": "列表不可用",
+  "requests.heldReason.storage": "可用空间未知",
   "requests.policyTagsLabel": "将被标记为",
   "requests.voteApprove": "批准",
   "requests.voteDeny": "拒绝",
@@ -12839,6 +13120,8 @@ const zh_CN: LocaleDictionary = {
   "uiText.line": "行",
   "uiText.streamLive": "实时",
   "uiText.streamDisconnected": "已断开",
+  "uiText.liveTailNotice":
+    "实时模式正在显示 {{buffered}} 条已缓冲记录中的最新 {{shown}} 行。暂停或筛选即可查看更多历史记录。",
   "uiText.shown": "已显示 ·",
   "uiText.matching": "符合",
   "uiText.noLogsAvailableYet": "尚无可用的记录。",
@@ -12942,6 +13225,7 @@ const zh_CN: LocaleDictionary = {
   "calendar.library": "媒体库：{{library}}",
   "calendar.typeLabel": "类型：{{type}}",
   "calendar.notMonitored": "（未监控）",
+  "calendar.watchOptionsFor": "{{title}} 的观看选项",
   "calendar.dateAtTime": "{{date}} {{time}}",
   "oauth.ui.OAuth_application_updated": "已更新 OAuth 应用程序。",
   "oauth.ui.OAuth_application_created": "已创建 OAuth 应用程序。",
@@ -13140,24 +13424,17 @@ const zh_CN: LocaleDictionary = {
   "jobs.builtin.CustomJob.name": "自订工作",
   "jobs.builtin.CustomJob.description": "依其自身计划执行用户定义的脚本。",
   "jobs.builtinText.Manual_only": "仅限手动",
-  "jobs.builtinText.Every_2_hours": "每 2 小时",
-  "jobs.builtinText.Every_6_hours": "每 6 小时",
-  "jobs.builtinText.Every_8_hours": "每 8 小时",
-  "jobs.builtinText.Every_12_hours": "每 12 小时",
-  "jobs.builtinText.Every_24_hours": "每 24 小时",
-  "jobs.builtinText.Every_15_minutes": "每 15 分钟",
-  "jobs.builtinText.Every_hour": "每小时",
   "jobs.builtinText.Daily_at_configured_local_time": "每天于设置的本地时间",
   "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
     "动态探索评估，每日保底执行",
-  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
-    "每 30 分钟，主机本地时间 02:00–06:00",
+  "jobs.scheduleText.intervalInWindow":
+    "{{interval}}，主机本地时间 {{start}}–{{end}}",
   "jobs.builtinText.Re_evaluated_during_RSS_sync": "于 RSS 同步期间重新评估",
-  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
-    "由计划器依索引器调节（目标 15 分钟）",
+  "jobs.scheduleText.indexerPaced":
+    "由计划器依索引器调节（目标 {{minutes}} 分钟）",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "依字幕设置的间隔",
-  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
-    "依叠加层同步设置，主机本地时间 03:00–09:00",
+  "jobs.scheduleText.overlaySettings":
+    "依叠加层同步设置，主机本地时间 {{start}}–{{end}}",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "编码待处理的图片。“立即执行”会跳过夜间时段限制。正在等待待处理的图片。",
   "providerConfig.Known_provider": "已知提供方",
@@ -13226,6 +13503,7 @@ const zh_CN: LocaleDictionary = {
   "permissions.MANAGE_SUBTITLES": "管理字幕",
   "permissions.selectAll": "全选",
   "permissions.unselectAll": "取消全选",
+  "permissions.includedBy": "已包含在“{{permission}}”中",
   "permissions.facet.MOVIE": "电影",
   "permissions.facet.SERIES": "剧集",
   "permissions.facet.ANIME": "动漫",
@@ -13248,6 +13526,10 @@ const zh_CN: LocaleDictionary = {
     "编码待处理的图片。“立即执行”会跳过夜间时段限制。正在等待夜间时段。",
   "jobs.artworkWait.scan":
     "编码待处理的图片。“立即执行”会跳过夜间时段限制。正在等待媒体库扫描。",
+  "jobs.artworkWait.retry":
+    "编码待处理的图片。“立即执行”会跳过夜间时段限制。任务出错后，正在等待一分钟以重试。",
+  "jobs.artworkWait.repeatedErrors":
+    "编码待处理的图片。“立即执行”会跳过夜间时段限制。任务多次出错后，正在等待下一个时段或新的图片。",
   "auth.mfaVerify": "验证",
   "auth.mfaVerifying": "正在验证",
   "oauth.authorizeClient": "授权 {{name}}",
@@ -13449,15 +13731,21 @@ const zh_CN: LocaleDictionary = {
   "tours.onboarding.welcome.title": "欢迎使用 Scryer",
   "tours.onboarding.welcome.body":
     "Scryer 会查找、下载并整理你的电影、剧集和动画。下面带你快速了解一下，随时可以跳过。",
+  "tours.onboarding.welcome.requesterBody":
+    "找到想看的内容并提交请求。下面带你快速了解一下，你可以随时跳过。",
   "tours.onboarding.search.title": "搜索一切",
   "tours.onboarding.search.body":
     "在任何地方查找影视、设置或操作。按 ⌘K 或 Ctrl+K 可用键盘打开搜索。",
+  "tours.onboarding.search.requesterBody":
+    "随时随地查找影片并提交请求。按 ⌘K 或 Ctrl+K 即可用键盘打开搜索。",
   "tours.onboarding.libraries.title": "你的媒体库",
   "tours.onboarding.libraries.body":
     "电影、剧集和动画各有一个媒体库：已有的、缺少的和正在获取的都在这里。",
   "tours.onboarding.discover.title": "发现与请求",
   "tours.onboarding.discover.body":
     "浏览基于你媒体库的推荐，请求影视，并在“请求”中跟踪每个请求。",
+  "tours.onboarding.discover.requesterBody":
+    "浏览推荐、请求影片，并在“我的请求”中跟踪每个请求。",
   "tours.onboarding.lists.title": "列表",
   "tours.onboarding.lists.body":
     "关注 Trakt 或你的 Plex 待看列表等来源的列表。Scryer 会保持同步，并为你添加或请求其中的影视。",
@@ -13760,28 +14048,17 @@ const zh_CN: LocaleDictionary = {
     "以逗号分隔的版本名称，例如 Director's Cut, Extended。将“显示条件”留空即可在所有版本上显示。隐藏优先。",
   "settings.overlays.genreValuesHelp":
     "按 Scryer 显示的类型名称，以逗号分隔，例如 Science Fiction, Comedy。将“显示条件”留空即可在所有类型上显示。隐藏优先。",
-  "settings.overlays.badgeKindContentRating":
-    "内容分级",
-  "settings.overlays.badgeKindNetwork":
-    "电视网",
-  "settings.overlays.badgeKindStudio":
-    "制片公司",
-  "settings.overlays.badgeKindStreamingOriginal":
-    "流媒体原创",
-  "settings.overlays.badgeKindAspectRatio":
-    "宽高比",
-  "settings.overlays.badgeKindFrameRate":
-    "帧率",
-  "settings.overlays.badgeKindBitDepth":
-    "位深",
-  "settings.overlays.conditionFieldOriginalLanguage":
-    "原始语言",
-  "settings.overlays.conditionFieldCountry":
-    "国家/地区",
-  "settings.overlays.conditionFieldUserTag":
-    "标签",
-  "settings.overlays.conditionFieldList":
-    "列表",
+  "settings.overlays.badgeKindContentRating": "内容分级",
+  "settings.overlays.badgeKindNetwork": "电视网",
+  "settings.overlays.badgeKindStudio": "制片公司",
+  "settings.overlays.badgeKindStreamingOriginal": "流媒体原创",
+  "settings.overlays.badgeKindAspectRatio": "宽高比",
+  "settings.overlays.badgeKindFrameRate": "帧率",
+  "settings.overlays.badgeKindBitDepth": "位深",
+  "settings.overlays.conditionFieldOriginalLanguage": "原始语言",
+  "settings.overlays.conditionFieldCountry": "国家/地区",
+  "settings.overlays.conditionFieldUserTag": "标签",
+  "settings.overlays.conditionFieldList": "列表",
   "settings.overlays.namesValuesHelp":
     "按 Scryer 显示的名称，以逗号分隔，例如 HBO, A24。将“显示条件”留空即可对任何值显示。隐藏优先。",
   "settings.overlays.codeValuesHelp":
@@ -14065,7 +14342,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "此光盘上仅有的长标题会停在静止画面或等待输入。",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "此光盘不是 Blu-ray。只有 Blu-ray 光盘可以转换为电影文件。",
+    "此光盘不是 Blu-ray 或 DVD。只有 Blu-ray 和 DVD 光盘可以转换为电影文件。",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "正在将光盘转换为影片文件。完成后导入将继续。",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -14214,6 +14491,8 @@ const zh_CN: LocaleDictionary = {
   "qualityProfiles.title.ownChoice": "已为此作品设置",
   "qualityProfiles.title.saveFailed": "无法保存质量配置文件选择。",
   "qualityProfiles.title.useLibrary": "使用媒体库设置",
+  "rename.blocked.episodeTypeUnknown":
+    "此文件包含此版本的 Scryer 无法识别其类型的剧集，因此保留当前名称。",
   "rename.blocked.qualityProfileNamesUnavailable":
     "无法读取此作品的质量配置文件名称，因此其文件保留当前名称。",
   "settings.renameFunctionQualityProfileTitle": "质量配置文件",
@@ -14238,6 +14517,11 @@ const zh_CN: LocaleDictionary = {
   "transcoding.localWorker.heading": "本机的工作节点",
   "transcoding.localWorker.notStarted": "尚未启动",
   "transcoding.localWorker.restartingAt": "将于 {{time}} 重新启动。",
+  "transcoding.localWorker.restart": "重启工作节点",
+  "transcoding.localWorker.restartStarted": "工作节点正在重启。",
+  "transcoding.localWorker.restartConfirmTitle": "重启工作节点？",
+  "transcoding.localWorker.restartConfirm":
+    "它正在处理一个任务。该任务会返回队列并从头开始。",
   "transcoding.localWorker.exit.ended": "已停止。",
   "transcoding.localWorker.exit.usage":
     "已停止：它拒绝了 Scryer 启动它时使用的参数。",
@@ -14247,8 +14531,14 @@ const zh_CN: LocaleDictionary = {
     "已停止：无法使用其临时文件夹。",
   "transcoding.localWorker.exit.scratchLocked":
     "已停止：另一个工作节点进程正在使用其临时文件夹。",
+  "transcoding.localWorker.exit.notEnrolled": "已停止：它未在 Scryer 注册。",
+  "transcoding.localWorker.exit.refused": "已停止：Scryer 拒绝了它。",
+  "transcoding.localWorker.exit.coreNotTrusted":
+    "已停止：应答的 Scryer 不是它所注册的那一个。",
   "transcoding.localWorker.exit.failed": "出错后已停止。详情见 Scryer 日志。",
   "transcoding.localWorker.exit.killed": "被强行停止。详情见 Scryer 日志。",
+  "transcoding.localWorker.exit.linkTimeout":
+    "Scryer 已将其停止：它未在规定时间内响应连接。",
   "transcoding.localWorker.exit.startFailed": "无法启动。详情见 Scryer 日志。",
   "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
   "transcoding.managedFfmpeg.help":
@@ -14262,6 +14552,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.check": "检查更新",
   "transcoding.managedFfmpeg.install": "安装 ffmpeg {{version}}",
   "transcoding.managedFfmpeg.update": "升级到 {{version}}",
+  "transcoding.managedFfmpeg.outdated":
+    "Scryer 的 ffmpeg {{installed}} 过旧，无法读取光盘、显示光盘菜单或生成预览。它仍会执行其他转码。如需处理光盘，请升级到 {{required}}。",
   "transcoding.managedFfmpeg.installStarted": "正在后台安装 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.updateStarted": "正在后台更新 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.phase.verifying": "正在验证版本 {{version}}…",
@@ -14320,6 +14612,57 @@ const zh_CN: LocaleDictionary = {
     "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未启用。继续使用 {{kept}}。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "无法安装 Scryer 的 ffmpeg。详细信息请查看服务器日志。",
+  "transcoding.managedWorker.heading": "转码工作进程",
+  "transcoding.managedWorker.install": "安装工作进程 {{version}}",
+  "transcoding.managedWorker.installStarted": "正在后台安装转码工作进程。",
+  "transcoding.managedWorker.updateStarted": "正在后台更新转码工作进程。",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "转码工作进程发布新版本时自动安装。新版本通过验证前，继续使用已安装的工作进程。",
+  "transcoding.managedWorker.binaryMissing":
+    "此版本的工作进程已丢失。请重新安装，以便在本机重新转码。",
+  "transcoding.managedWorker.waiting":
+    "本机的转码任务会等待，直到工作进程安装完成。",
+  "transcoding.managedWorker.unavailable": "此平台没有转码工作进程的构建。",
+  "transcoding.managedWorker.outdated":
+    "工作进程 {{installed}} 早于此版本 Scryer 所需的 {{required}}，因此不会启动。请安装 {{required}} 以在本机转码。",
+  "transcoding.refusal.managedWorkerNotInstalled": "转码工作进程未安装。",
+  "transcoding.refusal.localWorkerSwitchedOff":
+    "本机转码已关闭，因此没有可重启的工作节点。",
+  "transcoding.refusal.localWorkerNoScratch":
+    "Scryer 没有用于转码的临时文件夹，因此本机的工作节点无法运行。",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "转码工作进程的安装或更新已在进行中。",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "转码工作进程已安装。请使用更新来更改它。",
+  "transcoding.refusal.managedWorkerNoUpdate": "没有已知的转码工作进程新版本。",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "无法下载转码工作进程的版本。请稍后重试。",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "无法验证转码工作进程版本的签名，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer 无法读取转码工作进程版本的清单，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "下载的转码工作进程归档与其版本不符，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "转码工作进程归档包含不安全的条目，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "转码工作进程归档中的某个程序与其版本不符，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "无法在本机保存转码工作进程。",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "此 Scryer 构建无法验证转码工作进程的版本，因此不会安装。",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "此转码工作进程构建需要 glibc {{required}} 或更高版本，而本机为 glibc {{host}}，因此未安装任何内容。",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "无法安装转码工作进程。详情请查看服务器日志。",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "已下载转码工作进程 {{version}}，但无法运行，因此未安装。",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "已下载转码工作进程 {{version}}，但无法运行，因此未使用。继续使用 {{kept}}。",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "已下载转码工作进程 {{version}}，但它报告了不同的版本，因此未安装。",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "已下载转码工作进程 {{version}}，但它报告了不同的版本，因此未使用。继续使用 {{kept}}。",
   "transcoding.settings.addWindow": "添加时段",
   "transcoding.settings.allowedAlways": "现在可以运行转码。",
   "transcoding.settings.allowedUntil": "现在可以运行转码，直到 {{time}}。",
@@ -14334,7 +14677,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.settings.saved": "转码设置已保存。",
   "transcoding.settings.schedule": "时间表",
   "transcoding.settings.scheduleHelp":
-    "转码只在这些时段内运行，按此实例的本地时间计算。",
+    "转码只在这些时段内运行，按此实例的本地时间计算。可以为工作节点单独设置时间表。",
   "transcoding.settings.windowEnd": "结束",
   "transcoding.settings.windowHelp":
     "结束时间不晚于开始时间的时段会跨过午夜；开始和结束相同表示从开始起整整 24 小时。",
@@ -14368,11 +14711,11 @@ const zh_CN: LocaleDictionary = {
   "transcoding.profile.kind.REMUX": "重新封装",
   "transcoding.profile.kindHelp.ENCODE": "重新编码视频、音频或两者。",
   "transcoding.profile.kindHelp.REMUX":
-    "将蓝光光盘复制为一个 MKV 文件。不会重新编码，其他文件保持不动。",
+    "将蓝光或 DVD 光盘复制为一个 MKV 文件。不会重新编码，其他文件保持不动。",
   "transcoding.profile.videoOffHelp": "关闭时视频原样复制。",
   "transcoding.profile.audioOffHelp": "关闭时每条音轨原样复制。",
   "transcoding.profile.appliesTo": "适用于",
-  "transcoding.profile.blurayDiscs": "蓝光光盘",
+  "transcoding.profile.blurayDiscs": "蓝光或 DVD 光盘",
   "transcoding.profile.remuxDiscs": "复制为一个 MKV",
   "transcoding.profile.otherFiles": "其他所有文件",
   "transcoding.profile.otherFilesLeft": "保持原样",
@@ -14503,6 +14846,33 @@ const zh_CN: LocaleDictionary = {
   "transcoding.record.hdr.KEPT": "保留 HDR",
   "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "保留 HDR，但不含母版元数据",
   "transcoding.record.hdr.TONE_MAPPED": "HDR 已转换为 SDR",
+  "transcoding.record.fields": "隔行扫描",
+  "transcoding.record.fields.PROGRESSIVE": "逐行，保持不变",
+  "transcoding.record.fields.SOFT_TELECINE": "带下拉标记的电影，保持不变",
+  "transcoding.record.fields.HARD_TELECINE":
+    "经电视电影转换的电影，反向转换为电影帧率",
+  "transcoding.record.fields.INTERLACED": "隔行，按场速率去隔行",
+  "transcoding.record.fields.MIXED": "混合或不确定，按场速率去隔行",
+  "transcoding.record.fields.UNKNOWN": "此版本未知",
+  "transcoding.record.filmRate.APPLIED": "带下拉标记的电影，已设为电影帧率",
+  "transcoding.record.filmRate.UNKNOWN": "带下拉标记的电影，此版本未知其结果",
+  "transcoding.record.filmRate.KEPT.NO_FIRST_FRAME":
+    "带下拉标记的电影，保留源时间：首帧没有时间戳",
+  "transcoding.record.filmRate.KEPT.NO_TIME":
+    "带下拉标记的电影，保留源时间：有一帧没有时间戳",
+  "transcoding.record.filmRate.KEPT.UNEVEN_STEP":
+    "带下拉标记的电影，保留源时间：有一帧的显示时长不是 2 或 3 场",
+  "transcoding.record.filmRate.KEPT.OFF_RATE":
+    "带下拉标记的电影，保留源时间：有一帧不符合电影帧率",
+  "transcoding.record.filmRate.KEPT.UNREAD":
+    "带下拉标记的电影，保留源时间：无法读取各帧的时间戳",
+  "transcoding.record.filmRate.KEPT.OUT_OF_TIME":
+    "带下拉标记的电影，保留源时间：读取所有帧耗时过长",
+  "transcoding.record.filmRate.KEPT.COMPARISON":
+    "带下拉标记的电影，保留源时间：比较会保留源时间",
+  "transcoding.record.filmRate.KEPT.UNKNOWN":
+    "带下拉标记的电影，保留源时间：此版本未知其原因",
+  "transcoding.record.filmRate.atFrame": "{{reason}}（第 {{frame}} 帧）",
   "transcoding.record.bitDepth.SOURCE": "与源相同",
   "transcoding.record.sourceBitDepth": "源位深",
   "transcoding.record.bits": "{{count}} 位",
@@ -14733,6 +15103,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.windowTimeInvalid":
     "时段 {{window}} 的开始或结束时间无效。",
   "transcoding.refusal.windowWithoutDays": "时段 {{window}} 未选择任何日期。",
+  "transcoding.refusal.workerScheduleWindowsNotTaken":
+    "这里只能设置工作节点自己的时段。",
   "transcoding.refusal.workerAlreadyRevoked": "此工作节点已被吊销。",
   "transcoding.refusal.workerLimitReached": "最多可注册 {{max}} 个工作节点。",
   "transcoding.refusal.workerNameReserved":
@@ -14740,6 +15112,12 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "此工作节点由 Scryer 自行启动。请通过其 SSH 主机或本地工作节点设置进行更改。",
   "transcoding.refusal.workerNameTaken": "已存在同名的工作节点。",
+  "transcoding.refusal.pairingNotFound":
+    "此工作节点已不再等待。请从其应用中重新连接。",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "这台电脑已注册为工作节点。如需重新连接，请先将其从列表中移除。",
+  "transcoding.refusal.pairingDisabled":
+    "转码已关闭或 Scryer 未监听工作节点时，工作节点无法以这种方式连接。",
   "transcoding.refusal.workerNotFound": "此工作节点已不存在。",
   "transcoding.health.scratchNotWritable": "临时工作文件夹未通过写入测试。",
   "transcoding.health.scratchBelowFloor":
@@ -14753,10 +15131,26 @@ const zh_CN: LocaleDictionary = {
     "工作节点的时钟与 Scryer 的时钟相差超出连接允许的范围。",
   "transcoding.health.sourceGuardUnavailable":
     "工作节点无法保护 ffmpeg 读取源文件的方式，因此不接受任务。",
+  "transcoding.health.probing":
+    "工作节点正在启动，仍在测试临时文件夹和 ffmpeg。测试结束后会分配任务。",
+  "transcoding.health.paused":
+    "工作节点已在其所在机器上暂停。在那里恢复之前，不会分配新任务。",
   "transcoding.health.ffmpegTooOld":
     "工作节点的 ffmpeg {{release}} 早于 Scryer 使用的最低版本 {{minimum}}，因此不会分配任务。",
   "transcoding.health.ffmpegReleaseUnknown":
     "工作节点的 ffmpeg 未报告版本号。Scryer 需要 ffmpeg {{minimum}} 或更高版本，因此不会分配任务。",
+  "transcoding.pairing.title": "等待连接",
+  "transcoding.pairing.help":
+    "在另一台电脑上打开转码应用，并输入此 Scryer 的 URL。应用会显示一个代码，并在此等待五分钟。仅当代码一致时才批准。",
+  "transcoding.pairing.empty": "没有正在等待的工作节点。",
+  "transcoding.pairing.loadFailed": "无法加载正在等待的工作节点。",
+  "transcoding.pairing.code": "代码",
+  "transcoding.pairing.address": "地址",
+  "transcoding.pairing.timeLeft": "剩余时间",
+  "transcoding.pairing.approveTitle": "批准此工作节点？",
+  "transcoding.pairing.approveHelp":
+    "仅当应用显示相同的代码时才批准。之后该工作节点即可连接并为 Scryer 运行编码。",
+  "transcoding.pairing.approved": "{{name}} 已获批准，可以连接。",
   "transcoding.workers.title": "工作节点",
   "transcoding.workers.help":
     "工作节点是为 Scryer 运行 ffmpeg 编码的机器。请在此注册，然后把令牌交给它。",
@@ -14770,13 +15164,29 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
   "transcoding.workers.linkNotListening":
-    "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer 后即可签发注册字符串。",
+    "Scryer 没有可提供给此工作节点的地址，因此只显示令牌。如果 Scryer 正在监听工作节点，请设置 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer，即可签发注册字符串。",
+  "transcoding.link.listening":
+    "工作节点通过 TCP 端口 {{port}} 连接到 Scryer。如果 Scryer 在 Docker 中运行，请同时发布该端口。",
+  "transcoding.link.portInUse":
+    "工作节点无法连接：此服务器上的另一个程序正在使用 TCP 端口 {{port}}。请释放该端口，然后关闭并重新开启转码；或将 SCRYER_TRANSCODE_LINK_BIND 设置为其他端口并重启 Scryer。",
+  "transcoding.link.settingInvalid":
+    "工作节点无法连接：SCRYER_TRANSCODE_LINK_BIND 或 SCRYER_TRANSCODE_LINK_ADDRESS 设置不正确。请更正并重启 Scryer。",
+  "transcoding.link.failed":
+    "工作节点无法连接：Scryer 无法为其打开端口。原因请查看 Scryer 的日志。",
+  "transcoding.link.stopped":
+    "工作节点无法连接：Scryer 已停止监听工作节点。只要转码处于开启状态，Scryer 就会自动尝试重新监听。",
   "transcoding.workers.disconnected": "未连接",
   "transcoding.workers.holdsJob": "仍占用一个任务",
   "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",
   "transcoding.workers.lastSeen": "最后在线：{{time}}",
+  "transcoding.workers.lastSeenLabel": "最后在线",
+  "transcoding.workers.linkProtocol": "连接协议",
+  "transcoding.workers.health": "健康状况",
+  "transcoding.workers.healthOk": "未报告问题",
+  "transcoding.workers.lastExit": "上次停止",
   "transcoding.workers.busy": "编码中",
   "transcoding.workers.idle": "空闲",
+  "transcoding.workers.startingUp": "正在启动",
   "transcoding.workers.takesNoJobs": "不分配任务",
   "transcoding.workers.rename": "重命名",
   "transcoding.workers.revoke": "吊销",
@@ -14801,6 +15211,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.memory": "内存",
   "transcoding.workers.scratch": "临时工作空间",
   "transcoding.workers.scratchFreeOfTotal": "{{total}} 中可用 {{free}}",
+  "transcoding.workers.scratchKept": "保留了光盘读取的 {{kept}}",
   "transcoding.workers.ffmpeg": "ffmpeg",
   "transcoding.workers.ffmpegNotFound": "未找到",
   "transcoding.workers.ffmpegNoRelease": "无版本号",
@@ -14809,6 +15220,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.workers.ffmpegSource.PATH": "在系统路径中找到",
   "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin 构建版",
   "transcoding.workers.ffmpegSource.UNKNOWN": "来源未知",
+  "transcoding.workers.ffmpegBuild.CURRENT": "Scryer 构建版",
+  "transcoding.workers.ffmpegBuild.OUTDATED":
+    "Scryer 构建版，过旧，无法处理光盘和菜单",
+  "transcoding.workers.ffmpegBuild.OUTSIDE": "外部构建版，不处理光盘和菜单",
   "transcoding.workers.encoders": "编码器",
   "transcoding.workers.hardwareEncoders": "硬件编码器",
   "transcoding.workers.standing.behind": "有可用更新：{{version}}",
@@ -14960,7 +15375,7 @@ const zh_CN: LocaleDictionary = {
     "SSH 主机通过 SSH 隧道代理连接。请选择一个。",
   "transcoding.refusal.sshHostProxyDisabled": "请先启用代理，再启用此主机。",
   "transcoding.refusal.sshHostFfmpegPathInvalid":
-    "请输入程序名（例如 ffmpeg），或不超过 {{max}} 个字符的完整路径。",
+    "请输入不超过 {{max}} 个字符的完整路径，或留空以使用工作节点自带的 ffmpeg。",
   "transcoding.refusal.sshHostScratchDirRequired":
     "请输入主机上用于编码输出的文件夹。",
   "transcoding.refusal.sshHostScratchDirInvalid":
@@ -14975,6 +15390,8 @@ const zh_CN: LocaleDictionary = {
     "工作节点使用的连接版本此 Scryer 不支持。请安装匹配的 scryer-transcode-worker。",
   "transcoding.refusal.startedWorkerHandshakeFailed":
     "与工作节点的连接握手失败。",
+  "transcoding.refusal.startedWorkerLinkTimeout":
+    "工作节点未在规定时间内响应连接。",
   "transcoding.refusal.startedWorkerNotFound": "Scryer 没有在运行此工作节点。",
   "transcoding.refusal.sshWorkerStreamsMissing":
     "主机启动了工作节点，但没有连接其输入和输出。",
@@ -14989,6 +15406,10 @@ const zh_CN: LocaleDictionary = {
     "工作节点无法使用临时文件夹。",
   "transcoding.refusal.sshWorkerScratchLocked":
     "另一个工作节点正在使用临时文件夹。",
+  "transcoding.refusal.sshWorkerNotEnrolled": "此工作节点未在 Scryer 注册。",
+  "transcoding.refusal.sshWorkerRefused": "Scryer 拒绝了此工作节点。",
+  "transcoding.refusal.sshWorkerCoreNotTrusted":
+    "应答的 Scryer 不是此工作节点所注册的那一个。",
   "transcoding.refusal.sshWorkerStreamNotClean":
     "工作节点启动前，主机上的某些内容输出了文本，通常是 shell 启动文件。请让它在没有终端时不输出任何内容。",
   "transcoding.refusal.sshWorkerFailed": "工作节点因失败而结束。",
@@ -15019,6 +15440,15 @@ const zh_CN: LocaleDictionary = {
   "transcoding.mappings.scryerPath": "Scryer 中的路径",
   "transcoding.mappings.hostPath": "这台机器上的路径",
   "transcoding.mappings.path": "路径",
+  "transcoding.workerSchedule.title": "{{name}} 的时间表",
+  "transcoding.workerSchedule.help":
+    "此工作节点何时可以运行编码。暂停转码仍会停止所有工作节点，光盘读取则随时运行。",
+  "transcoding.workerSchedule.followInstance": "遵循实例的时间表",
+  "transcoding.workerSchedule.ownWindows": "自己的时段",
+  "transcoding.workerSchedule.always": "始终允许",
+  "transcoding.workerSchedule.noWindows": "还没有时段：请至少添加一个。",
+  "transcoding.workerSchedule.outside": "现在不在其时间表内",
+  "transcoding.workerSchedule.outsideUntil": "在 {{time}} 之前不在其时间表内",
   "transcoding.threads.open": "CPU 线程",
   "transcoding.threads.openCount": "CPU 线程：{{count}}",
   "transcoding.threads.title": "{{name}} 的 CPU 线程",
@@ -15058,10 +15488,10 @@ const zh_CN: LocaleDictionary = {
   "transcoding.sshHosts.proxyHelp": "仅列出 SSH 隧道代理。",
   "transcoding.sshHosts.ffmpegPath": "ffmpeg 路径",
   "transcoding.sshHosts.ffmpegPathHelp":
-    "主机 PATH 中的程序名，或完整路径。留空则使用 ffmpeg。",
+    "留空则使用工作节点自带的 ffmpeg。任何其他 ffmpeg 都需要完整路径，不受支持，也不处理光盘或菜单。",
   "transcoding.sshHosts.workerPath": "工作节点路径",
   "transcoding.sshHosts.workerPathHelp":
-    "主机上 scryer-transcode-worker 可执行文件的完整路径，例如 /usr/local/bin/scryer-transcode-worker。",
+    "主机上 scryer-transcode-worker 可执行文件的完整路径，例如 /opt/scryer-transcode/scryer-transcode-worker。请将发布压缩包中的其余内容（包括 ffmpeg 文件夹）与它放在一起。",
   "transcoding.sshHosts.scratchDir": "临时文件夹",
   "transcoding.sshHosts.scratchDirHelp": "主机上供编码写入输出的文件夹。",
   "transcoding.sshHosts.workerNotStarted": "尚未启动",
@@ -15125,12 +15555,15 @@ const zh_CN: LocaleDictionary = {
   "subtitle.titleProfileSaveFailed": "无法更改字幕配置。",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "此列表已过期，请重新加载。",
   "settings.sub.upgradeEnabled": "升级不完全匹配的字幕",
-  "settings.sub.upgradeEnabledHelp": "每 12 小时为 Scryer 在不完全匹配时选择的字幕重新搜索更好的字幕，只有找到明显更好的字幕时才替换。旧文件会移入回收站；回收站关闭时不会替换任何内容。您手动选择、导入或编辑过的字幕永远不会被改动。",
+  "settings.sub.upgradeEnabledHelp":
+    "每 12 小时为 Scryer 在不完全匹配时选择的字幕重新搜索更好的字幕，只有找到明显更好的字幕时才替换。旧文件会移入回收站；回收站关闭时不会替换任何内容。您手动选择、导入或编辑过的字幕永远不会被改动。",
   "settings.sub.upgradeWindowDays": "搜索升级的天数",
   "settings.recycleBinReasonSubtitleUpgrade": "字幕升级",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "字幕升级期限必须在 1 到 30 天之间。",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "字幕升级期限必须在 1 到 30 天之间。",
   "subtitle.tools.upload": "上传字幕",
-  "subtitle.tools.uploadHint": "字幕会以 Scryer 的字幕名称保存在视频旁边。现有字幕永远不会被替换。",
+  "subtitle.tools.uploadHint":
+    "字幕会以 Scryer 的字幕名称保存在视频旁边。现有字幕永远不会被替换。",
   "subtitle.tools.file": "字幕文件",
   "subtitle.tools.language": "语言代码",
   "subtitle.tools.uploaded": "字幕已上传。",
@@ -15159,17 +15592,23 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "上传的文件为空。",
   "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "无法读取上传的文件。",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "字幕大于 8 MiB。",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "请上传 SRT、ASS、SSA 或 WebVTT 字幕。",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "此文件已有相同语言和标记的字幕。",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "只有 SRT、WebVTT、ASS 和 SSA 字幕可以平移。",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "请上传 SRT、ASS、SSA 或 WebVTT 字幕。",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "此文件已有相同语言和标记的字幕。",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "只有 SRT、WebVTT、ASS 和 SSA 字幕可以平移。",
   "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "平移在任一方向上最多为十小时。",
   "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "该参考不能用于此字幕。",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "请选择带有语言信息的音轨。",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "请选择带有语言信息的音轨。",
   "settings.sub.cleanDownloaded": "清理下载和上传的字幕",
-  "settings.sub.cleanDownloadedHelp": "在保存前，用已安装的清理插件针对该语言的规则处理下载或上传的 SRT 字幕。已在磁盘上的字幕不会被更改。",
+  "settings.sub.cleanDownloadedHelp":
+    "在保存前，用已安装的清理插件针对该语言的规则处理下载或上传的 SRT 字幕。已在磁盘上的字幕不会被更改。",
   "subtitle.generated": "已生成",
   "subtitle.generate.title": "从图形字幕生成字幕",
-  "subtitle.generate.hint": "读取 PGS 或 VobSub 字幕，并将识别出的文本保存在视频旁边。绝不会替换现有文件。",
+  "subtitle.generate.hint":
+    "读取 PGS 或 VobSub 字幕，并将识别出的文本保存在视频旁边。绝不会替换现有文件。",
   "subtitle.generate.none": "此文件没有图形字幕。",
   "subtitle.generate.source": "图形字幕",
   "subtitle.generate.start": "开始",
@@ -15178,32 +15617,47 @@ const zh_CN: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "轨道",
   "subtitle.generate.kindSup": "SUP 文件",
   "subtitle.generate.kindIdxSub": "IDX/SUB 文件",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "该图形字幕不适用于此文件。",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "此图形字幕轨道的存储方式无法读取。",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "该图形字幕不适用于此文件。",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "此图形字幕轨道的存储方式无法读取。",
   "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "无法读取图形字幕。",
   "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "图形字幕中没有可识别的文本。",
   "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "图形字幕太大，无法处理。",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "读取此轨道需要读取的视频超出允许范围。",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "没有已安装的插件能从此图形字幕生成该语言的字幕。",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "读取此轨道需要读取的视频超出允许范围。",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "没有已安装的插件能从此图形字幕生成该语言的字幕。",
   "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "此文件的字幕已在生成中。",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "此文件已有相同语言和标记的字幕。",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "此文件已有相同语言和标记的字幕。",
   "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "无法记录生成的字幕。",
   "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "请选择字幕语言。",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "无法下载插件的识别数据。",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "插件描述符声明了无效的资源。",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "请安装字幕同步插件以重新同步字幕。",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "内嵌轨道超出了重新同步读取的视频范围。请改选音轨或外部字幕。",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "无法下载插件的识别数据。",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "插件描述符声明了无效的资源。",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "请安装字幕同步插件以重新同步字幕。",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "内嵌轨道超出了重新同步读取的视频范围。请改选音轨或外部字幕。",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "无法保存字幕。请重试。",
   "subtitle.tools.apply": "应用",
-  "subtitle.tools.applyConfirm": "当前字幕文件将移入回收站，此版本以相同名称取而代之。",
+  "subtitle.tools.applyConfirm":
+    "当前字幕文件将移入回收站，此版本以相同名称取而代之。",
   "subtitle.tools.applied": "字幕已更改。旧文件在回收站中。",
   "settings.recycleBinReasonSubtitleAdjusted": "字幕平移或重新同步",
-  "error.reason.SUBTITLES_APPLY_BUSY": "另一个字幕任务正在处理此文件。请稍后再试。",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "回收站已关闭或无法接收文件，因此无法保留旧字幕。未做任何更改。",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "应用更改时字幕文件发生了变化。未替换任何内容；请重新预览。",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "另一个字幕任务正在处理此文件。请稍后再试。",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "回收站已关闭或无法接收文件，因此无法保留旧字幕。未做任何更改。",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "应用更改时字幕文件发生了变化。未替换任何内容；请重新预览。",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "字幕将保持完全不变。",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "同步引擎未找到新的时间轴，因此没有可应用的内容。",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "结果已与预览不同。请重新预览后再应用。",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "同步引擎未找到新的时间轴，因此没有可应用的内容。",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "结果已与预览不同。请重新预览后再应用。",
   "settings.groups.title": "用户组",
   "settings.groups.description":
     "用户组会在成员自己账户的权限之外再授予权限。用户组只会增加访问权限。",
@@ -15269,14 +15723,17 @@ const zh_CN: LocaleDictionary = {
   "sso.startingGroups": "新账户的组",
   "sso.requireSecondFactor": "同时要求 Scryer 的第二验证因素",
   "sso.caCertificate": "提供商 CA 证书(PEM,可选)",
-  "sso.backChannelNote": "将提供商的反向通道注销 URL 设为 /auth/oidc/backchannel-logout,这样在提供商处注销时也会结束 Scryer 会话。API 密钥不受影响。",
+  "sso.backChannelNote":
+    "将提供商的反向通道注销 URL 设为 /auth/oidc/backchannel-logout,这样在提供商处注销时也会结束 Scryer 会话。API 密钥不受影响。",
   "sso.test": "测试",
   "sso.testPassed": "已加载提供商的发现文档和密钥。",
   "sso.testFailed": "无法检查提供商。",
   "sso.saved": "单点登录已保存。",
   "sso.delete": "移除提供商",
-  "sso.deleteConfirm": "要移除单点登录提供商吗?仅通过它登录的用户将需要其他登录方式。",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "请改用身份验证器应用或通行密钥进行确认。",
+  "sso.deleteConfirm":
+    "要移除单点登录提供商吗?仅通过它登录的用户将需要其他登录方式。",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "请改用身份验证器应用或通行密钥进行确认。",
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "请在开始登录的浏览器中完成登录。",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
     "此 Weaver 不支持连接。",
@@ -15307,16 +15764,19 @@ const zh_CN: LocaleDictionary = {
     "Weaver 不允许已连接的应用执行此操作。",
   "error.reason.WEAVER_LINK_FAILED": "Scryer 无法完成连接。",
   "sso.issuerChangeTitle": "要更改颁发者吗?",
-  "sso.issuerChangeConfirm": "新的颁发者对应另一批用户。所有单点登录关联以及提供商授予的所有组成员身份都将被移除。",
+  "sso.issuerChangeConfirm":
+    "新的颁发者对应另一批用户。所有单点登录关联以及提供商授予的所有组成员身份都将被移除。",
   "sso.linkedAccountCount": "将失去单点登录的用户:{{count}}",
   "sso.mappings": "组映射",
-  "sso.mappingsHint": "每个提供商组授予一个 Scryer 组。新映射从每个人下次登录时生效。移除映射只会撤销该映射授予的访问权限;手动授予的访问权限不会改变。",
+  "sso.mappingsHint":
+    "每个提供商组授予一个 Scryer 组。新映射从每个人下次登录时生效。移除映射只会撤销该映射授予的访问权限;手动授予的访问权限不会改变。",
   "sso.mappingProviderGroup": "提供商组",
   "sso.mappingGroup": "Scryer 组",
   "sso.signInWith": "使用 {{name}} 登录",
   "sso.signInFailed": "单点登录未完成。请重试。",
   "sso.claimTitle": "关联你的账户",
-  "sso.claimDescription": "使用 {{name}} 登录,将其关联到你现有的 Scryer 账户。此链接只能使用一次。",
+  "sso.claimDescription":
+    "使用 {{name}} 登录,将其关联到你现有的 Scryer 账户。此链接只能使用一次。",
   "sso.confirmWith": "使用 {{name}} 确认",
   "sso.linkWith": "关联 {{name}}",
   "sso.linkFailed": "无法开始关联。",
@@ -15324,43 +15784,61 @@ const zh_CN: LocaleDictionary = {
   "sso.claimLinkCreate": "创建单点登录链接",
   "sso.claimLinkFailed": "无法创建链接。",
   "sso.claimLinkCopied": "链接已复制。",
-  "sso.claimLinkHint": "将此一次性链接发送给对方。对方下次单点登录时会关联到此账户。",
+  "sso.claimLinkHint":
+    "将此一次性链接发送给对方。对方下次单点登录时会关联到此账户。",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "尚未设置单点登录。",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "单点登录需要公开 URL。请在 设置 → 常规 中设置。",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "请输入不超过 100 个字符的提供商名称。",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "单点登录需要公开 URL。请在 设置 → 常规 中设置。",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "请输入不超过 100 个字符的提供商名称。",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "请输入客户端密钥。",
   "error.reason.OIDC_REQUIRED_GROUP_INVALID": "必需组的名称无效。",
   "error.reason.OIDC_GROUP_MAPPING_INVALID": "该组映射无效。",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "登录耗时过长,或是在另一个浏览器中发起的。请重试。",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "登录耗时过长,或是在另一个浏览器中发起的。请重试。",
   "error.reason.OIDC_SIGN_IN_BUSY": "进行中的登录过多。请稍后重试。",
   "error.reason.OIDC_RETURN_PATH_INVALID": "返回的页面无效。",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "此登录未关联任何 Scryer 账户。请向管理员索取链接。",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "此登录未关联任何 Scryer 账户。请向管理员索取链接。",
   "error.reason.OIDC_ACCOUNT_DISABLED": "此 Scryer 账户无法登录。",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "你的提供商账户不在允许登录 Scryer 的组中。",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "你的提供商账户所属的组过多,Scryer 无法读取。",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "此链接已过期或已被使用。请索取新链接。",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "该提供商账户已关联到另一个 Scryer 账户。",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "你的提供商账户不在允许登录 Scryer 的组中。",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "你的提供商账户所属的组过多,Scryer 无法读取。",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "此链接已过期或已被使用。请索取新链接。",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "该提供商账户已关联到另一个 Scryer 账户。",
   "error.reason.OIDC_USER_ALREADY_LINKED": "此 Scryer 账户已关联到提供商账户。",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "请使用关联到此 Scryer 账户的提供商账户确认。",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "提供商未说明你的登录时间,因此无法确认你的身份。",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "请使用关联到此 Scryer 账户的提供商账户确认。",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "提供商未说明你的登录时间,因此无法确认你的身份。",
   "error.reason.OIDC_CODE_INVALID": "此登录已过期。请重新登录。",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "请先在个人资料中关联提供商账户,再用它确认。",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "请先在个人资料中关联提供商账户,再用它确认。",
   "settings.sub.ocrTitle": "图形字幕 OCR",
   "settings.sub.ocrEnabled": "从图形字幕生成文本字幕",
-  "settings.sub.ocrEnabledHelp": "当文件带有所需语言的 PGS 或 VobSub 字幕时，已安装的 OCR 插件会读取它，并将文本保存在视频旁边，而不是向提供商搜索。新文件和升级的文件会立即读取；已在媒体库中的文件等待夜间运行。",
+  "settings.sub.ocrEnabledHelp":
+    "当文件带有所需语言的 PGS 或 VobSub 字幕时，已安装的 OCR 插件会读取它，并将文本保存在视频旁边，而不是向提供商搜索。新文件和升级的文件会立即读取；已在媒体库中的文件等待夜间运行。",
   "settings.sub.ocrLanguages": "可读取的语言：{{languages}}",
   "settings.sub.ocrLanguagesAny": "已安装的插件可读取其拥有模型的所有语言。",
   "settings.sub.ocrBacklogTime": "夜间开始时间",
   "settings.sub.ocrBacklogHours": "运行时长（小时）",
-  "settings.sub.ocrBacklogHelp": "已在媒体库中的文件会从开始时间起逐个读取，直到运行时长结束。其余文件等待下一晚。",
-  "settings.sub.ocrModelNote": "某种语言的第一个文件会下载该语言的模型，这可能需要几分钟。",
+  "settings.sub.ocrBacklogHelp":
+    "已在媒体库中的文件会从开始时间起逐个读取，直到运行时长结束。其余文件等待下一晚。",
+  "settings.sub.ocrModelNote":
+    "某种语言的第一个文件会下载该语言的模型，这可能需要几分钟。",
   "settings.sub.ocrPluginRequiredTitle": "需要 OCR 插件",
-  "settings.sub.ocrPluginRequiredDescription": "安装 {{plugin}} 以从图形字幕生成文本字幕。",
+  "settings.sub.ocrPluginRequiredDescription":
+    "安装 {{plugin}} 以从图形字幕生成文本字幕。",
   "settings.sub.ocrPluginUnavailable": "插件目录中没有 OCR 插件。",
-  "settings.sub.ocrPluginDisabled": "OCR 插件已安装但已禁用。请在“插件”中启用它，以从图形字幕生成文本字幕。",
+  "settings.sub.ocrPluginDisabled":
+    "OCR 插件已安装但已禁用。请在“插件”中启用它，以从图形字幕生成文本字幕。",
   "settings.sub.ocrPluginBlocked": "无法安装 OCR 插件：{{reason}}",
   "subtitle.tools.cleanup": "修正 OCR 错误",
-  "subtitle.tools.cleanupHelp": "用已安装的清理插件针对该语言的规则处理此字幕，并预览结果。点击“应用”即可保留。",
+  "subtitle.tools.cleanupHelp":
+    "用已安装的清理插件针对该语言的规则处理此字幕，并预览结果。点击“应用”即可保留。",
   "subtitle.tools.cleanupChanges": "已更改的行：{{count}}",
   "subtitleMissing.ocrImmediate": "等待 OCR",
   "subtitleMissing.ocrBacklog": "夜间 OCR",
@@ -15369,21 +15847,31 @@ const zh_CN: LocaleDictionary = {
   "subtitleMissing.ocrAll": "所有 OCR 状态",
   "subtitleMissing.ocrNone": "无 OCR",
   "jobs.builtin.SubtitleOcrBacklog.name": "图形字幕 OCR",
-  "jobs.builtin.SubtitleOcrBacklog.description": "从等待 OCR 的文件的图形字幕轨道逐个生成文本字幕，直到运行时长结束。",
-  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length": "每天于 OCR 开始时间运行，持续 OCR 运行时长",
+  "jobs.builtin.SubtitleOcrBacklog.description":
+    "从等待 OCR 的文件的图形字幕轨道逐个生成文本字幕，直到运行时长结束。",
+  "jobs.builtinText.Daily_at_the_OCR_start_time_for_the_OCR_run_length":
+    "每天于 OCR 开始时间运行，持续 OCR 运行时长",
   "activity.jobs.services.subtitleOcrSchedule": "图形字幕 OCR",
-  "activity.jobs.subtitleOcrOutcome.windowEnded": "运行时长结束时已停止；其余文件等待下次运行",
-  "activity.jobs.subtitleOcrOutcome.filesFailed": "部分文件失败；改为向提供商搜索这些文件的字幕",
+  "activity.jobs.subtitleOcrOutcome.windowEnded":
+    "运行时长结束时已停止；其余文件等待下次运行",
+  "activity.jobs.subtitleOcrOutcome.filesFailed":
+    "部分文件失败；改为向提供商搜索这些文件的字幕",
   "error.reason.SUBTITLES_GENERATE_DISABLED": "字幕设置中已关闭图形字幕 OCR。",
   "error.reason.SUBTITLES_GENERATE_NO_TEXT": "未在此图形字幕中识别出文本。",
-  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE": "识别出的字幕超过了允许的大小。",
-  "error.reason.SUBTITLES_GENERATE_TIMED_OUT": "读取此图形字幕耗时过长，已停止。",
-  "error.reason.SUBTITLES_GENERATE_FAILED": "OCR 插件无法从此图形字幕生成字幕。",
-  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED": "没有已安装的清理插件针对此字幕的语言提供规则。",
+  "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE":
+    "识别出的字幕超过了允许的大小。",
+  "error.reason.SUBTITLES_GENERATE_TIMED_OUT":
+    "读取此图形字幕耗时过长，已停止。",
+  "error.reason.SUBTITLES_GENERATE_FAILED":
+    "OCR 插件无法从此图形字幕生成字幕。",
+  "error.reason.SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED":
+    "没有已安装的清理插件针对此字幕的语言提供规则。",
   "error.reason.SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED": "只能清理 SRT 字幕。",
   "error.reason.SUBTITLES_CLEANUP_FAILED": "清理插件无法清理此字幕。",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID": "OCR 开始时间必须是 HH:MM 格式的时间。",
-  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE": "OCR 运行时长必须在 1 到 24 小时之间。",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID":
+    "OCR 开始时间必须是 HH:MM 格式的时间。",
+  "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
+    "OCR 运行时长必须在 1 到 24 小时之间。",
   "pairing.title": "其他设备",
   "pairing.addDevice": "添加设备",
   "pairing.instructions": "扫描二维码，或打开此地址并输入下方的代码。",
@@ -15544,6 +16032,703 @@ const zh_CN: LocaleDictionary = {
   "tvApp.seasonEmpty": "这一季还没有剧集",
   "tvApp.searchNewFailed": "无法搜索新影片",
   "tvApp.emptyHomeSearchNote": "搜索电影或剧集即可添加。",
+  "label.scrollDownIn": "{{label}}：向下滚动",
+  "title.metadataInactive": "元数据未启用",
+  "title.table.ratingScryer": "Scryer 评分",
+  "label.notApplicable": "不适用",
+  "rulePacks.changesAdded": "已添加（{{count}}）",
+  "rulePacks.changesChanged": "已更改（{{count}}）",
+  "rulePacks.changesRemoved": "已移除（{{count}}）",
+  "rulePacks.reviewChanges": "应用前请检查 {{name}} 的更改。",
+  "rulePacks.removeConfirm": "移除 {{name}} 及其跟踪的规则？自定义副本会保留。",
+  "manualImport.archivePluginRequired":
+    "此导入已被阻止，因为下载内容包含压缩文件。请安装、更新或启用压缩包提取插件，然后重新导入。",
+  "pending.status.waiting": "等待中",
+  "pending.status.standby": "备用",
+  "pending.status.processing": "处理中",
+  "pending.status.superseded": "已被取代",
+  "pending.status.expired": "已过期",
+  "pending.status.dismissed": "已忽略",
+  "pending.phase.closed": "已关闭",
+  "pending.phase.scheduled": "已计划",
+  "label.scrollRight": "向右卷动",
+  "label.scrollLeft": "向左卷动",
+  "transcoding.tab.optical": "光盘",
+  "activity.optical": "光盘",
+  "optical.settings.title": "光盘",
+  "optical.settings.help":
+    "从转码工作节点光驱中的蓝光和 DVD 光盘导入电影和剧集。",
+  "optical.settings.needsPermission":
+    "只有管理系统设置的管理员才能更改光盘设置。",
+  "optical.settings.saved": "光盘设置已保存。",
+  "optical.settings.enabled": "从光盘导入",
+  "optical.settings.enabledHelp": "关闭时不列出任何光驱，也无法读取任何光盘。",
+  "optical.settings.autoFallback": "回退到 MakeMKV",
+  "optical.settings.autoFallbackHelp":
+    "FreeMKV 无法读取光盘时，拥有 MakeMKV 注册的工作节点会自行尝试 MakeMKV。",
+  "optical.settings.ejectAfterRead": "读取后弹出",
+  "optical.settings.ejectAfterReadHelp": "光盘读取成功后打开托盘。",
+  "optical.workerDrives": "光驱",
+  "optical.driveNumber": "光驱 {{number}}",
+  "optical.inspecting": "正在检查…",
+  "optical.noDrives": "没有已连接的光驱。",
+  "optical.noDrivesHelp":
+    "开启从光盘导入并有带光驱的工作节点上线后，光驱会显示在这里。",
+  "optical.driveState.EMPTY": "无光盘",
+  "optical.driveState.LOADING": "正在载入光盘",
+  "optical.driveState.READY": "光盘就绪",
+  "optical.driveState.READING": "正在读取",
+  "optical.driveState.PERMISSION_DENIED": "无法访问光驱",
+  "optical.driveState.UNAVAILABLE": "无响应",
+  "optical.driveState.FAULTED": "光驱故障",
+  "optical.driveState.UNKNOWN": "未知",
+  "optical.discFormat.UNKNOWN": "其他格式",
+  "optical.refusal.disabled": "从光盘导入已关闭。",
+  "optical.refusal.driveNotFound": "该光驱已不再连接。",
+  "optical.refusal.driveBusy": "光驱正忙于读取光盘。",
+  "optical.refusal.drivePermissionDenied": "工作节点无法访问光驱。",
+  "optical.refusal.discChanged": "光驱中的光盘已更换。请重新检查。",
+  "optical.refusal.discRemoved": "光驱是空的。",
+  "optical.refusal.anotherDisc":
+    "驱动器中是另一张光盘。请放回此导入正在读取的光盘。",
+  "optical.refusal.discUnreadable": "无法读取该光盘。",
+  "optical.refusal.discCopyProtected":
+    "由于此光盘受复制保护，光驱拒绝读取其信息文件。",
+  "optical.refusal.discFormatUnsupported": "不支持此光盘格式。",
+  "optical.refusal.navigationTooLarge": "光盘的导航文件太大，无法读取。",
+  "optical.refusal.readerUnavailable": "工作节点上没有可用的光盘读取器。",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV 无法解密此光盘。请用已注册的 MakeMKV 读取；如果是 Blu-ray，也可以为 FreeMKV 提供密钥文件。",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV 需要注册密钥才能读取此光盘。",
+  "optical.refusal.readerCannotOpen": "读取器无法打开光盘。",
+  "optical.refusal.readerFailed": "读取器因错误而停止。",
+  "optical.refusal.workerScratchInsufficient":
+    "工作节点没有足够的可用空间来读取光盘。",
+  "optical.refusal.scratchInsufficient":
+    "Scryer 没有足够的可用空间来接收光盘。",
+  "optical.refusal.workerDisconnected": "工作节点已断开连接。",
+  "optical.refusal.workerBusy":
+    "工作节点正忙于其他任务，拒绝了此操作。请重试。",
+  "optical.refusal.readIncomplete": "读取在整张光盘读完前就结束了。",
+  "optical.refusal.uploadFailed": "从工作节点复制到 Scryer 失败。请重试。",
+  "optical.refusal.readerStalled":
+    "光盘读取程序不再有进展。如有需要请清洁光盘，然后重试。",
+  "optical.refusal.workerFailed": "光驱所在的工作节点发生内部错误。请重试。",
+  "optical.refusal.workerRefused":
+    "光驱所在的工作节点因自身问题拒绝了操作。请检查工作节点后重试。",
+  "optical.refusal.uploadVerificationFailed":
+    "从工作节点收到的副本未通过校验。",
+  "optical.refusal.selectionStale": "光盘的标题已变化。请重新检查所选内容。",
+  "optical.refusal.selectionTooLarge": "选择的标题过多。",
+  "optical.refusal.copyExpired": "此光盘的副本已过期。",
+  "optical.refusal.previewUnavailable":
+    "已连接的工作节点都无法生成预览。请连接一个使用 Scryer ffmpeg 的工作节点。",
+  "optical.refusal.previewLimit": "正在运行的预览过多。请稍后重试。",
+  "optical.refusal.settingInvalid": "路径过长或包含控制字符。",
+  "optical.discFormat.BLU_RAY": "Blu-ray",
+  "optical.discFormat.UHD": "UHD Blu-ray",
+  "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut": "工作节点未能及时读完光盘的导航文件。",
+  "optical.refusal.importNotFound": "此光盘导入已不存在。",
+  "optical.refusal.importNotReady": "光盘尚未检查，或其读取已经开始。",
+  "optical.refusal.importEnded": "此光盘导入已结束。",
+  "optical.refusal.cursorInvalid": "列表已更改，请重新加载。",
+  "optical.refusal.ejectFailed": "无法打开光驱托盘。",
+  "optical.refusal.workerDisabled": "此工作节点已关闭光盘读取。",
+  "optical.refusal.workerFfmpegUnsupported":
+    "此工作节点未使用足够新的 Scryer ffmpeg 构建，因此无法读取光盘、显示菜单或生成预览。请更新该工作节点及其 ffmpeg，并且不要为它设置其他 ffmpeg。",
+  "optical.refusal.workerPaused":
+    "此光驱的工作节点已在其所在机器上暂停。请在那里恢复它，然后重试。",
+  "optical.refusal.keyFileNameInvalid": "请为密钥文件使用普通文件名。",
+  "optical.refusal.makemkvKeyInvalid":
+    "这不是 MakeMKV 注册密钥。请检查是否已完整复制。",
+  "optical.refusal.keyFileEmpty": "密钥文件为空。",
+  "optical.refusal.keyFileTooLarge": "密钥文件最大为 256 MiB。",
+  "optical.refusal.keyFileLimit":
+    "Scryer 最多保留 16 个密钥文件。请先移除一个。",
+  "optical.refusal.keyFileNotFound": "该密钥文件已不再保留。",
+  "optical.refusal.keyFileUploadBusy":
+    "正在上传另一个密钥文件。请在其完成后重试。",
+  "optical.refusal.menuPictureNotFound": "光盘菜单没有这张图片。",
+  "optical.refusal.previewNotFound": "此导入没有这个预览。",
+  "optical.refusal.previewCannotBeRemade":
+    "无法重新生成此预览：光盘的副本已不再保留。",
+  "optical.refusal.previewTimedOut": "预览未能及时生成。",
+  "optical.refusal.previewTicketInvalid": "此片段已无法打开。请重新打开。",
+  "optical.refusal.previewTicketExpired": "此片段的访问已过期。请重新打开。",
+  "optical.drive.import": "导入",
+  "optical.drive.viewImport": "查看导入",
+  "optical.drive.viewTitleImport": "查看此标题的导入",
+  "optical.drive.eject": "弹出",
+  "optical.ejected": "光驱托盘已打开。",
+  "optical.importCancelled": "光盘导入已取消。",
+  "optical.imports.title": "光盘导入",
+  "optical.imports.empty": "尚无光盘导入。",
+  "optical.importView.title": "光盘导入",
+  "optical.discImport.action": "从光盘导入",
+  "optical.discImport.chooseDrive": "选择放有光盘的光驱。",
+  "optical.discImport.noReadyDrive": "没有光驱放有可读取的光盘。",
+  "optical.discImport.titleHeading": "导入光盘",
+  "optical.discImport.chooseTitle": "选择要将此光盘导入的媒体库标题。",
+  "optical.discImport.titlePlaceholder": "搜索媒体库",
+  "optical.menu.pending": "光盘复制完成后，将显示光盘菜单。",
+  "optical.menu.fetchingAhead":
+    "正在获取并绘制光盘菜单… 这可能需要较长时间；期间可以选择标题。",
+  "optical.menu.fetchingProtected":
+    "正在从光盘读取受保护的菜单：{{read}} / {{total}}",
+  "optical.menu.aheadNoRegistration":
+    "菜单将在复制之后显示。如果工作节点上的 MakeMKV 已注册，菜单可在复制之前显示。",
+  "optical.menu.aheadLibraryMissing":
+    "菜单将在复制之后显示：工作节点上未安装 MakeMKV 的库。",
+  "optical.menu.aheadNoRoom":
+    "菜单将在复制之后显示：工作节点没有足够的可用空间来存放菜单的文件。",
+  "optical.menu.aheadCopyProtected":
+    "菜单将在复制之后显示：由于光盘的复制保护，工作节点无法提前读取菜单。",
+  "optical.menu.aheadStalled":
+    "菜单将在复制之后显示：工作节点读取菜单时，光盘不再提供数据。",
+  "optical.menu.language": "菜单语言：{{language}}",
+  "optical.menu.java":
+    "此光盘的菜单是 Java 菜单，无法得知其菜单项播放什么。播放顺序、章节画面和片段仍然可用。",
+  "optical.menu.partial":
+    "无法完整显示此光盘的菜单，因此可能缺少一些页面、菜单项或图片。",
+  "optical.menu.nothing": "此光盘的菜单没有任何可供选择的页面。",
+  "optical.menu.cutShort": "此光盘的菜单在任何页面完成之前就已中止绘制。",
+  "optical.menu.damaged": "无法显示此光盘的菜单：所需的文件缺失或已损坏。",
+  "optical.menu.scrambled": "无法显示此光盘的菜单：其文件仍处于加密状态。",
+  "optical.menu.limit": "无法显示此光盘的菜单：它需要的内存或时间超出限额。",
+  "optical.menu.none": "此光盘没有菜单。",
+  "optical.menu.unreadable":
+    "无法读取光盘菜单。播放顺序、章节画面和片段仍然可用。",
+  "optical.menu.page": "第 {{number}} 页，共 {{count}} 页",
+  "optical.menu.buttonLabel": "按钮 {{number}}：{{action}}",
+  "optical.menu.opensPage": "打开菜单第 {{number}} 页",
+  "optical.menu.heading": "光盘菜单",
+  "optical.menu.hint":
+    "选择一个按钮即可选中它播放的标题。不选中任何内容的按钮会显示，但不起作用。",
+  "optical.menu.selectsTitle": "选中 {{title}}",
+  "optical.menu.selectsTitleChapter": "选中 {{title}}，从第 {{chapter}} 章开始",
+  "optical.menu.audioTrack": "音轨 {{number}}",
+  "optical.menu.subtitleTrack": "字幕轨 {{number}}",
+  "optical.menu.angle": "角度 {{number}}",
+  "optical.menu.playAll": "依次播放 {{count}} 个标题，不选中任何内容",
+  "optical.menu.playAllAs": "以 {{title}} 播放全部，不选中任何内容",
+  "optical.menu.titleNotOffered": "播放一个未提供导入的标题",
+  "optical.menu.selectsNothing": "在此光盘上不选中任何内容",
+  "optical.menu.dependsOn.resume": "继续播放打开菜单时正在播放的标题",
+  "optical.menu.dependsOn.before": "播放的内容取决于之前选择或播放过什么",
+  "optical.menu.dependsOn.random": "随机播放内容",
+  "optical.menu.dependsOn.timer": "播放的内容取决于计时器",
+  "optical.menu.dependsOn.selection":
+    "播放的内容取决于在另一页面上选中了哪个按钮",
+  "optical.menu.dependsOn.position": "播放的内容取决于标题播放到了哪里",
+  "optical.menu.dependsOn.unread": "不知道会播放什么：菜单的一部分无法读取",
+  "optical.menu.dependsOn.nowhere": "在此光盘上不通向任何内容",
+  "optical.menu.dependsOn.limit": "不知道会播放什么：它的命令过长，无法跟踪",
+  "optical.menu.dependsOn.unknown": "播放的内容只有在光盘播放时才能确定",
+  "optical.preview.showFrames": "显示章节画面",
+  "optical.preview.show": "预览",
+  "optical.preview.hide": "隐藏预览",
+  "optical.preview.notReadYet": "光盘读取完成后即可使用预览。",
+  "optical.preview.titleNotCopiedYet": "此标题从光盘复制完成后即可预览。",
+  "optical.preview.readFailed": "无法读取光盘，因此没有可用于生成预览的副本。",
+  "optical.preview.selectedTitlesOnly":
+    "预览需要整张光盘的副本。此次导入仅复制您选择的标题。",
+  "optical.preview.discOnWorker":
+    "预览需要 Scryer 上有光盘的副本。此光盘保留在读取它的工作节点上。",
+  "optical.preview.waiting": "正在等待可生成预览的工作节点…",
+  "optical.preview.running": "正在生成预览…",
+  "optical.preview.failed": "无法生成预览。",
+  "optical.preview.remake": "重新生成",
+  "optical.preview.gone": "此预览已不再保留。",
+  "optical.preview.readIncomplete":
+    "无法生成此预览：光盘副本中缺少它所需的文件。",
+  "optical.preview.sheet": "画面，第 {{number}} 张",
+  "optical.status.inspecting": "正在检查",
+  "optical.status.inspectionFailed": "检查失败",
+  "optical.status.inspected": "已检查",
+  "optical.status.queued": "排队中",
+  "optical.status.reading": "正在读取",
+  "optical.status.heldForDisc": "等待光盘",
+  "optical.status.waitingForWorker": "等待工作节点",
+  "optical.status.readFailed": "读取失败",
+  "optical.status.readPaused": "已暂停",
+  "optical.status.awaitingSelection": "选择标题",
+  "optical.status.importing": "正在导入",
+  "optical.status.titleFailed": "有一个标题失败",
+  "optical.status.completed": "已完成",
+  "optical.status.cancelled": "已取消",
+  "optical.status.expired": "已过期",
+  "optical.status.failed": "失败",
+  "optical.status.attentionUnknown": "此导入需要处理。",
+  "optical.progress.needsYou": "需要您处理",
+  "optical.progress.starting": "正在工作节点上开始读取光盘",
+  "optical.progress.workerReadOf":
+    "正在工作节点上读取光碟：{{read}} / {{total}}",
+  "optical.progress.checkingOf":
+    "正在工作节点上检查已读取的内容：{{checked}} / {{total}}",
+  "optical.progress.copyOf": "正在复制到 Scryer：{{received}} / {{total}}",
+  "optical.progress.copySoFar": "正在复制到 Scryer：已复制 {{received}}",
+  "optical.progress.resuming":
+    "正在继续之前的读取：已接收 {{received}} / {{total}}",
+  "optical.action.view": "查看",
+  "optical.action.review": "审核",
+  "optical.action.tryMakemkv": "尝试 MakeMKV",
+  "optical.reader.freemkv": "FreeMKV",
+  "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV 运行时会通过网络联系其开发商，Scryer 无法关闭此行为。",
+  "optical.copy.heading": "从光盘复制的内容",
+  "optical.copy.settingHelp":
+    "除非导入时另行选择，否则使用此项。无法按标题读取的光盘会整张复制。",
+  "optical.copy.wholeDisc": "整张光盘",
+  "optical.copy.wholeDiscHelp":
+    "复制光盘上的全部内容。可以在读取时选择标题，之后没有光盘也可以选择。",
+  "optical.place.worker":
+    "光盘保留在读取它的工作节点上。该节点制作标题，并且只将标题发送到 Scryer。",
+  "optical.place.profileEncodes":
+    "由于读取光盘的工作节点无法按质量配置文件对标题进行编码，整张光盘将发送到 Scryer。",
+  "optical.place.discFormat": "由于这是 DVD，整张光盘将发送到 Scryer。",
+  "optical.place.titlesNotChosen":
+    "由于读取前未选择标题，整张光盘将发送到 Scryer。",
+  "optical.place.workerTooOld":
+    "由于该工作节点的版本无法从自己的副本制作标题，整张光盘将发送到 Scryer。",
+  "optical.place.workerCannotCopy":
+    "由于该工作节点无法复制标题，整张光盘将发送到 Scryer。",
+  "optical.place.alreadyStarted":
+    "由于先前的读取已发送部分内容，整张光盘将发送到 Scryer。",
+  "optical.copy.selectedTitles": "仅我选择的标题 (MakeMKV)",
+  "optical.copy.selectedTitlesHelp":
+    "需在读取前选择标题。光盘菜单、画面和片段需要整张光盘，之后添加标题需要再次放入光盘。",
+  "optical.copy.chosenBanner":
+    "仅读取您选择的标题。之后添加其他标题需要再次放入光盘。",
+  "optical.copy.scan": "列出标题",
+  "optical.copy.scanIntro":
+    "MakeMKV 会先列出它能从此光盘读取的标题。这需要打开光盘，大约耗时一分钟。",
+  "optical.copy.scanning": "MakeMKV 正在列出光盘的标题…",
+  "optical.copy.scanFailed": "无法列出标题：{{reason}}",
+  "optical.copy.notOffered": "无法单独读取的标题",
+  "optical.copy.notOfferedHelp":
+    "要导入这些标题，请复制整张光盘，例如 MakeMKV 仅作为一个长标题提供的剧集。",
+  "optical.copy.noneOffered":
+    "此光盘没有可单独读取的标题。请选择整张光盘以导入它们。",
+  "optical.withheld.title": "Scryer 无法导入的标题",
+  "optical.withheld.help":
+    "这些标题的长度足以是一集，因此此光盘的某一集可能就在其中。",
+  "optical.reader.ready": "{{reader}} 就绪",
+  "optical.reader.missingExecutable": "{{reader}}：未安装",
+  "optical.reader.missingKeys": "{{reader}}：缺少密钥文件",
+  "optical.reader.missingRegistration": "{{reader}}：缺少注册",
+  "optical.import.disc": "光盘",
+  "optical.import.unlabelled": "无标签光盘",
+  "optical.import.noTitle": "尚未选择标题",
+  "optical.import.copyKeptUntil": "副本保留至 {{date}}",
+  "optical.film.target": "导入到",
+  "optical.film.qualityProfile": "质量配置：{{profile}}",
+  "optical.film.readBanner":
+    "光盘仍在读取时即可选择标题。读取完成并确认选择后开始导入。",
+  "optical.film.readDone": "光盘已读取完成。",
+  "optical.film.chooseTitle": "选择此光盘中哪个标题是电影。只导入该标题。",
+  "optical.mapping.discTitle": "光盘标题",
+  "optical.mapping.episodes": "剧集",
+  "optical.mapping.overlap": "该剧集也在另一个标题上",
+  "optical.split.chaptersOf": "{{title}}，第 {{chapters}} 章",
+  "optical.split.chapterOf": "{{title}}，第 {{chapters}} 章",
+  "optical.split.open": "按章节拆分",
+  "optical.split.heading": "按章节拆分{{title}}",
+  "optical.split.intro": "勾选每个单集开始的章节。每个单集将成为单独的文件。",
+  "optical.split.chapterAt": "第 {{chapter}} 章 · {{time}}",
+  "optical.split.cutClean": "干净的起点",
+  "optical.split.cutInside": "单集可以从这里开始，但切点不够干净。",
+  "optical.split.cutNotPossible":
+    "单集不能从这里开始：光盘在此章节没有安全的切点。",
+  "optical.split.lastChapter": "使用的最后一章",
+  "optical.split.useWhole": "使用整个标题",
+  "optical.split.followMenu": "按光盘菜单拆分",
+  "optical.split.listing": "正在更新标题…",
+  "optical.split.unused": "未使用的章节：{{chapters}}",
+  "optical.split.parentNotOffered":
+    "已按章节拆分。请将单集分配给下面的各部分。",
+  "optical.split.cleared":
+    "已取消关联，因为其标题的拆分方式已更改或不再列出：{{episodes}}",
+  "optical.split.noMenu": "未拆分：光盘没有可显示单集起点的菜单。",
+  "optical.split.menuNotRead": "尚未拆分：光盘菜单还未读取。",
+  "optical.split.noChapterButtons":
+    "未拆分：光盘菜单中没有按钮指向此标题的章节。",
+  "optical.split.startsUnclear":
+    "未拆分：光盘菜单没有清楚显示每个单集从哪里开始。",
+  "optical.split.separateTitles": "未拆分：光盘已将各单集列为单独的标题。",
+  "optical.split.notSplittable": "此标题无法按章节拆分。",
+  "optical.mapping.partOf": "{{title}} 的第 {{number}} 项",
+  "optical.mapping.playsParts": "依次播放其 {{count}} 个项目",
+  "optical.mapping.playAllNotOffered":
+    "全部播放：依次播放光碟的其他标题，不会导入。请将剧集分配给这些标题。",
+  "optical.mapping.possiblePlayAll":
+    "依次播放列表中的两个标题。请关联此标题，或关联那两个标题。",
+  "optical.mapping.menuButton": "{{title}} 的菜单按钮",
+  "optical.mapping.chooseEpisodes": "{{title}} 的剧集",
+  "optical.mapping.chooseEpisodesPlaceholder": "选择剧集",
+  "optical.mapping.playClip": "播放片段",
+  "optical.makemkvKey.title": "MakeMKV 注册密钥",
+  "optical.makemkvKey.help":
+    "可选。会发送给每个使用 MakeMKV 读取光盘且没有自己注册的工作节点。工作节点自己的注册优先。",
+  "optical.makemkvKey.label": "注册密钥",
+  "optical.makemkvKey.note": "加密存储。Scryer 不会再次显示它。",
+  "optical.makemkvKey.set": "已保存注册密钥。",
+  "optical.makemkvKey.replace": "替换",
+  "optical.makemkvKey.savedStatus": "MakeMKV 注册密钥已保存。",
+  "optical.makemkvKey.removedStatus": "MakeMKV 注册密钥已移除。",
+  "optical.registration.worker": "MakeMKV 注册：工作节点自己的注册",
+  "optical.registration.scryer": "MakeMKV 注册：来自 Scryer 的密钥",
+  "optical.registration.unregistered": "MakeMKV 注册：无",
+  "optical.registration.unsupported":
+    "MakeMKV 注册：只能在工作节点上设置，它不接受来自 Scryer 的密钥",
+  "optical.registration.unknown": "MakeMKV 注册：来源未知",
+  "optical.registration.keyUnused":
+    "MakeMKV 使用工作节点主机上已有的注册。工作节点持有的密钥未被使用。",
+  "optical.registration.enter": "输入密钥",
+  "optical.keyFiles.title": "你的密钥文件",
+  "optical.keyFiles.help":
+    "可选。你添加的密钥文件会发送给每个读取光盘的工作节点，作为其已有密钥的补充。",
+  "optical.keyFiles.never": "Scryer 从不下载密钥。只发送你在此添加的文件。",
+  "optical.keyFiles.add": "添加密钥文件",
+  "optical.keyFiles.empty": "尚未添加密钥文件。工作节点使用其已有的密钥。",
+  "optical.keyFiles.added": "添加于 {{date}}",
+  "optical.keyFiles.heldBy": "持有的工作节点：{{count}}",
+  "optical.keyFiles.unrecorded": "没有记录的密钥文件",
+  "optical.keyFiles.unrecordedHelp":
+    "它位于 Scryer 的密钥文件夹中，但不在数据库中，例如在恢复较旧的备份之后。它不会发送给工作节点。在您移除之前，Scryer 会一直保留它。",
+  "optical.keyFiles.addedStatus": "已添加密钥文件。",
+  "optical.keyFiles.removedStatus": "已移除密钥文件。",
+  "optical.keyFiles.uploading": "正在上传密钥文件… {{percent}}%",
+  "optical.workers.startedWithout":
+    "此工作节点启动时未启用光盘读取，因此无法在此开启。",
+  "optical.workers.readDiscs": "读取光盘",
+  "optical.refusal.selectionLocked":
+    "所选标题已在复制或已在媒体库中，因此无法再更改选择。",
+  "optical.refusal.selectionInvalid":
+    "这些标题不能一起导入。请选择此光盘中的标题，每个只选一次。",
+  "optical.refusal.episodesRequired":
+    "请为每个选中的标题指定剧集，或将其排除。",
+  "optical.refusal.episodeChosenTwice":
+    "此标题包含的某一集也在另一个标题上。每一集只能指定给一个标题。",
+  "optical.refusal.episodeNotInTitle":
+    "此标题上有一集不属于该剧集的分集。请重新选择它的剧集。",
+  "optical.refusal.episodeSeasonsMixed":
+    "此标题的剧集来自不同的季。一个标题只能包含同一季的剧集。",
+  "optical.refusal.titlePlayAll":
+    "此标题会依次播放其他选中的标题。请将其排除。",
+  "optical.refusal.titleDuplicate":
+    "此标题播放的内容与另一个选中的标题相同。请只选择其中一个。",
+  "optical.refusal.titleUnsupported":
+    "Scryer 无法复制此标题：光盘读取器无法识别其内容。请不要选择它。",
+  "optical.refusal.titleNavigationUnsupported":
+    "Scryer 无法跟踪光盘如何播放此标题，因此无法得知其内容。",
+  "optical.refusal.titleStill": "此标题是静止画面。",
+  "optical.refusal.titleRepeatsClip":
+    "此标题会多次播放光盘的同一部分，就像菜单背后的循环画面。",
+  "optical.refusal.titleDeleted": "在放置此标题之前，媒体库中的标题已被删除。",
+  "optical.refusal.importCancelled": "在放置此标题之前，导入已被取消。",
+  "optical.refusal.titleNotRetryable":
+    "没有标题在缺少文件的情况下结束，因此无需重试。",
+  "optical.refusal.readNotAcceptable":
+    "没有所选标题在等待读取未能完整读取的文件，因此没有可接受的读取。",
+  "optical.refusal.noTranscodePolicy":
+    "该标题的质量配置文件没有转码策略，因此无法复制光盘中的任何标题。",
+  "optical.workers.title": "光盘读取",
+  "optical.workers.help":
+    "Scryer 是否在各工作节点上读取光盘，以及各工作节点拥有的读取器。",
+  "optical.workers.empty": "没有已连接的工作节点读取光盘。",
+  "optical.workers.unnamed": "未命名的工作节点",
+  "optical.workers.builtIn": "内置",
+  "optical.title.running": "复制中",
+  "optical.title.placed": "已在媒体库",
+  "optical.title.held": "已暂缓",
+  "optical.title.failed": "失败",
+  "optical.title.cancelled": "已取消",
+  "optical.import.chosenTitles": "所选标题",
+  "optical.import.titlesPlaced": "{{total}} 个中有 {{placed}} 个已在媒体库",
+  "optical.import.confirm": "确认选择",
+  "optical.import.retry": "重试",
+  "optical.import.retryAll": "全部重试",
+  "optical.import.unreadableHeld":
+    "此标题的部分内容可能未被读取：{{files}}。按原样使用此次读取，或清洁光盘后重新读取。",
+  "optical.import.readsDisagreeHeld":
+    "两次读取光盘时，以下文件的数据不同：{{files}}。按原样使用第一份副本，或清洁光盘后重新读取。",
+  "optical.import.acceptRead": "使用此次读取",
+  "optical.import.acceptReadAll": "全部使用此次读取",
+  "optical.import.unlistedTitle": "光盘已不再列出的标题",
+  "optical.refusal.driveReadError":
+    "光盘的一部分无法读取。原因可能是光盘本身（划痕、污迹或灰尘），也可能是光驱。请从中心向外轻轻擦拭光盘，然后重新读取。如果再次停止，请换一台光驱试试。",
+  "optical.refusal.readHashMismatch":
+    "读取的部分内容与光盘自身的校验和不符。再读取一次通常即可解决。",
+  "optical.refusal.readsDisagree": "两次读取光盘时，同一文件的数据不同。",
+  "optical.refusal.readerAuthRefused":
+    "光驱不允许读取器解锁此光盘。请再读取一次，或在下方选择其他读取器。",
+  "optical.refusal.readerDriveUnresolved":
+    "MakeMKV 无法确定此光盘在哪个光驱中，因此未读取任何内容。请再读取一次，或在下方选择其他读取器。",
+  "optical.refusal.titleNotMapped":
+    "MakeMKV 不单独提供此标题。请复制整张光盘以导入它。",
+  "optical.refusal.titleTooLarge":
+    "此标题超出了为其预留的空间，因此未发送。请重新读取。",
+  "optical.refusal.titlesModeUnavailable":
+    "工作节点的 MakeMKV 无法读取单个标题。请改为复制整张光盘。",
+  "optical.refusal.titleScanRequired": "请先用 MakeMKV 列出光盘的标题。",
+  "optical.refusal.titleScanTimedOut":
+    "MakeMKV 列出光盘标题耗时过长。请重试，或复制整张光盘。",
+  "optical.refusal.titleNotOffered":
+    "所选标题中有无法单独读取的标题。请选择其他标题，或复制整张光盘。",
+  "optical.refusal.titleNotListed": "MakeMKV 未列出此标题。",
+  "optical.refusal.titleClipNotOffered":
+    "MakeMKV 仅将其作为更长标题的一部分提供。",
+  "optical.refusal.titleListedMoreThanOnce":
+    "MakeMKV 列出了多个可能是此标题的标题。",
+  "optical.refusal.titleClipsDiffer":
+    "MakeMKV 中的此标题播放的是其他视频文件。",
+  "optical.refusal.titleUndescribed":
+    "MakeMKV 提供的此标题信息过少，无法单独读取。",
+  "optical.refusal.pieceRangeInvalid": "此标题中没有这些章节。",
+  "optical.refusal.piecesOverlap":
+    "所选的两个部分包含同一章节。每个章节只能属于一个部分。",
+  "optical.refusal.pieceMultiAngle": "此标题有多个摄像机角度，无法拆分。",
+  "optical.refusal.pieceCutInsideClip":
+    "光盘在其中一个章节没有安全的切点。请让单集从其他章节开始。",
+  "optical.refusal.pieceStartUnclear":
+    "Scryer 无法确定其中一个章节在光盘上的起点。请选择其他章节。",
+  "optical.refusal.titlePartOfClip":
+    "此标题仅播放视频文件的一部分，MakeMKV 无法单独读取该部分。",
+  "optical.refusal.titleReadError":
+    "无法为此标题读取光盘。请清洁光盘，然后重新读取。",
+  "optical.refusal.titleHashMismatch":
+    "收到的此标题与工作节点读取的不一致。请重新读取。",
+  "optical.refusal.titleReadFailed":
+    "MakeMKV 无法为此标题生成文件。请重新读取，或复制整张光盘。",
+  "optical.refusal.titleNotRead": "此标题未读取。请重新放入光盘并再次读取。",
+  "optical.refusal.workerCopyGone":
+    "工作节点已没有此光盘的副本。请重新放入光盘并再次读取。",
+  "optical.refusal.workerCopyDamaged":
+    "工作节点上此光盘的副本已损坏。请重新放入光盘并再次读取。",
+  "optical.read.stoppedTitle": "读取在结束前停止了",
+  "optical.read.stoppedUnknown": "读取因 Scryer 无法确定的原因停止。",
+  "optical.read.nothingLost":
+    "没有任何损失：光盘和你的选择保持不变，可以重新开始读取。",
+  "optical.read.earlierKept":
+    "上一次读取及其所有文件均已保留。你仍可将其用于下面的标题，或重新读取光盘。",
+  "optical.read.triedHeading": "已尝试的读取器",
+  "optical.read.triedFinished": "已完成",
+  "optical.read.triedSame": "因上述原因停止",
+  "optical.read.workerSaid": "工作节点的说明",
+  "optical.cause.driveCheck": "开始读取前无法检查光驱。",
+  "optical.cause.navigation": "无法读取光盘的导航文件。",
+  "optical.cause.menuClips": "工作节点无法获取用于绘制光盘菜单的文件。",
+  "optical.cause.scratchRoom": "工作节点没有足够的可用空间来复制光盘。",
+  "optical.cause.rereadRoom":
+    "工作节点没有足够的可用空间在保留的文件之外再次复制光盘。",
+  "optical.cause.scratchFolder": "工作节点无法准备其工作文件夹。",
+  "optical.cause.notStarted": "此读取程序不能用于这张光盘，因此没有启动。",
+  "optical.cause.output": "工作节点无法理解读取程序的报告。",
+  "optical.cause.message": "读取程序给出自己的消息后停止。",
+  "optical.cause.error": "读取程序报告了错误。",
+  "optical.cause.exited": "读取程序出错退出。",
+  "optical.cause.killed": "工作节点的系统终止了读取程序。",
+  "optical.cause.noEnd": "读取程序停止时没有说明结果。",
+  "optical.cause.noTree": "读取程序已结束，但没有留下可用的光盘副本。",
+  "optical.cause.imageNotUnpacked": "工作节点无法解包读取程序生成的光盘副本。",
+  "optical.cause.scanTimedOut": "列出光盘标题耗时过长。",
+  "optical.cause.scanTooLarge": "MakeMKV 给出的光盘标题列表过大或不完整。",
+  "optical.cause.fileNotReported": "读取程序始终没有报告光盘的某个文件已复制。",
+  "optical.cause.fileIncomplete": "读取程序只复制了某个文件的一部分。",
+  "optical.cause.fileMissing": "读取程序的副本中缺少一个文件。",
+  "optical.cause.fileAmbiguous": "工作节点无法判断哪个已复制的文件才是所需的。",
+  "optical.cause.fileLength": "某个已复制的文件大小不正确。",
+  "optical.cause.fileUnopened": "工作节点无法打开某个已复制的文件。",
+  "optical.cause.folder": "工作节点无法在读取程序的副本中查找文件。",
+  "optical.cause.upload": "无法将某个文件从工作节点发送到 Scryer。",
+  "optical.cause.fileKept": "工作节点无法删除其已发送文件的副本。",
+  "optical.cause.keptInUse": "工作节点仍在使用此次读取先前尝试所保留的文件。",
+  "optical.cause.damaged": "部分文件包含读取程序无法读取的内容。",
+  "optical.cause.unvouched":
+    "所有文件都已复制，但读取程序无法确认它们是否正确。",
+  "optical.cause.readsDisagree": "两次读取光盘时，部分文件的数据不同。",
+  "optical.cause.notHeld": "正在读取的光盘已不在光驱中。",
+  "optical.cause.titleNotSent": "部分所选标题未复制。",
+  "optical.cause.titleNotMapped": "MakeMKV 没有提供与此标题匹配的单个标题。",
+  "optical.cause.titleTooLarge": "标题超出了为其预留的空间。",
+  "optical.cause.titleNoFile": "MakeMKV 没有为此标题生成文件。",
+  "optical.upload.refused": "Scryer 拒绝了该文件。",
+  "optical.upload.busy": "Scryer 过于繁忙，无法接收该文件。",
+  "optical.upload.timedOut": "Scryer 未及时响应。",
+  "optical.upload.connection": "与 Scryer 的连接失败。",
+  "optical.upload.sourceUnreadable": "工作节点无法读取正在发送的文件。",
+  "optical.upload.sourceDamaged":
+    "工作节点保留待发送的文件在从光盘读取后已发生变化。",
+  "optical.upload.storeFull": "Scryer 的转码临时文件夹已满。",
+  "optical.upload.storeFailed": "Scryer 无法写入其转码临时文件夹。",
+  "optical.upload.chunkMismatch": "文件的一部分到达时与发送的内容不一致。",
+  "optical.upload.incomplete": "文件的部分内容未送达。",
+  "optical.upload.stopped": "工作节点停止了发送。",
+  "optical.upload.workerFailed": "工作节点发生内部错误。",
+  "optical.fact.file": "文件：{{file}}",
+  "optical.fact.affected": "受影响：{{count}}/{{total}}",
+  "optical.fact.files": "受影响的文件：{{count}}",
+  "optical.fact.read": "已从光盘读取：{{read}}/{{total}}",
+  "optical.fact.expected": "预期：{{size}}",
+  "optical.fact.found": "实际：{{size}}",
+  "optical.fact.needed": "需要：{{size}}",
+  "optical.fact.free": "可用：{{size}}",
+  "optical.fact.code": "代码：{{code}}",
+  "optical.read.gotAsFar":
+    "读取停止时，{{total}} 中已有 {{received}} 到达 Scryer。",
+  "optical.read.readerLabel": "下次读取使用的读取器",
+  "optical.read.readerAutomatic": "自动",
+  "optical.read.readerAutomaticHelp":
+    "先用 FreeMKV，开启自动回退时再用 MakeMKV。",
+  "optical.read.readerAlone": "只使用此读取器，不回退。",
+  "optical.read.again": "重新读取",
+  "optical.attempt.of": "第 {{attempt}} 次尝试，共 {{most}} 次",
+  "optical.attempt.filesKept": "已完成并保留的文件：{{finished}} / {{total}}",
+  "optical.attempt.nextAt": "下次尝试：{{time}}",
+  "optical.attempt.paused":
+    "所有尝试均失败。已完成的文件会保留：重试可从这些文件继续，或取消导入。",
+  "optical.attempt.lastFailure": "上次失败：{{reason}}",
+  "optical.read.hashesUnverified":
+    "本次读取无法校验光盘的校验和，因此其文件在未校验的情况下读取。",
+  "optical.disc.removable": "可以取出光盘了。",
+  "optical.disc.ejected": "光盘已弹出，可以取出。",
+  "optical.disc.ejectFailed": "光盘未弹出：{{reason}} 可以手动取出。",
+  "optical.mapping.intro":
+    "为每个要导入的光盘标题指定其剧集。没有剧集的标题不会导入。",
+  "optical.mapping.season": "季",
+  "optical.mapping.allSeasons": "所有季",
+  "optical.import.cancelDescription":
+    "读取会停止，目前已从光盘读取的副本将被移除。已放入媒体库的作品保持不变。",
+  "optical.import.keepImport": "保留导入",
+  "optical.mapping.confirmed": "这些剧集已为光盘的标题确认。",
+  "optical.refusal.readUnvouched":
+    "读取器结束时未报告问题，但无法确认已完整读取此标题。",
+  "optical.refusal.existingFilesUnanswered":
+    "所选的某一集或电影已有文件。请指明是否替换。",
+  "optical.refusal.existingFileKept":
+    "媒体库中已有此标题的文件，且回答是保留它。",
+  "optical.refusal.dolbyVisionLost":
+    "使用此质量配置文件会使某个所选标题丢失 Dolby Vision。请选择原样复制视频的质量配置文件，或不选该标题。",
+  "optical.refusal.profileNotEncodable":
+    "没有已连接的工作节点能使用此质量配置文件编码。请连接能够编码的工作节点，或选择其他配置文件。",
+  "optical.refusal.titleFailed": "此标题失败，且 Scryer 未记录原因。请重试。",
+  "optical.status.titleHeld": "有一个标题需要处理",
+  "optical.refusal.readNotDescrambled":
+    "从此光盘读取的部分内容仍处于加密状态，无法播放。请清洁光盘后重新读取。",
+  "optical.refusal.readIncompleteTitle":
+    "从此光盘读取的内容在此标题结束之前就中断了。请清洁光盘后重新读取。",
+  "optical.import.notDescrambledHeld":
+    "此标题的一部分仍处于加密状态，无法播放：{{files}}。请清洁光盘后重新读取，或按现状使用本次读取。",
+  "optical.import.incompleteHeld":
+    "本次读取在此标题结束之前就中断了：{{files}}。请清洁光盘后重新读取，或按现状使用本次读取。",
+  "optical.evidence.vouched": "已检查：此标题已完整读取。",
+  "optical.evidence.damaged": "已检查：此标题的一部分已损坏。",
+  "optical.evidence.notDescrambled": "已检查：此标题的一部分仍处于加密状态。",
+  "optical.evidence.incomplete": "已检查：此标题缺少结尾部分。",
+  "optical.evidence.inconclusive": "已检查，但无法确定此标题是否已完整读取。",
+  "optical.evidence.badAt":
+    "{{size}} 已损坏，首处位于 {{file}} 的扇区 {{sector}}。",
+  "optical.import.unvouchedHeld":
+    "读取器未报告问题，但无法确认已完整读取此标题：{{files}}。按原样使用此次读取，或重新读取光盘。",
+  "optical.film.inspectingNoTitle":
+    "选择这张光盘所属的媒体库作品。然后选择要从光盘导入的内容。",
+  "optical.start.intro":
+    "选择要导入的内容，回答下面的问题，然后开始。之后只有出现问题时 Scryer 才会询问你。",
+  "optical.start.underWay":
+    "你的选择已保存。光盘读取完成后，其标题会自动编码并导入。",
+  "optical.start.series": "读取光盘并导入标题 ({{count}})",
+  "optical.start.chosenTitles": "仅读取这些标题并导入 ({{count}})",
+  "optical.start.film": "读取光盘并导入电影",
+  "optical.start.readOnly": "现在读取光盘，稍后选择标题",
+  "optical.start.cannot": "此次导入还不能开始。{{reason}}",
+  "optical.start.profileNotEncodable":
+    "转码配置文件“{{profile}}”编码为 {{format}}，但没有已连接的工作节点能做到。请连接能够编码的工作节点，或选择其他质量配置文件。",
+  "optical.start.paused": "转码已暂停。光盘可以读取，但其标题会等到转码恢复。",
+  "optical.start.scheduleOpens":
+    "此工作节点的转码计划将于 {{time}} 开放。光盘现在可以读取；其标题从那时起编码。",
+  "optical.start.scheduleNever":
+    "此工作节点的转码计划从不允许编码。光盘可以读取，但其标题会等到计划更改。",
+  "optical.answers.heading": "此次导入的问题",
+  "optical.answers.profileOfTitle": "作品自己的配置文件",
+  "optical.answers.dolbyVision":
+    "使用此质量配置文件会使以下标题丢失 Dolby Vision：{{titles}}。请选择原样复制视频的配置文件，或不选这些标题。",
+  "optical.answers.unvouched": "如果读取器未报告问题，则使用此次读取",
+  "optical.answers.unvouchedHelp":
+    "有些读取器无法确认每个文件都已完整读取。已报告损坏的标题仍会等你处理。",
+  "optical.answers.existing": "媒体库中已有以下标题的文件：{{titles}}",
+  "optical.answers.replace": "替换现有文件",
+  "optical.answers.replaceHelp":
+    "与任何升级一样，只有新文件就位后才会移除旧文件。",
+  "optical.answers.keep": "保留现有文件",
+  "optical.answers.keepHelp": "除非你更改此回答，否则不会导入光盘中的该标题。",
+  "optical.answers.given": "你的回答",
+  "optical.answers.unvouchedHeld": "读取器无法确认已完整读取的标题会等你处理。",
+  "optical.answers.unvouchedUsed": "如果读取器未报告问题，则使用其读取结果。",
+  "optical.answers.unvouchedUsedBy":
+    "如果读取器未报告问题，则使用其读取结果。由 {{name}} 于 {{time}} 接受。",
+  "optical.answers.existingReplaced": "现有文件会被替换。",
+  "optical.answers.existingKept": "现有文件会被保留。",
+  "optical.answers.save": "保存回答",
+  "optical.mapping.change": "更改",
+  "optical.mapping.notImported": "不导入",
+  "optical.assign.episode": "要关联的剧集",
+  "optical.assign.choose": "选择剧集",
+  "optical.assign.allLinked": "所有剧集均已关联",
+  "optical.assign.instructions":
+    "选择一个剧集，然后在菜单中点到播放它的按钮。每次点击都会关联它，并转到下一个未关联的剧集。",
+  "optical.assign.onTitle": "· 在 {{title}}",
+  "optical.assign.unlink": "取消关联",
+  "optical.assign.undo": "撤销",
+  "optical.assign.linked": "{{episode}} 已关联到 {{title}}。",
+  "optical.assign.added":
+    "{{title}} 现在将 {{others}} 和 {{episode}} 合为一个文件。",
+  "optical.assign.moved": "{{episode}} 已从 {{from}} 移到 {{title}}。",
+  "optical.assign.already": "{{title}} 已包含 {{episode}}。",
+  "optical.assign.otherSeason":
+    "{{title}} 包含另一季的剧集，而一个标题是一个季文件夹中的一个文件。未关联任何内容。",
+  "optical.assign.playAll":
+    "此按钮会依次播放所有剧集，因此无法关联到单个剧集。请点击该剧集本身的按钮。",
+  "optical.assign.listing": "正在将 {{title}} 加入列表，然后再关联…",
+  "optical.assign.notImportable": "{{title}} 无法导入，因此未关联任何内容。",
+  "optical.assign.unlinked": "{{episode}} 已取消关联。",
+  "optical.assign.undone": "已撤销：{{episode}} 已回到原处。",
+  "optical.assign.buttonHolds": "{{action}}；包含 {{episodes}}",
+  "optical.suggestions.badge": "{{tag}}？",
+  "optical.suggestions.buttonSuggests": "{{action}}；建议：{{episode}}",
+  "optical.suggestions.suggested": "建议：{{episode}}",
+  "optical.suggestions.accept": "接受",
+  "optical.suggestions.acceptLabel": "按建议将 {{episode}} 关联到 {{title}}",
+  "optical.suggestions.loading": "正在向 TheDiscDB 查询此光盘包含的剧集…",
+  "optical.suggestions.noRecord": "TheDiscDB 没有此光盘的剧集。",
+  "optical.suggestions.otherTitle":
+    "TheDiscDB 收录了此光盘，但不是此剧集的光盘，因此没有建议。",
+  "optical.suggestions.noComparableId":
+    "TheDiscDB 建议不可用：此剧集在 Scryer 中没有 TMDB 或 IMDb ID。",
+  "optical.suggestions.unavailable":
+    "无法连接 TheDiscDB。下次打开此导入时会再次查询。",
+  "optical.suggestions.available":
+    "TheDiscDB 为此光盘的标题建议了剧集。在你接受建议之前，不会关联任何内容。",
+  "optical.suggestions.noMatch":
+    "TheDiscDB 收录了此光盘，但其中没有剧集与此剧集的分集相符。",
+  "optical.suggestions.sourceTheDiscDb": "来自 TheDiscDB",
+  "optical.suggestions.sourceMenuText": "来自光盘菜单",
+  "optical.suggestions.sourceMenuPageLink": "来自光盘菜单的页面",
+  "optical.suggestions.sourceBoth": "来自 TheDiscDB 和光盘菜单",
+  "optical.suggestions.menuAvailable":
+    "光盘菜单按钮上的文字为其标题建议了剧集。在你接受建议之前，不会关联任何内容。",
+  "optical.suggestions.menuNoMatch":
+    "光盘菜单按钮上的文字与此剧集的分集标题没有明确匹配。",
+  "optical.suggestions.menuNoTitles":
+    "已读取光盘菜单，但不知道其按钮播放哪些标题，因此其文字没有给出任何建议。",
+  "optical.suggestions.menuUnavailable":
+    "绘制光盘菜单的工作节点无法读取按钮上的文字。",
+  "optical.suggestions.menuFailed": "无法读取光盘菜单按钮上的文字。",
+  "optical.suggestions.useAll": "使用建议",
+  "optical.suggestions.used": "建议的分集已关联到原本没有分集的标题。",
+  "optical.suggestions.undone": "已撤销：已移除建议的关联。",
   "networkShares.title": "网络共享",
   "networkShares.help": "Scryer 会自行连接到 NAS 或其他计算机上的共享。",
   "networkShares.empty": "尚无网络共享。",

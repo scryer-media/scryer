@@ -10,7 +10,7 @@ import {
 
 function episode(
   number: string | null,
-  state: string,
+  state: TvEpisode["mediaAvailability"]["state"],
   airDate: string | null = "2026-12-01",
 ): TvEpisode {
   return {
@@ -50,7 +50,7 @@ test("an episode without a file is missing once its day has come", () => {
     "missing",
   );
   assert.equal(
-    tvEpisodeMark(episode("1", "SOMETHING_NEW", "2026-01-01"), today),
+    tvEpisodeMark(episode("1", "SOMETHING_NEW" as never, "2026-01-01"), today),
     "missing",
   );
 });

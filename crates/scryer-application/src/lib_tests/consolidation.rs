@@ -296,7 +296,7 @@ impl ConsolidationFixture {
             .services
             .catalog
             .titles
-            .replace_match_state(title_id, external_ids, Vec::new())
+            .replace_match_state(title_id, external_ids)
             .await
             .expect("share the destination title's identity");
         self.title(title_id).await
@@ -1631,7 +1631,10 @@ async fn a_consolidation_owns_both_roots_and_every_title_the_plan_touches() {
     else {
         panic!("retiring a held root must be refused: {repointed:?}");
     };
-    assert_eq!(reason, crate::error_reasons::location::OWNERSHIP_BUSY);
+    assert_eq!(
+        crate::LocationReason::parse(reason),
+        Some(crate::LocationReason::OwnershipBusy)
+    );
     assert!(message.contains(operation_id), "got {message}");
 
     // The bystander is untouched by any of it.

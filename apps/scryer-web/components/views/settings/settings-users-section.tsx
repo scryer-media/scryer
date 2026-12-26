@@ -518,10 +518,11 @@ export function SettingsUsersSection({
             data-users-pinned={usersTableOverflows ? "" : undefined}
           >
             <Table
+              stacked
               id="settings-users-table"
               {...menuGesture}
               overflow="visible"
-              className="min-w-[1180px] table-fixed"
+              className="table-fixed sm:min-w-[1180px]"
             >
               <TableHeader>
                 <TableRow className={USERS_TABLE_HEADER_ROW_CLASS}>
@@ -596,7 +597,10 @@ export function SettingsUsersSection({
                         {...recordMenuItem(user.id)}
                         className={RECORD_MENU_CLASS}
                       >
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.username")}
+                          className="align-middle"
+                        >
                           <div className="text-lg font-semibold text-[var(--scry-ink2)]">
                             {user.username}
                           </div>
@@ -687,13 +691,23 @@ export function SettingsUsersSection({
                             />
                           </CollapsiblePermissionSection>
                         </TableCell>
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.mfa")}
+                          className="align-middle"
+                        >
                           <AuthFactorStatusBadge enabled={user.hasMfa} />
                         </TableCell>
-                        <TableCell className="align-middle">
+                        <TableCell
+                          data-label={t("settings.passkey")}
+                          className="align-middle"
+                        >
                           <AuthFactorStatusBadge enabled={user.hasPasskey} />
                         </TableCell>
-                        <TableCell className="align-middle">
+                        <TableCell
+                          stack="wide"
+                          data-label={t("settings.temporaryPassword")}
+                          className="align-middle"
+                        >
                           {canSetPassword && !isOwnUser ? (
                             passwordResetEditorUserId === user.id ? (
                               <div className="flex items-center gap-2">
@@ -801,15 +815,16 @@ export function SettingsUsersSection({
                             )
                           ) : (
                             <span className="text-sm text-[var(--scry-muted3)]">
-                              N/A
+                              {t("label.notApplicable")}
                             </span>
                           )}
                         </TableCell>
                         <TableActionsCell
+                          data-label={t("label.actions")}
                           data-ui="settings-user-actions-cell"
                           className="w-44 align-middle text-right"
                         >
-                          <div className="flex justify-end gap-2">
+                          <div className="flex gap-2 sm:justify-end">
                             {!isOwnUser && (user.hasMfa || user.hasPasskey) ? (
                               <IconButton
                                 id={selectorId(
@@ -887,7 +902,7 @@ export function SettingsUsersSection({
             className="space-y-4"
             onSubmit={createUser}
           >
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div>
                 <Label
                   htmlFor="settings-user-username"

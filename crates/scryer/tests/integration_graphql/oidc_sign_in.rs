@@ -252,7 +252,7 @@ async fn complete_sign_in(
     let totp = totp_code
         .map(|code| format!(r#", totpCode: "{code}""#))
         .unwrap_or_default();
-    let request = async_graphql::Request::new(format!(
+    let request = graphql_turbo::Request::new(format!(
         r#"mutation {{ completeOidcSignIn(input: {{ code: "{code}"{totp} }}) {{ token user {{ id username }} }} }}"#
     ))
     .data(scryer_interface::context::RequestOidcCodeBinding(
@@ -1022,7 +1022,7 @@ async fn single_sign_on_does_not_ask_to_replace_a_temporary_password() {
 
     // Signing in at the provider never typed that password: the session is
     // a full one, and the password still waits to be replaced.
-    let request = async_graphql::Request::new(format!(
+    let request = graphql_turbo::Request::new(format!(
         r#"mutation {{ completeOidcSignIn(input: {{ code: "{}" }}) {{ token passwordChangeRequired }} }}"#,
         back.code()
     ))

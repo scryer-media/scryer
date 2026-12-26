@@ -66,7 +66,7 @@ export function ImportAssignSheet({
           borderBottom: "none",
           borderTopLeftRadius: 20,
           borderTopRightRadius: 20,
-          maxHeight: "80vh",
+          maxHeight: "80dvh",
           overflowY: "auto",
         }}
       >

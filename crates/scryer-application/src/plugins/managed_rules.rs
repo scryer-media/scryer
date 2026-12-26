@@ -157,6 +157,15 @@ pub const MANAGED_KEY_REQUIRED_AUDIO_TITLE_PREFIX: &str = "convenience:required-
 
 // ─── Display names for UI ────────────────────────────────────────────────────
 
+/// A rule scope as a heading: every facet, one facet, or the scope itself when
+/// it names neither.
+fn managed_rule_scope_label(scope: &str) -> &str {
+    if scope == "global" {
+        return "All";
+    }
+    crate::facet_definition_by_id(scope).map_or(scope, |definition| definition.label)
+}
+
 /// Human-readable name for a managed rule, derived from its managed_key.
 pub fn managed_rule_display_name(managed_key: &str) -> String {
     if let Some(rest) = managed_key.strip_prefix("convenience:required-audio:title:") {
@@ -165,22 +174,10 @@ pub fn managed_rule_display_name(managed_key: &str) -> String {
             &rest[..8.min(rest.len())]
         )
     } else if let Some(scope) = managed_key.strip_prefix("convenience:required-audio:") {
-        let scope_label = match scope {
-            "global" => "All",
-            "movie" => "Movies",
-            "series" => "Series",
-            "anime" => "Anime",
-            other => other,
-        };
+        let scope_label = managed_rule_scope_label(scope);
         format!("Required Audio ({scope_label})")
     } else if let Some(scope) = managed_key.strip_prefix("convenience:prefer-dual-audio:") {
-        let scope_label = match scope {
-            "global" => "All",
-            "movie" => "Movies",
-            "series" => "Series",
-            "anime" => "Anime",
-            other => other,
-        };
+        let scope_label = managed_rule_scope_label(scope);
         format!("Prefer Dual Audio ({scope_label})")
     } else {
         format!("Managed Rule ({managed_key})")
@@ -190,6 +187,27 @@ pub fn managed_rule_display_name(managed_key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scope_is_named_as_every_facet_one_facet_or_itself() {
+        for (scope, label) in [
+            ("global", "All"),
+            ("movie", "Movies"),
+            ("series", "Series"),
+            ("anime", "Anime"),
+            ("Movie", "Movie"),
+            ("other", "other"),
+        ] {
+            assert_eq!(
+                managed_rule_display_name(&managed_key_required_audio(scope)),
+                format!("Required Audio ({label})")
+            );
+            assert_eq!(
+                managed_rule_display_name(&managed_key_prefer_dual_audio(scope)),
+                format!("Prefer Dual Audio ({label})")
+            );
+        }
+    }
 
     #[test]
     fn required_audio_single_language_no_exceptions() {

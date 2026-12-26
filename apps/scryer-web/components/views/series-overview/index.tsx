@@ -1,3 +1,4 @@
+import { useTitleDiscImport } from "@/components/containers/optical-disc-import";
 import * as React from "react";
 import {
   RefreshScoresButton,
@@ -57,7 +58,10 @@ import type {
   TitleHistoryEvent,
   TitleReleaseBlocklistEntry,
 } from "@/components/containers/series-overview-container";
-import type { DownloadQueueItem } from "@/lib/types/download-queue";
+import type {
+  DownloadDisplayState,
+  DownloadQueueItem,
+} from "@/lib/types/download-queue";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
@@ -84,7 +88,10 @@ import {
   formatDate,
   formatFileSize,
 } from "./helpers";
-import { TitleOverviewActions } from "../title-overview-actions";
+import {
+  TitleDiscImportAction,
+  TitleOverviewActions,
+} from "../title-overview-actions";
 import { OverviewBackLink } from "../overview-back-link";
 import {
   TitleMoreLikeThisStrip,
@@ -129,25 +136,25 @@ import {
 
 const TIMELINE_MENU_ITEMS = { items: SERIES_MENU_ITEM_SELECTOR };
 
-const EPISODE_QUEUE_PRECEDENCE: Record<string, number> = {
-  downloading: 0,
-  post_processing: 1,
-  queued: 2,
-  paused: 3,
-  import_pending: 4,
-  importing: 5,
-};
+/** The states an episode shows first; every other one ranks after them. */
+const EPISODE_QUEUE_PRECEDENCE: Partial<Record<DownloadDisplayState, number>> =
+  {
+    DOWNLOADING: 0,
+    POST_PROCESSING: 1,
+    QUEUED: 2,
+    PAUSED: 3,
+    IMPORT_PENDING: 4,
+    IMPORTING: 5,
+  };
 
 function compareEpisodeQueueItems(
   left: DownloadQueueItem,
   right: DownloadQueueItem,
 ): number {
   const leftRank =
-    EPISODE_QUEUE_PRECEDENCE[left.displayState.toLowerCase()] ??
-    Number.MAX_SAFE_INTEGER;
+    EPISODE_QUEUE_PRECEDENCE[left.displayState] ?? Number.MAX_SAFE_INTEGER;
   const rightRank =
-    EPISODE_QUEUE_PRECEDENCE[right.displayState.toLowerCase()] ??
-    Number.MAX_SAFE_INTEGER;
+    EPISODE_QUEUE_PRECEDENCE[right.displayState] ?? Number.MAX_SAFE_INTEGER;
   if (leftRank !== rightRank) {
     return leftRank - rightRank;
   }
@@ -551,6 +558,13 @@ function SeriesOverviewViewImpl({
   }, [onRequestDeleteEpisodeFiles, selectedEpisodeIds]);
 
   const { user } = useAuth();
+  // The series' import opens for its episodes to be mapped; it never starts
+  // a read on its own.
+  const discImport = useTitleDiscImport(
+    title
+      ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
+      : null,
+  );
   const episodeActions = episodeSelectionActions(
     canManageTitle && Boolean(onRequestDeleteEpisodeFiles),
     canManageLibrarySubtitles(user, title?.libraryId),
@@ -1472,7 +1486,7 @@ function SeriesOverviewViewImpl({
           data-full-bleed={fullBleedHero || undefined}
           className={
             fullBleedHero
-              ? "relative -mx-4 -mt-4 overflow-hidden rounded-none border-0 p-0 sm:-mx-5 sm:-mt-5"
+              ? "relative -mx-4 max-sm:-mx-2 -mt-4 overflow-hidden rounded-none border-0 p-0 sm:-mx-5 sm:-mt-5"
               : "relative overflow-hidden p-0"
           }
           style={{
@@ -1740,7 +1754,17 @@ function SeriesOverviewViewImpl({
               }
               deleteLoading={deleteLoading}
               onDelete={onRequestDeleteTitle}
+              discImport={
+                discImport.available ? { onClick: discImport.open } : null
+              }
             />
+            {discImport.dialogs}
+          </div>
+        ) : discImport.available ? (
+          // A viewer who may resolve imports here but not manage the title.
+          <div>
+            <TitleDiscImportAction onClick={discImport.open} />
+            {discImport.dialogs}
           </div>
         ) : null}
 
@@ -1757,12 +1781,12 @@ function SeriesOverviewViewImpl({
             >
               {/* min-h matches the action buttons so the header keeps one
                 height whether or not the selection controls are showing. */}
-              <div className="flex min-h-9 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-h-9 flex-col gap-3 max-sm:justify-center sm:flex-row sm:items-center sm:justify-between">
                 <CardTitle className="flex items-center gap-2 text-base">
                   <FolderOpen className="h-4 w-4" />
                   {t("title.seasonsAndEpisodes")}
                 </CardTitle>
-                <div className="flex flex-wrap items-center gap-2 sm:justify-end [&_button]:h-9">
+                <div className="flex flex-wrap items-center gap-2 max-sm:empty:hidden sm:justify-end [&_button]:h-9">
                   {episodeSelectionEnabled && selectedEpisodeIds.size > 0 ? (
                     <>
                       {canManageTitle ? (

@@ -1,4 +1,6 @@
+import { useTitleDiscImport } from "@/components/containers/optical-disc-import";
 import * as React from "react";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import { useMeasuredElementWidth } from "@/lib/hooks/use-measured-element-width";
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import {
@@ -92,6 +94,7 @@ import {
 import { FilmFileLinkControl } from "@/components/common/film-file-link-control";
 import { seriesMoviePlaces } from "@/lib/utils/same-film";
 import { HorizontalRailScrollGroup } from "@/components/common/horizontal-scroll-fade";
+import { formatRuntimeLabel } from "@/lib/utils/runtime-label";
 import { TitleDubCastStrip } from "@/components/views/title-dub-cast-strip";
 import { titleCastOriginalCredits } from "@/lib/utils/title-cast";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -104,7 +107,6 @@ import type {
   Translate,
   ViewId,
 } from "@/components/root/types";
-import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type {
   AudioLanguagePreferences,
   DownloadClientRecord,
@@ -144,7 +146,6 @@ import { GeneralSettingsPanel } from "./media-content/general-settings-panel";
 import { QualitySettingsPanel } from "./media-content/quality-settings-panel";
 import { RenameSettingsPanel } from "./media-content/rename-settings-panel";
 import { FacetSettingsSection } from "./media-content/facet-settings-section";
-import { AddTitleForm } from "./media-content/add-title-form";
 import { PosterGrid } from "./media-content/poster-grid";
 import {
   CatalogFiltersPanel,
@@ -210,6 +211,7 @@ import {
   MOVIE_POPULAR_GROUP_ID,
 } from "@/lib/utils/catalog-popular-groups";
 import { titleGenreLabels } from "@/lib/utils/title-genres";
+import { useIsPhone } from "@/lib/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-scope";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
@@ -222,7 +224,10 @@ import {
   type GraphPagingState,
 } from "@/lib/utils/library-graph-paging";
 import { TitleSettingsPanel } from "./title-settings-panel";
-import { TitleOverviewActions } from "./title-overview-actions";
+import {
+  TitleDiscImportAction,
+  TitleOverviewActions,
+} from "./title-overview-actions";
 import { TitleOverviewPosterEdit } from "./title-overview-poster-edit";
 import { useTitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-focus";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
@@ -267,7 +272,7 @@ function titleTableColumnLabel(
   view?: ViewId,
 ): string {
   if (isTitleTableRatingColumn(key)) {
-    return titleTableRatingColumnLabel(key);
+    return titleTableRatingColumnLabel(key, t);
   }
   switch (key) {
     case "library":
@@ -337,8 +342,6 @@ type QualityProfileOption = {
   label: string;
 };
 
-type TvdbSearchItem = MetadataTvdbSearchItem;
-
 type ScopeRoutingRecord = Record<string, NzbgetCategoryRoutingSettings>;
 type IndexerRoutingRecord = Record<string, IndexerCategoryRoutingSettings>;
 
@@ -393,22 +396,6 @@ function formatTitleYear(title: TitleRecord): string | null {
   }
   const parsed = new Date(title.firstAired);
   return Number.isNaN(parsed.getTime()) ? null : String(parsed.getFullYear());
-}
-
-function formatRuntimeLabel(minutes: number | null | undefined): string | null {
-  if (!minutes || minutes <= 0) {
-    return null;
-  }
-
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  if (hours <= 0) {
-    return `${remainingMinutes}m`;
-  }
-  if (remainingMinutes <= 0) {
-    return `${hours}h`;
-  }
-  return `${hours}h ${remainingMinutes}m`;
 }
 
 function titleExternalIdValue(
@@ -749,7 +736,7 @@ function TitleContextForYouPanel({
             type="button"
             aria-expanded={!collapsed}
             onClick={onToggleCollapsed}
-            className="-m-1 flex items-center gap-3 rounded-[12px] p-1 text-left transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+            className="touch-target -m-1 flex items-center gap-3 rounded-[12px] p-1 text-left transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
           >
             {heading}
             <ChevronDown
@@ -1215,6 +1202,13 @@ function TitleContextPanel({
   // on this title's library gets no bar rather than a row of failing buttons.
   const canManageThisTitle = useCanManageOverviewTitle(title?.libraryId);
   const titleId = title?.id ?? null;
+  // Offered to a viewer who may resolve imports in the title's library: in
+  // the action bar when it shows, on its own otherwise.
+  const discImport = useTitleDiscImport(
+    title
+      ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
+      : null,
+  );
   const settingsFocus = useTitleSettingsFocusRequest(titleId ?? "");
   const hasDownloadClients = useDownloadClientsConfigured(titleId);
   const downloadFeedback = useTitleDownloadFeedback({
@@ -1290,7 +1284,7 @@ function TitleContextPanel({
   const [discoverCollapsed, toggleDiscoverCollapsed] =
     useCatalogDiscoverCollapsed();
   const panelClassName = cn(
-    "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1024px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+    "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1024px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)] max-sm:rounded-none max-sm:border-x-0",
     className,
   );
   const itemFacet = useDiscoveryItemFacet();
@@ -1513,9 +1507,9 @@ function TitleContextPanel({
     >
       <div
         data-slot="title-context-scroll"
-        className="relative min-h-0 flex-1 overflow-visible p-4 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] min-[1024px]:overflow-y-auto sm:p-5 sm:pb-5"
+        className="relative min-h-0 flex-1 overflow-visible p-4 max-sm:px-2 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] min-[1024px]:overflow-y-auto sm:p-5 sm:pb-5"
       >
-        <div className="-mx-4 -mt-4 sm:-mx-5 sm:-mt-5">
+        <div className="-mx-4 -mt-4 max-sm:-mx-2 sm:-mx-5 sm:-mt-5">
           <TitleWorkspaceHero
             backgroundUrl={backgroundUrl}
             closeLabel={t("label.clear")}
@@ -1749,9 +1743,15 @@ function TitleContextPanel({
             }
             deleteLoading={isDeleting}
             onDelete={() => onDelete(title)}
+            discImport={
+              discImport.available ? { onClick: discImport.open } : null
+            }
             busy={bulkActionBusy}
           />
+        ) : discImport.available ? (
+          <TitleDiscImportAction onClick={discImport.open} />
         ) : null}
+        {discImport.dialogs}
 
         <InteractiveSearchDialog
           id={releaseSearchPanelId}
@@ -1964,6 +1964,8 @@ export function MediaContentView({
 }: {
   state: {
     view: ViewId;
+    /** The facet whose catalog this view shows. */
+    facet: Facet;
     contentSettingsSection: ContentSettingsSection;
     canManageConfig: boolean;
     canManageSystemSettings: boolean;
@@ -2100,23 +2102,6 @@ export function MediaContentView({
       event: React.FormEvent<HTMLFormElement>,
     ) => Promise<void> | void;
     mediaSettingsSaving: boolean;
-    titleNameForQueue: string;
-    setTitleNameForQueue: (value: string) => void;
-    queueFacet: Facet;
-    setQueueFacet: (value: Facet) => void;
-    monitoredForQueue: boolean;
-    setMonitoredForQueue: (value: boolean) => void;
-    seasonFoldersForQueue: boolean;
-    setSeasonFoldersForQueue: (value: boolean) => void;
-    minAvailabilityForQueue: string;
-    setMinAvailabilityForQueue: (value: string) => void;
-    tvdbCandidates: TvdbSearchItem[];
-    onAddSubmit: (
-      event: React.FormEvent<HTMLFormElement>,
-    ) => Promise<void> | void;
-    addTvdbCandidateToCatalog: (
-      candidate: TvdbSearchItem,
-    ) => Promise<void> | void;
     titleFilter: string;
     setTitleFilter: (value: string) => void;
     refreshTitles: (query?: string) => Promise<void> | void;
@@ -2331,6 +2316,7 @@ export function MediaContentView({
   };
 }) {
   const t = useTranslate();
+  const isPhone = useIsPhone();
   const location = useLocation();
   const contextPanelViewportMatches = useMinViewportWidth("(min-width: 760px)");
   const posterContextPanelViewportMatches =
@@ -2343,6 +2329,7 @@ export function MediaContentView({
   );
   const {
     view,
+    facet: catalogFacet,
     contentSettingsSection,
     canManageConfig,
     canManageSystemSettings,
@@ -2411,19 +2398,6 @@ export function MediaContentView({
     saveCategoryQualityProfileOverride,
     updateCategoryMediaProfileSettings,
     mediaSettingsSaving,
-    titleNameForQueue,
-    setTitleNameForQueue,
-    queueFacet,
-    setQueueFacet,
-    monitoredForQueue,
-    setMonitoredForQueue,
-    seasonFoldersForQueue,
-    setSeasonFoldersForQueue,
-    minAvailabilityForQueue,
-    setMinAvailabilityForQueue,
-    tvdbCandidates,
-    addTvdbCandidateToCatalog,
-    onAddSubmit,
     titleFilter,
     setTitleFilter,
     refreshTitles,
@@ -2942,6 +2916,9 @@ export function MediaContentView({
     selectedTitleListDrawerOpen &&
     selectedTitleCompactLayoutActive &&
     !selectedTitleListInlineActive;
+  useBackLayer(selectedTitleListDrawerModeActive, () =>
+    setSelectedTitleListDrawerOpen(false),
+  );
 
   React.useEffect(() => {
     setSelectedTitleListDrawerOpen(false);
@@ -3502,23 +3479,6 @@ export function MediaContentView({
     },
     [setTitleFilter],
   );
-  const handleTitleFilterChange = React.useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      handleTitleFilterValueChange(event.target.value);
-    },
-    [handleTitleFilterValueChange],
-  );
-
-  const handleRefreshTitles = React.useCallback(() => {
-    const nextQuery = titleFilterInputValue;
-    if (titleFilter !== nextQuery) {
-      React.startTransition(() => {
-        setTitleFilter(nextQuery);
-      });
-    }
-    void refreshTitles(nextQuery);
-  }, [refreshTitles, setTitleFilter, titleFilter, titleFilterInputValue]);
-
   // A title that is gone leaves only its own row; reloading the whole list
   // would drop every page past the first and move the scroll position.
   const handleOverviewTitleNotFound = React.useCallback(() => {
@@ -3588,11 +3548,9 @@ export function MediaContentView({
     [scanLibrary],
   );
 
-  const quickFilterView =
-    view === "movies" ? "movies" : view === "series" ? "series" : "anime";
   const hasActiveTitleDisplayFilters =
     titleFilter.trim().length > 0 ||
-    hasActiveTitleQuickFilters(titleQuickFilters, quickFilterView);
+    hasActiveTitleQuickFilters(titleQuickFilters, view);
   const showEmptyStateActions = !hasActiveTitleDisplayFilters;
   const knownCatalogTitleCount = Math.max(
     titleQuickFilterCounts.all,
@@ -3634,6 +3592,92 @@ export function MediaContentView({
       ? effectiveContentSettingsSection
       : null;
 
+  // A phone's table shows no column headers, so its one header is the sort.
+  const titleSortLabel =
+    titleCatalogSortKey === "name"
+      ? t("label.name")
+      : titleTableColumnLabel(titleCatalogSortKey, t, view);
+  const TitleSortDirectionIcon =
+    titleCatalogSortDirection === "asc" ? ArrowUp : ArrowDown;
+  const titleSortControl = (
+    <Popover>
+      <PopoverTrigger asChild>
+        {showTitleTableColumnControls ? (
+          <button
+            type="button"
+            className="touch-target inline-flex max-w-full items-center gap-1 text-left text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)]"
+            aria-label={`${t("title.sortBy")}: ${titleSortLabel}`}
+          >
+            <span className="truncate">{titleSortLabel}</span>
+            <TitleSortDirectionIcon className="h-3.5 w-3.5 shrink-0" />
+          </button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 w-9 rounded-[10px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] px-0 text-[var(--scry-muted2)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
+            aria-label={t("title.sortBy")}
+            title={t("title.sortBy")}
+          >
+            <ArrowUpDown className="!size-4" />
+          </Button>
+        )}
+      </PopoverTrigger>
+      <PopoverContent
+        align={showTitleTableColumnControls ? "start" : "end"}
+        className="w-[236px] rounded-[11px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] p-[7px] shadow-[0_18px_44px_rgba(0,0,0,0.55)]"
+      >
+        <div className="px-2 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
+          {t("title.sortBy")}
+        </div>
+        <div
+          role="radiogroup"
+          aria-label={t("title.sortBy")}
+          className="max-h-[min(32rem,70dvh)] overflow-y-auto pr-1"
+        >
+          {posterSortKeys.map((sortKey) => {
+            const active = titleCatalogSortKey === sortKey;
+            const label =
+              sortKey === "name"
+                ? t("label.name")
+                : titleTableColumnLabel(sortKey, t, view);
+            const directionLabel =
+              titleCatalogSortDirection === "asc"
+                ? t("title.sortAscending")
+                : t("title.sortDescending");
+            return (
+              <button
+                key={sortKey}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => updateTitleCatalogSort(sortKey)}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2.5 rounded-[8px] px-2 py-[7px] pointer-coarse:py-3 text-left text-[13px] text-[var(--scry-text2)] transition hover:bg-[var(--scry-hover)]",
+                  active && "bg-[var(--scry-hover)] text-[var(--scry-ink2)]",
+                )}
+              >
+                <span className="min-w-0 truncate">{label}</span>
+                {active ? (
+                  <span
+                    className="flex shrink-0 items-center"
+                    title={directionLabel}
+                  >
+                    {titleCatalogSortDirection === "asc" ? (
+                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span className="sr-only">{directionLabel}</span>
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
   const titleTableViewControls = (
     <div className="flex w-auto min-w-0 items-center justify-end gap-1.5">
       {showTitleTableColumnControls ? (
@@ -3656,7 +3700,7 @@ export function MediaContentView({
             <div className="px-2 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
               {t("title.toggleColumns")}
             </div>
-            <div className="max-h-[min(32rem,70vh)] overflow-y-auto pr-1">
+            <div className="max-h-[min(32rem,70dvh)] overflow-y-auto pr-1">
               {titleTableColumnGroups.map((group) => (
                 <div key={group.id} className="pb-1.5 last:pb-0">
                   <div className="px-2 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint3)]">
@@ -3667,7 +3711,7 @@ export function MediaContentView({
                     return (
                       <label
                         key={columnKey}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-[8px] px-2 py-[7px] text-[13px] text-[var(--scry-text2)] transition hover:bg-[var(--scry-hover)]"
+                        className="flex cursor-pointer items-center gap-2.5 rounded-[8px] px-2 py-[7px] pointer-coarse:py-3 text-[13px] text-[var(--scry-text2)] transition hover:bg-[var(--scry-hover)]"
                       >
                         <Checkbox
                           checked={visibleTitleTableColumns[columnKey]}
@@ -3688,76 +3732,7 @@ export function MediaContentView({
         </Popover>
       ) : effectiveViewMode === "poster" &&
         !selectedTitleCompactDrawerActive ? (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 w-9 rounded-[10px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] px-0 text-[var(--scry-muted2)] shadow-none transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
-              aria-label={t("title.sortBy")}
-              title={t("title.sortBy")}
-            >
-              <ArrowUpDown className="!size-4" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            className="w-[236px] rounded-[11px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] p-[7px] shadow-[0_18px_44px_rgba(0,0,0,0.55)]"
-          >
-            <div className="px-2 pb-2 pt-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
-              {t("title.sortBy")}
-            </div>
-            <div
-              role="radiogroup"
-              aria-label={t("title.sortBy")}
-              className="max-h-[min(32rem,70vh)] overflow-y-auto pr-1"
-            >
-              {posterSortKeys.map((sortKey) => {
-                const active = titleCatalogSortKey === sortKey;
-                const label =
-                  sortKey === "name"
-                    ? t("label.name")
-                    : titleTableColumnLabel(sortKey, t, view);
-                const directionLabel =
-                  titleCatalogSortDirection === "asc"
-                    ? t("title.sortAscending")
-                    : t("title.sortDescending");
-                return (
-                  <button
-                    key={sortKey}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => updateTitleCatalogSort(sortKey)}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-2.5 rounded-[8px] px-2 py-[7px] text-left text-[13px] text-[var(--scry-text2)] transition hover:bg-[var(--scry-hover)]",
-                      active &&
-                        "bg-[var(--scry-hover)] text-[var(--scry-ink2)]",
-                    )}
-                  >
-                    <span className="min-w-0 truncate">{label}</span>
-                    {active ? (
-                      <span
-                        className="flex shrink-0 items-center"
-                        title={directionLabel}
-                      >
-                        {titleCatalogSortDirection === "asc" ? (
-                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <ArrowDown
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="sr-only">{directionLabel}</span>
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          </PopoverContent>
-        </Popover>
+        titleSortControl
       ) : (
         <div
           aria-hidden="true"
@@ -3790,7 +3765,7 @@ export function MediaContentView({
         }}
         size="sm"
         aria-label={t("title.viewModeToggle")}
-        className="h-[2.8125rem] w-auto shrink-0 justify-center gap-[0.1875rem] rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] p-[0.28125rem] shadow-none"
+        className="h-[2.8125rem] w-auto shrink-0 justify-center gap-[0.1875rem] pointer-coarse:gap-0 rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] p-[0.28125rem] shadow-none"
       >
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "compact")}
@@ -3799,7 +3774,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModeCompact")}
           title={t("title.viewModeCompact")}
-          className="h-9 w-9 px-0"
+          className="touch-target h-9 w-9 px-0 [--touch-spread:0px] pointer-coarse:w-10"
         >
           <TableIcon className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3810,7 +3785,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModePosterTable")}
           title={t("title.viewModePosterTable")}
-          className="h-9 w-9 px-0"
+          className="touch-target h-9 w-9 px-0 [--touch-spread:0px] pointer-coarse:w-10"
         >
           <LayoutList className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3821,7 +3796,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModePoster")}
           title={t("title.viewModePoster")}
-          className="h-9 w-9 px-0"
+          className="touch-target h-9 w-9 px-0 [--touch-spread:0px] pointer-coarse:w-10"
         >
           <LayoutGrid className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3832,7 +3807,7 @@ export function MediaContentView({
           size="sm"
           aria-label={t("title.viewModeGraph")}
           title={t("title.viewModeGraph")}
-          className="h-9 w-9 px-0"
+          className="touch-target h-9 w-9 px-0 [--touch-spread:0px] pointer-coarse:w-10"
         >
           <GraphStar className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -4094,13 +4069,7 @@ export function MediaContentView({
           ) : effectiveContentSettingsSection === "library" ? (
             view === "movies" || view === "series" || view === "anime" ? (
               <MediaLibrarySettingsPanel
-                facet={
-                  view === "movies"
-                    ? "MOVIE"
-                    : view === "series"
-                      ? "SERIES"
-                      : "ANIME"
-                }
+                facet={catalogFacet}
                 settingsTitle={mediaLibrarySettingsTitle}
                 libraries={libraries}
                 librariesLoading={librariesLoading}
@@ -4189,19 +4158,14 @@ export function MediaContentView({
               className={cn(
                 "flex min-h-0 flex-1 flex-col bg-transparent p-3 sm:p-4 lg:p-5",
                 selectedTitleLayoutActive
-                  ? "overflow-hidden"
+                  ? "overflow-hidden max-sm:px-0"
                   : collectionViewMode === "poster"
                     ? "overflow-visible sm:overflow-hidden"
                     : undefined,
               )}
             >
               {(() => {
-                const isMovieView = view === "movies";
-                const overviewTargetView = isMovieView
-                  ? ("movies" as const)
-                  : view === "anime"
-                    ? ("anime" as const)
-                    : ("series" as const);
+                const overviewTargetView = view;
                 const titleCatalogControlBar = (
                   <>
                     {catalogDiscoveryFlyoutAvailable ? (
@@ -4421,13 +4385,7 @@ export function MediaContentView({
                       <LibraryGraphView
                         key={`${view}-library-graph`}
                         controlsRef={graphControlsRef}
-                        facet={
-                          isMovieView
-                            ? "MOVIE"
-                            : view === "anime"
-                              ? "ANIME"
-                              : "SERIES"
-                        }
+                        facet={catalogFacet}
                         titles={monitoredTitles}
                         titlesComplete={graphTitlesAreComplete}
                         allowOverviewPreview={
@@ -4465,6 +4423,7 @@ export function MediaContentView({
                       sortKey={titleCatalogSortKey}
                       sortDirection={titleCatalogSortDirection}
                       onSortChange={updateTitleCatalogSort}
+                      phoneSortControl={isPhone ? titleSortControl : undefined}
                       visibleColumns={effectiveVisibleTitleTableColumns}
                       onOpenOverview={onOpenOverview}
                       selectedTitleId={contextPanelSelectedTitleId}
@@ -4515,6 +4474,7 @@ export function MediaContentView({
                       sortKey={titleCatalogSortKey}
                       sortDirection={titleCatalogSortDirection}
                       onSortChange={updateTitleCatalogSort}
+                      phoneSortControl={isPhone ? titleSortControl : undefined}
                       visibleColumns={effectiveVisibleTitleTableColumns}
                       onOpenOverview={onOpenOverview}
                       selectedTitleId={contextPanelSelectedTitleId}
@@ -4608,7 +4568,7 @@ export function MediaContentView({
                     id={selectedTitleContextPanelId}
                     aria-label={t("title.bulkSelectionPanelTitle")}
                     className={cn(
-                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)] max-sm:rounded-none max-sm:border-x-0",
                       titleOverviewPaneClassName,
                     )}
                   >
@@ -4707,13 +4667,13 @@ export function MediaContentView({
                     id={selectedTitleContextPanelId}
                     aria-label={t("title.contextPanelTitle")}
                     className={cn(
-                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
+                      "min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)] max-sm:rounded-none max-sm:border-x-0",
                       titleOverviewPaneClassName,
                     )}
                   >
                     <div
                       data-slot="title-context-scroll"
-                      className="relative min-h-0 flex-1 overflow-y-auto p-4 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] sm:p-5 sm:pb-5"
+                      className="relative min-h-0 flex-1 overflow-y-auto p-4 max-sm:px-2 pb-[max(5rem,calc(1rem+env(safe-area-inset-bottom)))] sm:p-5 sm:pb-5"
                     >
                       <SeriesOverviewContainer
                         titleId={seriesSidePanelTitleId}
@@ -4910,30 +4870,7 @@ export function MediaContentView({
             </div>
           </CardContent>
         </Card>
-      ) : (
-        <AddTitleForm
-          titleNameForQueue={titleNameForQueue}
-          setTitleNameForQueue={setTitleNameForQueue}
-          queueFacet={queueFacet}
-          setQueueFacet={setQueueFacet}
-          monitoredForQueue={monitoredForQueue}
-          setMonitoredForQueue={setMonitoredForQueue}
-          seasonFoldersForQueue={seasonFoldersForQueue}
-          setSeasonFoldersForQueue={setSeasonFoldersForQueue}
-          minAvailabilityForQueue={minAvailabilityForQueue}
-          setMinAvailabilityForQueue={setMinAvailabilityForQueue}
-          onAddSubmit={onAddSubmit}
-          tvdbCandidates={tvdbCandidates}
-          addTvdbCandidateToCatalog={addTvdbCandidateToCatalog}
-          titleFilter={titleFilter}
-          onTitleFilterChange={handleTitleFilterChange}
-          onRefreshTitles={handleRefreshTitles}
-          titleLoading={titleLoading}
-          monitoredTitles={monitoredTitles}
-          onOpenOverview={onOpenOverview}
-          queueExisting={queueExisting}
-        />
-      )}
+      ) : null}
       {itemMenu.element}
     </div>
   );

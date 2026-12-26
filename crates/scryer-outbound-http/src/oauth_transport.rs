@@ -1,4 +1,4 @@
-//! The one transport `oauth_client` sends its requests through.
+//! The one transport `scryer_media_auth` sends its requests through.
 
 use std::time::Duration;
 

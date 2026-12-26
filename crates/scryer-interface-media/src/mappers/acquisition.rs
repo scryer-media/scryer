@@ -554,25 +554,6 @@ pub fn from_download_queue_item(item: DownloadQueueItem) -> DownloadQueueItemPay
     }
 }
 
-pub(super) fn extract_tag_string(tags: &[String], prefix: &str) -> Option<String> {
-    tags.iter().find_map(|tag| {
-        tag.strip_prefix(prefix).and_then(|value| {
-            let trimmed = value.trim();
-            if trimmed.is_empty() {
-                None
-            } else {
-                Some(trimmed.to_string())
-            }
-        })
-    })
-}
-
-pub(super) fn extract_tag_bool(tags: &[String], prefix: &str) -> Option<bool> {
-    tags.iter()
-        .find_map(|tag| tag.strip_prefix(prefix))
-        .map(|value| !value.trim().eq_ignore_ascii_case("false"))
-}
-
 pub fn from_wanted_item(
     item: scryer_application::AcquisitionScopeState,
 ) -> scryer_application::AppResult<WantedItemPayload> {
@@ -741,7 +722,7 @@ pub fn from_wanted_scope_view_selecting(
 }
 
 fn source_provider_from_grabbed_release(grabbed_release: Option<&str>) -> Option<String> {
-    let grabbed_release = serde_json::from_str::<Value>(grabbed_release?).ok()?;
+    let grabbed_release = scryer_codec::json::from_str::<Value>(grabbed_release?).ok()?;
     let source_provider = grabbed_release
         .get("source_provider")
         .or_else(|| grabbed_release.get("indexer"))
@@ -786,10 +767,20 @@ impl ExplanationSelection {
     /// The explanation fields `decision`, the look-ahead at a
     /// `ReleaseDecisionPayload` selection, reads — through fragments and
     /// aliases too.
-    pub fn of(decision: async_graphql::Lookahead<'_>) -> Self {
+    pub fn of(decision: graphql_turbo::Lookahead<'_>) -> Self {
         Self {
             explanation_json: decision.field("explanationJson").exists(),
             decided_by: decision.field("decidedBy").exists(),
+        }
+    }
+
+    /// Whether the decisions behind this selection are read with their
+    /// explanations: only when a field derived from one is selected.
+    pub fn read(self) -> scryer_application::ExplanationRead {
+        if self.explanation_json || self.decided_by {
+            scryer_application::ExplanationRead::Read
+        } else {
+            scryer_application::ExplanationRead::Skip
         }
     }
 }
@@ -798,21 +789,17 @@ pub fn from_release_decision_selecting(
     decision: scryer_application::ReleaseDecision,
     selection: ExplanationSelection,
 ) -> scryer_application::AppResult<ReleaseDecisionPayload> {
-    // Parsed once for both fields that read it.
-    let explanation = (selection.explanation_json || selection.decided_by)
-        .then_some(decision.explanation_json.as_ref())
-        .flatten()
-        .map(|explanation| serde_json::from_str::<serde_json::Value>(explanation.as_str()).ok());
     let decided_by = if selection.decided_by {
-        explanation
+        decision
+            .explanation_json
             .as_ref()
-            .and_then(Option::as_ref)
-            .and_then(recorded_deciding_step)
+            .and_then(scryer_application::ReleaseDecisionExplanation::decided_by)
+            .map(ReleaseDecidingStepValue::from_application)
     } else {
         None
     };
     let explanation_json = if selection.explanation_json {
-        explanation.map(|value| async_graphql::Json(value.unwrap_or(serde_json::Value::Null)))
+        decision.explanation_json.map(graphql_turbo::Json)
     } else {
         None
     };
@@ -827,6 +814,7 @@ pub fn from_release_decision_selecting(
             decision.release_url,
         ),
         release_size_bytes: decision.release_size_bytes.map(Long::from),
+        decision: crate::resolve::release_decision_from_recorded(Some(&decision.decision_code)),
         decision_code: decision.decision_code,
         candidate_score: decision.candidate_score,
         current_score: decision.current_score,
@@ -836,17 +824,6 @@ pub fn from_release_decision_selecting(
         created_at: parse_datetime(&decision.created_at, "release decision created_at")
             .map_err(scryer_application::AppError::Repository)?,
     })
-}
-
-/// The deciding step a release decision's explanation records under
-/// `auto_decision.decided_by`; null for decisions recorded before it was.
-fn recorded_deciding_step(explanation: &serde_json::Value) -> Option<ReleaseDecidingStepValue> {
-    crate::conversions::deciding_step_from_recorded(
-        explanation
-            .get("auto_decision")?
-            .get("decided_by")?
-            .as_str(),
-    )
 }
 
 pub fn from_decision_code_count(
@@ -948,56 +925,51 @@ mod release_decision_tests {
         }
     }
 
-    /// The mapping as it stood before the explanation was parsed once: one
-    /// parse per field.
-    fn reparsed_fields(
-        explanation: Option<&str>,
-    ) -> (Option<serde_json::Value>, Option<ReleaseDecidingStepValue>) {
-        let decided_by = explanation
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
-            .and_then(|value| {
-                crate::conversions::deciding_step_from_recorded(
-                    value.get("auto_decision")?.get("decided_by")?.as_str(),
-                )
-            });
-        let explanation_json = explanation.map(|text| json_string_to_value(text.to_string()).0);
-        (explanation_json, decided_by)
+    fn explanation(text: &str) -> scryer_application::ReleaseDecisionExplanation {
+        scryer_codec::json::from_str(text).expect("a release explanation")
     }
 
     #[test]
-    fn explanation_fields_map_as_they_did_with_one_parse_per_field() {
-        let mut explanations = vec![
-            None,
-            Some(r#"{"auto_decision":{"decided_by":"quality"}}"#.to_string()),
-            Some(r#"{"auto_decision":{"decided_by":"not_a_step"}}"#.to_string()),
-            Some(r#"{"auto_decision":{"decided_by":7}}"#.to_string()),
-            Some(r#"{"auto_decision":null}"#.to_string()),
-            Some(r#"{"candidate":{"guid":"synthetic"},"auto_decision":{"code":"x"}}"#.to_string()),
-            Some("not-json".to_string()),
-            Some(String::new()),
-            Some("[1,2]".to_string()),
+    fn explanation_fields_map_from_the_recorded_explanation() {
+        let cases = [
+            (None, None),
+            (
+                Some(r#"{"auto_decision":{"decided_by":"quality_tier"}}"#),
+                Some(ReleaseDecidingStepValue::QualityTier),
+            ),
+            (
+                Some(r#"{"auto_decision":{"decided_by":"not_a_step"}}"#),
+                None,
+            ),
+            (Some(r#"{"auto_decision":{"decided_by":null}}"#), None),
+            (
+                Some(r#"{"candidate":{"guid":"g"},"auto_decision":{"code":"x"}}"#),
+                None,
+            ),
+            (Some("[]"), None),
+            (
+                Some(r#"{"auto_decision":{"decided_by":"Score"},"parsed":null}"#),
+                Some(ReleaseDecidingStepValue::Score),
+            ),
+            (
+                Some(r#"{"auto_decision":{"decided_by":" Revision "},"parsed":null}"#),
+                Some(ReleaseDecidingStepValue::Revision),
+            ),
         ];
-        for step in [
-            "score", "Score", "quality", "revision", "language", "protocol",
-        ] {
-            explanations.push(Some(format!(
-                r#"{{"auto_decision":{{"decided_by":"{step}"}},"parsed":null}}"#
-            )));
-        }
-        for text in explanations {
-            let explanation = text
-                .clone()
-                .map(scryer_application::ReleaseDecisionExplanation::untrusted);
-            let payload = from_release_decision(decision(explanation.clone())).unwrap();
-            let (explanation_json, decided_by) = reparsed_fields(text.as_deref());
-            assert_eq!(
-                payload.explanation_json.map(|json| json.0),
-                explanation_json
-            );
+        for (text, decided_by) in cases {
+            let recorded = text.map(explanation);
+            let payload = from_release_decision(decision(recorded.clone())).unwrap();
             assert!(payload.decided_by == decided_by, "{text:?}");
+            assert_eq!(
+                payload
+                    .explanation_json
+                    .map(|json| scryer_codec::json::to_string(&json.0).unwrap()),
+                text.map(str::to_owned),
+                "the explanation is returned as recorded"
+            );
 
             let unselected = from_release_decision_selecting(
-                decision(explanation),
+                decision(recorded),
                 ExplanationSelection {
                     explanation_json: false,
                     decided_by: false,
@@ -1015,7 +987,7 @@ mod release_decision_tests {
 
     struct ProbeDecision;
 
-    #[async_graphql::Object]
+    #[graphql_turbo::Object]
     impl ProbeDecision {
         async fn decision_code(&self) -> &str {
             "accepted"
@@ -1030,9 +1002,9 @@ mod release_decision_tests {
 
     type Seen = std::sync::Arc<std::sync::Mutex<Option<ExplanationSelection>>>;
 
-    #[async_graphql::Object]
+    #[graphql_turbo::Object]
     impl ProbeQuery {
-        async fn decision(&self, ctx: &async_graphql::Context<'_>) -> ProbeDecision {
+        async fn decision(&self, ctx: &graphql_turbo::Context<'_>) -> ProbeDecision {
             *ctx.data_unchecked::<Seen>().lock().unwrap() =
                 Some(ExplanationSelection::of(ctx.look_ahead()));
             ProbeDecision
@@ -1042,13 +1014,15 @@ mod release_decision_tests {
     /// Executes a query that needs no I/O to completion on this thread.
     fn selection_for(query: &str) -> ExplanationSelection {
         let seen = Seen::default();
-        let schema = async_graphql::Schema::build(
+        let schema = graphql_turbo::Schema::build(
             ProbeQuery,
-            async_graphql::EmptyMutation,
-            async_graphql::EmptySubscription,
+            graphql_turbo::EmptyMutation,
+            graphql_turbo::EmptySubscription,
         )
+        .int_width(graphql_turbo::IntWidth::Bits64)
         .data(Seen::clone(&seen))
-        .finish();
+        .finish()
+        .expect("the schema is valid");
         let mut execution = std::pin::pin!(schema.execute(query));
         let mut context = std::task::Context::from_waker(std::task::Waker::noop());
         let response = loop {
@@ -1113,18 +1087,20 @@ mod stereo_tests {
         );
 
         struct Query;
-        #[async_graphql::Object]
+        #[graphql_turbo::Object]
         impl Query {
             async fn parsed(&self) -> ParsedReleasePayload {
                 from_parsed_release(ParsedReleaseMetadata::default())
             }
         }
-        let schema = async_graphql::Schema::build(
+        let schema = graphql_turbo::Schema::build(
             Query,
-            async_graphql::EmptyMutation,
-            async_graphql::EmptySubscription,
+            graphql_turbo::EmptyMutation,
+            graphql_turbo::EmptySubscription,
         )
+        .int_width(graphql_turbo::IntWidth::Bits64)
         .finish()
+        .expect("the schema is valid")
         .sdl();
         assert!(schema.contains("stereoscopy: ParsedStereoscopyPayload\n"));
         assert!(schema.contains("layout: StereoLayoutValue\n"));

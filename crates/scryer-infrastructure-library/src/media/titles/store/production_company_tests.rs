@@ -58,7 +58,7 @@ async fn assert_production_companies(datastore: StoreDatastore) {
     .unwrap();
     assert_eq!(companies(&datastore, "companies-movie").await, ["Netflix"]);
 
-    TitleRepository::replace_match_state(&store, "companies-movie", Vec::new(), Vec::new())
+    TitleRepository::replace_match_state(&store, "companies-movie", Vec::new())
         .await
         .unwrap();
     assert!(

@@ -11,6 +11,7 @@ import type {
   ManualDiscFolder,
   ManualDiscFolderTitle,
 } from "./manual-import-video-facts";
+import { discTitleName } from "./optical-pieces.ts";
 
 /**
  * The title inventory a person should be looking at: a failed inspection's own
@@ -158,7 +159,7 @@ export function discFolderTitleLabel(
   t: (key: string, values?: Record<string, string | number>) => string,
 ): string {
   return [
-    t("mediaFile.discTitleIdentity", { id: title.id }),
+    discTitleName(title.id, t),
     formatDiscDuration(title.durationSeconds) ?? t("label.unknown"),
     title.id === folder.automaticTitleId
       ? t("mediaInfo.discFolderAutomatic")
@@ -172,6 +173,22 @@ type Translate = (
   key: string,
   values?: Record<string, string | number>,
 ) => string;
+
+/** A disc title's name without its duration, for a list that shows that apart. */
+export function discFolderTitleName(
+  title: ManualDiscFolderTitle,
+  folder: ManualDiscFolder,
+  t: Translate,
+): string {
+  return [
+    discTitleName(title.id, t),
+    title.id === folder.automaticTitleId
+      ? t("mediaInfo.discFolderAutomatic")
+      : null,
+  ]
+    .filter((part): part is string => part != null)
+    .join(" · ");
+}
 
 /**
  * Codec names are product names, written as the rest of the app writes them;

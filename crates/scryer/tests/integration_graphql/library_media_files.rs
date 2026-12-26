@@ -167,6 +167,27 @@ async fn graphql_media_file_page_lists_only_what_the_caller_may_read() {
 }
 
 #[tokio::test]
+async fn graphql_media_file_page_names_a_titles_own_quality_profile() {
+    let ctx = TestContext::new().await;
+    let (_, shown, other) = seed(&ctx).await;
+    sqlx::query(
+        "UPDATE titles SET quality_profile_id = '1080p'
+          WHERE id = (SELECT title_id FROM media_files WHERE id = ?)",
+    )
+    .bind(&shown)
+    .execute(ctx.db.pool())
+    .await
+    .expect("give the title a profile of its own");
+
+    let body = gql(&ctx, PAGE, json!({})).await;
+    assert_no_errors(&body);
+    assert_eq!(ids(&body), [other.as_str(), shown.as_str()]);
+    let rows = &body["data"]["libraryMediaFilesPage"]["items"];
+    assert_eq!(rows[0]["qualityProfileName"], "4K", "the inherited default");
+    assert_eq!(rows[1]["qualityProfileName"], "1080P", "the title's own");
+}
+
+#[tokio::test]
 async fn graphql_media_file_page_names_its_refusals() {
     let ctx = TestContext::new().await;
     let body = gql(

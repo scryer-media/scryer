@@ -37,9 +37,24 @@ export type MediaStructuralDiagnostics = {
   checks: string[];
 };
 
+/** What about a DVD title's navigation the disc reader could not follow. */
+export type MediaDvdNavigationWarning =
+  | "DYNAMIC_NAVIGATION"
+  | "PROGRAM_CHAINS_NOT_LINKED"
+  | "PROGRAM_CHAIN_REVISITED"
+  | "PROGRAM_CHAIN_LOOP"
+  | "PROGRAM_CHAIN_ANGLES"
+  | "PROGRAM_CHAIN_STREAMS_DIFFER"
+  | "INTERACTIVE_PROGRAM_CHAIN"
+  | "PROGRAM_CHAIN_COMMANDS"
+  | "INTERLEAVED_ANGLES"
+  | "CELL_NAVIGATION";
+
 export type MediaProbeWarning = {
   code: string;
   message: string;
+  /** Null for a warning about anything else. */
+  dvdNavigation: MediaDvdNavigationWarning | null;
   streamId: string | null;
   offset: number | string | null;
 };
@@ -357,6 +372,7 @@ export const MEDIA_DISC_FIELDS = `
       warnings {
         code
         message
+        dvdNavigation
         streamId
         offset
       }
@@ -510,6 +526,7 @@ export const MEDIA_ANALYSIS_FIELDS = `
     warnings {
       code
       message
+      dvdNavigation
       streamId
       offset
     }

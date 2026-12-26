@@ -1,3 +1,6 @@
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![allow(clippy::disallowed_methods)]
 use scryer_application::arr_custom_format::{
     ArrDiagnosticSeverity, ArrFormatStatus, ArrSourceApplication, translate_arr_custom_formats,
 };

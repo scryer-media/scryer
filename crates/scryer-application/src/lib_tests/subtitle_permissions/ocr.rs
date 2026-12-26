@@ -15,12 +15,11 @@ struct OcrFixture {
     base: SubtitleFixture,
     wanted: Arc<InMemorySubtitleWantedRepository>,
     movie_title_id: String,
-    series_title_id: String,
 }
 
 /// A Matroska file with one PGS track and one empty segment in it.
 fn synthetic_pgs_matroska() -> Vec<u8> {
-    use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack};
+    use scryer_transcode_link::join::synth::{SynthFile, SynthPacket, SynthTrack};
     let mut pgs = SynthTrack::subtitles(1, 10);
     pgs.codec_id = "S_HDMV/PGS".into();
     pgs.language = Some("swe".into());
@@ -111,12 +110,10 @@ async fn seed_ocr_with(
         .await
         .expect("work out the list");
     let movie_title_id = title_of(&base, &base.movie_media_file_id).await;
-    let series_title_id = title_of(&base, &base.series_media_file_id).await;
     OcrFixture {
         base,
         wanted,
         movie_title_id,
-        series_title_id,
     }
 }
 
@@ -166,7 +163,7 @@ impl OcrFixture {
             files: Default::default(),
         };
         self.app()
-            .recompute_subtitle_missing_from(&[self.movie_title_id.clone()], &origin)
+            .recompute_subtitle_missing_from(std::slice::from_ref(&self.movie_title_id), &origin)
             .await
             .expect("recompute after import");
     }
@@ -236,8 +233,10 @@ async fn with_ocr_off_no_row_waits_nothing_runs_and_manual_generation_is_refused
         .await
         .expect_err("OCR is off");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::subtitles::GENERATE_DISABLED)
+        error
+            .validation_reason()
+            .and_then(crate::SubtitleReason::parse),
+        Some(crate::SubtitleReason::GenerateDisabled)
     );
     assert_eq!(fixture.generations(), 0);
 }
@@ -357,7 +356,11 @@ async fn a_language_no_generator_reads_goes_to_providers_without_a_run() {
         fixture.state(&movie).await,
         Some((
             Some(SubtitleOcrState::Failed),
-            Some(crate::error_reasons::subtitles::GENERATE_GENERATOR_UNAVAILABLE.to_string())
+            Some(
+                crate::SubtitleReason::GenerateGeneratorUnavailable
+                    .code()
+                    .to_string()
+            )
         ))
     );
     assert_eq!(
@@ -469,7 +472,7 @@ async fn the_nightly_run_works_the_backlog_until_its_window_ends() {
     assert_eq!((summary.made, summary.failed, summary.left), (1, 0, 1));
     assert_eq!(
         summary.outcome,
-        Some(crate::error_reasons::subtitles::OCR_BACKLOG_WINDOW_ENDED)
+        Some(crate::SubtitleReason::OcrBacklogWindowEnded)
     );
     assert_eq!(fixture.generations(), 1);
     let waiting = [
@@ -521,7 +524,7 @@ async fn the_nightly_run_counts_failures() {
     assert_eq!((summary.made, summary.failed, summary.left), (0, 2, 0));
     assert_eq!(
         summary.outcome,
-        Some(crate::error_reasons::subtitles::OCR_BACKLOG_FILES_FAILED)
+        Some(crate::SubtitleReason::OcrBacklogFilesFailed)
     );
     for file in [
         &fixture.base.movie_media_file_id,

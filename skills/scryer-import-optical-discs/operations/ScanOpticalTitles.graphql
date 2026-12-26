@@ -1,0 +1,9 @@
+# Have MakeMKV list the disc's titles, before a read of chosen titles. Needs
+# the operator's yes: MakeMKV contacts its vendor over the network.
+# Variables: {"importId": "..."}
+mutation ScanOpticalTitles($importId: ID!) {
+  scanOpticalTitles(importId: $importId) {
+    id
+    titleScan
+  }
+}

@@ -9,6 +9,7 @@
 
 use crate::app_usecase_discovery::QualityProfileLookup;
 use crate::error_reasons::profile_slots as reasons;
+use crate::error_reasons::profile_slots::ProfileSlotsReason;
 use crate::{AppError, AppResult, AppUseCase};
 use scryer_domain::{
     EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement,
@@ -41,10 +42,10 @@ pub struct TitleProfileSlotOverrideInput {
 pub const MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES: usize = 100_000;
 
 /// Titles a bulk switch of an added quality profile left alone for one
-/// reason, a code from [`crate::error_reasons::profile_slots`].
+/// reason.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BulkQualityProfileSwitchSkip {
-    pub reason: &'static str,
+    pub reason: ProfileSlotsReason,
     pub count: usize,
 }
 
@@ -155,7 +156,7 @@ impl AppUseCase {
         if crate::library::rename::rename_template_names_quality_profile(template) {
             if crate::library::rename::rename_template_quality_profile_follows_dot(template) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
+                    crate::LibraryReason::TemplateQualityProfileTokenAfterDot,
                     "The file name template must not put {quality_profile} directly after a \
                      dot: the added quality profile's file would read as a subtitle or \
                      companion of the main profile's file. Separate it with a space or a \
@@ -191,7 +192,7 @@ impl AppUseCase {
             .find(|library| same_folder_libraries.contains(&library.id))
         {
             Some(library) => Err(AppError::validation_refused(
-                crate::error_reasons::library::TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
+                crate::LibraryReason::TemplateQualityProfileTokenRequired,
                 format!(
                     "The library \"{}\" keeps an added quality profile's files in the same folder \
                      as the main profile's, so the file name template must include \
@@ -264,7 +265,7 @@ impl AppUseCase {
     ) -> AppResult<Option<String>> {
         match self
             .resolve_quality_profile_resolution(QualityProfileLookup {
-                title_tags: &[],
+                title_quality_profile_id: None,
                 library_id: Some(library.id.as_str()),
                 imdb_id: None,
                 tvdb_id: None,
@@ -274,8 +275,10 @@ impl AppUseCase {
         {
             Ok(resolution) => Ok(Some(resolution.profile_id)),
             Err(error)
-                if error.validation_reason()
-                    == Some(crate::error_reasons::catalog::NO_QUALITY_PROFILE_NOT_CONFIGURED) =>
+                if error
+                    .validation_reason()
+                    .and_then(crate::CatalogReason::parse)
+                    == Some(crate::CatalogReason::NoQualityProfileNotConfigured) =>
             {
                 Ok(None)
             }
@@ -793,10 +796,10 @@ impl AppUseCase {
                 .await?;
         }
 
-        let mut skipped = std::collections::BTreeMap::<&'static str, usize>::new();
+        let mut skipped = std::collections::HashMap::<ProfileSlotsReason, usize>::new();
         let missing = ids.len().saturating_sub(titles.len());
         if missing > 0 {
-            skipped.insert(reasons::TITLE_NOT_FOUND, missing);
+            skipped.insert(ProfileSlotsReason::TitleNotFound, missing);
         }
         let title_ids_found = titles
             .iter()
@@ -818,7 +821,9 @@ impl AppUseCase {
                 title_choices,
             }) = rows.remove(&title.id)
             else {
-                *skipped.entry(reasons::NOT_ADDED_BY_LIBRARY).or_default() += 1;
+                *skipped
+                    .entry(ProfileSlotsReason::NotAddedByLibrary)
+                    .or_default() += 1;
                 continue;
             };
             // A key holds the title's own choice when it made one, else the
@@ -828,19 +833,30 @@ impl AppUseCase {
                     .iter()
                     .find(|choice| choice.profile_slot == slot.profile_slot)
             };
-            let Some(slot) = library_slots.iter().find(|slot| {
+            let holds_profile = |slot: &&scryer_domain::LibraryProfileSlot| {
                 choice_for(slot)
                     .and_then(|choice| choice.quality_profile_id.as_deref())
                     .unwrap_or(slot.quality_profile_id.as_str())
                     == quality_profile_id
-            }) else {
+            };
+            // A key turned off may save the same profile as one that is on:
+            // turning the profile off turns off the key that is on.
+            let switched_on = (!enabled)
+                .then(|| {
+                    library_slots.iter().find(|slot| {
+                        holds_profile(slot) && choice_for(slot).is_none_or(|choice| choice.enabled)
+                    })
+                })
+                .flatten();
+            let Some(slot) = switched_on.or_else(|| library_slots.iter().find(holds_profile))
+            else {
                 let reason = if library_slots
                     .iter()
                     .any(|slot| slot.quality_profile_id == quality_profile_id)
                 {
-                    reasons::TITLE_CHOSE_OTHER_PROFILE
+                    ProfileSlotsReason::TitleChoseOtherProfile
                 } else {
-                    reasons::NOT_ADDED_BY_LIBRARY
+                    ProfileSlotsReason::NotAddedByLibrary
                 };
                 *skipped.entry(reason).or_default() += 1;
                 continue;
@@ -862,9 +878,11 @@ impl AppUseCase {
                             {
                                 Ok(()) => true,
                                 Err(error)
-                                    if error.validation_reason()
+                                    if error
+                                        .validation_reason()
+                                        .and_then(ProfileSlotsReason::from_code)
                                         == Some(
-                                            reasons::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
+                                            ProfileSlotsReason::SameFolderTemplateLacksQualityProfile,
                                         ) =>
                                 {
                                     false
@@ -877,7 +895,7 @@ impl AppUseCase {
                     };
                     if !allows {
                         *skipped
-                            .entry(reasons::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE)
+                            .entry(ProfileSlotsReason::SameFolderTemplateLacksQualityProfile)
                             .or_default() += 1;
                         continue;
                     }
@@ -896,12 +914,16 @@ impl AppUseCase {
                             .is_some()
                     });
                     if !known {
-                        *skipped.entry(reasons::UNKNOWN_PROFILE).or_default() += 1;
+                        *skipped
+                            .entry(ProfileSlotsReason::UnknownProfile)
+                            .or_default() += 1;
                         continue;
                     }
                     let main = self.resolve_quality_profile_for_title(title).await?;
                     if main.id == chosen {
-                        *skipped.entry(reasons::SAME_AS_MAIN_PROFILE).or_default() += 1;
+                        *skipped
+                            .entry(ProfileSlotsReason::SameAsMainProfile)
+                            .or_default() += 1;
                         continue;
                     }
                     let duplicate =
@@ -916,7 +938,9 @@ impl AppUseCase {
                                 EffectiveProfileSlot::Main => false,
                             });
                     if duplicate {
-                        *skipped.entry(reasons::DUPLICATE_PROFILE).or_default() += 1;
+                        *skipped
+                            .entry(ProfileSlotsReason::DuplicateProfile)
+                            .or_default() += 1;
                         continue;
                     }
                 }
@@ -938,7 +962,9 @@ impl AppUseCase {
             // so one removed since the read leaves its titles unchanged.
             let lost = key_title_ids.len().saturating_sub(changed);
             if lost > 0 {
-                *skipped.entry(reasons::NOT_ADDED_BY_LIBRARY).or_default() += lost;
+                *skipped
+                    .entry(ProfileSlotsReason::NotAddedByLibrary)
+                    .or_default() += lost;
             }
         }
         if !by_key.is_empty() {
@@ -947,10 +973,14 @@ impl AppUseCase {
                 self.runtime.acquisition.target_cache.mark_title(title_id);
             }
         }
+        // Listed in the order of their codes, as before they were typed.
         outcome.skipped = skipped
             .into_iter()
             .map(|(reason, count)| BulkQualityProfileSwitchSkip { reason, count })
             .collect();
+        outcome
+            .skipped
+            .sort_unstable_by_key(|skip| skip.reason.code());
         Ok(outcome)
     }
 

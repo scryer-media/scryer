@@ -208,12 +208,12 @@ export function LifecycleUpcomingPanel({
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span
-                      className="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--scry-ink2)]"
+                      className="min-w-0 flex-1 truncate text-[12px] font-medium max-sm:text-[13px] text-[var(--scry-ink2)]"
                       title={subject}
                     >
                       {subject}
                     </span>
-                    <span className="flex min-w-0 max-w-[45%] items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11px]">
+                    <span className="flex min-w-0 max-w-[45%] items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11px] max-sm:text-xs">
                       {(candidate.actions?.heads ?? []).map((head) => (
                         <span
                           key={head}
@@ -231,8 +231,8 @@ export function LifecycleUpcomingPanel({
                     <time
                       className={
                         timing.due
-                          ? "shrink-0 text-[11px] font-medium tabular-nums text-[var(--scry-warning-text)]"
-                          : "shrink-0 text-[11px] tabular-nums text-[var(--scry-ink2)]"
+                          ? "shrink-0 text-[11px] max-sm:text-xs font-medium tabular-nums text-[var(--scry-warning-text)]"
+                          : "shrink-0 text-[11px] max-sm:text-xs tabular-nums text-[var(--scry-ink2)]"
                       }
                       dateTime={candidate.dueAt}
                       title={exactDue}
@@ -245,7 +245,7 @@ export function LifecycleUpcomingPanel({
                     </time>
                   </div>
                   {tier !== "compact" ? (
-                    <div className="flex min-w-0 gap-2 text-[10px] text-[var(--scry-muted2)]">
+                    <div className="flex min-w-0 gap-2 text-[10px] max-sm:text-xs text-[var(--scry-muted2)]">
                       <span className="min-w-0 flex-1 truncate">
                         {candidate.ruleName}
                       </span>

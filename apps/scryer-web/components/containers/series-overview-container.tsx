@@ -9,6 +9,7 @@ import type {
 } from "@/lib/types/title-quality-profiles";
 import { parseSearchSeason } from "@/lib/utils/automatic-search";
 import { facetById } from "@/lib/facets/registry";
+import { resolveFacetId } from "@/lib/facets/visibility";
 import {
   deleteEpisodeFilesPreviewQuery,
   deleteTitlePreviewQuery,
@@ -118,7 +119,7 @@ import {
   hasAppPermission,
 } from "@/lib/utils/permissions";
 import { exclusionInputFromTitle } from "@/lib/utils/lists";
-import type { Facet, SameFilmPairing } from "@/lib/types/titles";
+import type { SameFilmPairing } from "@/lib/types/titles";
 import { useTitleMoreLikeThisActions } from "@/lib/hooks/use-title-more-like-this-actions";
 import { useTitleOverviewReactiveRefresh } from "@/lib/hooks/use-title-overview-reactive-refresh";
 import {
@@ -300,16 +301,7 @@ export type CollectionEpisode = {
   imageUrl?: string | null;
   monitored: boolean;
   playbackLinks?: import("@/components/common/watch-in-media-server-menu").MediaServerPlaybackLink[];
-  mediaAvailability: {
-    state:
-      | "AVAILABLE"
-      | "PENDING_SCAN"
-      | "SCAN_FAILED"
-      | "REVIEW_REQUIRED"
-      | "MISSING"
-      | "UNMONITORED";
-    primaryQualityLabel: string | null;
-  };
+  mediaAvailability: import("@/lib/utils/episode-media-availability").EpisodeMediaAvailability;
   createdAt: string;
 };
 
@@ -1685,12 +1677,15 @@ export const SeriesOverviewContainer = React.memo(
           if (terminalRun.status !== "COMPLETED") return;
           void (async () => {
             if (canManageLists && alsoExcludeFromLists) {
-              const exclusion = exclusionInputFromTitle({
-                facet: title.facet as Facet,
-                name: title.name,
-                year: title.year,
-                externalIds: title.externalIds,
-              });
+              const facet = resolveFacetId(title.facet);
+              const exclusion = facet
+                ? exclusionInputFromTitle({
+                    facet,
+                    name: title.name,
+                    year: title.year,
+                    externalIds: title.externalIds,
+                  })
+                : null;
               if (!exclusion) {
                 setGlobalStatus(
                   t("lists.exclusions.deleteNoIds", { name: title.name }),

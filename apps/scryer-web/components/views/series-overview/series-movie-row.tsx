@@ -405,7 +405,7 @@ export function SeriesMovieTimelineSection(
             disabled={!onSetSeriesMovieMonitored || seriesMovieToggling}
             aria-label={t("title.seriesMovieMonitored")}
             className={cn(
-              "inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
+              "touch-target inline-flex size-6 shrink-0 items-center justify-center rounded transition-colors",
               seriesMovieToggling && "opacity-50",
               link.monitored
                 ? "text-[var(--scry-success-text-soft)]"
@@ -425,7 +425,7 @@ export function SeriesMovieTimelineSection(
           <Chevron className="h-4 w-4 shrink-0 text-muted-foreground" />
           <Film className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="flex min-w-0 items-center gap-1.5">
-            <p className="truncate text-sm font-semibold text-foreground">
+            <p className="truncate text-sm font-semibold text-foreground max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere]">
               {link.movie.title}
             </p>
             {(props.sameFilmPlaces?.length ?? 0) > 0 ? (

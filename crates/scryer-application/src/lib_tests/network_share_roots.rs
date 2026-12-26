@@ -24,8 +24,10 @@ async fn root_findings(app: &AppUseCase) -> Vec<(String, Option<&'static str>)> 
     within_deadline("the health checks", app.run_health_checks())
         .await
         .into_iter()
-        .filter(|result| result.source == "RootFolder" && !result.message.contains("/data/"))
-        .map(|result| (result.message, result.reason))
+        .filter(|result| {
+            result.source == HealthCheckSource::RootFolder && !result.message.contains("/data/")
+        })
+        .map(|result| (result.message, result.reason.map(HealthCheckReason::as_str)))
         .collect()
 }
 

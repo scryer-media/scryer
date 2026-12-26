@@ -343,8 +343,11 @@ async fn page_driver_reclaims_idle_state_but_refuses_to_evict_an_active_generati
             .await;
         if active {
             assert_eq!(
-                response.unwrap_err().reason(),
-                Some(reasons::RETAINED_STATE_FULL)
+                response
+                    .unwrap_err()
+                    .reason()
+                    .and_then(crate::RawSearchReason::parse),
+                Some(crate::RawSearchReason::RetainedStateFull)
             );
             assert!(
                 app.runtime
@@ -423,8 +426,11 @@ async fn internal_source_and_cached_page_admission_reclaim_idle_but_protect_acti
                 .unwrap();
             if active {
                 assert_eq!(
-                    result.unwrap_err().reason(),
-                    Some(reasons::RETAINED_STATE_FULL)
+                    result
+                        .unwrap_err()
+                        .reason()
+                        .and_then(crate::RawSearchReason::parse),
+                    Some(crate::RawSearchReason::RetainedStateFull)
                 );
             } else {
                 assert!(result.unwrap().exhausted);

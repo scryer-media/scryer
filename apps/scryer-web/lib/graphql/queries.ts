@@ -106,9 +106,13 @@ const DISCOVERY_HOME_HERO_FIELDS = `${DISCOVERY_HOME_CARD_FIELDS}
 
 export const DISCOVERY_SECTION_FIELDS = `
     sectionId
-    sectionType
+    kind
     title
     labelKey
+    seed {
+      title
+      facet
+    }
     surface
     totalCount
     items {
@@ -117,13 +121,18 @@ ${DISCOVERY_ITEM_FIELDS}
 
 const DISCOVERY_HOME_SECTION_FIELDS = `
     sectionId
-    sectionType
+    kind
     title
     labelKey
+    seed {
+      title
+      facet
+    }
     surface
     totalCount
     items {
 ${DISCOVERY_HOME_CARD_FIELDS}
+    topReason
     }`;
 
 export const discoveryHomeCardsQuery = `query DiscoveryHomeCards($input: DiscoveryHomeInput) {
@@ -194,6 +203,48 @@ ${DISCOVERY_HOME_SECTION_FIELDS}
 export const discoveryItemDetailQuery = `query DiscoveryItemDetail($input: DiscoveryItemDetailInput!) {
   discoveryItemDetail(input: $input) {
 ${DISCOVERY_ITEM_DETAIL_FIELDS}
+  }
+}`;
+
+/** What the featured panel shows beyond a card, for a card that takes it over. */
+export const discoveryItemHeroQuery = `query DiscoveryItemHero($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    targetKey
+    backgroundUrl
+    overview
+    rating
+    ratingSources
+    externalRatings {
+      source
+      value
+      score
+      normalized
+      votes
+      url
+    }
+    canonicalTags {
+      key
+      category
+      name
+      confidence
+      sources
+      sourceTagKeys
+      isAdult
+      isSpoiler
+    }
+    matchedSubjectCount
+  }
+}`;
+
+export const myDismissedDiscoveryItemsQuery = `query MyDismissedDiscoveryItems($limit: Int, $offset: Int) {
+  myDismissedDiscoveryItems(limit: $limit, offset: $offset) {
+    totalCount
+    items {
+      targetKey
+      facet
+      displayTitle
+      year
+    }
   }
 }`;
 
@@ -415,7 +466,7 @@ export const TITLE_MEDIA_FILE_FIELDS = `
       analysis { ${MEDIA_ANALYSIS_FIELDS} }
       analysisAttempt {
         revision attemptedAt succeeded
-        report { status bytesRead seeks elapsedMs budgetExhausted warnings { code message streamId offset } }
+        report { status bytesRead seeks elapsedMs budgetExhausted warnings { code message dvdNavigation streamId offset } }
         disc { ${MEDIA_DISC_FIELDS} }
       }
       id
@@ -666,7 +717,9 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
+    searchLanguages
+    searchAliases
     playbackLinks {
       connectionId
       displayName
@@ -752,7 +805,9 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     libraryId
     librarySlug
     monitored
-    tags
+    tags: labels
+    searchLanguages
+    searchAliases
     playbackLinks {
       connectionId
       displayName
@@ -817,7 +872,7 @@ export const TITLE_MUTATION_RESULT_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
     externalIds {
       source
       value
@@ -1754,7 +1809,7 @@ export const TITLE_LIST_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
     slug
     year
     posterUrl
@@ -1806,7 +1861,7 @@ const TITLE_CATALOG_BASE_FIELDS = `
     facet
     libraryId
     monitored
-    tags
+    tags: labels
     slug
     year
     posterUrl
@@ -1935,7 +1990,7 @@ export const TITLE_CATALOG_SEARCH_FIELDS = `
     libraryName
     librarySlug
     monitored
-    tags
+    tags: labels
     slug
     sortTitle
     year
@@ -2352,6 +2407,69 @@ ${DISCOVERY_ITEM_DETAIL_FIELDS}
       label
       medoid
       size
+    }
+  }
+}`;
+
+/** One discovery title as a card, for a link that opens the title panel on it. */
+export const discoveryPanelSubjectQuery = `query DiscoveryPanelSubject($input: DiscoveryItemDetailInput!) {
+  discoveryItemDetail(input: $input) {
+    id
+    targetKey
+    targetKind
+    displayTitle
+    originalTitle
+    sortTitle
+    year
+    posterUrl
+    contentType
+    isAdult
+    ownedInInput
+  }
+}`;
+
+/** The cards of the other films in a film's collection, oldest first. */
+export const discoveryCollectionMemberCardsQuery = `query DiscoveryCollectionMemberCards($input: DiscoveryCollectionMembersInput!) {
+  discoveryCollectionMembers(input: $input) {
+    id
+    targetKey
+    targetKind
+    resolved
+    resolvedTitleId
+    displayTitle
+    originalTitle
+    sortTitle
+    year
+    posterUrl
+    contentType
+    isAdult
+    statusTags
+    sourceTags
+    rankScore
+    ownedInInput
+  }
+}`;
+
+/** The cards of an anchor's related titles, for a strip that shows posters only. */
+export const discoveryNeighborCardsQuery = `query DiscoveryNeighborCards($input: DiscoveryNeighborsInput!) {
+  discoveryNeighbors(input: $input) {
+    items {
+      id
+      targetKey
+      targetKind
+      resolved
+      resolvedTitleId
+      displayTitle
+      originalTitle
+      sortTitle
+      year
+      posterUrl
+      contentType
+      isAdult
+      statusTags
+      sourceTags
+      rankScore
+      ownedInInput
     }
   }
 }`;
@@ -2816,11 +2934,21 @@ export const jobsQuery = `query Jobs {
     section
     manualTriggerAllowed
     usesLibraryScanProgress
+    waitReason
     schedule {
       kind
       description
       intervalSeconds
       initialDelaySeconds
+      basis
+      window {
+        startTimeLocal
+        endTimeLocal
+      }
+      hostClock {
+        now
+        utcOffsetMinutes
+      }
       nextRunAt
       lastIdleCheckAt
       errorReason
@@ -3865,10 +3993,13 @@ export const setupVisibilitySettingsQuery = `query SetupVisibilitySettings {
 export const generalSettingsQuery = `query GeneralSettings {
   generalSettings {
     disabledFacets
+    adultContentAllowed
+    localNetworkAnnounceEnabled
     hiddenSubsystems
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
+    discoveryCountry
     srrdbFilenameRecoveryEnabled
     thediscdbLookupEnabled
     keepHistoryForever
@@ -3899,6 +4030,8 @@ export const myUiSettingsQuery = `query MyUiSettings {
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
+    discoveryShowAdult
     density
     sidebarMode
     defaultLandingView
@@ -4055,6 +4188,7 @@ export const delayProfilesQuery = `query DelayProfiles {
     bypassScoreThreshold
     bypassIfHighestQuality
     appliesToFacets
+    facetsUnreadable
     tags
     libraryIds
     priority
@@ -4652,6 +4786,7 @@ export const instanceFeaturesQuery = `query InstanceFeatures {
     personalizedDiscoveryEnabled
     transcodingDisabledByEnvironment
     disabledFacets
+    adultContentAllowed
     hiddenSubsystems
     viewableFacets
   }
@@ -4702,6 +4837,7 @@ export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!
       currentScore
       standbyCount
       latestReleaseDecision {
+        decision
         decisionCode
         createdAt
       }
@@ -4736,6 +4872,7 @@ export const releaseDecisionsQuery = `query ReleaseDecisions($wantedItemId: ID!,
         releaseTitle
         releaseUrl
         releaseSizeBytes
+        decision
         decisionCode
         candidateScore
         currentScore
@@ -4858,6 +4995,81 @@ export const dashboardLifecycleUpcomingQuery = `query DashboardLifecycleUpcoming
   }
 }`;
 
+/** The transcoding panel's jobs: counts, and the few it lists. */
+export const dashboardTranscodeJobsQuery = `query DashboardTranscodeJobs($limit: Int!) {
+  transcodeSummary {
+    jobs {
+      running
+      queued
+      paused
+      waiting { waitingFor jobs }
+    }
+    runningJobs(limit: $limit) {
+      id
+      jobRunId
+      stage
+      progress { done total phase }
+      subject { titleName seasonNumber episodeNumber }
+    }
+    failedCount
+  }
+}`;
+
+/** Whether transcodes may run now, and the workers to run them. */
+export const dashboardTranscodeCapacityQuery = `query DashboardTranscodeCapacity {
+  transcodeSettings {
+    allowedNow
+    blockedBy
+    changesAt
+  }
+  transcodeSummary {
+    workers { online offline }
+  }
+}`;
+
+/** Only what moves a listed transcode job. */
+export const dashboardTranscodeRunEventsSubscription = `subscription DashboardTranscodeRunEvents {
+  jobRunEvents {
+    id
+    jobKey
+    status
+    completedAt
+    progress { done total phase }
+  }
+}`;
+
+/** The disc reading panel: open imports, and the drives of its workers. */
+export const dashboardDiscReadingQuery = `query DashboardDiscReading($first: Int!) {
+  opticalImports(first: $first, state: OPEN) {
+    items {
+      id
+      driveId
+      discLabel
+      state
+      readPhase
+      selectionPhase
+      attentionCode
+      readAttempts { attempt mostAttempts }
+      totalBytes
+      receivedBytes
+      readerReadBytes
+      readerTotalBytes
+      readerPhase
+      discPlace
+      titleId
+      titleName
+      progress { state stageCounts { stage count } }
+    }
+    hasNextPage
+  }
+  opticalDrives {
+    id
+    workerName
+    state
+    label
+  }
+}`;
+
 export const recycledItemHistoryQuery = `query RecycledItemHistory($id: ID!) {
   recycledItemHistory(id: $id) {
     items {
@@ -4918,6 +5130,7 @@ export const ruleSetsQuery = `query RuleSets {
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     isManaged
@@ -4938,8 +5151,10 @@ export const ruleSetQuery = `query RuleSet($id: ID!) {
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
+    facetsUnreadable
     isManaged
     managedKey
     managedTagFilter
@@ -5301,6 +5516,7 @@ export const REQUEST_RULE_DECISION_FIELDS = `
     evaluatedAt
     effectiveOutcome
     policyOutcome
+    fallback
     fallbackReason
     inputSchemaVersion
     votes {
@@ -5315,6 +5531,7 @@ export const REQUEST_RULE_DECISION_FIELDS = `
     }
     reasons {
       code
+      holdReason
       ruleName
     }
     tags`;
@@ -5372,10 +5589,12 @@ export const previewMyRequestDecisionQuery = `query PreviewMyRequestDecision($in
   previewMyRequestDecision(input: $input) {
     outcome
     metadataPartial
+    fallback
     fallbackReason
     tags
     reasons {
       code
+      holdReason
       ruleName
     }
     shaping {
@@ -5737,6 +5956,100 @@ export const metadataSeriesSummaryQuery = `query MetadataSeriesSummary($input: M
   }
 }`;
 
+/** The facts and cast the discovery title panel adds to a movie's item. */
+export const metadataMoviePanelQuery = `query MetadataMoviePanel($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {
+    slug
+    status
+    runtimeMinutes
+    studio
+    tmdbReleaseDate
+    credits {
+      kind
+      personName
+      personOriginalName
+      personImageUrl
+      character
+      language
+      billingOrder
+      episodeCount
+    }
+  }
+}`;
+
+/** The same for a series, with its season numbers and no episodes. */
+export const metadataSeriesPanelQuery = `query MetadataSeriesPanel($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {
+    slug
+    status
+    runtimeMinutes
+    network
+    firstAired
+    seasons {
+      number
+    }
+    credits {
+      kind
+      personName
+      personOriginalName
+      personImageUrl
+      character
+      language
+      billingOrder
+      episodeCount
+    }
+  }
+}`;
+
+/**
+ * A movie's trailers, asked apart from the panel's facts so that a trailer
+ * failure leaves the rest of the panel standing.
+ */
+const TITLE_WATCH_PROVIDER_FIELDS = `
+    watchProviders {
+      providerId
+      name
+      access
+    }`;
+
+export const metadataMovieWatchProvidersQuery = `query MetadataMovieWatchProviders($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
+  }
+}`;
+
+export const metadataSeriesWatchProvidersQuery = `query MetadataSeriesWatchProviders($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {${TITLE_WATCH_PROVIDER_FIELDS}
+  }
+}`;
+
+export const metadataMovieTrailersQuery = `query MetadataMovieTrailers($input: MetadataMovieInput!) {
+  metadataMovie(input: $input) {
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
+  }
+}`;
+
+export const metadataSeriesTrailersQuery = `query MetadataSeriesTrailers($input: MetadataSeriesInput!) {
+  metadataSeries(input: $input) {
+    trailers {
+      site
+      key
+      url
+      language
+      name
+      kind
+      official
+    }
+  }
+}`;
+
 export const metadataSeriesQuery = `query MetadataSeries($input: MetadataSeriesInput!) {
   metadataSeries(input: $input) {
     tvdbId
@@ -5802,6 +6115,7 @@ export const pendingReleasesQuery = `query PendingReleases($filter: PendingRelea
       seeders
       addedAt
       delayUntil
+      lastDecision
       lastDecisionCode
       role
       status
@@ -5851,6 +6165,13 @@ export const titleSearchSetupStatusQuery = `query TitleSearchSetupStatus {
   }
 }`;
 
+/** Whether setup is done, for the check every page load makes. */
+export const setupCompleteQuery = `query SetupComplete {
+  setupStatus {
+    setupComplete
+  }
+}`;
+
 export const setupStatusQuery = `query SetupStatus {
   setupStatus {
     setupComplete
@@ -5892,6 +6213,7 @@ export const POST_PROCESSING_SCRIPT_FIELDS = `
     scriptType
     scriptContent
     appliedFacets
+    facetsUnreadable
     executionMode
     timeoutSecs
     priority
@@ -5901,7 +6223,6 @@ export const POST_PROCESSING_SCRIPT_FIELDS = `
     trigger
     schedule {${SCRIPT_SCHEDULE_FIELDS}    }
     runOnStartup
-    scheduleDescription
     createdAt
     updatedAt
 `;
@@ -6065,6 +6386,7 @@ export const mediaRequestsQuery = `query MediaRequests($facet: MediaFacetValue, 
     approvedQualityProfileName
     externalIds {
       source
+      kind
       value
     }
     requesters {
@@ -6091,6 +6413,22 @@ export const mediaRequestsQuery = `query MediaRequests($facet: MediaFacetValue, 
     decision {${REQUEST_RULE_DECISION_FIELDS}
       shaping {${REQUEST_SHAPING_FIELDS}
       }
+    }
+  }
+}`;
+
+/** Only what says which title a request is for and how it stands. */
+export const ownMediaRequestStatesQuery = `query OwnMediaRequestStates($limit: Int) {
+  myMediaRequests(limit: $limit) {
+    id
+    libraryId
+    facet
+    status
+    createdTitleId
+    externalIds {
+      source
+      kind
+      value
     }
   }
 }`;
@@ -6142,6 +6480,7 @@ export const myMediaRequestsQuery = `query MyMediaRequests($facet: MediaFacetVal
     approvedQualityProfileName
     externalIds {
       source
+      kind
       value
     }
     requesters {

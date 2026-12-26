@@ -1,6 +1,7 @@
 use super::*;
 use scryer_application::rule_import::{
-    RuleImportConnection, RuleImportItemState, RuleImportPhase, RuleImportSource, refusal,
+    RuleImportConnection, RuleImportFact, RuleImportItemState, RuleImportPhase, RuleImportSource,
+    refusal,
 };
 use scryer_application::rule_import_arr;
 use scryer_application::{JobKey, JobRunRecord, JobRunRepository, JobRunStatus, JobTriggerSource};
@@ -11,6 +12,11 @@ use wiremock::MockServer;
 use wiremock::matchers::header;
 
 const FAILURE_BOUND: Duration = Duration::from_mins(2);
+
+/// A fact's details as the wire and stored form carry them.
+fn details_json(fact: &RuleImportFact) -> serde_json::Value {
+    serde_json::to_value(fact.details.as_ref().expect("details")).expect("details encode")
+}
 
 fn store(ctx: &TestContext) -> WorkflowOperationStore {
     WorkflowOperationStore::new(ctx.db.datastore())
@@ -101,7 +107,7 @@ async fn rule_import_fetches_purges_the_connection_and_reports_source_facts() {
             .iter()
             .find(|fact| fact.code == refusal::PROFILES_UNAVAILABLE)
             .expect("the failed profile read is reported");
-        assert_eq!(profiles.details.as_ref().expect("details")["settingsId"], 2);
+        assert_eq!(details_json(profiles)["settingsId"], 2);
 
         let (stored, _) = ctx
             .app
@@ -185,7 +191,7 @@ async fn rule_import_reports_a_coded_source_failure_and_keeps_no_api_key() {
                 .expect("settles");
             assert_eq!(
                 report.reason.as_deref(),
-                Some(scryer_application::error_reasons::external_import::SOURCE_UNAUTHORIZED)
+                Some(scryer_application::ExternalImportReason::SourceUnauthorized.code())
             );
             let (stored, _) = ctx
                 .app
@@ -277,7 +283,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
             assert_matches!(
                 &refused,
                 AppError::UnauthorizedReason { reason, .. }
-                    if *reason == scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                    if *reason == scryer_application::AuthorizationReason::ActionPermissionDenied.code(),
                 "{refused:?}"
             );
         }
@@ -628,7 +634,7 @@ async fn radarr_rule_import_saves_one_disabled_rule_per_format_and_skips_them_on
             Some(rule_import_arr::reasons::FORMAT_UNTRANSLATABLE)
         );
         assert!(!gamma.facts.is_empty());
-        assert!(gamma.facts[0].details.as_ref().expect("details")["location"].is_string());
+        assert!(details_json(&gamma.facts[0])["location"].is_string());
         assert!(
             report.items[3]
                 .facts
@@ -657,7 +663,7 @@ async fn radarr_rule_import_saves_one_disabled_rule_per_format_and_skips_them_on
         for rule_set in &imported {
             assert!(!rule_set.enabled, "{}", rule_set.name);
             assert_eq!(rule_set.description, "Imported from Radarr 6.0.4.10291.");
-            assert_eq!(rule_set.applied_facets, [MediaFacet::Movie]);
+            assert_eq!(rule_set.applied_facets.to_strings(), ["movie"]);
             let item = report
                 .items
                 .iter()
@@ -756,7 +762,7 @@ async fn radarr_rule_import_flags_profiles_scryer_does_not_have_for_review() {
             item.reason.as_deref(),
             Some(rule_import_arr::reasons::PROFILE_SCORES_UNMATCHED)
         );
-        let details = item.facts[0].details.as_ref().expect("details");
+        let details = details_json(&item.facts[0]);
         assert_eq!(
             details["unmatchedProfiles"],
             json!(["Sample Profile Unmatched"])
@@ -961,10 +967,7 @@ async fn maintainerr_rule_import_saves_disabled_lifecycle_rules_and_skips_them_o
             .iter()
             .find(|fact| fact.code == "maintainerr.group.rules_empty")
             .expect("the untranslated group says why");
-        assert_eq!(
-            empty.details.as_ref().expect("details")["severity"],
-            "ERROR"
-        );
+        assert_eq!(details_json(empty)["severity"], "ERROR");
         let (stored, _) = ctx
             .app
             .rule_import_status(&actor, &run.id)
@@ -1375,7 +1378,7 @@ async fn a_radarr_response_over_the_rule_import_cap_fails_the_run_with_a_code() 
             .expect("settles");
         assert_eq!(
             report.reason.as_deref(),
-            Some(scryer_application::error_reasons::external_import::SOURCE_RESPONSE_TOO_LARGE)
+            Some(scryer_application::ExternalImportReason::SourceResponseTooLarge.code())
         );
         assert!(report.items.is_empty());
         let (stored, _) = ctx

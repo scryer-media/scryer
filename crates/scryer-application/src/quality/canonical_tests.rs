@@ -655,6 +655,7 @@ fn media_row_as_import_would_write(
     crate::TitleMediaFile {
         analysis_details: analyzed.analysis.details.clone(),
         analysis_attempt: None,
+        analysis_attempt_of_this_source: false,
         id: "file-1".into(),
         title_id: "title-1".into(),
         episode_id: None,
@@ -668,7 +669,7 @@ fn media_row_as_import_would_write(
         source_signature_value: None,
         content_hashes: None,
         quality_label: stored_parse.quality.clone(),
-        scan_status: "imported".into(),
+        scan_status: crate::MediaFileScanStatus::Imported,
         created_at: "2026-01-01T00:00:00Z".into(),
         // Every analysis field, carried through — import serializes the whole
         // analysis onto the row, so a fixture that drops fields would let a
@@ -778,7 +779,7 @@ fn arr_file_evidence_matches_the_candidate_bar() {
         quality_label: Some("2160p".into()),
         scene_name: Some("Portmere.2024".into()),
         release_group: Some("OpalJetFixture".into()),
-        scan_status: "scanned".into(),
+        scan_status: crate::MediaFileScanStatus::Scanned,
         video_width: Some(3840),
         video_height: Some(2160),
         video_hdr_format: Some("Dolby Vision + HDR10".into()),
@@ -1016,7 +1017,7 @@ fn arr_file_evidence_uses_local_probe_even_when_facts_are_absent() {
     assert_eq!(arr.languages_audio, ["eng"]);
 
     let probed = crate::TitleMediaFile {
-        scan_status: "scanned".into(),
+        scan_status: crate::MediaFileScanStatus::Scanned,
         ..unprobed
     };
     let parsed = announced_parse_from_media_file(&probed);
@@ -2640,6 +2641,7 @@ fn frozen_listing() -> crate::quality::release_listing::ReleaseListingSnapshot {
             .unwrap()
             .with_timezone(&chrono::Utc),
         info_hash: None,
+        tracker_torrent: None,
     }
 }
 

@@ -1,0 +1,9 @@
+# Cancel an optical import; its read ends and its copy is removed. Needs
+# the operator's yes. Variables: {"id": "..."}
+mutation CancelOpticalImport($id: ID!) {
+  cancelOpticalImport(id: $id) {
+    id
+    state
+    readPhase
+  }
+}

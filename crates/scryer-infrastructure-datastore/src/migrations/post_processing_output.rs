@@ -134,14 +134,14 @@ pub async fn compress_post_processing_output_postgres(
                 "stdout_tail",
                 row.try_get::<Option<Vec<u8>>, _>("stdout_tail")
                     .map_err(repo_error)?
-                    .map(|bytes| String::from_utf8_lossy(&bytes).into_owned()),
+                    .map(scryer_codec::text::utf8_owned_lossy),
             )?;
             let stderr_tail = encode_legacy_tail(
                 &id,
                 "stderr_tail",
                 row.try_get::<Option<Vec<u8>>, _>("stderr_tail")
                     .map_err(repo_error)?
-                    .map(|bytes| String::from_utf8_lossy(&bytes).into_owned()),
+                    .map(scryer_codec::text::utf8_owned_lossy),
             )?;
             sqlx::query(
                 "UPDATE post_processing_script_runs

@@ -220,7 +220,7 @@ export function TranscodeStorageMappingsDialog({
             }}
           >
             <div className={SECTION_FRAME_CLASS}>
-              <Table id={selectorId(idPrefix, "table")}>
+              <Table stacked id={selectorId(idPrefix, "table")}>
                 <TableHeader>
                   <SectionTableHeadRow>
                     <SectionTableHead>
@@ -258,7 +258,11 @@ export function TranscodeStorageMappingsDialog({
                           data-invalid={invalid ? "true" : undefined}
                           className={SECTION_TABLE_ROW_CLASS}
                         >
-                          <TableCell className="align-top">
+                          <TableCell
+                            stack="wide"
+                            data-label={t("transcoding.mappings.scryerPath")}
+                            className="align-top"
+                          >
                             <Input
                               id={selectorId(rowId, "scryer")}
                               aria-label={t("transcoding.mappings.scryerPath")}
@@ -275,7 +279,11 @@ export function TranscodeStorageMappingsDialog({
                               }
                             />
                           </TableCell>
-                          <TableCell className="align-top">
+                          <TableCell
+                            stack="wide"
+                            data-label={t("transcoding.mappings.hostPath")}
+                            className="align-top"
+                          >
                             <Input
                               id={selectorId(rowId, "host")}
                               aria-label={t("transcoding.mappings.hostPath")}

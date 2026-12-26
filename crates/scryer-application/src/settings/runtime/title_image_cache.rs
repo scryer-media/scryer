@@ -74,7 +74,7 @@ impl AppUseCase {
             .clone();
         if scheduled.swap(true, std::sync::atomic::Ordering::AcqRel) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::settings::TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING,
+                crate::SettingsReason::TitleImageCacheRefreshAlreadyRunning,
                 "title image cache refresh is already running".to_string(),
             ));
         }
@@ -257,14 +257,14 @@ impl AppUseCase {
         let mut series_title_targets = Vec::new();
 
         for title in titles {
-            match title.facet {
-                MediaFacet::Movie => {
+            match crate::facet_definition(&title.facet).metadata_entity {
+                crate::MetadataEntity::Movie => {
                     if let Some(movie_ref) = crate::catalog_workflow::movie_title_ref(title) {
                         summary.titles_linked += 1;
                         movie_targets.push((title, movie_ref));
                     }
                 }
-                MediaFacet::Series | MediaFacet::Anime => {
+                crate::MetadataEntity::Series => {
                     // Every series, TVDB-backed or TMDB-primary, is answered
                     // by SMG's title surface by title id; a TVDB-backed title
                     // with no SMG id yet is resolved by its TVDB ref.
@@ -561,6 +561,8 @@ mod title_image_cache_refresh_tests {
 
     fn test_title() -> Title {
         Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".to_string(),
             library_id: "library-1".to_string(),
             root_folder_id: scryer_domain::root_folder_id_for_path("/data/test"),

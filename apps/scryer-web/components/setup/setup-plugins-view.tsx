@@ -25,6 +25,7 @@ import {
   resolveSetupPluginRecommendations,
 } from "@/lib/utils/setup-recommendations";
 import {
+  SETUP_FOOTER_CLASS,
   SetupBackButton,
   SetupPanel,
   SetupPrimaryButton,
@@ -604,7 +605,7 @@ export function SetupPluginsView({
         </section>
       ) : null}
 
-      <div className="flex items-center justify-between pt-2">
+      <div className={`${SETUP_FOOTER_CLASS} pt-2`}>
         <SetupBackButton id="setup-plugins-back" onClick={onBack}>
           {t("setup.back")}
         </SetupBackButton>

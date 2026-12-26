@@ -314,6 +314,7 @@ async fn install_iron_vale_metadata_fixture(ctx: &TestContext) {
     // which echoes each request with the series as its match.
     let search_result = json!({
         "title_id": IRON_VALE_SMG_ID,
+        "is_adult": false,
         "kind": "series",
         "primary_source": "tvdb",
         "tvdb_id": IRON_VALE_TVDB_ID,

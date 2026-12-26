@@ -157,7 +157,7 @@ function IndexerHttpResponseDetail({
               return (
                 <div
                   key={`${header.name}-${index}`}
-                  className="grid gap-1 border-b border-border/50 px-3 py-2 text-xs last:border-b-0 sm:grid-cols-[minmax(10rem,14rem)_1fr]"
+                  className="grid grid-cols-1 gap-1 border-b border-border/50 px-3 py-2 text-xs last:border-b-0 sm:grid-cols-[minmax(10rem,14rem)_1fr]"
                 >
                   <span className="break-all font-mono font-medium text-foreground">
                     {header.name}
@@ -352,7 +352,7 @@ export function IndexerErrorTable({
                   <TableCell className="text-center">
                     <button
                       type="button"
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/60 bg-card/80 text-muted-foreground transition hover:text-foreground"
+                      className="touch-target inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/60 bg-card/80 text-muted-foreground transition hover:text-foreground"
                       onClick={() => toggleExpanded(item.id)}
                       aria-expanded={expanded}
                       aria-controls={selectorId(

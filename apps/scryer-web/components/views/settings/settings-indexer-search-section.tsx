@@ -55,6 +55,10 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { InteractiveSearchIndexerProgress } from "@/lib/graphql/release-search";
 import type { Release } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import {
+  STACKED_CELL_CLASS,
+  STACKED_HEADER_CLASS,
+} from "@/lib/utils/panel-styles";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { indexerCapsDiagnostic } from "@/lib/utils/indexer-caps-diagnostic";
 import { indexerSkipReasonText } from "@/lib/utils/indexer-skip-reason";
@@ -191,7 +195,12 @@ const RAIL_HEADING_CLASS =
   "mb-1.5 px-2 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]";
 
 const RESULT_GRID_CLASS =
-  "grid grid-cols-[34px_minmax(0,1fr)_140px_92px_80px_112px_112px] items-center gap-2.5 px-4";
+  "grid grid-cols-[34px_minmax(0,1fr)] items-center gap-2.5 px-4 sm:grid-cols-[34px_minmax(0,1fr)_140px_92px_80px_112px_112px]";
+/** Below `sm` a result's values stack under its title, each beside its name. */
+const RESULT_VALUE_CELL_CLASS = cn(
+  STACKED_CELL_CLASS,
+  "max-sm:col-start-2 max-sm:py-0",
+);
 
 /** At most three badges per row; the rest live in the expanded detail. */
 const MAX_ROW_BADGES = 3;
@@ -200,7 +209,7 @@ function ReleaseBadge({ text, tone }: { text: string; tone: BadgeTone }) {
   return (
     <span
       className={cn(
-        "rounded-[5px] border px-[7px] py-px text-[10.5px] font-semibold",
+        "rounded-[5px] border px-[7px] py-px text-[10.5px] max-sm:text-[11px] font-semibold",
         BADGE_TONE_CLASS[tone],
       )}
     >
@@ -224,7 +233,7 @@ function ProtocolBadge({ release }: { release: Release }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-[5px] border px-1.5 py-px text-[9.5px] font-extrabold tracking-[0.04em]",
+        "shrink-0 rounded-[5px] border px-1.5 py-px text-[9.5px] max-sm:text-[11px] font-extrabold tracking-[0.04em]",
         protocol === "usenet"
           ? "border-[rgba(var(--scry-accent-rgb),0.32)] bg-[rgba(var(--scry-accent-rgb),0.14)] text-[var(--scry-accent-text)]"
           : "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text-soft)]",
@@ -302,7 +311,7 @@ function AdvancedField({
       </label>
       <div
         data-slot="input-group"
-        className="flex h-[38px] items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3"
+        className="flex h-[38px] pointer-coarse:h-[42px] items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3"
       >
         <Input
           id={id}
@@ -312,7 +321,7 @@ function AdvancedField({
           {...bounds}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-auto w-full border-0 bg-transparent p-0 text-[13px] tabular-nums shadow-none focus-visible:ring-0"
+          className="h-auto pointer-coarse:h-full w-full border-0 bg-transparent p-0 text-[13px] tabular-nums shadow-none focus-visible:ring-0"
         />
         {unitKey ? (
           <span className="shrink-0 text-[11px] text-[var(--scry-faint3)]">
@@ -376,7 +385,7 @@ function QueryCard({
         });
 
   return (
-    <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4">
+    <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4 max-sm:p-3">
       <div className="flex flex-wrap items-center gap-2.5">
         <div
           data-slot="input-group"
@@ -394,7 +403,7 @@ function QueryCard({
                 onSearch();
               }
             }}
-            className="h-auto w-full border-0 bg-transparent p-0 text-[14.5px] text-[var(--scry-ink2)] shadow-none focus-visible:ring-0"
+            className="h-auto pointer-coarse:h-full w-full border-0 bg-transparent p-0 text-[14.5px] text-[var(--scry-ink2)] shadow-none focus-visible:ring-0"
           />
           {query ? (
             <IconButton
@@ -432,7 +441,7 @@ function QueryCard({
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2 pointer-coarse:gap-y-3">
         <MultiSelectDropdown
           id="indexer-search-scope-indexers"
           size="compact"
@@ -720,7 +729,7 @@ function HealthLine({
           id="indexer-search-retry-failed"
           type="button"
           onClick={onRetryFailed}
-          className="flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--scry-accent-text)] hover:underline"
+          className="touch-target flex items-center gap-1.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--scry-accent-text)] hover:underline"
         >
           <RotateCcw className="h-3 w-3" />
           {t("indexerSearch.health.retryFailed")}
@@ -932,7 +941,7 @@ function ReleaseDetail({ release }: { release: Release }) {
 
   return (
     <div className="border-b border-[var(--scry-border)] bg-[var(--scry-inset)] py-[18px] pl-4 pr-4 md:pl-[52px]">
-      <div className="mb-3 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
+      <div className="mb-3 text-[10.5px] max-sm:text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
         {t("indexerSearch.detail.title")}
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-x-7 gap-y-2">
@@ -1101,7 +1110,7 @@ function ReleaseRow({
             <button
               type="button"
               onClick={() => onToggleExpanded(release)}
-              className="min-w-0 whitespace-normal [overflow-wrap:anywhere] text-left text-[13.5px] font-semibold text-[var(--scry-ink3)] hover:underline"
+              className="touch-target min-w-0 whitespace-normal [overflow-wrap:anywhere] text-left text-[13.5px] font-semibold text-[var(--scry-ink3)] hover:underline"
             >
               {release.title}
             </button>
@@ -1120,25 +1129,41 @@ function ReleaseRow({
         </div>
         <div
           role="cell"
-          className="min-w-0 truncate text-[12.5px] text-[var(--scry-text2)]"
+          data-label={t("indexerSearch.column.indexer")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "min-w-0 text-[12.5px] text-[var(--scry-text2)] sm:truncate",
+          )}
         >
           {release.source ?? "—"}
         </div>
         <span
           role="cell"
-          className="text-right text-[13px] font-semibold tabular-nums text-[var(--scry-ink3)]"
+          data-label={t("indexerSearch.column.size")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "text-right text-[13px] font-semibold tabular-nums text-[var(--scry-ink3)]",
+          )}
         >
           {formatReleaseSize(release.sizeBytes)}
         </span>
         <span
           role="cell"
-          className="text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]"
+          data-label={t("indexerSearch.column.age")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]",
+          )}
         >
           {age ? t(age.unitKey, { count: age.value }) : "—"}
         </span>
         <span
           role="cell"
-          className="text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]"
+          data-label={t("indexerSearch.column.peers")}
+          className={cn(
+            RESULT_VALUE_CELL_CLASS,
+            "text-right text-[12.5px] tabular-nums text-[var(--scry-muted2)]",
+          )}
           title={
             release.seeders != null && release.leechers != null
               ? t("indexerSearch.row.swarm", {
@@ -1151,12 +1176,15 @@ function ReleaseRow({
         >
           {peers}
         </span>
-        <div role="cell" className="flex justify-end gap-1.5">
+        <div
+          role="cell"
+          className="flex gap-1.5 max-sm:col-start-2 sm:justify-end"
+        >
           <IconButton
             id={indexerSearchResultGrabId(release)}
             label={t("indexerSearch.row.grab")}
             tone="enabled"
-            className="h-[29px] w-[29px]"
+            className="h-10 w-10 sm:h-[29px] sm:w-[29px]"
             onClick={() => onGrab([release])}
           >
             <Download className="h-3.5 w-3.5" />
@@ -1170,7 +1198,7 @@ function ReleaseRow({
                 : t("indexerSearch.download.unavailable")
             }
             tone="neutral"
-            className="h-[29px] w-[29px]"
+            className="h-10 w-10 sm:h-[29px] sm:w-[29px]"
             disabled={!downloadable || downloading}
             onClick={() => onDownload([release])}
           >
@@ -1185,7 +1213,7 @@ function ReleaseRow({
             }
             tone="neutral"
             aria-expanded={expanded}
-            className="h-[29px] w-[29px]"
+            className="h-10 w-10 sm:h-[29px] sm:w-[29px]"
             onClick={() => onToggleExpanded(release)}
           >
             <ChevronDown
@@ -1388,12 +1416,13 @@ export function SettingsIndexerSearchSection(
           </div>
 
           <div className="w-full min-w-0 max-w-full overflow-x-auto">
-            <div role="table" className="min-w-[1020px]" {...menuGesture}>
+            <div role="table" className="sm:min-w-[1020px]" {...menuGesture}>
               <div
                 role="row"
                 className={cn(
                   RESULT_GRID_CLASS,
-                  "border-b border-[var(--scry-border)] py-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]",
+                  STACKED_HEADER_CLASS,
+                  "border-b border-[var(--scry-border)] py-2.5 text-[10.5px] max-sm:text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]",
                 )}
               >
                 <span role="columnheader" />

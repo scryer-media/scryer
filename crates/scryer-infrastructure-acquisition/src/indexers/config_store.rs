@@ -102,8 +102,11 @@ impl IndexerConfigStore {
             let mut object = config
                 .config_json
                 .as_deref()
-                .and_then(|raw| serde_json::from_str::<JsonValue>(raw).ok())
-                .and_then(|value| value.as_object().cloned())
+                // A generic map on purpose: the migration keeps every key it
+                // does not own. Unreadable or non-object configs start empty.
+                .and_then(|raw| {
+                    scryer_codec::json::from_str::<serde_json::Map<String, JsonValue>>(raw).ok()
+                })
                 .unwrap_or_default();
 
             let connection_key = legacy_indexer_connection_key(&config.provider_type);
@@ -139,7 +142,9 @@ impl IndexerConfigStore {
             }
 
             let stored_config_json = if changed {
-                let normalized = JsonValue::Object(object).to_string();
+                let normalized = scryer_codec::json::to_string(&object).map_err(|error| {
+                    AppError::Repository(format!("encode migrated indexer config: {error}"))
+                })?;
                 maybe_encrypt_optional(encryption_key.as_ref(), Some(&normalized))?
             } else {
                 None
@@ -1364,7 +1369,6 @@ mod tests {
     async fn monthly_admission_follows_limit_changes_and_deletion_made_through_the_store() {
         use crate::indexers::stats::InMemoryIndexerStatsTracker;
         use scryer_application::IndexerStatsTracker;
-        use scryer_application::error_reasons::indexer_monthly_quota as reason;
 
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
@@ -1406,7 +1410,12 @@ mod tests {
             .await
             .expect("usage should be readable")
         };
-        let request_reason = |result: AppResult<()>| result.err().and_then(|e| e.reason());
+        let request_reason = |result: AppResult<()>| {
+            result.err().map(|error| {
+                scryer_application::IndexerUsageLimitReason::of(&error)
+                    .expect("a refusal by a usage limit")
+            })
+        };
 
         let mut config: IndexerConfig = serde_json::from_value(serde_json::json!({
             "id": "budgeted", "name": "Synthetic indexer", "provider_type": "newznab",
@@ -1425,13 +1434,13 @@ mod tests {
         );
         assert_eq!(
             request_reason(tracker.admit_monthly_request("budgeted", at).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
         // A grab is refused while the request limit is reached, because its
         // fetch would be refused. Nothing is counted for it.
         assert_eq!(
             request_reason(tracker.admit_monthly_grab("budgeted", at).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
         assert_eq!(usage().await, Some((1, 0)));
 
@@ -1450,7 +1459,7 @@ mod tests {
         );
         assert_eq!(
             request_reason(tracker.admit_monthly_request("budgeted", at).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
 
         // An update that leaves the limit alone leaves the refusal in place.
@@ -1464,7 +1473,7 @@ mod tests {
             .expect("unrelated update should succeed");
         assert_eq!(
             request_reason(tracker.admit_monthly_request("budgeted", at).await),
-            Some(reason::REQUEST_LIMIT_REACHED)
+            Some(scryer_application::IndexerMonthlyQuotaReason::RequestLimitReached.into())
         );
 
         // Clearing the limit admits everything and stops counting.
@@ -1533,7 +1542,11 @@ mod tests {
                 .set_last_error_if_unchanged(
                     &initial,
                     Some("caps failed".into()),
-                    Some("INDEXER_CAPS_REFRESH_FAILED".into())
+                    Some(
+                        scryer_application::IndexerCapsReason::RefreshFailed
+                            .code()
+                            .into()
+                    )
                 )
                 .await
                 .unwrap()
@@ -1541,7 +1554,7 @@ mod tests {
         let caps_failed = store.get_by_id(&initial.id).await.unwrap().unwrap();
         assert_eq!(
             caps_failed.last_error_code.as_deref(),
-            Some("INDEXER_CAPS_REFRESH_FAILED")
+            Some(scryer_application::IndexerCapsReason::RefreshFailed.code())
         );
         assert!(
             store

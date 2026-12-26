@@ -235,6 +235,7 @@ impl AppUseCase {
         mut filter: WantedViewFilter,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<(Vec<WantedScopeView>, i64)> {
         let mut authorized_ids: HashSet<String> = self
             .require_privileged_library_ids(actor, facet.clone())
@@ -306,7 +307,7 @@ impl AppUseCase {
             .collect();
 
         // Join the state row + derive convergence for the sliced page only.
-        self.attach_state_rows(&mut page).await?;
+        self.attach_state_rows(&mut page, explanation).await?;
         self.attach_page_convergence(&mut page).await?;
 
         Ok((page, total))
@@ -627,7 +628,11 @@ impl AppUseCase {
     }
 
     /// Attach the activity-driven state rows with one repository read for the page.
-    async fn attach_state_rows(&self, page: &mut [WantedScopeView]) -> AppResult<()> {
+    async fn attach_state_rows(
+        &self,
+        page: &mut [WantedScopeView],
+        explanation: crate::ExplanationRead,
+    ) -> AppResult<()> {
         if page.is_empty() {
             return Ok(());
         }
@@ -676,7 +681,7 @@ impl AppUseCase {
             .services
             .workflow
             .acquisition_scope_states
-            .list_latest_release_decisions_for_acquisition_scope_states(&kept_ids)
+            .list_latest_release_decisions_for_acquisition_scope_states(&kept_ids, explanation)
             .await?;
         for state in states_by_scope.values_mut() {
             state.latest_release_decision = latest_decisions.remove(&state.id);
@@ -1328,7 +1333,8 @@ fn acquisition_search_job_status(
 /// The single item a waiting or running search was started for, when it was
 /// started for one.
 fn acquisition_search_run_scope_key(run: &JobRun) -> Option<String> {
-    let progress: serde_json::Value = serde_json::from_str(run.progress_json.as_deref()?).ok()?;
+    let progress: serde_json::Value =
+        scryer_codec::json::from_str(run.progress_json.as_deref()?).ok()?;
     progress["search"]["scopeKey"].as_str().map(str::to_string)
 }
 impl AppUseCase {
@@ -1352,7 +1358,8 @@ fn progress_with_search_context(
     previous: Option<&str>,
 ) -> Option<String> {
     let mut value = serde_json::to_value(progress).ok()?;
-    let previous = previous.and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok());
+    let previous =
+        previous.and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok());
     value["revision"] = serde_json::json!(
         previous
             .as_ref()
@@ -1363,13 +1370,13 @@ fn progress_with_search_context(
     if let Some(search) = previous.and_then(|value| value.get("search").cloned()) {
         value["search"] = search;
     }
-    serde_json::to_string(&value).ok()
+    scryer_codec::json::to_string(&value).ok()
 }
 
 fn summary_with_search_progress(previous: Option<&str>, progress: &serde_json::Value) -> String {
     let mut summary = previous
         .and_then(|json| {
-            serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
+            scryer_codec::json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
         })
         .unwrap_or_default();
     if let Some(fields) = progress.as_object() {
@@ -1401,10 +1408,9 @@ mod acquisition_search_state_tests {
             "maintenance_action_request": {"wanted_kind": "missing", "title_id": "title"},
         });
         let progress = serde_json::json!({"outcome": "no_eligible_work", "processed": 0});
-        let summary: serde_json::Value = serde_json::from_str(&summary_with_search_progress(
-            Some(&original.to_string()),
-            &progress,
-        ))
+        let summary: serde_json::Value = scryer_codec::json::from_str(
+            &summary_with_search_progress(Some(&original.to_string()), &progress),
+        )
         .unwrap();
         assert_eq!(
             summary["maintenance_action_request"],
@@ -1426,18 +1432,18 @@ mod acquisition_search_state_tests {
         };
         let old = serde_json::json!({"search": {"titleId": "t", "seasonNumber": 0, "intent": "AUTOMATIC"}, "revision": 4});
         let next = progress_with_search_context(&progress, Some(&old.to_string())).unwrap();
-        let value: serde_json::Value = serde_json::from_str(&next).unwrap();
+        let value: serde_json::Value = scryer_codec::json::from_str(&next).unwrap();
         assert_eq!(value["search"], old["search"]);
         assert_eq!(value["revision"], 5);
         assert_eq!(
-            serde_json::from_str::<AcquisitionSearchProgress>(&next)
+            scryer_codec::json::from_str::<AcquisitionSearchProgress>(&next)
                 .unwrap()
                 .processed,
             1
         );
         let legacy = serde_json::to_string(&progress).unwrap();
         assert_eq!(
-            serde_json::from_str::<AcquisitionSearchProgress>(&legacy)
+            scryer_codec::json::from_str::<AcquisitionSearchProgress>(&legacy)
                 .unwrap()
                 .total,
             2
@@ -1539,7 +1545,10 @@ impl AppUseCase {
                 .is_none_or(|id| id.trim().is_empty())
                 || request.wanted_item_id.is_some())
         {
-            return Err(AppError::validation_refused(crate::error_reasons::acquisition::AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM, "Automatic search requires a title and cannot select a Wanted item"));
+            return Err(AppError::validation_refused(
+                crate::AcquisitionReason::AutomaticSearchRequiresTitleCannotSelectWantedItem,
+                "Automatic search requires a title and cannot select a Wanted item",
+            ));
         }
         // A search of one item the operator picked waits its turn behind the
         // running search instead of being refused: searches take as long as
@@ -1552,7 +1561,7 @@ impl AppUseCase {
                 .is_some_and(|id| !id.trim().is_empty());
         let another_search_running = || {
             AppError::validation_refused(
-                crate::error_reasons::acquisition::ANOTHER_SEARCH_RUNNING,
+                crate::AcquisitionReason::AnotherSearchRunning,
                 "Another search is running. Wait for it to finish or cancel it before starting this search.",
             )
         };
@@ -1621,7 +1630,7 @@ impl AppUseCase {
             },
             trigger_source: JobTriggerSource::Manual,
             actor_user_id: Some(actor.id.clone()),
-            progress_json: serde_json::to_string(&AcquisitionSearchProgress {
+            progress_json: scryer_codec::json::to_string(&AcquisitionSearchProgress {
                 state: "running".to_string(),
                 total: plan.scope_count(),
                 processed: 0,
@@ -1639,7 +1648,7 @@ impl AppUseCase {
             updated_at: now,
         };
         let mut progress: serde_json::Value =
-            serde_json::from_str(run.progress_json.as_deref().unwrap_or("{}"))
+            scryer_codec::json::from_str(run.progress_json.as_deref().unwrap_or("{}"))
                 .map_err(|error| AppError::Repository(error.to_string()))?;
         progress["search"] = serde_json::json!({
             "titleId": request.title_id,
@@ -1780,10 +1789,16 @@ impl AppUseCase {
             .validate_schema()
             .map_err(|error| AppError::Validation(error.to_string()))?;
         let Some(job_run_id) = receipt.job_run_id.clone() else {
-            return Err(AppError::validation_refused(crate::error_reasons::acquisition::LIFECYCLE_SEARCH_DISPATCH_REQUIRES_PREALLOCATED_JOB_RUN_ID, "lifecycle Search dispatch requires a preallocated job run id"));
+            return Err(AppError::validation_refused(
+                crate::AcquisitionReason::LifecycleSearchDispatchRequiresPreallocatedJobRunId,
+                "lifecycle Search dispatch requires a preallocated job run id",
+            ));
         };
         if receipt.state != scryer_domain::LifecycleActionJobReceiptState::Accepted {
-            return Err(AppError::validation_refused(crate::error_reasons::acquisition::LIFECYCLE_SEARCH_DISPATCH_REQUIRES_ACCEPTED_RECEIPT_INTENT, "lifecycle Search dispatch requires an accepted receipt intent"));
+            return Err(AppError::validation_refused(
+                crate::AcquisitionReason::LifecycleSearchDispatchRequiresAcceptedReceiptIntent,
+                "lifecycle Search dispatch requires an accepted receipt intent",
+            ));
         }
 
         if let Some(existing) = self
@@ -1840,7 +1855,7 @@ impl AppUseCase {
                     return Ok(existing);
                 }
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::SEARCH_RUNNING,
+                    crate::AcquisitionReason::SearchRunning,
                     "an acquisition search job is already running",
                 ));
             }
@@ -1853,7 +1868,7 @@ impl AppUseCase {
             .await
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::acquisition::SEARCH_RUNNING,
+                crate::AcquisitionReason::SearchRunning,
                 "an acquisition search job is already running",
             ));
         }
@@ -1873,7 +1888,7 @@ impl AppUseCase {
             // The synthetic system actor has no `users` row, and the job's
             // actor column references one. The summary records it instead.
             actor_user_id: crate::WorkOwner::of(actor).user_id().map(str::to_string),
-            progress_json: serde_json::to_string(&AcquisitionSearchProgress {
+            progress_json: scryer_codec::json::to_string(&AcquisitionSearchProgress {
                 state: "running".to_string(),
                 total: plan.scope_count(),
                 processed: 0,
@@ -2006,7 +2021,7 @@ impl AppUseCase {
                         .job_runs
                         .get_job_run(&run.id)
                         .await?
-                        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::acquisition::RECOVERY_SEARCH_JOB_NOT_FOUND, "recovery search job"))?;
+                        .ok_or_else(|| AppError::not_found_reason(crate::AcquisitionReason::RecoverySearchJobNotFound, "recovery search job"))?;
                     if persisted.status.is_terminal() {
                         return Ok(None);
                     }
@@ -2024,28 +2039,28 @@ impl AppUseCase {
                         profile_slot: Option<String>,
                     }
                     let summary: serde_json::Value =
-                        serde_json::from_str(persisted.summary_json.as_deref().unwrap_or(""))
+                        scryer_codec::json::from_str(persisted.summary_json.as_deref().unwrap_or(""))
                             .map_err(|e| {
                                 AppError::Repository(format!("invalid saved search: {e}"))
                             })?;
                     if summary["schema_version"].as_u64() != Some(1) {
-                        return Err(AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_VERSION_UNSUPPORTED, "unsupported saved search version"));
+                        return Err(AppError::validation_refused(crate::AcquisitionReason::SearchVersionUnsupported, "unsupported saved search version"));
                     }
                     let saved: SavedRequest =
-                        serde_json::from_value(summary["maintenance_action_request"].clone())
+                        <SavedRequest as serde::Deserialize>::deserialize(&summary["maintenance_action_request"])
                             .map_err(|e| {
                                 AppError::Repository(format!("invalid saved search request: {e}"))
                             })?;
                     let request = AcquisitionSearchRequest {
                         automatic: saved.automatic,
                         wanted_kind: WantedKind::parse(&saved.wanted_kind).ok_or_else(|| {
-                            AppError::validation_refused(crate::error_reasons::acquisition::WANTED_KIND_INVALID, "invalid saved wanted kind")
+                            AppError::validation_refused(crate::AcquisitionReason::WantedKindInvalid, "invalid saved wanted kind")
                         })?,
                         facet: saved
                             .facet
                             .map(|facet| {
                                 MediaFacet::parse(&facet).ok_or_else(|| {
-                                    AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_FACET_INVALID, "invalid saved search facet")
+                                    AppError::validation_refused(crate::AcquisitionReason::SearchFacetInvalid, "invalid saved search facet")
                                 })
                             })
                             .transpose()?,
@@ -2072,23 +2087,22 @@ impl AppUseCase {
                         crate::WorkOwner::Scryer
                     } else {
                         let actor_id = persisted.actor_user_id.as_deref().ok_or_else(|| {
-                            AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_UNAVAILABLE, "search actor is unavailable")
+                            AppError::validation_refused(crate::AcquisitionReason::SearchActorUnavailable, "search actor is unavailable")
                         })?;
                         // A search an API key queued keeps that key's limit.
                         let stored_limit = summary
                             .get("permission_limit")
-                            .cloned()
-                            .map(serde_json::from_value::<Option<scryer_domain::PermissionSet>>)
+                            .map(<Option<scryer_domain::PermissionSet> as serde::Deserialize>::deserialize)
                             .transpose()
                             .map_err(|error| AppError::Repository(error.to_string()))?
                             .flatten();
                         crate::WorkOwner::from_stored_user_id(Some(actor_id)).with_limit(stored_limit)
                     };
                     let actor = app.caller_for_work(&owner).await?.ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_NO_LONGER_EXISTS, "search actor no longer exists")
+                        AppError::validation_refused(crate::AcquisitionReason::SearchActorNoLongerExists, "search actor no longer exists")
                     })?;
                     if !owner.is_scryer() && !actor.login_status().is_enabled() {
-                        return Err(AppError::unauthorized_reason(crate::error_reasons::acquisition::SEARCH_ACTOR_DISABLED, "search actor is disabled"));
+                        return Err(AppError::unauthorized_reason(crate::AcquisitionReason::SearchActorDisabled, "search actor is disabled"));
                     }
                     app.authorize_acquisition_search(&actor, &request).await?;
                     let scopes = app
@@ -2233,7 +2247,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                        crate::CatalogReason::TitleNotFound,
                         format!("title {title_id}"),
                     )
                 })?;
@@ -2292,7 +2306,7 @@ impl AppUseCase {
                 .filter(|id| !id.trim().is_empty())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::acquisition::AUTOMATIC_SEARCH_REQUIRES_TITLE,
+                        crate::AcquisitionReason::AutomaticSearchRequiresTitle,
                         "Automatic search requires a title",
                     )
                 })?;
@@ -2304,7 +2318,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::acquisition::TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                        crate::AcquisitionReason::TitleNoLongerExistsNotFound,
                         "The selected title no longer exists",
                     )
                 })?;
@@ -2316,7 +2330,7 @@ impl AppUseCase {
             .await?;
             if self.location_owned_title_ids().await?.contains(title_id) {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::TITLE_BEING_MOVED_SEARCH_UNAVAILABLE,
+                    crate::AcquisitionReason::TitleBeingMovedSearchUnavailable,
                     "This title is being moved. Search is available when the move finishes.",
                 ));
             }
@@ -2333,7 +2347,7 @@ impl AppUseCase {
                     })
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::acquisition::SELECTED_SEASON_NO_LONGER_MATCHES_TITLE,
+                        crate::AcquisitionReason::SelectedSeasonNoLongerMatchesTitle,
                         "The selected season no longer matches this title. Refresh the title and try again.",
                     ));
                 }
@@ -2394,7 +2408,7 @@ impl AppUseCase {
                 .collect();
             if scopes.is_empty() && skipped > 0 {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING,
+                    crate::AcquisitionReason::MatchingEpisodesPausedAlreadyDownloading,
                     "The matching episodes are paused or already downloading. Resume paused acquisition or wait for the download to finish.",
                 ));
             }
@@ -2416,7 +2430,7 @@ impl AppUseCase {
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::acquisition::SCOPE_NOT_FOUND,
+                        crate::AcquisitionReason::ScopeNotFound,
                         format!("no acquisition scope for '{identifier}'"),
                     )
                 })?;
@@ -2429,7 +2443,7 @@ impl AppUseCase {
                 .is_some_and(|requested| !requested.is_empty() && requested != title_id)
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::acquisition::WANTED_ITEM_OTHER_TITLE,
+                    crate::AcquisitionReason::WantedItemOtherTitle,
                     "That wanted item belongs to another title.",
                 ));
             }
@@ -2455,7 +2469,7 @@ impl AppUseCase {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::acquisition::TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                            crate::AcquisitionReason::TitleNoLongerExistsNotFound,
                             "This title no longer exists.",
                         )
                     })?;
@@ -2918,7 +2932,7 @@ impl AppUseCase {
         let automatic = run
             .progress_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+            .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
             .is_some_and(|value| value["search"]["intent"] == "AUTOMATIC");
         // The writer owns its own copy of the run row while it is running; the
         // record it hands back at the end is what the caller keeps.
@@ -3074,7 +3088,7 @@ impl AppUseCase {
         if let Some(mut progress) = run
             .progress_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
+            .and_then(|json| scryer_codec::json::from_str::<serde_json::Value>(json).ok())
         {
             progress["outcome"] = serde_json::json!(if cancelled {
                 "cancelled"
@@ -3173,7 +3187,7 @@ impl AppUseCase {
         let progress = run
             .progress_json
             .as_deref()
-            .and_then(|json| serde_json::from_str::<AcquisitionSearchProgress>(json).ok());
+            .and_then(|json| scryer_codec::json::from_str::<AcquisitionSearchProgress>(json).ok());
         let state = progress
             .as_ref()
             .map(|progress| progress.state.clone())

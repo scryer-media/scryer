@@ -155,37 +155,46 @@ fn folder_case_is_exact_but_drive_and_share_case_is_not() {
 #[test]
 fn refuses_relative_empty_dotted_and_device_paths_with_facts() {
     let (reason, facts) = refusal_of(vec![input("/media", "/mnt"), input("media", "/mnt")]);
-    assert_eq!(reason, refusal::PATH_NOT_ABSOLUTE);
+    assert_eq!(
+        reason,
+        refusal::StorageMappingReason::PathNotAbsolute.code()
+    );
     assert!(facts.contains(&(refusal::MAPPING_INDEX_FACT.into(), "1".into())));
-    assert!(facts.contains(&(refusal::SIDE_FACT.into(), refusal::SIDE_SCRYER.into())));
+    assert!(facts.contains(&(
+        refusal::SIDE_FACT.into(),
+        refusal::MappingSide::Scryer.code().into()
+    )));
 
     let (reason, facts) = refusal_of(vec![input("/media", "  ")]);
-    assert_eq!(reason, refusal::PATH_REQUIRED);
-    assert!(facts.contains(&(refusal::SIDE_FACT.into(), refusal::SIDE_HOST.into())));
+    assert_eq!(reason, refusal::StorageMappingReason::PathRequired.code());
+    assert!(facts.contains(&(
+        refusal::SIDE_FACT.into(),
+        refusal::MappingSide::Host.code().into()
+    )));
 
     assert_eq!(
         refusal_of(vec![input("/media", "C:films")]).0,
-        refusal::PATH_NOT_ABSOLUTE
+        refusal::StorageMappingReason::PathNotAbsolute.code()
     );
     assert_eq!(
         refusal_of(vec![input("/media/../etc", "/mnt")]).0,
-        refusal::PATH_INVALID
+        refusal::StorageMappingReason::PathInvalid.code()
     );
     assert_eq!(
         refusal_of(vec![input("/media", "\\\\?\\C:\\x")]).0,
-        refusal::PATH_INVALID
+        refusal::StorageMappingReason::PathInvalid.code()
     );
     assert_eq!(
         refusal_of(vec![input("/media", "\\\\server-only")]).0,
-        refusal::PATH_INVALID
+        refusal::StorageMappingReason::PathInvalid.code()
     );
     assert_eq!(
         refusal_of(vec![input("/media", "D:\\a|b")]).0,
-        refusal::PATH_INVALID
+        refusal::StorageMappingReason::PathInvalid.code()
     );
     assert_eq!(
         refusal_of(vec![input("/me\ndia", "/mnt")]).0,
-        refusal::PATH_INVALID
+        refusal::StorageMappingReason::PathInvalid.code()
     );
 }
 
@@ -195,7 +204,10 @@ fn refuses_a_repeated_scryer_prefix_even_written_differently() {
         input("/media/films", "/mnt/a"),
         input("/media//films/", "/mnt/b"),
     ]);
-    assert_eq!(reason, refusal::DUPLICATE_SCRYER_PREFIX);
+    assert_eq!(
+        reason,
+        refusal::StorageMappingReason::DuplicateScryerPrefix.code()
+    );
     assert!(facts.contains(&(refusal::MAPPING_INDEX_FACT.into(), "1".into())));
     // The same host path under two Scryer paths is allowed.
     assert!(checked_mappings(vec![input("/a", "/mnt"), input("/b", "/mnt")]).is_ok());
@@ -207,7 +219,7 @@ fn refuses_too_many_mappings_and_overlong_paths() {
         .map(|n| input(&format!("/media/{n}"), "/mnt"))
         .collect();
     let (reason, facts) = refusal_of(many);
-    assert_eq!(reason, refusal::TOO_MANY);
+    assert_eq!(reason, refusal::StorageMappingReason::TooMany.code());
     assert!(facts.contains(&(
         refusal::MAX_MAPPINGS_FACT.into(),
         MAX_MAPPINGS_PER_EXECUTOR.to_string()
@@ -222,7 +234,7 @@ fn refuses_too_many_mappings_and_overlong_paths() {
 
     let long = format!("/{}", "a".repeat(MAX_PATH_CHARS));
     let (reason, facts) = refusal_of(vec![input("/media", &long)]);
-    assert_eq!(reason, refusal::PATH_TOO_LONG);
+    assert_eq!(reason, refusal::StorageMappingReason::PathTooLong.code());
     assert!(facts.contains(&(
         refusal::MAX_PATH_CHARS_FACT.into(),
         MAX_PATH_CHARS.to_string()
@@ -300,7 +312,7 @@ async fn a_source_outside_every_mapping_is_no_mapping_and_is_not_opened() {
     assert_eq!(outcome, Err(MappedSourceUnavailable::NoMapping));
     assert_eq!(
         MappedSourceUnavailable::NoMapping.code(),
-        refusal::unavailable::NO_MAPPING
+        refusal::unavailable::MappedSourceReason::NoMapping.code()
     );
 }
 
@@ -318,7 +330,7 @@ async fn a_missing_source_is_unreadable() {
     );
     assert_eq!(
         outcome.unwrap_err().code(),
-        refusal::unavailable::SOURCE_UNREADABLE
+        refusal::unavailable::MappedSourceReason::SourceUnreadable.code()
     );
 }
 
@@ -332,7 +344,10 @@ async fn a_folder_in_the_sources_place_is_unreadable_and_gets_no_proof() {
     let Err(why) = outcome else {
         panic!("a folder must never get a proof: {outcome:?}");
     };
-    assert_eq!(why.code(), refusal::unavailable::SOURCE_UNREADABLE);
+    assert_eq!(
+        why.code(),
+        refusal::unavailable::MappedSourceReason::SourceUnreadable.code()
+    );
     // Windows refuses to open a folder for reading at all; elsewhere the
     // open succeeds and the kind check on the handle refuses it.
     if cfg!(unix) {
@@ -391,6 +406,6 @@ async fn malformed_stored_hex_is_proof_malformed() {
     }
     assert_eq!(
         MappedSourceUnavailable::ProofMalformed.code(),
-        refusal::unavailable::PROOF_MALFORMED
+        refusal::unavailable::MappedSourceReason::ProofMalformed.code()
     );
 }

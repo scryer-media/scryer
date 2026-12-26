@@ -540,7 +540,7 @@ export function ExternalAccountInvitesPanel({
           className="space-y-4"
           onSubmit={createExternalAccountInvite}
         >
-          <div className="grid gap-3 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)_auto]">
             <div className="space-y-1.5">
               <Label htmlFor="settings-external-invite-user">
                 {t("settings.user")}
@@ -650,8 +650,9 @@ export function ExternalAccountInvitesPanel({
         <div className={EXTERNAL_INVITES_TABLE_SHELL_CLASS}>
           <div className="overflow-x-auto">
             <Table
+              stacked
               id="settings-external-account-invites-table"
-              className="min-w-[1040px] table-fixed"
+              className="table-fixed sm:min-w-[1040px]"
               {...menuGesture}
             >
               <TableHeader>
@@ -751,14 +752,22 @@ export function ExternalAccountInvitesPanel({
                         {...recordMenuItem(invite.id)}
                         className={RECORD_MENU_CLASS}
                       >
-                        <TableCell>
+                        <TableCell data-label={t("settings.user")}>
                           {usersById.get(invite.userId) ?? invite.userId}
                         </TableCell>
-                        <TableCell>{providerLabel(invite.provider)}</TableCell>
-                        <TableCell>
+                        <TableCell data-label={t("settings.provider")}>
+                          {providerLabel(invite.provider)}
+                        </TableCell>
+                        <TableCell
+                          data-label={t("profile.linkedAccountConnection")}
+                        >
                           {inviteConnectionLabel(externalAuthSettings, invite)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell
+                          data-label={t(
+                            "settings.externalAccountInviteProviderUser",
+                          )}
+                        >
                           <div className="flex items-center gap-2">
                             <ProviderAvatar
                               avatarUrl={invite.avatarUrl}
@@ -767,20 +776,33 @@ export function ExternalAccountInvitesPanel({
                             <span>{providerIdentityLabel(invite)}</span>
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell
+                          data-label={t("profile.linkedAccountStatus")}
+                        >
                           <span
                             className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${status.className}`}
                           >
                             {status.label}
                           </span>
                         </TableCell>
-                        <TableCell>
+                        <TableCell
+                          data-label={t(
+                            "settings.externalAccountInviteCreatedAt",
+                          )}
+                        >
                           {formatTimestamp(invite.createdAt, dateTimeFormat)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell
+                          data-label={t(
+                            "settings.externalAccountInviteLastLogin",
+                          )}
+                        >
                           {formatTimestamp(invite.lastLoginAt, dateTimeFormat)}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell
+                          data-label={t("label.actions")}
+                          className="text-right"
+                        >
                           <Button
                             id={selectorId(
                               "settings-external-account-invite-unlink",

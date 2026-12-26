@@ -268,7 +268,11 @@ export type TitleRecord = {
   librarySlug?: string | null;
   monitored: boolean;
   playbackLinks?: import("@/components/common/watch-in-media-server-menu").MediaServerPlaybackLink[];
+  /** The title's labels, read from the `labels` field. */
   tags: string[];
+  /** Search languages override; null inherits, empty searches in none. */
+  searchLanguages?: string[] | null;
+  searchAliases?: string[] | null;
   createdAt?: string | null;
   year?: number | null;
   overview?: string | null;

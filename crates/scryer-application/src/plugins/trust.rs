@@ -20,7 +20,7 @@ static TRUST_SNAPSHOT_INSTALLED: OnceLock<Result<(), String>> = OnceLock::new();
 fn map_trust_error(error: artifact_trust::Error) -> AppError {
     match error {
         artifact_trust::Error::Validation(message) => {
-            AppError::validation_refused(crate::error_reasons::plugins::ARTIFACT_UNTRUSTED, message)
+            AppError::validation_refused(crate::PluginReason::ArtifactUntrusted, message)
         }
         artifact_trust::Error::Repository(message) => AppError::Repository(message),
     }

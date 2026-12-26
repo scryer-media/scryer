@@ -4,7 +4,6 @@
 #![cfg(unix)]
 
 use super::*;
-use crate::error_reasons::film_link as reason;
 use crate::{FilmFileLink, FilmFileLinkState};
 use std::os::unix::fs::MetadataExt;
 
@@ -348,7 +347,7 @@ async fn linking_content_the_empty_title_marked_bad_places_nothing_and_records_n
 
     assert_eq!(
         refusal_code(&error),
-        Some(crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE)
+        Some(crate::MediaReason::ImportMatchesBadFile.code())
     );
     assert!(fixture.files(&fixture.movie).await.is_empty());
     let entries = std::fs::read_dir(&fixture.movie_folder)
@@ -392,7 +391,10 @@ async fn linking_two_different_files_is_refused_and_keeps_both() {
         .await;
 
     let error = fixture.link().await.expect_err("two files are refused");
-    assert_eq!(refusal_code(&error), Some(reason::BOTH_SIDES_HAVE_FILES));
+    assert_eq!(
+        refusal_code(&error).and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::BothSidesHaveFiles)
+    );
     assert_eq!(std::fs::read(&series_path).expect("read"), b"series copy");
     assert_eq!(std::fs::read(&movie_path).expect("read"), b"movie copy");
     assert_ne!(
@@ -447,7 +449,10 @@ async fn linking_a_different_film_is_refused() {
         )
         .await;
     let error = fixture.link().await.expect_err("another film is refused");
-    assert_eq!(refusal_code(&error), Some(reason::NOT_SAME_FILM));
+    assert_eq!(
+        refusal_code(&error).and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::NotSameFilm)
+    );
     assert!(fixture.files(&fixture.movie).await.is_empty());
     assert!(series_path.exists());
     assert!(fixture.record().await.is_none());
@@ -469,7 +474,10 @@ async fn an_occupied_destination_refuses_the_link_and_keeps_what_is_there() {
     std::fs::write(&squatter, b"someone else's bytes").expect("write the squatter");
 
     let error = fixture.link().await.expect_err("the name is taken");
-    assert_eq!(refusal_code(&error), Some(reason::DESTINATION_OCCUPIED));
+    assert_eq!(
+        refusal_code(&error).and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::DestinationOccupied)
+    );
     assert_eq!(
         std::fs::read(&squatter).expect("read"),
         b"someone else's bytes"
@@ -486,7 +494,7 @@ async fn linking_while_either_facet_is_off_is_refused() {
     let error = fixture.link().await.expect_err("a frozen facet is refused");
     assert_eq!(
         refusal_code(&error),
-        Some(crate::error_reasons::settings::FACET_DISABLED)
+        Some(crate::SettingsReason::FacetDisabled.code())
     );
     assert!(fixture.record().await.is_none());
 }
@@ -758,7 +766,13 @@ async fn a_follow_the_paired_profile_declines_marks_the_pair_broken_and_keeps_it
     assert_eq!(std::fs::read(&series_path).expect("read"), b"lesser copy");
     let record = fixture.record().await.expect("the pair stays recorded");
     assert_eq!(record.state, FilmFileLinkState::Broken);
-    assert_eq!(record.reason.as_deref(), Some(reason::OTHER_SIDE_DECLINED));
+    assert_eq!(
+        record
+            .reason
+            .as_deref()
+            .and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::OtherSideDeclined)
+    );
 }
 
 #[tokio::test]
@@ -794,7 +808,13 @@ async fn a_follow_into_a_frozen_facet_marks_the_pair_broken_and_places_nothing()
     );
     let record = fixture.record().await.expect("the pair stays recorded");
     assert_eq!(record.state, FilmFileLinkState::Broken);
-    assert_eq!(record.reason.as_deref(), Some(reason::FACET_DISABLED));
+    assert_eq!(
+        record
+            .reason
+            .as_deref()
+            .and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::FacetDisabled)
+    );
 }
 
 #[tokio::test]
@@ -846,7 +866,7 @@ async fn a_follow_of_content_the_paired_title_marked_bad_places_nothing_and_brea
     assert_eq!(record.state, FilmFileLinkState::Broken);
     assert_eq!(
         record.reason.as_deref(),
-        Some(crate::error_reasons::media::IMPORT_MATCHES_BAD_FILE)
+        Some(crate::MediaReason::ImportMatchesBadFile.code())
     );
 }
 
@@ -948,7 +968,13 @@ async fn a_follow_of_a_pair_that_no_longer_names_one_film_places_nothing_and_bre
     assert_eq!(std::fs::read(&series_path).expect("read"), b"better copy");
     let record = fixture.record().await.expect("the pair is recorded");
     assert_eq!(record.state, FilmFileLinkState::Broken);
-    assert_eq!(record.reason.as_deref(), Some(reason::NOT_SAME_FILM));
+    assert_eq!(
+        record
+            .reason
+            .as_deref()
+            .and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::NotSameFilm)
+    );
 }
 
 /// A linked pair whose film sits in the series movie and is hard linked into
@@ -1117,7 +1143,10 @@ async fn deleting_a_paired_title_with_files_needs_a_choice_and_removes_nothing_w
         .delete_title(&fixture.user, &fixture.movie, None)
         .await
         .expect_err("a choice is required");
-    assert_eq!(refusal_code(&error), Some(reason::DELETE_CHOICE_REQUIRED));
+    assert_eq!(
+        refusal_code(&error).and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::DeleteChoiceRequired)
+    );
     assert!(fixture.title_exists(&fixture.movie).await);
     assert!(fixture.title_exists(&fixture.series).await);
     assert!(movie_path.exists());
@@ -1392,8 +1421,8 @@ async fn deleting_both_names_without_rights_on_the_other_title_removes_nothing()
         .await
         .expect_err("the other title is out of reach");
     assert_eq!(
-        refusal_code(&error),
-        Some(reason::DELETE_OTHER_PERMISSION_DENIED)
+        refusal_code(&error).and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::DeleteOtherPermissionDenied)
     );
     assert!(fixture.title_exists(&fixture.movie).await);
     assert!(fixture.title_exists(&fixture.series).await);
@@ -1446,7 +1475,10 @@ async fn a_second_removal_that_fails_keeps_the_other_film_file_and_says_which() 
         )
         .await
         .expect_err("the second removal fails");
-    assert_eq!(refusal_code(&error), Some(reason::SECOND_DELETE_FAILED));
+    assert_eq!(
+        refusal_code(&error).and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::SecondDeleteFailed)
+    );
     assert!(!fixture.title_exists(&fixture.movie).await);
     assert!(!movie_path.exists());
     assert!(fixture.title_exists(&fixture.series).await);
@@ -1488,7 +1520,10 @@ async fn deleting_a_paired_file_needs_a_choice_and_removes_nothing_without_one()
         .delete_file(&movie_id, None)
         .await
         .expect_err("a choice is required");
-    assert_eq!(refusal_code(&error), Some(reason::DELETE_CHOICE_REQUIRED));
+    assert_eq!(
+        refusal_code(&error).and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::DeleteChoiceRequired)
+    );
     assert!(movie_path.exists());
     assert!(series_path.exists());
     assert_eq!(fixture.files(&fixture.movie).await.len(), 1);
@@ -1514,8 +1549,8 @@ async fn a_file_only_delete_of_a_paired_file_is_refused_and_changes_nothing() {
         .await
         .expect_err("a shared film file is refused");
     assert_eq!(
-        refusal_code(&error),
-        Some(reason::FILE_ONLY_DELETE_SHARED_FILE)
+        refusal_code(&error).and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::FileOnlyDeleteSharedFile)
     );
     assert!(movie_path.exists());
     assert_eq!(std::fs::read(&series_path).expect("read"), b"one film");
@@ -1721,7 +1756,13 @@ async fn a_follow_into_a_title_being_deleted_is_skipped_and_marks_the_pair_broke
     assert_eq!(fixture.movie_folder_entries(), 0);
     let record = fixture.record().await.expect("the pair stays recorded");
     assert_eq!(record.state, FilmFileLinkState::Broken);
-    assert_eq!(record.reason.as_deref(), Some(reason::OTHER_TITLE_BUSY));
+    assert_eq!(
+        record
+            .reason
+            .as_deref()
+            .and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::OtherTitleBusy)
+    );
 }
 
 #[tokio::test]
@@ -1752,7 +1793,13 @@ async fn a_follow_waits_on_no_placement_already_holding_the_destination() {
     assert_eq!(fixture.movie_folder_entries(), 0);
     let record = fixture.record().await.expect("the pair stays recorded");
     assert_eq!(record.state, FilmFileLinkState::Broken);
-    assert_eq!(record.reason.as_deref(), Some(reason::OTHER_TITLE_BUSY));
+    assert_eq!(
+        record
+            .reason
+            .as_deref()
+            .and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::OtherTitleBusy)
+    );
 }
 
 #[tokio::test]
@@ -1781,7 +1828,13 @@ async fn a_follow_of_a_quality_the_paired_profile_does_not_allow_places_nothing(
     );
     let record = fixture.record().await.expect("the pair stays recorded");
     assert_eq!(record.state, FilmFileLinkState::Broken);
-    assert_eq!(record.reason.as_deref(), Some(reason::OTHER_SIDE_DECLINED));
+    assert_eq!(
+        record
+            .reason
+            .as_deref()
+            .and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::OtherSideDeclined)
+    );
 }
 
 #[tokio::test]
@@ -1790,7 +1843,7 @@ async fn deleting_both_file_names_of_a_broken_pair_keeps_it_broken() {
     let (series_id, _, movie_id, _) = linked_pair(&fixture).await;
     let mut broken = fixture.record().await.expect("the pair is recorded");
     broken.state = FilmFileLinkState::Broken;
-    broken.reason = Some(reason::OTHER_SIDE_DECLINED.to_string());
+    broken.reason = Some(crate::FilmLinkReason::OtherSideDeclined.code().to_string());
     fixture
         .app
         .services
@@ -1808,7 +1861,13 @@ async fn deleting_both_file_names_of_a_broken_pair_keeps_it_broken() {
 
     let record = fixture.record().await.expect("the pair stays recorded");
     assert_eq!(record.state, FilmFileLinkState::Broken);
-    assert_eq!(record.reason.as_deref(), Some(reason::OTHER_SIDE_DECLINED));
+    assert_eq!(
+        record
+            .reason
+            .as_deref()
+            .and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::OtherSideDeclined)
+    );
 }
 
 #[tokio::test]
@@ -1821,7 +1880,10 @@ async fn a_batch_file_delete_refuses_a_shared_film_file_and_removes_nothing() {
         .delete_preapproved_media_file(&fixture.user, &series_id, &[], true)
         .await
         .expect_err("a batch carries no shared-film choice");
-    assert_eq!(refusal_code(&error), Some(reason::DELETE_CHOICE_REQUIRED));
+    assert_eq!(
+        refusal_code(&error).and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::DeleteChoiceRequired)
+    );
     assert_eq!(std::fs::read(&series_path).expect("read"), b"one film");
     assert!(movie_path.exists());
     assert_eq!(fixture.files(&fixture.series).await.len(), 1);
@@ -2970,7 +3032,13 @@ async fn a_replacing_transcode_leaves_a_paired_title_holding_another_file() {
     );
     let record = fixture.record().await.expect("the pair is recorded");
     assert_eq!(record.state, FilmFileLinkState::Broken);
-    assert_eq!(record.reason.as_deref(), Some(reason::NOT_SHARED));
+    assert_eq!(
+        record
+            .reason
+            .as_deref()
+            .and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::NotShared)
+    );
 }
 
 /// Without a proof that the paired title's file is the original's hard
@@ -2998,7 +3066,13 @@ async fn a_replacing_transcode_without_a_proven_link_leaves_the_paired_title() {
     assert_eq!(std::fs::read(&download).expect("read"), b"the original");
     let record = fixture.record().await.expect("the pair is recorded");
     assert_eq!(record.state, FilmFileLinkState::Broken);
-    assert_eq!(record.reason.as_deref(), Some(reason::SHARING_UNKNOWN));
+    assert_eq!(
+        record
+            .reason
+            .as_deref()
+            .and_then(crate::FilmLinkReason::parse),
+        Some(crate::FilmLinkReason::SharingUnknown)
+    );
 }
 
 /// An encode kept beside its original replaces nothing on either side and

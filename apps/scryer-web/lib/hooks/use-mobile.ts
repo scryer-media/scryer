@@ -2,6 +2,8 @@ import * as React from "react";
 
 const MOBILE_BREAKPOINT = 768;
 export const ROOT_SHELL_MOBILE_BREAKPOINT = 1024;
+/** Where the `max-sm:` utilities start, for a phone layout that needs markup. */
+const PHONE_BREAKPOINT = 640;
 
 export function useIsMobile(breakpoint = MOBILE_BREAKPOINT) {
   const [isMobile, setIsMobile] = React.useState<boolean | undefined>(() =>
@@ -19,6 +21,11 @@ export function useIsMobile(breakpoint = MOBILE_BREAKPOINT) {
   }, [breakpoint]);
 
   return !!isMobile;
+}
+
+/** The viewport is phone-sized, in step with the `max-sm:` utilities. */
+export function useIsPhone() {
+  return useIsMobile(PHONE_BREAKPOINT);
 }
 
 /**

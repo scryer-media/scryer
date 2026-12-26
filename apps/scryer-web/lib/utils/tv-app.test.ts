@@ -9,11 +9,8 @@ import {
   opensTvHome,
   parseTvRoute,
   TV_ACTIVITY_PATH,
-  TV_DOWNLOAD_STATES,
-  TV_DOWNLOAD_STATE_KEYS,
   TV_SHARE_PATH,
   TV_TOAST_BOTTOM,
-  tvDownloadState,
   tvDownloadTone,
   tvBadges,
   tvLibraryPath,
@@ -158,16 +155,12 @@ test("the activity address is its own screen, whatever libraries are shown", () 
   );
 });
 
-test("every download state has a label and a tone; an unknown one has neither", () => {
-  for (const state of TV_DOWNLOAD_STATES) {
-    assert.equal(tvDownloadState(state), state);
-    assert.ok(TV_DOWNLOAD_STATE_KEYS[state].startsWith("queue.state."));
-    assert.ok(tvDownloadTone(state));
-  }
-  assert.equal(tvDownloadState("SOMETHING_NEW"), null);
+test("a download's state gives its row a tone", () => {
   assert.equal(tvDownloadTone("WARNING"), "warn");
   assert.equal(tvDownloadTone("FAILED"), "bad");
   assert.equal(tvDownloadTone("IMPORTING"), "active");
+  assert.equal(tvDownloadTone("IMPORT_BLOCKED"), "warn");
+  assert.equal(tvDownloadTone("UNKNOWN"), "idle");
 });
 
 test("the address where a share is added is its own screen", () => {

@@ -340,6 +340,8 @@ fn protocol_error_reason(body: &Value) -> Value {
 
 fn fixture_title(name: &str) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: name.to_string(),
         facet: MediaFacet::Movie,
@@ -1046,14 +1048,14 @@ async fn log_search_stops_at_its_scan_budget_with_a_cursor_that_continues() {
 
 #[test]
 fn graphql_errors_become_tool_errors_built_from_extensions() {
-    let mut extensions = async_graphql::ErrorExtensionValues::default();
+    let mut extensions = graphql_turbo::ErrorExtensionValues::default();
     extensions.set("code", "RATE_LIMITED");
     extensions.set("reason", "FIXTURE_REASON");
     extensions.set("retryAfterSeconds", 7);
-    let mut coded = async_graphql::ServerError::new("slow down: code NOT_THIS", None);
-    coded.extensions = Some(extensions);
-    let uncoded = async_graphql::ServerError::new("Unknown field \"nope\"", None);
-    let response = async_graphql::Response::from_errors(vec![coded, uncoded]);
+    let mut coded = graphql_turbo::ServerError::new("slow down: code NOT_THIS", None);
+    *coded.extensions_mut() = extensions;
+    let uncoded = graphql_turbo::ServerError::new("Unknown field \"nope\"", None);
+    let response = graphql_turbo::Response::from_errors(vec![coded, uncoded]);
 
     let (content, failed) = server::graphql_value(response);
     assert!(failed);
@@ -1073,17 +1075,16 @@ fn graphql_errors_become_tool_errors_built_from_extensions() {
 
 #[test]
 fn a_partial_graphql_result_keeps_its_data_and_error_paths() {
-    let data = async_graphql::Value::from_json(json!({
+    let data = graphql_turbo::Value::from_json(json!({
         "me": {"username": "fixture"},
         "settings": null
     }))
     .expect("data");
-    let mut failed = async_graphql::ServerError::new("fixture failure", None);
-    failed.path = vec![
-        async_graphql::PathSegment::Field("settings".into()),
-        async_graphql::PathSegment::Index(0),
-    ];
-    let mut response = async_graphql::Response::new(data);
+    let failed = graphql_turbo::ServerError::new("fixture failure", None).with_path(vec![
+        graphql_turbo::PathSegment::Field("settings".into()),
+        graphql_turbo::PathSegment::Index(0),
+    ]);
+    let mut response = graphql_turbo::Response::new(data);
     response.errors.push(failed);
 
     let result = server::tool_result(response);
@@ -1108,10 +1109,10 @@ fn a_partial_graphql_result_keeps_its_data_and_error_paths() {
 
     // Data with nothing resolved is left out.
     let mut response =
-        async_graphql::Response::new(async_graphql::Value::from_json(json!({"me": null})).unwrap());
+        graphql_turbo::Response::new(graphql_turbo::Value::from_json(json!({"me": null})).unwrap());
     response
         .errors
-        .push(async_graphql::ServerError::new("fixture failure", None));
+        .push(graphql_turbo::ServerError::new("fixture failure", None));
     let (content, _) = server::graphql_value(response);
     assert!(content.get("data").is_none(), "{content}");
 }
@@ -2764,7 +2765,9 @@ struct ArrSourceShape {
 /// Seeds a completed arr warm-up session of `shape` owned by the admin and
 /// returns its id.
 async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
-    use scryer_application::external_import::{ArrDownloadClient, ArrIndexer, ArrRootFolder};
+    use scryer_application::external_import::{
+        ArrDownloadClient, ArrIndexer, ArrRootFolder, ArrSettingValue as Setting,
+    };
     use scryer_application::{
         ExternalImportArrSourceKind, ExternalImportArrSourceWarmupResult,
         ExternalImportMonitorWarmupPhase, ExternalImportMonitorWarmupStatus,
@@ -2799,7 +2802,6 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
         .collect::<Vec<_>>();
     title_root_paths
         .extend((0..shape.stray_parents).map(|id| format!("/arr-data/loose/shelf-{id:04}")));
-    let field = |value: Value| value;
     let clients = Vec::from_fn(shape.clients, |id| {
         let (implementation, port) = if id.is_multiple_of(2) {
             ("Sabnzbd", 8080)
@@ -2813,11 +2815,11 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
             fields: [
                 (
                     "host".to_string(),
-                    field(json!(format!("client-{id}.fixture.test"))),
+                    Setting::Text(format!("client-{id}.fixture.test")),
                 ),
-                ("port".to_string(), json!(port)),
-                ("apiKey".to_string(), json!("********")),
-                ("password".to_string(), json!("********")),
+                ("port".to_string(), Setting::Integer(port)),
+                ("apiKey".to_string(), Setting::Text("********".into())),
+                ("password".to_string(), Setting::Text("********".into())),
             ]
             .into_iter()
             .collect(),
@@ -2830,10 +2832,10 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
         fields: [
             (
                 "baseUrl".to_string(),
-                json!(format!("https://indexer-{id}.fixture.test")),
+                Setting::Text(format!("https://indexer-{id}.fixture.test")),
             ),
-            ("apiPath".to_string(), json!("/api")),
-            ("apiKey".to_string(), json!("********")),
+            ("apiPath".to_string(), Setting::Text("/api".into())),
+            ("apiKey".to_string(), Setting::Text("********".into())),
         ]
         .into_iter()
         .collect(),
@@ -2846,10 +2848,10 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
             fields: [
                 (
                     "baseUrl".to_string(),
-                    json!(format!("http://prowlarr.fixture.test:9696/{}/", id + 1)),
+                    Setting::Text(format!("http://prowlarr.fixture.test:9696/{}/", id + 1)),
                 ),
-                ("apiPath".to_string(), json!("/api")),
-                ("apiKey".to_string(), json!("********")),
+                ("apiPath".to_string(), Setting::Text("/api".into())),
+                ("apiKey".to_string(), Setting::Text("********".into())),
             ]
             .into_iter()
             .collect(),

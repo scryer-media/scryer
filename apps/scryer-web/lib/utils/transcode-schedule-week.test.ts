@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  nextScheduleChange,
   sameWeekWindows,
   segmentPercent,
   transcodeWeekSegments,
@@ -130,4 +131,17 @@ test("segments map to percentages of the day", () => {
     left: 25,
     width: 25,
   });
+});
+
+test("the next change is the earliest of the schedules that have one", () => {
+  assert.equal(
+    nextScheduleChange([
+      { changesAt: null },
+      { changesAt: "2026-01-02T07:00:00Z" },
+      { changesAt: "2026-01-02T01:00:00+00:00" },
+    ]),
+    "2026-01-02T01:00:00+00:00",
+  );
+  assert.equal(nextScheduleChange([{ changesAt: null }]), null);
+  assert.equal(nextScheduleChange([]), null);
 });

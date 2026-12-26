@@ -102,12 +102,12 @@ impl MergePreviewSummary {
             .collect()
     }
 
-    /// The reason code a refusal of this blocked merge carries: the quality
-    /// profile code when the only blocks are files kept for a quality profile
+    /// The reason a refusal of this blocked merge carries: the quality
+    /// profile reason when the only blocks are files kept for a quality profile
     /// the destination does not have, `fallback` otherwise.
-    pub fn refusal_reason(&self, fallback: &'static str) -> &'static str {
+    pub fn refusal_reason(&self, fallback: crate::LocationReason) -> crate::LocationReason {
         if self.blocked.is_empty() && !self.quality_profile_blocks.is_empty() {
-            crate::error_reasons::location::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION
+            crate::LocationReason::MergeQualityProfileNotOnDestination
         } else {
             fallback
         }

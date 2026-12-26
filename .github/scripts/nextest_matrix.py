@@ -8,7 +8,7 @@ import subprocess
 import time
 
 
-EXCLUDED = {"xtask", "xtask-release", "xtask-migrations", "xtask-support"}
+EXCLUDED = {"xtask", "xtask-release", "xtask-migrations", "xtask-support", "xtask-trust-root"}
 KINDS = {"lib", "bin", "test", "example", "bench", "proc-macro"}
 
 

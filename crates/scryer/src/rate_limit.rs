@@ -6,7 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use async_graphql::{
+use governor::clock::Clock;
+use governor::{DefaultKeyedRateLimiter, Quota};
+use graphql_turbo::{
     BatchRequest, BatchResponse, Error, ErrorExtensionValues, ErrorExtensions, Response,
     ServerError, Value,
     parser::{
@@ -14,8 +16,6 @@ use async_graphql::{
         types::{ExecutableDocument, Field, OperationType, Selection, SelectionSet},
     },
 };
-use governor::clock::Clock;
-use governor::{DefaultKeyedRateLimiter, Quota};
 use scryer_application::rate_limit_proxy_policy::{
     IpMatcher, TrustedProxyPolicy, TrustedProxyRuntime,
 };
@@ -34,6 +34,12 @@ pub(crate) struct ScryerRateLimiter {
 /// sign-out is a burst; the bucket is its own so it never starves sign-in.
 const OIDC_LOGOUT_REQUESTS_PER_MINUTE: u32 = 600;
 
+/// Transcode worker pairings one address may start in
+/// [`PAIRING_START_WINDOW`]: fewer than the places there are, so that one
+/// address cannot take them all.
+const PAIRING_STARTS: u32 = 6;
+const PAIRING_START_WINDOW: Duration = Duration::from_mins(5);
+
 struct RateLimitBuckets {
     bypass: Vec<IpMatcher>,
     trusted_proxies: TrustedProxyRuntime,
@@ -48,6 +54,7 @@ struct RateLimitBuckets {
     authless_client: Bucket,
     oauth: Bucket,
     oidc_logout: Bucket,
+    pairing_start: Bucket,
 }
 
 struct Bucket {
@@ -90,6 +97,9 @@ pub(crate) enum HttpRateLimitClass {
     /// The provider's back-channel logout calls, which arrive in bursts
     /// from its one address.
     OidcLogout,
+    /// A transcode worker that asks to pair. The later calls of a pairing
+    /// are metered as [`Self::Api`].
+    PairingStart,
 }
 
 #[derive(Clone, Debug)]
@@ -215,6 +225,7 @@ impl ScryerRateLimiter {
                     OIDC_LOGOUT_REQUESTS_PER_MINUTE,
                     Duration::from_secs(60),
                 ),
+                pairing_start: Bucket::fixed(PAIRING_STARTS, PAIRING_START_WINDOW),
             }),
         }
     }
@@ -241,6 +252,7 @@ impl ScryerRateLimiter {
                 authless_client: Bucket::for_test(1_000),
                 oauth: Bucket::for_test(1_000),
                 oidc_logout: Bucket::for_test(1_000),
+                pairing_start: Bucket::fixed(PAIRING_STARTS, PAIRING_START_WINDOW),
             }),
         }
     }
@@ -391,6 +403,7 @@ impl ScryerRateLimiter {
             HttpRateLimitClass::AuthlessClient => &self.inner.authless_client,
             HttpRateLimitClass::OAuth => &self.inner.oauth,
             HttpRateLimitClass::OidcLogout => &self.inner.oidc_logout,
+            HttpRateLimitClass::PairingStart => &self.inner.pairing_start,
         };
         bucket.check(&key.value, class)
     }
@@ -650,7 +663,7 @@ pub(crate) fn classify_graphql(batch: &BatchRequest) -> GraphqlRateLimitClass {
     class
 }
 
-pub(crate) fn classify_graphql_request(request: &async_graphql::Request) -> GraphqlRateLimitClass {
+pub(crate) fn classify_graphql_request(request: &graphql_turbo::Request) -> GraphqlRateLimitClass {
     let analysis = analyze_authentication_request(request);
     analysis
         .class
@@ -672,7 +685,7 @@ pub(crate) struct AuthenticationRequestAnalysis {
 }
 
 pub(crate) fn analyze_authentication_request(
-    request: &async_graphql::Request,
+    request: &graphql_turbo::Request,
 ) -> AuthenticationRequestAnalysis {
     let Ok(document) = parse_query(&request.query) else {
         return rejected_authentication_request(None);
@@ -756,7 +769,7 @@ pub(crate) fn rate_limited_graphql_single_response(decision: &RateLimitDecision)
     }
 
     let mut error = ServerError::new(decision.message.clone(), None);
-    error.extensions = Some(extensions);
+    *error.extensions_mut() = extensions;
     Response::from_errors(vec![error])
 }
 
@@ -784,6 +797,7 @@ pub(crate) enum RateLimitMessageClass {
     AuthlessClient,
     OAuth,
     OidcLogout,
+    PairingStart,
 }
 
 impl From<GraphqlRateLimitClass> for RateLimitMessageClass {
@@ -805,6 +819,7 @@ impl From<HttpRateLimitClass> for RateLimitMessageClass {
             HttpRateLimitClass::AuthlessClient => Self::AuthlessClient,
             HttpRateLimitClass::OAuth => Self::OAuth,
             HttpRateLimitClass::OidcLogout => Self::OidcLogout,
+            HttpRateLimitClass::PairingStart => Self::PairingStart,
         }
     }
 }
@@ -821,6 +836,9 @@ pub(crate) fn rate_limited_message(class: impl Into<RateLimitMessageClass>) -> S
         RateLimitMessageClass::OAuth => "OAuth rate limit exceeded".to_string(),
         RateLimitMessageClass::OidcLogout => {
             "single sign-on logout rate limit exceeded".to_string()
+        }
+        RateLimitMessageClass::PairingStart => {
+            "too many transcode worker pairings started".to_string()
         }
     }
 }
@@ -897,7 +915,7 @@ fn is_login_mutation_field(name: &str) -> bool {
 fn selected_operation<'a>(
     document: &'a ExecutableDocument,
     operation_name: Option<&str>,
-) -> Option<&'a async_graphql::Positioned<async_graphql::parser::types::OperationDefinition>> {
+) -> Option<&'a graphql_turbo::Positioned<graphql_turbo::parser::types::OperationDefinition>> {
     match operation_name {
         Some(operation_name) => document.operations.iter().find_map(|(name, operation)| {
             (name
@@ -970,9 +988,9 @@ fn collect_top_level_fields<'a>(
 }
 
 fn operation_variables(
-    request: &async_graphql::Request,
-    operation: &async_graphql::Positioned<async_graphql::parser::types::OperationDefinition>,
-) -> async_graphql::Variables {
+    request: &graphql_turbo::Request,
+    operation: &graphql_turbo::Positioned<graphql_turbo::parser::types::OperationDefinition>,
+) -> graphql_turbo::Variables {
     let mut variables = request.variables.clone();
     for variable in &operation.node.variable_definitions {
         variables
@@ -989,7 +1007,7 @@ fn operation_variables(
 }
 
 fn login_principal_for_field(
-    variables: &async_graphql::Variables,
+    variables: &graphql_turbo::Variables,
     field: &Field,
 ) -> Option<LoginAttemptPrincipal> {
     let provider = match field.name.node.as_str() {
@@ -1044,7 +1062,7 @@ fn contains_expensive_field(query: &str) -> bool {
 /// the executed operation selects, counting aliases and fragment spreads, and
 /// never fewer than one. Each such field runs its own remote search, so an
 /// operation that repeats one under several aliases is throttled sooner.
-pub(crate) fn graphql_search_cost(request: &async_graphql::Request) -> u32 {
+pub(crate) fn graphql_search_cost(request: &graphql_turbo::Request) -> u32 {
     let Ok(document) = parse_query(&request.query) else {
         return 1;
     };
@@ -1219,7 +1237,7 @@ mod tests {
 
     #[test]
     fn login_mutation_is_strictest_graphql_bucket() {
-        let batch = BatchRequest::Single(async_graphql::Request::new(
+        let batch = BatchRequest::Single(graphql_turbo::Request::new(
             "mutation Login { login(input: { username: \"a\", password: \"b\" }) { token } }",
         ));
         assert_eq!(classify_graphql(&batch), GraphqlRateLimitClass::Login);
@@ -1227,7 +1245,7 @@ mod tests {
 
     #[test]
     fn passkey_authentication_starts_use_the_start_bucket() {
-        let start_batch = BatchRequest::Single(async_graphql::Request::new(
+        let start_batch = BatchRequest::Single(graphql_turbo::Request::new(
             "mutation PasskeyStart { webauthnAuthenticateStart(username: \"a\") { challengeId } }",
         ));
         assert_eq!(
@@ -1236,7 +1254,7 @@ mod tests {
         );
         assert!(should_precheck_graphql_login(&start_batch));
 
-        let complete_batch = BatchRequest::Single(async_graphql::Request::new(
+        let complete_batch = BatchRequest::Single(graphql_turbo::Request::new(
             "mutation PasskeyComplete { webauthnAuthenticateComplete(input: { challengeId: \"c\", responseJson: \"{}\" }) { token } }",
         ));
         assert_eq!(
@@ -1255,7 +1273,7 @@ mod tests {
             "totpDisable(input: { code: \"123456\" }) { enabled }",
             "totpRegenerateRecoveryCodes(input: { code: \"123456\" }) { recoveryCodes }",
         ] {
-            let batch = BatchRequest::Single(async_graphql::Request::new(format!(
+            let batch = BatchRequest::Single(graphql_turbo::Request::new(format!(
                 "mutation SecurityVerification {{ {mutation} }}"
             )));
             assert_eq!(classify_graphql(&batch), GraphqlRateLimitClass::Login);
@@ -1265,21 +1283,21 @@ mod tests {
 
     #[test]
     fn authentication_mutations_are_rejected_when_batched_in_one_operation() {
-        let aliased = async_graphql::Request::new(
+        let aliased = graphql_turbo::Request::new(
             "mutation { password: accountSecurityPasswordVerify(currentPassword: \"password\") { token } totp: mfaVerifyStepUp(input: { code: \"123456\" }) { token } }",
         );
         let aliased_analysis = analyze_authentication_request(&aliased);
         assert!(aliased_analysis.rejected);
         assert_eq!(aliased_analysis.class, Some(GraphqlRateLimitClass::Login));
 
-        let fragment = async_graphql::Request::new(
+        let fragment = graphql_turbo::Request::new(
             "mutation { ...Authentication } fragment Authentication on Mutation { login(input: { username: \"a\", password: \"b\" }) { token } updateSecuritySettings(input: {}) { formLoginEnabled } }",
         );
         let fragment_analysis = analyze_authentication_request(&fragment);
         assert!(fragment_analysis.rejected);
         assert_eq!(fragment_analysis.class, Some(GraphqlRateLimitClass::Login));
 
-        let auth_start = async_graphql::Request::new(
+        let auth_start = graphql_turbo::Request::new(
             "mutation { webauthnAuthenticateStart(username: \"a\") { challengeId } updateSecuritySettings(input: {}) { formLoginEnabled } }",
         );
         let auth_start_analysis = analyze_authentication_request(&auth_start);
@@ -1292,7 +1310,7 @@ mod tests {
 
     #[test]
     fn malformed_generic_mutation_has_no_authentication_class() {
-        let request = async_graphql::Request::new("mutation { updateSecuritySettings(input: {");
+        let request = graphql_turbo::Request::new("mutation { updateSecuritySettings(input: {");
         let analysis = analyze_authentication_request(&request);
         assert!(analysis.rejected);
         assert_eq!(analysis.class, None);
@@ -1300,7 +1318,7 @@ mod tests {
 
     #[test]
     fn authentication_mutation_analysis_uses_the_selected_operation() {
-        let request = async_graphql::Request::new(
+        let request = graphql_turbo::Request::new(
             "mutation Authenticate { login(input: { username: \"a\", password: \"b\" }) { token } } mutation Update { updateSecuritySettings(input: {}) { formLoginEnabled } }",
         )
         .operation_name("Update");
@@ -1312,7 +1330,7 @@ mod tests {
 
     #[test]
     fn authentication_mutation_analysis_uses_a_single_named_operation_without_an_explicit_name() {
-        let request = async_graphql::Request::new(
+        let request = graphql_turbo::Request::new(
             "mutation Authenticate { login(input: { username: \"a\", password: \"b\" }) { token } mfaVerifyStepUp(input: { code: \"123456\" }) { token } }",
         );
         assert!(analyze_authentication_request(&request).rejected);
@@ -1320,7 +1338,7 @@ mod tests {
 
     #[test]
     fn authentication_analysis_resolves_operation_variable_defaults() {
-        let request = async_graphql::Request::new(
+        let request = graphql_turbo::Request::new(
             "mutation Login($input: LoginInput! = { username: \" alice \", password: \"b\" }) { alias: login(input: $input) { token } }",
         );
         let analysis = analyze_authentication_request(&request);
@@ -1333,24 +1351,24 @@ mod tests {
     fn authentication_analysis_fails_closed_for_fragment_depth_and_cycles() {
         let at_limit = authentication_fragment_chain(GRAPHQL_RECURSIVE_DEPTH_LIMIT);
         assert_eq!(
-            analyze_authentication_request(&async_graphql::Request::new(at_limit)).class,
+            analyze_authentication_request(&graphql_turbo::Request::new(at_limit)).class,
             Some(GraphqlRateLimitClass::Login),
         );
 
         let beyond_limit = authentication_fragment_chain(GRAPHQL_RECURSIVE_DEPTH_LIMIT + 1);
         let beyond_limit =
-            analyze_authentication_request(&async_graphql::Request::new(beyond_limit));
+            analyze_authentication_request(&graphql_turbo::Request::new(beyond_limit));
         assert!(beyond_limit.rejected);
         assert_eq!(beyond_limit.class, None);
 
-        let cycle = async_graphql::Request::new(
+        let cycle = graphql_turbo::Request::new(
             "mutation { ...A } fragment A on Mutation { ...B } fragment B on Mutation { ...A }",
         );
         let cycle = analyze_authentication_request(&cycle);
         assert!(cycle.rejected);
         assert_eq!(cycle.class, None);
 
-        let classified_cycle = async_graphql::Request::new(
+        let classified_cycle = graphql_turbo::Request::new(
             "mutation { webauthnAuthenticateStart(username: \"a\") { challengeId } ...A } fragment A on Mutation { ...A }",
         );
         let classified_cycle = analyze_authentication_request(&classified_cycle);
@@ -1438,7 +1456,7 @@ mod tests {
 
     #[test]
     fn security_settings_login_named_fields_use_mutation_bucket() {
-        let batch = BatchRequest::Single(async_graphql::Request::new(
+        let batch = BatchRequest::Single(graphql_turbo::Request::new(
             r#"mutation UpdateSecuritySettings($input: SecuritySettingsInput!) {
               updateSecuritySettings(input: $input) {
                 formLoginEnabled
@@ -1454,7 +1472,7 @@ mod tests {
 
     #[test]
     fn media_server_connection_login_named_fields_use_mutation_bucket() {
-        let batch = BatchRequest::Single(async_graphql::Request::new(
+        let batch = BatchRequest::Single(graphql_turbo::Request::new(
             r#"mutation CreateMediaServerConnection($input: CreateMediaServerConnectionInput!) {
               createMediaServerConnection(input: $input) {
                 id
@@ -1469,7 +1487,7 @@ mod tests {
 
     #[test]
     fn operation_name_login_does_not_make_mutation_a_login_attempt() {
-        let batch = BatchRequest::Single(async_graphql::Request::new(
+        let batch = BatchRequest::Single(graphql_turbo::Request::new(
             r#"mutation Login($input: SecuritySettingsInput!) {
               updateSecuritySettings(input: $input) {
                 formLoginEnabled
@@ -1487,7 +1505,7 @@ mod tests {
             "{ titles(query: \"\", limit: 72) { items { id } hasMore } }",
             "{ titles(query: \"example\", limit: 0) { totalCount filterCounts { all } } }",
         ] {
-            let batch = BatchRequest::Single(async_graphql::Request::new(query));
+            let batch = BatchRequest::Single(graphql_turbo::Request::new(query));
             assert_eq!(classify_graphql(&batch), GraphqlRateLimitClass::Api);
         }
     }
@@ -1495,7 +1513,7 @@ mod tests {
     #[test]
     fn external_searches_keep_search_bucket_with_catalog_queries() {
         for field in ["searchReleases", "searchMetadata", "searchMetadataMulti"] {
-            let batch = BatchRequest::Single(async_graphql::Request::new(format!(
+            let batch = BatchRequest::Single(graphql_turbo::Request::new(format!(
                 "{{ titles(query: \"\") {{ totalCount }} {field} {{ id }} }}"
             )));
             assert_eq!(classify_graphql(&batch), GraphqlRateLimitClass::Search);
@@ -1504,12 +1522,12 @@ mod tests {
 
     #[test]
     fn search_cost_counts_expensive_root_fields_through_aliases_and_fragments() {
-        let single = async_graphql::Request::new(
+        let single = graphql_turbo::Request::new(
             r#"query SearchMetadata { searchMetadata(query: "example", type: MOVIE) { id } }"#,
         );
         assert_eq!(graphql_search_cost(&single), 1);
 
-        let aliased = async_graphql::Request::new(
+        let aliased = graphql_turbo::Request::new(
             r#"{
               a: searchMetadata(query: "one", type: MOVIE) { id }
               b: searchMetadata(query: "two", type: MOVIE) { id }
@@ -1519,7 +1537,7 @@ mod tests {
         );
         assert_eq!(graphql_search_cost(&aliased), 3);
 
-        let fragments = async_graphql::Request::new(
+        let fragments = graphql_turbo::Request::new(
             r#"query Many { ...Searches ... on Query { d: searchMetadataMulti(query: "x") { id } } }
             fragment Searches on Query {
               a: searchMetadata(query: "one", type: MOVIE) { id }
@@ -1528,7 +1546,7 @@ mod tests {
         );
         assert_eq!(graphql_search_cost(&fragments), 3);
 
-        let selected = async_graphql::Request::new(
+        let selected = graphql_turbo::Request::new(
             r#"query One { searchMetadata(query: "one", type: MOVIE) { id } }
             query Two {
               a: searchMetadata(query: "one", type: MOVIE) { id }
@@ -1538,12 +1556,12 @@ mod tests {
         .operation_name("Two");
         assert_eq!(graphql_search_cost(&selected), 2);
 
-        let nested_only = async_graphql::Request::new(
+        let nested_only = graphql_turbo::Request::new(
             r#"{ wantedItem(id: "1") { releaseDecisions(limit: 5) { items { id } } } }"#,
         );
         assert_eq!(graphql_search_cost(&nested_only), 1);
         assert_eq!(
-            graphql_search_cost(&async_graphql::Request::new("{ not valid")),
+            graphql_search_cost(&graphql_turbo::Request::new("{ not valid")),
             1
         );
     }
@@ -1575,14 +1593,14 @@ mod tests {
     #[test]
     fn batch_search_cost_sums_search_requests_only() {
         let batch = BatchRequest::Batch(vec![
-            async_graphql::Request::new(
+            graphql_turbo::Request::new(
                 r#"{ a: searchMetadata(query: "one", type: MOVIE) { id } b: searchMetadata(query: "two", type: MOVIE) { id } }"#,
             ),
-            async_graphql::Request::new(r#"{ titles(query: "") { totalCount } }"#),
-            async_graphql::Request::new(r#"{ searchReleases(input: { titleId: "1" }) { title } }"#),
+            graphql_turbo::Request::new(r#"{ titles(query: "") { totalCount } }"#),
+            graphql_turbo::Request::new(r#"{ searchReleases(input: { titleId: "1" }) { title } }"#),
         ]);
         assert_eq!(graphql_batch_search_cost(&batch), 3);
-        let single = BatchRequest::Single(async_graphql::Request::new(
+        let single = BatchRequest::Single(graphql_turbo::Request::new(
             r#"{ searchMetadata(query: "one", type: MOVIE) { id } }"#,
         ));
         assert_eq!(graphql_batch_search_cost(&single), 1);
@@ -1601,14 +1619,14 @@ mod tests {
                 retry_after: Some(duration),
             };
             let response = rate_limited_graphql_single_response(&decision);
-            let extensions = response.errors[0].extensions.as_ref().unwrap();
+            let extensions = response.errors[0].extensions();
             assert_eq!(
                 extensions.get("retryAfterSeconds"),
                 Some(&Value::from(seconds))
             );
             let error = rate_limited_graphql_error(&decision);
             assert_eq!(
-                error.extensions.unwrap().get("retryAfterSeconds"),
+                error.extensions().get("retryAfterSeconds"),
                 Some(&Value::from(seconds))
             );
         }

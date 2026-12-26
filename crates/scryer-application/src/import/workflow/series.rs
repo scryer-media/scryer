@@ -34,30 +34,10 @@ fn base_completed_import_result(
     }
 }
 fn facet_for_completed_download(completed: &CompletedDownload) -> Option<MediaFacet> {
-    match extract_parameter(&completed.parameters, "*scryer_facet")
-        .as_deref()
-        .map(str::trim)
-        .map(|value| value.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("movie") => Some(MediaFacet::Movie),
-        Some("series") => Some(MediaFacet::Series),
-        Some("anime") => Some(MediaFacet::Anime),
-        _ => None,
-    }
+    facet_from_tracked_label(extract_parameter(&completed.parameters, "*scryer_facet").as_deref())
 }
 pub(crate) fn facet_from_tracked_label(value: Option<&str>) -> Option<MediaFacet> {
-    match value
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(|value| value.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("movie") => Some(MediaFacet::Movie),
-        Some("series") => Some(MediaFacet::Series),
-        Some("anime") => Some(MediaFacet::Anime),
-        _ => None,
-    }
+    value.map(str::trim).and_then(MediaFacet::parse)
 }
 // ---------------------------------------------------------------------------
 // Series import: process ALL video files, link each to its episode
@@ -264,8 +244,8 @@ async fn import_series_download(
                 ..
             }) => {
                 source_fault = more_pressing_fault(source_fault, member_fault);
-                if reason_code.as_deref()
-                    == Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+                if reason_code.as_deref().and_then(crate::MediaReason::parse)
+                    == Some(crate::MediaReason::ProbeContainerTruncated)
                 {
                     truncation_hold = Some(declared_extent);
                 }
@@ -298,8 +278,8 @@ async fn import_series_download(
                 reason_code,
                 ..
             }) => {
-                episode_title_hold |= reason_code.as_deref()
-                    == Some(crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE);
+                episode_title_hold |= reason_code.as_deref().and_then(crate::ImportReason::parse)
+                    == Some(crate::ImportReason::EpisodeTitleNamesAnotherEpisode);
                 rejected_count += 1;
                 refused_count += usize::from(matches!(
                     disposition,
@@ -380,7 +360,7 @@ async fn import_series_download(
     // container's declared extent.
     let (truncation_code, declared_extent) = match truncation_hold {
         Some(declared_extent) => (
-            Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED.to_string()),
+            Some(crate::MediaReason::ProbeContainerTruncated.code().to_string()),
             declared_extent,
         ),
         None => (None, None),
@@ -392,7 +372,7 @@ async fn import_series_download(
         .or(last_failure_code)
         .or_else(|| {
             episode_title_hold.then(|| {
-                crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE.to_string()
+                crate::ImportReason::EpisodeTitleNamesAnotherEpisode.code().to_string()
             })
         });
     let result = ImportResult {
@@ -423,7 +403,7 @@ async fn import_series_download(
         declared_extent,
         source_fault,
     };
-    let result_json = serde_json::to_string(&result).ok();
+    let result_json = scryer_codec::json::to_string(&result).ok();
     // A refusal an operator must settle is not queued again as a retry.
     let status = if needs_reconciliation {
         status
@@ -1185,8 +1165,8 @@ pub(crate) async fn cleanup_superseded_episode_incumbents(
                 // link inside the media roots is refused by the bin, and the
                 // link alone is removed here, never what it names.
                 Err(error)
-                    if error.validation_reason()
-                        == Some(crate::error_reasons::library::SYMLINK_REFUSED) =>
+                    if error.validation_reason().and_then(crate::LibraryReason::parse)
+                        == Some(crate::LibraryReason::SymlinkRefused) =>
                 {
                     if let Err(error) =
                         crate::upgrade::remove_superseded_library_link(&old_path).await
@@ -1457,7 +1437,7 @@ fn parsed_title_matches_catalog_title(
         && (names_catalog_title
             || !variants
                 .iter()
-                .any(|name| matches_name_without_apostrophe(name, title)))
+                .any(|name| matches_written_spelling_of_name(name, title)))
     {
         return names_catalog_title;
     }
@@ -1551,19 +1531,40 @@ fn parsed_title_matches_catalog_title(
 /// one, as release names usually drop it.
 fn exact_catalog_title_name_matches(candidate: &str, title: &scryer_domain::Title) -> bool {
     exact_title_name_matches(candidate, title, &title.custom_search_aliases())
-        || matches_name_without_apostrophe(candidate, title)
+        || matches_written_spelling_of_name(candidate, title)
 }
 
 /// Whether `candidate` is one of the title's names, or a custom search alias,
-/// written without the apostrophe that name has inside a word.
-fn matches_name_without_apostrophe(candidate: &str, title: &scryer_domain::Title) -> bool {
+/// in a spelling release names use for it: without the apostrophe the name
+/// has inside a word, with its `&` written as the conjunction of the name's
+/// language, or both.
+fn matches_written_spelling_of_name(candidate: &str, title: &scryer_domain::Title) -> bool {
+    use scryer_domain::title_spelling::{
+        ampersand_written_forms, title_lookup_form, title_lookup_form_without_apostrophes,
+    };
     let custom_aliases = title.custom_search_aliases();
     let normalized = crate::app_usecase_rss::normalize_for_matching(candidate);
-    !normalized.is_empty()
-        && own_names(title)
-            .chain(custom_aliases.iter().map(String::as_str))
-            .filter_map(scryer_domain::title_spelling::title_lookup_form_without_apostrophes)
-            .any(|elided| elided == normalized)
+    if normalized.is_empty() {
+        return false;
+    }
+    let title_language = title.metadata_language.as_deref();
+    std::iter::once((title.name.as_str(), title_language))
+        .chain(title.aliases.iter().map(|alias| (alias.as_str(), title_language)))
+        .chain(
+            title
+                .tagged_aliases
+                .iter()
+                .map(|alias| (alias.name.as_str(), Some(alias.language.as_str()))),
+        )
+        .chain(custom_aliases.iter().map(|alias| (alias.as_str(), None)))
+        .any(|(name, language)| {
+            title_lookup_form_without_apostrophes(name).is_some_and(|form| form == normalized)
+                || ampersand_written_forms(name, language).iter().any(|written| {
+                    title_lookup_form(written) == normalized
+                        || title_lookup_form_without_apostrophes(written)
+                            .is_some_and(|form| form == normalized)
+                })
+        })
 }
 
 /// The names the catalog itself carries for the title.
@@ -2137,7 +2138,7 @@ async fn import_single_episode_file(
     let episode_is_resolvable = |episode: &crate::ParsedEpisodeMetadata| {
         !episode.episode_numbers.is_empty()
             || (episode.absolute_episode.is_some()
-                && title.facet == scryer_domain::MediaFacet::Anime)
+                && crate::facet_definition(&title.facet).uses_absolute_numbering)
             || episode.air_date.is_some()
             || episode.release_type == crate::ParsedEpisodeReleaseType::SeasonPack
     };
@@ -2292,7 +2293,7 @@ async fn import_single_episode_file(
             && a_video_names_an_episode
             && expected_episode_ids.is_some_and(|ids| !ids.is_empty())
         {
-            let reason_code = crate::error_reasons::import::UNPARSEABLE_EPISODE_MEMBER;
+            let reason_code = crate::ImportReason::UnparseableEpisodeMember.code();
             persist_file_import_artifact(
                 app,
                 import_id,
@@ -2456,7 +2457,7 @@ async fn import_single_episode_file(
         if let Some(episodes) = title_episodes.as_deref()
             && let Some(named) = episode_title_names_another_episode(&words, resolved, episodes)
         {
-            let reason_code = crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE;
+            let reason_code = crate::ImportReason::EpisodeTitleNamesAnotherEpisode.code();
             persist_file_import_artifact(
                 app,
                 import_id,
@@ -2880,14 +2881,11 @@ pub(crate) async fn resolve_import_paths(
             Some(title.facet.as_str()),
         )
         .await?;
-    let default_folder_template = match title.facet {
-        MediaFacet::Movie => super::DEFAULT_FOLDER_TEMPLATE_MOVIE,
-        MediaFacet::Series => super::DEFAULT_FOLDER_TEMPLATE_SERIES,
-        MediaFacet::Anime => super::DEFAULT_FOLDER_TEMPLATE_ANIME,
-    };
     let folder_template = crate::normalize_title_folder_template_or_default(
         folder_template,
-        default_folder_template,
+        crate::facet_definition(&title.facet)
+            .settings
+            .default_folder_template,
         title.facet.as_str(),
     );
     if title
@@ -2951,21 +2949,17 @@ pub(crate) fn episodic_import_parent_path(
     }
 }
 
-/// Return the explicit season-folder title override encoded in legacy tags.
-/// The application resolver combines this value with library and facet settings.
-pub(crate) fn season_folder_tag_override(title: &scryer_domain::Title) -> Option<bool> {
-    title
-        .tags
-        .iter()
-        .find_map(|tag| tag.strip_prefix("scryer:season-folder:"))
-        .map(|value| !value.trim().eq_ignore_ascii_case("disabled"))
+/// The title's own season-folder choice, if it makes one. The application
+/// resolver combines this value with library and facet settings.
+pub(crate) fn season_folder_override(title: &scryer_domain::Title) -> Option<bool> {
+    title.options.use_season_folders
 }
 
-/// Legacy title-tag interpretation retained for focused tag parsing tests.
+/// The title's own choice with the built-in default, for focused tests.
 /// Runtime import, scan, and rename paths use `AppUseCase::resolve_use_season_folders`.
 #[cfg(test)]
 pub(crate) fn use_season_folders(title: &scryer_domain::Title) -> bool {
-    season_folder_tag_override(title).unwrap_or(true)
+    season_folder_override(title).unwrap_or(true)
 }
 
 /// Compute the destination path for an episode import using the canonical
@@ -3109,7 +3103,7 @@ pub(crate) fn build_rename_tokens(
         parsed,
         ext,
     );
-    if title.facet == MediaFacet::Movie {
+    if crate::facet_definition(&title.facet).naming == crate::NamingFamily::Edition {
         tokens.insert("edition".to_string(), edition);
     }
     tokens
@@ -3835,11 +3829,10 @@ pub(crate) fn is_sample_file(path: &Path) -> bool {
 /// while an in-memory comparison over `Vec<Title>` only ever sees the names
 /// the rows happen to carry.
 async fn resolve_title_from_release_candidate_via_port(
-    titles: &Arc<dyn crate::ports::TitleRepository>,
+    matcher: &crate::import_title_resolution::MonitoredTitleMatcher,
     candidate: &ParsedReleaseMetadata,
     facet_hint: Option<&str>,
 ) -> Option<Title> {
-    let matcher = crate::import_title_resolution::MonitoredTitleMatcher::new(titles.clone());
     let resolved = if candidate.episode.is_some() {
         matcher.resolve_episode(candidate, facet_hint).await
     } else {
@@ -3997,6 +3990,8 @@ mod episode_title_conflict_tests {
 
     fn series(name: &str, facet: scryer_domain::MediaFacet) -> scryer_domain::Title {
         scryer_domain::Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: "title-1".into(),
             library_id: scryer_domain::default_library_id_for_facet(&facet),
             name: name.into(),

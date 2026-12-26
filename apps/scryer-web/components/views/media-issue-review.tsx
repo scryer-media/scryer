@@ -415,7 +415,7 @@ function ReportDetails({ issue }: { issue: MediaIssue }) {
 
   return (
     <div className="mt-3 space-y-3 border-l-2 border-[var(--scry-baccent)] pl-3">
-      <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
         {issue.affectedEpisodes.length > 0 ? (
           <>
             <dt className="text-muted-foreground">

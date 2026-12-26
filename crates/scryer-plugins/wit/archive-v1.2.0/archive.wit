@@ -1,0 +1,30 @@
+package scryer:archive@1.2.0;
+
+/// The archive-extractor contract, revision 1.2.
+///
+/// The exports, their JSON, `scryer:archive/crypto` and the preopened
+/// directories are those of 1.1. The one addition is the import of
+/// `scryer:payload/held`, so that every family's current contract has it.
+///
+/// It has no use here yet: an extractor reads its archive from the read-only
+/// source directory and writes the files to the output directory, so neither
+/// passes through a request or a reply, and it makes no HTTP requests. Every
+/// call of the interface answers `not-available`, also for a plugin that
+/// declares `host_held_payload`. `held.http` is an `async` function, which
+/// `process` is not, so a plugin must not call it: the call would trap.
+///
+/// The host reads what an artifact speaks from its imports, and keeps serving
+/// 1.0 and 1.1 artifacts as before.
+world archive-extractor {
+  import scryer:archive/crypto@1.1.0;
+  import scryer:payload/held@1.0.0;
+
+  enum invocation-error {
+    failed,
+    cancelled,
+    invalid-response,
+  }
+
+  export describe: func() -> list<u8>;
+  export process: func(request: list<u8>) -> result<list<u8>, invocation-error>;
+}

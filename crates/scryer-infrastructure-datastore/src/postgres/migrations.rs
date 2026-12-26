@@ -8,7 +8,7 @@ use crate::migration_assets::{
     self, CompiledBaseline, CompiledMigration, CompiledMigrationCatalog, CompiledMigrationStep,
     EngineScope, MigrationInstallKind,
 };
-use crate::migrations::MigrationHookContext;
+use crate::migrations::{MigrationHookContext, MigrationStage};
 use crate::{MigrationMode, MigrationStatus};
 
 pub async fn replay_source_catalog_for_fresh_install(
@@ -405,10 +405,13 @@ async fn apply_version_range(
         })
         .collect();
 
-    hook_context.progress.begin(pending.len());
+    hook_context
+        .progress
+        .begin(MigrationStage::Schema, pending.len());
     for migration in pending {
+        hook_context.progress.begin_step(&migration.description);
         apply_single_migration(pool, migration, payload_bytes, install_kind, hook_context).await?;
-        hook_context.progress.complete_one();
+        hook_context.progress.complete_step();
     }
 
     Ok(())
@@ -524,6 +527,24 @@ async fn run_postgres_rust_hook(
 ) -> AppResult<()> {
     crate::migration_hook_ids::validate_migration_hook_id(&hook_id)
         .map_err(AppError::Repository)?;
+    if let Some(part) = crate::migrations::title_tag_bag_split::part_for_hook_id(&hook_id) {
+        return crate::migrations::title_tag_bag_split::convert_title_bag_part_postgres(
+            tx,
+            part,
+            &hook_context.progress,
+        )
+        .await
+        .map(drop);
+    }
+    if let Some(column) = crate::migrations::json_column_rows::column_for_hook_id(&hook_id) {
+        return crate::migrations::json_column_rows::convert_json_column_postgres(
+            tx,
+            column,
+            &hook_context.progress,
+        )
+        .await
+        .map(drop);
+    }
     match hook_id.as_str() {
         "migrate_jellyfin_notification_channels_to_media_server_targets" => {
             crate::migrations::notification_targets::migrate_jellyfin_notification_channels_to_media_server_targets_postgres(

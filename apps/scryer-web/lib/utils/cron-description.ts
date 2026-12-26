@@ -152,31 +152,8 @@ export function documentUiLanguage(): string | null {
 }
 
 /**
- * The text shown for a script's schedule. The server describes a cron
- * schedule with the raw expression, so cron schedules are described here and
- * fall back to the server text only when the expression can't be described.
- */
-export function describeScriptSchedule(
-  schedule: { kind: string; expression: string | null } | null,
-  serverDescription: string | null,
-  uiLanguage: string | null | undefined,
-  options: CronDescriptionOptions = {},
-): string | null {
-  if (schedule?.kind === "CRON" && schedule.expression) {
-    const described = describeCronExpression(
-      schedule.expression,
-      uiLanguage,
-      options,
-    );
-    if (described) return described;
-  }
-  return serverDescription || null;
-}
-
-/**
- * A schedule in words, in the interface language, for a schedule the server
- * sends without a description of its own. A cron schedule that cannot be
- * described reads as its expression.
+ * A schedule in words, in the interface language. A cron schedule that cannot
+ * be described reads as its expression.
  */
 export function describeSchedule(
   schedule: ScriptSchedule,

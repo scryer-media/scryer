@@ -185,7 +185,7 @@ function PermissionGroupEditorDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent
         id="settings-group-editor-dialog"
-        className="max-h-[90vh] overflow-y-auto sm:max-w-3xl"
+        className="sm:max-h-[90dvh] sm:max-w-3xl"
       >
         <form className="space-y-4" onSubmit={(event) => void submit(event)}>
           <DialogHeader>
@@ -356,7 +356,7 @@ function PermissionGroupMembersDialog({
     >
       <DialogContent
         id="settings-group-members-dialog"
-        className="max-h-[90vh] overflow-y-auto sm:max-w-xl"
+        className="sm:max-h-[90dvh] sm:max-w-xl"
       >
         <DialogHeader>
           <DialogTitle>
@@ -430,8 +430,10 @@ function PermissionGroupMembersDialog({
                         removable && RECORD_MENU_CLASS,
                       )}
                     >
-                      <span className="flex items-center gap-2">
-                        <span>{member.username}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="min-w-0 truncate">
+                          {member.username}
+                        </span>
                         {fromSso ? (
                           <span
                             className="inline-flex items-center rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-xs text-[var(--scry-muted2)]"
@@ -577,7 +579,7 @@ export function PermissionGroupsPanel({
         ) : null
       }
     >
-      <Table id="settings-groups-table" {...menuGesture}>
+      <Table stacked id="settings-groups-table" {...menuGesture}>
         <TableHeader>
           <TableRow>
             <TableHead className="w-56">{t("label.name")}</TableHead>
@@ -616,10 +618,16 @@ export function PermissionGroupsPanel({
                     </div>
                   ) : null}
                 </TableCell>
-                <TableCell className="align-middle">
+                <TableCell
+                  data-label={t("settings.permissions")}
+                  className="align-middle"
+                >
                   <GroupPermissionSummary group={entry.group} />
                 </TableCell>
-                <TableCell className="align-middle">
+                <TableCell
+                  data-label={t("settings.groups.members")}
+                  className="align-middle"
+                >
                   {t("settings.groups.memberCount", {
                     count: entry.memberCount,
                   })}

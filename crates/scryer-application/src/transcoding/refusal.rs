@@ -8,15 +8,17 @@
 //! A refusal about one window names it in the `windowIndex` extension, its
 //! zero-based position in the schedule.
 
-/// The schedule has more windows than a schedule may hold.
-pub const TOO_MANY_WINDOWS: &str = "TRANSCODE_SCHEDULE_TOO_MANY_WINDOWS";
-/// A window names no day of the week.
-pub const WINDOW_WITHOUT_DAYS: &str = "TRANSCODE_SCHEDULE_WINDOW_WITHOUT_DAYS";
-/// A window's start or end is not a time of day in `HH:MM`.
-pub const WINDOW_TIME_INVALID: &str = "TRANSCODE_SCHEDULE_WINDOW_TIME_INVALID";
-
-/// Every reason owned by transcoding settings.
-pub const ALL: &[&str] = &[TOO_MANY_WINDOWS, WINDOW_WITHOUT_DAYS, WINDOW_TIME_INVALID];
+crate::reason_codes! {
+    /// Why a transcode schedule was refused.
+    pub enum ScheduleReason {
+        /// The schedule has more windows than a schedule may hold.
+        TooManyWindows => "TRANSCODE_SCHEDULE_TOO_MANY_WINDOWS",
+        /// A window names no day of the week.
+        WindowWithoutDays => "TRANSCODE_SCHEDULE_WINDOW_WITHOUT_DAYS",
+        /// A window's start or end is not a time of day in `HH:MM`.
+        WindowTimeInvalid => "TRANSCODE_SCHEDULE_WINDOW_TIME_INVALID",
+    }
+}
 
 /// The zero-based position of the window a refusal is about.
 pub const WINDOW_INDEX_FACT: &str = "windowIndex";
@@ -34,7 +36,7 @@ mod tests {
     #[test]
     fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
         let mut unique = BTreeSet::new();
-        for reason in ALL {
+        for reason in ScheduleReason::CODES {
             assert!(reason.starts_with("TRANSCODE_SCHEDULE_"), "{reason}");
             assert!(
                 reason

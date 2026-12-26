@@ -1,4 +1,5 @@
 import type { ImportSourceFault } from "../types/import-history.ts";
+import { knownCode } from "./known-code.ts";
 
 /** Labels for every reason an import could not read its source. */
 export const IMPORT_SOURCE_FAULT_KEYS = {
@@ -28,7 +29,6 @@ export const IMPORT_SOURCE_FAULT_KEYS = {
 export function importSourceFaultLabelKey(
   code: string | null | undefined,
 ): string | null {
-  return code && Object.hasOwn(IMPORT_SOURCE_FAULT_KEYS, code)
-    ? IMPORT_SOURCE_FAULT_KEYS[code as ImportSourceFault]
-    : null;
+  const known = knownCode(IMPORT_SOURCE_FAULT_KEYS, code);
+  return known && IMPORT_SOURCE_FAULT_KEYS[known];
 }

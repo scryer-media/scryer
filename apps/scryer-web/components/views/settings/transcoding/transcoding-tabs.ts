@@ -1,4 +1,4 @@
-import { CalendarClock, FileSliders } from "lucide-react";
+import { CalendarClock, Disc3, FileSliders } from "lucide-react";
 import type { TranscodingSection } from "@/components/root/types";
 import type { RulePaneTab } from "@/components/views/settings/rule-pane-tabs";
 import { buildTranscodingPath } from "@/lib/utils/routing";
@@ -16,5 +16,11 @@ export const TRANSCODING_TABS: readonly RulePaneTab<TranscodingSection>[] = [
     labelKey: "transcoding.tab.profiles",
     icon: FileSliders,
     to: buildTranscodingPath("profiles"),
+  },
+  {
+    section: "optical",
+    labelKey: "transcoding.tab.optical",
+    icon: Disc3,
+    to: buildTranscodingPath("optical"),
   },
 ];

@@ -5,7 +5,9 @@ import type { Facet } from "@/lib/types/titles";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
+import { facetBadgeLabelKey } from "@/lib/facets/helpers";
 import { facetById } from "@/lib/facets/registry";
+import { facetBadgeClass } from "@/lib/facets/style";
 import { cn } from "@/lib/utils";
 
 /**
@@ -27,21 +29,6 @@ export type TitleCardCornerBadge = {
   pulse?: boolean;
 };
 
-const FACET_BADGE_CLASS: Record<Facet, string> = {
-  MOVIE:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-movie-rgb),0.96),rgba(var(--scry-facet-movie-rgb),0.72))] text-white",
-  SERIES:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-series-rgb),0.96),rgba(var(--scry-facet-series-rgb),0.72))] text-white",
-  ANIME:
-    "bg-[linear-gradient(135deg,rgba(var(--scry-facet-anime-rgb),0.96),rgba(var(--scry-facet-anime-rgb),0.72))] text-white",
-};
-
-const FACET_LABEL_KEY: Record<Facet, string> = {
-  MOVIE: "search.facetMovie",
-  SERIES: "search.facetSeries",
-  ANIME: "search.facetAnime",
-};
-
 function facetBadgeIcon(facet: Facet | null | undefined): LucideIcon | null {
   return facet ? (facetById(facet)?.icon ?? null) : null;
 }
@@ -60,6 +47,8 @@ export type TitleCardProps = {
   title: string;
   /** Release year (or any short subtitle), shown under the title. */
   year?: number | string | null;
+  /** One short line under the year, e.g. why a discovery item is shown (already localized). */
+  caption?: string | null;
   /** Facet drives the top-left badge label + color. */
   facet?: Facet | null;
   /** Override the badge text (already localized). Defaults to the facet label. */
@@ -115,6 +104,11 @@ export type TitleCardProps = {
   menuControl?: React.ReactNode;
   /** Click the card body (opens overview/detail). When omitted, the body is inert. */
   onOpen?: () => void;
+  /**
+   * The card body opens the detail even when the card has exactly one action;
+   * that action then keeps its own button. Needs `onOpen`.
+   */
+  openOnClick?: boolean;
   onAdd?: () => void;
   onRequest?: () => void;
   selected?: boolean;
@@ -148,6 +142,7 @@ export type TitleCardProps = {
 function TitleCardImpl({
   title,
   year,
+  caption,
   facet,
   facetLabel,
   posterUrl,
@@ -168,6 +163,7 @@ function TitleCardImpl({
   selectionControlShown,
   menuControl,
   onOpen,
+  openOnClick = false,
   onAdd,
   onRequest,
   selected = false,
@@ -175,10 +171,9 @@ function TitleCardImpl({
   interactiveProps,
 }: TitleCardProps) {
   const t = useTranslate();
-  const badgeLabel = facetLabel ?? (facet ? t(FACET_LABEL_KEY[facet]) : null);
-  const badgeColorClass = facet
-    ? FACET_BADGE_CLASS[facet]
-    : "bg-[rgba(4,6,12,0.82)] text-[var(--scry-muted2)]";
+  const badgeLabel =
+    facetLabel ?? (facet ? t(facetBadgeLabelKey(facet)) : null);
+  const badgeColorClass = facetBadgeClass(facet);
   const BadgeIcon = facetBadgeIcon(facet);
   const hasYear = year != null && `${year}`.trim() !== "";
   const hasPosterArt = Boolean(posterUrl);
@@ -186,7 +181,7 @@ function TitleCardImpl({
 
   // Exactly one action available → the whole card triggers it.
   const actionCount = requested ? 0 : Number(addable) + Number(requestable);
-  const wholeCardActs = actionCount === 1;
+  const wholeCardActs = actionCount === 1 && !(openOnClick && onOpen);
   const wholeCardHandler = wholeCardActs
     ? addable
       ? onAdd
@@ -209,6 +204,10 @@ function TitleCardImpl({
   // Reveal the centered action on the same hover/focus/selected cue.
   const revealClass = cn(
     "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100",
+    // With one action a tap anywhere on the card runs it, so the cue stays
+    // hidden on touch. With two, the buttons are the only way to reach them.
+    (actionCount > 1 || (actionCount === 1 && !wholeCardActs)) &&
+      "no-hover:opacity-100",
     selected && "opacity-100",
   );
   const actionBaseClass = cn(
@@ -220,7 +219,7 @@ function TitleCardImpl({
   // Individually interactive buttons (the rare add+request case).
   const actionButtonClass = cn(
     actionBaseClass,
-    "pointer-events-none hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:pointer-events-auto group-focus-within:pointer-events-auto",
+    "pointer-events-none hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:pointer-events-auto group-focus-within:pointer-events-auto no-hover:pointer-events-auto",
     selected && "pointer-events-auto",
   );
   const plusIconClass = compact ? "h-5 w-5" : "h-6 w-6";
@@ -256,7 +255,7 @@ function TitleCardImpl({
           className={cn(
             "absolute inset-0 bg-gradient-to-t from-black/75 via-black/5 to-transparent",
             revealBaseTextOnHover &&
-              "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100",
+              "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100",
           )}
         />
       </div>
@@ -294,7 +293,9 @@ function TitleCardImpl({
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-[8px] font-black uppercase tracking-[0.035em] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_rgba(0,0,0,0.22)]",
-              compact ? "px-2 py-1 text-[10px]" : "px-2.5 py-1 text-[11px]",
+              compact
+                ? "px-2 py-1 text-[10px] max-sm:text-[11px]"
+                : "px-2.5 py-1 text-[11px]",
               badgeColorClass,
             )}
           >
@@ -370,7 +371,7 @@ function TitleCardImpl({
                       onDismiss();
                     }}
                     className={cn(
-                      "pointer-events-auto flex items-center justify-center rounded-full border border-white/15 bg-[rgba(4,6,12,0.82)] text-white/80 opacity-0 transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-accent)] hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100",
+                      "pointer-events-auto flex items-center justify-center rounded-full border border-white/15 bg-[rgba(4,6,12,0.82)] text-white/80 opacity-0 transition hover:border-[var(--scry-accent)] hover:bg-[var(--scry-accent)] hover:text-primary-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:size-9 no-hover:opacity-100",
                       compact ? "h-6 w-6" : "h-7 w-7",
                       selected && "opacity-100",
                     )}
@@ -442,28 +443,32 @@ function TitleCardImpl({
             </span>
           ) : (
             <>
-              <ActionTooltip content={t("discovery.add")}>
-                <button
-                  type="button"
-                  onClick={onAdd}
-                  className={actionButtonClass}
-                  style={ACCENT_ACTION_STYLE}
-                  aria-label={`${t("discovery.add")}: ${title}`}
-                >
-                  <Plus className={plusIconClass} />
-                </button>
-              </ActionTooltip>
-              <ActionTooltip content={t("discovery.request")}>
-                <button
-                  type="button"
-                  onClick={onRequest}
-                  className={actionButtonClass}
-                  style={ACCENT_ACTION_STYLE}
-                  aria-label={`${t("discovery.request")}: ${title}`}
-                >
-                  <Send className={sendIconClass} />
-                </button>
-              </ActionTooltip>
+              {addable ? (
+                <ActionTooltip content={t("discovery.add")}>
+                  <button
+                    type="button"
+                    onClick={onAdd}
+                    className={actionButtonClass}
+                    style={ACCENT_ACTION_STYLE}
+                    aria-label={`${t("discovery.add")}: ${title}`}
+                  >
+                    <Plus className={plusIconClass} />
+                  </button>
+                </ActionTooltip>
+              ) : null}
+              {requestable ? (
+                <ActionTooltip content={t("discovery.request")}>
+                  <button
+                    type="button"
+                    onClick={onRequest}
+                    className={actionButtonClass}
+                    style={ACCENT_ACTION_STYLE}
+                    aria-label={`${t("discovery.request")}: ${title}`}
+                  >
+                    <Send className={sendIconClass} />
+                  </button>
+                </ActionTooltip>
+              ) : null}
             </>
           )}
         </div>
@@ -475,7 +480,7 @@ function TitleCardImpl({
           "pointer-events-none absolute inset-x-0 bottom-0 z-10 text-center",
           compact ? "px-2.5 pb-2.5" : "px-3 pb-3.5",
           revealBaseTextOnHover &&
-            "translate-y-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100",
+            "translate-y-2 opacity-0 transition duration-200 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 no-hover:translate-y-0 no-hover:opacity-100",
         )}
       >
         <p
@@ -499,6 +504,16 @@ function TitleCardImpl({
             )}
           >
             {year}
+          </p>
+        ) : null}
+        {caption ? (
+          <p
+            className={cn(
+              "mt-0.5 line-clamp-1 font-medium text-white/60",
+              compact ? "text-[10.5px] max-sm:text-[11px]" : "text-[11.5px]",
+            )}
+          >
+            {caption}
           </p>
         ) : null}
       </div>

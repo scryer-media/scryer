@@ -47,7 +47,7 @@ impl std::fmt::Debug for SubtitleDownloadSelection {
 fn normalize_language(lang: &str) -> AppResult<String> {
     let normalized = normalize_subtitle_language_code(lang).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_LANGUAGE_CODE_INVALID,
+            crate::SubtitleReason::SubtitleLanguageCodeInvalid,
             format!("invalid subtitle language code: {lang:?}"),
         )
     })?;
@@ -57,7 +57,7 @@ fn normalize_language(lang: &str) -> AppResult<String> {
         || !normalized.chars().all(|c| c.is_ascii_alphanumeric())
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_LANGUAGE_CODE_INVALID,
+            crate::SubtitleReason::SubtitleLanguageCodeInvalid,
             format!("invalid subtitle language code: {lang:?}"),
         ));
     }
@@ -69,7 +69,7 @@ fn normalize_language(lang: &str) -> AppResult<String> {
 fn validate_format(fmt: &str) -> AppResult<()> {
     if !is_supported_subtitle_format(fmt) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::SUBTITLE_FORMAT_UNSUPPORTED,
+            crate::SubtitleReason::SubtitleFormatUnsupported,
             format!("unsupported subtitle format: {fmt:?}"),
         ));
     }
@@ -111,7 +111,7 @@ pub fn build_subtitle_path(
 /// not download.
 pub(crate) fn existing_subtitle_refusal(dest: &Path) -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED,
+        crate::SubtitleReason::ExistingSubtitleNotDownloaded,
         format!(
             "a subtitle Scryer did not download already exists at {}",
             dest.display()
@@ -270,13 +270,13 @@ pub(crate) async fn fetch_subtitle_file(
 pub(crate) async fn clean_downloaded(
     cleaner: &dyn crate::SubtitleProviderClient,
     language: &str,
-    file: SubtitleFile,
+    mut file: SubtitleFile,
 ) -> SubtitleFile {
     if !file.format.eq_ignore_ascii_case("srt") {
         return file;
     }
     let request = crate::SubtitleCleanupInput {
-        content: file.content.clone(),
+        content: std::mem::take(&mut file.content).into(),
         format: file.format.clone(),
         language: language.to_string(),
         source: crate::SubtitleCleanupOrigin::Download,
@@ -295,10 +295,16 @@ pub(crate) async fn clean_downloaded(
                 ..file
             }
         }
-        Ok(_) => file,
+        Ok(_) => SubtitleFile {
+            content: request.content.into(),
+            ..file
+        },
         Err(error) => {
             tracing::warn!(language, %error, "subtitle cleanup failed; keeping the download as is");
-            file
+            SubtitleFile {
+                content: request.content.into(),
+                ..file
+            }
         }
     }
 }
@@ -384,7 +390,7 @@ mod tests {
             if self.fail {
                 return Err(AppError::Repository("synthetic cleanup failure".into()));
             }
-            let text = String::from_utf8(request.content.clone()).unwrap();
+            let text = String::from_utf8(request.content.to_vec()).unwrap();
             Ok(crate::SubtitleCleanupOutput {
                 content: text.replace("Iike", "like").into_bytes(),
                 format: request.format.clone(),
@@ -524,8 +530,11 @@ mod tests {
 
         assert_eq!(failure.stage, SubtitleDownloadStage::Save);
         assert_eq!(
-            failure.error.validation_reason(),
-            Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+            failure
+                .error
+                .validation_reason()
+                .and_then(crate::SubtitleReason::parse),
+            Some(crate::SubtitleReason::ExistingSubtitleNotDownloaded)
         );
         assert_eq!(std::fs::read(&operator_file).unwrap(), b"operator subtitle");
         assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour subtitle");

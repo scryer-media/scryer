@@ -8,7 +8,7 @@ use scryer_application::disk::{
 use scryer_application::stored_paths::stored_path_to_path_buf;
 use scryer_application::{
     AppError, AppResult, ImportFilePermissions, LibraryRenamer, RenameApplyItemResult,
-    RenameApplyStatus, RenamePlan, RenameWriteAction,
+    RenameApplyStatus, RenamePlan, RenameReason, RenameWriteAction,
 };
 
 pub struct FileSystemLibraryRenamer;
@@ -94,7 +94,7 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                 && primary_outcomes.get(primary) != Some(&RenameApplyStatus::Applied)
             {
                 result.status = RenameApplyStatus::Skipped;
-                result.reason_code = "companion_primary_not_applied".into();
+                result.reason_code = RenameReason::CompanionPrimaryNotApplied.into();
                 result.error_message =
                     Some("companion left in place because its media file did not move".to_string());
                 slots[index] = Some(result);
@@ -114,13 +114,13 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                 }
                 RenameWriteAction::Replace => {
                     result.status = RenameApplyStatus::Failed;
-                    result.reason_code = "replace_not_supported".into();
+                    result.reason_code = RenameReason::ReplaceNotSupported.into();
                     result.error_message = Some("rename replace action is not supported".into());
                 }
                 RenameWriteAction::Move => {
                     let Some(target) = item.proposed_path.as_deref() else {
                         result.status = RenameApplyStatus::Failed;
-                        result.reason_code = "missing_target".into();
+                        result.reason_code = RenameReason::MissingTarget.into();
                         result.error_message =
                             Some("rename target path missing for move action".into());
                         if item.companion_of.is_none() {
@@ -137,8 +137,7 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                         && primary_outcomes.get(occupant) != Some(&RenameApplyStatus::Applied)
                     {
                         result.status = RenameApplyStatus::Skipped;
-                        result.reason_code =
-                            scryer_application::RENAME_COLLISION_WITH_OTHER_EPISODE.into();
+                        result.reason_code = RenameReason::CollisionWithOtherEpisode.into();
                         result.error_message = Some(
                             "left in place because the file at its destination did not move"
                                 .to_string(),
@@ -158,9 +157,9 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                         prepare_move_target(&item.current_path, target, permissions).await;
                     let read = match prepared {
                         Ok(read) => read,
-                        Err((reason_code, message)) => {
+                        Err((reason, message)) => {
                             result.status = RenameApplyStatus::Failed;
-                            result.reason_code = reason_code;
+                            result.reason_code = reason.into();
                             result.error_message = Some(message);
                             if item.companion_of.is_none() {
                                 primary_outcomes.insert(&item.current_path, result.status.clone());
@@ -184,8 +183,8 @@ impl LibraryRenamer for FileSystemLibraryRenamer {
                         Err(err) => {
                             result.status = RenameApplyStatus::Failed;
                             result.reason_code = match err.refused {
-                                Refused::LinkNotFollowed => reason::DISK_LINK_NOT_FOLLOWED,
-                                _ => "rename_io_failed",
+                                Refused::LinkNotFollowed => RenameReason::LinkNotFollowed,
+                                _ => RenameReason::IoFailed,
                             }
                             .into();
                             result.error_message = Some(err.to_string());
@@ -237,19 +236,19 @@ async fn prepare_move_target(
     current_path: &str,
     target_path: &str,
     permissions: &ImportFilePermissions,
-) -> Result<ReadBefore, (String, String)> {
+) -> Result<ReadBefore, (RenameReason, String)> {
     let source = stored_path_to_path_buf(current_path);
     let reading = Disk::process().uncached(&source).await;
     if reading.exists() != Some(true) {
         let absence = reading.describe_absence();
         return Err((
-            "source_missing".to_string(),
+            RenameReason::SourceMissing,
             format!("rename source is unreadable: {current_path}: {absence}"),
         ));
     }
     if reading.is(EntryKind::Directory) {
         return Err((
-            "source_not_file".to_string(),
+            RenameReason::SourceNotFile,
             format!("rename source is not a file: {current_path}"),
         ));
     }
@@ -268,10 +267,10 @@ async fn prepare_move_target(
             // A title folder still a link keeps the disk's own reason: the
             // rename waits for a library scan or refresh to convert it.
             let code = match err.reason() {
-                reason::DISK_LINK_NOT_FOLLOWED => reason::DISK_LINK_NOT_FOLLOWED,
-                _ => "target_parent_unwritable",
+                reason::DISK_LINK_NOT_FOLLOWED => RenameReason::LinkNotFollowed,
+                _ => RenameReason::TargetParentUnwritable,
             };
-            (code.to_string(), format!("could not create {err}"))
+            (code, format!("could not create {err}"))
         })?;
         for directory in &created {
             crate::workflow::file_importer::apply_directory_permissions_best_effort(
@@ -287,7 +286,7 @@ async fn prepare_move_target(
             .await
     {
         return Err((
-            "target_exists".to_string(),
+            RenameReason::TargetExists,
             format!("rename target already exists: {target_path}"),
         ));
     }
@@ -435,7 +434,7 @@ mod tests {
                 proposed_path: Some(proposed.to_string_lossy().into_owned()),
                 normalized_filename: None,
                 collision: false,
-                reason_code: "rename_move".to_string(),
+                reason_code: RenameReason::Move.into(),
                 write_action: RenameWriteAction::Move,
                 source_size_bytes: None,
                 source_mtime_unix_ms: None,
@@ -472,7 +471,7 @@ mod tests {
             .expect("apply should report per-item outcomes");
 
         assert_eq!(results[0].status, RenameApplyStatus::Failed);
-        assert_eq!(results[0].reason_code, "target_exists");
+        assert_eq!(results[0].reason_code, RenameReason::TargetExists.into());
         assert_eq!(results[1].status, RenameApplyStatus::Applied);
         assert_eq!(
             std::fs::read(&blocked_target).expect("occupied target intact"),
@@ -498,7 +497,7 @@ mod tests {
                     proposed_path: Some(proposed.to_string_lossy().into_owned()),
                     normalized_filename: None,
                     collision: false,
-                    reason_code: "rename_move".to_string(),
+                    reason_code: RenameReason::Move.into(),
                     write_action: RenameWriteAction::Move,
                     source_size_bytes: None,
                     source_mtime_unix_ms: None,
@@ -578,7 +577,10 @@ mod tests {
                 .await
                 .expect("per-item outcomes");
             assert_eq!(results[0].status, RenameApplyStatus::Failed);
-            assert_eq!(results[0].reason_code, reason::DISK_LINK_NOT_FOLLOWED);
+            assert_eq!(
+                results[0].reason_code.code(),
+                reason::DISK_LINK_NOT_FOLLOWED
+            );
             let message = results[0].error_message.as_deref().unwrap_or_default();
             assert!(message.contains("library scan or refresh"), "{message}");
         }
@@ -662,12 +664,12 @@ mod tests {
             .expect("apply reports per-item outcomes");
 
         assert_eq!(results[0].status, RenameApplyStatus::Failed);
-        assert_eq!(results[0].reason_code, "target_exists");
+        assert_eq!(results[0].reason_code, RenameReason::TargetExists.into());
         for result in &results[1..] {
             assert_eq!(result.status, RenameApplyStatus::Skipped);
             assert_eq!(
                 result.reason_code,
-                scryer_application::RENAME_COLLISION_WITH_OTHER_EPISODE
+                RenameReason::CollisionWithOtherEpisode.into()
             );
         }
         assert_eq!(std::fs::read(&taken).expect("intact"), b"untracked");

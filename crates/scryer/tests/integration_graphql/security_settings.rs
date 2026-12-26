@@ -1005,7 +1005,7 @@ async fn security_exec_from_host(
     host: &str,
 ) -> Value {
     let request =
-        async_graphql::Request::new(query)
+        graphql_turbo::Request::new(query)
             .data(user)
             .data(scryer_interface::context::RequestHost(Some(
                 host.to_string(),
@@ -1294,6 +1294,42 @@ async fn graphql_delay_profiles_round_trip() {
     .await;
     assert_no_errors(&delete);
     assert_eq!(delete["data"]["deleteDelayProfile"]["id"], "balanced-delay");
+}
+
+#[tokio::test]
+async fn graphql_a_delay_profile_with_unreadable_facets_reads_as_off_and_cannot_be_turned_on() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let mut input = scoped_delay_profile_input(Some(Vec::new()));
+    input["input"]["appliesToFacets"] = json!(["MOVIE"]);
+    let saved = gql(&ctx, UPSERT_SCOPED_DELAY_PROFILE, input.clone()).await;
+    assert_no_errors(&saved);
+    assert_eq!(saved["data"]["upsertDelayProfile"]["enabled"], true);
+    sqlx::query("UPDATE delay_profile_facets SET facet = 'unknown'")
+        .execute(&ctx.db.pool)
+        .await
+        .expect("fixture facet is written");
+
+    let read = gql(
+        &ctx,
+        "{ delayProfiles { appliesToFacets facetsUnreadable enabled } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&read);
+    assert_eq!(
+        read["data"]["delayProfiles"],
+        json!([{ "appliesToFacets": [], "facetsUnreadable": true, "enabled": false }])
+    );
+
+    input["input"]["appliesToFacets"] = json!([]);
+    let refused = gql(&ctx, UPSERT_SCOPED_DELAY_PROFILE, input).await;
+    let extensions = &refused["errors"][0]["extensions"];
+    assert_eq!(extensions["code"], "VALIDATION_ERROR", "{refused}");
+    assert_eq!(
+        extensions["reason"], "SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE",
+        "{refused}"
+    );
 }
 
 const UPSERT_SCOPED_DELAY_PROFILE: &str = r#"

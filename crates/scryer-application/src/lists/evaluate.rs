@@ -17,7 +17,9 @@
 //!    that was later deleted from the library is not settled: the sync leaves
 //!    that row out, so the item is weighed again as if new;
 //! 5. the gateway could not resolve it → `Unresolved`, retried next sync;
-//! 6. otherwise it is a candidate.
+//! 6. an adult title, or one the gateway does not answer for, when the person
+//!    the list is weighed for is not shown adult titles → `Filtered`;
+//! 7. otherwise it is a candidate.
 //!
 //! The per-sync cap is applied last, to candidates only, in list order: the
 //! first `max_per_sync` are acted on and the rest stay `Pending` for the next
@@ -29,10 +31,73 @@ use scryer_domain::{
     ListCounts, ListExclusion, ListFilter, ListMembership, ListMembershipState, ListSubscription,
 };
 
-use super::resolve::ResolvedItem;
+use super::resolve::{ListItemResolver, ResolvedItem};
+use crate::{AdultTitles, AppResult};
 
 /// Why an item was filtered. Stored on the membership row.
 pub const NO_ROUTE_REASON: &str = "no_route";
+
+/// Why a title a list would have added stays out for a person who is not shown
+/// adult titles. The codes are the ones the adult exclusion filter stores, so
+/// a membership row reads alike whichever of the two kept the title out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AdultLeftOut {
+    /// The metadata gateway marks the title adult.
+    Adult,
+    /// The gateway did not say. The title stays out until a sync learns.
+    Unknown,
+}
+
+impl AdultLeftOut {
+    const ALL: [Self; 2] = [Self::Adult, Self::Unknown];
+
+    pub(crate) const fn code(self) -> &'static str {
+        match self {
+            Self::Adult => "adult",
+            Self::Unknown => "missing_adult",
+        }
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.code() == code)
+    }
+
+    /// Why `row` was kept out as adult, or `None` when it was not.
+    pub(crate) fn of(row: &ListMembership) -> Option<Self> {
+        if row.state != ListMembershipState::Filtered {
+            return None;
+        }
+        row.state_reason.as_deref().and_then(Self::parse)
+    }
+
+    /// Why `item` may not be added for a person who is not shown adult titles.
+    fn judge(item: &ResolvedItem) -> Option<Self> {
+        match &item.facts {
+            Some(facts) if facts.is_adult => Some(Self::Adult),
+            Some(_) => None,
+            None => Some(Self::Unknown),
+        }
+    }
+}
+
+/// The rows of a list that a person who follows `adult_titles` may read. A
+/// person who is not shown adult titles does not see one the gateway marks
+/// adult, nor one it has not answered for, unless that one is a title in a
+/// library they can see, which `in_visible_library` tells by title id.
+pub(crate) fn rows_shown_with(
+    adult_titles: AdultTitles,
+    mut rows: Vec<ListMembership>,
+    in_visible_library: impl Fn(&str) -> bool,
+) -> Vec<ListMembership> {
+    if !adult_titles.included() {
+        rows.retain(|row| {
+            row.is_adult
+                .is_some_and(|is_adult| adult_titles.shows(is_adult))
+                || row.title_id.as_deref().is_some_and(&in_visible_library)
+        });
+    }
+    rows
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ItemDecision {
@@ -60,8 +125,68 @@ pub struct EvaluatedItem {
     pub decision: ItemDecision,
 }
 
-/// Decide every item. `memberships` is keyed by item key.
-pub fn evaluate(
+/// Decide every item for a person who follows `adult_titles`: the viewer of a
+/// preview, the owner of a list being synced. `memberships` is keyed by item
+/// key.
+///
+/// A person who is not shown adult titles never gets one as a candidate. The
+/// gateway is asked about the would-be candidates whose details are not known
+/// yet, together, and a title it does not answer for stays out too. Items that
+/// are settled, excluded or already in a library are decided as for anyone.
+pub(crate) async fn evaluate_for(
+    adult_titles: AdultTitles,
+    subscription: &ListSubscription,
+    mut items: Vec<ResolvedItem>,
+    exclusions: &[ListExclusion],
+    memberships: &HashMap<String, ListMembership>,
+    resolver: &dyn ListItemResolver,
+) -> AppResult<Vec<EvaluatedItem>> {
+    if !adult_titles.included() {
+        let (positions, mut unknown): (Vec<usize>, Vec<ResolvedItem>) = items
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| {
+                item.facts.is_none()
+                    && decide(subscription, item, exclusions, memberships)
+                        == ItemDecision::Candidate
+            })
+            .map(|(index, item)| (index, item.clone()))
+            .unzip();
+        if !unknown.is_empty() {
+            resolver.enrich(&mut unknown).await?;
+            for (index, enriched) in positions.into_iter().zip(unknown) {
+                items[index].facts = enriched.facts;
+            }
+        }
+    }
+    Ok(weigh(
+        adult_titles,
+        subscription,
+        items,
+        exclusions,
+        memberships,
+    ))
+}
+
+/// The decisions with nobody's adult choice in play.
+#[cfg(test)]
+pub(crate) fn evaluate(
+    subscription: &ListSubscription,
+    items: Vec<ResolvedItem>,
+    exclusions: &[ListExclusion],
+    memberships: &HashMap<String, ListMembership>,
+) -> Vec<EvaluatedItem> {
+    weigh(
+        AdultTitles::Include,
+        subscription,
+        items,
+        exclusions,
+        memberships,
+    )
+}
+
+fn weigh(
+    adult_titles: AdultTitles,
     subscription: &ListSubscription,
     items: Vec<ResolvedItem>,
     exclusions: &[ListExclusion],
@@ -73,6 +198,14 @@ pub fn evaluate(
         .into_iter()
         .map(|item| {
             let mut decision = decide(subscription, &item, exclusions, memberships);
+            if decision == ItemDecision::Candidate
+                && !adult_titles.included()
+                && let Some(left_out) = AdultLeftOut::judge(&item)
+            {
+                decision = ItemDecision::Filtered {
+                    reason: left_out.code().into(),
+                };
+            }
             if decision == ItemDecision::Candidate
                 && let Some(id) = item.smg_title_id
                 && !candidate_ids.insert(id)
@@ -423,7 +556,7 @@ fn filter_label(filter: &ListFilter) -> String {
         ListFilter::RecapPolicy { .. } => "recap",
         ListFilter::Ratings { .. } => "rating",
         ListFilter::ExcludeCanonicalTags { .. } => "genre",
-        ListFilter::ExcludeAdult { .. } => "adult",
+        ListFilter::ExcludeAdult { .. } => AdultLeftOut::Adult.code(),
         ListFilter::RatingAtLeast { .. } => "rating",
         ListFilter::ReleaseYear { .. } => "release_year",
         ListFilter::ExcludeGenres { .. } => "genre",

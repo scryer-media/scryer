@@ -30,7 +30,7 @@ import {
   type MediaInfoFileDetails,
   type MediaInfoSection,
 } from "@/lib/utils/media-info-format";
-import { cn } from "@/lib/utils";
+import { probeWarningText } from "@/lib/utils/probe-warning";
 
 type Translate = (
   key: string,
@@ -89,21 +89,6 @@ const FILE_ROLE_KEYS: Record<string, string> = {
   primary: "mediaFile.primary",
   additional: "mediaFile.additional",
 };
-
-/**
- * Below `sm` a track table drops its header row and each row becomes a block
- * of lines, every cell showing its column's name beside the value.
- */
-const STACKED_TABLE_CLASS = "max-sm:block";
-const STACKED_HEADER_CLASS = "max-sm:hidden";
-const STACKED_BODY_CLASS = "max-sm:block";
-const STACKED_ROW_CLASS = "max-sm:block max-sm:py-2";
-const STACKED_CELL_CLASS =
-  "max-sm:[overflow-wrap:anywhere] max-sm:grid max-sm:grid-cols-[7rem_minmax(0,1fr)] max-sm:gap-3 max-sm:py-1 max-sm:before:font-medium max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]";
-const STACKED_NAME_CELL_CLASS = cn(
-  STACKED_CELL_CLASS,
-  "[overflow-wrap:anywhere] sm:min-w-32",
-);
 
 export function MediaInfoDialog({
   open,
@@ -178,7 +163,7 @@ export function MediaInfoDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="media-info-dialog"
-        className="max-h-[85vh] overflow-y-auto sm:max-w-3xl"
+        className="sm:max-h-[85dvh] sm:max-w-3xl"
       >
         <DialogHeader className="min-w-0">
           <DialogTitle className="break-all">
@@ -206,8 +191,8 @@ export function MediaInfoDialog({
               id="media-info-audio"
               heading={t("mediaInfo.sectionAudio")}
             >
-              <Table density="dense" className={STACKED_TABLE_CLASS}>
-                <TableHeader className={STACKED_HEADER_CLASS}>
+              <Table stacked density="dense">
+                <TableHeader>
                   <TableRow>
                     <TableHead>{t("mediaInfo.colIndex")}</TableHead>
                     <TableHead>{t("mediaInfo.colLanguage")}</TableHead>
@@ -221,74 +206,43 @@ export function MediaInfoDialog({
                     <TableHead>{t("mediaInfo.colName")}</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody className={STACKED_BODY_CLASS}>
+                <TableBody>
                   {audio.map((track) => (
-                    <TableRow
-                      key={track.index}
-                      data-ui="media-info-row"
-                      className={STACKED_ROW_CLASS}
-                    >
-                      <TableCell
-                        data-label={t("mediaInfo.colIndex")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                    <TableRow key={track.index} data-ui="media-info-row">
+                      <TableCell data-label={t("mediaInfo.colIndex")}>
                         {track.index}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colLanguage")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colLanguage")}>
                         {track.languageInferred ? (
                           <em>{track.language}*</em>
                         ) : (
                           track.language
                         )}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colCodec")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colCodec")}>
                         {track.codec ?? "—"}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colProfile")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colProfile")}>
                         {track.profile ?? "—"}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colChannels")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colChannels")}>
                         {track.channels ?? "—"}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colBitrate")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colBitrate")}>
                         {track.bitrate ?? "—"}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colSampleRate")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colSampleRate")}>
                         {track.sampleRate ?? "—"}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colSampleDepth")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colSampleDepth")}>
                         {track.sampleDepth ?? "—"}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colRoles")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colRoles")}>
                         {track.roleKeys.map((key) => t(key)).join(", ") || "—"}
                       </TableCell>
                       <TableCell
                         data-label={t("mediaInfo.colName")}
-                        className={STACKED_NAME_CELL_CLASS}
+                        className="[overflow-wrap:anywhere] sm:min-w-32"
                       >
                         {track.name ?? "—"}
                       </TableCell>
@@ -312,8 +266,8 @@ export function MediaInfoDialog({
               id="media-info-subtitles"
               heading={t("mediaInfo.sectionSubtitles")}
             >
-              <Table density="dense" className={STACKED_TABLE_CLASS}>
-                <TableHeader className={STACKED_HEADER_CLASS}>
+              <Table stacked density="dense">
+                <TableHeader>
                   <TableRow>
                     <TableHead>{t("mediaInfo.colIndex")}</TableHead>
                     <TableHead>{t("mediaInfo.colLanguage")}</TableHead>
@@ -323,46 +277,27 @@ export function MediaInfoDialog({
                     <TableHead>{t("mediaInfo.colName")}</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody className={STACKED_BODY_CLASS}>
+                <TableBody>
                   {subtitles.map((track) => (
-                    <TableRow
-                      key={track.index}
-                      data-ui="media-info-row"
-                      className={STACKED_ROW_CLASS}
-                    >
-                      <TableCell
-                        data-label={t("mediaInfo.colIndex")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                    <TableRow key={track.index} data-ui="media-info-row">
+                      <TableCell data-label={t("mediaInfo.colIndex")}>
                         {track.index}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colLanguage")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colLanguage")}>
                         {track.language}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colCodec")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colCodec")}>
                         {track.codec}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colForced")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colForced")}>
                         {track.forced ? labels.yes : labels.no}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colDefault")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colDefault")}>
                         {track.default ? labels.yes : labels.no}
                       </TableCell>
                       <TableCell
                         data-label={t("mediaInfo.colName")}
-                        className={STACKED_NAME_CELL_CLASS}
+                        className="[overflow-wrap:anywhere] sm:min-w-32"
                       >
                         {track.name ?? "—"}
                       </TableCell>
@@ -411,8 +346,8 @@ export function MediaInfoDialog({
               id="media-info-chapters"
               heading={t("mediaInfo.sectionChapters")}
             >
-              <Table density="dense" className={STACKED_TABLE_CLASS}>
-                <TableHeader className={STACKED_HEADER_CLASS}>
+              <Table stacked density="dense">
+                <TableHeader>
                   <TableRow>
                     <TableHead>{t("mediaInfo.colIndex")}</TableHead>
                     <TableHead>{t("mediaInfo.colStart")}</TableHead>
@@ -420,34 +355,21 @@ export function MediaInfoDialog({
                     <TableHead>{t("mediaInfo.colTitle")}</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody className={STACKED_BODY_CLASS}>
+                <TableBody>
                   {chapters.map((chapter) => (
-                    <TableRow
-                      key={chapter.index}
-                      data-ui="media-info-row"
-                      className={STACKED_ROW_CLASS}
-                    >
-                      <TableCell
-                        data-label={t("mediaInfo.colIndex")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                    <TableRow key={chapter.index} data-ui="media-info-row">
+                      <TableCell data-label={t("mediaInfo.colIndex")}>
                         {chapter.index}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colStart")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colStart")}>
                         {chapter.start}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colEnd")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colEnd")}>
                         {chapter.end ?? "—"}
                       </TableCell>
                       <TableCell
                         data-label={t("mediaInfo.colTitle")}
-                        className={STACKED_NAME_CELL_CLASS}
+                        className="[overflow-wrap:anywhere] sm:min-w-32"
                       >
                         {chapter.title ?? "—"}
                       </TableCell>
@@ -463,37 +385,27 @@ export function MediaInfoDialog({
               id="media-info-attachments"
               heading={t("mediaInfo.sectionAttachments")}
             >
-              <Table density="dense" className={STACKED_TABLE_CLASS}>
-                <TableHeader className={STACKED_HEADER_CLASS}>
+              <Table stacked density="dense">
+                <TableHeader>
                   <TableRow>
                     <TableHead>{t("mediaInfo.colName")}</TableHead>
                     <TableHead>{t("mediaInfo.colType")}</TableHead>
                     <TableHead>{t("mediaInfo.colSize")}</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody className={STACKED_BODY_CLASS}>
+                <TableBody>
                   {attachments.map((attachment) => (
-                    <TableRow
-                      key={attachment.id}
-                      data-ui="media-info-row"
-                      className={STACKED_ROW_CLASS}
-                    >
+                    <TableRow key={attachment.id} data-ui="media-info-row">
                       <TableCell
                         data-label={t("mediaInfo.colName")}
-                        className={STACKED_NAME_CELL_CLASS}
+                        className="[overflow-wrap:anywhere] sm:min-w-32"
                       >
                         {attachment.name}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colType")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colType")}>
                         {attachment.mediaType ?? "—"}
                       </TableCell>
-                      <TableCell
-                        data-label={t("mediaInfo.colSize")}
-                        className={STACKED_CELL_CLASS}
-                      >
+                      <TableCell data-label={t("mediaInfo.colSize")}>
                         {attachment.size ?? "—"}
                       </TableCell>
                     </TableRow>
@@ -534,7 +446,9 @@ export function MediaInfoDialog({
                 <p>{t("mediaFile.analysisBudgetExhausted")}</p>
               ) : null}
               {attempt.report.warnings.map((warning, index) => (
-                <p key={`${warning.code}-${index}`}>{warning.message}</p>
+                <p key={`${warning.code}-${index}`}>
+                  {probeWarningText(warning, t)}
+                </p>
               ))}
             </div>
           ) : null}

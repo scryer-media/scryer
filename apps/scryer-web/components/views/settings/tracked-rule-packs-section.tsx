@@ -257,19 +257,19 @@ function PackFacets({
 function ChangeSummary({ preview }: { preview: TrackedRulePackPreview }) {
   const t = useTranslate();
   const groups = [
-    ["Added", preview.addedTemplateIds],
-    ["Changed", preview.changedTemplateIds],
-    ["Removed", preview.removedTemplateIds],
+    ["rulePacks.changesAdded", preview.addedTemplateIds],
+    ["rulePacks.changesChanged", preview.changedTemplateIds],
+    ["rulePacks.changesRemoved", preview.removedTemplateIds],
   ] as const;
   return (
     <div className="space-y-2 text-xs text-muted-foreground">
       <p>
         {t("label.version")} {preview.version} {t("uiText.isReadyToApply")}
       </p>
-      {groups.map(([label, templateIds]) => (
-        <div key={label}>
+      {groups.map(([labelKey, templateIds]) => (
+        <div key={labelKey}>
           <span className="font-medium text-foreground">
-            {label} ({templateIds.length})
+            {t(labelKey, { count: templateIds.length })}
           </span>
           {templateIds.length > 0 ? (
             <p className="mt-1 break-words">{templateIds.join(", ")}</p>
@@ -464,8 +464,9 @@ export function TrackedRulePacksSection({
       </div>
       <div className={`overflow-x-auto ${TABLE_FRAME_CLASS}`}>
         <Table
+          stacked
           layout="fixed"
-          className="min-w-[1080px]"
+          className="sm:min-w-[1080px]"
           aria-label={t("uiAttr.Installed_rule_packs")}
           {...menuGesture}
         >
@@ -508,14 +509,14 @@ export function TrackedRulePacksSection({
                       RECORD_MENU_CLASS,
                     )}
                   >
-                    <TableCell className="py-0">
+                    <TableCell data-label={t("uiText.pack")} className="py-0">
                       <button
                         id={selectorId(
                           "settings-tracked-rule-pack-disclosure",
                           pack.packId,
                         )}
                         type="button"
-                        className="flex w-full items-center gap-2 py-3 text-left"
+                        className="flex w-full items-center gap-2 text-left sm:py-3"
                         aria-expanded={expanded}
                         aria-controls={detailId}
                         onClick={() => togglePack(pack.packId)}
@@ -538,7 +539,10 @@ export function TrackedRulePacksSection({
                         </span>
                       </button>
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell
+                      data-label={t("label.version")}
+                      className="text-sm text-muted-foreground"
+                    >
                       <span className="block text-foreground">
                         {pack.version}
                       </span>
@@ -554,10 +558,16 @@ export function TrackedRulePacksSection({
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-center tabular-nums text-muted-foreground">
+                    <TableCell
+                      data-label={t("nav.rules")}
+                      className="text-center tabular-nums text-muted-foreground"
+                    >
                       {pack.members.length}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell
+                      data-label={t("uiText.lastUpdated")}
+                      className="text-sm text-muted-foreground"
+                    >
                       {pack.lastUpdated ? (
                         <time dateTime={pack.lastUpdated}>
                           {formatUiDateTime(pack.lastUpdated, dateTimeFormat, {
@@ -568,7 +578,10 @@ export function TrackedRulePacksSection({
                         "—"
                       )}
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell
+                      data-label={t("uiText.autoUpdate")}
+                      className="text-center"
+                    >
                       {canManage ? (
                         <div className="inline-flex items-center">
                           <Checkbox
@@ -586,13 +599,20 @@ export function TrackedRulePacksSection({
                         </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">
-                          {pack.autoUpdate ? "On" : "Off"}
+                          {t(
+                            pack.autoUpdate
+                              ? "settings.collectionPosters.on"
+                              : "settings.collectionPosters.off",
+                          )}
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell
+                      data-label={t("label.actions")}
+                      className="text-right"
+                    >
                       {canManage ? (
-                        <div className="flex justify-end gap-2">
+                        <div className="flex gap-2 sm:justify-end">
                           <TextActionButton
                             id={selectorId(
                               "settings-tracked-rule-pack-update",
@@ -610,7 +630,7 @@ export function TrackedRulePacksSection({
                               "settings-tracked-rule-pack-uninstall",
                               pack.packId,
                             )}
-                            label={`Uninstall ${pack.name}`}
+                            label={`${t("uiAttr.Uninstall")}: ${pack.name}`}
                             tone="delete"
                             disabled={busy}
                             onClick={() => setPendingUninstall(pack)}
@@ -623,7 +643,7 @@ export function TrackedRulePacksSection({
                   </TableRow>
                   {expanded ? (
                     <TableRow id={detailId} data-ui="settings-table-row">
-                      <TableCell colSpan={6} className="p-4">
+                      <TableCell colSpan={6} className="p-4 max-sm:p-2">
                         {pack.lastError ? (
                           <p className="mb-3 text-xs text-[var(--scry-danger-text)]">
                             {pack.lastError}
@@ -639,9 +659,10 @@ export function TrackedRulePacksSection({
                           />
                         ) : null}
                         <Table
+                          stacked
                           layout="fixed"
                           density="dense"
-                          aria-label={`${pack.name} rules`}
+                          aria-label={`${t("nav.rules")}: ${pack.name}`}
                           wrapperClassName={TABLE_FRAME_CLASS}
                         >
                           <TableHeader>
@@ -684,7 +705,12 @@ export function TrackedRulePacksSection({
                                     )}
                                     className={RECORD_MENU_CLASS}
                                   >
-                                    <TableCell className="font-medium">
+                                    <TableCell
+                                      data-label={t(
+                                        "settings.lifecyclePreviewRuleSelect",
+                                      )}
+                                      className="font-medium"
+                                    >
                                       {member.name ?? member.templateId}
                                       {member.removed ? (
                                         <Badge tone="neutral" className="ml-2">
@@ -692,10 +718,15 @@ export function TrackedRulePacksSection({
                                         </Badge>
                                       ) : null}
                                     </TableCell>
-                                    <TableCell className="text-muted-foreground">
+                                    <TableCell
+                                      data-label={t("settings.ruleDescription")}
+                                      className="text-muted-foreground"
+                                    >
                                       {member.description || "—"}
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell
+                                      data-label={t("system.facetLabel")}
+                                    >
                                       <MemberFacets
                                         member={member}
                                         editable={
@@ -718,7 +749,11 @@ export function TrackedRulePacksSection({
                                         }
                                       />
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell
+                                      data-label={t(
+                                        "settings.rulePackTagFilter",
+                                      )}
+                                    >
                                       {member.tagFilterSupported &&
                                       !member.removed &&
                                       !missingRule ? (
@@ -749,9 +784,12 @@ export function TrackedRulePacksSection({
                                         </span>
                                       )}
                                     </TableCell>
-                                    <TableCell className="text-center">
+                                    <TableCell
+                                      data-label={t("label.enabled")}
+                                      className="text-center"
+                                    >
                                       <Checkbox
-                                        aria-label={`Enabled: ${member.name ?? member.templateId}`}
+                                        aria-label={`${t("label.enabled")}: ${member.name ?? member.templateId}`}
                                         checked={member.enabled ?? false}
                                         disabled={
                                           !canManage ||
@@ -764,8 +802,11 @@ export function TrackedRulePacksSection({
                                         }
                                       />
                                     </TableCell>
-                                    <TableCell className="text-right">
-                                      <div className="flex justify-end gap-1">
+                                    <TableCell
+                                      data-label={t("label.actions")}
+                                      className="text-right"
+                                    >
+                                      <div className="flex gap-1 sm:justify-end">
                                         <Button
                                           id={selectorId(
                                             "settings-tracked-rule-pack-test",
@@ -792,7 +833,7 @@ export function TrackedRulePacksSection({
                                               "settings-tracked-rule-pack-copy",
                                               member.templateId,
                                             )}
-                                            label={`Copy ${member.name ?? member.templateId} as custom`}
+                                            label={`${t("settings.ruleCopyAsCustom")}: ${member.name ?? member.templateId}`}
                                             tone="neutral"
                                             disabled={missingRule || memberBusy}
                                             onClick={() => onCopyMember(member)}
@@ -843,7 +884,7 @@ export function TrackedRulePacksSection({
         title={t("uiAttr.Apply_rule_pack_update")}
         description={
           preview
-            ? `Review changes for ${preview.pack.name} before applying.`
+            ? t("rulePacks.reviewChanges", { name: preview.pack.name })
             : ""
         }
         confirmLabel={t("uiAttr.Apply_update")}
@@ -864,7 +905,7 @@ export function TrackedRulePacksSection({
         title={t("uiAttr.Uninstall_rule_pack")}
         description={
           pendingUninstall
-            ? `Remove ${pendingUninstall.name} and its tracked rules? Custom copies remain.`
+            ? t("rulePacks.removeConfirm", { name: pendingUninstall.name })
             : ""
         }
         confirmLabel={t("uiAttr.Uninstall")}

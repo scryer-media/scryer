@@ -154,12 +154,6 @@ pub(crate) fn detect_interpreters(
         .collect()
 }
 
-/// Whether Scryer runs from its container image.
-fn running_in_container_image() -> bool {
-    std::env::var_os(crate::application_upgrade::SCRYER_PRODUCT.package_env)
-        .is_some_and(|package| package == "docker")
-}
-
 /// Detect against this process's own environment. Looks files up on local
 /// disk, so it runs off the async runtime.
 pub(crate) fn detect_on_this_host(pins: &InterpreterConfig) -> ScriptInterpreterReport {
@@ -173,7 +167,7 @@ pub(crate) fn detect_on_this_host(pins: &InterpreterConfig) -> ScriptInterpreter
         is_file: &is_file,
     };
     ScriptInterpreterReport {
-        containerized: running_in_container_image(),
+        containerized: crate::application_upgrade::runs_from_container_image(),
         interpreters: detect_interpreters(pins, &host),
     }
 }

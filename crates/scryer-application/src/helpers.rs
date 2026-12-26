@@ -473,6 +473,14 @@ impl HashDomain {
     }
 }
 
+/// A value could not be encoded into the bytes an identity is taken over: a
+/// hash input, a fingerprint, or a key. The caller refuses or skips the work;
+/// it never hashes or keys something else in its place, so a failed encode can
+/// never make two different values share an identity.
+#[derive(Debug, thiserror::Error)]
+#[error("a value could not be encoded for its identity: {0}")]
+pub struct IdentityEncodeError(#[from] serde_json::Error);
+
 /// Domain-separated BLAKE3 identity digest, lowercase hex.
 ///
 /// The domain label is absorbed first, followed by a NUL byte that cannot
@@ -581,33 +589,39 @@ pub(crate) fn to_hex(value: &[u8]) -> String {
 
 pub(crate) use scryer_disk::capacity::FilesystemSpace;
 
-fn normalize_tag(raw: String) -> String {
-    let raw = raw.trim();
-    // A custom release name is case-bearing title data (including Roman
-    // numerals), not a case-insensitive user label.
-    if raw.starts_with(scryer_domain::SEARCH_ALIASES_TAG_PREFIX) {
-        raw.to_string()
-    } else {
-        raw.to_lowercase()
-    }
-}
-
-/// Namespace inside `Title::tags` reserved for structured settings
-/// (quality profile, monitor type, anime metadata, ...). User tags may never
-/// enter it, and user-tag writes may never disturb what is already there.
-pub const RESERVED_TITLE_TAG_PREFIX: &str = "scryer:";
+/// Labels may never enter the reserved `scryer:` namespace, which the
+/// deprecated `tags` field uses for the settings it synthesises.
+pub use scryer_domain::is_reserved_title_tag;
+pub use scryer_domain::title_options::RESERVED_TITLE_TAG_PREFIX;
 
 /// Longest normalized user label. Long enough for a real phrase, short enough
 /// that a chip renders and a Rego comparison stays readable.
 pub const MAX_USER_TITLE_TAG_LEN: usize = 64;
 
-/// Ceiling on user tags carried by one title. Reserved `scryer:` entries do not
-/// count against it — they are settings, not membership.
+/// Ceiling on labels carried by one title or series movie. It limits growth
+/// only; see [`title_tag_count_allowed`].
 pub const MAX_USER_TAGS_PER_TITLE: usize = 50;
 
-/// Whether `tag` is a reserved structured settings entry rather than a user tag.
-pub fn is_reserved_title_tag(tag: &str) -> bool {
-    tag.starts_with(RESERVED_TITLE_TAG_PREFIX)
+/// Whether a save may leave `next` labels on an owner that holds `stored`.
+/// One that already carries more than [`MAX_USER_TAGS_PER_TITLE`] can be saved
+/// with as many or fewer, never with more.
+#[must_use]
+pub const fn title_tag_count_allowed(next: usize, stored: usize) -> bool {
+    next <= MAX_USER_TAGS_PER_TITLE || next <= stored
+}
+
+/// Refuse, with `CATALOG_TITLE_CARRY_MOST_TAGS`, a save that
+/// [`title_tag_count_allowed`] does not allow.
+pub fn require_title_tag_count(next: usize, stored: usize) -> AppResult<()> {
+    if title_tag_count_allowed(next, stored) {
+        return Ok(());
+    }
+    Err(AppError::validation_refused(
+        crate::CatalogReason::TitleCarryMostTags,
+        format!(
+            "a title can carry at most {MAX_USER_TAGS_PER_TITLE} tags; this change would leave it with {next}"
+        ),
+    ))
 }
 
 /// Canonical form of a user-supplied tag label.
@@ -677,7 +691,7 @@ pub(crate) fn normalize_tags(raw: &[String]) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for value in raw {
-        let normalized = normalize_tag(value.clone());
+        let normalized = value.trim().to_lowercase();
         if normalized.is_empty() {
             continue;
         }

@@ -7,6 +7,7 @@ import { SCORING_CONTRACT_SCHEMA } from "./rule-builder-contract-fixture.ts";
 import {
   copyRuleSetDraft,
   createRuleSetInput,
+  isMissingRuleSetFacets,
   isUserOwnedRuleSet,
   scoringRuleBuilder,
 } from "./rule-sets.ts";
@@ -56,6 +57,27 @@ test("create input round-trips enabled and omits managed metadata", () => {
   assert.equal(Object.hasOwn(input, "id"), false);
   assert.equal(Object.hasOwn(input, "isManaged"), false);
   assert.equal(Object.hasOwn(input, "managedKey"), false);
+});
+
+test("a copy of a rule with unreadable facets needs facets before it is saved", () => {
+  const unreadable = {
+    ...managedRule,
+    appliedFacets: [],
+    facetsUnreadable: true,
+  };
+  const draft = copyRuleSetDraft(unreadable, scoring);
+  assert.equal(isMissingRuleSetFacets(draft), true);
+  assert.equal(
+    isMissingRuleSetFacets({ ...draft, appliedFacets: ["movie"] }),
+    false,
+  );
+
+  // An empty list that was read as written still means every facet.
+  const everyFacet = copyRuleSetDraft(
+    { ...managedRule, appliedFacets: [], facetsUnreadable: false },
+    scoring,
+  );
+  assert.equal(isMissingRuleSetFacets(everyFacet), false);
 });
 
 test("community copies format only the draft and preserve source until explicitly saved", () => {

@@ -338,7 +338,7 @@ export function SettingsSeedingProfilesSection({
 
       <Panel
         title={t("settings.seedingProfileDefaultTitle")}
-        bodyClassName="grid gap-4 sm:grid-cols-2"
+        bodyClassName="grid grid-cols-1 gap-4 sm:grid-cols-2"
       >
         <div className="space-y-1.5">
           <FieldLabel
@@ -442,6 +442,7 @@ export function SettingsSeedingProfilesSection({
           ) : (
             <div className="overflow-hidden">
               <Table
+                stacked
                 overflow="clip"
                 layout="fixed"
                 density="dense"
@@ -498,22 +499,25 @@ export function SettingsSeedingProfilesSection({
                         ) : null}
                       </TableCell>
                       <TableCell
+                        data-label={t("settings.seedingProfileRatioLabel")}
                         className={`text-center ${SEEDING_MUTED_TEXT_CLASS}`}
                       >
                         {formatSeedingProfileRatio(profile.ratio)}
                       </TableCell>
                       <TableCell
+                        data-label={t("settings.seedingProfileSeedTimeLabel")}
                         className={`text-center ${SEEDING_MUTED_TEXT_CLASS}`}
                       >
                         {formatSeedingProfileSeedTime(profile.seedTimeMinutes)}
                       </TableCell>
                       <TableCell
+                        data-label={t("settings.seedingProfileBehaviorColumn")}
                         className={`text-center ${SEEDING_MUTED_TEXT_CLASS}`}
                       >
                         {/* One glanceable summary instead of four policy
                             columns: the headline disposition, then only the
                             deviations from the defaults that deserve ink. */}
-                        <span className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
+                        <span className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 max-sm:justify-start">
                           {handsOffAfterImport(profile.postImportTracking) ? (
                             <span className="inline-flex items-center gap-1 rounded-full border border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] px-2 py-0.5 text-xs font-medium text-[var(--scry-info-text)]">
                               {t(
@@ -636,7 +640,7 @@ export function SettingsSeedingProfilesSection({
               </div>
 
               {/* Goals */}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <FieldLabel
                     htmlFor="settings-seeding-profile-ratio"
@@ -926,7 +930,7 @@ export function SettingsSeedingProfilesSection({
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label
                         className="text-[var(--scry-ink2)]"

@@ -30,7 +30,10 @@
 # A crate is exempt because it is named here, not because of what it depends
 # on, and no other crate is exempt. Each exemption
 # carries `allow(clippy::disallowed_methods)` with a `// disk-guard:` comment
-# saying which exemption it is. Until a crate is converted it carries one
+# saying which exemption it is. The disk service crate allows it crate-wide and
+# links no JSON or XML parser (a test holds it so); the launcher and the
+# fixture tooling allow it only on the items that call the filesystem, so the
+# codec and hashing guards still reach the rest of those crates. Until a crate is converted it carries one
 # crate-level allow marked `// disk-guard: this crate still calls the
 # filesystem directly; ...`; that allow is removed when the crate is converted,
 # and no new one is added.
@@ -42,6 +45,37 @@
 # Entries with `allow-invalid = true` name platform-specific or optional
 # dependency paths that do not resolve in every crate or on every lint target
 # (Linux musl and Windows).
+
+# JSON and XML codec guard.
+#
+# JSON and XML are decoded and encoded through `scryer_codec` (crates/scryer-codec/),
+# which bounds untrusted input and keeps one encoder. The entries whose reason
+# reads "JSON goes through scryer_codec::json" or "XML is read through
+# scryer_codec::xml" ban the serde_json, sonic-rs and quick-xml entry points
+# everywhere else. The codec crate and test code are exempt. Any other site
+# needs bytes the codec cannot give and carries
+# `#[expect(clippy::disallowed_methods, reason = "...")]` on the smallest
+# enclosing item, naming why: bytes that are hashed, signed, stored as a key or
+# compared as proof; the plugin wire contract the SDK compiles into plugins;
+# a file streamed through a reader; or the build script, which does not link
+# the codec. Converting between serde_json values and types (`from_value`,
+# `to_value`, `json!`) is not banned. quick-xml event types and its writer stay
+# open; only its readers are banned. This guard shares the disallowed_methods
+# lint with the disk and hashing guards, so an allow for one silences the
+# others.
+
+# Response body guard.
+#
+# reqwest's own whole-body readers have no size limit, and its `json` decodes
+# with serde_json. The entries whose reason reads "response bodies go through
+# scryer_outbound_http" ban them, async and blocking: a body is read through
+# that crate's bounded `read_json`, `read_text`, `read_body_with` or
+# `read_body_bounded`. Test code is exempt. Reading chunk by chunk
+# (`chunk`, `bytes_stream`) stays open.
+#
+# `allow-invalid` keeps an entry quiet in a build that does not link its crate
+# or feature. It also hides an entry whose path a dependency renamed or
+# removed, so check these paths when one of those crates is upgraded.
 
 disallowed-methods = [
     { path = "aws_lc_rs::digest::digest", reason = "first-party hashing goes through scryer_application::blake3_identity_hex; SHA-* is allowed only where an external contract fixes the algorithm (see helpers.rs)" },
@@ -165,6 +199,58 @@ disallowed-methods = [
     { path = "glob::glob", reason = "disk operations go through scryer_application::disk", allow-invalid = true },
     { path = "glob::glob_with", reason = "disk operations go through scryer_application::disk", allow-invalid = true },
     { path = "scryer_disk::capacity::probe", reason = "free space goes through StorageCapacity", allow-invalid = true },
+    # JSON and XML codec guard (see the comment above).
+    { path = "serde_json::from_str", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::from_slice", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::from_reader", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::to_string", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::to_string_pretty", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::to_vec", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::to_vec_pretty", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::to_writer", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::to_writer_pretty", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::Deserializer::from_str", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::Deserializer::from_slice", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::Deserializer::from_reader", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::Serializer::new", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::Serializer::pretty", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "serde_json::Serializer::with_formatter", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::from_str", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::from_slice", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::from_slice_unchecked", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::from_reader", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::to_string", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::to_string_pretty", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::to_vec", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::to_vec_pretty", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::to_writer", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::to_writer_pretty", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::get", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::get_from_str", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::get_from_slice", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::get_many", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::to_object_iter", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::to_array_iter", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::Deserializer::from_str", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "sonic_rs::Deserializer::from_slice", reason = "JSON goes through scryer_codec::json", allow-invalid = true },
+    { path = "quick_xml::Reader::from_str", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
+    { path = "quick_xml::Reader::from_reader", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
+    { path = "quick_xml::NsReader::from_str", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
+    { path = "quick_xml::NsReader::from_reader", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
+    { path = "quick_xml::de::from_str", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
+    { path = "quick_xml::de::from_reader", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
+    { path = "quick_xml::de::Deserializer::from_str", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
+    { path = "quick_xml::de::Deserializer::from_reader", reason = "XML is read through scryer_codec::xml", allow-invalid = true },
+    # Response body guard (see the comment above).
+    { path = "reqwest::Response::json", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::Response::text", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::Response::text_with_charset", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::Response::bytes", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::blocking::Response::json", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::blocking::Response::text", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::blocking::Response::text_with_charset", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::blocking::Response::bytes", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
+    { path = "reqwest::blocking::Response::copy_to", reason = "response bodies go through scryer_outbound_http", allow-invalid = true },
 ]
 
 disallowed-types = [

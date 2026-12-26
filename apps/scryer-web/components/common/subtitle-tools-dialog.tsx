@@ -467,7 +467,7 @@ export function SubtitleToolsDialog({
                 })}
               </p>
             ) : null}
-            <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-md border border-border/70 bg-background/40 p-3 font-[family-name:var(--font-code)] text-[11px] leading-5">
+            <pre className="max-h-[50dvh] overflow-auto whitespace-pre-wrap rounded-md border border-border/70 bg-background/40 p-3 font-[family-name:var(--font-code)] text-[11px] leading-5">
               {preview.text}
             </pre>
             {preview.truncated ? (

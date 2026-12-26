@@ -1,0 +1,33 @@
+{
+  "schema": "scryer-recycle-v2",
+  "entry_id": "entry-0001",
+  "source_operation_id": "operation-0001",
+  "recycled_at": "2026-05-02T00:00:00Z",
+  "original_path": "/library/Synthétic Film \"Cut\" (2020)/Synthetic\tFilm\\Part\u0001 🎞.mkv",
+  "original_file_id": "file-0001",
+  "size_bytes": 18446744073709551615,
+  "title_id": "title-0001",
+  "media_root": "/library",
+  "reason": "upgrade\nreplaced",
+  "status": "recycled",
+  "replacement_file_id": "file-0002",
+  "replacement_path": "/library/Synthetic Film (2020)/Synthetic Film.mkv",
+  "episode_ids": [
+    "episode-0001",
+    "episode-0002"
+  ],
+  "media_row": {
+    "acquisition_score": -42,
+    "scoring_log": "[\"rule\",{\"score\":-42}]",
+    "announced_size_bytes": -9223372036854775808,
+    "scene_name": "Synthetic.Film.2020.1080p",
+    "release_group": "GRP",
+    "indexer_source": "sample-indexer",
+    "grabbed_release_title": "Synthetic Film 2020 1080p",
+    "grabbed_at": "2026-05-01T00:00:00Z",
+    "edition": "Director's Cut",
+    "release_hash": "abc123",
+    "release_listing_json": "{\"title\":\"Synthetic\\u0001\",\"size\":1}"
+  },
+  "link_target": "../elsewhere/Synthetic Film.mkv"
+}

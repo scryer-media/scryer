@@ -1,4 +1,5 @@
 use super::*;
+use scryer_domain::{MonitorType, StoredFacets};
 
 #[path = "title_tag_recovery_tests.rs"]
 mod title_tag_recovery_tests;
@@ -408,7 +409,7 @@ async fn update_title_metadata_changes_name_and_tags() {
             &created.id,
             Some("Updated Name".into()),
             None,
-            Some(vec!["Action".into(), "Drama".into(), "Action".into()]),
+            Some(labels_settings(&["Action", "Drama", "Action"])),
         )
         .await
         .expect("update title metadata");
@@ -1072,8 +1073,10 @@ async fn set_primary_movie_file_applies_to_the_named_episode_of_a_multi_episode_
         .await
         .expect_err("the file does not hold that episode");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::catalog::MEDIA_FILE_NOT_LINKED_TO_EPISODE),
+        error
+            .validation_reason()
+            .and_then(crate::CatalogReason::parse),
+        Some(crate::CatalogReason::MediaFileNotLinkedToEpisode),
         "{error:?}"
     );
 }
@@ -1145,6 +1148,63 @@ async fn set_episode_monitored_emits_one_title_updated_with_actor() {
     let events = title_updated_events(&app, &title.id).await;
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].actor_user_id.as_deref(), Some(user.id.as_str()));
+}
+
+/// Maintenance drops an expired source session's chunks for every facet and
+/// leaves the other sessions' alone.
+#[tokio::test]
+async fn source_session_maintenance_clears_the_chunks_of_every_facet() {
+    let (app, user) = bootstrap();
+    let snapshots = Arc::new(MockExternalImportMonitorSnapshotRepo::default());
+    let app = app.with_test_overrides(|services| {
+        services.with_external_import_monitor_snapshots(snapshots.clone())
+    });
+    // The first pass also drops whatever an earlier process left behind.
+    app.maintain_external_import_arr_source_sessions(&user)
+        .await
+        .expect("first maintenance pass");
+
+    let mut expired = crate::ExternalImportMonitorWarmupProgressSnapshot::new("expired".into());
+    expired.status = crate::ExternalImportMonitorWarmupStatus::Completed;
+    expired.updated_at = (Utc::now() - chrono::Duration::hours(3)).to_rfc3339();
+    app.runtime
+        .imports
+        .external_import_warmup_orchestrator
+        .begin(&user.id, "arr-source=synthetic", expired)
+        .await;
+    let facets = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime];
+    for session_id in ["expired", "current"] {
+        for facet in &facets {
+            snapshots
+                .chunks
+                .lock()
+                .await
+                .push(ExternalImportMonitorSnapshotChunk {
+                    session_id: session_id.to_string(),
+                    facet: facet.clone(),
+                    entry_kind: ExternalImportMonitorSnapshotEntryKind::Movie,
+                    chunk_index: 0,
+                    payload_ndjson: String::new(),
+                    created_at: Utc::now().to_rfc3339(),
+                });
+        }
+    }
+
+    app.maintain_external_import_arr_source_sessions(&user)
+        .await
+        .expect("maintenance pass");
+
+    let left = snapshots
+        .chunks
+        .lock()
+        .await
+        .iter()
+        .map(|chunk| (chunk.session_id.clone(), chunk.facet.clone()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        left,
+        facets.map(|facet| ("current".to_string(), facet)).to_vec()
+    );
 }
 
 #[tokio::test]
@@ -2521,7 +2581,7 @@ fn tagged_delay_profile(tags: Vec<String>) -> crate::DelayProfile {
         enable_usenet: true,
         enable_torrent: true,
         bypass_if_highest_quality: false,
-        applies_to_facets: Vec::new(),
+        applies_to_facets: StoredFacets::default(),
         tags,
         library_ids: Vec::new(),
         priority: 0,
@@ -2529,7 +2589,144 @@ fn tagged_delay_profile(tags: Vec<String>) -> crate::DelayProfile {
     }
 }
 
+#[tokio::test]
+async fn a_delay_profile_naming_an_unknown_facet_is_refused() {
+    let (app, user) = bootstrap();
+    for facets in [vec!["unknown"], vec!["movie", "unknown"], vec![""]] {
+        let mut profile = tagged_delay_profile(Vec::new());
+        profile.applies_to_facets = StoredFacets::read(facets);
+        assert_refused(
+            app.upsert_delay_profile(&user, profile).await,
+            crate::DelayProfileRefusal::FacetInvalid,
+        );
+    }
+    assert!(app.get_delay_profiles(&user).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn editing_a_delay_profile_with_unreadable_facets_never_applies_it_to_every_facet() {
+    let (app, user) = bootstrap();
+    let mut unreadable = tagged_delay_profile(Vec::new());
+    unreadable.applies_to_facets = StoredFacets::read(["unknown"]);
+    app.services
+        .config
+        .delay_profiles
+        .save_many(vec![unreadable])
+        .await
+        .expect("fixture profile is stored");
+    let stored = async |id: &str| {
+        let profiles = app.get_delay_profiles(&user).await.unwrap();
+        profiles.into_iter().find(|it| it.id == id).unwrap()
+    };
+
+    // Another profile can still be edited.
+    let mut other = tagged_delay_profile(Vec::new());
+    other.id = "profile-two".to_string();
+    app.upsert_delay_profile(&user, other)
+        .await
+        .expect("another profile saves");
+    assert!(stored("profile-two").await.applies_to_facets.is_empty());
+
+    // Clients see no facets and send none back.
+    let mut edit = tagged_delay_profile(Vec::new());
+    assert_refused(
+        app.upsert_delay_profile(&user, edit.clone()).await,
+        crate::DelayProfileRefusal::FacetsUnreadable,
+    );
+    edit.enabled = false;
+    edit.name = "Renamed".to_string();
+    app.upsert_delay_profile(&user, edit.clone())
+        .await
+        .expect("the profile can be edited while off");
+    let kept = stored("profile-one").await;
+    assert_eq!(kept.name, "Renamed");
+    assert_eq!(
+        kept.applies_to_facets.to_strings(),
+        vec!["unknown".to_string()]
+    );
+
+    // Choosing facets makes it a normal profile again.
+    edit.enabled = true;
+    edit.applies_to_facets = StoredFacets::read(["movie"]);
+    app.upsert_delay_profile(&user, edit)
+        .await
+        .expect("a profile with chosen facets saves");
+    let chosen = stored("profile-one").await;
+    assert!(chosen.enabled);
+    assert_eq!(
+        chosen.applies_to_facets.to_strings(),
+        vec!["movie".to_string()]
+    );
+}
+
+#[tokio::test]
+async fn an_edit_that_does_not_choose_facets_keeps_the_ones_this_build_cannot_read() {
+    let (app, user) = bootstrap();
+    let edited = async |stored: &[&str], enabled: bool, submitted: &[&str], on: bool| {
+        let mut profile = tagged_delay_profile(Vec::new());
+        profile.applies_to_facets = StoredFacets::read(stored.iter().copied());
+        profile.enabled = enabled;
+        app.services
+            .config
+            .delay_profiles
+            .save_many(vec![profile.clone()])
+            .await
+            .expect("fixture profile is stored");
+        profile.name = "Renamed".to_string();
+        profile.applies_to_facets = StoredFacets::read(submitted.iter().copied());
+        profile.enabled = on;
+        app.upsert_delay_profile(&user, profile)
+            .await
+            .expect("the edit saves");
+        let saved = app.get_delay_profiles(&user).await.unwrap().remove(0);
+        assert_eq!(saved.name, "Renamed");
+        (saved.applies_to_facets.to_strings(), saved.enabled)
+    };
+    let names = |facets: &[&str]| {
+        facets
+            .iter()
+            .map(|it| (*it).to_string())
+            .collect::<Vec<_>>()
+    };
+    // The known facets come back as shown: nothing was chosen.
+    assert_eq!(
+        edited(&["unknown", "movie"], true, &["movie"], true).await,
+        (names(&["unknown", "movie"]), true)
+    );
+    // Another choice replaces the list.
+    assert_eq!(
+        edited(&["unknown", "movie"], true, &["movie", "anime"], true).await,
+        (names(&["movie", "anime"]), true)
+    );
+    // An unreadable profile is shown as off. Sending that back is not the
+    // operator turning it off.
+    assert_eq!(
+        edited(&["unknown"], true, &[], false).await,
+        (names(&["unknown"]), true)
+    );
+    assert_eq!(
+        edited(&["unknown"], false, &[], false).await,
+        (names(&["unknown"]), false)
+    );
+    assert_eq!(
+        edited(&["unknown"], true, &["movie"], false).await,
+        (names(&["movie"]), false)
+    );
+}
+
+fn assert_refused(
+    result: crate::AppResult<crate::DelayProfile>,
+    refusal: crate::DelayProfileRefusal,
+) {
+    let error = result.expect_err("the profile is refused");
+    assert_eq!(error.reason(), Some(refusal.code()));
+}
+
 async fn stored_title_tags(app: &AppUseCase, title_id: &str) -> Vec<String> {
+    stored_title(app, title_id).await.tags
+}
+
+async fn stored_title(app: &AppUseCase, title_id: &str) -> Title {
     app.services
         .catalog
         .titles
@@ -2537,7 +2734,23 @@ async fn stored_title_tags(app: &AppUseCase, title_id: &str) -> Vec<String> {
         .await
         .expect("title should load")
         .expect("title should exist")
-        .tags
+}
+
+/// Settings carrying only these labels, as a whole-bag tag write did.
+fn labels_settings(labels: &[&str]) -> scryer_domain::TitleSettingsPatch {
+    scryer_domain::TitleSettings {
+        labels: labels.iter().map(|label| (*label).to_string()).collect(),
+        options: scryer_domain::TitleOptions::default(),
+    }
+    .into()
+}
+
+/// A change to the monitor type alone.
+fn monitor_settings(monitor_type: MonitorType) -> scryer_domain::TitleSettingsPatch {
+    scryer_domain::TitleSettingsPatch {
+        monitor_type: Some(Some(monitor_type)),
+        ..Default::default()
+    }
 }
 
 /// Creation is the third door into the bag. A title that could be *born*
@@ -2574,15 +2787,18 @@ async fn creating_a_title_refuses_a_label_the_registry_does_not_define() {
                 name: "Born With Options".into(),
                 facet: MediaFacet::Movie,
                 monitored: true,
-                tags: vec!["scryer:monitor-type:all".to_string()],
+                options: scryer_domain::TitleOptions::from_tag_bag(&[
+                    "scryer:monitor-type:all".to_string()
+                ]),
                 ..Default::default()
             },
         )
         .await
         .expect("a reserved entry is not a user tag and is not gated");
+    assert!(with_options.tags.is_empty(), "{:?}", with_options.tags);
     assert_eq!(
-        with_options.tags,
-        vec!["scryer:monitor-type:all".to_string()]
+        with_options.options.monitor_type,
+        Some(MonitorType::AllEpisodesWithoutMovies)
     );
 
     // The same creation succeeds once an administrator defines the tag.
@@ -2616,7 +2832,7 @@ async fn the_raw_tag_write_refuses_a_label_the_registry_does_not_define() {
             &title.id,
             None,
             None,
-            Some(vec!["not defined".to_string()]),
+            Some(labels_settings(&["not defined"])),
         )
         .await
         .expect_err("an unregistered label must be refused");
@@ -2636,7 +2852,7 @@ async fn the_raw_tag_write_refuses_a_label_the_registry_does_not_define() {
             &title.id,
             None,
             None,
-            Some(vec!["not defined".to_string()]),
+            Some(labels_settings(&["not defined"])),
         )
         .await
         .expect("a defined label is accepted");
@@ -2652,7 +2868,7 @@ async fn the_tag_patch_refuses_the_reserved_namespace_and_undefined_labels() {
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:all".to_string()]),
+        Some(monitor_settings(MonitorType::AllEpisodes)),
     )
     .await
     .expect("structured settings entries stay writable");
@@ -2681,10 +2897,9 @@ async fn the_tag_patch_refuses_the_reserved_namespace_and_undefined_labels() {
         .expect_err("an undefined label must be refused");
     assert!(undefined.to_string().contains("keep"), "{undefined}");
 
-    assert_eq!(
-        stored_title_tags(&app, &title.id).await,
-        vec!["scryer:monitor-type:all".to_string()]
-    );
+    let stored = stored_title(&app, &title.id).await;
+    assert!(stored.tags.is_empty(), "{:?}", stored.tags);
+    assert_eq!(stored.options.monitor_type, Some(MonitorType::AllEpisodes));
 }
 
 #[tokio::test]
@@ -2696,7 +2911,7 @@ async fn the_tag_patch_preserves_structured_entries_and_emits_one_event_per_titl
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:all".to_string()]),
+        Some(monitor_settings(MonitorType::AllEpisodes)),
     )
     .await
     .expect("set a structured entry");
@@ -2718,12 +2933,13 @@ async fn the_tag_patch_preserves_structured_entries_and_emits_one_event_per_titl
     assert_eq!(updated.len(), 1);
     assert_eq!(
         updated[0].tags,
-        vec![
-            "scryer:monitor-type:all".to_string(),
-            "keep".to_string(),
-            "needs review".to_string(),
-        ],
-        "the structured entry survives and the labels arrive normalized"
+        vec!["keep".to_string(), "needs review".to_string()],
+        "the labels arrive normalized"
+    );
+    assert_eq!(
+        updated[0].options.monitor_type,
+        Some(MonitorType::AllEpisodes),
+        "the setting survives a label patch"
     );
 
     // Removing one leaves the other and the structured entry alone.
@@ -2735,10 +2951,9 @@ async fn the_tag_patch_preserves_structured_entries_and_emits_one_event_per_titl
     )
     .await
     .expect("tags should be removed");
-    assert_eq!(
-        stored_title_tags(&app, &title.id).await,
-        vec!["scryer:monitor-type:all".to_string(), "keep".to_string()]
-    );
+    let stored = stored_title(&app, &title.id).await;
+    assert_eq!(stored.tags, vec!["keep".to_string()]);
+    assert_eq!(stored.options.monitor_type, Some(MonitorType::AllEpisodes));
 
     // One title-updated event per patch call, so the catalog refreshes once.
     let events = title_updated_events(&app, &title.id).await;
@@ -2929,11 +3144,14 @@ async fn the_series_movie_tag_patch_gates_on_the_registry_and_patches_the_link()
 
     // The series title itself is untouched: a series movie's tags are its own.
     // The series keeps only the monitoring default it was added with.
+    assert!(series.tags.is_empty(), "{:?}", series.tags);
     assert_eq!(
-        series.tags,
-        vec!["scryer:monitor-type:futureepisodes".to_string()]
+        series.options.monitor_type,
+        Some(MonitorType::FutureEpisodes)
     );
-    assert_eq!(stored_title_tags(&app, &series.id).await, series.tags);
+    let stored_series = stored_title(&app, &series.id).await;
+    assert_eq!(stored_series.tags, series.tags);
+    assert_eq!(stored_series.options, series.options);
 
     app.update_series_movie_tags(
         &user,
@@ -3137,13 +3355,14 @@ fn fixture_rule_set(id: &str, rego_source: &str) -> scryer_domain::RuleSet {
         exclusive_group: None,
         disabled_reason_code: None,
         disabled_reason: None,
-        applied_facets: Vec::new(),
+        applied_facets: Default::default(),
         created_at: now,
         updated_at: now,
         is_managed: false,
         managed_key: None,
         managed_tag_filter: None,
-        facet_scope: Vec::new(),
+        facet_scope: Default::default(),
+        unreadable: Default::default(),
     }
 }
 
@@ -3232,7 +3451,7 @@ async fn deleting_a_tag_strips_it_from_titles_and_delay_profiles() {
         &title.id,
         None,
         None,
-        Some(vec!["scryer:monitor-type:all".to_string()]),
+        Some(monitor_settings(MonitorType::AllEpisodes)),
     )
     .await
     .expect("set a structured entry");
@@ -3258,10 +3477,12 @@ async fn deleting_a_tag_strips_it_from_titles_and_delay_profiles() {
     assert_eq!(counts.titles, 1);
     assert_eq!(counts.delay_profiles, 1);
 
+    let stored = stored_title(&app, &title.id).await;
+    assert!(stored.tags.is_empty(), "{:?}", stored.tags);
     assert_eq!(
-        stored_title_tags(&app, &title.id).await,
-        vec!["scryer:monitor-type:all".to_string()],
-        "deleting a tag must not disturb structured settings entries"
+        stored.options.monitor_type,
+        Some(MonitorType::AllEpisodes),
+        "deleting a tag must not disturb the title's settings"
     );
     let profiles = app
         .get_delay_profiles(&user)
@@ -3325,6 +3546,79 @@ async fn the_tag_patch_enforces_the_per_title_ceiling() {
     );
 }
 
+/// A title that already carries more labels than the ceiling can still be
+/// saved with as many or fewer, whole list or patch, and with no more.
+#[tokio::test]
+async fn a_title_over_the_label_ceiling_can_be_saved_without_growing() {
+    let (app, user) = bootstrap();
+    let title = create_tagged_movie(&app, &user, "Over Ceiling").await;
+    let labels = (0..61)
+        .map(|index| format!("tag {index:02}"))
+        .collect::<Vec<_>>();
+    for label in &labels {
+        app.create_title_tag_definition(&user, label, None)
+            .await
+            .expect("tag should be defined");
+    }
+    let names = labels.iter().map(String::as_str).collect::<Vec<_>>();
+    // Stored through the repository, as an import or an older release left it.
+    app.services
+        .catalog
+        .titles
+        .update_metadata(
+            &title.id,
+            None,
+            None,
+            Some(labels_settings(&names[..60])),
+            None,
+        )
+        .await
+        .expect("sixty labels are stored");
+
+    let refused = app
+        .update_title_metadata(&user, &title.id, None, None, Some(labels_settings(&names)))
+        .await
+        .expect_err("sixty-one labels are refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some("CATALOG_TITLE_CARRY_MOST_TAGS")
+    );
+    let refused = app
+        .update_title_tags(&user, std::slice::from_ref(&title.id), &labels[60..], &[])
+        .await
+        .expect_err("a patch that adds one is refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some("CATALOG_TITLE_CARRY_MOST_TAGS")
+    );
+    assert_eq!(stored_title_tags(&app, &title.id).await.len(), 60);
+
+    let same = app
+        .update_title_metadata(
+            &user,
+            &title.id,
+            Some("Renamed Over Ceiling".into()),
+            None,
+            Some(labels_settings(&names[..60])),
+        )
+        .await
+        .expect("the same sixty labels are accepted");
+    assert_eq!(same.name, "Renamed Over Ceiling");
+    assert_eq!(same.tags, labels[..60]);
+
+    let fewer = app
+        .update_title_metadata(
+            &user,
+            &title.id,
+            None,
+            None,
+            Some(labels_settings(&names[..59])),
+        )
+        .await
+        .expect("fifty-nine labels are accepted");
+    assert_eq!(fewer.tags, labels[..59]);
+}
+
 #[tokio::test]
 async fn a_tag_patch_naming_a_label_on_both_sides_is_refused_before_any_write() {
     let (app, user) = bootstrap();
@@ -3361,10 +3655,10 @@ async fn custom_release_names_survive_provider_hydration() {
             NewTitle {
                 name: "Primary Title".into(),
                 facet: MediaFacet::Series,
-                tags: vec![format!(
+                options: scryer_domain::TitleOptions::from_tag_bag(&[format!(
                     "{}Över Atlanten II",
                     scryer_domain::SEARCH_ALIASES_TAG_PREFIX
-                )],
+                )]),
                 ..Default::default()
             },
         )
@@ -3625,8 +3919,10 @@ async fn an_unknown_audio_language_is_refused_with_its_code() {
     .err()
     .expect("an unknown code must be refused");
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::settings::AUDIO_LANGUAGE_UNKNOWN),
+        error
+            .validation_reason()
+            .and_then(crate::SettingsReason::parse),
+        Some(crate::SettingsReason::AudioLanguageUnknown),
         "{error:?}"
     );
 }
@@ -4289,8 +4585,8 @@ async fn set_episodes_monitored_refuses_unknown_ids_and_changes_nothing() {
         panic!("expected a coded refusal, got {error}");
     };
     assert_eq!(
-        *reason,
-        crate::error_reasons::catalog::EPISODE_MONITOR_BATCH_UNKNOWN_EPISODES
+        crate::CatalogReason::parse(reason),
+        Some(crate::CatalogReason::EpisodeMonitorBatchUnknownEpisodes)
     );
     assert_eq!(
         facts,
@@ -4321,8 +4617,8 @@ async fn set_episodes_monitored_refuses_a_list_over_the_maximum_before_reading()
         panic!("expected a coded refusal, got {error}");
     };
     assert_eq!(
-        *reason,
-        crate::error_reasons::catalog::EPISODE_MONITOR_BATCH_TOO_LARGE
+        crate::CatalogReason::parse(reason),
+        Some(crate::CatalogReason::EpisodeMonitorBatchTooLarge)
     );
     assert_eq!(
         facts,
@@ -4359,8 +4655,8 @@ async fn set_episodes_monitored_requires_title_management_on_every_title() {
         .expect_err("an actor without title management is refused");
 
     assert_eq!(
-        error.reason(),
-        Some(crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED),
+        crate::AuthorizationReason::of(&error),
+        Some(crate::AuthorizationReason::LibraryAccessDenied),
         "{error}"
     );
     for episode in &episodes {
@@ -4393,8 +4689,8 @@ async fn set_episodes_monitored_refuses_an_unknown_id_like_a_forbidden_one_witho
 
     for error in [&forbidden, &unknown, &mixed] {
         assert_eq!(
-            error.reason(),
-            Some(crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED),
+            crate::AuthorizationReason::of(&error),
+            Some(crate::AuthorizationReason::LibraryAccessDenied),
             "{error}"
         );
         assert_eq!(error.to_string(), forbidden.to_string());
@@ -4501,7 +4797,9 @@ async fn save_monitor_type(app: &AppUseCase, user: &User, title_id: &str, monito
         title_id,
         None,
         None,
-        Some(vec![format!("scryer:monitor-type:{monitor_type}")]),
+        Some(monitor_settings(
+            MonitorType::from_code(monitor_type).expect("a released monitor type code"),
+        )),
     )
     .await
     .expect("monitor type should be saved");
@@ -4515,17 +4813,14 @@ async fn change_monitor_type(
     monitor_type: &str,
 ) -> Title {
     let previous = app.get_title(user, title_id).await.unwrap().unwrap();
-    let mut tags = previous
-        .tags
-        .iter()
-        .filter(|tag| !tag.starts_with("scryer:monitor-type:"))
-        .cloned()
-        .collect::<Vec<_>>();
-    tags.push(format!("scryer:monitor-type:{monitor_type}"));
-    app.update_title_metadata(user, title_id, None, None, Some(tags))
+    let settings = scryer_domain::TitleSettingsPatch {
+        monitor_type: Some(scryer_domain::MonitorType::from_code(monitor_type)),
+        ..Default::default()
+    };
+    app.update_title_metadata(user, title_id, None, None, Some(settings))
         .await
         .expect("monitor type should be saved");
-    app.apply_title_monitor_type_change(user, title_id, &previous.tags, false)
+    app.apply_title_monitor_type_change(user, title_id, previous.options.monitor_type, false)
         .await
         .expect("monitor type should be applied")
 }
@@ -4574,6 +4869,115 @@ async fn monitor_type_change_to_none_and_back_to_all_applies_to_existing_episode
 }
 
 #[tokio::test]
+async fn a_monitor_type_change_leaves_rows_of_an_unknown_type_as_they_are() {
+    let (app, user) = bootstrap();
+    let (title, season, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Untyped", 2, true).await;
+    let shows = &app.services.catalog.shows;
+    let untyped_season = Collection {
+        id: "untyped-season".to_string(),
+        collection_type: scryer_domain::CollectionType::Unknown,
+        collection_index: "2".to_string(),
+        ..season.clone()
+    };
+    shows
+        .create_collection(untyped_season.clone())
+        .await
+        .expect("untyped collection should be stored");
+    let untyped_episode = Episode {
+        id: "untyped-episode".to_string(),
+        episode_type: scryer_domain::EpisodeType::Unknown,
+        episode_number: Some("9".to_string()),
+        ..episodes[0].clone()
+    };
+    shows
+        .create_episode(untyped_episode.clone())
+        .await
+        .expect("untyped episode should be stored");
+
+    change_monitor_type(&app, &user, &title.id, "none").await;
+
+    assert!(monitored_episode_ids(&app, &episodes).await.is_empty());
+    assert!(!stored_collection_monitored(&app, &season.id).await);
+    assert!(stored_episode_monitored(&app, &untyped_episode.id).await);
+    assert!(stored_collection_monitored(&app, &untyped_season.id).await);
+}
+
+/// A specials season holding only an episode of an unknown type still has an
+/// episode, so picking it monitors the season and leaves the episode as it is.
+#[tokio::test]
+async fn an_added_specials_pick_counts_an_episode_of_an_unknown_type() {
+    let (app, user) = bootstrap();
+    let (title, season, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Specials", 1, false).await;
+    let shows = &app.services.catalog.shows;
+    let specials = shows
+        .create_collection(Collection {
+            id: "specials".to_string(),
+            collection_type: scryer_domain::CollectionType::Specials,
+            collection_index: "0".to_string(),
+            monitored: false,
+            ..season
+        })
+        .await
+        .expect("specials should be stored");
+    let untyped = shows
+        .create_episode(Episode {
+            id: "untyped-special".to_string(),
+            collection_id: Some(specials.id.clone()),
+            episode_type: scryer_domain::EpisodeType::Unknown,
+            season_number: Some("0".to_string()),
+            monitored: false,
+            ..episodes[0].clone()
+        })
+        .await
+        .expect("untyped special should be stored");
+    save_monitor_type(&app, &user, &title.id, "advanced").await;
+    let title = app.get_title(&user, &title.id).await.unwrap().unwrap();
+
+    app.monitor_selection_added_to_existing_title(
+        &title,
+        &scryer_domain::MonitorSelection {
+            seasons: vec![0],
+            series_movies: vec![],
+        },
+    )
+    .await
+    .expect("the pick applies");
+
+    assert!(stored_collection_monitored(&app, &specials.id).await);
+    assert!(!stored_episode_monitored(&app, &untyped.id).await);
+}
+
+/// A title search queues the monitored episodes whose type is known, and
+/// leaves a monitored one of an unknown type out.
+#[tokio::test]
+async fn a_title_search_queues_no_episode_of_an_unknown_type() {
+    let (app, user) = bootstrap();
+    let (title, _, episodes) =
+        series_with_season_episodes(&app, &user, "Search Untyped", 2, true).await;
+    app.services
+        .catalog
+        .shows
+        .create_episode(Episode {
+            id: "untyped-search".to_string(),
+            episode_type: scryer_domain::EpisodeType::Unknown,
+            episode_number: Some("9".to_string()),
+            ..episodes[0].clone()
+        })
+        .await
+        .expect("untyped episode should be stored");
+
+    let outcome = app
+        .trigger_title_wanted_search_unchecked(&title.id, SubmissionConflictPolicy::Skip)
+        .await
+        .expect("the search is queued");
+
+    assert_eq!(episodes.len(), 2);
+    assert_eq!(outcome.queued_count, 2);
+}
+
+#[tokio::test]
 async fn monitor_type_change_to_all_monitors_an_unmonitored_title() {
     let (app, user) = bootstrap();
     let (title, _, episodes) =
@@ -4594,9 +4998,15 @@ async fn naming_a_monitor_type_on_a_title_without_one_applies_it() {
     let (app, user) = bootstrap();
     let (title, _, episodes) =
         series_with_season_episodes(&app, &user, "Policy Untagged", 3, true).await;
-    app.update_title_metadata(&user, &title.id, None, None, Some(Vec::new()))
-        .await
-        .expect("monitor type should be cleared");
+    app.update_title_metadata(
+        &user,
+        &title.id,
+        None,
+        None,
+        Some(scryer_domain::TitleSettings::default().into()),
+    )
+    .await
+    .expect("monitor type should be cleared");
     app.set_episodes_monitored(
         &user,
         &[episodes[0].id.clone(), episodes[2].id.clone()],
@@ -4605,11 +5015,8 @@ async fn naming_a_monitor_type_on_a_title_without_one_applies_it() {
     .await
     .expect("episodes should be unmonitored");
     let untagged = app.get_title(&user, &title.id).await.unwrap().unwrap();
-    assert!(
-        !untagged
-            .tags
-            .iter()
-            .any(|tag| tag.starts_with("scryer:monitor-type:")),
+    assert_eq!(
+        untagged.options.monitor_type, None,
         "the title stores no monitor type, as titles added before one was stored do"
     );
 
@@ -4664,7 +5071,7 @@ async fn edit_that_keeps_the_monitor_type_keeps_per_episode_choices() {
     app.update_title_metadata(&user, &title.id, Some("Policy Kept".into()), None, None)
         .await
         .unwrap();
-    app.apply_title_monitor_type_change(&user, &title.id, &previous.tags, false)
+    app.apply_title_monitor_type_change(&user, &title.id, previous.options.monitor_type, false)
         .await
         .unwrap();
     assert!(!stored_episode_monitored(&app, &episodes[1].id).await);

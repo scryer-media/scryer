@@ -2,7 +2,7 @@
 //! settings, the sign-in itself, linking an identity to an account, group
 //! sync, confirming a protected change, and back-channel logout.
 //!
-//! The protocol is `oauth_client`'s: it returns verified facts about a
+//! The protocol is `scryer_media_auth`'s: it returns verified facts about a
 //! person. This module decides what those facts mean for a Scryer account,
 //! and every membership change it makes goes through
 //! [`AppUseCase::apply_access_change`](crate::AppUseCase) under the

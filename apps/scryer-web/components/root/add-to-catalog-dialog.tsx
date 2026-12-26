@@ -99,23 +99,6 @@ type AddToCatalogDialogProps = {
   monitorSpecialsByFacet?: MonitorSpecialsByFacet;
 };
 
-/** Sentinel used by callers when the dialog is closed so they don't need to pass null. */
-export const EMPTY_SEARCH_RESULT: MetadataTvdbSearchItem = {
-  tvdbId: "",
-  name: "",
-  imdbId: null,
-  slug: null,
-  type: null,
-  year: null,
-  status: null,
-  overview: null,
-  popularity: null,
-  posterUrl: null,
-  language: null,
-  runtimeMinutes: null,
-  sortTitle: null,
-};
-
 function buildDefaultDraft(
   facet: Facet,
   defaultLibraryId?: string,
@@ -558,11 +541,11 @@ export function AddToCatalogDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="add-to-catalog-dialog"
-        className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-5xl"
+        className="gap-0 p-0 sm:max-h-[90dvh] sm:max-w-5xl"
       >
         <CatalogActionDialogSummary result={result} facet={facet} mode="add" />
 
-        <div className="space-y-6 p-5 sm:p-7">
+        <div className="space-y-6 p-4 sm:p-7">
           <SameFilmNotice
             places={trackingSeriesMoviePlaces}
             sentence={t("title.sameFilmBeforeAdd", {
@@ -570,7 +553,7 @@ export function AddToCatalogDialog({
             })}
             className="rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 py-2.5 text-[12.5px] leading-5"
           />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {libraries.length >= 1 ? (
               <label className="space-y-1 sm:col-span-2">
                 <span className="block text-xs font-medium text-card-foreground">

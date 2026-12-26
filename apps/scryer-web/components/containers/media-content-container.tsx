@@ -14,13 +14,12 @@ import { loadCatalogBulk } from "@/lib/utils/catalog-bulk-load";
 import { useAutomaticSearch } from "@/lib/hooks/use-automatic-search";
 import { MediaContentView } from "@/components/views/media-content-view";
 import {
-  AddToCatalogDialog,
-  EMPTY_SEARCH_RESULT,
-} from "@/components/root/add-to-catalog-dialog";
-import { RequestMediaDialog } from "@/components/root/request-media-dialog";
+  CatalogAddDialog,
+  CatalogRequestDialog,
+} from "@/components/root/catalog-action-dialogs";
+import type { CatalogDialogTarget } from "@/lib/utils/catalog-dialog-target";
 import {
   addListExclusionMutation,
-  addTitleMutation,
   buildSetTitleMonitoredBatchMutation,
   buildUpdateTitleBatchMutation,
   updateTitleMutation,
@@ -71,14 +70,9 @@ import {
   applyRefreshedCatalogTitle,
   buildActiveCatalogListFilters,
   mergePreferLoadedImageFields,
-  upsertCatalogTitleRecord,
 } from "@/lib/utils/catalog-title-merge";
 import { selectedOverviewUsesMovieRecord } from "@/lib/utils/selected-overview-policy";
-import {
-  CATEGORY_SCOPE_MAP,
-  QUALITY_PROFILE_INHERIT_VALUE,
-  viewToFacet,
-} from "@/lib/constants/settings";
+import { QUALITY_PROFILE_INHERIT_VALUE } from "@/lib/constants/settings";
 import {
   CATALOG_TITLES_REFRESH_EVENT,
   catalogTitlesRefreshDetail,
@@ -98,6 +92,7 @@ import type {
 } from "@/components/root/types";
 import { toProfileOptions } from "@/lib/utils/quality-profiles";
 import { metadataResultForDiscoveryItem } from "@/lib/utils/discovery-actions";
+import type { FacetDefinition } from "@/lib/facets/registry";
 import { useDiscoveryItemFacet, useFacets } from "@/lib/facets/use-facets";
 import {
   normalizeLibraryFilterSelection,
@@ -146,7 +141,6 @@ import { useIndexerRouting } from "@/lib/hooks/use-indexer-routing";
 import { useCatalogViewPreferences } from "@/lib/hooks/use-catalog-view-preferences";
 import { useMediaSettings } from "@/lib/hooks/use-media-settings";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
-import { useQueueFormState } from "@/lib/hooks/use-queue-form-state";
 import { useTitleListReactiveRefresh } from "@/lib/hooks/use-title-list-reactive-refresh";
 import { useTitleManagementState } from "@/lib/hooks/use-title-management-state";
 import { fetchTitleMoreLikeThis } from "@/lib/title-overview-loader";
@@ -184,8 +178,6 @@ import { useDownloadConflictConfirmation } from "@/components/common/download-co
 import { LinkedFilmChoiceRadios } from "@/components/common/linked-film-delete-choice";
 import { DeletePreviewSummary } from "@/components/common/delete-preview-summary";
 import { BulkRenamePreviewSummary } from "@/components/common/bulk-rename-preview-summary";
-import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
-import { metadataResultExternalIds } from "@/lib/utils/metadata-result-external-ids";
 import {
   ERROR_REASON_KEYS,
   userFacingGraphQlErrorMessage,
@@ -279,6 +271,8 @@ type CatalogBootstrapState = {
 
 type MediaContentContainerProps = {
   view: ViewId;
+  /** The facet whose catalog `view` is. */
+  facet: FacetDefinition;
   contentSettingsSection: ContentSettingsSection;
   canManageConfig: boolean;
   canManageSystemSettings: boolean;
@@ -463,8 +457,14 @@ function isPendingHydrationPosterTitle(
 
 function hasSelectedTitlePanelDetails(title: TitleRecord): boolean {
   // A title just added carries its tags but not the panel-only fields, so
-  // both are checked; the rename action waits on `renameEnabled`.
-  return title.canonicalTags !== undefined && title.renameEnabled !== undefined;
+  // both are checked; the rename action waits on `renameEnabled`, and the
+  // search settings stay locked until their stored lists are here.
+  return (
+    title.canonicalTags !== undefined &&
+    title.renameEnabled !== undefined &&
+    title.searchLanguages !== undefined &&
+    title.searchAliases !== undefined
+  );
 }
 
 function hasSelectedTitleMovieMediaDetails(title: TitleRecord): boolean {
@@ -644,6 +644,7 @@ function aggregateDeletePreviews(
 
 export const MediaContentContainer = React.memo(function MediaContentContainer({
   view,
+  facet,
   contentSettingsSection,
   canManageConfig,
   canManageSystemSettings,
@@ -660,24 +661,17 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   routeOverviewEpisodeId,
   onCloseOverview,
 }: MediaContentContainerProps) {
+  const { id: activeFacet, scopeId: activeQualityScopeId } = facet;
   const searchState = useSearchContext();
   const { ids: visibleFacetIds } = useFacets();
   const itemFacet = useDiscoveryItemFacet();
   const {
     addMetadataSearchResultToCatalog,
     catalogConfigLoading,
-    catalogQualityProfileOptions,
     ensureCatalogConfigReady,
     librariesByFacet,
-    queueFacet,
     requestableLibrariesByFacet,
     requestMetadataSearchResult,
-    resolveDefaultQualityProfileIdForFacet,
-    rootFoldersByFacet,
-    catalogAddDefaults,
-    runTvdbSearch,
-    setQueueFacet,
-    tvdbCandidates,
   } = searchState;
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
@@ -735,7 +729,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       }
     >(),
   );
-  const activeFacet = viewToFacet[view as keyof typeof viewToFacet] ?? "MOVIE";
   const canManageCatalogDiscovery =
     (librariesByFacet[activeFacet] ?? []).length > 0;
   const canRequestCatalogDiscovery =
@@ -828,13 +821,9 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     CatalogDiscoveryGroup[]
   >([]);
   const [addDiscoveryDialogTarget, setAddDiscoveryDialogTarget] =
-    React.useState<{ result: MetadataTvdbSearchItem; facet: Facet } | null>(
-      null,
-    );
+    React.useState<CatalogDialogTarget | null>(null);
   const [requestDiscoveryDialogTarget, setRequestDiscoveryDialogTarget] =
-    React.useState<{ result: MetadataTvdbSearchItem; facet: Facet } | null>(
-      null,
-    );
+    React.useState<CatalogDialogTarget | null>(null);
   const authorizationSignatureRef = React.useRef(authorizationSignature);
   React.useLayoutEffect(() => {
     authorizationSignatureRef.current = authorizationSignature;
@@ -851,8 +840,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     refreshSessions: refreshLibraryScanSessions,
   } = useLibraryScanProgress();
   const isMobile = useIsMobile();
-  const activeQualityScopeId =
-    CATEGORY_SCOPE_MAP[view as keyof typeof CATEGORY_SCOPE_MAP] ?? "movie";
   const isMediaView =
     view === "movies" || view === "series" || view === "anime";
   const shouldLoadCatalogTitles =
@@ -1305,17 +1292,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   }, []);
 
   const {
-    titleNameForQueue,
-    setTitleNameForQueue,
-    monitoredForQueue,
-    setMonitoredForQueue,
-    seasonFoldersForQueue,
-    setSeasonFoldersForQueue,
-    minAvailabilityForQueue,
-    setMinAvailabilityForQueue,
-  } = useQueueFormState();
-
-  const {
     monitoredTitles,
     setMonitoredTitles,
     titleLoading,
@@ -1336,25 +1312,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     selectedOverviewPrimaryMovieFileUpdatingId,
     setSelectedOverviewPrimaryMovieFileUpdatingId,
   ] = React.useState<string | null>(null);
-  const mergeTitleContextTitles = React.useCallback(
-    (incomingTitles: TitleRecord[]) => {
-      const activeFacetTitles = incomingTitles.filter(
-        (title) =>
-          title.facet === activeFacet &&
-          !pendingDeletedTitleIdsRef.current.has(title.id),
-      );
-      if (activeFacetTitles.length === 0) {
-        return;
-      }
-      setTitleContextTitles((current) =>
-        appendCatalogTitlesPreservingImages(
-          current.filter((title) => title.facet === activeFacet),
-          activeFacetTitles,
-        ),
-      );
-    },
-    [activeFacet],
-  );
   const libraryScanInProgress = isLibraryScanTargetBusy(
     libraryScanUiStateByLibraryId,
     effectiveLibraryScanTargetId,
@@ -3661,114 +3618,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     titleCatalogProjection,
   ]);
 
-  const onAddSubmit = React.useCallback(
-    async (event: React.FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      if (!titleNameForQueue.trim()) {
-        setGlobalStatus(t("status.titleRequired"));
-        return;
-      }
-      if (!queueFacet) {
-        setGlobalStatus(t("status.facetRequired"));
-        return;
-      }
-
-      await runTvdbSearch(titleNameForQueue.trim());
-    },
-    [queueFacet, runTvdbSearch, setGlobalStatus, titleNameForQueue, t],
-  );
-
-  const addTvdbToCatalog = React.useCallback(
-    async (candidate: MetadataTvdbSearchItem) => {
-      const name = candidate.name.trim();
-      if (!name) {
-        setGlobalStatus(t("status.titleRequired"));
-        return;
-      }
-
-      const tvdbId = String(candidate.tvdbId).trim();
-      const imdbId = candidate.imdbId?.trim();
-      // Kinded like every other add flow, so a series' TMDB id is stored as
-      // `tmdb:series` and never mistaken for a movie's.
-      const externalIds = metadataResultExternalIds(candidate, queueFacet);
-
-      const monitorType = monitoredForQueue ? "ALL_EPISODES" : "NONE";
-      try {
-        const { data, error } = await client
-          .mutation(addTitleMutation, {
-            input: {
-              name,
-              facet: queueFacet,
-              monitored: monitoredForQueue,
-              tags: [],
-              options: {
-                monitorType,
-                ...(queueFacet === "MOVIE"
-                  ? {}
-                  : { useSeasonFolders: seasonFoldersForQueue }),
-              },
-              externalIds,
-              smgId: candidate.smgId ?? undefined,
-              tvdbId: tvdbId || undefined,
-              tmdbId: candidate.tmdbId ?? undefined,
-              imdbId: imdbId || undefined,
-              ...(queueFacet === "MOVIE"
-                ? minAvailabilityForQueue === "default"
-                  ? {}
-                  : { minAvailability: minAvailabilityForQueue }
-                : {}),
-            },
-          })
-          .toPromise();
-        if (error) throw error;
-        setTitleNameForQueue(data.addTitle.title.name);
-        setGlobalStatus(
-          t(
-            monitoredForQueue
-              ? "status.catalogAddSuccessAutoSearch"
-              : "status.catalogAddSuccess",
-            { name: data.addTitle.title.name },
-          ),
-          { level: "SUCCESS" },
-        );
-        if (shouldLoadCatalogTitles && data?.addTitle?.title) {
-          mergeTitleContextTitles([data.addTitle.title as TitleRecord]);
-          setMonitoredTitles((current) => {
-            const title = data.addTitle.title as TitleRecord;
-            const next = upsertCatalogTitleRecord(
-              current,
-              title,
-              activeCatalogListFiltersRef.current,
-            );
-            if (next !== current) {
-              setTitleStatus(t("title.statusTemplate", { count: next.length }));
-            }
-            return next;
-          });
-        }
-      } catch (error) {
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(error, t("status.queueFailed"), t),
-          { level: "ERROR" },
-        );
-      }
-    },
-    [
-      minAvailabilityForQueue,
-      monitoredForQueue,
-      queueFacet,
-      client,
-      mergeTitleContextTitles,
-      shouldLoadCatalogTitles,
-      setMonitoredTitles,
-      setGlobalStatus,
-      setTitleStatus,
-      t,
-      seasonFoldersForQueue,
-      setTitleNameForQueue,
-    ],
-  );
-
   const queueExisting = React.useCallback(
     async (title: TitleRecord) => {
       try {
@@ -5667,29 +5516,12 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     view,
   ]);
 
-  const addDiscoveryFacet = addDiscoveryDialogTarget?.facet ?? activeFacet;
-  const addDiscoveryResult =
-    addDiscoveryDialogTarget?.result ?? EMPTY_SEARCH_RESULT;
-  const requestDiscoveryFacet =
-    requestDiscoveryDialogTarget?.facet ?? activeFacet;
-  const requestDiscoveryResult =
-    requestDiscoveryDialogTarget?.result ?? EMPTY_SEARCH_RESULT;
-  const handleAddDiscoveryDialogOpenChange = (open: boolean) => {
-    if (!open) {
-      setAddDiscoveryDialogTarget(null);
-    }
-  };
-  const handleRequestDiscoveryDialogOpenChange = (open: boolean) => {
-    if (!open) {
-      setRequestDiscoveryDialogTarget(null);
-    }
-  };
-
   return (
     <>
       <MediaContentView
         state={{
           view,
+          facet: activeFacet,
           contentSettingsSection,
           canManageConfig,
           canManageSystemSettings,
@@ -5763,19 +5595,6 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           saveCategoryQualityProfileOverride,
           updateCategoryMediaProfileSettings,
           mediaSettingsSaving,
-          titleNameForQueue,
-          setTitleNameForQueue,
-          queueFacet,
-          setQueueFacet,
-          addTvdbCandidateToCatalog: addTvdbToCatalog,
-          monitoredForQueue,
-          setMonitoredForQueue,
-          seasonFoldersForQueue,
-          setSeasonFoldersForQueue,
-          minAvailabilityForQueue,
-          setMinAvailabilityForQueue,
-          tvdbCandidates,
-          onAddSubmit,
           titleFilter,
           setTitleFilter,
           refreshTitles,
@@ -5918,19 +5737,10 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         }}
       />
       {canManageTitle ? (
-        <AddToCatalogDialog
-          open={addDiscoveryDialogTarget !== null}
-          onOpenChange={handleAddDiscoveryDialogOpenChange}
-          result={addDiscoveryResult}
-          facet={addDiscoveryFacet}
-          catalogQualityProfileOptions={catalogQualityProfileOptions}
+        <CatalogAddDialog
+          target={addDiscoveryDialogTarget}
           catalogConfigLoading={catalogConfigLoading}
-          defaultQualityProfileId={resolveDefaultQualityProfileIdForFacet(
-            addDiscoveryFacet,
-          )}
-          manageableLibraries={librariesByFacet[addDiscoveryFacet] ?? []}
-          rootFolderOptions={rootFoldersByFacet[addDiscoveryFacet] ?? []}
-          monitorSpecialsByFacet={catalogAddDefaults.monitorSpecials}
+          onClose={() => setAddDiscoveryDialogTarget(null)}
           onAdd={(result, facet, options) =>
             // The catalog reload rides the catalog-titles event, same as an add
             // made from global search.
@@ -5939,15 +5749,9 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         />
       ) : null}
       {canRequestMedia ? (
-        <RequestMediaDialog
-          open={requestDiscoveryDialogTarget !== null}
-          onOpenChange={handleRequestDiscoveryDialogOpenChange}
-          result={requestDiscoveryResult}
-          facet={requestDiscoveryFacet}
-          requestableLibraries={
-            requestableLibrariesByFacet[requestDiscoveryFacet] ?? []
-          }
-          qualityProfileOptions={catalogQualityProfileOptions}
+        <CatalogRequestDialog
+          target={requestDiscoveryDialogTarget}
+          onClose={() => setRequestDiscoveryDialogTarget(null)}
           onRequest={async (result, facet, options) => {
             const accepted = await requestMetadataSearchResult(
               result,

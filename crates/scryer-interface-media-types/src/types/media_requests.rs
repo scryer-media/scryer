@@ -3,8 +3,8 @@ use super::{
     MediaRequestMetadataPayload, MediaRequestOriginPayload, MediaRequestStatusValue,
     MonitorTypeValue, RequestRuleDecision, WantedSearchPayload,
 };
-use async_graphql::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
+use graphql_turbo::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 
 /// External identifier from a provider.
 #[derive(SimpleObject, Clone)]
@@ -394,7 +394,7 @@ pub struct ApproveMediaRequestPayload {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use async_graphql::{InputType, value};
+    use graphql_turbo::{InputType, value};
     use std::assert_matches;
 
     #[test]

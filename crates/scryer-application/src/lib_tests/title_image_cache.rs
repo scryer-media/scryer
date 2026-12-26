@@ -82,7 +82,7 @@ impl ImageProxyCacheControl for GatedJpegCache {
 /// What a processor that cannot encode cached JPEGs answers.
 fn cached_jpeg_encoding_unavailable() -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::ports::CACHED_JPEG_ENCODING_UNAVAILABLE,
+        crate::PortReason::CachedJpegEncodingUnavailable,
         "cached JPEG encoding is unavailable",
     )
 }
@@ -1295,7 +1295,7 @@ async fn an_artwork_run_records_its_counts_step_and_why_it_fell_short() {
             assert_eq!(record.status, JobRunStatus::Warning);
             assert_eq!(
                 record.activity.outcome_reason.as_deref(),
-                Some(crate::error_reasons::image_jobs::IMAGES_FAILED)
+                Some(crate::ImageJobReason::ImagesFailed.code())
             );
             let progress = &record.activity.progress;
             assert_eq!(progress.done, Some(8));
@@ -1408,6 +1408,6 @@ async fn a_title_image_cache_refresh_run_records_its_step_and_why_it_was_refused
     assert_eq!(record.status, JobRunStatus::Failed);
     assert_eq!(
         record.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::settings::TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING)
+        Some(crate::SettingsReason::TitleImageCacheRefreshAlreadyRunning.code())
     );
 }

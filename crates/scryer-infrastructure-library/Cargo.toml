@@ -1,6 +1,6 @@
 [package]
 name = "scryer-infrastructure-library"
-version = "0.24.0"
+version = "0.24.1"
 edition.workspace = true
 publish = false
 
@@ -9,6 +9,7 @@ default = ["image-processing"]
 image-processing = ["dep:kamadak-exif", "dep:rayon", "dep:resvg", "dep:scryer-image-processing"]
 
 [dependencies]
+scryer-codec = { path = "../scryer-codec" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-application = { path = "../scryer-application" }
 scryer-media-types = { path = "../scryer-media-types" }
@@ -41,7 +42,9 @@ zstd = { version = "0.14", default-features = false }
 
 [dev-dependencies]
 # Reference decoders and encoders the artwork tests compare against.
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["png", "webp"] }
+# Writes and reads the tests' JPEG fixtures.
+jpeg-turbo = "0.1.0"
 png = "0.18"
 scryer-infrastructure-datastore = { path = "../scryer-infrastructure-datastore" }
 tempfile = "3"

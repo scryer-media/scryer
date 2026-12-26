@@ -486,6 +486,7 @@ impl MetadataGateway for EmptySearchMetadataGateway {
         kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<std::collections::HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         super::movie_title_batch_from_tvdb(self, queries, kind, language).await
     }
@@ -641,6 +642,7 @@ impl MetadataGateway for BlockingBatchMetadataGateway {
         _kind: &str,
         language: &str,
         _create_missing: bool,
+        _adult_titles: AdultTitles,
     ) -> AppResult<HashMap<MetadataSearchQuery, Vec<MetadataSearchItem>>> {
         self.search_tvdb_batch(queries, language).await
     }

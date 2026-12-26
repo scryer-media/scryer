@@ -11,8 +11,6 @@ import {
 } from "@/lib/graphql/mutations";
 import { mediaSettingsInitQuery } from "@/lib/graphql/queries";
 import {
-  DEFAULT_MOVIE_LIBRARY_PATH,
-  DEFAULT_SERIES_LIBRARY_PATH,
   CHOWN_GROUP_KEY,
   FILE_CHMOD_KEY,
   FOLDER_CHMOD_KEY,
@@ -277,12 +275,8 @@ export function useMediaSettings({
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
   const client = useClient();
-  const [moviesPath, setMoviesPath] = React.useState(
-    DEFAULT_MOVIE_LIBRARY_PATH,
-  );
-  const [seriesPath, setSeriesPath] = React.useState(
-    DEFAULT_SERIES_LIBRARY_PATH,
-  );
+  const [moviesPath, setMoviesPath] = React.useState("");
+  const [seriesPath, setSeriesPath] = React.useState("");
   const [rootFolders, setRootFolders] = React.useState<RootFolderOption[]>([]);
   const [localPathStyle, setLocalPathStyle] = React.useState<
     LocalPathStyle | undefined
@@ -760,16 +754,14 @@ export function useMediaSettings({
     ) => {
       if (mediaSettings) {
         if (view === "movies") {
-          const nextPath =
-            mediaSettings.libraryPath.trim() || DEFAULT_MOVIE_LIBRARY_PATH;
+          const nextPath = mediaSettings.libraryPath.trim();
           setMoviesPath((currentPath) =>
             currentPath === nextPath ? currentPath : nextPath,
           );
         }
 
         if (view === "series") {
-          const nextPath =
-            mediaSettings.libraryPath.trim() || DEFAULT_SERIES_LIBRARY_PATH;
+          const nextPath = mediaSettings.libraryPath.trim();
           setSeriesPath((currentPath) =>
             currentPath === nextPath ? currentPath : nextPath,
           );

@@ -14,6 +14,7 @@ pub(crate) struct ReleaseRuntimeInfo<'a> {
     pub extra: Option<&'a BTreeMap<String, serde_json::Value>>,
     pub indexer_languages: Option<&'a [String]>,
     pub info_hash: Option<&'a str>,
+    pub tracker_torrent: Option<scryer_rules::TrackerTorrent>,
 }
 
 impl<'a> ReleaseRuntimeInfo<'a> {
@@ -37,6 +38,7 @@ impl<'a> ReleaseRuntimeInfo<'a> {
                 .map(|snapshot| snapshot.indexer_languages.as_slice())
                 .filter(|languages| !languages.is_empty()),
             info_hash: snapshot.and_then(|snapshot| snapshot.info_hash.as_deref()),
+            tracker_torrent: snapshot.and_then(|snapshot| snapshot.tracker_torrent),
         }
     }
 }
@@ -193,6 +195,12 @@ pub(crate) fn build_rule_input(
             thumbs_up: release_runtime.thumbs_up,
             thumbs_down: release_runtime.thumbs_down,
             info_hash: release_runtime.info_hash.map(str::to_owned),
+            tracker: release_runtime
+                .tracker_torrent
+                .map(|torrent| torrent.tracker),
+            tracker_torrent_id: release_runtime
+                .tracker_torrent
+                .map(|torrent| torrent.id.to_string()),
             extra: release_runtime.extra.map_or_default(|extra| {
                 extra
                     .iter()
@@ -280,13 +288,10 @@ pub(crate) fn build_rule_input(
             original_country: title_language_context.original_country,
             inferred_original_audio_language: title_language_context
                 .inferred_original_audio_language,
-            // User-defined labels only. Reserved `scryer:` entries share the
-            // storage but are per-title settings, and a release rule reading a
-            // quality profile or a monitor type out of a field called `tags`
-            // would be reading a setting the profile system already applied.
-            // The full bag is still available where it is actually needed —
-            // `title_audio_language_context` above reads the anime entries
-            // straight from `context.title_tags`.
+            // User-defined labels only. A reserved `scryer:` entry is a
+            // per-title setting, and a release rule reading a quality profile
+            // or a monitor type out of a field called `tags` would be reading
+            // a setting the profile system already applied.
             tags: context
                 .title_tags
                 .iter()
@@ -558,6 +563,7 @@ mod tests {
                     extra: None,
                     indexer_languages: None,
                     info_hash: None,
+                    tracker_torrent: None,
                 },
                 RuleContextInfo {
                     title_id: None,
@@ -666,6 +672,7 @@ mod tests {
                 extra: None,
                 indexer_languages: None,
                 info_hash: None,
+                tracker_torrent: None,
             },
             RuleContextInfo {
                 title_id: Some("title-1"),
@@ -724,6 +731,7 @@ mod tests {
                 extra: None,
                 indexer_languages: Some(&["English".to_string(), "French".to_string()]),
                 info_hash: None,
+                tracker_torrent: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -774,6 +782,7 @@ mod tests {
                 extra: None,
                 indexer_languages: Some(&["French".to_string()]),
                 info_hash: None,
+                tracker_torrent: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -823,6 +832,7 @@ mod tests {
                     "English, Middle (1100-1500)".to_string(),
                 ]),
                 info_hash: None,
+                tracker_torrent: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -869,6 +879,7 @@ mod tests {
                     "German".to_string(),
                 ]),
                 info_hash: None,
+                tracker_torrent: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -912,6 +923,7 @@ mod tests {
                 extra: None,
                 indexer_languages: None,
                 info_hash: None,
+                tracker_torrent: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -956,6 +968,7 @@ mod tests {
                 extra: None,
                 indexer_languages: None,
                 info_hash: None,
+                tracker_torrent: None,
             },
             RuleContextInfo {
                 title_id: Some("series-1"),
@@ -1003,6 +1016,7 @@ mod tests {
                 extra: None,
                 indexer_languages: None,
                 info_hash: None,
+                tracker_torrent: None,
             },
             RuleContextInfo {
                 title_id: None,
@@ -1109,6 +1123,7 @@ mod tests {
                 extra: None,
                 indexer_languages: None,
                 info_hash: None,
+                tracker_torrent: None,
             },
             RuleContextInfo {
                 title_id: Some("title-1"),

@@ -397,3 +397,29 @@ test("no shipped step opens a page that redirects", () => {
     }
   }
 });
+
+test("a request-only viewer's tour names the menu they have", () => {
+  const onboardingTour = TOUR_REGISTRY.find((item) => item.id === "onboarding");
+  assert.ok(onboardingTour);
+  const stepsFor = (requestOnly: boolean) =>
+    visibleSteps(onboardingTour, {
+      ...context,
+      permissions: { canRequestMedia: true, requestOnly },
+    } as unknown as TourGateContext);
+
+  const requester = stepsFor(true);
+  assert.deepEqual(
+    requester.map((item) => item.id),
+    ["welcome", "search", "discover"],
+  );
+  for (const item of requester)
+    assert.equal(item.bodyKey, item.requesterBodyKey);
+  assert.equal(requester[2]?.path?.section, undefined);
+  assert.equal(requester[2]?.path?.hops[0]?.labelKey, "nav.group.discover");
+
+  const other = stepsFor(false);
+  assert.equal(other[2]?.path?.section, "discover");
+  assert.equal(other[2]?.path?.hops[0]?.labelKey, "nav.discovery");
+  for (const item of other)
+    assert.notEqual(item.bodyKey, item.requesterBodyKey);
+});

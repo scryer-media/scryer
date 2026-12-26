@@ -203,7 +203,7 @@ export function IncludeExcludeField({
             type="button"
             disabled={disabled}
             onClick={() => setExcludeAsked(true)}
-            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--scry-accent-ring)] disabled:opacity-40"
+            className="touch-target inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--scry-accent-ring)] disabled:opacity-40"
           >
             <FilterX className="h-3 w-3" aria-hidden="true" />
             {t("filterBuilder.exclude")}
@@ -299,7 +299,7 @@ export function TriStateChips({
               }
               onClick={() => cycle(option.value)}
               className={cn(
-                "inline-flex max-w-full items-center gap-1 rounded-[8px] border px-2 py-1 text-xs font-semibold transition",
+                "touch-target inline-flex max-w-full items-center gap-1 rounded-[8px] border px-2 py-1 text-xs font-semibold transition",
                 state === "include" &&
                   "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.22)] text-[var(--scry-accent-text)]",
                 state === "exclude" &&
@@ -361,7 +361,7 @@ export function ChoiceChips({
                 )
               }
               className={cn(
-                "inline-flex max-w-full items-center gap-1 rounded-[8px] border px-2 py-1 text-xs font-semibold transition",
+                "touch-target inline-flex max-w-full items-center gap-1 rounded-[8px] border px-2 py-1 text-xs font-semibold transition",
                 on
                   ? "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.22)] text-[var(--scry-accent-text)]"
                   : "border-[var(--scry-border2)] bg-well text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
@@ -459,7 +459,7 @@ export function ConditionRowCard({
           aria-label={t("filterBuilder.removeCondition")}
           title={t("filterBuilder.removeCondition")}
           onClick={onRemove}
-          className="flex size-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
+          className="touch-target flex size-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
         >
           <CircleMinus className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

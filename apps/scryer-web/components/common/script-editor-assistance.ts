@@ -27,6 +27,7 @@ import { EditorState, type Extension } from "@codemirror/state";
 import type { ScriptTriggerValue } from "../../lib/types/scripts.ts";
 
 type Translate = (key: string) => string;
+type Tree = ReturnType<typeof syntaxTree>;
 export type ScriptEditorLanguage =
   "shell" | "python" | "powershell" | "batch" | "go";
 
@@ -194,12 +195,23 @@ const snippets: Record<ScriptEditorLanguage, readonly [string, string][]> = {
   ],
 };
 
-function inLiteral(state: EditorState, pos: number): boolean {
-  for (
-    let node = syntaxTree(state).resolveInner(pos, -1);
-    node;
-    node = node.parent!
-  ) {
+/** How long one completion, indent or format may spend finishing the parse. */
+const PARSE_BUDGET_MS = 100;
+
+/**
+ * The tree of the whole script. `syntaxTree` alone is what the parser had
+ * reached when this state was made: it stops short in a long script, or when
+ * the machine was busy, and text past that point does not look like a literal.
+ */
+function parsedTree(state: EditorState): Tree {
+  return (
+    ensureSyntaxTree(state, state.doc.length, PARSE_BUDGET_MS) ??
+    syntaxTree(state)
+  );
+}
+
+function inLiteral(tree: Tree, pos: number): boolean {
+  for (let node = tree.resolveInner(pos, -1); node; node = node.parent!) {
     if (/string|comment|heredoc/i.test(node.name)) return true;
   }
   return false;
@@ -228,9 +240,10 @@ export function scriptCompletions(
     const prefix = env
       ? (env[language === "shell" ? 2 : 1] ?? "")
       : (word?.text ?? "");
-    const literal = inLiteral(context.state, context.pos);
+    const tree = parsedTree(context.state);
+    const literal = inLiteral(tree, context.pos);
     // Environment expressions inside strings are useful; comments never are.
-    const node = syntaxTree(context.state).resolveInner(context.pos, -1);
+    const node = tree.resolveInner(context.pos, -1);
     if (/comment/i.test(node.name) || (!env && literal)) return null;
     if (!env && !word && !context.explicit) return null;
     const from = context.pos - prefix.length;
@@ -341,16 +354,17 @@ export function scriptLanguageExtensions(
       const previous = splitting
         ? context.lineAt(pos, -1)
         : context.state.doc.line(number - 1);
+      const tree = parsedTree(context.state);
       if (
-        inLiteral(context.state, previous.from + previous.text.length) &&
-        inLiteral(context.state, line.from)
+        inLiteral(tree, previous.from + previous.text.length) &&
+        inLiteral(tree, line.from)
       )
         return null;
       // Mask literals before recognizing block punctuation or shell control words.
       const mask = (from: number, text: string) =>
         text
           .replace(/./g, (char, index: number) =>
-            inLiteral(context.state, from + index + 1) ? " " : char,
+            inLiteral(tree, from + index + 1) ? " " : char,
           )
           .trim();
       const prior = mask(previous.from, previous.text);
@@ -374,8 +388,15 @@ export function scriptLanguageExtensions(
 /** Only change leading indentation; preserve literal contents and make the edit undoable. */
 export function formatScriptIndentation(view: EditorView): boolean {
   if (view.state.readOnly) return false;
-  const tree = ensureSyntaxTree(view.state, view.state.doc.length, 100);
+  const tree = ensureSyntaxTree(
+    view.state,
+    view.state.doc.length,
+    PARSE_BUDGET_MS,
+  );
   if (!tree) return false;
+  // An empty update hands the finished tree to the state, where the languages'
+  // own indentation reads it.
+  const parsed = view.state.update({}).state;
   // PowerShell splits interpolated here-strings into separate string/variable tokens.
   const hereStringLines = new Set<number>();
   let hereStringEnd: string | null = null;
@@ -393,7 +414,7 @@ export function formatScriptIndentation(view: EditorView): boolean {
     )
       hereStringEnd = `${opener[1]}@`;
   }
-  const changes = indentRange(view.state, 0, view.state.doc.length);
+  const changes = indentRange(parsed, 0, parsed.doc.length);
   const safe: { from: number; to: number; insert: string }[] = [];
   changes.iterChanges((from, to, _fromB, _toB, inserted) => {
     const node = tree.resolveInner(from, 1);

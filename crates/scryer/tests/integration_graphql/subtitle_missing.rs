@@ -804,18 +804,21 @@ async fn subtitle_tool_exec(
         // As in a multipart request, the upload fills a variable sent as null.
         variables["file"] = Value::Null;
     }
-    let mut request = async_graphql::Request::new(query)
-        .variables(async_graphql::Variables::from_json(variables))
+    let mut request = graphql_turbo::Request::new(query)
+        .variables(graphql_turbo::Variables::from_json(variables))
         .data(user.clone());
     if let Some((filename, content)) = file {
-        request.set_upload(
+        let mut stored = tempfile::tempfile().expect("create the upload");
+        std::io::Write::write_all(&mut stored, content).expect("write the upload");
+        let placed = request.set_upload(
             "variables.file",
-            async_graphql::UploadValue {
+            graphql_turbo::UploadValue {
                 filename: filename.to_string(),
                 content_type: None,
-                content: content.to_vec().into(),
+                content: graphql_turbo::UploadFile::new(stored).expect("open the upload"),
             },
         );
+        assert!(placed, "the variable takes the upload");
     }
     serde_json::to_value(ctx.schema.execute(request).await).expect("serialize gql response")
 }
@@ -975,4 +978,54 @@ async fn subtitle_tools_upload_and_preview_through_the_schema() {
         .collect();
     names.sort();
     assert_eq!(names.len(), 2, "only the video and the upload: {names:?}");
+}
+
+/// A title whose facet cannot be read is left out of the title read, but it is
+/// not gone: a pass over it keeps its rows. A deleted title's rows still go.
+#[tokio::test]
+async fn an_unreadable_title_keeps_its_rows() {
+    let ctx = TestContext::new().await;
+    let (title, _) = seed_missing_movie(&ctx).await;
+    let mut offset = 0;
+    loop {
+        let (read_to, more) = ctx.app.run_subtitle_missing_pass(offset).await.unwrap();
+        offset = read_to;
+        if !more {
+            break;
+        }
+    }
+    let rows = stored_rows(&ctx, &title.id).await;
+    assert_eq!(rows.len(), 1, "the file misses English");
+    sqlx::query("UPDATE titles SET facet = 'synthetic-facet' WHERE id = ?")
+        .bind(&title.id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    // A row whose title is not there at all.
+    let mut connection = ctx.db.pool().acquire().await.unwrap();
+    for statement in [
+        "PRAGMA foreign_keys = OFF",
+        "CREATE TEMP TABLE gone AS SELECT * FROM subtitle_missing",
+        "UPDATE gone SET title_id = 'gone-title', media_file_id = 'gone-file'",
+        "INSERT INTO subtitle_missing SELECT * FROM gone",
+        "DROP TABLE gone",
+        "PRAGMA foreign_keys = ON",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *connection)
+            .await
+            .unwrap();
+    }
+    drop(connection);
+    assert_eq!(stored_rows(&ctx, "gone-title").await.len(), 1);
+    SubtitleWantedStore::new(ctx.db.datastore())
+        .mark_subtitle_missing_titles(&[title.id.clone(), "gone-title".to_string()], 1)
+        .await
+        .unwrap();
+
+    ctx.app.run_subtitle_missing_pass(offset).await.unwrap();
+
+    assert_eq!(stored_rows(&ctx, &title.id).await, rows);
+    assert!(stored_rows(&ctx, "gone-title").await.is_empty());
+    assert_eq!(worker_state(&ctx).await.0, 0, "the marks are cleared");
 }

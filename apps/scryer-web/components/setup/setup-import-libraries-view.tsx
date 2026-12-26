@@ -48,6 +48,7 @@ import { TextActionButton } from "@/components/ui/text-action-button";
 import { selectorToken } from "@/lib/utils/dom-ids";
 import { useFacets } from "@/lib/facets/use-facets";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { focusesFieldOnOpen } from "@/lib/utils/open-focus";
 
 interface SetupImportLibrariesViewProps {
   wizard: UseExternalImportSetupReturn;
@@ -574,7 +575,7 @@ export default function SetupImportLibrariesView({
                 </span>
                 {editing ? (
                   <input
-                    autoFocus
+                    autoFocus={focusesFieldOnOpen()}
                     autoComplete="off"
                     data-1p-ignore="true"
                     data-lpignore="true"

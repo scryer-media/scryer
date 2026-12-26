@@ -54,6 +54,7 @@ async fn list(
         Default::default(),
         50,
         0,
+        crate::ExplanationRead::Read,
     )
     .await
     .expect("list the wanted view")
@@ -226,6 +227,7 @@ async fn filtered(app: &AppUseCase, user: &User, filter: WantedViewFilter) -> (V
             filter,
             50,
             0,
+            crate::ExplanationRead::Read,
         )
         .await
         .expect("list the wanted view");

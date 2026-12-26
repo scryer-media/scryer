@@ -70,7 +70,7 @@ export function ListEpisodePolicyFields({
     return effective ? `${inherit} — ${t(effective)}` : inherit;
   };
   return (
-    <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
       {policies.map(({ kind, label, options }) => (
         <SingleSelectField
           key={kind}

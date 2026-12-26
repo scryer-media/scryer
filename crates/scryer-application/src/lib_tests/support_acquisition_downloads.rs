@@ -430,6 +430,11 @@ pub(super) async fn title_blocklist_entries(
 }
 
 pub(super) type NotifyHandshake = (Arc<Notify>, Arc<Notify>);
+/// One download's stall record as written; `None` clears it.
+pub(super) type StallWrite = (
+    scryer_domain::download_identity::DownloadId,
+    Option<crate::DownloadStallRecord>,
+);
 pub(super) type EnrichmentCall = (&'static str, Vec<ClientJobLocator>);
 
 #[derive(Default, Clone)]
@@ -438,14 +443,7 @@ pub(super) struct TrackingDownloadSubmissionRepo {
         Mutex<HashMap<scryer_domain::download_identity::DownloadId, crate::DownloadStallRecord>>,
     >,
     /// Every write of stall records, in order.
-    pub(super) stall_writes: Arc<
-        Mutex<
-            Vec<(
-                scryer_domain::download_identity::DownloadId,
-                Option<crate::DownloadStallRecord>,
-            )>,
-        >,
-    >,
+    pub(super) stall_writes: Arc<Mutex<Vec<StallWrite>>>,
     /// The title and facet each download's cleanup was given, in order.
     pub(super) cleanup_attributions: Arc<Mutex<Vec<(String, String, String)>>>,
     /// Refuse to give a download's cleanup its title.
@@ -969,6 +967,7 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             offset,
             library_ids: _,
             skip_total: _,
+            explanation,
         } = query;
         let latest_decisions = self.release_decisions.lock().await.clone();
         let normalized_title_search = title_search.as_deref().map(str::to_lowercase);
@@ -1006,6 +1005,14 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .skip(offset.max(0) as usize)
             .take(limit.max(0) as usize)
             .cloned()
+            .map(|mut item| {
+                if explanation == crate::ExplanationRead::Skip
+                    && let Some(decision) = item.latest_release_decision.as_mut()
+                {
+                    decision.explanation_json = None;
+                }
+                item
+            })
             .collect();
         if let Some(id) = self.update_after_each_list.lock().await.pop_front()
             && let Some(item) = store.iter_mut().find(|item| item.id == id)
@@ -1069,6 +1076,7 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
         title_id: &str,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         Ok(self
             .release_decisions
@@ -1079,6 +1087,12 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .skip(offset.max(0) as usize)
             .take(limit.max(0) as usize)
             .cloned()
+            .map(|mut decision| {
+                if explanation == crate::ExplanationRead::Skip {
+                    decision.explanation_json = None;
+                }
+                decision
+            })
             .collect())
     }
 
@@ -1087,6 +1101,7 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
         wanted_item_id: &str,
         limit: i64,
         offset: i64,
+        explanation: crate::ExplanationRead,
     ) -> AppResult<Vec<ReleaseDecision>> {
         Ok(self
             .release_decisions
@@ -1097,6 +1112,12 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .skip(offset.max(0) as usize)
             .take(limit.max(0) as usize)
             .cloned()
+            .map(|mut decision| {
+                if explanation == crate::ExplanationRead::Skip {
+                    decision.explanation_json = None;
+                }
+                decision
+            })
             .collect())
     }
     async fn count_release_decisions_for_title(&self, title_id: &str) -> AppResult<i64> {

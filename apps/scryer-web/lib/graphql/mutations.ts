@@ -1172,10 +1172,13 @@ export const updateSetupVisibilitySettingsMutation = `mutation UpdateSetupVisibi
 export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($input: UpdateGeneralSettingsInput!) {
   updateGeneralSettings(input: $input) {
     disabledFacets
+    adultContentAllowed
+    localNetworkAnnounceEnabled
     hiddenSubsystems
     apiExplorerEnabled
     experimentalFeaturesEnabled
     personalizedDiscoveryEnabled
+    discoveryCountry
     srrdbFilenameRecoveryEnabled
     thediscdbLookupEnabled
     keepHistoryForever
@@ -1206,6 +1209,8 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
+    discoveryShowAdult
     density
     sidebarMode
     defaultLandingView
@@ -1261,6 +1266,8 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
+    discoveryShowAdult
     density
     sidebarMode
     defaultLandingView
@@ -1315,6 +1322,8 @@ const UI_SETTINGS_PAYLOAD_FIELDS = `
     hideSponsorButton
     discoveryGridHideOwned
     discoveryGridHideRequested
+    discoveryHideWatched
+    discoveryShowAdult
     density
     sidebarMode
     defaultLandingView
@@ -1597,6 +1606,7 @@ export const upsertDelayProfileMutation = `mutation UpsertDelayProfile($input: D
     bypassScoreThreshold
     bypassIfHighestQuality
     appliesToFacets
+    facetsUnreadable
     tags
     libraryIds
     priority
@@ -1648,12 +1658,12 @@ export const deleteTitleTagDefinitionMutation = `mutation DeleteTitleTagDefiniti
   }
 }`;
 
-/// A patch, not a replacement: reserved `scryer:` entries survive untouched,
-/// and one denied library leaves the whole set unchanged.
+/// A patch, not a replacement: one denied library leaves the whole set
+/// unchanged. `tags` is read from the title's labels.
 export const updateTitleTagsMutation = `mutation UpdateTitleTags($input: UpdateTitleTagsInput!) {
   updateTitleTags(input: $input) {
     id
-    tags
+    tags: labels
   }
 }`;
 
@@ -1917,7 +1927,7 @@ export const beginManualImportSelectionMutation = `mutation BeginManualImportSel
         videoWidth
         videoHeight
         durationSeconds
-        report { status warnings { code message } }
+        report { status warnings { code message dvdNavigation } }
         disc { ${MEDIA_DISC_FIELDS} }
       }
       discFolder {
@@ -2108,7 +2118,9 @@ export const updateTitleMutation = `mutation UpdateTitle($input: UpdateTitleInpu
     id
     name
     facet
-    tags
+    tags: labels
+    searchLanguages
+    searchAliases
     monitored
     minAvailability
     qualityProfileId
@@ -2840,6 +2852,7 @@ export const createRuleSetMutation = `mutation CreateRuleSet($input: CreateRuleS
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     isManaged
@@ -2860,6 +2873,7 @@ export const updateRuleSetMutation = `mutation UpdateRuleSet($input: UpdateRuleS
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     isManaged
@@ -2886,6 +2900,7 @@ export const toggleRuleSetMutation = `mutation ToggleRuleSet($input: ToggleRuleS
     priority
     evaluationPhase
     disabledReason
+    disabledReasonCode
     exclusiveGroup
     appliedFacets
     isManaged
@@ -2938,6 +2953,8 @@ export const testRuleSetMutation = `mutation TestRuleSet($input: TestRuleSetInpu
       isPasswordProtected
       indexerLanguages
       infoHash
+      tracker
+      trackerTorrentId
       extra
       capturedAt
     }
@@ -4118,6 +4135,24 @@ export const startOidcClaimMutation = `mutation StartOidcClaim($token: String!) 
 
 export const startOidcStepUpMutation = `mutation StartOidcStepUp($returnTo: String) {
   startOidcStepUp(returnTo: $returnTo)
+}`;
+
+export const dismissMyDiscoveryItemsMutation = `mutation DismissMyDiscoveryItems($input: DismissMyDiscoveryItemsInput!) {
+  dismissMyDiscoveryItems(input: $input) {
+    dismissedTargetKeys
+  }
+}`;
+
+export const restoreMyDiscoveryItemsMutation = `mutation RestoreMyDiscoveryItems($targetKeys: [String!]!) {
+  restoreMyDiscoveryItems(targetKeys: $targetKeys) {
+    restoredCount
+  }
+}`;
+
+export const restoreAllMyDiscoveryItemsMutation = `mutation RestoreAllMyDiscoveryItems {
+  restoreAllMyDiscoveryItems {
+    restoredCount
+  }
 }`;
 
 export const showDevicePairingMutation = `mutation ShowDevicePairing {

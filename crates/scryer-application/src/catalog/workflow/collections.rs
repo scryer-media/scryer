@@ -304,13 +304,13 @@ impl AppUseCase {
         movie_metadata: &HashMap<i64, crate::MovieMetadata>,
     ) {
         let monitor_type = if title.monitored {
-            extract_monitor_type(&title.tags)
+            title.options.effective_monitor_type()
         } else {
-            "none".to_string()
+            MonitorType::None
         };
         // Loaded once per hydration pass: advanced monitoring reads the
         // title's stored selection for every season, episode and movie link.
-        let monitor_selection = if monitor_type == MONITOR_TYPE_ADVANCED {
+        let monitor_selection = if monitor_type.uses_selection() {
             match self
                 .services
                 .catalog
@@ -334,8 +334,7 @@ impl AppUseCase {
         let monitor_selection = monitor_selection.as_ref();
         tracing::debug!(
             title_id = %title.id,
-            monitor_type = %monitor_type,
-            tags = ?title.tags,
+            monitor_type = monitor_type.code(),
             episode_count = episodes.len(),
             "creating series seasons and episodes"
         );
@@ -388,7 +387,9 @@ impl AppUseCase {
         // incoming metadata no longer names can be cleared after the sync.
         let existing_contiguous_episode_ids: Vec<String> = existing_episodes
             .iter()
-            .filter(|episode| episode.contiguous_absolute_number.is_some())
+            .filter(|episode| {
+                episode.contiguous_absolute_number.is_some() && episode.episode_type.is_known()
+            })
             .map(|episode| episode.id.clone())
             .collect();
         let mut existing_episode_lookup: std::collections::HashMap<(String, String), Episode> =
@@ -416,10 +417,10 @@ impl AppUseCase {
         // Read only when a specials season or episode is about to be created,
         // once per pass: a refresh that creates neither costs no settings read.
         let mut monitor_specials: Option<bool> = None;
-        let resolves_specials = monitor_type != MONITOR_TYPE_ADVANCED;
+        let resolves_specials = !monitor_type.uses_selection();
 
-        let inter_season_movies = if title.facet == MediaFacet::Anime {
-            if let Some(per_title) = extract_tag_bool(&title.tags, "scryer:inter-season-movies:") {
+        let inter_season_movies = if crate::facet_definition(&title.facet).has_filler_policies {
+            if let Some(per_title) = title.options.inter_season_movies {
                 per_title
             } else {
                 self.resolve_library_bool_setting(
@@ -442,7 +443,7 @@ impl AppUseCase {
             episodes.iter().map(|ep| ep.season_number).collect();
 
         let derived_anime_movies: Vec<&AnimeMovie> =
-            if title.facet == MediaFacet::Anime && inter_season_movies {
+            if crate::facet_definition(&title.facet).has_filler_policies && inter_season_movies {
                 anime_movies
                     .iter()
                     .filter(|movie| {
@@ -491,6 +492,14 @@ impl AppUseCase {
                 season_number_to_collection.insert(season.number, existing_id.clone());
                 continue;
             }
+            // A collection of an unknown type at this number holds the
+            // season's place: it is not rewritten, and none is made beside it.
+            if let Some(existing_id) =
+                existing_collection_map.get(&(CollectionType::Unknown, collection_index.clone()))
+            {
+                season_number_to_collection.insert(season.number, existing_id.clone());
+                continue;
+            }
 
             let season_monitor_specials = if season.number == 0 && resolves_specials {
                 self.monitor_specials_once(&mut monitor_specials, title)
@@ -498,8 +507,7 @@ impl AppUseCase {
             } else {
                 false
             };
-            let season_should_monitor = should_monitor_season(
-                &monitor_type,
+            let season_should_monitor = monitor_type.monitors_season(
                 season.number,
                 season_monitor_specials,
                 monitor_selection,
@@ -574,9 +582,9 @@ impl AppUseCase {
 
         let today = Utc::now().format("%Y-%m-%d").to_string();
 
-        let skip_filler = if title.facet == MediaFacet::Anime {
-            let effective = match extract_tag_string(&title.tags, "scryer:filler-policy:") {
-                Some(v) => v.to_string(),
+        let skip_filler = if crate::facet_definition(&title.facet).has_filler_policies {
+            let effective = match title.options.filler_policy {
+                Some(policy) => policy.code().to_string(),
                 None => self
                     .resolve_library_string_setting(
                         "anime.filler_policy",
@@ -591,9 +599,9 @@ impl AppUseCase {
         } else {
             false
         };
-        let skip_recap = if title.facet == MediaFacet::Anime {
-            let effective = match extract_tag_string(&title.tags, "scryer:recap-policy:") {
-                Some(v) => v.to_string(),
+        let skip_recap = if crate::facet_definition(&title.facet).has_filler_policies {
+            let effective = match title.options.recap_policy {
+                Some(policy) => policy.code().to_string(),
                 None => self
                     .resolve_library_string_setting(
                         "anime.recap_policy",
@@ -621,14 +629,13 @@ impl AppUseCase {
         // Under first season, any later season with a monitored episode has
         // been opened (by hand or by a rolling lifecycle rule) the same way.
         let opened_pilot_seasons: HashSet<String> =
-            if monitor_type == MONITOR_TYPE_PILOT || monitor_type == MONITOR_TYPE_ALL_SEASON_PILOTS
-            {
+            if monitor_type.monitors_first_episode_only() {
                 existing_episode_lookup
                     .iter()
                     .filter(|((_, number), episode)| episode.monitored && number.trim() != "1")
                     .map(|((season, _), _)| season.clone())
                     .collect()
-            } else if monitor_type == MONITOR_TYPE_FIRST_SEASON {
+            } else if monitor_type == MonitorType::FirstSeason {
                 existing_episode_lookup
                     .iter()
                     .filter(|(_, episode)| episode.monitored)
@@ -684,8 +691,7 @@ impl AppUseCase {
                     && self
                         .monitor_specials_once(&mut monitor_specials, title)
                         .await;
-                should_monitor_episode(
-                    &monitor_type,
+                monitor_type.monitors_episode(
                     ep.season_number,
                     ep.episode_number,
                     air_date.as_deref(),
@@ -695,7 +701,7 @@ impl AppUseCase {
                 ) || (ep.season_number > 0 && opened_pilot_seasons.contains(&season_number_key))
             };
 
-            let anime_media_type = if title.facet == MediaFacet::Anime {
+            let anime_media_type = if crate::facet_definition(&title.facet).has_anime_entries {
                 anime_mappings
                     .iter()
                     .find(|m| m.thetvdb_season == Some(ep.season_number))
@@ -717,6 +723,11 @@ impl AppUseCase {
                 .get(&(season_number_key.clone(), episode_number_key.clone()))
                 .cloned()
             {
+                // An episode of an unknown type holds its number, so none is
+                // made beside it, and is not rewritten.
+                if !existing.episode_type.is_known() {
+                    continue;
+                }
                 refreshed_episode_ids.insert(existing.id.clone());
                 let new_title = (!ep.name.trim().is_empty()).then(|| ep.name.clone());
                 let new_overview = (!ep.overview.trim().is_empty()).then(|| ep.overview.clone());
@@ -880,7 +891,7 @@ impl AppUseCase {
         )
         .await;
 
-        if title.facet == MediaFacet::Anime {
+        if crate::facet_definition(&title.facet).has_anime_entries {
             let episode_lookup_by_number: HashMap<(i32, i32), Episode> = existing_episode_lookup
                 .values()
                 .filter_map(|episode| {
@@ -1653,7 +1664,7 @@ impl AppUseCase {
     ) -> AppResult<Vec<crate::TitleCredit>> {
         self.get_movie_entity(actor, title_id, movie_entity_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::MOVIE_ENTITY_NOT_FOUND, format!("movie entity {movie_entity_id}")))?;
+            .ok_or_else(|| AppError::not_found_reason(crate::CatalogReason::MovieEntityNotFound, format!("movie entity {movie_entity_id}")))?;
         self.services
             .catalog
             .shows
@@ -1805,14 +1816,14 @@ impl AppUseCase {
             )
             .await?;
         if collection_type.trim().is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_TYPE_REQUIRED, "collection type is required"));
+            return Err(AppError::validation_refused(crate::CatalogReason::CollectionTypeRequired, "collection type is required"));
         }
         let parsed_type = CollectionType::parse(collection_type.trim().to_lowercase().as_str())
             .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_TYPE_UNKNOWN, format!("unknown collection type: {}", collection_type))
+                AppError::validation_refused(crate::CatalogReason::CollectionTypeUnknown, format!("unknown collection type: {}", collection_type))
             })?;
         if collection_index.trim().is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::COLLECTION_INDEX_REQUIRED, "collection index is required"));
+            return Err(AppError::validation_refused(crate::CatalogReason::CollectionIndexRequired, "collection index is required"));
         }
         let collection = Collection {
             id: Id::new().0,
@@ -1871,13 +1882,13 @@ impl AppUseCase {
             )
             .await?;
         if episode_type.trim().is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::EPISODE_TYPE_REQUIRED, "episode type is required"));
+            return Err(AppError::validation_refused(crate::CatalogReason::EpisodeTypeRequired, "episode type is required"));
         }
 
         let parsed_episode_type =
             scryer_domain::EpisodeType::parse(episode_type.trim().to_lowercase().as_str())
                 .ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::EPISODE_TYPE_UNKNOWN, format!("unknown episode type: {}", episode_type))
+                    AppError::validation_refused(crate::CatalogReason::EpisodeTypeUnknown, format!("unknown episode type: {}", episode_type))
                 })?;
         let episode = Episode {
             layout: None,
@@ -2015,7 +2026,8 @@ impl AppUseCase {
         let mut events = episodes
             .into_iter()
             .filter(|episode| {
-                episode.title_facet != "movie"
+                crate::facet_definition_by_id(&episode.title_facet)
+                    .is_none_or(|definition| definition.has_episodes)
                     && visible_library_ids.contains(&episode.library_id)
                     && calendar_episode_is_visible(
                         episode.season_number.as_deref(),
@@ -2666,7 +2678,7 @@ pub(crate) fn movie_tmdb_id(title: &Title) -> Option<String> {
         }
         let is_movie = match id.normalized_kind().as_deref() {
             Some(kind) => kind == "movie",
-            None => title.facet == scryer_domain::MediaFacet::Movie,
+            None => crate::facet_definition(&title.facet).metadata_entity == crate::MetadataEntity::Movie,
         };
         let value = id.value.trim();
         (is_movie && !value.is_empty()).then(|| value.to_string())

@@ -16,7 +16,10 @@ import {
 import { useAuth } from "@/lib/hooks/use-auth";
 import { NetworkShareSetup } from "./network-share-setup";
 import { formatBytes } from "@/lib/utils/activity-utils";
-import { networkShareProtectionLabelKey } from "@/lib/utils/network-share-protection";
+import {
+  networkShareProtectionLabelKey,
+  type NetworkShareProtection,
+} from "@/lib/utils/network-share-protection";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 import { APP_PERMISSIONS, hasAppPermission } from "@/lib/utils/permissions";
 
@@ -34,7 +37,7 @@ type NetworkShare = {
 type ShareSpace = {
   totalBytes: number | string;
   availableBytes: number | string;
-  protection: string;
+  protection: NetworkShareProtection;
 };
 
 type Draft = {

@@ -447,6 +447,7 @@ test("buildMetadataSearchActionState preserves add, request, cataloged, and unav
     }),
     {
       isInCatalog: true,
+      isRequested: false,
       isUnavailable: false,
       opensRequestDialog: false,
       disabled: true,
@@ -819,6 +820,27 @@ test("a series row known only by its TMDB id can still be added or requested", (
   assert.equal(metadataSearchItemFromCatalogTitle(mappedOnly), null);
 });
 
+test("an anime row known only by its AniDB or MyAnimeList id can still be added or requested", () => {
+  const row: TitleRecord = libraryTitle(
+    "t-anidb",
+    "Sample Anime",
+    "ANIME",
+    "anime-main",
+  );
+  for (const source of ["anidb", "mal"]) {
+    row.externalIds = [{ source, kind: "anime", value: "4040" }];
+    const item = metadataSearchItemFromCatalogTitle(row);
+    assert.ok(item, source);
+    assert.equal(item.tvdbId, "");
+    assert.equal(item.smgId, null);
+    assert.equal(item.tmdbId, null);
+    assert.deepEqual(item.externalIds, row.externalIds);
+  }
+
+  row.externalIds = [{ source: "anidb", kind: "movie", value: "4040" }];
+  assert.equal(metadataSearchItemFromCatalogTitle(row), null);
+});
+
 test("a result every requestable library already holds is in the library", () => {
   const requestable = [
     library("movies-main", "MOVIE", true),
@@ -1030,4 +1052,49 @@ test("a hidden facet gets no remote results and no remote section", () => {
     sections.map((facet) => facet.id),
     ["MOVIE", "SERIES"],
   );
+});
+
+test("a title whose facet is unknown is filed under no catalog section", () => {
+  const known = libraryTitle("t-series", "Sample Show", "SERIES", "series");
+  const unknown = {
+    ...libraryTitle("t-other", "Sample Show", "SERIES", "other", {
+      tvdbId: "424536",
+    }),
+    facet: "MUSIC",
+  } as unknown as typeof known;
+  const sections = buildCatalogSearchSections([known, unknown], "sample");
+  assert.deepEqual(
+    Object.values(sections)
+      .flat()
+      .map((title) => title.id),
+    ["t-series"],
+  );
+  assert.equal(catalogTitleIdentityKey(unknown), "MUSIC|tvdb:424536");
+});
+
+test("a title the viewer already asked for shows how the request stands", () => {
+  const stateFor = (
+    overrides: Partial<Parameters<typeof buildMetadataSearchActionState>[0]>,
+  ) =>
+    buildMetadataSearchActionState({
+      isInCatalog: false,
+      canAdd: false,
+      canRequest: false,
+      resultName: "Example",
+      t,
+      ...overrides,
+    });
+
+  const asked = stateFor({ ownRequestState: "PENDING", requestOnly: true });
+  assert.equal(asked.isRequested, true);
+  assert.equal(asked.isUnavailable, false);
+  assert.equal(asked.disabled, true);
+
+  // Another library can still be asked.
+  const askable = stateFor({ ownRequestState: "PENDING", canRequest: true });
+  assert.equal(askable.isRequested, false);
+  assert.equal(askable.opensRequestDialog, true);
+  assert.equal(askable.disabled, false);
+
+  assert.equal(stateFor({}).isUnavailable, true);
 });

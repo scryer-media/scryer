@@ -133,7 +133,7 @@ test("an entry is ready only when every episode has a file", () => {
   assert.equal(tvCalendarReady(["AVAILABLE"]), true);
   assert.equal(tvCalendarReady(["AVAILABLE", "MISSING"]), false);
   assert.equal(tvCalendarReady(["PENDING_SCAN"]), false);
-  assert.equal(tvCalendarReady(["SOMETHING_NEW"]), false);
+  assert.equal(tvCalendarReady(["SOMETHING_NEW" as never]), false);
   assert.equal(tvCalendarReady([]), false);
 });
 

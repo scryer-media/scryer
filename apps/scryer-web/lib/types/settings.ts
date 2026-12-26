@@ -62,9 +62,11 @@ export const MOVIE_AVAILABILITY_VALUES = [
   "released",
 ] as const;
 
+export type MovieAvailabilityValue = (typeof MOVIE_AVAILABILITY_VALUES)[number];
+
 export function isMovieAvailabilityValue(
   value: string | null | undefined,
-): value is string {
+): value is MovieAvailabilityValue {
   return MOVIE_AVAILABILITY_VALUES.some((candidate) => candidate === value);
 }
 
@@ -91,6 +93,8 @@ export type GeneralSettings = {
   apiExplorerEnabled: boolean;
   experimentalFeaturesEnabled: boolean;
   personalizedDiscoveryEnabled: boolean;
+  /** ISO 3166-1 alpha-2 code of the country discovery is read for. */
+  discoveryCountry: string;
   srrdbFilenameRecoveryEnabled: boolean;
   thediscdbLookupEnabled: boolean;
   keepHistoryForever: boolean;
@@ -103,7 +107,18 @@ export type GeneralSettings = {
   pluginHttpTrustedCertificates: TrustedCertificateEntry[];
   /** Facets turned off for every user; they run no background work. */
   disabledFacets: Facet[];
-  /** Subsystems hidden in the web app for every user; display only. */
+  /** Whether each user may opt in to adult titles at all. */
+  adultContentAllowed: boolean;
+  /**
+   * Whether Scryer announces itself on the local network, for the transcode
+   * app to find. Has no effect while transcoding is off.
+   */
+  localNetworkAnnounceEnabled: boolean;
+  /**
+   * Subsystems hidden in the web app for every user. For all but transcoding
+   * that is display only; while transcoding is off, new workers cannot pair
+   * and Scryer does not announce itself on the local network.
+   */
   hiddenSubsystems: Subsystem[];
   /**
    * Instance-wide metadata language (ISO 639-3). Read-only here; it changes
@@ -116,10 +131,13 @@ export type GeneralSettingsUpdate = Partial<
   Pick<
     GeneralSettings,
     | "disabledFacets"
+    | "adultContentAllowed"
+    | "localNetworkAnnounceEnabled"
     | "hiddenSubsystems"
     | "apiExplorerEnabled"
     | "experimentalFeaturesEnabled"
     | "personalizedDiscoveryEnabled"
+    | "discoveryCountry"
     | "srrdbFilenameRecoveryEnabled"
     | "thediscdbLookupEnabled"
     | "keepHistoryForever"
@@ -146,6 +164,11 @@ export type InstanceFeatures = {
   transcodingDisabledByEnvironment: boolean;
   /** Facets an administrator turned off for every user of the instance. */
   disabledFacets: Facet[];
+  /**
+   * Whether an administrator lets users opt in to adult titles. While false,
+   * a user's saved `discoveryShowAdult` has no effect.
+   */
+  adultContentAllowed: boolean;
   /** Subsystems an administrator hid in the web app for the instance. */
   hiddenSubsystems: Subsystem[];
   /**
@@ -221,6 +244,10 @@ export type UiSettings = {
   discoveryGridHideOwned: boolean;
   /** Whether discovery section grids leave out titles with a pending request. */
   discoveryGridHideRequested: boolean;
+  /** Whether personal suggestions leave out what the viewer watched. */
+  discoveryHideWatched: boolean;
+  /** Whether discovery suggests titles known to be adult. */
+  discoveryShowAdult: boolean;
   density: "COMPACT" | "COMFORTABLE";
   sidebarMode: "EXPANDED" | "COLLAPSED";
   defaultLandingView:
@@ -321,6 +348,8 @@ export type SetMyUiSettingsInput = Omit<
   | "tours"
   | "discoveryGridHideOwned"
   | "discoveryGridHideRequested"
+  | "discoveryHideWatched"
+  | "discoveryShowAdult"
   | "hiddenFacets"
   | "restoreLastCatalogFilters"
 > & {
@@ -333,6 +362,10 @@ export type SetMyUiSettingsInput = Omit<
   discoveryGridHideOwned?: boolean;
   /** Omitted keeps the saved value. */
   discoveryGridHideRequested?: boolean;
+  /** Omitted keeps the saved value. */
+  discoveryHideWatched?: boolean;
+  /** Omitted keeps the saved value. */
+  discoveryShowAdult?: boolean;
 };
 
 export type SetMyCatalogViewInput = {
@@ -760,7 +793,8 @@ export type SavedFilterScope =
   | "DISCOVER"
   | "WANTED"
   | "CALENDAR"
-  | "HISTORY";
+  | "HISTORY"
+  | "FILES";
 
 /** A named filter kept on the user's profile, private to them. */
 export type SavedFilterRecord = {

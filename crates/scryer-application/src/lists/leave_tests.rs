@@ -24,7 +24,7 @@ async fn a_series_movie_departure_never_changes_its_parent() {
         let mut row = departed_added(&list.id, "movie");
         row.series_movie = Some(scryer_domain::ListSeriesMovieTarget {
             parent_smg_id: 42,
-            parent_tvdb_id: 43,
+            parent_tvdb_id: Some(43),
             parent_name: "Fixture parent".into(),
             link_id: Some("movie-link".into()),
         });
@@ -471,6 +471,13 @@ struct FailingDepartureRecord(RecordingActions);
 
 #[async_trait::async_trait]
 impl ListActions for FailingDepartureRecord {
+    async fn owner_adult_titles(
+        &self,
+        subscription: &ListSubscription,
+    ) -> crate::AppResult<crate::AdultTitles> {
+        self.0.owner_adult_titles(subscription).await
+    }
+
     async fn add_title(
         &self,
         subscription: &ListSubscription,

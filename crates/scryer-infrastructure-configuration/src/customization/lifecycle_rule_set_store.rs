@@ -715,7 +715,7 @@ fn rule_set_args(rule_set: &LifecycleRuleSet) -> AppResult<Vec<SqlArg>> {
 }
 
 fn schedule_json(schedule: &scryer_domain::ScriptSchedule) -> AppResult<String> {
-    serde_json::to_string(schedule).map_err(repo_err)
+    scryer_codec::json::to_string(schedule).map_err(repo_err)
 }
 
 /// A rule with no stored schedule runs on the default one. A schedule this
@@ -728,7 +728,7 @@ fn stored_schedule(row: &SqlRow) -> AppResult<scryer_domain::ScriptSchedule> {
     else {
         return Ok(scryer_domain::default_lifecycle_rule_schedule());
     };
-    Ok(serde_json::from_str(&raw).unwrap_or_else(|error| {
+    Ok(scryer_codec::json::from_str(&raw).unwrap_or_else(|error| {
         tracing::warn!(%error, "lifecycle rule schedule could not be decoded; treating it as manual");
         scryer_domain::ScriptSchedule::Manual
     }))

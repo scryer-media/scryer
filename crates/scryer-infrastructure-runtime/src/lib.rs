@@ -1,3 +1,6 @@
+// disk-guard: test code may call the filesystem directly; the codec guard
+// exempts test code too.
+#![cfg_attr(test, allow(clippy::disallowed_methods))]
 pub mod assembly;
 pub mod backup_import_normalization;
 pub mod postgres_backup;

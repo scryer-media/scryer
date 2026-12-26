@@ -17,6 +17,7 @@ use super::rego::{
 use super::specifications::{Compiled, compile_leaf};
 use super::{
     ArrDiagnostic, ArrDiagnosticSeverity, ArrFormatScoring, ArrFormatStatus, ArrSourceApplication,
+    arr_source_facets,
 };
 use regex::Regex;
 use std::collections::HashMap;
@@ -994,11 +995,13 @@ pub(super) fn translate_formats(
     }
 
     let rego = print_module(&rules);
-    let applied_facets: &[&str] = match (has_radarr, has_sonarr) {
-        (true, true) => &["movie", "series", "anime"],
-        (true, false) => &["movie"],
-        _ => &["series", "anime"],
-    };
+    let mut applied_facets = Vec::new();
+    if has_radarr {
+        applied_facets.extend(arr_source_facets(ArrSourceApplication::Radarr));
+    }
+    if has_sonarr || !has_radarr {
+        applied_facets.extend(arr_source_facets(ArrSourceApplication::Sonarr));
+    }
     Translation {
         rego_source: format!("{rego}\n\n{}\n", comments(&annotations)),
         name: if formats.len() == 1 {
@@ -1007,10 +1010,7 @@ pub(super) fn translate_formats(
             "Imported Arr custom formats".to_string()
         },
         description: "Generated from pasted Arr custom-format JSON.".to_string(),
-        applied_facets: applied_facets
-            .iter()
-            .map(|facet| facet.to_string())
-            .collect(),
+        applied_facets,
         formats: outcomes,
         diagnostics,
     }

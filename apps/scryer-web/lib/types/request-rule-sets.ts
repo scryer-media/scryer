@@ -119,10 +119,47 @@ export type RequestRuleValidationResult = {
   unavailable?: boolean;
 };
 
+/// Why Scryer could not read a fact a rule asks for, so the request was held
+/// for a person.
+export const REQUEST_HOLD_REASONS = [
+  "METADATA_UNAVAILABLE",
+  "NOT_YET_COLLECTED",
+  "CATALOG_UNAVAILABLE",
+  "REQUESTER_TITLES_UNAVAILABLE",
+  "REQUEST_HISTORY_UNAVAILABLE",
+  "LIFECYCLE_CLAIMS_UNAVAILABLE",
+  "QUALITY_PROFILE_UNAVAILABLE",
+  "WATCHLIST_NOT_SYNCED",
+  "WATCHLIST_STALE",
+  "LIST_STORE_UNREADABLE",
+  "LIST_EXCLUSIONS_UNAVAILABLE",
+  "STORAGE_ROOT_UNAVAILABLE",
+  "STORAGE_NOT_SAMPLED",
+  "STORAGE_SAMPLE_STALE",
+  "STORAGE_CAPACITY_UNAVAILABLE",
+] as const;
+export type RequestHoldReason = (typeof REQUEST_HOLD_REASONS)[number];
+
+/// Why no rule decided a request outright.
+export const REQUEST_FALLBACKS = [
+  "RULE_MANUAL",
+  "HELD",
+  "ERROR",
+  "NO_RULE_MATCHED",
+  "LIBRARY_PERMISSION",
+  "SHAPING_CONFLICT",
+  "SHAPING_INVALID",
+  "REPORT_CONFLICT",
+] as const;
+export type RequestFallback = (typeof REQUEST_FALLBACKS)[number];
+
 /// The whole vocabulary a requester is permitted to see about why a rule
 /// decided what it did: a stable code and the name of the rule that raised it.
 export type RequestPreflightReason = {
   code: string;
+  /// Set when Scryer itself held the request; null for a code a rule's author
+  /// wrote, and for a hold this build does not know.
+  holdReason: RequestHoldReason | null;
   ruleName: string;
 };
 
@@ -153,6 +190,8 @@ export type RequestRuleDecisionRecord = {
   /// facts could not be assembled and the Auto-Approve permission decided.
   effectiveOutcome: RequestDecisionOutcome;
   policyOutcome: RequestDecisionOutcome;
+  /// `fallbackReason` typed; null when there is none or it is not known.
+  fallback: RequestFallback | null;
   fallbackReason: string | null;
   votes: RequestRuleVoteRecord[];
   reasons: RequestPreflightReason[];
@@ -191,9 +230,10 @@ export type RequestPreflightResult = {
   tags: string[];
   metadataPartial: boolean;
   /// Why the verdict fell back to needing approval, when it did. It names the
-  /// shape of the fallback (`rule_manual`, `held`, `error`, `no_rule_matched`,
-  /// `library_permission`, `shaping_conflict`, `shaping_invalid`) and never a
-  /// rule, so it is safe on the requester's surface.
+  /// shape of the fallback and never a rule, so it is safe on the requester's
+  /// surface.
+  /// `fallbackReason` typed; null when there is none or it is not known.
+  fallback: RequestFallback | null;
   fallbackReason: string | null;
   shaping: RequestShaping | null;
 };

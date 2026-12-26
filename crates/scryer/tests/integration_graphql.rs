@@ -22,6 +22,8 @@ mod dashboard;
 mod dataloader_enrichment;
 #[path = "integration_graphql/discovery_browse.rs"]
 mod discovery_browse;
+#[path = "integration_graphql/discovery_dismissals.rs"]
+mod discovery_dismissals;
 #[path = "integration_graphql/downloads_housekeeping_system.rs"]
 mod downloads_housekeeping_system;
 #[path = "integration_graphql/emby_contract.rs"]
@@ -64,6 +66,8 @@ mod misc_smoke;
 mod network_shares;
 #[path = "integration_graphql/oidc_sign_in.rs"]
 mod oidc_sign_in;
+#[path = "integration_graphql/optical_imports.rs"]
+mod optical_imports;
 #[path = "integration_graphql/permission_groups.rs"]
 mod permission_groups;
 #[path = "integration_graphql/private_list_accounts.rs"]
@@ -190,7 +194,7 @@ fn test_totp_code(secret_base32: &str) -> String {
 /// through the HTTP test server.  This gives full control over what data
 /// (e.g. `User`) is attached to the request.
 async fn schema_exec(ctx: &TestContext, query: &str, user: Option<scryer_domain::User>) -> Value {
-    let mut req = async_graphql::Request::new(query);
+    let mut req = graphql_turbo::Request::new(query);
     if let Some(u) = user {
         req = req.data(u);
     }
@@ -1239,20 +1243,16 @@ async fn update_title_catalog_sort_fixture(
     content_status: &str,
     quality_profile_id: &str,
 ) {
-    let tags = serde_json::to_string(&vec![format!(
-        "scryer:quality-profile:{quality_profile_id}"
-    )])
-    .expect("quality profile fixture tags should serialize");
     sqlx::query(
         "UPDATE titles
             SET monitored = ?,
                 content_status = ?,
-                tags = ?
+                quality_profile_id = ?
           WHERE id = ?",
     )
     .bind(if monitored { 1_i64 } else { 0_i64 })
     .bind(content_status)
-    .bind(tags)
+    .bind(quality_profile_id)
     .bind(title_id)
     .execute(ctx.db.pool())
     .await
@@ -1761,6 +1761,24 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
             SettingDefinitionSeed {
                 category: "general".into(),
                 scope: "system".into(),
+                key_name: scryer_application::ADULT_CONTENT_ALLOWED_KEY.into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: scryer_application::LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY.into(),
+                data_type: "boolean".into(),
+                default_value_json: "true".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
                 key_name: "ui.disabled_facets".into(),
                 data_type: "json".into(),
                 default_value_json: "[]".into(),
@@ -1791,6 +1809,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 key_name: "discovery.personalized_enabled".into(),
                 data_type: "boolean".into(),
                 default_value_json: "true".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: "discovery.region".into(),
+                data_type: "string".into(),
+                default_value_json: "\"US\"".into(),
                 is_sensitive: false,
                 validation_json: None,
             },
@@ -2493,6 +2520,7 @@ async fn mount_series_title_surface(ctx: &TestContext, first_smg_id: i64, fixtur
                             .map(|(smg_id, tvdb_id, item)| {
                                 json!({
                                     "title_id": smg_id,
+                                    "is_adult": false,
                                     "kind": "series",
                                     "primary_source": "tvdb",
                                     "tvdb_id": tvdb_id,
@@ -2690,7 +2718,7 @@ async fn create_series_scan_title(
 ) -> (Title, Collection) {
     let root_folder_id = configure_default_library_root(ctx, MediaFacet::Series, media_root).await;
     let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
-    let tags = extra_tags;
+    let settings = scryer_domain::TitleSettings::from_tag_bag(&extra_tags);
     let title_dir = media_root.join(name);
 
     let title = Title {
@@ -2699,7 +2727,9 @@ async fn create_series_scan_title(
         facet: MediaFacet::Series,
         library_id: series_library_id,
         monitored: true,
-        tags,
+        tags: settings.labels,
+        options: settings.options,
+        anime_facts: Default::default(),
         canonical_tags: vec![],
         external_ids: vec![],
         root_folder_id,
@@ -2765,13 +2795,17 @@ async fn create_catalog_title(
     monitored: bool,
 ) -> Title {
     let root_folder_id = default_library_root_id(ctx, &facet).await;
+    // The bag's settings entries become the title's typed settings.
+    let settings = scryer_domain::TitleSettings::from_tag_bag(&tags);
     let title = Title {
+        options: settings.options,
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: name.to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),
         facet,
         monitored,
-        tags,
+        tags: settings.labels,
         canonical_tags: vec![],
         external_ids,
         root_folder_id,

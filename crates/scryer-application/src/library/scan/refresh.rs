@@ -114,7 +114,7 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
                 .services
                 .library
                 .media_files
-                .list_media_files_for_title(&title.id)
+                .list_media_file_summaries_for_title(&title.id)
                 .await?
                 .into_iter()
                 .map(|file| file.file_path)
@@ -349,7 +349,11 @@ async fn refresh_title_boundaries(
     let mut rejected_items = Vec::new();
     let library_path = path_to_stored_string(root);
     while let Some(batch) = receiver.recv().await {
-        for boundary in batch? {
+        let batch = batch?;
+        if !batch.is_empty() {
+            app.transcode_queue().library_root_listed(root);
+        }
+        for boundary in batch {
             if let Some(reason) = boundary.rejection {
                 let path = path_to_stored_string(&boundary.path);
                 let name = boundary
@@ -369,8 +373,9 @@ async fn refresh_title_boundaries(
                             display_name: &name,
                             query: &name,
                             year_hint: None,
-                            reason_code: boundary.rejection_code.unwrap_or(
-                                crate::library_scan_unmatched::LIBRARY_SCAN_INVALID_TITLE_BOUNDARY,
+                            reason_code: boundary.rejection_code.map_or_else(
+                                || crate::LibraryScanReason::InvalidTitleBoundary.into(),
+                                Into::into,
                             ),
                             error_message: Some(reason),
                             size_bytes: None,
@@ -445,7 +450,7 @@ pub(super) async fn recorded_linked_folder_refusals(
                     display_name: "",
                     query: "",
                     year_hint: None,
-                    reason_code: "",
+                    reason_code: crate::StoredPendingImportReason::parse(""),
                     error_message: None,
                     size_bytes: None,
                 },
@@ -472,7 +477,10 @@ pub(super) async fn recorded_linked_folder_refusals(
     let lasting = stored
         .into_iter()
         .filter(|item| {
-            crate::library::linked_adoption::LASTING_REFUSALS.contains(&item.reason_code.as_str())
+            matches!(
+                item.reason_code.known(),
+                Some(crate::PendingImportReason::LinkedFolder(reason)) if reason.is_lasting()
+            )
         })
         .filter_map(|item| {
             Some((
@@ -621,9 +629,10 @@ impl RefreshRefusals<'_> {
                 display_name: &name,
                 query: &name,
                 year_hint: None,
-                reason_code: error
-                    .validation_reason()
-                    .unwrap_or(crate::error_reasons::library::LINKED_FOLDER_CONVERSION_FAILED),
+                reason_code: error.validation_reason().map_or_else(
+                    || crate::LinkedFolderReason::ConversionFailed.into(),
+                    crate::StoredPendingImportReason::parse,
+                ),
                 error_message: Some(error.to_string()),
                 size_bytes: None,
             },
@@ -748,6 +757,7 @@ pub(super) async fn background_refresh_series(
         mut existing_titles_by_tvdb_id,
         mut existing_titles_by_imdb_id,
         mut existing_titles_by_tmdb_id,
+        mut existing_titles_by_provider_id,
     ) = build_series_title_indexes(&existing_titles);
     let mut existing_titles_by_folder_path = build_series_title_folder_path_index(&existing_titles);
 
@@ -823,6 +833,7 @@ pub(super) async fn background_refresh_series(
                     &mut existing_titles_by_tvdb_id,
                     &mut existing_titles_by_imdb_id,
                     &mut existing_titles_by_tmdb_id,
+                    &mut existing_titles_by_provider_id,
                     &mut existing_titles_by_folder_path,
                     &mut summary,
                 ),
@@ -882,6 +893,7 @@ pub(super) async fn background_refresh_series(
                         &mut existing_titles_by_tvdb_id,
                         &mut existing_titles_by_imdb_id,
                         &mut existing_titles_by_tmdb_id,
+                        &mut existing_titles_by_provider_id,
                         &mut existing_titles_by_folder_path,
                         &mut summary,
                     ),

@@ -2,7 +2,6 @@ use super::*;
 #[allow(unused_imports)]
 use crate::test_wait::{TEST_WAIT_DEADLINE, wait_for, wait_until, within_deadline};
 use async_trait::async_trait;
-use base64::Engine as _;
 use scryer_domain::{
     Collection, CollectionType, DomainEventFilter, DomainEventPayload, DomainEventType, Episode,
     EpisodeType, EventType, ImportSkipReason, ImportType, JobRunCompletedEventData,
@@ -24,6 +23,7 @@ mod cross_library_transfer;
 mod custom_job_shutdown;
 mod diacritic_release_matching;
 mod discovery_sync;
+mod download_attention_contract;
 mod download_enrichment;
 mod downloads;
 pub(crate) use downloads::RecordingDownloadRegistry;
@@ -69,6 +69,7 @@ mod lifecycle_watch_recheck;
 mod list_account_keys;
 mod list_accounts;
 mod list_actions;
+mod list_adult_titles;
 mod list_experimental_gate;
 mod list_provider_settings;
 mod list_user_events;
@@ -80,6 +81,8 @@ mod metadata_search;
 mod multi_profile_acquisition;
 mod multilingual_title_matching;
 mod network_share_roots;
+mod optical_key_files;
+mod optical_makemkv_key;
 mod overlay_episode_switch;
 mod overlay_settings_store;
 mod plex_collection_order;
@@ -102,7 +105,7 @@ mod russian_release_matching;
 mod score_evaluation;
 mod script_interpreter_settings;
 mod search_cutoff;
-mod security_auth;
+pub(crate) mod security_auth;
 mod seeding_gate;
 mod seeding_profiles;
 mod series_metadata;
@@ -125,6 +128,8 @@ mod transcoding_executors;
 mod transcoding_settings;
 mod transcoding_workers;
 mod unconfirmed_grab_release;
+mod unreadable_facets;
+mod upgrade_validation;
 mod user_permissions;
 mod users_admin_titles;
 mod verification_settings;
@@ -158,6 +163,18 @@ use support_indexers_metadata::*;
 use support_library_show::*;
 pub(crate) use support_library_show::{replace_library_roots, with_stored_root_ids};
 use support_settings_scan::*;
+
+/// A settings store holding `value` for the system setting `key_name`.
+pub(crate) async fn stored_system_setting(
+    key_name: &str,
+    value: &str,
+) -> Arc<dyn crate::SettingsRepository> {
+    let settings = StoredSettingsRepo::default();
+    settings
+        .set_value(crate::SETTINGS_SCOPE_SYSTEM, key_name, value)
+        .await;
+    Arc::new(settings)
+}
 
 /// An isolated writable acquisition ledger for fixtures that record grabs.
 pub(crate) fn in_memory_acquisition_scope_states() -> Arc<dyn AcquisitionScopeStateRepository> {
