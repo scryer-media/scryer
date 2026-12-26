@@ -488,7 +488,7 @@ impl ExternalImportMutations {
 
         if input.prowlarr_warmup_session_id.is_some() && input.prowlarr.is_some() {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_IMPORT_PROWLARR_SOURCE_CONFLICT,
+                scryer_interface_core::refusal::InterfaceReason::ImportProwlarrSourceConflict,
                 "prowlarrWarmupSessionId and deprecated prowlarr input cannot both be provided",
             )));
         }
@@ -498,7 +498,7 @@ impl ExternalImportMutations {
             && input.prowlarr.is_none()
         {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_IMPORT_SOURCE_REQUIRED,
+                scryer_interface_core::refusal::InterfaceReason::ImportSourceRequired,
                 "at least one Arr source warmup session or Prowlarr warmup session must be provided",
             )));
         }
@@ -703,7 +703,7 @@ impl ExternalImportMutations {
                 .await?;
             if snapshot.status != ExternalImportMonitorWarmupStatus::Completed {
                 return Err(to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_IMPORT_SOURCE_NOT_READY,
+                    scryer_interface_core::refusal::InterfaceReason::ImportSourceNotReady,
                     format!("source warmup session {session_id_string} is not completed"),
                 )));
             }
@@ -714,7 +714,7 @@ impl ExternalImportMutations {
         }
         if source_results.is_empty() && input.mappings.is_empty() {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_REQUIRED,
+                scryer_interface_core::refusal::InterfaceReason::ImportMappingRequired,
                 "at least one source warmup session or mapping is required",
             )));
         }
@@ -744,7 +744,7 @@ impl ExternalImportMutations {
             let library = app.external_import_library(&actor, &library_id).await?;
             if library.facet != facet {
                 return Err(to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_IMPORT_LIBRARY_FACET_MISMATCH,
+                    scryer_interface_core::refusal::InterfaceReason::ImportLibraryFacetMismatch,
                     format!(
                         "library {library_id} has facet {}, not {}",
                         library.facet.as_str(),
@@ -758,7 +758,7 @@ impl ExternalImportMutations {
                 scryer_domain::normalize_library_root_path(&root.path) == scryer_root_key
             }) {
                 return Err(to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_IMPORT_ROOT_LIBRARY_MISMATCH,
+                    scryer_interface_core::refusal::InterfaceReason::ImportRootLibraryMismatch,
                     format!(
                         "root '{}' does not belong to library {library_id}",
                         mapping.scryer_root_path
@@ -773,25 +773,25 @@ impl ExternalImportMutations {
                 Some(session_id_raw) => {
                     let session_id = session_id_raw.to_string();
                     let Some(source_result) = source_results.get(&session_id) else {
-                        return Err(to_gql_error(AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_SOURCE_UNSELECTED,format!(
+                        return Err(to_gql_error(AppError::validation_refused(scryer_interface_core::refusal::InterfaceReason::ImportMappingSourceUnselected,format!(
                             "mapping references unselected source warmup session {session_id}"
                         ))));
                     };
                     let (Some(source_key), Some(kind_value)) =
                         (mapping.source_key.as_deref(), mapping.kind)
                     else {
-                        return Err(to_gql_error(AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_SOURCE_INCOMPLETE,format!(
+                        return Err(to_gql_error(AppError::validation_refused(scryer_interface_core::refusal::InterfaceReason::ImportMappingSourceIncomplete,format!(
                             "sourced mapping for session {session_id} must include sourceKey and kind"
                         ))));
                     };
                     let kind = app_arr_source_kind(kind_value);
                     if kind != source_result.kind || source_key != source_result.source_key {
-                        return Err(to_gql_error(AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_SOURCE_MISMATCH,format!(
+                        return Err(to_gql_error(AppError::validation_refused(scryer_interface_core::refusal::InterfaceReason::ImportMappingSourceMismatch,format!(
                             "mapping for session {session_id} does not match warmed source"
                         ))));
                     }
                     let Some(known_roots) = source_roots.get(&session_id) else {
-                        return Err(to_gql_error(AppError::validation_refused(scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_SOURCE_UNSELECTED,format!(
+                        return Err(to_gql_error(AppError::validation_refused(scryer_interface_core::refusal::InterfaceReason::ImportMappingSourceUnselected,format!(
                             "mapping references unselected source warmup session {session_id}"
                         ))));
                     };
@@ -801,7 +801,7 @@ impl ExternalImportMutations {
                         .any(|root| normalize_import_path_key(root) == mapping_root_key)
                     {
                         return Err(to_gql_error(AppError::validation_refused(
-                            scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_ROOT_UNKNOWN,
+                            scryer_interface_core::refusal::InterfaceReason::ImportMappingRootUnknown,
                             format!(
                                 "mapping references unknown source root '{}'",
                                 mapping.arr_root_path
@@ -810,7 +810,7 @@ impl ExternalImportMutations {
                     }
                     if !source_manages_facet(kind, &facet) {
                         return Err(to_gql_error(AppError::validation_refused(
-                            scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_FACET_MISMATCH,
+                            scryer_interface_core::refusal::InterfaceReason::ImportMappingFacetMismatch,
                             format!(
                                 "mapping facet {} is not compatible with {}",
                                 facet.as_str(),
@@ -844,7 +844,7 @@ impl ExternalImportMutations {
                 .is_some()
             {
                 return Err(to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_DUPLICATE,
+                    scryer_interface_core::refusal::InterfaceReason::ImportMappingDuplicate,
                     "duplicate source root mapping",
                 )));
             }
@@ -855,7 +855,7 @@ impl ExternalImportMutations {
                 let key = mapping_key(session_id, &source_result.source_key, root_path);
                 if !mappings.contains_key(&key) {
                     return Err(to_gql_error(AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_IMPORT_MAPPING_INCOMPLETE,
+                        scryer_interface_core::refusal::InterfaceReason::ImportMappingIncomplete,
                         format!(
                             "missing mapping for source {} root '{}'",
                             source_result.source_key, root_path

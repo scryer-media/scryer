@@ -1445,7 +1445,7 @@ async fn a_stale_preview_of_the_other_title_refuses_the_delete_and_removes_nothi
         .expect_err("the other title's preview is stale");
     assert_eq!(
         refusal_code(&error),
-        Some(crate::title_delete::PREVIEW_STALE)
+        Some(crate::title_delete::TitleDeleteReason::PreviewStale.code())
     );
     assert!(fixture.title_exists(&fixture.movie).await);
     assert!(movie_path.exists());
@@ -1637,7 +1637,7 @@ async fn a_stale_preview_of_the_other_file_refuses_the_delete_and_removes_nothin
         .expect_err("the other file's preview is stale");
     assert_eq!(
         refusal_code(&error),
-        Some(crate::delete_refusal::PREVIEW_STALE)
+        Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
     );
     assert_eq!(std::fs::read(&series_path).expect("read"), b"one film");
     assert_eq!(
@@ -1967,7 +1967,7 @@ async fn a_bulk_delete_of_chosen_files_leaves_a_shared_film_file_alone() {
             .expect_err("only the shared film is named");
         assert_eq!(
             refusal_code(&error),
-            Some(crate::MediaFileRequestRefusal::NoFileDeletable.as_str())
+            Some(crate::MediaFileRequestRefusal::NoFileDeletable.code())
         );
     }
     assert_eq!(std::fs::read(&series_path).expect("read"), b"one film");

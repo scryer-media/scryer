@@ -476,7 +476,7 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
     .await;
     assert_eq!(
         body["errors"][0]["extensions"]["reason"].as_str(),
-        Some(refusal::PUBLIC_URL_REQUIRED),
+        Some(refusal::OidcRefusal::PublicUrlRequired.code()),
         "{body}"
     );
     ctx.app.install_public_url(
@@ -622,7 +622,7 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
     let again = complete_sign_in(&ctx, &code, first.binding.as_deref(), None).await;
     assert_eq!(
         again["errors"][0]["extensions"]["reason"].as_str(),
-        Some(refusal::CODE_INVALID)
+        Some(refusal::OidcRefusal::CodeInvalid.code())
     );
 
     // The session knows it came from the provider; sign-out sends no hint.
@@ -687,7 +687,10 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
     ctx.app.oidc_back_channel_logout(&logout).await.unwrap();
     assert!(ctx.app.authenticate_token(&token).await.is_err());
     let replay = ctx.app.oidc_back_channel_logout(&logout).await.unwrap_err();
-    assert_eq!(replay.reason(), Some(refusal::LOGOUT_TOKEN_REPLAYED));
+    assert_eq!(
+        replay.reason(),
+        Some(refusal::OidcRefusal::LogoutTokenReplayed.code())
+    );
 
     // A callback from another browser is refused.
     let start = ctx
@@ -708,7 +711,10 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
         .await;
     assert_eq!(
         outcome.query,
-        vec![("oidc_error", refusal::SIGN_IN_EXPIRED.to_string())]
+        vec![(
+            "oidc_error",
+            refusal::OidcRefusal::SignInExpired.code().to_string()
+        )]
     );
     assert!(outcome.fragment.is_empty());
 
@@ -756,7 +762,10 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
         .unwrap();
     assert_eq!(signed_in.user.id, claimer);
     let used = ctx.app.start_oidc_claim(&token).await.unwrap_err();
-    assert_eq!(used.reason(), Some(refusal::CLAIM_LINK_INVALID));
+    assert_eq!(
+        used.reason(),
+        Some(refusal::OidcRefusal::ClaimLinkInvalid.code())
+    );
 
     // Removing the provider removes its links but keeps the user.
     exec(&ctx, &admin, "mutation { deleteOidcProvider }".into()).await;
@@ -819,7 +828,7 @@ async fn a_sign_in_code_works_only_in_the_browser_that_finished_signing_in() {
     let without = complete_sign_in(&ctx, &back.code(), None, None).await;
     assert_eq!(
         reason_of(&without),
-        Some(refusal::SIGN_IN_OTHER_BROWSER),
+        Some(refusal::OidcRefusal::SignInOtherBrowser.code()),
         "{without}"
     );
 
@@ -827,7 +836,7 @@ async fn a_sign_in_code_works_only_in_the_browser_that_finished_signing_in() {
     let other = complete_sign_in(&ctx, &back.code(), Some(&binding), None).await;
     assert_eq!(
         reason_of(&other),
-        Some(refusal::SIGN_IN_OTHER_BROWSER),
+        Some(refusal::OidcRefusal::SignInOtherBrowser.code()),
         "{other}"
     );
 
@@ -862,7 +871,10 @@ async fn linking_is_written_only_for_the_user_who_started_it() {
     // Someone else who opens the address cannot finish it, and nothing is
     // linked to either account; the code is used up.
     let refused = ctx.app.complete_oidc_link(&other, &code).await.unwrap_err();
-    assert_eq!(refused.reason(), Some(refusal::CODE_INVALID));
+    assert_eq!(
+        refused.reason(),
+        Some(refusal::OidcRefusal::CodeInvalid.code())
+    );
     assert!(oidc_links(&ctx, &admin, &starter.id).await.is_empty());
     assert!(oidc_links(&ctx, &admin, &other.id).await.is_empty());
     let reused = ctx
@@ -870,7 +882,10 @@ async fn linking_is_written_only_for_the_user_who_started_it() {
         .complete_oidc_link(&starter, &code)
         .await
         .unwrap_err();
-    assert_eq!(reused.reason(), Some(refusal::CODE_INVALID));
+    assert_eq!(
+        reused.reason(),
+        Some(refusal::OidcRefusal::CodeInvalid.code())
+    );
 
     // The user who started it links, and signs in through the provider.
     link(&ctx, &idp, &starter, "subject-0005").await;
@@ -927,7 +942,7 @@ async fn a_claim_link_is_used_up_only_by_a_successful_link_and_expires() {
     .await;
     assert_eq!(
         back.get("oidc_error"),
-        Some(refusal::IDENTITY_ALREADY_LINKED)
+        Some(refusal::OidcRefusal::IdentityAlreadyLinked.code())
     );
     assert!(oidc_links(&ctx, &admin, &claimer.id).await.is_empty());
     assert_eq!(oidc_links(&ctx, &admin, &taken.id).await.len(), 1);
@@ -948,7 +963,10 @@ async fn a_claim_link_is_used_up_only_by_a_successful_link_and_expires() {
         .unwrap();
     assert_eq!(signed_in.user.id, claimer.id);
     let used = ctx.app.start_oidc_claim(&token).await.unwrap_err();
-    assert_eq!(used.reason(), Some(refusal::CLAIM_LINK_INVALID));
+    assert_eq!(
+        used.reason(),
+        Some(refusal::OidcRefusal::ClaimLinkInvalid.code())
+    );
 
     // An expired link and an unknown token are refused the same way.
     let late = create_local_user(&ctx, &admin, "claimer-three").await;
@@ -977,13 +995,19 @@ async fn a_claim_link_is_used_up_only_by_a_successful_link_and_expires() {
         .start_oidc_claim(&claim_token(&url))
         .await
         .unwrap_err();
-    assert_eq!(refused.reason(), Some(refusal::CLAIM_LINK_INVALID));
+    assert_eq!(
+        refused.reason(),
+        Some(refusal::OidcRefusal::ClaimLinkInvalid.code())
+    );
     let unknown = ctx
         .app
         .start_oidc_claim("not-a-claim-token")
         .await
         .unwrap_err();
-    assert_eq!(unknown.reason(), Some(refusal::CLAIM_LINK_INVALID));
+    assert_eq!(
+        unknown.reason(),
+        Some(refusal::OidcRefusal::ClaimLinkInvalid.code())
+    );
 }
 
 #[tokio::test]
@@ -1125,13 +1149,19 @@ async fn confirming_with_the_provider_never_replaces_a_second_factor() {
         .complete_oidc_sign_in(&back.code(), Some("another-browser"))
         .await
         .unwrap_err();
-    assert_eq!(refused.reason(), Some(refusal::SIGN_IN_OTHER_BROWSER));
+    assert_eq!(
+        refused.reason(),
+        Some(refusal::OidcRefusal::SignInOtherBrowser.code())
+    );
     let used = ctx
         .app
         .complete_oidc_sign_in(&back.code(), back.binding.as_deref())
         .await
         .unwrap_err();
-    assert_eq!(used.reason(), Some(refusal::CODE_INVALID));
+    assert_eq!(
+        used.reason(),
+        Some(refusal::OidcRefusal::CodeInvalid.code())
+    );
 
     // Confirming as someone else at the provider is refused, and the
     // refusal joins the page's own query.
@@ -1151,13 +1181,16 @@ async fn confirming_with_the_provider_never_replaces_a_second_factor() {
     assert_eq!(back.path, return_to);
     assert_eq!(
         back.get("oidc_error"),
-        Some(refusal::STEP_UP_SUBJECT_MISMATCH)
+        Some(refusal::OidcRefusal::StepUpSubjectMismatch.code())
     );
 
     // A passkey takes over from the provider.
     seed_test_passkey(&ctx, &other.id, "oidc-step-up-passkey").await;
     let refused = ctx.app.start_oidc_step_up(&other, None).await.unwrap_err();
-    assert_eq!(refused.reason(), Some(refusal::STEP_UP_NOT_ALLOWED));
+    assert_eq!(
+        refused.reason(),
+        Some(refusal::OidcRefusal::StepUpNotAllowed.code())
+    );
     assert!(!ctx.app.oidc_step_up_offered(&other).await.unwrap());
 
     // So does an authenticator, also one enrolled while a confirmation was
@@ -1176,9 +1209,15 @@ async fn confirming_with_the_provider_never_replaces_a_second_factor() {
         None,
     )
     .await;
-    assert_eq!(back.get("oidc_error"), Some(refusal::STEP_UP_NOT_ALLOWED));
+    assert_eq!(
+        back.get("oidc_error"),
+        Some(refusal::OidcRefusal::StepUpNotAllowed.code())
+    );
     let refused = ctx.app.start_oidc_step_up(&person, None).await.unwrap_err();
-    assert_eq!(refused.reason(), Some(refusal::STEP_UP_NOT_ALLOWED));
+    assert_eq!(
+        refused.reason(),
+        Some(refusal::OidcRefusal::StepUpNotAllowed.code())
+    );
     assert!(!ctx.app.oidc_step_up_offered(&person).await.unwrap());
 
     // And the provider's settings can ask for Scryer's own factor.
@@ -1194,7 +1233,10 @@ async fn confirming_with_the_provider_never_replaces_a_second_factor() {
     )
     .await;
     let refused = ctx.app.start_oidc_step_up(&plain, None).await.unwrap_err();
-    assert_eq!(refused.reason(), Some(refusal::STEP_UP_NOT_ALLOWED));
+    assert_eq!(
+        refused.reason(),
+        Some(refusal::OidcRefusal::StepUpNotAllowed.code())
+    );
     assert!(!ctx.app.oidc_step_up_offered(&plain).await.unwrap());
 }
 
@@ -1208,13 +1250,13 @@ async fn sign_in_refusals_and_group_claims() {
     let back = sign_in_as(&ctx, &idp, SUBJECT, Some(json!([PROVIDER_GROUP]))).await;
     assert_eq!(
         back.get("oidc_error"),
-        Some(refusal::REQUIRED_GROUP_MISSING)
+        Some(refusal::OidcRefusal::RequiredGroupMissing.code())
     );
     assert!(back.get("oidc_code").is_none());
     let back = sign_in_as(&ctx, &idp, SUBJECT, None).await;
     assert_eq!(
         back.get("oidc_error"),
-        Some(refusal::REQUIRED_GROUP_MISSING)
+        Some(refusal::OidcRefusal::RequiredGroupMissing.code())
     );
 
     let person = signed_in_user(
@@ -1230,7 +1272,10 @@ async fn sign_in_refusals_and_group_claims() {
     // One more than the 16,384 groups a claim may carry.
     let many: Vec<String> = (0..=16_384).map(|index| format!("g{index}")).collect();
     let back = sign_in_as(&ctx, &idp, SUBJECT, Some(json!(many))).await;
-    assert_eq!(back.get("oidc_error"), Some(refusal::GROUPS_CLAIM_TOO_MANY));
+    assert_eq!(
+        back.get("oidc_error"),
+        Some(refusal::OidcRefusal::GroupsClaimTooMany.code())
+    );
     assert!(is_member(&ctx, &viewers, &person.id).await);
 
     // A claim that is not a list of strings counts as missing, so the
@@ -1238,7 +1283,7 @@ async fn sign_in_refusals_and_group_claims() {
     let back = sign_in_as(&ctx, &idp, SUBJECT, Some(json!({"scryer-allowed": true}))).await;
     assert_eq!(
         back.get("oidc_error"),
-        Some(refusal::REQUIRED_GROUP_MISSING)
+        Some(refusal::OidcRefusal::RequiredGroupMissing.code())
     );
     assert!(is_member(&ctx, &viewers, &person.id).await);
 
@@ -1255,7 +1300,10 @@ async fn sign_in_refusals_and_group_claims() {
         Some(json!(["scryer-allowed", PROVIDER_GROUP])),
     )
     .await;
-    assert_eq!(back.get("oidc_error"), Some(refusal::ACCOUNT_DISABLED));
+    assert_eq!(
+        back.get("oidc_error"),
+        Some(refusal::OidcRefusal::AccountDisabled.code())
+    );
 }
 
 #[tokio::test]
@@ -1373,7 +1421,7 @@ async fn the_administrator_guard_holds_sign_in_unlink_and_issuer_changes() {
         .unwrap_err();
     assert_eq!(
         refused.reason(),
-        Some(scryer_application::identity::refusal::LAST_ADMINISTRATOR)
+        Some(scryer_application::identity::refusal::GroupRefusal::LastAdministrator.code())
     );
     assert_eq!(oidc_links(&ctx, &admin, &person.id).await.len(), 1);
     assert!(is_member(&ctx, &admins, &person.id).await);
@@ -1407,7 +1455,7 @@ async fn the_administrator_guard_holds_sign_in_unlink_and_issuer_changes() {
     let refused = schema_exec(&ctx, &save_other, Some(admin.clone())).await;
     assert_eq!(
         reason_of(&refused),
-        Some(scryer_application::identity::refusal::LAST_ADMINISTRATOR),
+        Some(scryer_application::identity::refusal::GroupRefusal::LastAdministrator.code()),
         "{refused}"
     );
     assert_eq!(oidc_links(&ctx, &admin, &person.id).await.len(), 1);

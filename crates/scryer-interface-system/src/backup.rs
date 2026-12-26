@@ -201,7 +201,7 @@ impl BackupMutations {
 
         let upload = bundle_upload.value(ctx).map_err(|error| {
             to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_RESTORE_UPLOAD_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::RestoreUploadInvalid,
                 format!("invalid upload: {error}"),
             ))
         })?;
@@ -362,7 +362,7 @@ impl BackupMutations {
         let upload_id = upload_id.as_ref().trim();
         if !is_valid_restore_upload_id(upload_id) {
             return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_RESTORE_UPLOAD_ID_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::RestoreUploadIdInvalid,
                 "invalid restore upload id",
             )));
         }
@@ -603,7 +603,7 @@ mod tests {
         });
         assert_eq!(
             result.unwrap_err().validation_reason(),
-            Some(scryer_application::restore_refusal::RESTORE_DEADLINE_EXCEEDED)
+            Some(scryer_application::restore_refusal::RestoreRefusal::DeadlineExceeded.code())
         );
         assert_eq!(std::fs::read(existing).unwrap(), b"preserve");
         assert_eq!(std::fs::read(unrelated).unwrap(), b"preserve");
@@ -649,11 +649,17 @@ mod tests {
 
     #[test]
     fn background_restore_failure_keeps_the_workers_reason_and_sentence() {
-        const SYNTHETIC_REFUSAL: &str = "SECURITY_BACKUP_SYNTHETIC_REFUSAL";
+        scryer_application::reason_codes! {
+            /// A worker's own refusal.
+            enum SyntheticReason {
+                /// The bundle was refused.
+                Refused => "SECURITY_BACKUP_SYNTHETIC_REFUSAL",
+            }
+        }
         let scratch = ScratchDir::new();
         let coordinator = scryer_application::RestoreCoordinator::default();
         // A failed attempt carrying `reason`, recorded the way a worker leaves it.
-        let status = |reason: &str| {
+        let status = |reason: scryer_application::reason_codes::CarriedReason| {
             let (job, _) = coordinator
                 .start(
                     scratch.path(),
@@ -670,31 +676,34 @@ mod tests {
                 .unwrap();
             coordinator.snapshot().unwrap()
         };
-        let failed = status(SYNTHETIC_REFUSAL);
+        let failed = status(SyntheticReason::Refused.into());
         record_failure(
             &failed.id,
-            &AppError::validation_refused(SYNTHETIC_REFUSAL, "synthetic sentence"),
+            &AppError::validation_refused(SyntheticReason::Refused, "synthetic sentence"),
         );
         let error = restore_failure_error(&failed);
-        assert_eq!(error.validation_reason(), Some(SYNTHETIC_REFUSAL));
+        assert_eq!(
+            error.validation_reason(),
+            Some(SyntheticReason::Refused.code())
+        );
         assert_eq!(
             to_gql_error(error).message,
             "validation: synthetic sentence"
         );
 
-        let interrupted = scryer_application::restore_refusal::RESTORE_INTERRUPTED;
-        let failed = status(interrupted);
+        let interrupted = scryer_application::restore_refusal::RestoreRefusal::Interrupted;
+        let failed = status(interrupted.into());
         record_failure(
             &failed.id,
             &AppError::Repository("synthetic storage failure".to_owned()),
         );
         let error = restore_failure_error(&failed);
-        assert_eq!(error.validation_reason(), Some(interrupted));
+        assert_eq!(error.validation_reason(), Some(interrupted.code()));
         assert!(error.to_string().contains("synthetic storage failure"));
 
-        let deadline = scryer_application::restore_refusal::RESTORE_DEADLINE_EXCEEDED;
-        let error = restore_failure_error(&status(deadline));
-        assert_eq!(error.validation_reason(), Some(deadline));
+        let deadline = scryer_application::restore_refusal::RestoreRefusal::DeadlineExceeded;
+        let error = restore_failure_error(&status(deadline.into()));
+        assert_eq!(error.validation_reason(), Some(deadline.code()));
     }
 
     #[test]
@@ -717,7 +726,7 @@ mod tests {
             .transition(
                 &job.id,
                 scryer_application::RestoreJobPhase::Failed,
-                Some(scryer_application::restore_refusal::RESTORE_RESTART_FAILED),
+                Some(scryer_application::restore_refusal::RestoreRefusal::RestartFailed.into()),
             )
             .unwrap();
 
@@ -740,7 +749,7 @@ mod tests {
             staged_upload_bundle_path(scratch.path(), "restore_1_1")
                 .unwrap_err()
                 .reason(),
-            Some(scryer_interface_core::refusal::INTERFACE_RESTORE_UPLOAD_NOT_FOUND)
+            Some(scryer_interface_core::refusal::InterfaceReason::RestoreUploadNotFound.code())
         );
 
         std::fs::create_dir_all(pending_restore_dir(scratch.path())).unwrap();

@@ -108,7 +108,7 @@ impl PairingReason {
     /// The refusal this reason makes.
     pub fn refusal(self) -> AppError {
         match self {
-            Self::NotFound => AppError::not_found_reason(self.code(), self.message()),
+            Self::NotFound => AppError::not_found_reason(self, self.message()),
             Self::Disabled
             | Self::Busy
             | Self::RateLimited
@@ -116,7 +116,7 @@ impl PairingReason {
             | Self::Malformed
             | Self::CommitmentMismatch
             | Self::AlreadyRegistered
-            | Self::HostRefused => AppError::validation_refused(self.code(), self.message()),
+            | Self::HostRefused => AppError::validation_refused(self, self.message()),
         }
     }
 }

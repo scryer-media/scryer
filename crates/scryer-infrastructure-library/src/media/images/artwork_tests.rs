@@ -10,10 +10,7 @@ use scryer_application::{AppError, TitleImageKind, TitleImageVariantSpec};
 
 use super::pixels::{build_width_variants, load, load_width_variants_within, load_within};
 use super::sniff::ImageFormat;
-use crate::error_reasons::{
-    MEDIA_IMAGE_DECODE_FAILED, MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
-    MEDIA_IMAGE_FORMAT_DETECTION_FAILED, MEDIA_IMAGE_FORMAT_UNSUPPORTED, MEDIA_IMAGE_TRUNCATED,
-};
+use crate::error_reasons::ImageDecodeReason;
 use crate::media::images::encode_policy;
 use crate::media::images::processor::{self, HttpTitleImageProcessor, source_pixel_limit};
 use scryer_image_processing::Rgba8;
@@ -257,7 +254,7 @@ fn refusals_carry_their_codes_and_facts() {
     let refused = load(&oversized).unwrap_err();
     assert_eq!(
         refused.validation_reason(),
-        Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+        Some(ImageDecodeReason::DimensionsTooLarge.code())
     );
     assert_eq!(
         refused.refusal_facts(),
@@ -271,16 +268,22 @@ fn refusals_carry_their_codes_and_facts() {
     for (bytes, reason) in [
         (
             b"GIF89a\x01\0\x01\0".to_vec(),
-            MEDIA_IMAGE_FORMAT_UNSUPPORTED,
+            ImageDecodeReason::FormatUnsupported.code(),
         ),
-        (b"BM....".to_vec(), MEDIA_IMAGE_FORMAT_UNSUPPORTED),
+        (
+            b"BM....".to_vec(),
+            ImageDecodeReason::FormatUnsupported.code(),
+        ),
         (
             b"not an image".to_vec(),
-            MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
+            ImageDecodeReason::FormatDetectionFailed.code(),
         ),
-        (Vec::new(), MEDIA_IMAGE_FORMAT_DETECTION_FAILED),
-        (good[..20].to_vec(), MEDIA_IMAGE_TRUNCATED),
-        (b"\x89PNG\r\n\x1a\n\0\0".to_vec(), MEDIA_IMAGE_DECODE_FAILED),
+        (Vec::new(), ImageDecodeReason::FormatDetectionFailed.code()),
+        (good[..20].to_vec(), ImageDecodeReason::Truncated.code()),
+        (
+            b"\x89PNG\r\n\x1a\n\0\0".to_vec(),
+            ImageDecodeReason::DecodeFailed.code(),
+        ),
     ] {
         let refused = load_within(&bytes, LIMIT).unwrap_err();
         assert_eq!(refused.validation_reason(), Some(reason));
@@ -307,7 +310,7 @@ fn webp_and_avif_sources_decode_through_the_codecs() {
     let avif = b"\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf".to_vec();
     assert_eq!(
         load_within(&avif, LIMIT).unwrap_err().validation_reason(),
-        Some(MEDIA_IMAGE_DECODE_FAILED)
+        Some(ImageDecodeReason::DecodeFailed.code())
     );
 }
 
@@ -617,7 +620,7 @@ fn variants_straight_from_the_bytes_are_the_whole_picture_variants() {
         .unwrap_err();
     assert_eq!(
         refused.validation_reason(),
-        Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+        Some(ImageDecodeReason::DimensionsTooLarge.code())
     );
 }
 
@@ -828,7 +831,6 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
     use scryer_image_processing::codec::webp::{WebpChroma, decode_webp_into, encode_webp_lossy};
 
     use super::pixels::artwork_error;
-    use crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED;
 
     let source = pattern(40, 60, false);
     let picture = Rgba8::from_vec(40, 60, source.as_raw().clone()).unwrap();
@@ -855,7 +857,7 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
     let refused = artwork_error(read_avif(&avif, 40 * 60 - 1).err().unwrap());
     assert_eq!(
         refused.validation_reason(),
-        Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+        Some(ImageDecodeReason::DimensionsTooLarge.code())
     );
     assert!(
         refused
@@ -874,11 +876,17 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
             })
             .unwrap_err();
         let refused = artwork_error(refused);
-        assert_eq!(refused.validation_reason(), Some(MEDIA_IMAGE_DECODE_FAILED));
+        assert_eq!(
+            refused.validation_reason(),
+            Some(ImageDecodeReason::DecodeFailed.code())
+        );
     }
 
     let cut = load_within(&avif[..avif.len() - 8], LIMIT).err().unwrap();
-    assert_eq!(cut.validation_reason(), Some(MEDIA_IMAGE_DECODE_FAILED));
+    assert_eq!(
+        cut.validation_reason(),
+        Some(ImageDecodeReason::DecodeFailed.code())
+    );
 
     let webp =
         encode_webp_lossy(source.as_raw(), 40, 60, 90.0, WebpChroma::Standard, None).unwrap();
@@ -888,16 +896,19 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
     let refused = artwork_error(decode_webp_into(&webp, 40 * 60 - 1, &mut out).unwrap_err());
     assert_eq!(
         refused.validation_reason(),
-        Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+        Some(ImageDecodeReason::DimensionsTooLarge.code())
     );
     let refused =
         artwork_error(decode_webp_into(&webp[..webp.len() / 2], u64::MAX, &mut out).unwrap_err());
-    assert_eq!(refused.validation_reason(), Some(MEDIA_IMAGE_DECODE_FAILED));
+    assert_eq!(
+        refused.validation_reason(),
+        Some(ImageDecodeReason::DecodeFailed.code())
+    );
 
     assert_eq!(
         artwork_error(scryer_image_processing::ImageError::JpegSamplingUnsupported)
             .validation_reason(),
-        Some(MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
+        Some(ImageDecodeReason::JpegSamplingUnsupported.code())
     );
 }
 
@@ -917,7 +928,7 @@ fn jpegs_cut_short_are_refused_as_truncated_by_artwork_and_the_proxy() {
         let reason = |error: AppError| error.validation_reason();
         assert_eq!(
             load_within(cut, LIMIT).err().and_then(reason),
-            Some(MEDIA_IMAGE_TRUNCATED),
+            Some(ImageDecodeReason::Truncated.code()),
             "{}",
             cut.len()
         );
@@ -927,7 +938,7 @@ fn jpegs_cut_short_are_refused_as_truncated_by_artwork_and_the_proxy() {
                     proxy_picture(cut, width, progressive)
                         .err()
                         .and_then(reason),
-                    Some(MEDIA_IMAGE_TRUNCATED),
+                    Some(ImageDecodeReason::Truncated.code()),
                     "{} to {width} {progressive:?}",
                     cut.len()
                 );

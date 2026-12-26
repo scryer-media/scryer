@@ -516,16 +516,26 @@ fn preview_outcome(vote: Option<RequestVote>) -> RequestDecisionOutcome {
 /// traces use.
 fn preview_fallback_reason(result: &AppPreviewResult) -> Option<String> {
     if result.error.is_some() {
-        return Some(scryer_application::FALLBACK_ERROR.to_string());
+        return Some(
+            scryer_application::RequestFallback::Error
+                .code()
+                .to_string(),
+        );
     }
     match result.vote {
         Some(RequestVote::Manual) if result.held => {
-            Some(scryer_application::FALLBACK_HELD.to_string())
+            Some(scryer_application::RequestFallback::Held.code().to_string())
         }
-        Some(RequestVote::Manual) => Some(scryer_application::FALLBACK_RULE_MANUAL.to_string()),
-        Some(RequestVote::Abstain) => {
-            Some(scryer_application::FALLBACK_NO_RULE_MATCHED.to_string())
-        }
+        Some(RequestVote::Manual) => Some(
+            scryer_application::RequestFallback::RuleManual
+                .code()
+                .to_string(),
+        ),
+        Some(RequestVote::Abstain) => Some(
+            scryer_application::RequestFallback::NoRuleMatched
+                .code()
+                .to_string(),
+        ),
         _ => None,
     }
 }
@@ -811,7 +821,7 @@ pub fn request_rule_sample_into_application(
     let lease_days = match (sample.lease_days, sample.lease_forever.unwrap_or(false)) {
         (Some(_), true) => {
             return Err(scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_REQUEST_SAMPLE_LEASE_CONFLICT,
+                scryer_interface_core::refusal::InterfaceReason::RequestSampleLeaseConflict,
                 "a preview sample accepts either 'leaseDays' or 'leaseForever', not both",
             ));
         }
@@ -968,7 +978,7 @@ mod tests {
                 reason.as_str().to_uppercase()
             );
         }
-        for code in scryer_application::ALL_FALLBACKS {
+        for code in scryer_application::RequestFallback::CODES.iter().copied() {
             let value = request_fallback(Some(code)).expect("a known fallback");
             assert_eq!(name(value), code.to_uppercase());
         }

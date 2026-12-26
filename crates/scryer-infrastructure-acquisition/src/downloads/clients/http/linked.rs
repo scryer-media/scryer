@@ -24,7 +24,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use scryer_application::{AppError, AppResult, http_release_refusal};
+use scryer_application::reason_codes::CarriedReason;
+use scryer_application::{AppError, AppResult, http_release_refusal::HttpReleaseRefusal};
 use scryer_plugin_sdk::{
     HttpResourceRole, HttpTransport, PluginHttpResource, PluginHttpValidators, PluginHttpVerify,
 };
@@ -105,7 +106,7 @@ pub(crate) enum LinkOutcome {
     },
     /// No link will be had; the file fails with this reason.
     Refused {
-        reason: &'static str,
+        reason: CarriedReason,
         message: String,
     },
 }
@@ -153,7 +154,7 @@ pub(crate) struct LinkedJobRequest {
 }
 
 fn path_refusal(message: String) -> AppError {
-    AppError::validation_refused(http_release_refusal::FILE_PATH_INVALID, message)
+    AppError::validation_refused(HttpReleaseRefusal::FilePathInvalid, message)
 }
 
 /// A single plain path component: no separator, no `.` or `..`, nothing a
@@ -304,7 +305,7 @@ pub(crate) fn plan_linked_job(
     let folder = validate_job_folder(&request.job_folder)?;
     if request.files.len() > MAX_LINKED_JOB_FILES {
         return Err(AppError::validation_refused(
-            http_release_refusal::TOO_MANY_FILES,
+            HttpReleaseRefusal::TooManyFiles,
             format!(
                 "the download names {} files; at most {MAX_LINKED_JOB_FILES} are accepted",
                 request.files.len()
@@ -317,7 +318,7 @@ pub(crate) fn plan_linked_job(
         .any(|file| file.role == HttpFileRole::Media)
     {
         return Err(AppError::validation_refused(
-            http_release_refusal::NO_MEDIA_RESOURCE,
+            HttpReleaseRefusal::NoMediaResource,
             "the download names no media file",
         ));
     }
@@ -327,7 +328,7 @@ pub(crate) fn plan_linked_job(
         .find(|file| file.link_key.trim().is_empty() || file.link_key.len() > MAX_LINK_KEY_LEN)
     {
         return Err(AppError::validation_refused(
-            http_release_refusal::LINK_KEY_INVALID,
+            HttpReleaseRefusal::LinkKeyInvalid,
             format!(
                 "the file {:?} has an empty link key or one longer than {MAX_LINK_KEY_LEN} bytes",
                 file.relative_path

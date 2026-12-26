@@ -143,7 +143,7 @@ fn a_kind_without_a_route_is_filtered_as_no_route() {
     assert_eq!(
         decisions(&evaluated),
         vec![ItemDecision::Filtered {
-            reason: NO_ROUTE_REASON.to_string()
+            reason: ItemFilterReason::NoRoute.code().to_string()
         }]
     );
 }

@@ -2066,7 +2066,7 @@ impl MediaFileRepository for MediaFileStore {
         .await?;
         if changed != 1 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_FILE_OWNERSHIP_CHANGED,
+                crate::error_reasons::MediaFileReason::OwnershipChanged,
                 "media file ownership changed",
             ));
         }
@@ -3948,7 +3948,7 @@ impl MediaFileRepository for MediaFileStore {
                     .collect::<AppResult<Vec<_>>>()?;
                     if profile_slots.len() == 2 && profile_slots[0] != profile_slots[1] {
                         return Err(AppError::validation_refused(
-                            scryer_application::error_reasons::profile_slots::REPLACEMENT_OTHER_PROFILE,
+                            scryer_application::error_reasons::profile_slots::ProfileSlotsReason::ReplacementOtherProfile,
                             "A file replaces only a file kept for the same quality profile.",
                         ));
                     }
@@ -5024,14 +5024,14 @@ async fn publish_media_analysis_if_unchanged(
                     })
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::MEDIA_DISC_EPISODE_MAPPING_INVALID,
+                        crate::error_reasons::DiscEpisodeReason::MappingInvalid,
                         "invalid or incomplete disc episode mapping",
                     ));
                 }
                 for id in &mapping.episode_ids {
                     if !ids.insert(id.clone()) {
                         return Err(AppError::validation_refused(
-                            crate::error_reasons::MEDIA_DISC_EPISODE_MAPPING_DUPLICATE,
+                            crate::error_reasons::DiscEpisodeReason::MappingDuplicate,
                             "duplicate disc episode mapping",
                         ));
                     }
@@ -5071,7 +5071,7 @@ async fn publish_media_analysis_if_unchanged(
                         if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                             "SELECT id FROM episodes WHERE id = {} AND title_id = {}",
                             &[SqlArg::Text(episode_id.clone()), SqlArg::Text(expected.title_id.clone())]).await?.is_none()
-                        { return Err(AppError::validation_refused(crate::error_reasons::MEDIA_DISC_EPISODE_TITLE_MISMATCH, "disc episode belongs to a different title or no longer exists")); }
+                        { return Err(AppError::validation_refused(crate::error_reasons::DiscEpisodeReason::TitleMismatch, "disc episode belongs to a different title or no longer exists")); }
                     }
                     let mut delete_args = vec![SqlArg::Text(expected.id.clone())];
                     let delete_sql = if episode_ids.is_empty() { "DELETE FROM file_episode_map WHERE file_id = {}".to_string() }

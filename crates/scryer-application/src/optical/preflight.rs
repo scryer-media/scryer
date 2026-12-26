@@ -197,7 +197,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused_with_facts(
-            OpticalReason::ProfileNotEncodable.code(),
+            OpticalReason::ProfileNotEncodable,
             "No connected worker can encode with the quality profile's transcode profile.",
             vec![
                 RefusalFact::new(PROFILE_FACT, profile.name.clone()),
@@ -263,7 +263,7 @@ impl AppUseCase {
         match lacking.or(absent.then_some(refusal::OpticalReason::ReaderUnavailable)) {
             None => Ok(()),
             Some(reason) => Err(AppError::validation_refused_with_facts(
-                reason.code(),
+                reason,
                 "The drive's worker reports that no reader of this read is ready.",
                 vec![RefusalFact::new("workerId", row.worker_id.clone())],
             )),
@@ -323,7 +323,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused_with_facts(
-            OpticalReason::ExistingFilesUnanswered.code(),
+            OpticalReason::ExistingFilesUnanswered,
             "A chosen episode or film has a file already: say whether it is replaced.",
             vec![RefusalFact::list(refusal::TITLE_IDS_FACT, with_files)],
         ))
@@ -380,7 +380,7 @@ impl AppUseCase {
             return Ok(());
         }
         Err(AppError::validation_refused_with_facts(
-            OpticalReason::DolbyVisionLost.code(),
+            OpticalReason::DolbyVisionLost,
             "The quality profile would lose the Dolby Vision of a chosen title.",
             vec![RefusalFact::list(refusal::TITLE_IDS_FACT, losing)],
         ))

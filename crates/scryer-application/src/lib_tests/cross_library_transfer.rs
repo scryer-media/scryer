@@ -665,7 +665,10 @@ async fn a_transfer_without_a_destination_match_carries_the_title_into_the_desti
     // behaviour is replaced by the destination library's.
     let transfer_item = items_of(&preview, PlanItemKind::CatalogChange)
         .into_iter()
-        .find(|item| item.reason_code.as_deref() == Some(plan_reasons::LIBRARY_TRANSFER))
+        .find(|item| {
+            item.reason_code.as_deref()
+                == Some(plan_reasons::RootMovePlanReason::LibraryTransfer.code())
+        })
         .expect("the preview states the library change");
     assert_eq!(transfer_item.title_id.as_deref(), Some(title.id.as_str()));
     let detail = transfer_item.detail.clone().expect("transfer detail");
@@ -783,7 +786,8 @@ async fn a_same_named_destination_title_is_warned_about_and_never_merged_into() 
     let warning = items_of(&preview, PlanItemKind::Warning)
         .into_iter()
         .find(|item| {
-            item.reason_code.as_deref() == Some(plan_reasons::SAME_NAMED_DESTINATION_TITLE)
+            item.reason_code.as_deref()
+                == Some(plan_reasons::RootMovePlanReason::SameNamedDestinationTitle.code())
         })
         .expect("the preview warns about the same-named destination title");
     assert!(
@@ -1056,7 +1060,9 @@ async fn a_unique_identity_match_merges_into_the_destination_title() {
     assert!(!preview.plan.merges[0].is_blocked());
     let merge_item = items_of(&preview, PlanItemKind::Merge)
         .into_iter()
-        .find(|item| item.reason_code.as_deref() == Some(plan_reasons::TITLE_MERGE))
+        .find(|item| {
+            item.reason_code.as_deref() == Some(plan_reasons::RootMovePlanReason::TitleMerge.code())
+        })
         .expect("the preview states the merge");
     assert!(
         merge_item
@@ -1263,7 +1269,10 @@ async fn an_incoming_primary_is_demoted_and_the_preview_says_so_first() {
 
     let stated = items_of(&preview, PlanItemKind::RoleChange)
         .into_iter()
-        .filter(|item| item.reason_code.as_deref() == Some(plan_reasons::MERGE_ROLE_CHANGE))
+        .filter(|item| {
+            item.reason_code.as_deref()
+                == Some(plan_reasons::RootMovePlanReason::MergeRoleChange.code())
+        })
         .filter_map(|item| item.detail.as_deref())
         .collect::<Vec<_>>();
     assert_eq!(stated.len(), 1, "FR-070: the demotion has its own line");
@@ -1303,7 +1312,7 @@ async fn an_unmappable_episode_blocks_the_merge_before_anything_starts() {
     let classified = classified_titles(&preview);
     assert_eq!(
         classified[0].reason_code.as_deref(),
-        Some(reason_codes::MERGE_RECORDS_UNMAPPED)
+        Some(reason_codes::TitleLocationReason::MergeRecordsUnmapped.code())
     );
     let reason = classified[0].reason.as_deref().expect("reason");
     assert!(reason.contains("episodes"), "{reason}");
@@ -1313,7 +1322,10 @@ async fn an_unmappable_episode_blocks_the_merge_before_anything_starts() {
     // blocks on the slot the merge is carrying a file onto, and names it.
     let blocked: Vec<&str> = items_of(&preview, PlanItemKind::Blocked)
         .into_iter()
-        .filter(|item| item.reason_code.as_deref() == Some(plan_reasons::MERGE_RECORDS_UNMAPPED))
+        .filter(|item| {
+            item.reason_code.as_deref()
+                == Some(plan_reasons::RootMovePlanReason::MergeRecordsUnmapped.code())
+        })
         .filter_map(|item| item.detail.as_deref())
         .collect();
     assert!(
@@ -1692,7 +1704,7 @@ async fn an_ambiguous_destination_identity_blocks_the_title_for_resolution() {
     let classified = classified_titles(&preview);
     assert_eq!(
         classified[0].reason_code.as_deref(),
-        Some(reason_codes::AMBIGUOUS_DESTINATION_IDENTITY)
+        Some(reason_codes::TitleLocationReason::AmbiguousDestinationIdentity.code())
     );
     assert_eq!(
         classified[0].merge_target_title_id(),
@@ -2231,7 +2243,10 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
     assert!(!preview.classification.blocks_start());
 
     // The conversion is stated, folder-only scope included.
-    let headline = details_for(&preview, plan_reasons::FACET_CONVERSION);
+    let headline = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::FacetConversion.code(),
+    );
     assert_eq!(headline.len(), 1, "stated once: {headline:?}");
     assert!(headline[0].contains("series"), "{}", headline[0]);
     assert!(headline[0].contains("anime"), "{}", headline[0]);
@@ -2242,7 +2257,10 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
     );
 
     // Every affected setting is its own named line.
-    let meaning_changes = details_for(&preview, plan_reasons::FACET_SETTING_MEANING_CHANGE);
+    let meaning_changes = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::FacetSettingMeaningChange.code(),
+    );
     assert!(
         meaning_changes
             .iter()
@@ -2255,7 +2273,10 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
             .any(|detail| detail.contains("season-folder layout")),
         "the season-folder default is resolved per facet: {meaning_changes:?}"
     );
-    let resets = details_for(&preview, plan_reasons::FACET_SETTING_RESET);
+    let resets = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::FacetSettingReset.code(),
+    );
     assert!(
         resets
             .iter()
@@ -2265,7 +2286,10 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
 
     // FR-062: the title has seasons, and the conversion changes how they are
     // treated, so the preview says what happens to them.
-    let collections = details_for(&preview, plan_reasons::COLLECTION_PRESERVATION);
+    let collections = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::CollectionPreservation.code(),
+    );
     assert_eq!(collections.len(), 1, "{collections:?}");
     assert!(collections[0].contains("1 of its seasons"));
     assert!(collections[0].contains("2 of its episodes"));
@@ -2381,7 +2405,10 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
     assert_eq!(title.facet, MediaFacet::Anime);
 
     let preview = fixture.preview(&[&title.id]).await;
-    let invalid = details_for(&preview, plan_reasons::FACET_SETTING_INVALID);
+    let invalid = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::FacetSettingInvalid.code(),
+    );
     for label in [
         "filler handling",
         "recap handling",
@@ -2460,7 +2487,10 @@ async fn series_movie_links_travel_with_the_series_and_the_preview_says_so() {
         .expect("seed a series-movie link");
 
     let preview = fixture.preview(&[&title.id]).await;
-    let stated = details_for(&preview, plan_reasons::SERIES_MOVIE_LINKS);
+    let stated = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::SeriesMovieLinks.code(),
+    );
     assert_eq!(stated.len(), 1, "one disposition, not a silent omission");
     assert!(stated[0].contains("1 series-movie link"), "{}", stated[0]);
     assert!(
@@ -2470,7 +2500,10 @@ async fn series_movie_links_travel_with_the_series_and_the_preview_says_so() {
     );
     // FR-060 is also why the monitoring mode is a meaning change here: only an
     // anime title's monitor type decides link monitoring.
-    let meaning_changes = details_for(&preview, plan_reasons::FACET_SETTING_MEANING_CHANGE);
+    let meaning_changes = details_for(
+        &preview,
+        plan_reasons::RootMovePlanReason::FacetSettingMeaningChange.code(),
+    );
     assert!(
         meaning_changes
             .iter()
@@ -2526,14 +2559,18 @@ async fn a_movie_into_a_series_library_is_still_refused() {
     assert_eq!(classified[0].class, TitleLocationClass::Incompatible);
     assert_eq!(
         classified[0].reason_code.as_deref(),
-        Some(reason_codes::INCOMPATIBLE_FACET)
+        Some(reason_codes::TitleLocationReason::IncompatibleFacet.code())
     );
     assert!(
         classified[0].facet_conversion.is_none(),
         "an incompatible pairing never carries a conversion"
     );
     assert!(
-        details_for(&preview, plan_reasons::FACET_CONVERSION).is_empty(),
+        details_for(
+            &preview,
+            plan_reasons::RootMovePlanReason::FacetConversion.code()
+        )
+        .is_empty(),
         "and never claims one in the preview"
     );
 

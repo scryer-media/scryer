@@ -298,7 +298,7 @@ async fn an_edit_without_delete_heads_drops_destructive_arming() {
         .expect_err("a save that does not follow the current revision is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::lifecycle::RULE_REVISION_CONFLICT),
+        Some(crate::LifecycleReason::RuleRevisionConflict.code()),
         "{refused:?}"
     );
 }

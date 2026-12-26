@@ -1348,7 +1348,7 @@ impl AppUseCase {
         let release_title = intent.request.release_title.as_deref()
             .or(intent.request.source_title.as_deref())
             .ok_or_else(|| crate::AppError::validation_refused(
-                scryer_domain::download_reason::CLIENT_ITEM_MISSING,
+                crate::error_reasons::downloads::DownloadItemReason::ClientItemMissing,
                 "A recent download is missing and this candidate has no comparable release title"))?;
         let facts = score_parked_release_title(
             title,
@@ -1405,7 +1405,7 @@ impl AppUseCase {
                 .is_some()
         {
             return Err(crate::AppError::validation_refused(
-                scryer_domain::download_reason::CLIENT_ITEM_MISSING,
+                crate::error_reasons::downloads::DownloadItemReason::ClientItemMissing,
                 "A recent download is missing from its client; automatic replacement is deferred",
             ));
         }

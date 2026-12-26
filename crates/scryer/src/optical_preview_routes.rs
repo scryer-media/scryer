@@ -27,10 +27,7 @@ use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio_util::io::ReaderStream;
 
-use crate::error_reasons::{
-    HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED, HTTP_OPTICAL_PREVIEW_FAILED,
-    HTTP_OPTICAL_PREVIEW_NOT_FOUND, HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED,
-};
+use crate::error_reasons::HttpReason;
 use crate::middleware::{AuthState, ResolvedActor, resolve_actor};
 use crate::transcode_comparison_routes::requested_range;
 
@@ -86,7 +83,7 @@ async fn full_actor(
         Ok(Some(actor)) if actor.token_claims.session_scope == JwtSessionScope::Full => Ok(actor),
         _ => Err(refusal(
             StatusCode::UNAUTHORIZED,
-            HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED,
+            HttpReason::OpticalPreviewAuthenticationRequired.code(),
             "authentication is required to view an import's previews".into(),
         )),
     }
@@ -301,7 +298,7 @@ fn refused(error: AppError) -> Response {
         // to the web client as an expired session and turns into a logout.
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => refusal(
             StatusCode::FORBIDDEN,
-            HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED,
+            HttpReason::OpticalPreviewPermissionDenied.code(),
             "viewing an import's previews requires access to the import".into(),
         ),
         AppError::NotFoundReason { message, reason } => {
@@ -320,7 +317,7 @@ fn refused(error: AppError) -> Response {
 fn not_found() -> Response {
     refusal(
         StatusCode::NOT_FOUND,
-        HTTP_OPTICAL_PREVIEW_NOT_FOUND,
+        HttpReason::OpticalPreviewNotFound.code(),
         "no such picture or preview file".into(),
     )
 }
@@ -336,7 +333,7 @@ fn preview_changed() -> Response {
 fn failed() -> Response {
     refusal(
         StatusCode::INTERNAL_SERVER_ERROR,
-        HTTP_OPTICAL_PREVIEW_FAILED,
+        HttpReason::OpticalPreviewFailed.code(),
         "the preview could not be served".into(),
     )
 }
@@ -557,7 +554,9 @@ mod tests {
                 send(None, uri).await,
                 (
                     StatusCode::UNAUTHORIZED,
-                    HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED.to_owned()
+                    HttpReason::OpticalPreviewAuthenticationRequired
+                        .code()
+                        .to_owned()
                 ),
                 "{uri}"
             );
@@ -585,7 +584,9 @@ mod tests {
                 send(None, uri).await,
                 (
                     StatusCode::UNAUTHORIZED,
-                    HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED.to_owned()
+                    HttpReason::OpticalPreviewAuthenticationRequired
+                        .code()
+                        .to_owned()
                 ),
                 "{uri}"
             );
@@ -600,7 +601,7 @@ mod tests {
             .await,
             (
                 StatusCode::NOT_FOUND,
-                HTTP_OPTICAL_PREVIEW_NOT_FOUND.to_owned()
+                HttpReason::OpticalPreviewNotFound.code().to_owned()
             )
         );
         assert_eq!(
@@ -611,7 +612,7 @@ mod tests {
             .await,
             (
                 StatusCode::NOT_FOUND,
-                HTTP_OPTICAL_PREVIEW_NOT_FOUND.to_owned()
+                HttpReason::OpticalPreviewNotFound.code().to_owned()
             )
         );
         // Past the gates, an import that does not exist is the application's

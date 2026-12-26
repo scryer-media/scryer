@@ -626,7 +626,7 @@ impl PosterOverlayEngine for OverlayEngine {
         let name = format!("{}.png", checked_collection_id(subscription_id)?);
         if bytes.len() > MAX_COLLECTION_LOGO_BYTES {
             return Err(AppError::validation_refused(
-                scryer_application::overlays::reasons::COLLECTION_LOGO_TOO_LARGE,
+                scryer_application::overlays::reasons::OverlayReason::CollectionLogoTooLarge,
                 format!(
                     "logos may be at most {} MB",
                     MAX_COLLECTION_LOGO_BYTES / (1024 * 1024)

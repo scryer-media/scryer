@@ -93,7 +93,7 @@ impl AppUseCase {
             (!name.is_empty()).then(|| (grab, name.to_owned()))
         }) else {
             return Err(AppError::validation_refused(
-                refusal::ArrCompatRefusal::HistoryNoGrab.code(),
+                refusal::ArrCompatRefusal::HistoryNoGrab,
                 "Unable to mark download as failed, no grabbed history available",
             ));
         };

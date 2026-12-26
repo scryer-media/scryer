@@ -162,7 +162,7 @@ pub fn from_lifecycle_rule_set(
         current_revision_number: to_graphql_int(rule_set.current_revision_number),
         grace_days: to_graphql_int(detail.revision.grace_days),
         declared_actions: from_lifecycle_declared_actions(&detail.declared_actions),
-        load_refusal: detail.refusal().map(str::to_string),
+        load_refusal: detail.refusal().map(|reason| reason.code().to_string()),
         schedule: rule_set.schedule.clone().into(),
         max_titles_per_run: rule_set
             .max_titles_per_run

@@ -226,7 +226,7 @@ impl ShowRepository for ShowStore {
         .await?;
         if updated == 0 {
             return Err(AppError::not_found_reason(
-                crate::error_reasons::MEDIA_SERIES_MOVIE_LINK_NOT_FOUND,
+                crate::error_reasons::ShowStoreReason::SeriesMovieLinkNotFound,
                 format!("series movie link {}", link.series_movie_link_id),
             ));
         }
@@ -374,7 +374,7 @@ impl ShowRepository for ShowStore {
                             .await?
                             .ok_or_else(|| {
                                 AppError::not_found_reason(
-                                    crate::error_reasons::MEDIA_SERIES_MOVIE_LINK_NOT_FOUND,
+                                    crate::error_reasons::ShowStoreReason::SeriesMovieLinkNotFound,
                                     format!("series movie link {link_id}"),
                                 )
                             })?;
@@ -467,7 +467,7 @@ impl ShowRepository for ShowStore {
             Box::pin(async move {
                 if collection_update_is_empty(&update) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::MEDIA_COLLECTION_UPDATE_EMPTY,
+                        crate::error_reasons::ShowStoreReason::CollectionUpdateEmpty,
                         "at least one collection field must be provided",
                     ));
                 }
@@ -477,7 +477,7 @@ impl ShowRepository for ShowStore {
                         .await?
                         .ok_or_else(|| {
                             AppError::not_found_reason(
-                                crate::error_reasons::MEDIA_COLLECTION_NOT_FOUND,
+                                crate::error_reasons::ShowStoreReason::CollectionNotFound,
                                 format!("collection {collection_id}"),
                             )
                         })?;
@@ -2408,7 +2408,7 @@ async fn delete_collection_tx(tx: &mut SqlTx<'_>, collection_id: &str) -> AppRes
         .await?;
     if rows == 0 {
         return Err(AppError::not_found_reason(
-            crate::error_reasons::MEDIA_COLLECTION_NOT_FOUND,
+            crate::error_reasons::ShowStoreReason::CollectionNotFound,
             format!("collection {collection_id}"),
         ));
     }
@@ -2560,14 +2560,14 @@ async fn update_episode_tx(
 ) -> AppResult<Episode> {
     if !update.has_changes() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_EPISODE_UPDATE_EMPTY,
+            crate::error_reasons::ShowStoreReason::EpisodeUpdateEmpty,
             "at least one episode field must be provided",
         ));
     }
 
     let mut episode = load_episode_tx(tx, episode_id).await?.ok_or_else(|| {
         AppError::not_found_reason(
-            crate::error_reasons::MEDIA_EPISODE_NOT_FOUND,
+            crate::error_reasons::ShowStoreReason::EpisodeNotFound,
             format!("episode {episode_id}"),
         )
     })?;
@@ -2682,7 +2682,7 @@ async fn delete_episode_tx(tx: &mut SqlTx<'_>, episode_id: &str) -> AppResult<()
         .await?;
     if rows == 0 {
         return Err(AppError::not_found_reason(
-            crate::error_reasons::MEDIA_EPISODE_NOT_FOUND,
+            crate::error_reasons::ShowStoreReason::EpisodeNotFound,
             format!("episode {episode_id}"),
         ));
     }
@@ -5368,7 +5368,7 @@ mod collection_ordered_path_tests {
                 .as_ref()
                 .expect_err("an empty update is refused")
                 .validation_reason(),
-            Some(crate::error_reasons::MEDIA_EPISODE_UPDATE_EMPTY)
+            Some(crate::error_reasons::ShowStoreReason::EpisodeUpdateEmpty.code())
         );
 
         let stored = |pool: sqlx::SqlitePool| async move {

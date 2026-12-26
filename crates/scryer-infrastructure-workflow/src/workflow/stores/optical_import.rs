@@ -1369,7 +1369,7 @@ pub(super) async fn finish(db: &StoreDatastore, row: &OpticalImport) -> AppResul
     if let Some(selection) = &row.selection_json {
         if selection.len() > MAX_OPTICAL_SELECTION_BYTES {
             return Err(AppError::validation_refused(
-                scryer_application::optical::refusal::OpticalReason::SelectionTooLarge.code(),
+                scryer_application::optical::refusal::OpticalReason::SelectionTooLarge,
                 "Disc selection exceeds the 1 MiB limit.",
             ));
         }

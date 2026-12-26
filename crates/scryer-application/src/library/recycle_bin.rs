@@ -997,7 +997,7 @@ pub(crate) async fn execute_new_conflict_recycle(
     let (version, _) = crate::location::resolution::regular_file_snapshot(source).await?;
     if version != expected_source_version {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the reviewed source changed",
         ));
     }
@@ -1063,7 +1063,7 @@ pub(crate) async fn execute_new_conflict_recycle(
                 }
             };
             return Err(AppError::validation_refused(
-                crate::delete_refusal::PREVIEW_STALE,
+                crate::delete_refusal::DeleteRefusal::PreviewStale,
                 format!("{detail}; {rollback_message}"),
             ));
         }
@@ -1140,14 +1140,14 @@ pub(crate) async fn recover_reviewed_recycle(
         || Path::new(&receipt.entry_id).components().count() != 1
     {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle receipt no longer matches the reviewed file",
         ));
     }
     crate::location::title_folder_recovery::inspect_path(&payload, false).await?;
     if !reviewed_recycle_identity_matches(&payload, &issue.file_version, linked_copy).await? {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle payload no longer matches the reviewed file",
         ));
     }
@@ -1155,7 +1155,7 @@ pub(crate) async fn recover_reviewed_recycle(
         != crate::media_issues::ReportedContent::Held
     {
         return Err(AppError::validation_refused(
-            crate::delete_refusal::PREVIEW_STALE,
+            crate::delete_refusal::DeleteRefusal::PreviewStale,
             "the recycle payload no longer matches the reviewed content",
         ));
     }
@@ -4663,7 +4663,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refusal.validation_reason(),
-            Some(crate::delete_refusal::PREVIEW_STALE)
+            Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
         );
         assert_eq!(std::fs::read(source).unwrap(), b"first file");
         assert_eq!(std::fs::read(original).unwrap(), b"first file");
@@ -4786,7 +4786,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refusal.validation_reason(),
-            Some(crate::delete_refusal::PREVIEW_STALE)
+            Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code())
         );
         assert_eq!(std::fs::read(&payload).unwrap(), b"reviewed bytes");
     }

@@ -1067,7 +1067,7 @@ impl crate::AppUseCase {
     ) -> AppResult<tokio::sync::OwnedRwLockReadGuard<()>> {
         if matches!(entry.action, GuardedAction::Import) && self.title_is_being_deleted(title_id) {
             return Err(AppError::validation_refused(
-                crate::title_delete::IN_PROGRESS,
+                crate::title_delete::TitleDeleteReason::InProgress,
                 "title deletion is in progress; import was preserved",
             ));
         }
@@ -1102,7 +1102,7 @@ impl crate::AppUseCase {
                     && self.title_is_being_deleted(title_id)
                 {
                     return Err(AppError::validation_refused(
-                        crate::title_delete::IN_PROGRESS,
+                        crate::title_delete::TitleDeleteReason::InProgress,
                         "title deletion is in progress; import was preserved",
                     ));
                 }

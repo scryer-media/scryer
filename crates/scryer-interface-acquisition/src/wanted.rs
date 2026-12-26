@@ -152,7 +152,7 @@ impl WantedMutations {
         if !automatic && profile_slot.is_some() && input.wanted_item_id.is_none() {
             return Err(to_gql_error(
                 scryer_application::AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_ACQUISITION_SCOPE_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::AcquisitionScopeInvalid,
                     "A quality profile is chosen only for an automatic search or for one Wanted item",
                 ),
             ));
@@ -165,7 +165,7 @@ impl WantedMutations {
         {
             return Err(to_gql_error(
                 scryer_application::AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_ACQUISITION_SCOPE_INVALID,
+                    scryer_interface_core::refusal::InterfaceReason::AcquisitionScopeInvalid,
                     "Automatic search selects a title and optional season, without Wanted filters",
                 ),
             ));

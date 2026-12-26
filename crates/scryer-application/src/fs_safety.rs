@@ -41,7 +41,7 @@ pub(crate) fn resolve_available_root_for_path(path: &Path, roots: &[PathBuf]) ->
 pub(crate) fn containing_root_for_path(path: &Path, roots: &[PathBuf]) -> AppResult<PathBuf> {
     most_specific_containing_root(path, roots).ok_or_else(|| {
         AppError::validation_refused(
-            crate::delete_refusal::PATH_OUTSIDE_ROOTS,
+            crate::delete_refusal::DeleteRefusal::PathOutsideRoots,
             format!(
                 "refusing filesystem operation for {} because it is outside configured media roots",
                 path.display()
@@ -196,7 +196,7 @@ mod tests {
             .expect_err("targets outside configured roots must fail closed");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::delete_refusal::PATH_OUTSIDE_ROOTS),
+            Some(crate::delete_refusal::DeleteRefusal::PathOutsideRoots.code()),
             "{error}"
         );
     }

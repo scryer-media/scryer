@@ -1457,7 +1457,7 @@ async fn never_captures_its_own_upload() {
     assert_eq!(h.original("season", "season-1"), Some(theirs));
     assert_eq!(
         h.row("season-1").await.unwrap().skip_reason.as_deref(),
-        Some(reasons::ITEM_ORIGINAL_UNAVAILABLE)
+        Some(reasons::OverlayReason::ItemOriginalUnavailable.code())
     );
 }
 
@@ -1504,15 +1504,15 @@ async fn items_without_a_usable_image_get_no_badge() {
     let reason = |row: Option<ItemArtworkState>| row.unwrap().skip_reason;
     assert_eq!(
         reason(h.row("season-missing").await).as_deref(),
-        Some(reasons::ITEM_ARTWORK_MISSING)
+        Some(reasons::OverlayReason::ItemArtworkMissing.code())
     );
     assert_eq!(
         reason(h.row("season-unsupported").await).as_deref(),
-        Some(reasons::ITEM_ARTWORK_UNSUPPORTED)
+        Some(reasons::OverlayReason::ItemArtworkUnsupported.code())
     );
     assert_eq!(
         reason(h.row("season-large").await).as_deref(),
-        Some(reasons::ITEM_ARTWORK_TOO_LARGE)
+        Some(reasons::OverlayReason::ItemArtworkTooLarge.code())
     );
     let episode = h.row("episode-1").await.unwrap();
     assert!(episode.last_error.is_some() && !episode.has_original());
@@ -2084,7 +2084,7 @@ async fn a_silo_episode_is_counted_as_unsupported_without_a_call() {
     assert_eq!(row.connection_id, SILO);
     assert_eq!(
         row.skip_reason.as_deref(),
-        Some(reasons::ITEM_ARTWORK_UNSUPPORTED)
+        Some(reasons::OverlayReason::ItemArtworkUnsupported.code())
     );
     let counts = h.store.item_badge_counts().await.unwrap();
     assert!(

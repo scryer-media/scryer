@@ -134,7 +134,7 @@ impl QualityProfileRepository for QualityProfileStore {
         let scope = scope.trim().to_string();
         if scope.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_QUALITY_PROFILE_SCOPE_REQUIRED,
+                crate::error_reasons::QualityProfileStoreReason::ScopeRequired,
                 "scope is required to list quality profiles",
             ));
         }
@@ -161,7 +161,7 @@ impl QualityProfileRepository for QualityProfileStore {
         let scope = scope.trim().to_string();
         if scope.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_QUALITY_PROFILE_REPLACEMENT_SCOPE_REQUIRED,
+                crate::error_reasons::QualityProfileStoreReason::ReplacementScopeRequired,
                 "scope is required to replace quality profiles",
             ));
         }

@@ -5,12 +5,12 @@ enum PlannedEpisodeMemberDisposition {
     },
     Ignore {
         episodes: Vec<scryer_domain::Episode>,
-        reason_code: &'static str,
+        reason_code: crate::post_download_gate::EpisodeResolutionReason,
         message: String,
     },
     Hold {
         episodes: Vec<scryer_domain::Episode>,
-        reason_code: &'static str,
+        reason_code: crate::post_download_gate::EpisodeResolutionReason,
         message: String,
     },
 }
@@ -125,12 +125,12 @@ enum PlannedMemberDraft {
         absolute: Option<Vec<scryer_domain::Episode>>,
     },
     Ignore {
-        reason_code: &'static str,
+        reason_code: crate::post_download_gate::EpisodeResolutionReason,
         message: String,
     },
     Hold {
         episodes: Vec<scryer_domain::Episode>,
-        reason_code: &'static str,
+        reason_code: crate::post_download_gate::EpisodeResolutionReason,
         message: String,
     },
 }
@@ -454,7 +454,7 @@ async fn build_episode_pack_import_plan(
                     video_file.physical.clone(),
                     PlannedEpisodeMemberDisposition::Hold {
                         episodes: Vec::new(),
-                        reason_code: "unresolved_pack_scope",
+                        reason_code: crate::post_download_gate::EpisodeResolutionReason::UnresolvedPackScope,
                         message: "Automatic import could not prove this pack's exact catalog scope. Open Manual Import and assign the intended episodes."
                             .to_string(),
                     },
@@ -473,7 +473,7 @@ async fn build_episode_pack_import_plan(
         let draft = if pack.is_extras_release {
             PlannedMemberDraft::Hold {
                 episodes: Vec::new(),
-                reason_code: "season_extras_release",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::SeasonExtrasRelease,
                 message: "Automatic import will not treat a season-range extras release as normal episodes. Open Manual Import and assign any wanted content."
                     .to_string(),
             }
@@ -491,7 +491,7 @@ async fn build_episode_pack_import_plan(
         let draft = if matches!(
             &draft,
             PlannedMemberDraft::Hold {
-                reason_code: "episode_not_found_for_title",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::EpisodeNotFoundForTitle,
                 ..
             }
         ) {
@@ -510,7 +510,7 @@ async fn build_episode_pack_import_plan(
                     .unwrap_or(draft),
                 ScopedPackMemberReconciliation::Ambiguous => PlannedMemberDraft::Hold {
                     episodes: Vec::new(),
-                    reason_code: "ambiguous_pack_alternate_numbering",
+                    reason_code: crate::post_download_gate::EpisodeResolutionReason::AmbiguousPackAlternateNumbering,
                     message: "Automatic import found multiple scoped catalog episodes with this member's alternate episode number. Open Manual Import and assign the correct episode."
                         .to_string(),
                 },
@@ -741,7 +741,7 @@ fn plan_episode_pack_member(
     if has_disc_layout_ancestor(source_root, source_path) {
         return PlannedMemberDraft::Hold {
             episodes: Vec::new(),
-            reason_code: "disc_layout_member",
+            reason_code: crate::post_download_gate::EpisodeResolutionReason::DiscLayoutMember,
             message: "Automatic import found a disc-layout pack member. Open Manual Import and assign the correct episode."
                 .to_string(),
         };
@@ -750,7 +750,7 @@ fn plan_episode_pack_member(
     if member_names_different_title(title, source_root, source_path, &parsed_stem) {
         return PlannedMemberDraft::Hold {
             episodes: Vec::new(),
-            reason_code: "member_title_mismatch",
+            reason_code: crate::post_download_gate::EpisodeResolutionReason::MemberTitleMismatch,
             message: "Automatic import found a pack member that names a different title. Open Manual Import and assign or discard it."
                 .to_string(),
         };
@@ -767,7 +767,7 @@ fn plan_episode_pack_member(
         )
     }) {
         return PlannedMemberDraft::Ignore {
-            reason_code: "auxiliary_video",
+            reason_code: crate::post_download_gate::EpisodeResolutionReason::AuxiliaryVideo,
             message: "Recognized auxiliary pack video was intentionally ignored.".to_string(),
         };
     }
@@ -777,7 +777,7 @@ fn plan_episode_pack_member(
         Err(()) => {
             return PlannedMemberDraft::Hold {
                 episodes: Vec::new(),
-                reason_code: "conflicting_season_folders",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::ConflictingSeasonFolders,
                 message: "Automatic import found conflicting season folders for this pack member. Open Manual Import and assign the correct episode."
                     .to_string(),
             };
@@ -798,7 +798,7 @@ fn plan_episode_pack_member(
         }
         return PlannedMemberDraft::Hold {
             episodes: Vec::new(),
-            reason_code: "unparseable_pack_member",
+            reason_code: crate::post_download_gate::EpisodeResolutionReason::UnparseablePackMember,
             message: "Automatic import could not identify this pack member. Open Manual Import and assign the correct episode."
                 .to_string(),
         };
@@ -832,9 +832,9 @@ fn plan_episode_pack_member(
             return PlannedMemberDraft::Hold {
                 episodes: Vec::new(),
                 reason_code: if ambiguous {
-                    "anime_numbering_ambiguous"
+                    crate::post_download_gate::EpisodeResolutionReason::AnimeNumberingAmbiguous
                 } else {
-                    "unresolved_pack_scope"
+                    crate::post_download_gate::EpisodeResolutionReason::UnresolvedPackScope
                 },
                 message: format!(
                     "Automatic import could not safely resolve this pack member's anime numbering ({summary}). Open Manual Import and assign the correct episode."
@@ -1072,7 +1072,7 @@ fn plan_parsed_pack_identity(
         if folder_season.is_some_and(|folder| folder != season) {
             return PlannedMemberDraft::Hold {
                 episodes: Vec::new(),
-                reason_code: "member_season_conflict",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::MemberSeasonConflict,
                 message: "Automatic import found a filename season that conflicts with its season folder. Open Manual Import and assign the correct episode."
                     .to_string(),
             };
@@ -1109,7 +1109,7 @@ fn plan_parsed_pack_identity(
             if episode_id_set(&standard) != episode_id_set(&absolute) {
                 return PlannedMemberDraft::Hold {
                     episodes: standard,
-                    reason_code: "member_identity_conflict",
+                    reason_code: crate::post_download_gate::EpisodeResolutionReason::MemberIdentityConflict,
                     message: "Automatic import found season/episode and absolute-number identities that resolve to different catalog episodes. Open Manual Import and choose the correct episode."
                         .to_string(),
                 };
@@ -1133,7 +1133,7 @@ fn plan_parsed_pack_identity(
     if numbers.is_empty() {
         return PlannedMemberDraft::Hold {
             episodes: Vec::new(),
-            reason_code: "unparseable_pack_member",
+            reason_code: crate::post_download_gate::EpisodeResolutionReason::UnparseablePackMember,
             message: "Automatic import could not identify this pack member. Open Manual Import and assign the correct episode."
                 .to_string(),
         };
@@ -1167,7 +1167,7 @@ fn plan_parsed_pack_identity(
 
     PlannedMemberDraft::Hold {
         episodes: Vec::new(),
-        reason_code: "ambiguous_pack_numbering",
+        reason_code: crate::post_download_gate::EpisodeResolutionReason::AmbiguousPackNumbering,
         message: "Automatic import found a bare episode number without a usable season folder. Open Manual Import and assign the correct episode."
             .to_string(),
     }
@@ -1213,7 +1213,7 @@ fn resolved_or_missing(
 fn missing_catalog_member(label: &str) -> PlannedMemberDraft {
     PlannedMemberDraft::Hold {
         episodes: Vec::new(),
-        reason_code: "episode_not_found_for_title",
+        reason_code: crate::post_download_gate::EpisodeResolutionReason::EpisodeNotFoundForTitle,
         message: format!(
             "Automatic import could not map the member's {label} identity to this title's catalog. Open Manual Import and assign the correct episode."
         ),
@@ -1447,7 +1447,7 @@ fn resolve_ambiguous_pack_numbering(
             }
             .unwrap_or_else(|| PlannedMemberDraft::Hold {
                 episodes: Vec::new(),
-                reason_code: "ambiguous_pack_numbering",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::AmbiguousPackNumbering,
                 message: "Automatic import could not prove whether this season folder uses absolute or season-local numbering. Open Manual Import and assign the correct episode."
                     .to_string(),
             });
@@ -1557,7 +1557,7 @@ fn hold_duplicate_pack_episode_mappings(drafts: &mut [PlannedMemberDraft]) {
         };
         drafts[index] = PlannedMemberDraft::Hold {
             episodes,
-            reason_code: "duplicate_pack_episode_mapping",
+            reason_code: crate::post_download_gate::EpisodeResolutionReason::DuplicatePackEpisodeMapping,
             message: "Automatic import found multiple pack files that resolve to the same catalog episode. Open Manual Import and choose the correct file."
                 .to_string(),
         };
@@ -1593,7 +1593,7 @@ fn finalize_pack_member_disposition(
             if outside_declared {
                 return PlannedEpisodeMemberDisposition::Hold {
                     episodes,
-                    reason_code: "episode_outside_declared_pack_seasons",
+                    reason_code: crate::post_download_gate::EpisodeResolutionReason::EpisodeOutsideDeclaredPackSeasons,
                     message: "Automatic import resolved an episode outside the seasons declared by this pack. Open Manual Import and verify the member."
                         .to_string(),
                 };
@@ -1623,7 +1623,7 @@ fn finalize_pack_member_disposition(
         PlannedMemberDraft::AmbiguousNumbering { .. } => {
             PlannedEpisodeMemberDisposition::Hold {
                 episodes: Vec::new(),
-                reason_code: "ambiguous_pack_numbering",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::AmbiguousPackNumbering,
                 message: "Automatic import could not prove this pack member's numbering convention. Open Manual Import and assign the correct episode."
                     .to_string(),
             }
@@ -1929,7 +1929,7 @@ mod series_plan_tests {
             assert_matches!(
                 plan(&without_alias),
                 PlannedMemberDraft::Hold {
-                    reason_code: "member_title_mismatch",
+                    reason_code: crate::post_download_gate::EpisodeResolutionReason::MemberTitleMismatch,
                     ..
                 }
             );
@@ -1952,7 +1952,7 @@ mod series_plan_tests {
             assert_matches!(
                 draft,
                 PlannedMemberDraft::Hold {
-                    reason_code: "member_title_mismatch",
+                    reason_code: crate::post_download_gate::EpisodeResolutionReason::MemberTitleMismatch,
                     ..
                 },
                 "{filename}: {draft:?}"
@@ -1997,7 +1997,7 @@ mod series_plan_tests {
         matches!(
             draft,
             PlannedMemberDraft::Hold {
-                reason_code: "member_title_mismatch",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::MemberTitleMismatch,
                 ..
             }
         )
@@ -2907,7 +2907,7 @@ mod series_plan_tests {
                 &catalog
             ),
             PlannedMemberDraft::Hold {
-                reason_code: "member_identity_conflict",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::MemberIdentityConflict,
                 ..
             }
         );
@@ -3033,7 +3033,7 @@ mod series_plan_tests {
                 &catalog
             ),
             PlannedMemberDraft::Hold {
-                reason_code: "member_identity_conflict",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::MemberIdentityConflict,
                 ..
             }
         );
@@ -3101,7 +3101,7 @@ mod series_plan_tests {
                 &catalog
             ),
             PlannedMemberDraft::Hold {
-                reason_code: "member_identity_conflict",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::MemberIdentityConflict,
                 ..
             }
         );
@@ -3171,7 +3171,7 @@ mod series_plan_tests {
                 &catalog
             ),
             PlannedMemberDraft::Hold {
-                reason_code: "episode_not_found_for_title",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::EpisodeNotFoundForTitle,
                 ..
             }
         );
@@ -3571,7 +3571,7 @@ mod series_plan_tests {
         assert_matches!(
             member(scryer_domain::EpisodeType::Unknown),
             PlannedEpisodeMemberDisposition::Hold {
-                reason_code: "episode_outside_declared_pack_seasons",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::EpisodeOutsideDeclaredPackSeasons,
                 ..
             }
         );
@@ -3593,7 +3593,7 @@ mod series_plan_tests {
         assert_matches!(
             finalize_pack_member_disposition(PlannedMemberDraft::Resolved(vec![adjacent]), &pack,),
             PlannedEpisodeMemberDisposition::Hold {
-                reason_code: "episode_outside_declared_pack_seasons",
+                reason_code: crate::post_download_gate::EpisodeResolutionReason::EpisodeOutsideDeclaredPackSeasons,
                 ..
             }
         );

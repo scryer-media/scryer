@@ -1109,7 +1109,7 @@ async fn upgrade_refuses_an_incumbent_of_another_quality_profile() {
         panic!("an incumbent of another quality profile is never replaced");
     };
     assert_eq!(
-        rejection.recycle_reason,
+        rejection.recycle_reason.code(),
         scryer_application::ImportReason::IncumbentOtherQualityProfile.code()
     );
     assert_eq!(

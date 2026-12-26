@@ -52,13 +52,13 @@ impl UserRepository for UserStore {
             Box::pin(async move {
                 use scryer_application::initial_auth::{SetupState, refusal};
                 if !transition_initial_auth_tx(tx, &SetupState::Choice, &SetupState::Complete).await? {
-                    return Err(AppError::validation_refused(refusal::ALREADY_COMPLETED, "authentication setup is no longer awaiting a choice"));
+                    return Err(AppError::validation_refused(refusal::InitialAuthRefusal::AlreadyCompleted, "authentication setup is no longer awaiting a choice"));
                 }
                 let rows = tx.execute(
                     "UPDATE users SET password_hash = {}, password_change_required = {}, auth_session_version = {} WHERE id = {} AND username = 'admin' AND password_hash IS NULL",
                     &[SqlArg::OptText(user.password_hash.clone()), SqlArg::Bool(false), SqlArg::Text(scryer_domain::Id::new().0), SqlArg::Text(user.id.clone())],
                 ).await?;
-                if rows != 1 { return Err(AppError::validation_refused(refusal::ALREADY_COMPLETED, "the initial administrator has changed")); }
+                if rows != 1 { return Err(AppError::validation_refused(refusal::InitialAuthRefusal::AlreadyCompleted, "the initial administrator has changed")); }
                 let libraries = SqlRuntime::fetch_all(SqlExec::Tx(tx), "SELECT id FROM libraries", &[]).await?;
                 let permissions = PermissionSet {
                     app: user.authorization.app,
@@ -87,7 +87,7 @@ impl UserRepository for UserStore {
                     .map_err(|_| AppError::Repository("invalid initial authentication state".into()))?;
                 if !previous.is_pending() { return Ok(None); }
                 if !transition_initial_auth_tx(tx, &previous, &SetupState::PasswordReplacement { user_id: id.clone() }).await? {
-                    return Err(AppError::validation_refused(refusal::ALREADY_COMPLETED, "authentication setup changed during recovery"));
+                    return Err(AppError::validation_refused(refusal::InitialAuthRefusal::AlreadyCompleted, "authentication setup changed during recovery"));
                 }
                 let rows = tx.execute(
                     "UPDATE users SET password_change_required = {}, auth_session_version = {} WHERE id = {} AND password_hash IS NOT NULL",
@@ -151,7 +151,7 @@ impl UserRepository for UserStore {
                         "UPDATE users SET password_hash = {}, password_change_required = {} WHERE id = {} AND id = '00000000000000000000000000000001' AND username = 'admin' AND password_hash IS NULL AND auth_session_version IS NULL AND account_kind = 'local' AND status = 'active' AND NOT EXISTS (SELECT 1 FROM permission_sets WHERE user_id = users.id)",
                         &[SqlArg::OptText(user.password_hash.clone()), SqlArg::Bool(true), SqlArg::Text(user.id.clone())],
                     ).await?;
-                    if rows != 1 { return Err(AppError::validation_refused(crate::error_reasons::IDENTITY_ADMINISTRATOR_BOOTSTRAP_SEED_STALE, "default administrator seed changed during bootstrap")); }
+                    if rows != 1 { return Err(AppError::validation_refused(crate::error_reasons::AccountReason::AdministratorBootstrapSeedStale, "default administrator seed changed during bootstrap")); }
                 } else {
                     insert_user_tx(tx, &user).await?;
                 }
@@ -250,13 +250,13 @@ impl UserRepository for UserStore {
                     .await?;
                 if rows == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::IDENTITY_USER_NOT_FOUND,
+                        crate::error_reasons::AccountReason::UserNotFound,
                         format!("user {user_id}"),
                     ));
                 }
                 load_user_by_id_tx(tx, &user_id).await?.ok_or_else(|| {
                     AppError::not_found_reason(
-                        crate::error_reasons::IDENTITY_USER_NOT_FOUND,
+                        crate::error_reasons::AccountReason::UserNotFound,
                         format!("user {user_id}"),
                     )
                 })
@@ -290,7 +290,7 @@ impl UserRepository for UserStore {
                         .await?;
                     if rows == 0 {
                         return Err(AppError::not_found_reason(
-                            crate::error_reasons::IDENTITY_USER_NOT_FOUND,
+                            crate::error_reasons::AccountReason::UserNotFound,
                             format!("user {user_id}"),
                         ));
                     }
@@ -347,7 +347,7 @@ impl UserRepository for UserStore {
                         )
                         .await?;
                     if rows == 0 {
-                        return Err(AppError::not_found_reason(crate::error_reasons::IDENTITY_USER_NOT_FOUND, format!("user {id}")));
+                        return Err(AppError::not_found_reason(crate::error_reasons::AccountReason::UserNotFound, format!("user {id}")));
                     }
                     for table in [
                         "totp_enrollment_challenges",
@@ -362,7 +362,7 @@ impl UserRepository for UserStore {
                     }
                     load_user_by_id_tx(tx, &id)
                         .await?
-                        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::IDENTITY_USER_NOT_FOUND, format!("user {id}")))
+                        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::AccountReason::UserNotFound, format!("user {id}")))
                 })
             },
         )
@@ -440,7 +440,7 @@ impl UserRepository for UserStore {
                     }
                     load_user_by_id_tx(tx, &id)
                         .await?
-                        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::IDENTITY_USER_NOT_FOUND, format!("user {id}")))
+                        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::AccountReason::UserNotFound, format!("user {id}")))
                 })
             },
         )
@@ -484,7 +484,7 @@ impl UserRepository for UserStore {
                         )
                         .await?;
                     if rows == 0 {
-                        return Err(AppError::unauthorized_reason(crate::error_reasons::IDENTITY_PASSWORD_CHANGE_NOT_REQUIRED, "password change is no longer required"));
+                        return Err(AppError::unauthorized_reason(crate::error_reasons::AccountReason::PasswordChangeNotRequired, "password change is no longer required"));
                     }
                     transition_initial_auth_tx(tx,
                         &scryer_application::initial_auth::SetupState::PasswordReplacement { user_id: id.clone() },
@@ -492,7 +492,7 @@ impl UserRepository for UserStore {
                     ).await?;
                     load_user_by_id_tx(tx, &id)
                         .await?
-                        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::IDENTITY_USER_NOT_FOUND, format!("user {id}")))
+                        .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::AccountReason::UserNotFound, format!("user {id}")))
                 })
             },
         )
@@ -548,13 +548,13 @@ pub(crate) async fn update_login_status_tx(
         .await?;
     if rows == 0 {
         return Err(AppError::not_found_reason(
-            crate::error_reasons::IDENTITY_USER_NOT_FOUND,
+            crate::error_reasons::AccountReason::UserNotFound,
             format!("user {id}"),
         ));
     }
     load_user_by_id_tx(tx, id).await?.ok_or_else(|| {
         AppError::not_found_reason(
-            crate::error_reasons::IDENTITY_USER_NOT_FOUND,
+            crate::error_reasons::AccountReason::UserNotFound,
             format!("user {id}"),
         )
     })
@@ -586,7 +586,7 @@ pub(crate) async fn delete_user_tx(tx: &mut SqlTx<'_>, id: &str) -> AppResult<()
         .await?;
     if rows == 0 {
         return Err(AppError::not_found_reason(
-            crate::error_reasons::IDENTITY_USER_NOT_FOUND,
+            crate::error_reasons::AccountReason::UserNotFound,
             format!("user {id}"),
         ));
     }
@@ -1221,7 +1221,7 @@ impl UserStore {
             .is_none_or(|external_user_id| external_user_id.trim().is_empty())
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED,
+                crate::error_reasons::ExternalAccountReason::IdentityRequired,
                 "external account identity must be present when claiming",
             ));
         }
@@ -1243,7 +1243,7 @@ impl UserStore {
                             .await?
                             .ok_or_else(|| {
                                 AppError::not_found_reason(
-                                    crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
+                                    crate::error_reasons::ExternalAccountReason::NotFound,
                                     format!("external account {}", account.id),
                                 )
                             });
@@ -1256,7 +1256,7 @@ impl UserStore {
                         oidc_issuer.as_deref(),
                         account.external_user_id.as_deref().ok_or_else(|| {
                             AppError::validation_refused(
-                                crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED,
+                                crate::error_reasons::ExternalAccountReason::IdentityRequired,
                                 "external account identity must be present when claiming",
                             )
                         })?,
@@ -1275,7 +1275,7 @@ impl UserStore {
                     .is_some()
                     {
                         return Err(AppError::validation_refused(
-                            crate::error_reasons::EXTERNAL_ACCOUNT_IDENTITY_MISMATCH,
+                            crate::error_reasons::ExternalAccountReason::IdentityMismatch,
                             "external account is already linked to a different provider identity",
                         ));
                     }
@@ -1315,7 +1315,7 @@ impl UserStore {
                         .await?
                         .ok_or_else(|| {
                             AppError::not_found_reason(
-                                crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
+                                crate::error_reasons::ExternalAccountReason::NotFound,
                                 format!("external account {}", account.id),
                             )
                         })?;
@@ -1338,7 +1338,7 @@ impl UserExternalAccountRepository for UserStore {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
+                            crate::error_reasons::ExternalAccountReason::NotFound,
                             format!("external account {}", account.id),
                         )
                     })
@@ -1536,7 +1536,7 @@ impl UserExternalAccountRepository for UserStore {
                     .await?;
                 if rows == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
+                        crate::error_reasons::ExternalAccountReason::NotFound,
                         format!("external account {}", account.id),
                     ));
                 }
@@ -1544,7 +1544,7 @@ impl UserExternalAccountRepository for UserStore {
                     .await?
                     .ok_or_else(|| {
                         AppError::not_found_reason(
-                            crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
+                            crate::error_reasons::ExternalAccountReason::NotFound,
                             format!("external account {}", account.id),
                         )
                     })
@@ -1618,7 +1618,7 @@ impl UserExternalAccountRepository for UserStore {
                 .await?
                 else {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
+                        crate::error_reasons::ExternalAccountReason::NotFound,
                         format!("external account {id}"),
                     ));
                 };
@@ -1651,7 +1651,7 @@ impl UserExternalAccountRepository for UserStore {
                     .await?;
                 if rows == 0 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED,
+                        crate::error_reasons::AccountReason::LastSignInMethodRequired,
                         "cannot remove the last available sign-in method",
                     ));
                 }
@@ -3093,7 +3093,7 @@ mod tests {
             } else {
                 assert_matches!(
                     result, Err(AppError::ValidationRefused { reason, .. })
-                        if reason == crate::error_reasons::IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED,
+                        if reason == crate::error_reasons::AccountReason::LastSignInMethodRequired.code(),
                     "{id}: {result:?}"
                 );
             }
@@ -4635,7 +4635,7 @@ mod tests {
         assert_matches!(
             conflict,
             Err(AppError::ValidationRefused { reason, .. })
-                if reason == crate::error_reasons::EXTERNAL_ACCOUNT_IDENTITY_MISMATCH
+                if reason == crate::error_reasons::ExternalAccountReason::IdentityMismatch.code()
         );
     }
 
@@ -4662,7 +4662,7 @@ mod tests {
             assert_matches!(
                 result,
                 Err(AppError::ValidationRefused { reason, .. })
-                    if reason == crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED
+                    if reason == crate::error_reasons::ExternalAccountReason::IdentityRequired.code()
             );
         }
     }

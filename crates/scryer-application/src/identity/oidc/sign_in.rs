@@ -22,6 +22,7 @@ use scryer_media_auth::{Error as OAuthError, OsRandom, Secret};
 use super::flows::{CodeOutcome, KeepRefusal, OidcFlowPurpose, PendingFlow};
 use super::{CLAIM_LINK_TTL_HOURS, OidcClaimLink, OidcProviderRecord, protocol_refusal, refusal};
 use crate::identity::{AccessChange, GuardRefusals};
+use crate::reason_codes::{CarriedReason, IntoReasonCode};
 use crate::{AppError, AppResult, AppUseCase};
 
 /// Random bytes behind a binding, ticket, code or claim token.
@@ -71,10 +72,10 @@ pub struct OidcCallbackOutcome {
 }
 
 impl OidcCallbackOutcome {
-    pub fn refused(path: impl Into<String>, reason: &'static str) -> Self {
+    pub fn refused(path: impl Into<String>, reason: impl IntoReasonCode) -> Self {
         Self {
             path: path.into(),
-            query: vec![("oidc_error", reason.to_string())],
+            query: vec![("oidc_error", reason.into_reason_code().to_string())],
             fragment: Vec::new(),
             code_binding: None,
         }
@@ -128,7 +129,7 @@ pub(crate) fn check_return_path(value: Option<&str>) -> AppResult<String> {
         && !value.contains('#');
     if !ok {
         return Err(AppError::validation_refused(
-            refusal::RETURN_PATH_INVALID,
+            refusal::OidcRefusal::ReturnPathInvalid,
             "the page to return to must be a page of this app",
         ));
     }
@@ -139,22 +140,25 @@ fn keep_refused(_: KeepRefusal) -> AppError {
     // Whether the whole table or this address's share is full, the person
     // is told the same: try again shortly.
     AppError::validation_refused(
-        refusal::SIGN_IN_BUSY,
+        refusal::OidcRefusal::SignInBusy,
         "too many sign-ins are waiting for the provider; try again shortly",
     )
 }
 
-fn reason_of(error: &AppError) -> &'static str {
-    error.reason().unwrap_or(refusal::SIGN_IN_EXPIRED)
+fn reason_of(error: &AppError) -> CarriedReason {
+    CarriedReason::of(error).unwrap_or(refusal::OidcRefusal::SignInExpired.into())
 }
 
 fn code_invalid() -> AppError {
-    AppError::unauthorized_reason(refusal::CODE_INVALID, "this code is not valid; start again")
+    AppError::unauthorized_reason(
+        refusal::OidcRefusal::CodeInvalid,
+        "this code is not valid; start again",
+    )
 }
 
 fn claim_link_invalid() -> AppError {
     AppError::validation_refused(
-        refusal::CLAIM_LINK_INVALID,
+        refusal::OidcRefusal::ClaimLinkInvalid,
         "this claim link is not valid; ask for a new one",
     )
 }
@@ -219,7 +223,7 @@ impl AppUseCase {
                 .take_ticket(ticket.trim(), now)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        refusal::SIGN_IN_EXPIRED,
+                        refusal::OidcRefusal::SignInExpired,
                         "this sign-in link has expired; start again",
                     )
                 })?,
@@ -280,7 +284,7 @@ impl AppUseCase {
             .find(|(name, _)| name == "state")
             .and_then(|(_, state)| self.runtime.security.oidc.take_flow(state, now));
         let Some(flow) = flow else {
-            return OidcCallbackOutcome::refused(SIGN_IN_PATH, refusal::SIGN_IN_EXPIRED);
+            return OidcCallbackOutcome::refused(SIGN_IN_PATH, refusal::OidcRefusal::SignInExpired);
         };
         let refused_path = match &flow.purpose {
             OidcFlowPurpose::SignIn { .. } | OidcFlowPurpose::Claim { .. } => {
@@ -290,12 +294,15 @@ impl AppUseCase {
             OidcFlowPurpose::StepUp { return_to, .. } => return_to.clone(),
         };
         if !browser_binding.is_some_and(|binding| flow.browser_binding.matches(binding)) {
-            return OidcCallbackOutcome::refused(refused_path, refusal::SIGN_IN_EXPIRED);
+            return OidcCallbackOutcome::refused(refused_path, refusal::OidcRefusal::SignInExpired);
         }
         match self.finish_oidc_flow_inner(query, flow).await {
             Ok(outcome) => outcome,
             Err(error) => {
-                tracing::info!(reason = reason_of(&error), "single sign-on was refused");
+                tracing::info!(
+                    reason = reason_of(&error).code(),
+                    "single sign-on was refused"
+                );
                 OidcCallbackOutcome::refused(refused_path, reason_of(&error))
             }
         }
@@ -309,7 +316,7 @@ impl AppUseCase {
         let (provider, client) = self.oidc_client().await?;
         if provider.version() != flow.provider_version {
             return Err(AppError::validation_refused(
-                refusal::SIGN_IN_EXPIRED,
+                refusal::OidcRefusal::SignInExpired,
                 "the single sign-on settings changed; start again",
             ));
         }
@@ -366,7 +373,7 @@ impl AppUseCase {
                     .await?;
                 if identity.auth_time.is_none() {
                     return Err(AppError::validation_refused(
-                        refusal::AUTH_TIME_REQUIRED,
+                        refusal::OidcRefusal::AuthTimeRequired,
                         "the provider does not say when you signed in, so it cannot confirm this",
                     ));
                 }
@@ -376,7 +383,7 @@ impl AppUseCase {
                     .filter(|account| account.user_id == user_id)
                     .ok_or_else(|| {
                         AppError::unauthorized_reason(
-                            refusal::STEP_UP_SUBJECT_MISMATCH,
+                            refusal::OidcRefusal::StepUpSubjectMismatch,
                             "you confirmed as someone other than the person linked to this account",
                         )
                     })?;
@@ -476,7 +483,7 @@ impl AppUseCase {
     ) -> AppResult<Option<AppError>> {
         let not_allowed = || {
             Some(AppError::validation_refused(
-                refusal::STEP_UP_NOT_ALLOWED,
+                refusal::OidcRefusal::StepUpNotAllowed,
                 "confirm with your authenticator or passkey instead",
             ))
         };
@@ -509,7 +516,7 @@ impl AppUseCase {
             .is_none()
         {
             return Ok(Some(AppError::validation_refused(
-                refusal::NOT_LINKED_FOR_STEP_UP,
+                refusal::OidcRefusal::NotLinkedForStepUp,
                 "this account has no single sign-on identity to confirm with",
             )));
         }
@@ -562,7 +569,7 @@ impl AppUseCase {
         }
         if !provider.add_new_users {
             return Err(AppError::unauthorized_reason(
-                refusal::ACCOUNT_NOT_LINKED,
+                refusal::OidcRefusal::AccountNotLinked,
                 "no Scryer account is linked to this sign-in",
             ));
         }
@@ -661,7 +668,7 @@ impl AppUseCase {
                 return Ok(account);
             }
             return Err(AppError::validation_refused(
-                refusal::IDENTITY_ALREADY_LINKED,
+                refusal::OidcRefusal::IdentityAlreadyLinked,
                 "this sign-in is already linked to another Scryer account",
             ));
         }
@@ -671,7 +678,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                refusal::USER_ALREADY_LINKED,
+                refusal::OidcRefusal::UserAlreadyLinked,
                 "this Scryer account is already linked to a single sign-on identity",
             ));
         }
@@ -704,7 +711,7 @@ impl AppUseCase {
             .await?;
         if account.user_id != user_id {
             return Err(AppError::validation_refused(
-                refusal::IDENTITY_ALREADY_LINKED,
+                refusal::OidcRefusal::IdentityAlreadyLinked,
                 "this sign-in is already linked to another Scryer account",
             ));
         }
@@ -729,13 +736,13 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    refusal::ACCOUNT_NOT_LINKED,
+                    refusal::OidcRefusal::AccountNotLinked,
                     "no Scryer account is linked to this sign-in",
                 )
             })?;
         if !user.login_status().is_enabled() || account.status == ExternalAccountStatus::Disabled {
             return Err(AppError::unauthorized_reason(
-                refusal::ACCOUNT_DISABLED,
+                refusal::OidcRefusal::AccountDisabled,
                 "this Scryer account cannot sign in",
             ));
         }
@@ -831,7 +838,10 @@ impl AppUseCase {
             .await
         {
             Ok(_) => Ok(()),
-            Err(error) if error.reason() == Some(refusal::GROUP_SYNC_REFUSED) => {
+            Err(error)
+                if refusal::OidcRefusal::of(&error)
+                    == Some(refusal::OidcRefusal::GroupSyncRefused) =>
+            {
                 // Removing these memberships would leave no administrator.
                 // Keep every membership the provider gave before, add the new
                 // ones, and let the sign-in go on.
@@ -875,7 +885,7 @@ impl AppUseCase {
                 }) => {
                     if !browser_binding.is_some_and(|binding| expected.matches(binding)) {
                         return Err(AppError::unauthorized_reason(
-                            refusal::SIGN_IN_OTHER_BROWSER,
+                            refusal::OidcRefusal::SignInOtherBrowser,
                             "finish signing in in the browser that started it",
                         ));
                     }
@@ -893,7 +903,7 @@ impl AppUseCase {
             .filter(|user| user.login_status().is_enabled())
             .ok_or_else(|| {
                 AppError::unauthorized_reason(
-                    refusal::ACCOUNT_DISABLED,
+                    refusal::OidcRefusal::AccountDisabled,
                     "this Scryer account cannot sign in",
                 )
             })?;
@@ -937,7 +947,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                refusal::USER_ALREADY_LINKED,
+                refusal::OidcRefusal::UserAlreadyLinked,
                 "this Scryer account is already linked to a single sign-on identity",
             ));
         }
@@ -967,7 +977,7 @@ impl AppUseCase {
         let (provider, _) = self.oidc_client().await?;
         if provider.version() != provider_version {
             return Err(AppError::validation_refused(
-                refusal::SIGN_IN_EXPIRED,
+                refusal::OidcRefusal::SignInExpired,
                 "the single sign-on settings changed; start again",
             ));
         }
@@ -1030,7 +1040,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::PROVIDER_NOT_CONFIGURED,
+                    refusal::OidcRefusal::ProviderNotConfigured,
                     "no single sign-on provider is set up",
                 )
             })?;
@@ -1051,7 +1061,7 @@ impl AppUseCase {
             .is_some()
         {
             return Err(AppError::validation_refused(
-                refusal::USER_ALREADY_LINKED,
+                refusal::OidcRefusal::UserAlreadyLinked,
                 "this Scryer account is already linked to a single sign-on identity",
             ));
         }
@@ -1139,13 +1149,13 @@ impl AppUseCase {
             Ok(true) => {}
             Ok(false) => {
                 return Err(AppError::validation_refused(
-                    refusal::LOGOUT_TOKEN_REPLAYED,
+                    refusal::OidcRefusal::LogoutTokenReplayed,
                     "this logout token was already used",
                 ));
             }
             Err(_) => {
                 return Err(AppError::validation_refused(
-                    refusal::LOGOUT_BUSY,
+                    refusal::OidcRefusal::LogoutBusy,
                     "too many logout requests; try again shortly",
                 ));
             }
@@ -1179,7 +1189,7 @@ fn check_groups_claim(provider: &OidcProviderRecord, identity: &VerifiedIdentity
     match &identity.groups {
         GroupsClaim::TooMany { count } => {
             return Err(AppError::validation_refused(
-                refusal::GROUPS_CLAIM_TOO_MANY,
+                refusal::OidcRefusal::GroupsClaimTooMany,
                 format!("the provider sent {count} groups, more than Scryer accepts"),
             ));
         }
@@ -1200,7 +1210,7 @@ fn check_groups_claim(provider: &OidcProviderRecord, identity: &VerifiedIdentity
             .is_some_and(|groups| groups.iter().any(|group| group == required))
     {
         return Err(AppError::unauthorized_reason(
-            refusal::REQUIRED_GROUP_MISSING,
+            refusal::OidcRefusal::RequiredGroupMissing,
             "you are not in the group single sign-on requires",
         ));
     }
@@ -1254,7 +1264,7 @@ mod tests {
         ] {
             assert_eq!(
                 check_return_path(Some(bad)).unwrap_err().reason(),
-                Some(refusal::RETURN_PATH_INVALID),
+                Some(refusal::OidcRefusal::ReturnPathInvalid.code()),
                 "{bad}"
             );
         }
@@ -1306,7 +1316,7 @@ mod tests {
         };
         assert_eq!(
             reason(GroupsClaim::TooMany { count: 20_000 }),
-            Some(refusal::GROUPS_CLAIM_TOO_MANY)
+            Some(refusal::OidcRefusal::GroupsClaimTooMany.code())
         );
         assert_eq!(
             reason(GroupsClaim::Malformed(
@@ -1335,7 +1345,7 @@ mod tests {
                 check_groups_claim(&required, &identity(groups))
                     .unwrap_err()
                     .reason(),
-                Some(refusal::REQUIRED_GROUP_MISSING)
+                Some(refusal::OidcRefusal::RequiredGroupMissing.code())
             );
         }
     }

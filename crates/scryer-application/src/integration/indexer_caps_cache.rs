@@ -32,7 +32,7 @@ pub enum IndexerCapsSource {
 }
 
 impl IndexerCapsSource {
-    pub fn code(self) -> &'static str {
+    pub const fn code(self) -> &'static str {
         match self {
             Self::Fresh => "FRESH",
             Self::ManagedMetadata => "MANAGED_METADATA",

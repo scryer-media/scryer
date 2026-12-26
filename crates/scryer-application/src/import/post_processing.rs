@@ -17,35 +17,18 @@ use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Why a change to a post-processing script was refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ScriptRefusal {
-    /// A submitted facet list names a facet Scryer does not know.
-    FacetInvalid,
-    /// The script's stored facets cannot be read, so it cannot be turned on
-    /// until facets are chosen for it.
-    FacetsUnreadable,
+crate::reason_codes! {
+    /// Why a change to a post-processing script was refused.
+    pub enum ScriptRefusal {
+        /// A submitted facet list names a facet Scryer does not know.
+        FacetInvalid => "SCRIPTS_FACET_INVALID",
+        /// The script's stored facets cannot be read, so it cannot be turned on
+        /// until facets are chosen for it.
+        FacetsUnreadable => "SCRIPTS_FACETS_UNREADABLE",
+    }
 }
 
 impl ScriptRefusal {
-    pub const ALL: &'static [Self] = &[Self::FacetInvalid, Self::FacetsUnreadable];
-
-    /// The stable code clients read.
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::FacetInvalid => "SCRIPTS_FACET_INVALID",
-            Self::FacetsUnreadable => "SCRIPTS_FACETS_UNREADABLE",
-        }
-    }
-
-    /// The refusal a code names, or `None` for a code this build does not know.
-    pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|refusal| refusal.code() == code)
-    }
-
     const fn message(self) -> &'static str {
         match self {
             Self::FacetInvalid => "a script's facets must be movie, series or anime",
@@ -56,7 +39,7 @@ impl ScriptRefusal {
     }
 
     fn into_app_error(self) -> AppError {
-        AppError::validation_refused(self.code(), self.message())
+        AppError::validation_refused(self, self.message())
     }
 }
 

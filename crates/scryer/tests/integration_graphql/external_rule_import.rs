@@ -105,7 +105,7 @@ async fn rule_import_fetches_purges_the_connection_and_reports_source_facts() {
         let profiles = report
             .facts
             .iter()
-            .find(|fact| fact.code == refusal::PROFILES_UNAVAILABLE)
+            .find(|fact| fact.code == refusal::RuleImportRefusal::ProfilesUnavailable.code())
             .expect("the failed profile read is reported");
         assert_eq!(details_json(profiles)["settingsId"], 2);
 
@@ -150,7 +150,10 @@ async fn rule_import_fetches_purges_the_connection_and_reports_source_facts() {
             )
             .await
             .expect_err("a reused key cannot change its source");
-        assert_eq!(changed.validation_reason(), Some(refusal::REQUEST_CHANGED));
+        assert_eq!(
+            changed.validation_reason(),
+            Some(refusal::RuleImportRefusal::RequestChanged.code())
+        );
     })
     .await
     .expect("rule import scenario failure bound");
@@ -311,7 +314,7 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
                 .await
                 .expect_err("another user's run")
                 .validation_reason(),
-            Some(refusal::NOT_OWNED)
+            Some(refusal::RuleImportRefusal::NotOwned.code())
         );
     })
     .await
@@ -371,8 +374,8 @@ async fn a_restart_keeps_the_rule_import_report_and_marks_unsaved_items_interrup
         assert_eq!(progress.items[0].state, RuleImportItemState::Saved);
         assert_eq!(progress.items[0].rule_set_id.as_deref(), Some("rule-set-1"));
         assert_eq!(progress.items[1].state, RuleImportItemState::Failed);
-        assert_eq!(progress.items[1].reason.as_deref(), Some(refusal::INTERRUPTED));
-        assert_eq!(progress.reason.as_deref(), Some(refusal::INTERRUPTED));
+        assert_eq!(progress.items[1].reason.as_deref(), Some(refusal::RuleImportRefusal::Interrupted.code()));
+        assert_eq!(progress.reason.as_deref(), Some(refusal::RuleImportRefusal::Interrupted.code()));
         assert_eq!(progress.counts.saved, 1);
         assert_eq!(progress.counts.failed, 1);
         assert!(
@@ -441,7 +444,7 @@ async fn graphql_starts_a_rule_import_and_reads_its_report() {
                 .as_array()
                 .expect("facts")
                 .iter()
-                .any(|fact| fact["code"] == refusal::PROFILES_UNAVAILABLE
+                .any(|fact| fact["code"] == refusal::RuleImportRefusal::ProfilesUnavailable.code()
                     && fact["details"]["settingsId"] == 2)
         );
         assert!(!status.to_string().contains("ignored-for-maintainerr"));
@@ -457,7 +460,7 @@ async fn graphql_starts_a_rule_import_and_reads_its_report() {
         .await;
         assert_eq!(
             missing_key["errors"][0]["extensions"]["reason"],
-            refusal::API_KEY_REQUIRED,
+            refusal::RuleImportRefusal::ApiKeyRequired.code(),
             "{missing_key}"
         );
 
@@ -469,7 +472,7 @@ async fn graphql_starts_a_rule_import_and_reads_its_report() {
         .await;
         assert_eq!(
             unknown["errors"][0]["extensions"]["reason"],
-            refusal::NOT_OWNED,
+            refusal::RuleImportRefusal::NotOwned.code(),
             "{unknown}"
         );
     })
@@ -631,16 +634,12 @@ async fn radarr_rule_import_saves_one_disabled_rule_per_format_and_skips_them_on
         assert_eq!(gamma.rule_set_id, None);
         assert_eq!(
             gamma.reason.as_deref(),
-            Some(rule_import_arr::reasons::FORMAT_UNTRANSLATABLE)
+            Some(rule_import_arr::reasons::ArrRuleImportReason::FormatUntranslatable.code())
         );
         assert!(!gamma.facts.is_empty());
         assert!(details_json(&gamma.facts[0])["location"].is_string());
-        assert!(
-            report.items[3]
-                .facts
-                .iter()
-                .any(|fact| fact.code == rule_import_arr::reasons::FORMAT_UNSCORED)
-        );
+        assert!(report.items[3].facts.iter().any(|fact| fact.code
+            == rule_import_arr::reasons::ArrRuleImportReason::FormatUnscored.code()));
 
         let rule_sets = ctx.app.list_rule_sets(&actor).await.expect("rule sets");
         let mut imported: Vec<_> = rule_sets
@@ -705,7 +704,8 @@ async fn radarr_rule_import_saves_one_disabled_rule_per_format_and_skips_them_on
                 .items
                 .iter()
                 .filter(|item| item.state == RuleImportItemState::SkippedExists)
-                .all(|item| item.reason.as_deref() == Some(refusal::ALREADY_EXISTS))
+                .all(|item| item.reason.as_deref()
+                    == Some(refusal::RuleImportRefusal::AlreadyExists.code()))
         );
         assert_eq!(
             ctx.app
@@ -760,7 +760,7 @@ async fn radarr_rule_import_flags_profiles_scryer_does_not_have_for_review() {
         );
         assert_eq!(
             item.reason.as_deref(),
-            Some(rule_import_arr::reasons::PROFILE_SCORES_UNMATCHED)
+            Some(rule_import_arr::reasons::ArrRuleImportReason::ProfileScoresUnmatched.code())
         );
         let details = details_json(&item.facts[0]);
         assert_eq!(
@@ -960,7 +960,7 @@ async fn maintainerr_rule_import_saves_disabled_lifecycle_rules_and_skips_them_o
         assert_eq!(report.items[0].key, "rulegroup:1");
         assert_eq!(
             report.items[1].reason.as_deref(),
-            Some(scryer_application::rule_import_maintainerr::reasons::GROUP_UNTRANSLATABLE)
+            Some(scryer_application::rule_import_maintainerr::reasons::MaintainerrRuleImportReason::GroupUntranslatable.code())
         );
         let empty = report.items[1]
             .facts
@@ -1031,7 +1031,7 @@ async fn maintainerr_rule_import_saves_disabled_lifecycle_rules_and_skips_them_o
                 .items
                 .iter()
                 .all(|item| item.state == RuleImportItemState::SkippedExists
-                    && item.reason.as_deref() == Some(refusal::ALREADY_EXISTS)),
+                    && item.reason.as_deref() == Some(refusal::RuleImportRefusal::AlreadyExists.code())),
             "{report:?}"
         );
         let (stored, _) = ctx
@@ -1102,7 +1102,10 @@ async fn overlapping_maintainerr_rule_imports_save_each_group_once() {
                 .filter(|item| item.state == RuleImportItemState::SkippedExists)
                 .collect::<Vec<_>>();
             assert_eq!(skipped.len(), 1, "{:?} {:?}", a.state, b.state);
-            assert_eq!(skipped[0].reason.as_deref(), Some(refusal::ALREADY_EXISTS));
+            assert_eq!(
+                skipped[0].reason.as_deref(),
+                Some(refusal::RuleImportRefusal::AlreadyExists.code())
+            );
             assert_eq!(skipped[0].rule_set_id, None);
         }
 
@@ -1173,8 +1176,7 @@ async fn maintainerr_rule_reading_who_watched_needs_permission_management() {
             ]
         );
         let refused = &report.items[2];
-        let code =
-            scryer_application::error_reasons::lifecycle::PERSON_TARGETING_PERMISSION_REQUIRED;
+        let code = scryer_application::LifecycleReason::PersonTargetingPermissionRequired.code();
         assert_eq!(refused.reason.as_deref(), Some(code));
         assert!(refused.facts.iter().any(|fact| fact.code == code));
         assert_eq!(refused.rule_set_id, None);
@@ -1327,7 +1329,10 @@ async fn overlapping_radarr_rule_imports_save_each_format_once() {
             } else {
                 &second.items[index]
             };
-            assert_eq!(skipped.reason.as_deref(), Some(refusal::ALREADY_EXISTS));
+            assert_eq!(
+                skipped.reason.as_deref(),
+                Some(refusal::RuleImportRefusal::AlreadyExists.code())
+            );
             assert_eq!(skipped.rule_set_id, None);
         }
 

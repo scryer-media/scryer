@@ -629,7 +629,7 @@ struct JobExecutionOutcome {
     auto_backup_outcome: Option<crate::security::backup::AutoBackupRunOutcome>,
     /// Reason code the run records for how it ended, when the outcome has
     /// one.
-    outcome_reason: Option<&'static str>,
+    outcome_reason: Option<crate::reason_codes::CarriedReason>,
     /// The run found nothing to do and changed nothing. A scheduled run of a
     /// job in [`records_only_runs_with_work`] then leaves no record.
     idle: bool,
@@ -1089,7 +1089,7 @@ impl AppUseCase {
             )
         {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::jobs::ACTION_PERMISSION_DENIED,
+                crate::JobsReason::ActionPermissionDenied,
                 "You do not have permission to perform this action".to_string(),
             ));
         }
@@ -1436,7 +1436,7 @@ impl AppUseCase {
     ) -> AppResult<JobRun> {
         if job_key == JobKey::CustomJob {
             return Err(AppError::validation_refused(
-                crate::error_reasons::jobs::CUSTOM_JOB_RUN_NEEDS_ID_SCHEDULED_SCRIPT_RUN,
+                crate::JobsReason::CustomJobRunNeedsIdScheduledScriptRun,
                 "a custom job run needs the id of the scheduled script to run".to_string(),
             ));
         }
@@ -1447,7 +1447,7 @@ impl AppUseCase {
             let guard = self.runtime.jobs.full_hash_start_lock.lock().await;
             if self.runtime.jobs.full_hash_shutdown.is_cancelled() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::jobs::FULL_HASH_BACKFILL_SHUTTING_DOWN,
+                    crate::JobsReason::FullHashBackfillShuttingDown,
                     "Full-hash backfill is shutting down",
                 ));
             }
@@ -1468,7 +1468,7 @@ impl AppUseCase {
             let guard = self.runtime.catalog.artwork_job_start_lock.lock().await;
             if self.runtime.catalog.artwork_shutdown.is_cancelled() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::jobs::ARTWORK_ENCODING_SHUTTING_DOWN,
+                    crate::JobsReason::ArtworkEncodingShuttingDown,
                     "Artwork encoding is shutting down",
                 ));
             }
@@ -1487,7 +1487,7 @@ impl AppUseCase {
         };
         if !job_key.manual_trigger_allowed() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::jobs::ONLY_RUN_CONFIGURED_SCHEDULE,
+                crate::JobsReason::OnlyRunConfiguredSchedule,
                 format!(
                     "{} can only run on its configured schedule",
                     job_key.display_name()
@@ -1761,7 +1761,7 @@ impl AppUseCase {
         let libraries = self.services.catalog.libraries.list(Some(facet)).await?;
         if libraries.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::jobs::NO_LIBRARIES,
+                crate::JobsReason::NoLibraries,
                 format!("{} has no libraries", job_key.display_name()),
             ));
         }
@@ -1808,7 +1808,7 @@ impl AppUseCase {
 
         if let Some(error) = first_error {
             Err(AppError::validation_refused(
-                crate::error_reasons::jobs::TASK_FAILED,
+                crate::JobsReason::TaskFailed,
                 error,
             ))
         } else {
@@ -1928,7 +1928,7 @@ impl AppUseCase {
             .await
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::jobs::ALREADY_RUNNING,
+                crate::JobsReason::AlreadyRunning,
                 format!("{} is already running", job_key.display_name()),
             ));
         }
@@ -2142,7 +2142,7 @@ impl AppUseCase {
             | JobKey::BackgroundLibraryRefreshAnime => {
                 if !background_library_refresh_enabled() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::jobs::BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED,
+                        crate::JobsReason::BackgroundLibraryRefreshTemporarilyDisabled,
                         "background library refresh is temporarily disabled",
                     ));
                 }
@@ -2515,7 +2515,7 @@ impl AppUseCase {
                 if summary.failed > 0 {
                     outcome.status_override = Some(JobRunStatus::Warning);
                 }
-                outcome.outcome_reason = summary.outcome.map(crate::SubtitleReason::code);
+                outcome.outcome_reason = summary.outcome.map(Into::into);
                 Ok(outcome)
             }
             JobKey::ArtworkEncoding => {
@@ -2529,7 +2529,7 @@ impl AppUseCase {
                 }
                 outcome.outcome_reason = summary
                     .outcome
-                    .or((summary.failed > 0).then_some(crate::ImageJobReason::ImagesFailed.code()));
+                    .or((summary.failed > 0).then_some(crate::ImageJobReason::ImagesFailed.into()));
                 Ok(outcome)
             }
             JobKey::TitleImageCacheRefresh => {
@@ -2545,73 +2545,73 @@ impl AppUseCase {
                 ))
             }
             JobKey::TitleDeletion => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::TITLE_DELETION_JOBS_INVALID,
+                crate::JobsReason::TitleDeletionJobsInvalid,
                 "title deletion jobs must be started from the title deletion mutation",
             )),
             JobKey::LibraryDeletion => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::LIBRARY_DELETION_JOBS_INVALID,
+                crate::JobsReason::LibraryDeletionJobsInvalid,
                 "library deletion jobs must be started from the library deletion mutation",
             )),
             JobKey::TitleRename => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::TITLE_RENAME_JOBS_INVALID,
+                crate::JobsReason::TitleRenameJobsInvalid,
                 "title rename jobs must be started from the rename mutation",
             )),
             JobKey::MediaFileDeletion => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::MEDIA_FILE_DELETION_JOBS_INVALID,
+                crate::JobsReason::MediaFileDeletionJobsInvalid,
                 "media file deletion jobs must be started from the media file deletion mutation",
             )),
             JobKey::MediaFileRescore => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::SELECT_FILES_SEASONS_TITLES_REFRESH_SCORES,
+                crate::JobsReason::SelectFilesSeasonsTitlesRefreshScores,
                 "select files, seasons, or titles to refresh scores",
             )),
             JobKey::RecycleBinRestore => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::RECYCLE_RESTORE_JOBS_INVALID,
+                crate::JobsReason::RecycleRestoreJobsInvalid,
                 "recycle restore jobs must be started from the recycle restore mutation",
             )),
             JobKey::RecycleBinPurge => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::RECYCLE_PURGE_JOBS_INVALID,
+                crate::JobsReason::RecyclePurgeJobsInvalid,
                 "recycle purge jobs must be started from the recycle bin mutation",
             )),
             JobKey::ReleaseGrab => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::RELEASE_GRAB_JOBS_INVALID,
+                crate::JobsReason::ReleaseGrabJobsInvalid,
                 "release grab jobs must be started from the grab mutation",
             )),
             JobKey::AcquisitionSearch => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::ACQUISITION_SEARCH_JOBS_INVALID,
+                crate::JobsReason::AcquisitionSearchJobsInvalid,
                 "acquisition search jobs must be started from the acquisition search mutation",
             )),
             JobKey::ApplicationUpgrade => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::APPLICATION_UPGRADE_JOBS_INVALID,
+                crate::JobsReason::ApplicationUpgradeJobsInvalid,
                 "application upgrade jobs must be started from the application upgrade mutation",
             )),
             JobKey::LocationOperation => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::LOCATION_OPERATIONS_INVALID,
+                crate::JobsReason::LocationOperationsInvalid,
                 "location operations must be started from the location operation mutation",
             )),
             JobKey::SourceImport => Err(AppError::validation_refused(
-                crate::source_import::refusal::INVALID_REQUEST,
+                crate::source_import::refusal::SourceImportRefusal::InvalidRequest,
                 "source imports must be started from setup",
             )),
             JobKey::ExternalRuleImport => Err(AppError::validation_refused(
-                crate::rule_import::refusal::INVALID_REQUEST,
+                crate::rule_import::refusal::RuleImportRefusal::InvalidRequest,
                 "rule imports must be started from the rule import mutation",
             )),
             JobKey::DownloadImport | JobKey::ManualImport => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::IMPORT_JOBS_INVALID,
+                crate::JobsReason::ImportJobsInvalid,
                 "imports run when a download completes or a manual import is queued",
             )),
             JobKey::WantedWalk
             | JobKey::PosterOverlayReconcile
             | JobKey::MediaServerPlaybackReconcile
             | JobKey::TitleHydration => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::SERVICE_PASS_JOBS_INVALID,
+                crate::JobsReason::ServicePassJobsInvalid,
                 "this pass runs when its background service starts it",
             )),
             JobKey::BackupRestore
             | JobKey::InteractiveReleaseSearch
             | JobKey::ExternalImportWarmup
             | JobKey::Transcode => Err(AppError::validation_refused(
-                crate::error_reasons::jobs::OWN_FLOW_JOBS_INVALID,
+                crate::JobsReason::OwnFlowJobsInvalid,
                 "this job starts from its own screen",
             )),
         }
@@ -4181,13 +4181,13 @@ impl AppUseCase {
         let run_id = format!("context-incremental-{}", uuid::Uuid::new_v4());
         let base_generation_id = state.last_success_generation_id.clone().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::jobs::DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION,
+                crate::JobsReason::DiscoveryIncrementalRequiresActiveGeneration,
                 "discovery incremental requires an active generation",
             )
         })?;
         let previous_fingerprint = state.last_subject_fingerprint.clone().ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::jobs::DISCOVERY_INCREMENTAL_REQUIRES_PREVIOUS_FINGERPRINT,
+                crate::JobsReason::DiscoveryIncrementalRequiresPreviousFingerprint,
                 "discovery incremental requires a previous fingerprint",
             )
         })?;

@@ -819,7 +819,7 @@ impl AppUseCase {
                 reporter_requested_media: match sample.reporter_requested_media {
                     Some(value) => scryer_rules::request::Observation::known(value),
                     None => scryer_rules::request::Observation::unknown(
-                        crate::request_rules::facts::fact_reason::NOT_YET_COLLECTED,
+                        crate::request_rules::facts::RequestHoldReason::NotYetCollected.as_str(),
                     ),
                 },
             },
@@ -1296,9 +1296,9 @@ fn prepare_source(rule_id: &str, rego_source: &str) -> AppResult<PreparedSource>
             if validation.diagnostics.iter().any(|diagnostic| {
                 crate::RuleReason::parse(diagnostic.code) == Some(crate::RuleReason::TargetsPerson)
             }) {
-                crate::RuleReason::TargetsPerson.code()
+                crate::reason_codes::CarriedReason::from(crate::RuleReason::TargetsPerson)
             } else {
-                crate::RequestRuleReason::RuleValidationFailed.code()
+                crate::RequestRuleReason::RuleValidationFailed.into()
             },
             format!(
                 "Request rule validation failed:\n- {}",

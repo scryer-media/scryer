@@ -451,7 +451,7 @@ impl AppUseCase {
                     // folders nor be made to give this one up.
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
+                            crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle,
                             format!(
                                 "folder {selected_folder} is already owned by title {}",
                                 owner.title_name

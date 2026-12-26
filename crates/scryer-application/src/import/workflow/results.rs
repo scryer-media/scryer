@@ -576,7 +576,7 @@ pub(crate) async fn reconcile_history_retry_result(
     let reason = if td.state == scryer_domain::TrackedDownloadState::ImportBlocked {
         Some(crate::tracked_downloads::ImportBlockedReason::AfterImport.as_str())
     } else if td.burned_by_import_gate {
-        Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON)
+        Some(crate::tracked_downloads::TrackedFailureReason::ImportGateRejected.code())
     } else {
         None
     };
@@ -801,7 +801,8 @@ async fn reconcile_terminal_download_cleanup(
     let observed_can_remove = observation
         .as_ref()
         .and_then(|observation| observation.can_remove);
-    let report = |reason: &'static str, action: Option<SeedingReleaseAction>| SeedingGateReport {
+    let report = |reason: crate::seeding_gate::SeedingGateReason,
+                  action: Option<SeedingReleaseAction>| SeedingGateReport {
         reason,
         action,
         seed_ratio: observed_ratio,
@@ -830,9 +831,9 @@ async fn reconcile_terminal_download_cleanup(
                     TerminalDownloadCleanupOutcome::HeldForSeeding,
                     report(
                         if observed_can_remove == Some(false) {
-                            crate::seeding_gate::reason::CLIENT_LIMIT_UNMET
+                            crate::seeding_gate::SeedingGateReason::ClientLimitUnmet
                         } else {
-                            crate::seeding_gate::reason::CLIENT_VERDICT_UNKNOWN
+                            crate::seeding_gate::SeedingGateReason::ClientVerdictUnknown
                         },
                         None,
                     ),
@@ -894,7 +895,7 @@ async fn reconcile_terminal_download_cleanup(
                     client_type,
                     download_client_item_id,
                     state = state.as_str(),
-                    reason = decision.reason,
+                    reason = decision.reason.code(),
                     "post-import handoff: leaving the client entry untouched and no longer managing this torrent"
                 );
                 return TerminalDownloadCleanup::gated(
@@ -907,7 +908,7 @@ async fn reconcile_terminal_download_cleanup(
                     client_id,
                     client_type,
                     download_client_item_id,
-                    reason = decision.reason,
+                    reason = decision.reason.code(),
                     "stalled torrent never finished; its entry and data stay in the client"
                 );
                 return TerminalDownloadCleanup::gated(
@@ -929,7 +930,7 @@ async fn reconcile_terminal_download_cleanup(
                     client_type,
                     download_client_item_id,
                     state = state.as_str(),
-                    reason = decision.reason,
+                    reason = decision.reason.code(),
                     "seeding gate is holding a torrent entry after import"
                 );
                 return TerminalDownloadCleanup::gated(
@@ -983,7 +984,7 @@ async fn reconcile_terminal_download_cleanup(
                         client_id,
                         client_type,
                         download_client_item_id,
-                        reason = decision.reason,
+                        reason = decision.reason.code(),
                         "seeding goal met; keeping the client entry per profile policy"
                     );
                     return TerminalDownloadCleanup::gated(
@@ -3210,7 +3211,7 @@ async fn stop_seeding_for_terminal_download(
     client_id: &str,
     client_type: &str,
     download_client_item_id: &str,
-    reason: &'static str,
+    reason: crate::seeding_gate::SeedingGateReason,
 ) -> Option<SeedingReleaseAction> {
     let paused = if client_id.is_empty() {
         app.services
@@ -3232,7 +3233,7 @@ async fn stop_seeding_for_terminal_download(
                 client_id,
                 client_type,
                 download_client_item_id,
-                reason,
+                reason = reason.code(),
                 "seeding goal met; paused the torrent per profile policy"
             );
             Some(SeedingReleaseAction::Paused)
@@ -3242,7 +3243,7 @@ async fn stop_seeding_for_terminal_download(
                 client_id,
                 client_type,
                 download_client_item_id,
-                reason,
+                reason = reason.code(),
                 error = %error,
                 "seeding goal met but the client cannot pause this entry; keeping it"
             );
@@ -3253,7 +3254,7 @@ async fn stop_seeding_for_terminal_download(
                 client_id,
                 client_type,
                 download_client_item_id,
-                reason,
+                reason = reason.code(),
                 error = %error,
                 "seeding goal met but pause failed; retaining cleanup for retry"
             );
@@ -3265,7 +3266,8 @@ async fn stop_seeding_for_terminal_download(
 /// Whether a pause refusal says the client has no stop control for the entry,
 /// as opposed to a failure that may clear on retry.
 fn pause_is_unsupported(error: &AppError) -> bool {
-    error.validation_reason() == Some(crate::torbox_refusal::ACTION_UNSUPPORTED)
+    crate::torbox_refusal::TorboxRefusal::of_validation(error)
+        == Some(crate::torbox_refusal::TorboxRefusal::ActionUnsupported)
 }
 
 fn skip_reason_for_import_check_code(

@@ -363,7 +363,7 @@ async fn an_overlay_pass_run_follows_the_pass_counts_and_records_a_sync_failure(
     assert_eq!(shown.unit, Some(crate::JobProgressUnit::Titles));
     assert_eq!(
         shown.phase.as_deref(),
-        Some(crate::jobs::image_runs::PHASE_RENDERING)
+        Some(crate::jobs::image_runs::ImageJobPhase::Rendering.code())
     );
 
     pass.send_replace(crate::overlays::PosterOverlayPassProgress {
@@ -429,7 +429,7 @@ async fn a_failed_overlay_pass_run_records_the_failure_reason() {
     assert_eq!(record.status, JobRunStatus::Failed);
     assert_eq!(
         record.activity.outcome_reason.as_deref(),
-        Some(crate::error_reasons::jobs::TASK_FAILED)
+        Some(crate::JobsReason::TaskFailed.code())
     );
 }
 
@@ -506,7 +506,7 @@ async fn the_overlay_worker_shows_its_next_check_and_takes_a_run_started_by_hand
         .expect_err("a second start is refused while the first is open");
     assert_eq!(
         again.reason(),
-        Some(crate::error_reasons::jobs::ALREADY_RUNNING)
+        Some(crate::JobsReason::AlreadyRunning.code())
     );
 
     let token = tokio_util::sync::CancellationToken::new();

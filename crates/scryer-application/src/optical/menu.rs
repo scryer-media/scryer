@@ -909,7 +909,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    refusal::OpticalReason::ImportNotFound.code(),
+                    refusal::OpticalReason::ImportNotFound,
                     "No optical import has this id.".to_string(),
                 )
             })
@@ -920,7 +920,7 @@ impl AppUseCase {
             .map(Path::to_path_buf)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::OpticalReason::Disabled.code(),
+                    refusal::OpticalReason::Disabled,
                     "Optical imports are disabled.",
                 )
             })
@@ -960,7 +960,7 @@ pub(crate) fn is_ended(state: scryer_domain::OpticalImportState) -> bool {
 pub(crate) fn ensure_not_ended(row: &scryer_domain::OpticalImport) -> AppResult<()> {
     if is_ended(row.state) {
         return Err(AppError::validation_refused(
-            refusal::OpticalReason::ImportEnded.code(),
+            refusal::OpticalReason::ImportEnded,
             "The optical import has already ended.",
         ));
     }
@@ -969,7 +969,7 @@ pub(crate) fn ensure_not_ended(row: &scryer_domain::OpticalImport) -> AppResult<
 
 fn picture_not_found() -> AppError {
     AppError::not_found_reason(
-        refusal::OpticalReason::MenuPictureNotFound.code(),
+        refusal::OpticalReason::MenuPictureNotFound,
         "The menu has no such picture.".to_string(),
     )
 }
@@ -979,11 +979,11 @@ fn menu_refusal(reason: refusal::OpticalReason) -> AppError {
     if reason == OpticalReason::MenuPictureNotFound {
         picture_not_found()
     } else if reason == OpticalReason::ImportNotFound {
-        AppError::not_found_reason(reason.code(), "No optical import has this id.".to_string())
+        AppError::not_found_reason(reason, "No optical import has this id.".to_string())
     } else if reason == OpticalReason::Disabled {
-        AppError::validation_refused(reason.code(), "Optical imports are disabled.")
+        AppError::validation_refused(reason, "Optical imports are disabled.")
     } else {
-        AppError::validation_refused(reason.code(), "The menu could not be read.")
+        AppError::validation_refused(reason, "The menu could not be read.")
     }
 }
 

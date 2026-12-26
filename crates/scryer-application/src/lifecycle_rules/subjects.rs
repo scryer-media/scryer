@@ -977,13 +977,13 @@ impl AppUseCase {
 fn subject_coordinates_kind(kind: &str, subject_id: &str) -> AppResult<Scope> {
     let kind = Scope::parse_storage(kind).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::lifecycle::SUBJECT_KIND_INVALID,
+            crate::LifecycleReason::SubjectKindInvalid,
             "invalid lifecycle subject kind",
         )
     })?;
     if subject_id.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::lifecycle::SUBJECT_ID_REQUIRED,
+            crate::LifecycleReason::SubjectIdRequired,
             "lifecycle subject ID is required",
         ));
     }
@@ -992,7 +992,7 @@ fn subject_coordinates_kind(kind: &str, subject_id: &str) -> AppResult<Scope> {
 
 fn subject_no_longer_belongs() -> AppError {
     AppError::not_found_reason(
-        crate::error_reasons::lifecycle::SUBJECT_NOT_FOUND,
+        crate::LifecycleReason::SubjectNotFound,
         "lifecycle subject no longer belongs to this title",
     )
 }
@@ -1330,7 +1330,7 @@ fn subjects_from_episode_inventory(
     }
     if !crate::facet_definition(&title.facet).has_episodes {
         return Err(AppError::validation_refused(
-            crate::error_reasons::lifecycle::MOVIE_HAS_NO_EPISODES,
+            crate::LifecycleReason::MovieHasNoEpisodes,
             "movie titles do not have an episode inventory",
         ));
     }

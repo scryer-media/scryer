@@ -18,11 +18,7 @@ fn refused(
     fact: &'static str,
     ids: Vec<String>,
 ) -> AppError {
-    AppError::validation_refused_with_facts(
-        reason.code(),
-        message,
-        vec![RefusalFact::list(fact, ids)],
-    )
+    AppError::validation_refused_with_facts(reason, message, vec![RefusalFact::list(fact, ids)])
 }
 
 /// The shape of a series disc's assignment: no two chosen runs of one

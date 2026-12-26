@@ -1,6 +1,17 @@
 use super::*;
 use super::{check::*, execute::*, lookup::*, path_state::*, result_state::*, verification::*};
 
+#[cfg(test)]
+mod fixture_reasons {
+    crate::reason_codes! {
+        /// A reason another crate defines, or one only these tests know.
+        pub(super) enum FixtureReason {
+            /// The one refusal the fixture answers with.
+            MatcherUnavailable => "fixture_matcher_unavailable",
+        }
+    }
+}
+
 mod category_admission;
 mod import_target;
 mod lookup_identity;
@@ -103,7 +114,7 @@ impl TitleRepository for TestTitleRepo {
     ) -> AppResult<Vec<Title>> {
         if self.fail_matching {
             return Err(AppError::not_found_reason(
-                "fixture_matcher_unavailable",
+                fixture_reasons::FixtureReason::MatcherUnavailable,
                 "synthetic matcher failure",
             ));
         }

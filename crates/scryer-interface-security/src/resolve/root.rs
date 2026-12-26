@@ -23,7 +23,10 @@ pub(crate) fn to_oauth_jellyfin_link_gql_error(error: scryer_application::AppErr
         )
     ) {
         return Error::new("Jellyfin account could not be linked").extend_with(|_, extensions| {
-            extensions.set("code", "REQUEST_CONFLICT");
+            extensions.set(
+                "code",
+                scryer_interface_core::refusal::GraphqlErrorCode::RequestConflict.code(),
+            );
             extensions.set("reason", SecurityReason::ExternalAccountLinkFailed.code());
         });
     }

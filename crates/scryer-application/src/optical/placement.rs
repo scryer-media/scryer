@@ -32,14 +32,14 @@ use crate::{AppError, AppResult, AppUseCase, RefusalFact};
 
 fn invalid(message: &str) -> AppError {
     AppError::validation_refused(
-        refusal::OpticalReason::SelectionInvalid.code(),
+        refusal::OpticalReason::SelectionInvalid,
         message.to_string(),
     )
 }
 
 fn not_ready() -> AppError {
     AppError::validation_refused(
-        refusal::OpticalReason::ImportNotReady.code(),
+        refusal::OpticalReason::ImportNotReady,
         "The disc's read has not been started for a title.",
     )
 }
@@ -59,7 +59,7 @@ pub(crate) fn check_selection(titles: &[OpticalSelectedTitle]) -> AppResult<()> 
     }
     if titles.len() > MAX_OPTICAL_SELECTED_TITLES {
         return Err(AppError::validation_refused_with_facts(
-            refusal::OpticalReason::SelectionTooLarge.code(),
+            refusal::OpticalReason::SelectionTooLarge,
             format!("At most {MAX_OPTICAL_SELECTED_TITLES} titles of a disc can be chosen."),
             vec![RefusalFact::new(
                 "limit",
@@ -158,7 +158,7 @@ impl AppUseCase {
             .await?;
         if row.state != OpticalImportState::Open {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::ImportEnded.code(),
+                refusal::OpticalReason::ImportEnded,
                 "The optical import has ended.",
             ));
         }
@@ -196,7 +196,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::SelectionLocked.code(),
+                refusal::OpticalReason::SelectionLocked,
                 "A chosen title already runs or was placed; the selection stays as it is.",
             ));
         }
@@ -227,7 +227,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::OpticalReason::ImportEnded.code(),
+                    refusal::OpticalReason::ImportEnded,
                     "The optical import has ended.",
                 )
             })?;
@@ -262,7 +262,7 @@ impl AppUseCase {
             .await?;
         if row.state != OpticalImportState::Open {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::ImportEnded.code(),
+                refusal::OpticalReason::ImportEnded,
                 "The optical import has ended.",
             ));
         }
@@ -274,7 +274,7 @@ impl AppUseCase {
         let waits_for_read = self.waits_for_an_ended_read(&row, disc_title_id).await?;
         if reset == 0 && !waits_for_read {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::TitleNotRetryable.code(),
+                refusal::OpticalReason::TitleNotRetryable,
                 "No chosen title ended without its file.",
             ));
         }
@@ -327,7 +327,7 @@ impl AppUseCase {
             .await?;
         if row.state != OpticalImportState::Open {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::ImportEnded.code(),
+                refusal::OpticalReason::ImportEnded,
                 "The optical import has ended.",
             ));
         }
@@ -349,7 +349,7 @@ impl AppUseCase {
                 return Ok(row);
             }
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::ReadNotAcceptable.code(),
+                refusal::OpticalReason::ReadNotAcceptable,
                 "No chosen title is held for a file the disc's read could not read whole.",
             ));
         }
@@ -387,7 +387,7 @@ impl AppUseCase {
             .find(|title| !known.contains(title.disc_title_id.as_str()))
         {
             return Err(AppError::validation_refused_with_facts(
-                refusal::OpticalReason::SelectionInvalid.code(),
+                refusal::OpticalReason::SelectionInvalid,
                 "The disc has no such title.",
                 vec![RefusalFact::list(
                     refusal::TITLE_IDS_FACT,
@@ -464,7 +464,7 @@ impl AppUseCase {
         _titles: &[OpticalSelectedTitle],
     ) -> AppResult<()> {
         Err(AppError::validation_refused(
-            refusal::OpticalReason::Disabled.code(),
+            refusal::OpticalReason::Disabled,
             "This build of Scryer does not read discs.",
         ))
     }
@@ -495,7 +495,7 @@ impl AppUseCase {
         .await
         .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
         .map_err(|reason: refusal::OpticalReason| {
-            AppError::validation_refused(reason.code(), "The disc's titles could not be read.")
+            AppError::validation_refused(reason, "The disc's titles could not be read.")
         })?;
         match refused.first() {
             None => Ok(disc),
@@ -1222,7 +1222,7 @@ mod tests {
         let clip = "BDMV/STREAM/00001.m2ts";
         let refused = |facts| {
             AppError::validation_refused_with_facts(
-                crate::transcoding::jobs::refusal::JobReason::SourceUnreadable.code(),
+                crate::transcoding::jobs::refusal::JobReason::SourceUnreadable,
                 "unreadable",
                 facts,
             )

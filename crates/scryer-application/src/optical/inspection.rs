@@ -280,7 +280,7 @@ fn finish(
 /// The refusal for a drive, with the facts its code promises.
 fn drive_refusal(drive: &OpticalDrive, reason: refusal::OpticalReason) -> AppError {
     AppError::validation_refused_with_facts(
-        reason.code(),
+        reason,
         "The worker could not inspect this disc.",
         vec![
             RefusalFact::new("driveId", drive.id.clone()),

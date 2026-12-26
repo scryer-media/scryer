@@ -320,7 +320,7 @@ impl DownloadRegistryStore {
                 if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                     "SELECT id FROM download_identity_states WHERE canonical_download_id = {} AND reason = {} AND EXISTS (SELECT 1 FROM download_client_bindings b WHERE b.download_id = download_identity_states.canonical_download_id AND b.ended_at IS NULL) LIMIT 1",
                     &[SqlArg::Text(id.clone()), SqlArg::Text(scryer_application::DOWNLOAD_PASSWORD_RETRY_REASON.into())]).await?.is_some() {
-                    return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_PASSWORD_RETRY_AWAITING_RECONCILIATION, "password retry is awaiting reconciliation; binding preserved"));
+                    return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::PasswordRetryAwaitingReconciliation, "password retry is awaiting reconciliation; binding preserved"));
                 }
                 let ended_at = Utc::now();
                 SqlRuntime::execute(

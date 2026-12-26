@@ -1036,7 +1036,7 @@ pub trait PosterOverlayRepository: Send + Sync {
 
 fn plex_collections_unsupported() -> crate::AppError {
     crate::AppError::validation_refused(
-        super::reasons::PLEX_COLLECTIONS_UNAVAILABLE,
+        super::reasons::OverlayReason::PlexCollectionsUnavailable,
         "Plex collections are not available here",
     )
 }

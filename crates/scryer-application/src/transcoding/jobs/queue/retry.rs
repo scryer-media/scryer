@@ -26,13 +26,13 @@ impl AppUseCase {
             TranscodeJobState::Failed | TranscodeJobState::Cancelled
         ) {
             return Err(AppError::validation_refused(
-                refusal::JobReason::StateConflict.code(),
+                refusal::JobReason::StateConflict,
                 "Only a failed or cancelled transcode can be queued again.",
             ));
         }
         let TranscodeSubject::MediaFile { media_file_id } = &ended.subject else {
             return Err(AppError::validation_refused(
-                refusal::JobReason::RetryUnsupportedSubject.code(),
+                refusal::JobReason::RetryUnsupportedSubject,
                 "A disc import's copy is queued again by its import, not here.",
             ));
         };
@@ -45,13 +45,13 @@ impl AppUseCase {
             .filter(|file| file.title_id == ended.title_id)
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    refusal::JobReason::MediaFileNotFound.code(),
+                    refusal::JobReason::MediaFileNotFound,
                     format!("media file {media_file_id}"),
                 )
             })?;
         if u64::try_from(file.size_bytes).ok() != Some(ended.source_size) {
             return Err(AppError::validation_refused(
-                refusal::JobReason::SourceChanged.code(),
+                refusal::JobReason::SourceChanged,
                 "The media file changed since the transcode was queued, so it was not queued again.",
             ));
         }

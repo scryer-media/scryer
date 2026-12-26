@@ -3566,7 +3566,11 @@ mod tests {
     async fn a_lifted_cooldown_leaves_no_stored_row() {
         let store = flush_fixture(None).await;
         let mut refused = ashgrove_cooldown();
-        refused.reason_code = Some(scryer_outbound_http::INDEXER_PROWLARR_DISABLED.into());
+        refused.reason_code = Some(
+            scryer_outbound_http::DestinationCooldownReason::ProwlarrDisabled
+                .code()
+                .into(),
+        );
         store
             .flush_destination_cooldowns(vec![refused])
             .await
@@ -3574,7 +3578,7 @@ mod tests {
         let stored = store.load_destination_cooldowns().await.expect("loads");
         assert_eq!(
             stored[0].reason_code.as_deref(),
-            Some(scryer_outbound_http::INDEXER_PROWLARR_DISABLED)
+            Some(scryer_outbound_http::DestinationCooldownReason::ProwlarrDisabled.code())
         );
 
         store
@@ -3607,7 +3611,11 @@ mod tests {
                 scryer_outbound_http::RetryAfterSource::Seconds,
             )
             .await;
-        registry.annotate_destination_cooldown(&destination, 429, Some("test reason"));
+        registry.annotate_destination_cooldown(
+            &destination,
+            429,
+            Some(scryer_outbound_http::DestinationCooldownReason::ProwlarrDisabled),
+        );
         let (_, observed_at) = registry
             .destination_cooldown_reason(&destination)
             .expect("a refusal to lift");

@@ -2079,7 +2079,7 @@ async fn import_single_episode_file(
                 source_video,
                 "episode",
                 "ignored",
-                Some(reason_code),
+                Some(reason_code.code()),
                 None,
                 episodes,
             )
@@ -2103,7 +2103,7 @@ async fn import_single_episode_file(
                 source_video,
                 "episode",
                 "rejected",
-                Some(reason_code),
+                Some(reason_code.code()),
                 None,
                 episodes,
             )
@@ -2112,7 +2112,7 @@ async fn import_single_episode_file(
                 blocklist: None,
                 rejection: crate::post_download_gate::ImportedFileRejection {
                     message: message.clone(),
-                    recycle_reason: reason_code,
+                    recycle_reason: (*reason_code).into(),
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec![(*reason_code).to_string()],
                     declared_extent: None,
@@ -2184,7 +2184,7 @@ async fn import_single_episode_file(
                 source_video,
                 "episode",
                 "rejected",
-                Some(ANIME_NUMBERING_AMBIGUOUS_REASON),
+                Some(crate::post_download_gate::EpisodeResolutionReason::AnimeNumberingAmbiguous.code()),
                 None,
                 &resolved_episodes,
             )
@@ -2193,13 +2193,13 @@ async fn import_single_episode_file(
                 blocklist: None,
                 rejection: crate::post_download_gate::ImportedFileRejection {
                     message,
-                    recycle_reason: ANIME_NUMBERING_AMBIGUOUS_REASON,
+                    recycle_reason: crate::post_download_gate::EpisodeResolutionReason::AnimeNumberingAmbiguous.into(),
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
-                    blocking_rule_codes: vec![ANIME_NUMBERING_AMBIGUOUS_REASON.to_string()],
+                    blocking_rule_codes: vec![crate::post_download_gate::EpisodeResolutionReason::AnimeNumberingAmbiguous.to_string()],
                     declared_extent: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
-                reason_code: Some(ANIME_NUMBERING_AMBIGUOUS_REASON.to_string()),
+                reason_code: Some(crate::post_download_gate::EpisodeResolutionReason::AnimeNumberingAmbiguous.to_string()),
                 episode_ids: resolved_episodes
                     .iter()
                     .map(|episode| episode.id.clone())
@@ -2210,7 +2210,7 @@ async fn import_single_episode_file(
             &numbering,
             crate::anime_numbering::NumberingResolution::UnresolvedPack
         ) {
-            let reason_code = "unresolved_pack_scope";
+            let reason_code = crate::post_download_gate::EpisodeResolutionReason::UnresolvedPackScope;
             let message = "Automatic import could not prove this pack's exact catalog scope. Open Manual Import and assign the intended episodes.".to_string();
             persist_file_import_artifact(
                 app,
@@ -2220,7 +2220,7 @@ async fn import_single_episode_file(
                 source_video,
                 "episode",
                 "rejected",
-                Some(reason_code),
+                Some(reason_code.code()),
                 None,
                 &resolved_episodes,
             )
@@ -2229,7 +2229,7 @@ async fn import_single_episode_file(
                 blocklist: None,
                 rejection: crate::post_download_gate::ImportedFileRejection {
                     message,
-                    recycle_reason: reason_code,
+                    recycle_reason: reason_code.into(),
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec![reason_code.to_string()],
                     declared_extent: None,
@@ -2344,7 +2344,7 @@ async fn import_single_episode_file(
             source_video,
             "episode",
             "rejected",
-            Some("episode_not_found_for_title"),
+            Some(crate::post_download_gate::EpisodeResolutionReason::EpisodeNotFoundForTitle.code()),
             None,
             &target_episodes,
         )
@@ -2357,9 +2357,9 @@ async fn import_single_episode_file(
                 // only Manual Import can place it, so the hold says so.
                 message: "file resolves to no episode of this title. Open Manual Import and assign the correct season and episode, including specials."
                     .to_string(),
-                recycle_reason: "episode_not_found_for_title",
+                recycle_reason: crate::post_download_gate::EpisodeResolutionReason::EpisodeNotFoundForTitle.into(),
                 skip_reason: Some(ImportSkipReason::PolicyMismatch),
-                blocking_rule_codes: vec!["episode_not_found_for_title".to_string()],
+                blocking_rule_codes: vec![crate::post_download_gate::EpisodeResolutionReason::EpisodeNotFoundForTitle.to_string()],
                 declared_extent: None,
             },
             // The file stays in the completed-download directory: leaving the
@@ -2367,7 +2367,7 @@ async fn import_single_episode_file(
             // release for one stray file would be wrong. An operator decides
             // through Manual Import, so this is a hold rather than a skip.
             disposition: crate::import_decide::RejectionDisposition::Hold,
-            reason_code: Some("episode_not_found_for_title".to_string()),
+            reason_code: Some(crate::post_download_gate::EpisodeResolutionReason::EpisodeNotFoundForTitle.to_string()),
             episode_ids: Vec::new(),
         });
     }
@@ -2391,7 +2391,7 @@ async fn import_single_episode_file(
             source_video,
             "episode",
             "rejected",
-            Some("episode_outside_grabbed_release"),
+            Some(crate::post_download_gate::EpisodeResolutionReason::EpisodeOutsideGrabbedRelease.code()),
             None,
             &target_episodes,
         )
@@ -2403,13 +2403,13 @@ async fn import_single_episode_file(
                     "Automatic import resolved the downloaded file to episode(s) outside the grabbed release. Open Manual Import and assign the correct season and episode."
                         .to_string()
                 }),
-                recycle_reason: "episode_outside_grabbed_release",
+                recycle_reason: crate::post_download_gate::EpisodeResolutionReason::EpisodeOutsideGrabbedRelease.into(),
                 skip_reason: Some(ImportSkipReason::PolicyMismatch),
-                blocking_rule_codes: vec!["episode_outside_grabbed_release".to_string()],
+                blocking_rule_codes: vec![crate::post_download_gate::EpisodeResolutionReason::EpisodeOutsideGrabbedRelease.to_string()],
                 declared_extent: None,
             },
             disposition: crate::import_decide::RejectionDisposition::Hold,
-            reason_code: Some("episode_outside_grabbed_release".to_string()),
+            reason_code: Some(crate::post_download_gate::EpisodeResolutionReason::EpisodeOutsideGrabbedRelease.to_string()),
             episode_ids: target_episode_ids.clone(),
         });
     }
@@ -2442,7 +2442,7 @@ async fn import_single_episode_file(
         if let Some(episodes) = title_episodes.as_deref()
             && let Some(named) = episode_title_names_another_episode(&words, resolved, episodes)
         {
-            let reason_code = crate::ImportReason::EpisodeTitleNamesAnotherEpisode.code();
+            let reason_code = crate::ImportReason::EpisodeTitleNamesAnotherEpisode;
             persist_file_import_artifact(
                 app,
                 import_id,
@@ -2451,7 +2451,7 @@ async fn import_single_episode_file(
                 source_video,
                 "episode",
                 "rejected",
-                Some(reason_code),
+                Some(reason_code.code()),
                 None,
                 &target_episodes,
             )
@@ -2465,7 +2465,7 @@ async fn import_single_episode_file(
                         episode_label(named),
                         named.title.as_deref().unwrap_or_default().trim(),
                     ),
-                    recycle_reason: reason_code,
+                    recycle_reason: reason_code.into(),
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec![reason_code.to_string()],
                     declared_extent: None,
@@ -2602,7 +2602,7 @@ async fn import_single_episode_file(
             if let Some(directive) = blocklist_after_import {
                 tracing::info!(
                     title_id = %title.id,
-                    code = directive.code,
+                    code = directive.code.code(),
                     "{}",
                     directive.reason
                 );
@@ -3922,7 +3922,6 @@ fn episode_identifies_file(episode: &crate::ParsedEpisodeMetadata) -> bool {
 /// Reason code for a file whose anime numbering has more than one equally-good
 /// reading. It is a hold, never a discard: the file is fine, only Scryer's
 /// reading of its numbering is undecided.
-pub(crate) const ANIME_NUMBERING_AMBIGUOUS_REASON: &str = "anime_numbering_ambiguous";
 
 /// The file's own modified date, used only to break an otherwise dead-even tie
 /// between two anime numbering readings. Absent when the file system has no

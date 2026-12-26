@@ -444,7 +444,7 @@ impl RuleSetRepository for RuleSetStore {
     ) -> AppResult<bool> {
         if custom_rule_set.is_managed {
             return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_RULE_COPY_SOURCE_NOT_USER_RULE,
+                crate::error_reasons::RuleSetReason::CopySourceNotUserRule,
                 "copied rule sets must be ordinary user rules".to_string(),
             ));
         }
@@ -494,7 +494,7 @@ impl RuleSetRepository for RuleSetStore {
                     .await?;
                     if disabled != 1 {
                         return Err(AppError::validation_refused(
-                            crate::error_reasons::CONFIGURATION_RULE_PACK_OWNERSHIP_MISMATCH,
+                            crate::error_reasons::RuleSetReason::PackOwnershipMismatch,
                             "rule set is not owned by the requested pack".to_string(),
                         ));
                     }

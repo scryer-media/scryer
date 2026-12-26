@@ -1,7 +1,6 @@
 //! Resumable policy deletion using the catalog's per-file deletion owner.
-use super::action_execution::{
-    ActionResult, LifecycleExecutionContext, SafetyDecision, execution_reason,
-};
+use super::action_execution::execution_reason::ExecutionReason;
+use super::action_execution::{ActionResult, LifecycleExecutionContext, SafetyDecision};
 use crate::library::user_delete::PolicyMediaFileDeletePlan;
 use crate::{AppError, AppResult, AppUseCase, PolicyDeleteAuthorization};
 use scryer_domain::{
@@ -592,7 +591,7 @@ impl AppUseCase {
         // An added profile's files are deleted only for the whole title.
         if !profile.is_main() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
+                crate::LifecycleReason::QualityProfilePartialDeleteUnsupported,
                 "a season's or an episode's files cannot be deleted for an added quality profile",
             ));
         }
@@ -603,7 +602,7 @@ impl AppUseCase {
             .await?;
         if subject.ambiguous_files {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::FILE_COVERAGE_AMBIGUOUS,
+                crate::LifecycleReason::FileCoverageAmbiguous,
                 "ambiguous lifecycle file coverage",
             ));
         }
@@ -647,7 +646,7 @@ impl AppUseCase {
             }
             Scope::Title => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::lifecycle::CHILD_DELETION_SUBJECT_REQUIRED,
+                    crate::LifecycleReason::ChildDeletionSubjectRequired,
                     "child deletion requires an episode or season",
                 ));
             }
@@ -683,7 +682,7 @@ impl AppUseCase {
                 && candidate.subject_id != title.id)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::CANDIDATE_TITLE_MISMATCH,
+                crate::LifecycleReason::CandidateTitleMismatch,
                 "lifecycle unmonitoring candidate identity does not match its title",
             ));
         }
@@ -858,7 +857,7 @@ impl AppUseCase {
                 .any(|saved| saved.file_id == file.id && saved.catalog_proof == catalog_proof(file))
         }) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::FILE_TARGETS_CHANGED,
+                crate::LifecycleReason::FileTargetsChanged,
                 "lifecycle file targets changed; another evaluation is required",
             ));
         }
@@ -1011,11 +1010,11 @@ impl AppUseCase {
                     .lifecycle_unmonitoring_is_confirmed(candidate, title, include_descendants)
                     .await?
             {
-                checkpoint.files[index].record_reason(execution_reason::NO_MATCH_AT_EXECUTION);
+                checkpoint.files[index].record_reason(ExecutionReason::NoMatchAtExecution.code());
                 self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                     .await?;
                 return Ok(ActionResult::Canceled {
-                    reason: execution_reason::NO_MATCH_AT_EXECUTION,
+                    reason: ExecutionReason::NoMatchAtExecution.into(),
                     detail: serde_json::to_value(checkpoint)
                         .map_err(|error| AppError::Repository(error.to_string()))?,
                 });
@@ -1039,7 +1038,7 @@ impl AppUseCase {
                 {
                     SafetyDecision::Proceed(_, _) => {}
                     SafetyDecision::Cancel(reason) => {
-                        checkpoint.files[index].record_reason(reason);
+                        checkpoint.files[index].record_reason(reason.code());
                         self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                             .await?;
                         return Ok(ActionResult::Canceled {
@@ -1050,12 +1049,12 @@ impl AppUseCase {
                     }
                     SafetyDecision::Excluded => {
                         checkpoint.files[index].record_reason(
-                            crate::lifecycle_rules::evaluation::candidate_reason::EXCLUDED,
+                            crate::lifecycle_rules::evaluation::candidate_reason::CandidateReason::Excluded.code(),
                         );
                         self.save_scoped_deletion_checkpoint(run, &mut checkpoint)
                             .await?;
                         return Ok(ActionResult::Canceled {
-                            reason: crate::lifecycle_rules::evaluation::candidate_reason::EXCLUDED,
+                            reason: crate::lifecycle_rules::evaluation::candidate_reason::CandidateReason::Excluded.into(),
                             detail: serde_json::to_value(checkpoint)
                                 .map_err(|error| AppError::Repository(error.to_string()))?,
                         });
@@ -1107,7 +1106,7 @@ impl AppUseCase {
                     || !fresh_files.iter().any(|current| current.id == file.id)
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::lifecycle::FILE_OWNERSHIP_CHANGED,
+                        crate::LifecycleReason::FileOwnershipChanged,
                         "lifecycle file ownership changed",
                     ));
                 }
@@ -1169,7 +1168,7 @@ pub(super) fn candidate_deletion_profile(
     match scryer_domain::LifecycleEvaluationKey::from_stored(&candidate.profile_slot) {
         scryer_domain::LifecycleEvaluationKey::Profile(profile) => Ok(profile),
         scryer_domain::LifecycleEvaluationKey::WholeTitle => Err(AppError::validation_refused(
-            crate::error_reasons::lifecycle::WHOLE_TITLE_FILE_DELETE_REFUSED,
+            crate::LifecycleReason::WholeTitleFileDeleteRefused,
             "files are deleted only for one quality profile",
         )),
     }

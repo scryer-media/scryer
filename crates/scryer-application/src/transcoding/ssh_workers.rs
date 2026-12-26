@@ -190,7 +190,7 @@ fn exit_refusal(exit: &RemoteExit) -> Option<AppError> {
             ),
         },
     };
-    Some(AppError::validation_refused(reason.code(), message))
+    Some(AppError::validation_refused(reason, message))
 }
 
 impl AppUseCase {
@@ -539,7 +539,7 @@ impl SshWorkerRunner {
         };
         let (Some(stdin), Some(stdout)) = (command.stdin.take(), command.stdout.take()) else {
             return Err(AppError::validation_refused(
-                refusal::SshWorkerReason::StreamsMissing.code(),
+                refusal::SshWorkerReason::StreamsMissing,
                 "The worker started over SSH gave no streams to link over.",
             ));
         };
@@ -637,7 +637,7 @@ fn why_not_linked(exit: Option<&RemoteExit>, clean: Option<bool>, link: AppError
 
 fn stream_not_clean() -> AppError {
     AppError::validation_refused(
-        refusal::SshWorkerReason::StreamNotClean.code(),
+        refusal::SshWorkerReason::StreamNotClean,
         "Something on the host printed before the worker started, usually a shell start-up file; the link could not be read.",
     )
 }

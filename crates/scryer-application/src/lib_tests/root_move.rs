@@ -3226,7 +3226,10 @@ async fn a_vanished_source_folder_moves_the_title_into_the_needs_resolution_grou
         .expect("the blocked title is classified");
     assert_eq!(
         blocked.reason_code.as_deref(),
-        Some(crate::location::classify::reason_codes::SOURCE_FOLDER_UNREADABLE)
+        Some(
+            crate::location::classify::reason_codes::TitleLocationReason::SourceFolderUnreadable
+                .code()
+        )
     );
     let reason = blocked.reason.as_deref().unwrap_or_default();
     assert!(
@@ -3327,7 +3330,7 @@ async fn a_recorded_folder_that_is_not_a_title_folder_is_refused_by_a_move() {
             .expect("refused title is classified");
         assert_eq!(
             blocked.reason_code.as_deref(),
-            Some(crate::location::classify::reason_codes::SOURCE_FOLDER_NOT_A_TITLE_FOLDER)
+            Some(crate::location::classify::reason_codes::TitleLocationReason::SourceFolderNotATitleFolder.code())
         );
         assert!(
             blocked

@@ -1481,7 +1481,7 @@ async fn a_planned_file_moved_to_an_added_quality_profile_is_kept_on_retry() {
     assert!(
         recorded_reasons
             .iter()
-            .any(|reason| reason == crate::error_reasons::lifecycle::FILE_OWNERSHIP_CHANGED),
+            .any(|reason| reason == crate::LifecycleReason::FileOwnershipChanged.code()),
         "the journal records why the file was kept: {recorded_reasons:?}"
     );
 }
@@ -1980,12 +1980,12 @@ async fn a_storage_delete_title_rechecks_space_and_keeps_the_title_no_longer_nee
             .iter()
             .filter(|step| step.state == LifecycleActionStepState::Held)
             .all(|step| step.hold_reason.as_deref()
-                == Some(crate::lifecycle_rules::execution_reason::STORAGE_DELETION_IN_PROGRESS)),
+                == Some(crate::lifecycle_rules::execution_reason::ExecutionReason::StorageDeletionInProgress.code())),
         "{held_steps:?}"
     );
     assert!(
         open().await.iter().all(|candidate| candidate.state_reason
-            == crate::lifecycle_rules::execution_reason::STORAGE_DELETION_IN_PROGRESS),
+            == crate::lifecycle_rules::execution_reason::ExecutionReason::StorageDeletionInProgress.code()),
         "both candidates wait on the storage deletion"
     );
     drop(guard);
@@ -2033,7 +2033,7 @@ async fn a_storage_delete_title_rechecks_space_and_keeps_the_title_no_longer_nee
     assert_eq!(kept.state, LifecycleCandidateState::Canceled, "{kept:?}");
     assert_eq!(
         kept.state_reason,
-        crate::lifecycle_rules::execution_reason::NO_MATCH_AT_EXECUTION,
+        crate::lifecycle_rules::execution_reason::ExecutionReason::NoMatchAtExecution.code(),
         "{kept:?}"
     );
 }

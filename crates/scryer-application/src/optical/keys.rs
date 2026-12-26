@@ -68,7 +68,7 @@ fn key_path(dir: &Path, id: &str) -> PathBuf {
 
 fn not_found() -> AppError {
     AppError::not_found_reason(
-        refusal::OpticalReason::KeyFileNotFound.code(),
+        refusal::OpticalReason::KeyFileNotFound,
         "That key file is not kept.",
     )
 }
@@ -102,21 +102,21 @@ fn kept_error(error: scryer_disk::DiskError) -> AppError {
 
 fn too_large() -> AppError {
     AppError::validation_refused(
-        refusal::OpticalReason::KeyFileTooLarge.code(),
+        refusal::OpticalReason::KeyFileTooLarge,
         "A key file may be at most 256 MiB.",
     )
 }
 
 fn empty() -> AppError {
     AppError::validation_refused(
-        refusal::OpticalReason::KeyFileEmpty.code(),
+        refusal::OpticalReason::KeyFileEmpty,
         "The key file is empty.",
     )
 }
 
 fn busy() -> AppError {
     AppError::temporary_unavailable_reason(
-        refusal::OpticalReason::KeyFileUploadBusy.code(),
+        refusal::OpticalReason::KeyFileUploadBusy,
         "Another key file is being uploaded. Try again once it has finished.",
         Some(std::time::Duration::from_secs(2)),
     )
@@ -124,7 +124,7 @@ fn busy() -> AppError {
 
 fn limit() -> AppError {
     AppError::validation_refused(
-        refusal::OpticalReason::KeyFileLimit.code(),
+        refusal::OpticalReason::KeyFileLimit,
         "Scryer keeps at most 16 key files. Remove one first.",
     )
 }
@@ -538,7 +538,7 @@ impl AppUseCase {
             .await?;
         if !valid_key_file_name(name) {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::KeyFileNameInvalid.code(),
+                refusal::OpticalReason::KeyFileNameInvalid,
                 "Name the key file with a plain file name.",
             ));
         }

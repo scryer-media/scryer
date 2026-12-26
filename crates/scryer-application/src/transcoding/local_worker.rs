@@ -313,6 +313,16 @@ impl StartedWorkerExit for LocalWorkerExit {
     }
 }
 
+impl crate::reason_codes::ReasonCode for LocalWorkerRestartRefusal {
+    fn code(self) -> &'static str {
+        Self::code(self)
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        Self::from_code(code)
+    }
+}
+
 /// Why the local worker was not started again on request.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalWorkerRestartRefusal {
@@ -391,7 +401,7 @@ impl LocalWorkerRestartRefusal {
             }
             Self::Failed => "Scryer's own transcode worker could not be restarted.",
         };
-        crate::AppError::validation_refused(self.code(), message)
+        crate::AppError::validation_refused(self, message)
     }
 }
 
@@ -975,9 +985,9 @@ mod tests {
     #[test]
     fn a_worker_stopped_for_a_timed_out_link_says_so() {
         let refused =
-            |reason: &'static str| crate::AppError::validation_refused(reason, "synthetic");
-        let timed_out = refused(StartedWorkerReason::LinkTimeout.code());
-        let handshake = refused(StartedWorkerReason::HandshakeFailed.code());
+            |reason: StartedWorkerReason| crate::AppError::validation_refused(reason, "synthetic");
+        let timed_out = refused(StartedWorkerReason::LinkTimeout);
+        let handshake = refused(StartedWorkerReason::HandshakeFailed);
         let code = |code: u8| ExitStatus::from_raw(i32::from(code) << 8);
         let killed = ExitStatus::from_raw(9);
         for status in [code(0), code(exit::FAILURE), killed] {

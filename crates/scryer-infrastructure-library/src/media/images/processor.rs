@@ -128,7 +128,7 @@ impl Drop for ArtworkJob {
 pub(crate) fn artwork_pool(workers: usize) -> AppResult<ArtworkPool> {
     if !(1..=4).contains(&workers) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_ARTWORK_WORKER_COUNT_INVALID,
+            crate::error_reasons::TitleImageReason::ArtworkWorkerCountInvalid,
             "artwork worker count must be between one and four",
         ));
     }
@@ -216,7 +216,7 @@ impl HttpTitleImageProcessor {
                 .await
                 .map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::MEDIA_IMAGE_SOURCE_REJECTED,
+                        crate::error_reasons::TitleImageReason::SourceRejected,
                         error.to_string(),
                     )
                 })?;
@@ -256,7 +256,7 @@ impl HttpTitleImageProcessor {
 
         if response.status().is_redirection() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN,
+                crate::error_reasons::TitleImageReason::RedirectForbidden,
                 "title image redirects are not allowed",
             ));
         }
@@ -279,7 +279,7 @@ impl HttpTitleImageProcessor {
             && length > self.max_source_bytes
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_TITLE_IMAGE_TOO_LARGE,
+                crate::error_reasons::TitleImageReason::TooLarge,
                 format!(
                     "title image exceeds max size of {} bytes",
                     self.max_source_bytes
@@ -294,7 +294,7 @@ impl HttpTitleImageProcessor {
             && !content_type.starts_with("image/")
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_TITLE_IMAGE_CONTENT_TYPE_UNSUPPORTED,
+                crate::error_reasons::TitleImageReason::ContentTypeUnsupported,
                 format!("unsupported title image content type: {content_type}"),
             ));
         }
@@ -412,7 +412,7 @@ async fn read_title_image_body(
         .map_err(|error| match error {
             scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
                 AppError::validation_refused(
-                    crate::error_reasons::MEDIA_TITLE_IMAGE_TOO_LARGE,
+                    crate::error_reasons::TitleImageReason::TooLarge,
                     format!("title image exceeds max size of {max_source_bytes} bytes"),
                 )
             }
@@ -1033,7 +1033,7 @@ mod tests {
             .expect_err("a body past the limit is refused");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_TITLE_IMAGE_TOO_LARGE)
+            Some(crate::error_reasons::TitleImageReason::TooLarge.code())
         );
 
         let read = read_fixture_body(chunked_reply(&[&chunk, &chunk]), 32)
@@ -1053,7 +1053,7 @@ mod tests {
             .expect_err("a declared length past the limit is refused");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_TITLE_IMAGE_TOO_LARGE)
+            Some(crate::error_reasons::TitleImageReason::TooLarge.code())
         );
     }
 
@@ -1070,13 +1070,13 @@ mod tests {
             .expect_err("finer chroma is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
+            Some(crate::error_reasons::ImageDecodeReason::JpegSamplingUnsupported.code())
         );
         let error =
             pixels::load_within(&refused, MAX_SOURCE_PIXELS).expect_err("finer chroma is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
+            Some(crate::error_reasons::ImageDecodeReason::JpegSamplingUnsupported.code())
         );
     }
 
@@ -1108,7 +1108,7 @@ mod tests {
             .expect_err("oversized artwork is refused");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+            Some(crate::error_reasons::ImageDecodeReason::DimensionsTooLarge.code())
         );
         assert_eq!(
             refused.refusal_facts(),
@@ -1126,7 +1126,7 @@ mod tests {
         let too_large = |result: AppResult<()>| {
             result.is_err_and(|error| {
                 error.validation_reason()
-                    == Some(crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+                    == Some(crate::error_reasons::ImageDecodeReason::DimensionsTooLarge.code())
             })
         };
         assert!(!too_large(check(100, 100, 10_000)));
@@ -1136,7 +1136,7 @@ mod tests {
         let refused = check(5_000, 5_000, MIN_SOURCE_PIXELS).expect_err("25 MP over a 16 MP limit");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+            Some(crate::error_reasons::ImageDecodeReason::DimensionsTooLarge.code())
         );
         assert_eq!(
             refused.refusal_facts(),
@@ -1154,13 +1154,13 @@ mod tests {
             .expect_err("no frame header");
         assert_eq!(
             unparsable.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED)
+            Some(crate::error_reasons::ImageDecodeReason::Truncated.code())
         );
         let not_an_image =
             pixels::load_within(b"not an image", MAX_SOURCE_PIXELS).expect_err("not an image");
         assert_eq!(
             not_an_image.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED)
+            Some(crate::error_reasons::ImageDecodeReason::FormatDetectionFailed.code())
         );
     }
 
@@ -1199,7 +1199,7 @@ mod tests {
         };
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+            Some(crate::error_reasons::ImageDecodeReason::DimensionsTooLarge.code())
         );
         assert_eq!(
             refused.refusal_facts(),

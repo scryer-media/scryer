@@ -2,6 +2,17 @@ use std::sync::atomic::AtomicBool;
 
 use super::*;
 
+#[cfg(test)]
+mod fixture_reasons {
+    crate::reason_codes! {
+        /// A reason another crate defines, or one only these tests know.
+        pub(super) enum FixtureReason {
+            /// The one refusal the fixture answers with.
+            DiscDownloadKept => "WORKFLOW_DISC_DOWNLOAD_KEPT",
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct MockUserRepo {
     pub(super) store: Arc<Mutex<Vec<User>>>,
@@ -1928,7 +1939,7 @@ impl ImportRepository for TrackingImportRepo {
             let listed = import_ids.contains(&record.id);
             if tracking_payload_keeps_disc(record) {
                 return Err(AppError::validation_refused(
-                    "WORKFLOW_DISC_DOWNLOAD_KEPT",
+                    fixture_reasons::FixtureReason::DiscDownloadKept,
                     "a disc import of this download keeps its sources",
                 ));
             }

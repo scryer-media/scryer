@@ -91,7 +91,7 @@ impl AppUseCase {
                 self.show_cache_refresh_progress(
                     run_id,
                     0,
-                    crate::jobs::image_runs::PHASE_WAITING_FOR_SCANS,
+                    crate::jobs::image_runs::ImageJobPhase::WaitingForScans,
                 )
                 .await;
                 info!(
@@ -123,13 +123,13 @@ impl AppUseCase {
             }
         };
 
-        self.show_cache_refresh_progress(run_id, 0, crate::jobs::image_runs::PHASE_REFRESHING_URLS)
+        self.show_cache_refresh_progress(run_id, 0, crate::jobs::image_runs::ImageJobPhase::RefreshingUrls)
             .await;
         let mut summary = self.rehydrate_remote_artwork_urls(run_id).await?;
         self.show_cache_refresh_progress(
             run_id,
             summary.titles_scanned,
-            crate::jobs::image_runs::PHASE_CLEARING_CACHE,
+            crate::jobs::image_runs::ImageJobPhase::ClearingCache,
         )
         .await;
         self.services
@@ -164,7 +164,7 @@ impl AppUseCase {
         &self,
         run_id: Option<&str>,
         titles_done: u64,
-        phase: &'static str,
+        phase: crate::jobs::image_runs::ImageJobPhase,
     ) {
         let Some(run_id) = run_id else {
             return;
@@ -218,7 +218,7 @@ impl AppUseCase {
             self.show_cache_refresh_progress(
                 run_id,
                 summary.titles_scanned,
-                crate::jobs::image_runs::PHASE_REFRESHING_URLS,
+                crate::jobs::image_runs::ImageJobPhase::RefreshingUrls,
             )
             .await;
 

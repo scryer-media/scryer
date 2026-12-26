@@ -1646,10 +1646,8 @@ async fn transient_tag_conflict_scan_failure_holds_tags_but_not_unrelated_action
         .collect();
     assert_eq!(held.len(), 2, "{candidates:?}");
     assert!(held.iter().all(|row| row.action_attempts == 0));
-    assert!(
-        held.iter().all(|row| row.state_reason
-            == crate::lifecycle_rules::execution_reason::UNKNOWN_AT_EXECUTION)
-    );
+    assert!(held.iter().all(|row| row.state_reason
+        == crate::lifecycle_rules::execution_reason::ExecutionReason::UnknownAtExecution.code()));
     assert_eq!(
         candidates
             .iter()
@@ -1712,7 +1710,7 @@ async fn a_stored_step_sequence_revision_is_refused_and_deletes_nothing() {
         .expect("rule exists");
     assert_eq!(
         detail.load_refusal,
-        Some(crate::error_reasons::lifecycle::RULE_ACTIONS_UNREADABLE)
+        Some(crate::LifecycleReason::RuleActionsUnreadable)
     );
     assert!(detail.declared_actions.heads.is_empty());
     assert!(
@@ -1770,7 +1768,7 @@ async fn a_stored_step_sequence_revision_is_refused_and_deletes_nothing() {
         .expect_err("a refused rule cannot be enabled");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::lifecycle::RULE_ACTIONS_UNREADABLE),
+        Some(crate::LifecycleReason::RuleActionsUnreadable.code()),
         "{refused:?}"
     );
 }
@@ -1932,7 +1930,7 @@ async fn a_candidate_without_decided_actions_cannot_execute() {
     assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::ACTIONS_NOT_RUNNABLE
+        crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsNotRunnable.code()
     );
     assert!(
         fixture
@@ -1982,7 +1980,7 @@ async fn a_decision_naming_an_undeclared_head_is_held() {
     assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::ACTION_NOT_DECLARED
+        crate::lifecycle_rules::execution_reason::ExecutionReason::ActionNotDeclared.code()
     );
     assert!(
         fixture
@@ -2530,7 +2528,7 @@ async fn a_rule_that_would_undo_another_rules_monitoring_holds_instead_of_flippi
         .unwrap_or_else(|| panic!("the unmonitor side holds: {candidates:?}"));
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::action_execution::execution_reason::MONITORING_CONFLICT
+        crate::lifecycle_rules::action_execution::execution_reason::ExecutionReason::MonitoringConflict.code()
     );
     assert!(
         candidates
@@ -2666,7 +2664,7 @@ async fn conflicting_decided_actions_hold_with_a_code_and_change_nothing() {
     assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
     assert_eq!(
         held.state_reason,
-        crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT
+        crate::lifecycle_rules::execution_reason::ExecutionReason::ActionsConflict.code()
     );
     assert!(
         fixture

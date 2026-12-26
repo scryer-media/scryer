@@ -47,11 +47,11 @@ fn the_web_knows_every_reason_the_server_lists() {
     );
     assert_same(
         "HTTP_RELEASE_ATTENTION_REASON_CODES",
-        listed(crate::http_release_refusal::ALL),
+        listed(crate::http_release_refusal::HttpReleaseRefusal::CODES),
     );
     assert_same(
         "TORBOX_ATTENTION_REASON_CODES",
-        listed(crate::torbox_refusal::ALL),
+        listed(crate::torbox_refusal::TorboxRefusal::CODES),
     );
     assert_same(
         "PASSWORD_ATTENTION_REASON_CODES",

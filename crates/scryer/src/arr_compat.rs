@@ -337,7 +337,7 @@ async fn test_download_client(
     };
     if !clients.iter().any(|client| client.arr_id == input.id) {
         return repair::arr_error(AppError::validation_refused(
-            scryer_application::arr_compat::refusal::ArrCompatRefusal::DownloadClientUnknown.code(),
+            scryer_application::arr_compat::refusal::ArrCompatRefusal::DownloadClientUnknown,
             format!("Download client {} does not exist", input.id),
         ));
     }

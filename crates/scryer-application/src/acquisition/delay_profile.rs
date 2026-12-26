@@ -162,35 +162,18 @@ pub fn parse_delay_profile_catalog(
     scryer_codec::json::from_str::<Vec<DelayProfile>>(raw_json)
 }
 
-/// Why a delay profile change was refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DelayProfileRefusal {
-    /// A submitted facet list names a facet Scryer does not know.
-    FacetInvalid,
-    /// None of the profile's stored facets can be read, so it cannot be
-    /// enabled until facets are chosen for it.
-    FacetsUnreadable,
+crate::reason_codes! {
+    /// Why a delay profile change was refused.
+    pub enum DelayProfileRefusal {
+        /// A submitted facet list names a facet Scryer does not know.
+        FacetInvalid => "SETTINGS_DELAY_PROFILE_FACET_INVALID",
+        /// None of the profile's stored facets can be read, so it cannot be
+        /// enabled until facets are chosen for it.
+        FacetsUnreadable => "SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE",
+    }
 }
 
 impl DelayProfileRefusal {
-    pub const ALL: &'static [Self] = &[Self::FacetInvalid, Self::FacetsUnreadable];
-
-    /// The stable code clients read.
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::FacetInvalid => "SETTINGS_DELAY_PROFILE_FACET_INVALID",
-            Self::FacetsUnreadable => "SETTINGS_DELAY_PROFILE_FACETS_UNREADABLE",
-        }
-    }
-
-    /// The refusal a code names, or `None` for a code this build does not know.
-    pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|refusal| refusal.code() == code)
-    }
-
     const fn message(self) -> &'static str {
         match self {
             Self::FacetInvalid => "a delay profile's facets must be movie, series or anime",
@@ -201,7 +184,7 @@ impl DelayProfileRefusal {
     }
 
     pub(crate) fn into_app_error(self) -> AppError {
-        AppError::validation_refused(self.code(), self.message())
+        AppError::validation_refused(self, self.message())
     }
 }
 

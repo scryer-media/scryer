@@ -603,7 +603,10 @@ async fn an_unrelated_title_with_the_same_folder_name_is_uniqued_rather_than_mer
     let renamed = plan_items(&preview, PlanItemKind::Rename);
     let folder_rename = renamed
         .iter()
-        .find(|item| item.reason_code.as_deref() == Some(plan_reasons::FOLDER_NAME_UNIQUED))
+        .find(|item| {
+            item.reason_code.as_deref()
+                == Some(plan_reasons::RootScopePlanReason::FolderNameUniqued.code())
+        })
         .expect("US5.2: the changed folder name is shown before confirmation");
     let previewed_destination = folder_rename
         .destination_path
@@ -713,7 +716,8 @@ async fn an_overlapping_title_merges_into_the_destination_title_it_shares_an_ide
     let merges = plan_items(&preview, PlanItemKind::Merge);
     assert!(
         merges.iter().any(|item| {
-            item.reason_code.as_deref() == Some(plan_reasons::MERGES_WITH_DESTINATION_TITLE)
+            item.reason_code.as_deref()
+                == Some(plan_reasons::RootScopePlanReason::MergesWithDestinationTitle.code())
         }),
         "the merge is stated in the preview before anything is confirmed"
     );
@@ -790,7 +794,7 @@ async fn consolidating_the_default_root_hands_the_default_to_the_destination() {
         plan_items(&preview, PlanItemKind::CatalogChange)
             .iter()
             .any(|item| item.reason_code.as_deref()
-                == Some(plan_reasons::DEFAULT_ROOT_TRANSFERRED)),
+                == Some(plan_reasons::RootScopePlanReason::DefaultRootTransferred.code())),
         "the default transfer is stated before the user confirms"
     );
 
@@ -992,7 +996,9 @@ async fn an_identical_file_is_dropped_once_the_transfer_proves_it() {
             .iter()
             .flat_map(|section| &section.items.items)
             .any(|item| item.reason_code.as_deref()
-                == Some(crate::location::root_move::plan_reasons::MAY_MERGE)),
+                == Some(
+                    crate::location::root_move::plan_reasons::RootMovePlanReason::MayMerge.code()
+                )),
         "the preview says the file may merge, and no more"
     );
 
@@ -1127,12 +1133,12 @@ async fn unexplained_source_content_keeps_the_source_root_configured() {
     assert_eq!(listed.len(), 1, "unknown content gets its own section");
     assert_eq!(
         listed[0].reason_code.as_deref(),
-        Some(plan_reasons::UNKNOWN_ROOT_CONTENT)
+        Some(plan_reasons::RootScopePlanReason::UnknownRootContent.code())
     );
     assert!(
         preview
             .retirement
-            .blocker(retirement_blockers::UNEXPLAINED_SOURCE_CONTENT)
+            .blocker(retirement_blockers::RootRetirementReason::UnexplainedSourceContent)
             .is_some()
     );
     assert!(
@@ -1459,7 +1465,7 @@ async fn a_blocked_title_is_named_and_stops_the_consolidation_until_it_is_repair
     assert!(
         preview
             .retirement
-            .blocker(retirement_blockers::BLOCKED_TITLES)
+            .blocker(retirement_blockers::RootRetirementReason::BlockedTitles)
             .is_some()
     );
 

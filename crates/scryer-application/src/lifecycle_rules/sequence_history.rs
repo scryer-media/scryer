@@ -489,7 +489,11 @@ fn sequence_history_outcome_fields(
         LifecycleSequenceHistoryOutcome::Excluded => (
             "excluded".to_string(),
             LifecycleActionRunStatus::Held,
-            Some(crate::lifecycle_rules::evaluation::candidate_reason::EXCLUDED.to_string()),
+            Some(
+                crate::lifecycle_rules::evaluation::candidate_reason::CandidateReason::Excluded
+                    .code()
+                    .to_string(),
+            ),
             None,
             None,
             Vec::new(),

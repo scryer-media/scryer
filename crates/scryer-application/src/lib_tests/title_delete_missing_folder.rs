@@ -299,7 +299,7 @@ async fn title_delete_lost_folder_claim_preserves_files_and_catalog() {
         .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(crate::title_delete::FOLDER_CLAIM_LOST)
+        Some(crate::title_delete::TitleDeleteReason::FolderClaimLost.code())
     );
     assert_eq!(std::fs::read(&file).unwrap(), b"synthetic video");
     assert!(fixture.title_exists().await);
@@ -357,7 +357,7 @@ async fn title_delete_bulk_enforces_aggregate_confirmation() {
         .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(crate::title_delete::TYPED_CONFIRMATION_REQUIRED)
+        Some(crate::title_delete::TitleDeleteReason::TypedConfirmationRequired.code())
     );
     assert!(fixture.title_exists().await);
     assert!(
@@ -457,7 +457,7 @@ async fn title_delete_bulk_sees_owner_created_during_earlier_item() {
         assert_eq!(summary["failures"][0]["titleId"], later);
         assert_eq!(
             summary["failures"][0]["reason"],
-            crate::title_delete::FOLDER_OVERLAPS_TITLE
+            crate::title_delete::TitleDeleteReason::FolderOverlapsTitle.code()
         );
         assert_eq!(std::fs::read(&later_file).unwrap(), b"synthetic video");
         assert!(
@@ -509,7 +509,7 @@ async fn title_delete_catalog_failure_retains_media_and_folder_for_fresh_preview
     assert_matches!(error, AppError::RepositoryFailed { .. });
     assert_eq!(
         error.reason(),
-        Some(crate::title_delete::CATALOG_CLEANUP_FAILED)
+        Some(crate::title_delete::TitleDeleteReason::CatalogCleanupFailed.code())
     );
     assert!(!file.exists());
     assert!(fixture.title_exists().await);

@@ -452,7 +452,10 @@ async fn a_reclaimed_candidate_whose_title_is_gone_cancels_instead_of_acting() {
 
     let candidate = fixture.only_candidate().await;
     assert_eq!(candidate.state, LifecycleCandidateState::Canceled);
-    assert_eq!(candidate.state_reason, execution_reason::TITLE_MISSING);
+    assert_eq!(
+        candidate.state_reason,
+        execution_reason::ExecutionReason::TitleMissing.code()
+    );
 }
 
 // ── Concurrent writers cannot clobber each other (Fix 4) ────────────────────
@@ -539,7 +542,10 @@ async fn a_terminal_write_after_the_lease_moved_reports_lease_lost() {
         LifecycleCandidateState::Due,
         "the new owner's state stands; the losing worker wrote nothing over it"
     );
-    assert_ne!(after.state_reason, execution_reason::ACTION_SUCCEEDED);
+    assert_ne!(
+        after.state_reason,
+        execution_reason::ExecutionReason::ActionSucceeded.code()
+    );
 
     // The action itself did happen, and its step row still says so: that is
     // honest evidence of what this worker did, whoever owns the candidate now.
@@ -588,7 +594,10 @@ async fn a_rule_that_is_actually_gone_cancels_its_candidate() {
 
     let candidate = fixture.only_candidate().await;
     assert_eq!(candidate.state, LifecycleCandidateState::Canceled);
-    assert_eq!(candidate.state_reason, execution_reason::RULE_NOT_ELIGIBLE);
+    assert_eq!(
+        candidate.state_reason,
+        execution_reason::ExecutionReason::RuleNotEligible.code()
+    );
 }
 
 #[tokio::test]
@@ -619,7 +628,10 @@ async fn an_unreadable_rule_store_holds_the_candidate_instead_of_cancelling_it()
 
     let candidate = fixture.only_candidate().await;
     assert_eq!(candidate.state, LifecycleCandidateState::Blocked);
-    assert_eq!(candidate.state_reason, execution_reason::RULE_NOT_ELIGIBLE);
+    assert_eq!(
+        candidate.state_reason,
+        execution_reason::ExecutionReason::RuleNotEligible.code()
+    );
 }
 
 #[tokio::test]
@@ -672,7 +684,7 @@ async fn reversible_unmonitor_executes_and_records_the_evidence() {
     assert_eq!(candidates[0].state, LifecycleCandidateState::Succeeded);
     assert_eq!(
         candidates[0].state_reason,
-        execution_reason::ACTION_SUCCEEDED
+        execution_reason::ExecutionReason::ActionSucceeded.code()
     );
 
     let runs = fixture.evaluation.all_action_runs().await;
@@ -822,7 +834,7 @@ async fn a_destructive_rule_without_a_maximum_is_refused_on_save() {
         .expect_err("a deleting rule needs a maximum");
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_REQUIRED)
+        Some(crate::LifecycleReason::RuleMaxTitlesPerRunRequired.code())
     );
     let facts = error.refusal_facts();
     assert_eq!(facts.len(), 1, "{facts:?}");
@@ -848,7 +860,7 @@ async fn a_destructive_rule_without_a_maximum_is_refused_on_save() {
         .expect_err("a maximum of zero acts on nothing");
     assert_eq!(
         zero.validation_reason(),
-        Some(crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_INVALID)
+        Some(crate::LifecycleReason::RuleMaxTitlesPerRunInvalid.code())
     );
     assert!(
         fixture
@@ -905,7 +917,7 @@ async fn a_source_save_adds_a_delete_head_and_its_maximum_together() {
         .expect_err("a delete head without a maximum is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_REQUIRED)
+        Some(crate::LifecycleReason::RuleMaxTitlesPerRunRequired.code())
     );
     let unchanged = fixture
         .rules
@@ -954,7 +966,7 @@ async fn a_destructive_rule_cannot_lose_its_maximum_or_arm_without_one() {
         .expect_err("clearing a deleting rule's maximum is refused");
     assert_eq!(
         cleared.validation_reason(),
-        Some(crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_REQUIRED)
+        Some(crate::LifecycleReason::RuleMaxTitlesPerRunRequired.code())
     );
 
     let raised = fixture
@@ -993,7 +1005,7 @@ async fn a_destructive_rule_cannot_lose_its_maximum_or_arm_without_one() {
         .expect_err("arming a deleting rule without a maximum is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_REQUIRED)
+        Some(crate::LifecycleReason::RuleMaxTitlesPerRunRequired.code())
     );
     let report = fixture.handle().await;
     assert_eq!(report.executed, 0, "{report:?}");
@@ -1031,7 +1043,7 @@ async fn a_subject_that_stopped_matching_cancels_instead_of_acting() {
     assert_eq!(candidates[0].state, LifecycleCandidateState::Canceled);
     assert_eq!(
         candidates[0].state_reason,
-        execution_reason::NO_MATCH_AT_EXECUTION
+        execution_reason::ExecutionReason::NoMatchAtExecution.code()
     );
 }
 
@@ -1068,7 +1080,7 @@ async fn a_candidate_outside_the_fresh_rule_scope_cancels_instead_of_acting() {
     assert_eq!(candidate.state, LifecycleCandidateState::Canceled);
     assert_eq!(
         candidate.state_reason,
-        crate::lifecycle_rules::candidate_reason::OUT_OF_SCOPE
+        crate::lifecycle_rules::candidate_reason::CandidateReason::OutOfScope.code()
     );
 }
 
@@ -1216,7 +1228,7 @@ async fn a_rule_that_changes_after_the_pass_selects_it_deletes_nothing() {
         );
         assert_eq!(
             candidate.state_reason,
-            execution_reason::RULE_NOT_ELIGIBLE,
+            execution_reason::ExecutionReason::RuleNotEligible.code(),
             "{case:?}"
         );
 
@@ -1230,7 +1242,7 @@ async fn a_rule_that_changes_after_the_pass_selects_it_deletes_nothing() {
         let candidate = fixture.only_candidate().await;
         assert_ne!(
             candidate.state_reason,
-            execution_reason::RULE_NOT_ELIGIBLE,
+            execution_reason::ExecutionReason::RuleNotEligible.code(),
             "{case:?}"
         );
     }
@@ -1324,7 +1336,7 @@ async fn enabling_a_deleting_rule_without_a_confirmation_is_refused() {
             .expect_err("deletion is never enabled without a confirmation");
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::lifecycle::ARM_CONFIRMATION_STALE),
+            Some(crate::LifecycleReason::ArmConfirmationStale.code()),
             "{refused:?}"
         );
     }
@@ -1372,7 +1384,7 @@ async fn a_rule_that_replaces_originals_is_capped_and_armed_like_a_delete() {
         .expect_err("a profile name that matches nothing is refused");
     assert_eq!(
         unknown.validation_reason(),
-        Some(crate::error_reasons::lifecycle::TRANSCODE_PROFILE_NOT_FOUND),
+        Some(crate::LifecycleReason::TranscodeProfileNotFound.code()),
         "{unknown:?}"
     );
 
@@ -1384,7 +1396,7 @@ async fn a_rule_that_replaces_originals_is_capped_and_armed_like_a_delete() {
             .expect_err("replacing originals needs a maximum per run");
         assert_eq!(
             uncapped.validation_reason(),
-            Some(crate::error_reasons::lifecycle::RULE_MAX_TITLES_PER_RUN_REQUIRED),
+            Some(crate::LifecycleReason::RuleMaxTitlesPerRunRequired.code()),
             "{head}: {uncapped:?}"
         );
     }
@@ -1426,7 +1438,7 @@ async fn a_rule_that_replaces_originals_is_capped_and_armed_like_a_delete() {
         .expect_err("replacing originals is never enabled without a confirmation");
     assert_eq!(
         refused.validation_reason(),
-        Some(crate::error_reasons::lifecycle::ARM_CONFIRMATION_STALE),
+        Some(crate::LifecycleReason::ArmConfirmationStale.code()),
         "{refused:?}"
     );
     let armed = fixture
@@ -1641,7 +1653,10 @@ async fn playback_of_a_title_holds_its_due_action() {
 
     let candidates = fixture.evaluation.all_candidates().await;
     assert_eq!(candidates[0].state, LifecycleCandidateState::Blocked);
-    assert_eq!(candidates[0].state_reason, execution_reason::PLAYBACK_HOLD);
+    assert_eq!(
+        candidates[0].state_reason,
+        execution_reason::ExecutionReason::PlaybackHold.code()
+    );
 
     let runs = fixture.evaluation.all_action_runs().await;
     assert_eq!(runs.len(), 1);
@@ -1651,7 +1666,7 @@ async fn playback_of_a_title_holds_its_due_action() {
     );
     assert_eq!(
         runs[0].hold_reason.as_deref(),
-        Some(execution_reason::PLAYBACK_HOLD)
+        Some(execution_reason::ExecutionReason::PlaybackHold.code())
     );
 }
 
@@ -1703,7 +1718,10 @@ async fn playback_holds_a_delete_and_lets_an_unmonitor_through() {
         "a delete of a playing title is held"
     );
     let candidate = fixture.only_candidate().await;
-    assert_eq!(candidate.state_reason, execution_reason::PLAYBACK_HOLD);
+    assert_eq!(
+        candidate.state_reason,
+        execution_reason::ExecutionReason::PlaybackHold.code()
+    );
 }
 
 /// A session that cannot be matched to any Scryer title, such as a stream
@@ -1753,7 +1771,10 @@ async fn a_session_on_one_title_leaves_another_titles_action_free() {
         .find(|candidate| candidate.title_id == watched.id)
         .expect("watched candidate");
     assert_eq!(held.state, LifecycleCandidateState::Blocked);
-    assert_eq!(held.state_reason, execution_reason::PLAYBACK_HOLD);
+    assert_eq!(
+        held.state_reason,
+        execution_reason::ExecutionReason::PlaybackHold.code()
+    );
 }
 
 #[tokio::test]
@@ -1799,8 +1820,8 @@ async fn an_unmatched_session_holds_no_destructive_work() {
     let candidate = fixture.only_candidate().await;
     assert!(
         ![
-            execution_reason::PLAYBACK_HOLD,
-            execution_reason::PLAYBACK_UNKNOWN
+            execution_reason::ExecutionReason::PlaybackHold.code(),
+            execution_reason::ExecutionReason::PlaybackUnknown.code()
         ]
         .contains(&candidate.state_reason.as_str()),
         "an unmatched session must not hold the delete: {candidate:?}"
@@ -1825,7 +1846,10 @@ async fn a_second_pass_under_the_same_safety_hold_writes_nothing() {
     let report = fixture.handle().await;
     assert_eq!(report.held, 1, "{report:?}");
     let before = fixture.evaluation.all_candidates().await;
-    assert_eq!(before[0].state_reason, execution_reason::PLAYBACK_HOLD);
+    assert_eq!(
+        before[0].state_reason,
+        execution_reason::ExecutionReason::PlaybackHold.code()
+    );
     let runs_before = fixture.evaluation.all_action_runs().await;
 
     fixture.evaluation.begin_next_evaluation().await;
@@ -1834,7 +1858,10 @@ async fn a_second_pass_under_the_same_safety_hold_writes_nothing() {
     assert_eq!(report.executed, 0);
     let after = fixture.evaluation.all_candidates().await;
     assert_eq!(after[0].state, LifecycleCandidateState::Blocked);
-    assert_eq!(after[0].state_reason, execution_reason::PLAYBACK_HOLD);
+    assert_eq!(
+        after[0].state_reason,
+        execution_reason::ExecutionReason::PlaybackHold.code()
+    );
     assert_eq!(
         after[0].updated_at, before[0].updated_at,
         "already held for it: nothing is written"
@@ -1872,7 +1899,10 @@ async fn an_unreachable_media_server_holds_destructive_work() {
     );
     let candidate = fixture.only_candidate().await;
     assert_eq!(candidate.state, LifecycleCandidateState::Blocked);
-    assert_eq!(candidate.state_reason, execution_reason::PLAYBACK_UNKNOWN);
+    assert_eq!(
+        candidate.state_reason,
+        execution_reason::ExecutionReason::PlaybackUnknown.code()
+    );
 }
 
 #[tokio::test]
@@ -2058,7 +2088,7 @@ async fn an_undecidable_subject_blocks_at_execution() {
     assert_eq!(candidates[0].state, LifecycleCandidateState::Blocked);
     assert_eq!(
         candidates[0].state_reason,
-        execution_reason::UNKNOWN_AT_EXECUTION
+        execution_reason::ExecutionReason::UnknownAtExecution.code()
     );
 }
 
@@ -2167,13 +2197,13 @@ async fn a_destructive_action_holds_while_a_location_operation_owns_the_title() 
     assert_eq!(candidate.state, LifecycleCandidateState::Blocked);
     assert_eq!(
         candidate.state_reason,
-        execution_reason::LOCATION_OPERATION_HOLD
+        execution_reason::ExecutionReason::LocationOperationHold.code()
     );
     let runs = fixture.evaluation.all_action_runs().await;
     assert_eq!(runs.len(), 1);
     assert_eq!(
         runs[0].hold_reason.as_deref(),
-        Some(execution_reason::LOCATION_OPERATION_HOLD)
+        Some(execution_reason::ExecutionReason::LocationOperationHold.code())
     );
 
     // The operation releasing its claim is what lifts the hold: the next pass
@@ -2188,7 +2218,7 @@ async fn a_destructive_action_holds_while_a_location_operation_owns_the_title() 
     let candidate = fixture.only_candidate().await;
     assert_ne!(
         candidate.state_reason,
-        execution_reason::LOCATION_OPERATION_HOLD
+        execution_reason::ExecutionReason::LocationOperationHold.code()
     );
 }
 
@@ -2227,7 +2257,7 @@ async fn a_reversible_action_also_holds_while_a_location_operation_owns_the_titl
     assert_eq!(candidate.state, LifecycleCandidateState::Blocked);
     assert_eq!(
         candidate.state_reason,
-        execution_reason::LOCATION_OPERATION_HOLD
+        execution_reason::ExecutionReason::LocationOperationHold.code()
     );
 
     // Waiting on the operation charges no attempt, however often it repeats.

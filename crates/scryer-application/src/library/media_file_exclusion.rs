@@ -1,6 +1,7 @@
 //! Why a bulk delete of chosen media files leaves one of them alone.
 
-use crate::{AppError, AppResult, delete_refusal, error_reasons};
+use crate::delete_refusal::DeleteRefusal;
+use crate::{AppError, AppResult};
 
 /// Why one chosen media file is not part of a bulk delete. The others are
 /// still deleted; the excluded file, its row and its links stay as they are.
@@ -77,7 +78,7 @@ impl MediaFileDeletionExclusion {
         let Some(reason) = error.reason() else {
             return Self::PreviewFailed;
         };
-        if reason == super::user_delete::TITLE_FOLDER_UNKNOWN {
+        if super::user_delete::TitleFolderReason::parse(reason).is_some() {
             Self::TitleFolderUnknown
         } else if matches!(
             crate::LibraryReason::parse(reason),
@@ -87,12 +88,16 @@ impl MediaFileDeletionExclusion {
             )
         ) {
             Self::OutsideTitleFolder
-        } else if reason == error_reasons::folder_ownership::PATH_OUTSIDE_LIBRARY_ROOT
-            || reason == error_reasons::folder_ownership::FOLDER_NOT_TITLE_BOUNDARY
-            || reason == delete_refusal::PATH_OUTSIDE_ROOTS
+        } else if matches!(
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::parse(reason),
+            Some(
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::PathOutsideLibraryRoot
+                    | crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderNotTitleBoundary
+            )
+        ) || DeleteRefusal::parse(reason) == Some(DeleteRefusal::PathOutsideRoots)
         {
             Self::OutsideLibraryRoots
-        } else if reason == delete_refusal::ROOT_UNAVAILABLE {
+        } else if DeleteRefusal::parse(reason) == Some(DeleteRefusal::RootUnavailable) {
             Self::LibraryRootUnavailable
         } else {
             Self::PreviewFailed

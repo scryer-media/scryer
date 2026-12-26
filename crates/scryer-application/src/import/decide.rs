@@ -52,8 +52,9 @@
 
 use crate::AppUseCase;
 use crate::post_download_gate::{
-    ImportedFileAcceptance, ImportedFileRejection, PostDownloadAcquisitionDecision,
-    compute_post_download_acquisition_decision, resolve_truth_verdict_action_for_origin,
+    ImportGateReason, ImportRejectionReason, ImportedFileAcceptance, ImportedFileRejection,
+    PostDownloadAcquisitionDecision, compute_post_download_acquisition_decision,
+    resolve_truth_verdict_action_for_origin,
 };
 use crate::quality::canonical_context::ResolvedScoringContext;
 use scryer_domain::{ImportSkipReason, Title};
@@ -151,7 +152,7 @@ impl ImportOrigin {
             "held for manual import because {}",
             refusal.rejection.message
         );
-        refusal.rejection.recycle_reason = "policy_mismatch";
+        refusal.rejection.recycle_reason = ImportGateReason::PolicyMismatch.into();
         refusal.rejection.skip_reason = Some(ImportSkipReason::PolicyMismatch);
         refusal.disposition = RejectionDisposition::Hold;
         refusal.better_library_copy = None;
@@ -285,7 +286,7 @@ impl SupersededIncumbents {
 /// tier it claimed.
 #[derive(Debug, Clone)]
 pub(crate) struct BlocklistDirective {
-    pub code: &'static str,
+    pub code: crate::reason_codes::CarriedReason,
     pub reason: String,
 }
 
@@ -420,7 +421,10 @@ pub(crate) async fn decide_import(
                 };
             }
             crate::post_download_gate::TruthVerdictAction::ImportAndBlocklist { code, reason } => {
-                blocklist_after_import = Some(BlocklistDirective { code, reason });
+                blocklist_after_import = Some(BlocklistDirective {
+                    code: code.into(),
+                    reason,
+                });
             }
             crate::post_download_gate::TruthVerdictAction::Reject(rejection) => {
                 return ImportDecisionOutcome::Reject {
@@ -735,7 +739,7 @@ pub(crate) fn lost_library_comparison(reason: &crate::admission::AdmissionReject
 /// operator surfaces translate it.
 fn not_an_upgrade_blocklist() -> BlocklistDirective {
     BlocklistDirective {
-        code: BlocklistReason::ImportNotAnUpgrade.code(),
+        code: BlocklistReason::ImportNotAnUpgrade.into(),
         reason: BlocklistReason::ImportNotAnUpgrade.code().to_string(),
     }
 }
@@ -773,13 +777,15 @@ pub(crate) fn admission_rejection_to_import(
     use crate::admission::AdmissionRejectionReason as Reason;
 
     let path = rejection.incumbent_file_path.as_str();
-    let (recycle_reason, skip_reason, message) = match rejection.reason {
+    let (recycle_reason, skip_reason, message): (ImportRejectionReason, _, _) = match rejection
+        .reason
+    {
         Reason::NotAnUpgrade {
             incumbent_score,
             candidate_score,
             ..
         } => (
-            "already_imported",
+            ImportGateReason::AlreadyImported.into(),
             ImportSkipReason::AlreadyImported,
             format!(
                 "existing file {path} for {scope_label} is equal or better \
@@ -787,7 +793,7 @@ pub(crate) fn admission_rejection_to_import(
             ),
         ),
         Reason::LowerQualityTier => (
-            "already_imported",
+            ImportGateReason::AlreadyImported.into(),
             ImportSkipReason::AlreadyImported,
             format!("existing file {path} for {scope_label} is a better quality than this import"),
         ),
@@ -798,7 +804,7 @@ pub(crate) fn admission_rejection_to_import(
             incumbent_revision,
             candidate_revision,
         } => (
-            "already_imported",
+            ImportGateReason::AlreadyImported.into(),
             ImportSkipReason::AlreadyImported,
             format!(
                 "existing file {path} for {scope_label} is a later revision \
@@ -806,7 +812,7 @@ pub(crate) fn admission_rejection_to_import(
             ),
         ),
         Reason::LowerLanguagePreference { .. } => (
-            "already_imported",
+            ImportGateReason::AlreadyImported.into(),
             ImportSkipReason::AlreadyImported,
             format!(
                 "existing file {path} for {scope_label} carries a more preferred audio language \
@@ -817,7 +823,7 @@ pub(crate) fn admission_rejection_to_import(
             incumbent_optional_hits,
             candidate_optional_hits,
         } => (
-            "already_imported",
+            ImportGateReason::AlreadyImported.into(),
             ImportSkipReason::AlreadyImported,
             format!(
                 "existing file {path} for {scope_label} carries more of the optional audio \
@@ -825,21 +831,21 @@ pub(crate) fn admission_rejection_to_import(
             ),
         ),
         Reason::LostAtStep { step } => (
-            "already_imported",
+            ImportGateReason::AlreadyImported.into(),
             ImportSkipReason::AlreadyImported,
             format!(
                 "existing file {path} for {scope_label} is preferred at the profile's {step} step"
             ),
         ),
         Reason::BroaderIncumbentSpan => (
-            "policy_mismatch",
+            ImportGateReason::PolicyMismatch.into(),
             ImportSkipReason::PolicyMismatch,
             format!(
                 "existing file {path} spans a broader episode set and cannot be replaced by this import"
             ),
         ),
         Reason::UpgradesDisabled => (
-            "policy_mismatch",
+            ImportGateReason::PolicyMismatch.into(),
             ImportSkipReason::PolicyMismatch,
             format!(
                 "existing file {path} for {scope_label} cannot be replaced because the quality \
@@ -847,7 +853,7 @@ pub(crate) fn admission_rejection_to_import(
             ),
         ),
         Reason::AboveArchivalQuality { .. } => (
-            crate::GrabAdmissionReason::AboveArchivalQuality.code(),
+            crate::GrabAdmissionReason::AboveArchivalQuality.into(),
             ImportSkipReason::PolicyMismatch,
             format!(
                 "existing file {path} for {scope_label} cannot be replaced above the quality \
@@ -858,17 +864,17 @@ pub(crate) fn admission_rejection_to_import(
         | Reason::QueuedSameRelease { .. }
         | Reason::HeldForOtherProfile { .. }
         | Reason::QueuedItemBlocksUpgrade { .. } => (
-            "already_imported",
+            ImportGateReason::AlreadyImported.into(),
             ImportSkipReason::AlreadyImported,
             rejection.message.clone(),
         ),
         Reason::FormatCutoffReached { .. } => (
-            "already_imported",
+            ImportGateReason::AlreadyImported.into(),
             ImportSkipReason::AlreadyImported,
             rejection.message.clone(),
         ),
         Reason::SeasonIncomplete => (
-            "policy_mismatch",
+            ImportGateReason::PolicyMismatch.into(),
             ImportSkipReason::PolicyMismatch,
             rejection.message.clone(),
         ),
@@ -891,7 +897,7 @@ pub(crate) fn missing_incumbent_rejection(scope_label: &str) -> ImportedFileReje
         message: format!(
             "{scope_label} is occupied but its media file row could not be resolved; refusing to import over it"
         ),
-        recycle_reason: "policy_mismatch",
+        recycle_reason: ImportGateReason::PolicyMismatch.into(),
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,
@@ -908,7 +914,7 @@ pub(crate) fn identical_incumbent_rejection(
         message: format!(
             "existing file {incumbent_path} for {scope_label} already holds identical contents"
         ),
-        recycle_reason: "already_imported",
+        recycle_reason: ImportGateReason::AlreadyImported.into(),
         skip_reason: Some(ImportSkipReason::AlreadyImported),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,
@@ -926,7 +932,7 @@ pub(crate) fn placed_by_this_download_rejection(
         message: format!(
             "existing file {incumbent_path} for {scope_label} was placed by this download"
         ),
-        recycle_reason: crate::ImportReason::IncumbentPlacedByThisDownload.code(),
+        recycle_reason: crate::ImportReason::IncumbentPlacedByThisDownload.into(),
         skip_reason: Some(ImportSkipReason::AlreadyImported),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,
@@ -967,7 +973,7 @@ mod tests {
     fn rejection() -> ImportedFileRejection {
         ImportedFileRejection {
             message: "required audio language is missing".to_string(),
-            recycle_reason: "language_mismatch",
+            recycle_reason: ImportGateReason::LanguageMismatch.into(),
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
             declared_extent: None,
@@ -1017,7 +1023,7 @@ mod tests {
             Some(ImportSkipReason::AlreadyImported),
             "a queued-equal-or-better refusal must not be laundered into AlreadyImported"
         );
-        assert_eq!(imported.recycle_reason, "already_imported");
+        assert_eq!(imported.recycle_reason.code(), "already_imported");
     }
 
     fn admission_rejection(
@@ -1289,7 +1295,7 @@ mod tests {
             held.rejection.skip_reason,
             Some(ImportSkipReason::PolicyMismatch)
         );
-        assert_eq!(held.rejection.recycle_reason, "policy_mismatch");
+        assert_eq!(held.rejection.recycle_reason.code(), "policy_mismatch");
         assert_eq!(held.better_library_copy, None);
         assert!(held.rejection.message.contains("Harbor Pals.mkv"));
 

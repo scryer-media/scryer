@@ -1305,7 +1305,7 @@ pub(crate) async fn extract_download_archives(
             .save(&ArchiveExtractionRecord {
                 state: ArchiveExtractionState::Blocked,
                 next_attempt_at: None,
-                ..environment_failure(base, ArchiveExtractionReason::WorkspaceOccupied.code(), now)
+                ..environment_failure(base, ArchiveExtractionReason::WorkspaceOccupied.into(), now)
             })
             .await;
         if saved.is_err() {
@@ -1367,14 +1367,13 @@ pub(crate) async fn extract_download_archives(
         }
         Err(error) => {
             let finished = app.runtime.environment.now();
-            let failure_reason =
-                error
-                    .reason()
-                    .unwrap_or(if archive_extractor::is_timeout_error(&error) {
-                        ArchiveExtractionReason::TimedOut.code()
-                    } else {
-                        ArchiveExtractionReason::Failed.code()
-                    });
+            let failure_reason = crate::reason_codes::CarriedReason::of(&error).unwrap_or(
+                if archive_extractor::is_timeout_error(&error) {
+                    ArchiveExtractionReason::TimedOut.into()
+                } else {
+                    ArchiveExtractionReason::Failed.into()
+                },
+            );
             let record = if archive_extractor::is_password_required_error(&error) {
                 // Waiting for a password is not a failed attempt: it costs
                 // none and sets no backoff. The operator's password retry
@@ -1439,7 +1438,7 @@ fn counted_attempts(record: &ArchiveExtractionRecord) -> u32 {
 /// backoff, or blocked once it was the last allowed.
 fn failed_attempt(
     record: ArchiveExtractionRecord,
-    reason: &str,
+    reason: crate::reason_codes::CarriedReason,
     now: DateTime<Utc>,
 ) -> ArchiveExtractionRecord {
     let blocked = record.attempts >= MAX_ATTEMPTS;
@@ -1463,7 +1462,7 @@ fn failed_attempt(
 /// each such failure in a row.
 fn environment_failure(
     record: ArchiveExtractionRecord,
-    reason: &str,
+    reason: crate::reason_codes::CarriedReason,
     now: DateTime<Utc>,
 ) -> ArchiveExtractionRecord {
     let environment_failures = record.environment_failures.saturating_add(1);
@@ -2334,12 +2333,12 @@ mod tests {
         let apply = |error: &AppError| match ArchiveExtractionFailureKind::of(error) {
             ArchiveExtractionFailureKind::Content => failed_attempt(
                 extracting.clone(),
-                ArchiveExtractionReason::Failed.code(),
+                ArchiveExtractionReason::Failed.into(),
                 now,
             ),
             ArchiveExtractionFailureKind::Environment => environment_failure(
                 extracting.clone(),
-                ArchiveExtractionReason::Failed.code(),
+                ArchiveExtractionReason::Failed.into(),
                 now,
             ),
         };

@@ -132,7 +132,7 @@ pub fn worker_accepts_dispatch(parked_jobs: usize) -> AppResult<()> {
         return Ok(());
     }
     Err(AppError::validation_refused_with_facts(
-        refusal::WorkerReason::TooManyParkedJobs.code(),
+        refusal::WorkerReason::TooManyParkedJobs,
         format!(
             "The transcode worker holds {parked_jobs} parked jobs; it is given no jobs while it holds more than {DISPATCH_PARKED_JOB_LIMIT}."
         ),
@@ -173,7 +173,7 @@ fn bounded_text(text: &str, max: usize) -> String {
 
 fn not_parked(worker_id: &str, job_id: &str) -> AppError {
     AppError::not_found_reason(
-        refusal::WorkerReason::ParkedJobNotFound.code(),
+        refusal::WorkerReason::ParkedJobNotFound,
         format!("transcode worker {worker_id} holds no parked job {job_id}"),
     )
 }

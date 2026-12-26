@@ -433,30 +433,35 @@ const EVALUATOR_WRITABLE_STATES: &[LifecycleCandidateState] = &[
 ///
 /// A repeat match deliberately has no reason of its own: `state_reason` answers
 /// "why is the candidate in this state", and a continuing membership has not
-/// changed state. It stays [`FIRST_MATCH`] until something actually moves it.
+/// changed state. It stays [`CandidateReason::FirstMatch`] until something actually moves it.
 pub mod candidate_reason {
-    /// A subject started matching and a candidate was opened.
-    pub const FIRST_MATCH: &str = "first_match";
-    /// The subject stopped matching.
-    pub const NO_MATCH: &str = "no_match";
-    /// The rule's matcher changed, so the candidate's revision no longer
-    /// describes what the rule means (RFC 7.1).
-    pub const REVISION_SUPERSEDED: &str = "revision_superseded";
-    /// A global or per-rule exclusion now covers the subject.
-    pub const EXCLUDED: &str = "excluded";
-    /// The rule's library scope no longer covers the subject — either the scope
-    /// was re-pointed at other libraries, or the subject left the catalog.
-    pub const OUT_OF_SCOPE: &str = "out_of_scope";
-    /// The subject still matches but the rule now decides different actions
-    /// for it. The old candidate closes with this reason, and the candidate
-    /// that replaces it carries the reason too when it keeps the old grace
-    /// clock.
-    pub const ACTIONS_CHANGED: &str = "actions_changed";
-    /// The subject is still in scope, but the evaluation the candidate
-    /// belongs to is gone: the title no longer keeps files under that
-    /// quality profile, or no longer has more than one. The execution code
-    /// of the same name reads the same.
-    pub const QUALITY_PROFILE_GONE: &str = "quality_profile_gone";
+    crate::reason_codes! {
+        /// Why the evaluator put a candidate in the state it is in.
+        pub enum CandidateReason {
+            /// A subject started matching and a candidate was opened.
+            FirstMatch => "first_match",
+            /// The subject stopped matching.
+            NoMatch => "no_match",
+            /// The rule's matcher changed, so the candidate's revision no longer
+            /// describes what the rule means (RFC 7.1).
+            RevisionSuperseded => "revision_superseded",
+            /// A global or per-rule exclusion now covers the subject.
+            Excluded => "excluded",
+            /// The rule's library scope no longer covers the subject — either the scope
+            /// was re-pointed at other libraries, or the subject left the catalog.
+            OutOfScope => "out_of_scope",
+            /// The subject still matches but the rule now decides different actions
+            /// for it. The old candidate closes with this reason, and the candidate
+            /// that replaces it carries the reason too when it keeps the old grace
+            /// clock.
+            ActionsChanged => "actions_changed",
+            /// The subject is still in scope, but the evaluation the candidate
+            /// belongs to is gone: the title no longer keeps files under that
+            /// quality profile, or no longer has more than one. The execution code
+            /// of the same name reads the same.
+            QualityProfileGone => "quality_profile_gone",
+        }
+    }
 }
 
 // ── Instance gates ──────────────────────────────────────────────────────────
@@ -844,7 +849,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    crate::error_reasons::lifecycle::EXCLUSION_NOT_FOUND,
+                    crate::LifecycleReason::ExclusionNotFound,
                     format!("lifecycle exclusion {id} not found"),
                 )
             })?;
@@ -1541,7 +1546,7 @@ impl AppUseCase {
         }])
         .map_err(|error| {
             AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_COMPILE_FAILED,
+                crate::LifecycleReason::RuleCompileFailed,
                 format!("lifecycle rule {} failed to compile: {error}", rule_set.id),
             )
         })?;
@@ -2315,7 +2320,7 @@ impl AppUseCase {
     /// encloses, from the decisions this evaluation already made.
     ///
     /// The marker only ever holds: the executor blocks a marked candidate with
-    /// [`super::execution_reason::ACTIONS_CONFLICT`] before building any step,
+    /// [`super::execution_reason::ExecutionReason::ActionsConflict`] before building any step,
     /// and an evaluation that finds the conflict gone clears it, after which
     /// the candidate runs through the full execution recheck as any other. A
     /// row is written only when its marker changes, with the same
@@ -2450,9 +2455,9 @@ impl AppUseCase {
             // its main profile alone) closes like a subject that left scope,
             // with a reason that says so.
             let reason = if subjects_in_scope.contains(candidate.subject_id.as_str()) {
-                candidate_reason::QUALITY_PROFILE_GONE
+                candidate_reason::CandidateReason::QualityProfileGone.code()
             } else {
-                candidate_reason::OUT_OF_SCOPE
+                candidate_reason::CandidateReason::OutOfScope.code()
             };
             // Not walked because its facet is turned off, not because it left
             // the rule's scope: it keeps its state and clocks.
@@ -2638,7 +2643,7 @@ impl AppUseCase {
                     .transition_candidate_state(
                         &candidate.id,
                         LifecycleCandidateState::Excluded,
-                        candidate_reason::EXCLUDED,
+                        candidate_reason::CandidateReason::Excluded.code(),
                         EVALUATOR_WRITABLE_STATES,
                         evaluation_time,
                     )
@@ -2664,7 +2669,7 @@ impl AppUseCase {
                 .transition_candidate_state(
                     &candidate.id,
                     LifecycleCandidateState::Canceled,
-                    candidate_reason::REVISION_SUPERSEDED,
+                    candidate_reason::CandidateReason::RevisionSuperseded.code(),
                     EVALUATOR_WRITABLE_STATES,
                     evaluation_time,
                 )
@@ -3032,7 +3037,7 @@ impl AppUseCase {
                             .transition_candidate_state(
                                 &candidate.id,
                                 LifecycleCandidateState::Canceled,
-                                candidate_reason::ACTIONS_CHANGED,
+                                candidate_reason::CandidateReason::ActionsChanged.code(),
                                 EVALUATOR_WRITABLE_STATES,
                                 evaluation_time,
                             )
@@ -3229,9 +3234,9 @@ impl AppUseCase {
                             match_generation: generation,
                             state: LifecycleCandidateState::Observing,
                             state_reason: if carried_clock.is_some() {
-                                candidate_reason::ACTIONS_CHANGED
+                                candidate_reason::CandidateReason::ActionsChanged.code()
                             } else {
-                                candidate_reason::FIRST_MATCH
+                                candidate_reason::CandidateReason::FirstMatch.code()
                             }
                             .to_string(),
                             state_cause_code: None,
@@ -3314,7 +3319,7 @@ impl AppUseCase {
                         .transition_candidate_state(
                             &candidate.id,
                             LifecycleCandidateState::Canceled,
-                            candidate_reason::NO_MATCH,
+                            candidate_reason::CandidateReason::NoMatch.code(),
                             EVALUATOR_WRITABLE_STATES,
                             evaluation_time,
                         )
@@ -3658,18 +3663,20 @@ impl AppUseCase {
         if connections.is_empty() {
             return Ok(LifecycleWatchContext {
                 freshness: WatchSignalFreshness::Unavailable(
-                    unknown_reason::NO_MEDIA_SERVER_CONNECTION,
+                    unknown_reason::UnknownReason::NoMediaServerConnection,
                 ),
                 linked_user_ids: HashSet::new(),
                 unswept_user_ids: HashSet::new(),
                 enabled_connection_ids: HashSet::new(),
-                audience: WatchSignalFreshness::Unavailable(unknown_reason::AUDIENCE_NOT_READ),
+                audience: WatchSignalFreshness::Unavailable(
+                    unknown_reason::UnknownReason::AudienceNotRead,
+                ),
                 favorite_connection_ids: HashSet::new(),
                 favorite_user_ids: HashSet::new(),
                 favorite_accounts: HashMap::new(),
                 favorite_unread_user_ids: HashSet::new(),
                 audience_favorites: WatchSignalFreshness::Unavailable(
-                    unknown_reason::AUDIENCE_FAVORITES_NOT_READ,
+                    unknown_reason::UnknownReason::AudienceFavoritesNotRead,
                 ),
                 plex_connected,
                 linked_accounts: HashMap::new(),
@@ -3691,18 +3698,20 @@ impl AppUseCase {
         }) {
             return Ok(LifecycleWatchContext {
                 freshness: WatchSignalFreshness::Unavailable(
-                    unknown_reason::SIGNAL_SYNC_INCOMPLETE,
+                    unknown_reason::UnknownReason::SignalSyncIncomplete,
                 ),
                 linked_user_ids: HashSet::new(),
                 unswept_user_ids: HashSet::new(),
                 enabled_connection_ids: enabled_connection_ids.clone(),
-                audience: WatchSignalFreshness::Unavailable(unknown_reason::AUDIENCE_NOT_READ),
+                audience: WatchSignalFreshness::Unavailable(
+                    unknown_reason::UnknownReason::AudienceNotRead,
+                ),
                 favorite_connection_ids: favorite_connection_ids.clone(),
                 favorite_user_ids: HashSet::new(),
                 favorite_accounts: HashMap::new(),
                 favorite_unread_user_ids: HashSet::new(),
                 audience_favorites: WatchSignalFreshness::Unavailable(
-                    unknown_reason::AUDIENCE_FAVORITES_NOT_READ,
+                    unknown_reason::UnknownReason::AudienceFavoritesNotRead,
                 ),
                 plex_connected,
                 linked_accounts: HashMap::new(),
@@ -3730,18 +3739,20 @@ impl AppUseCase {
         {
             return Ok(LifecycleWatchContext {
                 freshness: WatchSignalFreshness::Unavailable(
-                    unknown_reason::SIGNAL_SYNC_NEVER_SUCCEEDED,
+                    unknown_reason::UnknownReason::SignalSyncNeverSucceeded,
                 ),
                 linked_user_ids: HashSet::new(),
                 unswept_user_ids: HashSet::new(),
                 enabled_connection_ids: enabled_connection_ids.clone(),
-                audience: WatchSignalFreshness::Unavailable(unknown_reason::AUDIENCE_NOT_READ),
+                audience: WatchSignalFreshness::Unavailable(
+                    unknown_reason::UnknownReason::AudienceNotRead,
+                ),
                 favorite_connection_ids: favorite_connection_ids.clone(),
                 favorite_user_ids: HashSet::new(),
                 favorite_accounts: HashMap::new(),
                 favorite_unread_user_ids: HashSet::new(),
                 audience_favorites: WatchSignalFreshness::Unavailable(
-                    unknown_reason::AUDIENCE_FAVORITES_NOT_READ,
+                    unknown_reason::UnknownReason::AudienceFavoritesNotRead,
                 ),
                 plex_connected,
                 linked_accounts: HashMap::new(),
@@ -3755,17 +3766,21 @@ impl AppUseCase {
             .any(|last_success_at| !watch_signal_sweep_is_fresh(*last_success_at, now))
         {
             return Ok(LifecycleWatchContext {
-                freshness: WatchSignalFreshness::Unavailable(unknown_reason::SIGNALS_STALE),
+                freshness: WatchSignalFreshness::Unavailable(
+                    unknown_reason::UnknownReason::SignalsStale,
+                ),
                 linked_user_ids: HashSet::new(),
                 unswept_user_ids: HashSet::new(),
                 enabled_connection_ids: enabled_connection_ids.clone(),
-                audience: WatchSignalFreshness::Unavailable(unknown_reason::AUDIENCE_NOT_READ),
+                audience: WatchSignalFreshness::Unavailable(
+                    unknown_reason::UnknownReason::AudienceNotRead,
+                ),
                 favorite_connection_ids: favorite_connection_ids.clone(),
                 favorite_user_ids: HashSet::new(),
                 favorite_accounts: HashMap::new(),
                 favorite_unread_user_ids: HashSet::new(),
                 audience_favorites: WatchSignalFreshness::Unavailable(
-                    unknown_reason::AUDIENCE_FAVORITES_NOT_READ,
+                    unknown_reason::UnknownReason::AudienceFavoritesNotRead,
                 ),
                 plex_connected,
                 linked_accounts: HashMap::new(),
@@ -3882,9 +3897,9 @@ impl AppUseCase {
         // them out while reading as complete.
         if linked_user_ids.is_empty() || !unswept_user_ids.is_empty() {
             let reason = if unswept_user_ids.is_empty() {
-                unknown_reason::NO_LINKED_PARTICIPANTS
+                unknown_reason::UnknownReason::NoLinkedParticipants
             } else {
-                unknown_reason::PARTICIPANTS_NOT_YET_SWEPT
+                unknown_reason::UnknownReason::ParticipantsNotYetSwept
             };
             return Ok(LifecycleWatchContext {
                 freshness: WatchSignalFreshness::Unavailable(reason),
@@ -4003,7 +4018,9 @@ impl AppUseCase {
                     error = %error,
                     "audience reads could not be loaded; the anonymous watch facts are unknown"
                 );
-                return WatchSignalFreshness::Unavailable(unknown_reason::AUDIENCE_NOT_READ);
+                return WatchSignalFreshness::Unavailable(
+                    unknown_reason::UnknownReason::AudienceNotRead,
+                );
             }
         };
         let read_at: HashMap<&str, DateTime<Utc>> = reads
@@ -4018,7 +4035,7 @@ impl AppUseCase {
         if every_connection_read {
             WatchSignalFreshness::Fresh
         } else {
-            WatchSignalFreshness::Unavailable(unknown_reason::AUDIENCE_NOT_READ)
+            WatchSignalFreshness::Unavailable(unknown_reason::UnknownReason::AudienceNotRead)
         }
     }
 
@@ -4034,8 +4051,9 @@ impl AppUseCase {
         favorite_connection_ids: &HashSet<String>,
         now: DateTime<Utc>,
     ) -> (WatchSignalFreshness, HashSet<(String, String)>) {
-        let not_read =
-            WatchSignalFreshness::Unavailable(unknown_reason::AUDIENCE_FAVORITES_NOT_READ);
+        let not_read = WatchSignalFreshness::Unavailable(
+            unknown_reason::UnknownReason::AudienceFavoritesNotRead,
+        );
         if favorite_connection_ids.is_empty() {
             return (not_read, HashSet::new());
         }
@@ -4096,7 +4114,9 @@ impl AppUseCase {
     ) {
         let unread = || {
             std::borrow::Cow::Owned(LifecycleWatchContext {
-                audience: WatchSignalFreshness::Unavailable(unknown_reason::AUDIENCE_NOT_READ),
+                audience: WatchSignalFreshness::Unavailable(
+                    unknown_reason::UnknownReason::AudienceNotRead,
+                ),
                 ..context.clone()
             })
         };

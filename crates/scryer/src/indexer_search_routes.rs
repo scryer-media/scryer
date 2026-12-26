@@ -47,7 +47,7 @@ pub(crate) async fn download_indexer_search_artifacts_handler(
         Ok(request) => request,
         Err(error) => {
             return map_app_error(AppError::validation_refused(
-                crate::error_reasons::HTTP_RELEASE_DOWNLOAD_REQUEST_INVALID,
+                crate::error_reasons::HttpReason::ReleaseDownloadRequestInvalid,
                 format!("invalid release download request: {error}"),
             ));
         }

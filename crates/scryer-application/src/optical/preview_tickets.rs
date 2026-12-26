@@ -111,10 +111,10 @@ impl PreviewTickets {
 
 fn ticket_refusal(reason: refusal::OpticalReason) -> AppError {
     if reason == refusal::OpticalReason::PreviewTicketExpired {
-        AppError::validation_refused(reason.code(), "The preview file's ticket has lapsed.")
+        AppError::validation_refused(reason, "The preview file's ticket has lapsed.")
     } else {
         AppError::validation_refused(
-            refusal::OpticalReason::PreviewTicketInvalid.code(),
+            refusal::OpticalReason::PreviewTicketInvalid,
             "The ticket does not open this preview file.",
         )
     }
@@ -192,7 +192,7 @@ impl AppUseCase {
         let Some(row) = row else {
             state.tickets.forget(import_id);
             return Err(AppError::not_found_reason(
-                refusal::OpticalReason::ImportNotFound.code(),
+                refusal::OpticalReason::ImportNotFound,
                 "No optical import has this id.".to_string(),
             ));
         };

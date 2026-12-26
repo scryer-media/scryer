@@ -237,7 +237,7 @@ fn datastore_config_from_url(
 ) -> AppResult<DatastoreConfig> {
     let parsed = url::Url::parse(&raw_url).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::DATASTORE_URL_INVALID,
+            crate::error_reasons::DatastoreConnectionReason::UrlInvalid,
             format!("invalid SCRYER_DB_URL: {error}"),
         )
     })?;
@@ -259,7 +259,7 @@ fn datastore_config_from_url(
             ))
         }
         scheme => Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_URL_SCHEME_UNSUPPORTED,
+            crate::error_reasons::DatastoreConnectionReason::UrlSchemeUnsupported,
             format!(
                 "unsupported datastore URL scheme '{scheme}'; expected sqlite, postgres, or postgresql"
             ),
@@ -270,7 +270,7 @@ fn datastore_config_from_url(
 fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
     if url.host_str().is_none_or(|host| host.trim().is_empty()) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_HOST_REQUIRED,
+            crate::error_reasons::DatastoreConnectionReason::PostgresHostRequired,
             "PostgreSQL datastore URL must include a host".to_string(),
         ));
     }
@@ -278,7 +278,7 @@ fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
     let database_name = url.path().trim_start_matches('/').trim();
     if database_name.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_DATABASE_REQUIRED,
+            crate::error_reasons::DatastoreConnectionReason::PostgresDatabaseRequired,
             "PostgreSQL datastore URL must include a database name".to_string(),
         ));
     }
@@ -289,7 +289,7 @@ fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
         .map(|(_, value)| value.to_string());
     let Some(sslmode) = sslmode else {
         return Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_SSLMODE_REQUIRED,
+            crate::error_reasons::DatastoreConnectionReason::PostgresSslmodeRequired,
             "PostgreSQL datastore URL must include an explicit sslmode".to_string(),
         ));
     };
@@ -298,7 +298,7 @@ fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
         "disable" | "prefer" | "require" | "verify-ca" | "verify-full"
     ) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_SSLMODE_UNSUPPORTED,
+            crate::error_reasons::DatastoreConnectionReason::PostgresSslmodeUnsupported,
             format!(
                 "unsupported PostgreSQL sslmode '{sslmode}'; expected disable, prefer, require, verify-ca, or verify-full"
             ),
@@ -316,7 +316,7 @@ fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
         })
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::DATASTORE_POSTGRES_USERNAME_REQUIRED,
+                crate::error_reasons::DatastoreConnectionReason::PostgresUsernameRequired,
                 "PostgreSQL datastore requires SCRYER_DB_USER or a URL username".to_string(),
             )
         })?;
@@ -325,13 +325,13 @@ fn resolve_postgres_url(mut url: url::Url) -> AppResult<(String, String)> {
 
     url.set_username(&username).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_USERNAME_INVALID,
+            crate::error_reasons::DatastoreConnectionReason::PostgresUsernameInvalid,
             "failed to set PostgreSQL username on datastore URL".to_string(),
         )
     })?;
     url.set_password(Some(&password)).map_err(|_| {
         AppError::validation_refused(
-            crate::error_reasons::DATASTORE_POSTGRES_PASSWORD_INVALID,
+            crate::error_reasons::DatastoreConnectionReason::PostgresPasswordInvalid,
             "failed to set PostgreSQL password on datastore URL".to_string(),
         )
     })?;
@@ -349,7 +349,7 @@ fn postgres_password(url: &url::Url) -> AppResult<String> {
             .read_to_string_blocking(std::path::Path::new(&password_file))
             .map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_PASSWORD_FILE_UNREADABLE,
+                    crate::error_reasons::DatastoreConnectionReason::PasswordFileUnreadable,
                     format!(
                         "failed to read SCRYER_DB_PASSWORD_FILE {password_file}: {}",
                         error.words()
@@ -359,7 +359,7 @@ fn postgres_password(url: &url::Url) -> AppResult<String> {
         let password = password.trim_end().to_string();
         if password.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::DATASTORE_PASSWORD_FILE_EMPTY,
+                crate::error_reasons::DatastoreConnectionReason::PasswordFileEmpty,
                 "SCRYER_DB_PASSWORD_FILE did not contain a password".to_string(),
             ));
         }
@@ -374,7 +374,7 @@ fn postgres_password(url: &url::Url) -> AppResult<String> {
         .map(str::to_string)
         .filter(|password| !password.trim().is_empty())
         .ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::DATASTORE_POSTGRES_PASSWORD_REQUIRED, "PostgreSQL datastore requires SCRYER_DB_PASSWORD, SCRYER_DB_PASSWORD_FILE, or a URL password"
+            AppError::validation_refused(crate::error_reasons::DatastoreConnectionReason::PostgresPasswordRequired, "PostgreSQL datastore requires SCRYER_DB_PASSWORD, SCRYER_DB_PASSWORD_FILE, or a URL password"
                     .to_string())
         })
 }
@@ -2196,7 +2196,7 @@ pub async fn restore_prepared_backup_directory_to_datastore(
 ) -> AppResult<scryer_application::BackupRestorePreparedBundle> {
     match config.engine {
         DatastoreEngine::Sqlite => Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_DIRECTORY_RESTORE_ENGINE_UNSUPPORTED,
+            crate::error_reasons::RestoreReason::DirectoryEngineUnsupported,
             "prepared backup directory restore is only supported for PostgreSQL",
         )),
         DatastoreEngine::Postgres => {

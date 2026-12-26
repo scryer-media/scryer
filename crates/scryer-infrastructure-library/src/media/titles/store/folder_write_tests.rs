@@ -2,7 +2,6 @@
 //! with the full migration set, so the checks, the key column and the unique
 //! index are the ones that ship.
 
-use scryer_application::error_reasons::folder_ownership;
 use scryer_application::{AppError, TitleFolderWrite, TitleRepository};
 use scryer_domain::MediaFacet;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -80,7 +79,7 @@ async fn equal_folder_is_refused_with_its_code() {
         .assign_title_folders(&[TitleFolderWrite::assign("cinderwake", "/media/Emberfall")])
         .await
         .unwrap_err();
-    assert_eq!(reason(error), folder_ownership::FOLDER_ALREADY_OWNED_TITLE);
+    assert_eq!(reason(error), scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle.code());
     assert_eq!(folder_of(&pool, "cinderwake").await, (None, None));
 }
 
@@ -100,7 +99,7 @@ async fn folders_nested_either_way_are_refused() {
         .unwrap_err();
     assert_eq!(
         reason(inner),
-        folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE
+        scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code()
     );
     let outer = store
         .assign_title_folders(&[TitleFolderWrite::assign("outer", "/media")])
@@ -108,7 +107,7 @@ async fn folders_nested_either_way_are_refused() {
         .unwrap_err();
     assert_eq!(
         reason(outer),
-        folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE
+        scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code()
     );
 }
 
@@ -126,7 +125,7 @@ async fn windows_folders_differing_in_case_are_the_same_folder() {
         )])
         .await
         .unwrap_err();
-    assert_eq!(reason(error), folder_ownership::FOLDER_ALREADY_OWNED_TITLE);
+    assert_eq!(reason(error), scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle.code());
 }
 
 #[tokio::test]
@@ -163,7 +162,7 @@ async fn trailing_separator_and_unicode_variants_are_the_same_folder() {
             .unwrap_err();
         assert_eq!(
             reason(error),
-            folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
+            scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle.code(),
             "{folder}"
         );
     }
@@ -187,7 +186,7 @@ async fn a_library_root_is_never_a_title_folder() {
         .unwrap_err();
     assert_eq!(
         reason(error),
-        folder_ownership::CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER
+        scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::CannotClaimLibraryRootTitleFolder.code()
     );
 }
 
@@ -204,7 +203,7 @@ async fn a_stale_expected_folder_is_refused() {
         ])
         .await
         .unwrap_err();
-    assert_eq!(reason(error), folder_ownership::TITLE_FOLDER_CHANGED);
+    assert_eq!(reason(error), scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderChanged.code());
     assert_eq!(
         folder_of(&pool, "emberfall").await.0.as_deref(),
         Some("/media/Emberfall")
@@ -245,7 +244,7 @@ async fn two_titles_swap_folders_in_one_write() {
         ])
         .await
         .unwrap_err();
-    assert_eq!(reason(error), folder_ownership::TITLE_FOLDER_CHANGED);
+    assert_eq!(reason(error), scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderChanged.code());
     assert_eq!(
         folder_of(&pool, "emberfall").await.0.as_deref(),
         Some("/media/B")
@@ -272,7 +271,7 @@ async fn a_folder_check_refuses_what_the_write_would_and_writes_nothing() {
         .unwrap_err();
     assert_eq!(
         reason(error),
-        folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE
+        scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code()
     );
     // A title about to be created is checked as one with no folder.
     let error = store
@@ -283,7 +282,7 @@ async fn a_folder_check_refuses_what_the_write_would_and_writes_nothing() {
         .expecting(None)])
         .await
         .unwrap_err();
-    assert_eq!(reason(error), folder_ownership::FOLDER_ALREADY_OWNED_TITLE);
+    assert_eq!(reason(error), scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle.code());
     store
         .check_title_folder_writes(&[TitleFolderWrite::assign("cinderwake", "/media/Cinderwake")])
         .await
@@ -346,7 +345,7 @@ async fn a_title_recording_a_library_root_does_not_block_folders_inside_it() {
         .unwrap_err();
     assert_eq!(
         reason(error),
-        folder_ownership::CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER
+        scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::CannotClaimLibraryRootTitleFolder.code()
     );
     assert_eq!(
         folder_of(&pool, "emberfall").await.0.as_deref(),
@@ -377,7 +376,7 @@ async fn two_claims_of_one_folder_leave_exactly_one_owner() {
         .into_iter()
         .find_map(Result::err)
         .expect("one claim must lose");
-    assert_eq!(reason(loser), folder_ownership::FOLDER_ALREADY_OWNED_TITLE);
+    assert_eq!(reason(loser), scryer_application::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle.code());
     let owners: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM titles WHERE folder_path = '/media/Shared'")
             .fetch_one(&pool)
@@ -614,7 +613,7 @@ async fn a_new_title_clears_only_a_bound_row_that_is_an_ownership_conflict() {
         .unwrap_err();
     assert_eq!(
         reason(error),
-        crate::error_reasons::MEDIA_PENDING_IMPORT_UNRESOLVED
+        crate::error_reasons::TitleStoreReason::PendingImportUnresolved.code()
     );
     assert_eq!(pending_import_count(&pool, "other-bound-row").await, 1);
     let ashgrove: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM titles WHERE id = 'ashgrove'")

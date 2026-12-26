@@ -114,7 +114,7 @@ impl RootMoveCatalog for FakeCatalog {
             .contains(stored_path)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle,
                 format!("{stored_path} is already owned by another title"),
             ));
         }
@@ -1214,7 +1214,10 @@ async fn a_refused_destination_folder_stops_the_move_before_any_file_moves() {
 
     assert_eq!(
         error.validation_reason(),
-        Some(crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE)
+        Some(
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle
+                .code()
+        )
     );
     assert_eq!(std::fs::read(file.source()).unwrap(), b"hello world");
     assert!(

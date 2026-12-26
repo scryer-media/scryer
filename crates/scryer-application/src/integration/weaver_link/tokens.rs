@@ -56,7 +56,7 @@ pub fn weaver_link_transport(
             )
             .map_err(|message| {
                 crate::transport_proxy::record_transport_proxy_failure(proxy, &message);
-                AppError::validation_refused(WeaverLinkReason::Unreachable.code(), message)
+                AppError::validation_refused(WeaverLinkReason::Unreachable, message)
             })?
         }
     };

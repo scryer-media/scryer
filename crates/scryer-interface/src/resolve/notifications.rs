@@ -8,14 +8,14 @@ pub(crate) fn merge_omitted_notification_secrets(
     let mut incoming =
         scryer_codec::json::from_str::<serde_json::Value>(&incoming_json).map_err(|error| {
             scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_NOTIFICATION_JSON_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::NotificationJsonInvalid,
                 error.to_string(),
             )
         })?;
     let existing =
         scryer_codec::json::from_str::<serde_json::Value>(existing_json).map_err(|error| {
             scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_NOTIFICATION_JSON_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::NotificationJsonInvalid,
                 error.to_string(),
             )
         })?;
@@ -41,7 +41,7 @@ pub(crate) fn merge_omitted_notification_secrets(
 
     scryer_codec::json::to_string(&incoming).map_err(|error| {
         scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_NOTIFICATION_JSON_INVALID,
+            scryer_interface_core::refusal::InterfaceReason::NotificationJsonInvalid,
             error.to_string(),
         )
     })

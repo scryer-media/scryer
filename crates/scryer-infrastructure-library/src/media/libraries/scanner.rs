@@ -51,14 +51,14 @@ impl FileSystemLibraryScanner {
         let reading = Disk::process().follow(&root_path).await;
         if reading.exists() != Some(true) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_LIBRARY_PATH_UNAVAILABLE,
+                crate::error_reasons::LibraryStoreReason::PathUnavailable,
                 format!("library path error: {}", reading.describe_absence()),
             ));
         }
 
         if !reading.is(EntryKind::Directory) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_LIBRARY_PATH_NOT_DIRECTORY,
+                crate::error_reasons::LibraryStoreReason::PathNotDirectory,
                 "library path must be a directory",
             ));
         }
@@ -89,7 +89,7 @@ impl FileSystemLibraryScanner {
     ) -> AppResult<LibraryFileBatchReceiver> {
         if batch_size == 0 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_SCAN_BATCH_SIZE_INVALID,
+                crate::error_reasons::LibraryStoreReason::ScanBatchSizeInvalid,
                 "batch size must be greater than 0",
             ));
         }
@@ -509,7 +509,7 @@ impl LibraryScanner for FileSystemLibraryScanner {
             });
             listed.map_err(|err| {
                 AppError::validation_refused(
-                    crate::error_reasons::MEDIA_LIBRARY_PATH_UNAVAILABLE,
+                    crate::error_reasons::LibraryStoreReason::PathUnavailable,
                     format!("library path error: {}", err.words()),
                 )
             })?;

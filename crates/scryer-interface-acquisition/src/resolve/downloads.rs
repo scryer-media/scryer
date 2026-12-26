@@ -101,7 +101,7 @@ pub(crate) async fn queue_indexer_search_assignment(
         .map_err(to_gql_error)?
         .ok_or_else(|| {
             to_gql_error(AppError::not_found_reason(
-                scryer_interface_core::refusal::TITLE_NOT_FOUND,
+                scryer_interface_core::refusal::InterfaceReason::TitleNotFound,
                 format!("title {title_id}"),
             ))
         })?;
@@ -166,7 +166,7 @@ pub(crate) async fn queue_existing_title_download(
         .map_err(to_gql_error)?
         .ok_or_else(|| {
             to_gql_error(AppError::not_found_reason(
-                scryer_interface_core::refusal::TITLE_NOT_FOUND,
+                scryer_interface_core::refusal::InterfaceReason::TitleNotFound,
                 format!("title {title_id}"),
             ))
         })?;
@@ -229,7 +229,7 @@ pub(crate) async fn queue_replacement_release(
         .map_err(to_gql_error)?
         .ok_or_else(|| {
             to_gql_error(AppError::not_found_reason(
-                scryer_interface_core::refusal::TITLE_NOT_FOUND,
+                scryer_interface_core::refusal::InterfaceReason::TitleNotFound,
                 format!("title {title_id}"),
             ))
         })?;

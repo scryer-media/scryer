@@ -236,7 +236,7 @@ async fn restore_bundle_parts_into_postgres_pool(
             .filter(|table| row_counts.contains_key(*table))
         {
             let expected_rows = row_counts.get(table).ok_or_else(|| {
-            AppError::validation_refused(crate::error_reasons::DATASTORE_BACKUP_TABLE_SET_MISMATCH, format!(
+            AppError::validation_refused(crate::error_reasons::BackupReason::TableSetMismatch, format!(
                 "backup bundle table set does not match the current restore catalog: missing [{}], unexpected []",
                 table
             ))
@@ -252,7 +252,7 @@ async fn restore_bundle_parts_into_postgres_pool(
                 })?;
             if actual_rows as u64 != *expected_rows {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_RESTORED_TABLE_ROW_COUNT_MISMATCH,
+                    crate::error_reasons::RestoreReason::TableRowCountMismatch,
                     format!(
                         "restored table {table} row count mismatch: expected {expected_rows}, got {actual_rows}"
                     ),
@@ -270,7 +270,7 @@ async fn restore_bundle_parts_into_postgres_pool(
     if let Err(error) = result {
         tx.rollback().await.map_err(|rollback| {
             AppError::validation_refused(
-                scryer_application::restore_refusal::RESTORE_RECOVERY_REQUIRED,
+                scryer_application::restore_refusal::RestoreRefusal::RecoveryRequired,
                 format!("restore rollback failed: {rollback}"),
             )
         })?;
@@ -278,7 +278,7 @@ async fn restore_bundle_parts_into_postgres_pool(
     }
     tx.commit().await.map_err(|error| {
         AppError::validation_refused(
-            scryer_application::restore_refusal::RESTORE_RECOVERY_REQUIRED,
+            scryer_application::restore_refusal::RestoreRefusal::RecoveryRequired,
             format!("failed to commit PostgreSQL restore: {error}"),
         )
     })?;
@@ -812,7 +812,7 @@ async fn import_table_part(
             }
             query.execute(&mut **tx).await.map_err(|error| {
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_BACKUP_ROW_IMPORT_FAILED,
+                    crate::error_reasons::BackupReason::RowImportFailed,
                     format!("failed to import backup row for {table}:{line_number}: {error}"),
                 )
             })?;
@@ -934,20 +934,20 @@ fn blob_bytes(value: JsonValue) -> AppResult<Option<Vec<u8>>> {
                 .and_then(JsonValue::as_str)
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        crate::error_reasons::DATASTORE_BACKUP_BLOB_BYTES_MISSING,
+                        crate::error_reasons::BackupReason::BlobBytesMissing,
                         "backup blob payload is missing base64 bytes",
                     )
                 })?;
             STANDARD.decode_to_vec(encoded).map(Some).map_err(|_| {
                 AppError::validation_refused(
-                    crate::error_reasons::DATASTORE_BACKUP_BLOB_BASE64_INVALID,
+                    crate::error_reasons::BackupReason::BlobBase64Invalid,
                     "backup blob payload is invalid base64".to_string(),
                 )
             })
         }
         JsonValue::String(value) => Ok(Some(value.into_bytes())),
         _ => Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_BACKUP_BYTEA_UNSUPPORTED,
+            crate::error_reasons::BackupReason::ByteaUnsupported,
             "backup row contains an unsupported PostgreSQL bytea value",
         )),
     }

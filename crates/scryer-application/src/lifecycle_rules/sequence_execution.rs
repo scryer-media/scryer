@@ -19,9 +19,9 @@ use scryer_rules::lifecycle::LifecycleRulesEvaluator;
 
 use super::action_execution::execution_reason::ExecutionReason;
 use super::action_execution::{
-    ActionResult, CandidateOutcome, EXECUTION_LEASE_STALE_AFTER_MINUTES,
+    ActionResult, CandidateCancelReason, CandidateOutcome, EXECUTION_LEASE_STALE_AFTER_MINUTES,
     EXECUTOR_DUE_EXPECTED_STATES, LifecycleExecutionContext, LifecycleSequencePassBudget,
-    SafetyDecision, execution_reason,
+    SafetyDecision,
 };
 use super::action_sequence::{
     LifecycleActionCompletionPolicy, LifecycleActionSequence, LifecycleActionStep,
@@ -51,7 +51,7 @@ enum SequenceOutcome {
     Failed {
         step_id: String,
     },
-    Canceled(&'static str),
+    Canceled(CandidateCancelReason),
     Excluded,
     LeaseLost,
 }
@@ -64,7 +64,7 @@ enum SequenceStepResult {
         reason: ExecutionReason,
         cause: Option<&'static str>,
     },
-    Canceled(&'static str),
+    Canceled(CandidateCancelReason),
     Excluded,
 }
 
@@ -337,7 +337,7 @@ impl AppUseCase {
             .await
         {
             SafetyDecision::Hold(reason) => {
-                ExecutionReason::from_code(&candidate.state_reason) == Some(reason)
+                ExecutionReason::parse(&candidate.state_reason) == Some(reason)
             }
             _ => false,
         }
@@ -396,7 +396,7 @@ impl AppUseCase {
                         &candidate.id,
                         now,
                         LifecycleCandidateState::Blocked,
-                        execution_reason::UNKNOWN_AT_EXECUTION,
+                        ExecutionReason::UnknownAtExecution.code(),
                         None,
                         Utc::now(),
                     )
@@ -433,7 +433,7 @@ impl AppUseCase {
                         &candidate.id,
                         now,
                         LifecycleCandidateState::Blocked,
-                        execution_reason::UNKNOWN_AT_EXECUTION,
+                        ExecutionReason::UnknownAtExecution.code(),
                         None,
                         Utc::now(),
                     )
@@ -516,7 +516,7 @@ impl AppUseCase {
                         LifecycleCandidateState::Executing,
                         now,
                         LifecycleCandidateState::Succeeded,
-                        execution_reason::ACTION_SUCCEEDED,
+                        ExecutionReason::ActionSucceeded.code(),
                         Utc::now(),
                     )
                     .await?
@@ -570,7 +570,7 @@ impl AppUseCase {
                         &candidate.id,
                         now,
                         LifecycleCandidateState::Blocked,
-                        execution_reason::RETRY_PENDING,
+                        ExecutionReason::RetryPending.code(),
                         cause,
                         Utc::now(),
                     )
@@ -598,7 +598,7 @@ impl AppUseCase {
                         &candidate.id,
                         now,
                         LifecycleCandidateState::Canceled,
-                        reason,
+                        reason.code(),
                         None,
                         Utc::now(),
                     )
@@ -623,7 +623,7 @@ impl AppUseCase {
                         &candidate.id,
                         now,
                         LifecycleCandidateState::Excluded,
-                        crate::lifecycle_rules::evaluation::candidate_reason::EXCLUDED,
+                        crate::lifecycle_rules::evaluation::candidate_reason::CandidateReason::Excluded.code(),
                         None,
                         Utc::now(),
                     )
@@ -676,7 +676,7 @@ impl AppUseCase {
                         LifecycleCandidateState::Executing,
                         now,
                         LifecycleCandidateState::Failed,
-                        execution_reason::ACTION_FAILED,
+                        ExecutionReason::ActionFailed.code(),
                         Utc::now(),
                     )
                     .await?
@@ -1248,7 +1248,7 @@ impl AppUseCase {
                 Ok(SequenceStepResult::Excluded) => {
                     run.state = LifecycleActionStepState::Held;
                     run.hold_reason = Some(
-                        crate::lifecycle_rules::evaluation::candidate_reason::EXCLUDED.to_string(),
+                        crate::lifecycle_rules::evaluation::candidate_reason::CandidateReason::Excluded.code().to_string(),
                     );
                     run.finished_at = Some(Utc::now());
                     run.updated_at = Utc::now();
@@ -1455,7 +1455,7 @@ impl AppUseCase {
                     crate::settings::runtime::quality_profile_ids_equal(&profile.id, target)
                 }) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::lifecycle::QUALITY_PROFILE_NOT_FOUND,
+                        crate::LifecycleReason::QualityProfileNotFound,
                         format!("target quality profile '{target}' does not exist"),
                     ));
                 }
@@ -1867,7 +1867,7 @@ impl AppUseCase {
                 }
             }
             _ => Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::SEQUENCE_STEP_PARAMETERS_INVALID,
+                crate::LifecycleReason::SequenceStepParametersInvalid,
                 "lifecycle sequence step parameters are invalid",
             )),
         }
@@ -1915,7 +1915,7 @@ impl AppUseCase {
             || title.id != candidate.title_id
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
+                crate::LifecycleReason::QualityProfilePartialDeleteUnsupported,
                 "files of an added quality profile are deleted only for the whole title",
             ));
         }
@@ -1928,7 +1928,7 @@ impl AppUseCase {
             .filter(|_| !input.quality_profile.main)
         else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
+                crate::LifecycleReason::QualityProfilePartialDeleteUnsupported,
                 "the added quality profile to switch off is not known",
             ));
         };
@@ -2019,7 +2019,7 @@ impl AppUseCase {
             .await?
         else {
             return Ok(SequenceStepResult::Canceled(
-                execution_reason::QUALITY_PROFILE_GONE,
+                ExecutionReason::QualityProfileGone.into(),
             ));
         };
         let prior_choice = self
@@ -2729,7 +2729,7 @@ impl AppUseCase {
             .find(|previous| previous.kind == LifecycleActionStepKind::Unmonitor)
         else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::DELETE_FILES_UNMONITOR_STEP_MISSING,
+                crate::LifecycleReason::DeleteFilesUnmonitorStepMissing,
                 "DeleteFiles requires an earlier Unmonitor step".to_string(),
             ));
         };
@@ -2738,7 +2738,7 @@ impl AppUseCase {
         } = &unmonitor.parameters
         else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::DELETE_FILES_UNMONITOR_STEP_MISMATCH,
+                crate::LifecycleReason::DeleteFilesUnmonitorStepMismatch,
                 "DeleteFiles has an incompatible Unmonitor prerequisite".to_string(),
             ));
         };
@@ -2747,7 +2747,7 @@ impl AppUseCase {
             .await?
         {
             return Ok(SequenceStepResult::Canceled(
-                execution_reason::NO_MATCH_AT_EXECUTION,
+                ExecutionReason::NoMatchAtExecution.into(),
             ));
         }
 
@@ -2902,7 +2902,11 @@ impl AppUseCase {
                     .lifecycle_evaluation
                     .finish_action_run(&deletion_run)
                     .await?;
-                if reason == crate::lifecycle_rules::evaluation::candidate_reason::EXCLUDED {
+                if reason
+                    == CandidateCancelReason::from(
+                        crate::lifecycle_rules::evaluation::candidate_reason::CandidateReason::Excluded,
+                    )
+                {
                     Ok(SequenceStepResult::Excluded)
                 } else {
                     Ok(SequenceStepResult::Canceled(reason))

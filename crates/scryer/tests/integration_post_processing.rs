@@ -1405,7 +1405,7 @@ async fn a_disabled_custom_job_cannot_be_triggered() {
         }) => {
             assert_eq!(
                 reason,
-                scryer_application::error_reasons::jobs::SCHEDULED_SCRIPT_DISABLED
+                scryer_application::JobsReason::ScheduledScriptDisabled.code()
             );
             assert!(message.contains("disabled"), "{message}");
         }

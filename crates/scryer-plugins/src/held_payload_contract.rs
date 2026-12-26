@@ -8,6 +8,7 @@
 
 use std::fmt;
 
+use scryer_application::reason_codes::ReasonCode;
 use scryer_plugin_sdk::PluginDescriptor;
 use wasmparser::{Chunk, Parser, Payload};
 
@@ -27,15 +28,25 @@ pub(crate) enum HeldPayloadRefusal {
     ImportedNotDeclared,
 }
 
+#[cfg(test)]
 impl HeldPayloadRefusal {
-    #[cfg(test)]
     pub(crate) const ALL: [Self; 2] = [Self::DeclaredNotImported, Self::ImportedNotDeclared];
+}
 
-    /// The code the refusal travels with.
-    pub(crate) const fn reason(self) -> &'static str {
+/// Written out because the refusal displays as its sentence, not its code.
+impl ReasonCode for HeldPayloadRefusal {
+    fn code(self) -> &'static str {
         match self {
             Self::DeclaredNotImported => "PLUGIN_HELD_PAYLOAD_NOT_IMPORTED",
             Self::ImportedNotDeclared => "PLUGIN_HELD_PAYLOAD_NOT_DECLARED",
+        }
+    }
+
+    fn parse(code: &str) -> Option<Self> {
+        match code {
+            "PLUGIN_HELD_PAYLOAD_NOT_IMPORTED" => Some(Self::DeclaredNotImported),
+            "PLUGIN_HELD_PAYLOAD_NOT_DECLARED" => Some(Self::ImportedNotDeclared),
+            _ => None,
         }
     }
 }
@@ -176,11 +187,14 @@ mod tests {
     #[test]
     fn codes_are_distinct_and_prefixed() {
         assert_eq!(
-            HeldPayloadRefusal::ALL.map(HeldPayloadRefusal::reason),
+            HeldPayloadRefusal::ALL.map(HeldPayloadRefusal::code),
             [
                 "PLUGIN_HELD_PAYLOAD_NOT_IMPORTED",
                 "PLUGIN_HELD_PAYLOAD_NOT_DECLARED"
             ]
         );
+        for refusal in HeldPayloadRefusal::ALL {
+            assert_eq!(HeldPayloadRefusal::parse(refusal.code()), Some(refusal));
+        }
     }
 }

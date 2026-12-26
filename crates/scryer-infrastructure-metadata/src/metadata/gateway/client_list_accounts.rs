@@ -7,9 +7,8 @@ use base64_simd::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Utc};
 use reqwest::{Client, RequestBuilder, StatusCode};
 use scryer_application::lists::account_transport::{
-    ACCESS_DENIED, ListAccountAuthGateway, ListAccountCompleteRequest, ListAccountStartRequest,
-    ListAccountStartResponse, ListProviderAppConfig, PROVIDER_REJECTED, RECONNECT_REQUIRED,
-    rate_limited_failure,
+    AuthFailureCode as AuthFailure, ListAccountAuthGateway, ListAccountCompleteRequest,
+    ListAccountStartRequest, ListAccountStartResponse, ListProviderAppConfig, rate_limited_failure,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::ListAccountCredential;
@@ -791,57 +790,9 @@ impl Tokens {
     }
 }
 
-/// The account authentication failure codes this gateway raises. Each
-/// [`AuthFailure::code`] is one of the application's `AUTH_FAILURE_CODES`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AuthFailure {
-    AccessDenied,
-    AuthorizationFailed,
-    Busy,
-    InstanceAuthRequired,
-    InstanceAuthUnavailable,
-    InvalidProviderApp,
-    InvalidProviderResponse,
-    InvalidRequest,
-    ProviderNotConfigured,
-    ProviderRejected,
-    ProviderUnavailable,
-    ReconnectRequired,
-    RelayUnavailable,
-    TransportUnavailable,
-    UnsupportedExchange,
-    UnsupportedPoll,
-    UnsupportedProvider,
-    UnsupportedProviderApp,
-}
-
-impl AuthFailure {
-    fn code(self) -> &'static str {
-        match self {
-            Self::AccessDenied => ACCESS_DENIED,
-            Self::AuthorizationFailed => "authorization_failed",
-            Self::Busy => "busy",
-            Self::InstanceAuthRequired => "instance_auth_required",
-            Self::InstanceAuthUnavailable => "instance_auth_unavailable",
-            Self::InvalidProviderApp => "invalid_provider_app",
-            Self::InvalidProviderResponse => "invalid_provider_response",
-            Self::InvalidRequest => "invalid_request",
-            Self::ProviderNotConfigured => "provider_not_configured",
-            Self::ProviderRejected => PROVIDER_REJECTED,
-            Self::ProviderUnavailable => "provider_unavailable",
-            Self::ReconnectRequired => RECONNECT_REQUIRED,
-            Self::RelayUnavailable => "relay_unavailable",
-            Self::TransportUnavailable => "transport_unavailable",
-            Self::UnsupportedExchange => "unsupported_exchange",
-            Self::UnsupportedPoll => "unsupported_poll",
-            Self::UnsupportedProvider => "unsupported_provider",
-            Self::UnsupportedProviderApp => "unsupported_provider_app",
-        }
-    }
-}
-
+/// An account authentication failure, as the application names it.
 fn failure(code: AuthFailure) -> AppError {
-    scryer_application::lists::account_transport::auth_failure(code.code())
+    scryer_application::lists::account_transport::auth_failure(code)
 }
 fn require_value(value: &str, max: usize) -> AppResult<()> {
     if value.is_empty() || value.len() > max || value.bytes().any(|b| b <= 32 || b == 127) {

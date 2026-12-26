@@ -430,7 +430,7 @@ fn an_oversized_copy_is_shrunk_then_refused_in_the_same_format() {
     .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(reasons::PUSH_IMAGE_TOO_LARGE)
+        Some(reasons::OverlayReason::PushImageTooLarge.code())
     );
 
     // PNG is held to the same ceiling and steps.
@@ -458,7 +458,7 @@ fn an_oversized_copy_is_shrunk_then_refused_in_the_same_format() {
     .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(reasons::PUSH_IMAGE_TOO_LARGE)
+        Some(reasons::OverlayReason::PushImageTooLarge.code())
     );
 }
 
@@ -1725,7 +1725,7 @@ fn jpegs_cut_short_are_refused_as_truncated_by_masters_and_logos() {
     let whole = poster(ImageFormat::Jpeg, 400, 600);
     let cut = &whole[..whole.len() * 2 / 3];
     let pool = crate::media::images::processor::artwork_pool(2).unwrap();
-    let truncated = Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED);
+    let truncated = Some(crate::error_reasons::ImageDecodeReason::Truncated.code());
     let error = pool.install(|| encode_master(cut)).unwrap_err();
     assert_eq!(error.validation_reason(), truncated);
     let error = normalize_collection_logo(cut).unwrap_err();
@@ -2392,7 +2392,10 @@ fn a_refused_template_says_where_and_what() {
     // The forbidden element is on the third line, after two spaces.
     let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" data-scryer-version=\"1\">\n  <g/>\n  <script/>\n</svg>";
     let error = template::validate(svg).expect_err("script is refused");
-    assert_eq!(error.validation_reason(), Some(reasons::TEMPLATE_INVALID));
+    assert_eq!(
+        error.validation_reason(),
+        Some(reasons::OverlayReason::TemplateInvalid.code())
+    );
     assert_eq!(fact(&error, facts::ELEMENT).as_deref(), Some("script"));
     assert_eq!(fact(&error, facts::LINE).as_deref(), Some("3"));
     assert_eq!(fact(&error, facts::COLUMN).as_deref(), Some("3"));

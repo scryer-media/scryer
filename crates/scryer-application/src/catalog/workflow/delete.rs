@@ -28,11 +28,11 @@ fn title_cleanup_error(error: AppError) -> AppError {
         | AppError::RepositoryFailure { message, .. }
         | AppError::RepositoryFailed { message, .. } => AppError::RepositoryFailed {
             message,
-            reason: deletion_reason::CATALOG_CLEANUP_FAILED,
+            reason: deletion_reason::TitleDeleteReason::CatalogCleanupFailed.code(),
         },
         other => crate::delete_refusal::classify_validation(
             other,
-            deletion_reason::CATALOG_CLEANUP_FAILED,
+            deletion_reason::TitleDeleteReason::CatalogCleanupFailed,
         ),
     }
 }
@@ -441,7 +441,7 @@ impl AppUseCase {
                 .requires_typed_confirmation
             {
                 return Err(AppError::validation_refused(
-                    deletion_reason::TYPED_CONFIRMATION_REQUIRED,
+                    deletion_reason::TitleDeleteReason::TypedConfirmationRequired,
                     format!(
                         "typed confirmation is required; enter {}",
                         crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE,
@@ -483,7 +483,7 @@ impl AppUseCase {
         };
         let stale = || {
             AppError::validation_refused(
-                crate::delete_refusal::PREVIEW_STALE,
+                crate::delete_refusal::DeleteRefusal::PreviewStale,
                 "the other title's film file changed; preview the delete again",
             )
         };
@@ -613,7 +613,7 @@ impl AppUseCase {
     ) -> AppResult<DeleteTitlesJobAccepted> {
         if request.items.is_empty() {
             return Err(AppError::validation_refused(
-                deletion_reason::EMPTY_REQUEST,
+                deletion_reason::TitleDeleteReason::EmptyRequest,
                 "at least one title is required for deletion",
             ));
         }
@@ -625,7 +625,7 @@ impl AppUseCase {
             .try_lock_owned()
             .map_err(|_| {
                 AppError::validation_refused(
-                    deletion_reason::JOB_ALREADY_RUNNING,
+                    deletion_reason::TitleDeleteReason::JobAlreadyRunning,
                     "a title deletion job is already running",
                 )
             })?;
@@ -637,7 +637,7 @@ impl AppUseCase {
             .await
         {
             return Err(AppError::validation_refused(
-                deletion_reason::JOB_ALREADY_RUNNING,
+                deletion_reason::TitleDeleteReason::JobAlreadyRunning,
                 "a title deletion job is already running",
             ));
         }
@@ -675,13 +675,13 @@ impl AppUseCase {
         for item in &request.items {
             if item.title_id.trim().is_empty() {
                 return Err(AppError::validation_refused(
-                    deletion_reason::EMPTY_REQUEST,
+                    deletion_reason::TitleDeleteReason::EmptyRequest,
                     "title id is required",
                 ));
             }
             if !seen.insert(item.title_id.clone()) {
                 return Err(AppError::validation_refused(
-                    deletion_reason::DUPLICATE_TITLE,
+                    deletion_reason::TitleDeleteReason::DuplicateTitle,
                     format!("duplicate title id in delete request: {}", item.title_id),
                 ));
             }
@@ -694,7 +694,7 @@ impl AppUseCase {
                     .is_none()
             {
                 return Err(AppError::validation_refused(
-                    deletion_reason::CONFIRMATION_REQUIRED,
+                    deletion_reason::TitleDeleteReason::ConfirmationRequired,
                     format!(
                         "delete preview confirmation is required before deleting files on disk for title {}",
                         item.title_id
@@ -751,7 +751,7 @@ impl AppUseCase {
                 .requires_typed_confirmation
             {
                 return Err(AppError::validation_refused(
-                    deletion_reason::TYPED_CONFIRMATION_REQUIRED,
+                    deletion_reason::TitleDeleteReason::TypedConfirmationRequired,
                     format!(
                         "typed confirmation is required; enter {}",
                         crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE,
@@ -921,7 +921,7 @@ impl AppUseCase {
         for other in linked_film_files {
             let result = if requested_kept {
                 Err(AppError::validation_refused(
-                    deletion_reason::CATALOG_CLEANUP_FAILED,
+                    deletion_reason::TitleDeleteReason::CatalogCleanupFailed,
                     "a requested title was not deleted",
                 ))
             } else {
@@ -1032,7 +1032,7 @@ impl AppUseCase {
                 .filter(|value| !value.is_empty())
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        deletion_reason::CONFIRMATION_REQUIRED,
+                        deletion_reason::TitleDeleteReason::ConfirmationRequired,
                         "delete preview confirmation is required before deleting files on disk",
                     )
                 })?;
@@ -1470,7 +1470,7 @@ impl AppUseCase {
             .await
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    deletion_reason::IN_PROGRESS,
+                    deletion_reason::TitleDeleteReason::InProgress,
                     "title deletion is already in progress",
                 )
             })?;
@@ -3795,7 +3795,7 @@ mod title_delete_guard_tests {
                 .unwrap();
             assert_eq!(
                 error.validation_reason(),
-                Some(crate::title_delete::IN_PROGRESS)
+                Some(crate::title_delete::TitleDeleteReason::InProgress.code())
             );
             guard.activate();
             assert!(app.title_is_being_deleted("synthetic-title"));

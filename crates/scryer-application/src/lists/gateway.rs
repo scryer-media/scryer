@@ -554,7 +554,10 @@ mod reason_code_tests {
         assert_eq!(
             gateway_failure(
                 "fixture",
-                &crate::AppError::not_found_reason("LIST_SOURCE_NOT_OFFERED", "translated")
+                &crate::AppError::not_found_reason(
+                    crate::lists::refusal::ListReason::SourceNotOffered,
+                    "translated"
+                )
             )
             .class,
             ListFailureClass::NotFound

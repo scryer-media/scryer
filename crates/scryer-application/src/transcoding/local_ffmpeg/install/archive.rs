@@ -376,7 +376,7 @@ fn check_glibc(
         return Ok(());
     }
     Err(AppError::validation_refused_with_facts(
-        reasons.glibc_too_old.code(),
+        reasons.glibc_too_old,
         format!("this build needs glibc {required} or newer; this host has {host}"),
         vec![
             RefusalFact::new(refusal::HOST_GLIBC_FACT, host.to_string()),

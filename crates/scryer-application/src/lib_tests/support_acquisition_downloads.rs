@@ -3218,7 +3218,7 @@ pub(super) struct StubDownloadClient {
     pub(super) paused_requests: PausedDownloadRequests,
     pub(super) pause_error: Arc<Mutex<Option<String>>>,
     /// When set, every pause is refused with this coded reason.
-    pub(super) pause_refusal: Arc<Mutex<Option<&'static str>>>,
+    pub(super) pause_refusal: Arc<Mutex<Option<crate::torbox_refusal::TorboxRefusal>>>,
 }
 
 impl StubDownloadClient {

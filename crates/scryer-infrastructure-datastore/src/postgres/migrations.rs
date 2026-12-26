@@ -91,7 +91,7 @@ pub async fn run_migrations_with_hook_context(
 
     if matches!(mode, MigrationMode::ValidateOnly) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::DATASTORE_DATABASE_MIGRATION_CHECK_FAILED,
+            crate::error_reasons::MigrationReason::CheckFailed,
             format!(
                 "database migration check failed; pending PostgreSQL migrations: {}",
                 pending.join(", ")

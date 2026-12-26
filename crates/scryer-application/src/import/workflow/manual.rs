@@ -3710,7 +3710,7 @@ async fn execute_manual_series_movie_import(
                     Some(ImportErrorCode::PolicyMismatch),
                     Some(rejection.message),
                 ),
-                Some(rejection.recycle_reason),
+                Some(rejection.recycle_reason.code()),
                 rejection.declared_extent,
             ));
         }
@@ -4035,7 +4035,7 @@ async fn execute_manual_series_movie_import(
             None,
             None,
         ),
-        container_truncation.map(|_| crate::post_download_gate::ContainerTruncation::REASON_CODE),
+        container_truncation.map(|_| crate::MediaReason::ProbeContainerTruncated.code()),
         container_truncation.and_then(|truncation| truncation.declared_extent),
     ))
 }
@@ -4924,7 +4924,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                 results.push(with_container_truncation(
                     manual_import_file_result(mapping, true, Some(dest_path), None, None),
                     container_truncation
-                        .map(|_| crate::post_download_gate::ContainerTruncation::REASON_CODE),
+                        .map(|_| crate::MediaReason::ProbeContainerTruncated.code()),
                     container_truncation.and_then(|truncation| truncation.declared_extent),
                 ));
             }
@@ -6640,7 +6640,7 @@ mod manual_import_recovery_tests {
     fn a_disc_hold_fails_with_its_reason_code() {
         for code in [
             crate::error_reasons::disc::DiscImportReason::TitleUnclear.code(),
-            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+            crate::error_reasons::disc::DiscImportReason::RequestedTitleMissing.code(),
         ] {
             let held = disc_movie_result(code, "the disc is held");
             assert_eq!(held.reason_code.as_deref(), Some(code));

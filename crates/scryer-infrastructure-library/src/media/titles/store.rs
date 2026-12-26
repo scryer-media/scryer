@@ -355,7 +355,7 @@ impl TitleStore {
                         [] => Ok(None),
                         [existing_id] => load_title_tx(tx, existing_id, true).await,
                         _ => Err(AppError::validation_refused(
-                            crate::error_reasons::MEDIA_EXTERNAL_ID_AMBIGUOUS,
+                            crate::error_reasons::TitleStoreReason::ExternalIdAmbiguous,
                             "external ids already map to multiple titles".to_string(),
                         )),
                     }
@@ -936,7 +936,7 @@ impl TitleStore {
                 .await?;
                 if rows == 0 {
                     return Err(AppError::not_found_reason(
-                        crate::error_reasons::TITLE_NOT_FOUND,
+                        crate::error_reasons::TitleStoreReason::NotFound,
                         format!("title {id}"),
                     ));
                 }
@@ -991,7 +991,7 @@ impl TitleStore {
     ) -> AppResult<Title> {
         if name.is_none() && facet.is_none() && settings.is_none() && root_folder_id.is_none() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_TITLE_UPDATE_EMPTY,
+                crate::error_reasons::TitleStoreReason::UpdateEmpty,
                 "at least one title field must be provided".to_string(),
             ));
         }
@@ -1014,13 +1014,13 @@ impl TitleStore {
                 if let Some(name) = name {
                     let normalized = name.trim();
                     if normalized.is_empty() {
-                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_TITLE_NAME_EMPTY, "title name cannot be empty".to_string()));
+                        return Err(AppError::validation_refused(crate::error_reasons::TitleStoreReason::NameEmpty, "title name cannot be empty".to_string()));
                     }
                     title.name = normalized.to_string();
                 }
                 if let Some(facet) = facet {
                     if facet != title.facet {
-                        return Err(AppError::validation_refused(crate::error_reasons::MEDIA_TITLE_FACET_CHANGE_UNSUPPORTED, "changing a title facet is not supported because titles cannot move between libraries"
+                        return Err(AppError::validation_refused(crate::error_reasons::TitleStoreReason::FacetChangeUnsupported, "changing a title facet is not supported because titles cannot move between libraries"
                                 .to_string()));
                     }
                     title.facet = facet;
@@ -4527,7 +4527,7 @@ impl TitleRepository for TitleStore {
                         .await?;
                         if rows != chunk.len() as u64 {
                             return Err(AppError::not_found_reason(
-                                crate::error_reasons::TITLE_NOT_FOUND,
+                                crate::error_reasons::TitleStoreReason::NotFound,
                                 "a title in the batch no longer exists".to_string(),
                             ));
                         }
@@ -4614,7 +4614,7 @@ impl TitleRepository for TitleStore {
         let drop_tag_prefixes = drop_tag_prefixes.to_vec();
         if library_id.is_empty() || root_folder_id.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_TRANSFER_DESTINATION_REQUIRED,
+                crate::error_reasons::LibraryStoreReason::TransferDestinationRequired,
                 "a transfer needs both a destination library and a destination root".to_string(),
             ));
         }
@@ -4633,7 +4633,7 @@ impl TitleRepository for TitleStore {
                 .await?;
                 if library.is_none() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::MEDIA_DESTINATION_LIBRARY_NOT_FOUND,
+                        crate::error_reasons::LibraryStoreReason::DestinationLibraryNotFound,
                         format!("library {library_id} does not exist"),
                     ));
                 }
@@ -4807,7 +4807,7 @@ fn single_slug_match(mut titles: Vec<Title>, slug: &str) -> AppResult<Option<Tit
         0 => Ok(None),
         1 => Ok(titles.pop()),
         _ => Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_TITLE_SLUG_AMBIGUOUS,
+            crate::error_reasons::TitleStoreReason::SlugAmbiguous,
             format!("slug '{slug}' maps to multiple titles"),
         )),
     }
@@ -5709,7 +5709,7 @@ fn decode_title_tag_definition(row: &SqlRow) -> AppResult<TitleTagDefinition> {
 
 fn duplicate_title_tag_label_error(label: &str) -> AppError {
     AppError::validation_refused(
-        crate::error_reasons::TAG_ALREADY_EXISTS,
+        crate::error_reasons::TitleTagReason::AlreadyExists,
         format!("a tag named '{label}' already exists"),
     )
 }
@@ -5736,7 +5736,7 @@ async fn load_title_tag_definition_tx_or_not_found(
 ) -> AppResult<TitleTagDefinition> {
     load_title_tag_definition_tx(tx, id).await?.ok_or_else(|| {
         AppError::not_found_reason(
-            crate::error_reasons::MEDIA_TITLE_TAG_NOT_FOUND,
+            crate::error_reasons::TitleTagReason::NotFound,
             format!("title tag {id}"),
         )
     })
@@ -5778,7 +5778,7 @@ pub(crate) fn apply_user_tag_patch(
     let user_tag_count = tags.len();
     if !title_tag_count_allowed(user_tag_count, stored) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_TITLE_TAG_LIMIT_EXCEEDED,
+            crate::error_reasons::TitleTagReason::LimitExceeded,
             format!(
                 "a title can carry at most {MAX_USER_TAGS_PER_TITLE} tags; this change would leave it with {user_tag_count}"
             ),
@@ -7669,7 +7669,10 @@ async fn load_title_tx_or_not_found(
     load_title_tx(tx, id, include_external_ids)
         .await?
         .ok_or_else(|| {
-            AppError::not_found_reason(crate::error_reasons::TITLE_NOT_FOUND, format!("title {id}"))
+            AppError::not_found_reason(
+                crate::error_reasons::TitleStoreReason::NotFound,
+                format!("title {id}"),
+            )
         })
 }
 
@@ -7686,7 +7689,10 @@ async fn load_title_canonical_tx_or_not_found(
     )
     .await?
     .ok_or_else(|| {
-        AppError::not_found_reason(crate::error_reasons::TITLE_NOT_FOUND, format!("title {id}"))
+        AppError::not_found_reason(
+            crate::error_reasons::TitleStoreReason::NotFound,
+            format!("title {id}"),
+        )
     })
 }
 
@@ -7750,7 +7756,7 @@ async fn find_existing_title_for_create_tx(
             }
             _ => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::MEDIA_EXTERNAL_ID_AMBIGUOUS,
+                    crate::error_reasons::TitleStoreReason::ExternalIdAmbiguous,
                     "external ids already map to multiple titles".to_string(),
                 ));
             }
@@ -7806,7 +7812,7 @@ pub(crate) async fn create_or_get_title_preserving_options_tx(
                 }
                 if conditions.is_empty() {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::MEDIA_MOVIE_IDENTITY_UNSUPPORTED,
+                        crate::error_reasons::TitleStoreReason::MovieIdentityUnsupported,
                         "selected movie has no supported identity",
                     ));
                 }
@@ -7914,7 +7920,7 @@ async fn create_title_tx(
     .await?;
     if library.is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_FACET_LIBRARY_NOT_FOUND,
+            crate::error_reasons::LibraryStoreReason::FacetLibraryNotFound,
             format!(
                 "library {} does not exist for facet {}",
                 title.library_id,
@@ -8166,7 +8172,7 @@ async fn resolve_pending_import_for_created_title_tx(
         .await?;
         if rows != 1 {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_PENDING_IMPORT_UNRESOLVED,
+                crate::error_reasons::TitleStoreReason::PendingImportUnresolved,
                 format!(
                     "pending import {pending_import_id} could not be resolved for title {}",
                     title.id
@@ -8200,7 +8206,7 @@ async fn resolve_pending_import_for_created_title_tx(
     .await?;
     if rows != 1 {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_PENDING_IMPORT_UNRESOLVED,
+            crate::error_reasons::TitleStoreReason::PendingImportUnresolved,
             format!(
                 "pending import {pending_import_id} could not be resolved for title {}",
                 title.id

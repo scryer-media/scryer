@@ -180,7 +180,7 @@ fn invalid(message: impl Into<String>) -> AppError {
 /// value or field, each carried as its own fact beside the sentence.
 fn invalid_on(message: impl Into<String>, facts: &[(&'static str, &str)]) -> AppError {
     AppError::validation_refused_with_facts(
-        reasons::TEMPLATE_INVALID,
+        reasons::OverlayReason::TemplateInvalid,
         format!("overlay template: {}", message.into()),
         facts
             .iter()
@@ -193,7 +193,7 @@ fn invalid_on(message: impl Into<String>, facts: &[(&'static str, &str)]) -> App
 /// that does not carry them yet. Any other error is returned as it is.
 fn located(mut error: AppError, svg: &str, offset: u64) -> AppError {
     if let AppError::ValidationRefused { reason, facts, .. } = &mut error
-        && *reason == reasons::TEMPLATE_INVALID
+        && reasons::OverlayReason::parse(reason) == Some(reasons::OverlayReason::TemplateInvalid)
         && !facts.iter().any(|fact| fact.key == reasons::facts::LINE)
     {
         let (line, column) = line_and_column(svg, offset);

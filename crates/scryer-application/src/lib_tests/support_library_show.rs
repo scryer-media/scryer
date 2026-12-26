@@ -1,5 +1,18 @@
 use super::*;
 
+#[cfg(test)]
+mod fixture_reasons {
+    crate::reason_codes! {
+        /// A reason another crate defines, or one only these tests know.
+        pub(super) enum FixtureReason {
+            /// A new root names a path that is already configured.
+            RootIdRequired => "MEDIA_LIBRARY_ROOT_ID_REQUIRED",
+            /// The named series movie link is not stored.
+            SeriesMovieLinkNotFound => "MEDIA_SERIES_MOVIE_LINK_NOT_FOUND",
+        }
+    }
+}
+
 pub(super) struct MockLibraryRepo {
     pub(super) libraries: Arc<Mutex<Vec<Library>>>,
     /// How many `list` reads reached the store.
@@ -214,7 +227,7 @@ impl LibraryRepository for MockLibraryRepo {
                 && stored_paths.contains(&scryer_domain::normalize_library_root_path(&root.path))
             {
                 return Err(AppError::validation_refused(
-                    "MEDIA_LIBRARY_ROOT_ID_REQUIRED",
+                    fixture_reasons::FixtureReason::RootIdRequired,
                     format!("library root '{}' is already configured", root.path),
                 ));
             }
@@ -376,7 +389,7 @@ impl ShowRepository for MockShowRepo {
             .any(|existing| existing.id == link.series_movie_link_id)
         {
             return Err(crate::AppError::not_found_reason(
-                "MEDIA_SERIES_MOVIE_LINK_NOT_FOUND",
+                fixture_reasons::FixtureReason::SeriesMovieLinkNotFound,
                 format!("series movie link {}", link.series_movie_link_id),
             ));
         }

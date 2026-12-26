@@ -113,7 +113,7 @@ pub(crate) struct ArtworkEncodingSummary {
     /// Reason code for how the run stopped short of the backlog, when it
     /// did; the run records it as its outcome.
     #[serde(skip)]
-    pub outcome: Option<&'static str>,
+    pub outcome: Option<crate::reason_codes::CarriedReason>,
 }
 
 impl ArtworkEncodingSummary {
@@ -153,7 +153,7 @@ impl AppUseCase {
         &self,
         run: &JobRunRecord,
         summary: &ArtworkEncodingSummary,
-        phase: &'static str,
+        phase: crate::jobs::image_runs::ImageJobPhase,
         persisted_at: &mut Option<std::time::Instant>,
     ) -> AppResult<()> {
         let mut current = run.clone();
@@ -229,7 +229,7 @@ impl AppUseCase {
         .await
         .map_err(|error| AppError::RepositoryFailed {
             message: format!("artwork invocation failed: {error}"),
-            reason: crate::error_reasons::jobs::TASK_FAILED,
+            reason: crate::JobsReason::TaskFailed.code(),
         })?
     }
 
@@ -269,7 +269,7 @@ impl AppUseCase {
             }
             if !manual && !artwork_window_open(&now()) {
                 summary.reason = "Waiting for the next nightly window".into();
-                summary.outcome = Some(crate::ImageJobReason::OutsideWindow.code());
+                summary.outcome = Some(crate::ImageJobReason::OutsideWindow.into());
                 break;
             }
             if !self
@@ -284,7 +284,7 @@ impl AppUseCase {
                 self.artwork_progress(
                     run,
                     &summary,
-                    crate::jobs::image_runs::PHASE_WAITING_FOR_SCANS,
+                    crate::jobs::image_runs::ImageJobPhase::WaitingForScans,
                     &mut persisted_at,
                 )
                 .await?;
@@ -349,7 +349,7 @@ impl AppUseCase {
                 }
                 .into();
                 summary.outcome =
-                    (summary.failed > 0).then_some(crate::ImageJobReason::ImagesFailed.code());
+                    (summary.failed > 0).then_some(crate::ImageJobReason::ImagesFailed.into());
                 break;
             }
 
@@ -357,7 +357,7 @@ impl AppUseCase {
             self.artwork_progress(
                 run,
                 &summary,
-                crate::jobs::image_runs::PHASE_ENCODING,
+                crate::jobs::image_runs::ImageJobPhase::Encoding,
                 &mut persisted_at,
             )
             .await?;
@@ -423,7 +423,7 @@ impl AppUseCase {
             self.artwork_progress(
                 run,
                 &summary,
-                crate::jobs::image_runs::PHASE_ENCODING,
+                crate::jobs::image_runs::ImageJobPhase::Encoding,
                 &mut persisted_at,
             )
             .await?;
@@ -431,14 +431,14 @@ impl AppUseCase {
                 // Without a task identity we cannot safely exclude a panicking item and keep draining.
                 return Err(AppError::RepositoryFailed {
                     message: format!("artwork worker task failed: {error}"),
-                    reason: crate::error_reasons::jobs::TASK_FAILED,
+                    reason: crate::JobsReason::TaskFailed.code(),
                 });
             }
         }
         self.artwork_progress(
             run,
             &summary,
-            crate::jobs::image_runs::PHASE_ENCODING,
+            crate::jobs::image_runs::ImageJobPhase::Encoding,
             &mut persisted_at,
         )
         .await?;
@@ -451,7 +451,7 @@ impl AppUseCase {
     fn artwork_stopped(&self, summary: &mut ArtworkEncodingSummary) {
         if self.runtime.catalog.artwork_shutdown.is_cancelled() {
             summary.reason = "Stopped for shutdown; remaining artwork is pending".into();
-            summary.outcome = Some(crate::error_reasons::jobs::ARTWORK_ENCODING_SHUTTING_DOWN);
+            summary.outcome = Some(crate::JobsReason::ArtworkEncodingShuttingDown.into());
         } else {
             summary.reason = "Stopped on request; remaining artwork is pending".into();
         }

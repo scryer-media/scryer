@@ -651,7 +651,7 @@ async fn whole_title_delete_still_refuses_an_overlapping_title_folder() {
             .unwrap_err();
         assert_eq!(
             error.validation_reason(),
-            Some(crate::title_delete::FOLDER_OVERLAPS_TITLE),
+            Some(crate::title_delete::TitleDeleteReason::FolderOverlapsTitle.code()),
             "{other:?}: {error}"
         );
         setup.assert_leaves_present();
@@ -937,7 +937,8 @@ async fn delete_episode_files_rejects_a_stale_aggregate_fingerprint() {
         .expect_err("stale fingerprint must be rejected");
 
     assert!(
-        error.validation_reason() == Some(crate::delete_refusal::PREVIEW_STALE),
+        error.validation_reason()
+            == Some(crate::delete_refusal::DeleteRefusal::PreviewStale.code()),
         "expected a stale-preview validation error, got {error:?}"
     );
     assert_eq!(fixture.remaining_file_ids().await, vec![file_id]);

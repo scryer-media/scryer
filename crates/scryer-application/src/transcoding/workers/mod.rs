@@ -683,21 +683,21 @@ pub struct LocalWorkerStatus {
 
 pub fn not_found(id: &str) -> AppError {
     AppError::not_found_reason(
-        refusal::WorkerReason::NotFound.code(),
+        refusal::WorkerReason::NotFound,
         format!("transcode worker {id}"),
     )
 }
 
 pub fn name_taken(name: &str) -> AppError {
     AppError::validation_refused(
-        refusal::WorkerReason::NameTaken.code(),
+        refusal::WorkerReason::NameTaken,
         format!("Another transcode worker is named {name:?}."),
     )
 }
 
 pub fn limit_reached() -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::WorkerReason::LimitReached.code(),
+        refusal::WorkerReason::LimitReached,
         format!("At most {MAX_WORKERS} transcode workers can be registered."),
         vec![RefusalFact::new(
             refusal::MAX_WORKERS_FACT,
@@ -712,13 +712,13 @@ fn checked_name(name: &str) -> AppResult<String> {
     let name = name.trim().to_string();
     if name.is_empty() {
         return Err(AppError::validation_refused(
-            refusal::WorkerReason::NameRequired.code(),
+            refusal::WorkerReason::NameRequired,
             "A transcode worker needs a name.",
         ));
     }
     if name.chars().count() > MAX_NAME_CHARS {
         return Err(AppError::validation_refused(
-            refusal::WorkerReason::NameTooLong.code(),
+            refusal::WorkerReason::NameTooLong,
             format!("A transcode worker's name is at most {MAX_NAME_CHARS} characters."),
         ));
     }
@@ -726,7 +726,7 @@ fn checked_name(name: &str) -> AppResult<String> {
     // unique ignoring case, so none of those may be taken.
     if is_started_worker_id(&name.to_lowercase()) {
         return Err(AppError::validation_refused(
-            refusal::WorkerReason::NameReserved.code(),
+            refusal::WorkerReason::NameReserved,
             "A transcode worker's name may not hold a colon or be \"local\".",
         ));
     }
@@ -737,7 +737,7 @@ fn checked_name(name: &str) -> AppResult<String> {
 fn refuse_started_worker(id: &str) -> AppResult<()> {
     if is_started_worker_id(id) {
         return Err(AppError::validation_refused(
-            refusal::WorkerReason::StartedByScryer.code(),
+            refusal::WorkerReason::StartedByScryer,
             "Scryer starts this worker itself; change it through its SSH host or the local worker setting.",
         ));
     }
@@ -1206,7 +1206,7 @@ impl AppUseCase {
         let worker = self.transcode_worker(id).await?;
         if worker.revoked_at.is_some() {
             return Err(AppError::validation_refused(
-                refusal::WorkerReason::AlreadyRevoked.code(),
+                refusal::WorkerReason::AlreadyRevoked,
                 format!("Transcode worker {id} is already revoked."),
             ));
         }

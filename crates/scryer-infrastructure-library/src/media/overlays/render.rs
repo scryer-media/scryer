@@ -128,7 +128,7 @@ impl OverlayRenderer {
             .map(|_| ())
             .map_err(|error| {
                 AppError::validation_refused(
-                    scryer_application::overlays::reasons::TEMPLATE_INVALID,
+                    scryer_application::overlays::reasons::OverlayReason::TemplateInvalid,
                     format!("overlay template: {error}"),
                 )
             })
@@ -454,7 +454,7 @@ pub(crate) fn encode_push(
         }
         if steps == MAX_PUSH_SIZE_STEPS {
             return Err(AppError::validation_refused(
-                scryer_application::overlays::reasons::PUSH_IMAGE_TOO_LARGE,
+                scryer_application::overlays::reasons::OverlayReason::PushImageTooLarge,
                 format!(
                     "the poster is {} bytes at {width}x{height}, over the {max_bytes} bytes a pushed poster may have",
                     bytes.len(),
@@ -590,7 +590,7 @@ impl OverlayRenderer {
         )?;
         let tree = parse_tree(&resolved, &options).map_err(|error| {
             AppError::validation_refused(
-                scryer_application::overlays::reasons::TEMPLATE_INVALID,
+                scryer_application::overlays::reasons::OverlayReason::TemplateInvalid,
                 format!("overlay template: {error}"),
             )
         })?;
@@ -869,7 +869,7 @@ fn blend_over(over: [u8; 4], under: [u8; 4]) -> [u8; 4] {
 pub fn normalize_collection_logo(bytes: &[u8]) -> AppResult<Vec<u8>> {
     let Some(format) = sniff(bytes) else {
         return Err(AppError::validation_refused(
-            scryer_application::overlays::reasons::COLLECTION_LOGO_UNSUPPORTED,
+            scryer_application::overlays::reasons::OverlayReason::CollectionLogoUnsupported,
             "the logo is not an image Scryer can read",
         ));
     };
@@ -878,7 +878,7 @@ pub fn normalize_collection_logo(bytes: &[u8]) -> AppResult<Vec<u8>> {
         ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Webp
     ) {
         return Err(AppError::validation_refused(
-            scryer_application::overlays::reasons::COLLECTION_LOGO_UNSUPPORTED,
+            scryer_application::overlays::reasons::OverlayReason::CollectionLogoUnsupported,
             "logos may be PNG, JPEG or WebP images",
         ));
     }

@@ -170,6 +170,10 @@ pub mod overlays;
 pub mod persisted_records;
 pub mod plugin_failure;
 pub(crate) mod present_or_null;
+/// The serializer the reason macros name, so a crate that declares reasons
+/// needs no dependency of its own for it.
+#[doc(hidden)]
+pub use serde as __serde;
 pub mod reason_codes;
 pub mod reference_bundle;
 pub use download_submit_refusal::DownloadSubmitRefusal;
@@ -648,6 +652,7 @@ pub use integration::workflow::{
 };
 pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
+pub use jobs::reasons::JobsReason;
 pub use library::rename::{
     LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer, RenameApplyItemResult,
     RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy, RenameMissingMetadataPolicy,
@@ -663,6 +668,7 @@ pub(crate) use library::rename::{
     validate_title_folder_template,
 };
 pub use lifecycle_rules::maintainerr::MaintainerrImportReason;
+pub use lifecycle_rules::reasons::LifecycleReason;
 pub use location::backfill::start_full_hash_backfill_worker;
 pub use media::language::{
     MAX_SEARCH_LANGUAGES, METADATA_LANGUAGE_CODES, SEARCH_LANGUAGE_CODES,
@@ -703,9 +709,7 @@ pub use ports::{
 pub use quality::refusal::QualityReason;
 pub use request_rules::reasons::RequestRuleReason;
 pub use request_rules::{
-    ALL_FALLBACKS, ArbitratedShaping, Arbitration, ArbitrationReason, FALLBACK_ERROR,
-    FALLBACK_HELD, FALLBACK_LIBRARY_PERMISSION, FALLBACK_NO_RULE_MATCHED, FALLBACK_RULE_MANUAL,
-    FALLBACK_SHAPING_CONFLICT, FALLBACK_SHAPING_INVALID, LIBRARY_PERMISSION_DECIDER,
+    ArbitratedShaping, Arbitration, ArbitrationReason, LIBRARY_PERMISSION_DECIDER,
     PREFLIGHT_REQUEST_ID_PREFIX, REQUEST_MAX_LEASE_DAYS, RecordedVote, RequestDecisionReason,
     RequestDraft, RequestEvaluation, RequestEvaluationPurpose, RequestPreflight, RequestRuleDraft,
     RequestRulePreviewRequest, RequestRulePreviewResult, RequestRulePreviewSource,
@@ -714,8 +718,8 @@ pub use request_rules::{
     ShapedValue, ShapingRefusal, arbitrate, validate_lease_days, validate_tag_list,
 };
 pub use request_rules::{
-    FALLBACK_REPORT_CONFLICT, MEDIA_ISSUE_DECISION_REQUEST_ID_PREFIX, ReportArbitration,
-    ReportVerdict, RequestRuleKind, RequestRuleReportSample, arbitrate_report,
+    MEDIA_ISSUE_DECISION_REQUEST_ID_PREFIX, ReportArbitration, ReportVerdict, RequestFallback,
+    RequestRuleKind, RequestRuleReportSample, arbitrate_report,
 };
 pub use rules::arr_custom_format::ArrCustomFormatReason;
 pub use rules::refusal as rule_refusal;
@@ -1776,7 +1780,7 @@ impl AppError {
             // refusal keeps its own code.
             _ if self.is_indexer_monthly_limit_refusal() => self,
             // Asking the same client again gives the same answer.
-            _ if DownloadSubmitRefusal::of(&self).is_some() => self,
+            _ if DownloadSubmitRefusal::of_validation(&self).is_some() => self,
             _ => Self::DownloadSubmitUnavailable(self.to_string()),
         }
     }

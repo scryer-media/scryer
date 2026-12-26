@@ -43,20 +43,8 @@ impl From<IndexerClientUseOutcome> for IndexerClientRequestOutcomeValue {
 
 /// Reads a persisted outcome code back into its outcome. A code this build
 /// does not write maps to null rather than failing the whole client list.
-
 pub(crate) fn stored_outcome(code: &str) -> Option<IndexerClientRequestOutcomeValue> {
-    [
-        IndexerClientUseOutcome::CapsReady,
-        IndexerClientUseOutcome::SearchReady,
-        IndexerClientUseOutcome::SearchPartial,
-        IndexerClientUseOutcome::ArtifactReady,
-        IndexerClientUseOutcome::Refused,
-        IndexerClientUseOutcome::Unavailable,
-        IndexerClientUseOutcome::Failed,
-    ]
-    .into_iter()
-    .find(|outcome| outcome.code() == code)
-    .map(Into::into)
+    IndexerClientUseOutcome::parse(code).map(Into::into)
 }
 
 impl From<IndexerClientConfigurationInput> for IndexerClientConfiguration {

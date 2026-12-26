@@ -93,106 +93,55 @@ pub struct NetworkShareAccount {
     pub require_encryption: bool,
 }
 
-/// Why a network share request is refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum NetworkShareRefusal {
-    /// The server is not a host name or an address.
-    HostInvalid,
-    /// The share is not a single share name.
-    ShareInvalid,
-    /// The port is zero.
-    PortInvalid,
-    /// The account name, password or domain is too long.
-    AccountInvalid,
-    /// The share is already added.
-    AlreadyAdded,
-    /// The instance keeps no more shares.
-    Limit,
-    /// No stored share has that id.
-    NotFound,
-    /// A library root or the recycle bin lies on the share.
-    InUse,
-    /// The server's name was not found.
-    HostNotFound,
-    /// The server cannot be reached.
-    Unreachable,
-    /// The server refused the connection.
-    ConnectionRefused,
-    /// The server did not answer in time.
-    TimedOut,
-    /// The connection to the server was lost.
-    ConnectionLost,
-    /// The server refused the account name or password.
-    SignInRefused,
-    /// The server offered a guest session instead of the account.
-    GuestOnly,
-    /// The server cannot encrypt the connection.
-    EncryptionUnavailable,
-    /// The server has no share of that name.
-    ShareNotFound,
-    /// The account may not open the share.
-    AccessDenied,
-    /// The server's answer could not be trusted or read.
-    BadAnswer,
-    /// This build has no network share client.
-    NotBuiltIn,
-    /// The share could not be used, for a reason with no code of its own.
-    Failed,
+crate::reason_codes! {
+    /// Why a network share request is refused.
+    pub enum NetworkShareRefusal {
+        /// The server is not a host name or an address.
+        HostInvalid => "NETWORK_SHARE_HOST_INVALID",
+        /// The share is not a single share name.
+        ShareInvalid => "NETWORK_SHARE_NAME_INVALID",
+        /// The port is zero.
+        PortInvalid => "NETWORK_SHARE_PORT_INVALID",
+        /// The account name, password or domain is too long.
+        AccountInvalid => "NETWORK_SHARE_ACCOUNT_INVALID",
+        /// The share is already added.
+        AlreadyAdded => "NETWORK_SHARE_ALREADY_ADDED",
+        /// The instance keeps no more shares.
+        Limit => "NETWORK_SHARE_LIMIT",
+        /// No stored share has that id.
+        NotFound => "NETWORK_SHARE_NOT_FOUND",
+        /// A library root or the recycle bin lies on the share.
+        InUse => "NETWORK_SHARE_IN_USE",
+        /// The server's name was not found.
+        HostNotFound => "NETWORK_SHARE_HOST_NOT_FOUND",
+        /// The server cannot be reached.
+        Unreachable => "NETWORK_SHARE_UNREACHABLE",
+        /// The server refused the connection.
+        ConnectionRefused => "NETWORK_SHARE_CONNECTION_REFUSED",
+        /// The server did not answer in time.
+        TimedOut => "NETWORK_SHARE_TIMED_OUT",
+        /// The connection to the server was lost.
+        ConnectionLost => "NETWORK_SHARE_CONNECTION_LOST",
+        /// The server refused the account name or password.
+        SignInRefused => "NETWORK_SHARE_SIGN_IN_REFUSED",
+        /// The server offered a guest session instead of the account.
+        GuestOnly => "NETWORK_SHARE_GUEST_ONLY",
+        /// The server cannot encrypt the connection.
+        EncryptionUnavailable => "NETWORK_SHARE_ENCRYPTION_UNAVAILABLE",
+        /// The server has no share of that name.
+        ShareNotFound => "NETWORK_SHARE_SHARE_NOT_FOUND",
+        /// The account may not open the share.
+        AccessDenied => "NETWORK_SHARE_ACCESS_DENIED",
+        /// The server's answer could not be trusted or read.
+        BadAnswer => "NETWORK_SHARE_BAD_ANSWER",
+        /// This build has no network share client.
+        NotBuiltIn => "NETWORK_SHARE_NOT_BUILT_IN",
+        /// The share could not be used, for a reason with no code of its own.
+        Failed => "NETWORK_SHARE_FAILED",
+    }
 }
 
 impl NetworkShareRefusal {
-    /// Every refusal, for the test that keeps the wire strings distinct.
-    pub const ALL: [Self; 21] = [
-        Self::HostInvalid,
-        Self::ShareInvalid,
-        Self::PortInvalid,
-        Self::AccountInvalid,
-        Self::AlreadyAdded,
-        Self::Limit,
-        Self::NotFound,
-        Self::InUse,
-        Self::HostNotFound,
-        Self::Unreachable,
-        Self::ConnectionRefused,
-        Self::TimedOut,
-        Self::ConnectionLost,
-        Self::SignInRefused,
-        Self::GuestOnly,
-        Self::EncryptionUnavailable,
-        Self::ShareNotFound,
-        Self::AccessDenied,
-        Self::BadAnswer,
-        Self::NotBuiltIn,
-        Self::Failed,
-    ];
-
-    /// The stable code a client reads.
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::HostInvalid => "NETWORK_SHARE_HOST_INVALID",
-            Self::ShareInvalid => "NETWORK_SHARE_NAME_INVALID",
-            Self::PortInvalid => "NETWORK_SHARE_PORT_INVALID",
-            Self::AccountInvalid => "NETWORK_SHARE_ACCOUNT_INVALID",
-            Self::AlreadyAdded => "NETWORK_SHARE_ALREADY_ADDED",
-            Self::Limit => "NETWORK_SHARE_LIMIT",
-            Self::NotFound => "NETWORK_SHARE_NOT_FOUND",
-            Self::InUse => "NETWORK_SHARE_IN_USE",
-            Self::HostNotFound => "NETWORK_SHARE_HOST_NOT_FOUND",
-            Self::Unreachable => "NETWORK_SHARE_UNREACHABLE",
-            Self::ConnectionRefused => "NETWORK_SHARE_CONNECTION_REFUSED",
-            Self::TimedOut => "NETWORK_SHARE_TIMED_OUT",
-            Self::ConnectionLost => "NETWORK_SHARE_CONNECTION_LOST",
-            Self::SignInRefused => "NETWORK_SHARE_SIGN_IN_REFUSED",
-            Self::GuestOnly => "NETWORK_SHARE_GUEST_ONLY",
-            Self::EncryptionUnavailable => "NETWORK_SHARE_ENCRYPTION_UNAVAILABLE",
-            Self::ShareNotFound => "NETWORK_SHARE_SHARE_NOT_FOUND",
-            Self::AccessDenied => "NETWORK_SHARE_ACCESS_DENIED",
-            Self::BadAnswer => "NETWORK_SHARE_BAD_ANSWER",
-            Self::NotBuiltIn => "NETWORK_SHARE_NOT_BUILT_IN",
-            Self::Failed => "NETWORK_SHARE_FAILED",
-        }
-    }
-
     fn message(self) -> &'static str {
         match self {
             Self::HostInvalid => "the server is not a host name or an address",
@@ -253,9 +202,7 @@ impl From<ShareProblem> for NetworkShareRefusal {
 
 fn refuse(refusal: NetworkShareRefusal) -> AppError {
     match refusal {
-        NetworkShareRefusal::NotFound => {
-            AppError::not_found_reason(refusal.code(), refusal.message())
-        }
+        NetworkShareRefusal::NotFound => AppError::not_found_reason(refusal, refusal.message()),
         NetworkShareRefusal::HostInvalid
         | NetworkShareRefusal::ShareInvalid
         | NetworkShareRefusal::PortInvalid
@@ -275,9 +222,7 @@ fn refuse(refusal: NetworkShareRefusal) -> AppError {
         | NetworkShareRefusal::AccessDenied
         | NetworkShareRefusal::BadAnswer
         | NetworkShareRefusal::NotBuiltIn
-        | NetworkShareRefusal::Failed => {
-            AppError::validation_refused(refusal.code(), refusal.message())
-        }
+        | NetworkShareRefusal::Failed => AppError::validation_refused(refusal, refusal.message()),
     }
 }
 

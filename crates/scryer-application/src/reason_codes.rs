@@ -16,7 +16,7 @@ pub trait ReasonCode: Copy + Eq + 'static {
 }
 
 /// What an error constructor takes as its reason: a variant of an area's
-/// reasons, or the code of a reason that is still a string constant.
+/// reasons.
 pub trait IntoReasonCode {
     fn into_reason_code(self) -> &'static str;
 }
@@ -27,9 +27,75 @@ impl<R: ReasonCode> IntoReasonCode for R {
     }
 }
 
-impl IntoReasonCode for &'static str {
+/// The reason an error already names, carried on to another failure or to
+/// where it is stored. It is taken from an error or from a variant, never from
+/// text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CarriedReason(&'static str);
+
+impl CarriedReason {
+    /// The reason `error` names, of whichever area.
+    pub fn of(error: &crate::AppError) -> Option<Self> {
+        error.reason().map(Self)
+    }
+
+    /// The reason `error` names when it is a validation failure.
+    pub fn of_validation(error: &crate::AppError) -> Option<Self> {
+        error.validation_reason().map(Self)
+    }
+
+    /// The reason the disk service gave for a failed operation.
+    pub fn of_disk(error: &crate::disk::DiskError) -> Self {
+        Self(error.reason())
+    }
+
+    /// The reason the disk service gave for not placing a file.
+    pub fn of_disk_refusal(refused: crate::disk::Refused) -> Self {
+        Self(refused.reason())
+    }
+
+    /// Why a reading does not say what is at a path: `None` when it does.
+    pub fn of_reading(reading: crate::disk::PathReading) -> Option<Self> {
+        reading.unknown_reason().map(Self)
+    }
+
+    /// Why an unreachable reading could not be taken.
+    pub fn of_unreachable(reading: crate::disk::PathReading) -> Option<Self> {
+        reading.unreachable_cause().map(Self)
+    }
+
+    /// The reason the shared transcode command builder refused arguments for.
+    pub fn of_command(refusal: &scryer_transcode_command::codes::Refusal) -> Self {
+        Self(refusal.code)
+    }
+
+    /// The stable code clients read.
+    pub const fn code(self) -> &'static str {
+        self.0
+    }
+}
+
+impl<R: ReasonCode> From<R> for CarriedReason {
+    fn from(reason: R) -> Self {
+        Self(reason.code())
+    }
+}
+
+impl IntoReasonCode for CarriedReason {
     fn into_reason_code(self) -> &'static str {
-        self
+        self.0
+    }
+}
+
+impl std::fmt::Display for CarriedReason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl Serialize for CarriedReason {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.0)
     }
 }
 
@@ -50,6 +116,7 @@ macro_rules! reason_codes {
             $($(#[$inner])* $variant,)+
         }
 
+        #[allow(dead_code)]
         impl $name {
             /// Every reason of the area.
             pub const ALL: &'static [Self] = &[$(Self::$variant,)+];
@@ -76,6 +143,12 @@ macro_rules! reason_codes {
             pub fn of(error: &$crate::AppError) -> Option<Self> {
                 error.reason().and_then(Self::parse)
             }
+
+            /// The reason a validation failure names, when it is one of the
+            /// area's.
+            pub fn of_validation(error: &$crate::AppError) -> Option<Self> {
+                error.validation_reason().and_then(Self::parse)
+            }
         }
 
         impl std::fmt::Display for $name {
@@ -84,8 +157,8 @@ macro_rules! reason_codes {
             }
         }
 
-        impl serde::Serialize for $name {
-            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        impl $crate::__serde::Serialize for $name {
+            fn serialize<S: $crate::__serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 serializer.serialize_str(self.code())
             }
         }
@@ -118,6 +191,7 @@ macro_rules! reason_union {
             $($(#[$inner])* $variant($area),)+
         }
 
+        #[allow(dead_code)]
         impl $name {
             /// The stable code clients read.
             pub const fn code(self) -> &'static str {
@@ -155,8 +229,8 @@ macro_rules! reason_union {
             }
         }
 
-        impl serde::Serialize for $name {
-            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        impl $crate::__serde::Serialize for $name {
+            fn serialize<S: $crate::__serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 serializer.serialize_str(self.code())
             }
         }
@@ -249,6 +323,14 @@ mod tests {
         }
     }
 
+    crate::reason_codes! {
+        /// A reason of another area.
+        enum OtherReason {
+            /// The only one.
+            Other => "OTHER",
+        }
+    }
+
     #[test]
     fn a_code_reads_as_its_variant_and_an_unknown_one_is_kept() {
         for (reason, code) in SampleReason::ALL.iter().zip(SampleReason::CODES) {
@@ -279,8 +361,25 @@ mod tests {
 
     #[test]
     fn an_errors_reason_is_read_only_when_it_is_the_areas() {
-        let of = |code| SampleReason::of(&crate::AppError::validation_refused(code, "no"));
-        assert_eq!(of("SAMPLE_FIRST"), Some(SampleReason::First));
-        assert_eq!(of("OTHER"), None);
+        let first = crate::AppError::validation_refused(SampleReason::First, "no");
+        let other = crate::AppError::validation_refused(OtherReason::Other, "no");
+        assert_eq!(SampleReason::of(&first), Some(SampleReason::First));
+        assert_eq!(SampleReason::of(&other), None);
+    }
+
+    #[test]
+    fn a_carried_reason_keeps_the_code_of_whichever_area_raised_it() {
+        let other = crate::AppError::not_found_reason(OtherReason::Other, "no");
+        let carried = CarriedReason::of(&other).expect("the error names a reason");
+        assert_eq!(carried.code(), "OTHER");
+        assert_eq!(
+            crate::AppError::validation_refused(carried, "again").validation_reason(),
+            Some("OTHER")
+        );
+        assert_eq!(CarriedReason::of_validation(&other), None);
+        assert_eq!(
+            CarriedReason::from(SampleReason::Second).code(),
+            "SAMPLE_SECOND"
+        );
     }
 }

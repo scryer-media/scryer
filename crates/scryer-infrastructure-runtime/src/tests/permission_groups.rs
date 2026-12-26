@@ -48,7 +48,7 @@ fn keep_an_administrator() -> AccessGuard {
     Arc::new(|before: &AdminCensus, after: &AdminCensus| {
         if before.has_full_admin() && !after.has_full_admin() {
             return Err(AppError::validation_refused(
-                refusal::LAST_ADMINISTRATOR,
+                refusal::GroupRefusal::LastAdministrator,
                 "no administrator left",
             ));
         }
@@ -281,7 +281,10 @@ async fn memberships_keep_every_source_and_count_each_user_once() {
         )
         .await
         .unwrap_err();
-    assert_eq!(reason(error), Some(refusal::MEMBERSHIP_OWNED_BY_SSO));
+    assert_eq!(
+        reason(error),
+        Some(refusal::GroupRefusal::MembershipOwnedBySso.code())
+    );
 }
 
 #[tokio::test]
@@ -314,7 +317,7 @@ async fn group_writes_refuse_taken_names_and_unknown_ids() {
         )
         .await
         .unwrap_err();
-    assert_eq!(reason(taken), Some(refusal::NAME_TAKEN));
+    assert_eq!(reason(taken), Some(refusal::GroupRefusal::NameTaken.code()));
 
     let unknown_library = store
         .apply_access_change(
@@ -331,7 +334,10 @@ async fn group_writes_refuse_taken_names_and_unknown_ids() {
         )
         .await
         .unwrap_err();
-    assert_eq!(reason(unknown_library), Some(refusal::LIBRARY_NOT_FOUND));
+    assert_eq!(
+        reason(unknown_library),
+        Some(refusal::GroupRefusal::LibraryNotFound.code())
+    );
 
     let unknown_group = store
         .apply_access_change(
@@ -343,7 +349,10 @@ async fn group_writes_refuse_taken_names_and_unknown_ids() {
         )
         .await
         .unwrap_err();
-    assert_eq!(reason(unknown_group), Some(refusal::NOT_FOUND));
+    assert_eq!(
+        reason(unknown_group),
+        Some(refusal::GroupRefusal::NotFound.code())
+    );
 
     let staff = store
         .list_groups(10, 0, GroupListParts::default())
@@ -363,7 +372,10 @@ async fn group_writes_refuse_taken_names_and_unknown_ids() {
         )
         .await
         .unwrap_err();
-    assert_eq!(reason(unknown_user), Some(refusal::MEMBER_NOT_FOUND));
+    assert_eq!(
+        reason(unknown_user),
+        Some(refusal::GroupRefusal::MemberNotFound.code())
+    );
     assert_eq!(
         store
             .list_groups(10, 0, all_group_parts())
@@ -414,7 +426,10 @@ async fn the_guard_counts_administrators_whose_permissions_come_from_a_group() {
         )
         .await
         .unwrap_err();
-    assert_eq!(reason(removal), Some(refusal::LAST_ADMINISTRATOR));
+    assert_eq!(
+        reason(removal),
+        Some(refusal::GroupRefusal::LastAdministrator.code())
+    );
 
     let emptied = group(
         "Admins",
@@ -432,7 +447,10 @@ async fn the_guard_counts_administrators_whose_permissions_come_from_a_group() {
         )
         .await
         .unwrap_err();
-    assert_eq!(reason(update), Some(refusal::LAST_ADMINISTRATOR));
+    assert_eq!(
+        reason(update),
+        Some(refusal::GroupRefusal::LastAdministrator.code())
+    );
 
     let deletion = store
         .apply_access_change(
@@ -443,7 +461,10 @@ async fn the_guard_counts_administrators_whose_permissions_come_from_a_group() {
         )
         .await
         .unwrap_err();
-    assert_eq!(reason(deletion), Some(refusal::LAST_ADMINISTRATOR));
+    assert_eq!(
+        reason(deletion),
+        Some(refusal::GroupRefusal::LastAdministrator.code())
+    );
 
     let sets = store
         .permission_sets_for_users(std::slice::from_ref(&deputy.id))
@@ -557,7 +578,10 @@ async fn two_concurrent_demotions_cannot_both_pass_the_guard() {
     let results = [left.unwrap(), right.unwrap()];
     assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
     let refused = results.into_iter().find_map(Result::err).unwrap();
-    assert_eq!(reason(refused), Some(refusal::LAST_ADMINISTRATOR));
+    assert_eq!(
+        reason(refused),
+        Some(refusal::GroupRefusal::LastAdministrator.code())
+    );
     assert!(store.admin_census().await.unwrap().has_full_admin());
 }
 

@@ -55,7 +55,11 @@ pub(super) struct Inspection {
     pub(super) diagnostics: Vec<ArrDiagnostic>,
 }
 
-fn error(code: &'static str, message: impl Into<String>, location: String) -> ArrDiagnostic {
+fn error(
+    code: codes::ArrDiagnosticCode,
+    message: impl Into<String>,
+    location: String,
+) -> ArrDiagnostic {
     ArrDiagnostic {
         code,
         severity: ArrDiagnosticSeverity::Error,
@@ -170,7 +174,7 @@ fn normalize_scores(
             diagnostics.push(ArrDiagnostic {
                 severity: ArrDiagnosticSeverity::Warning,
                 ..error(
-                    codes::SCORE_CONFLICT,
+                    codes::ArrDiagnosticCode::ScoreConflict,
                     "The exported score conflicts with trash_scores.default; choose a score explicitly.",
                     location,
                 )
@@ -195,14 +199,14 @@ fn normalize_format(
 ) -> Normalized {
     let Some(raw) = raw.0.as_ref() else {
         return Normalized::Refused(error(
-            codes::FORMAT_INVALID,
+            codes::ArrDiagnosticCode::FormatInvalid,
             "A custom format must be an object.",
             location.to_string(),
         ));
     };
     let Some(name) = string_value(&raw.name) else {
         return Normalized::Refused(error(
-            codes::FORMAT_NAME_MISSING,
+            codes::ArrDiagnosticCode::FormatNameMissing,
             "Custom format is missing a name.",
             format!("{location}.name"),
         ));
@@ -211,7 +215,7 @@ fn normalize_format(
         Some(Array::Items(items)) if !items.is_empty() => items,
         _ => {
             return Normalized::Refused(error(
-                codes::FORMAT_SPECIFICATIONS_MISSING,
+                codes::ArrDiagnosticCode::FormatSpecificationsMissing,
                 "Custom format is missing its specifications array.",
                 format!("{location}.specifications"),
             ));
@@ -220,7 +224,7 @@ fn normalize_format(
     let mut diagnostics = Vec::new();
     if raw_specifications.len() > MAX_SPECIFICATIONS {
         diagnostics.push(error(
-            codes::SPECIFICATIONS_TOO_MANY,
+            codes::ArrDiagnosticCode::SpecificationsTooMany,
             format!("A format may contain at most {MAX_SPECIFICATIONS} specifications."),
             format!("{location}.specifications"),
         ));
@@ -234,7 +238,7 @@ fn normalize_format(
         let spec_location = format!("{location}.specifications[{index}]");
         let Some(value) = value.0.as_ref() else {
             diagnostics.push(error(
-                codes::SPECIFICATION_INVALID,
+                codes::ArrDiagnosticCode::SpecificationInvalid,
                 "Specification must be an object.",
                 spec_location,
             ));
@@ -250,7 +254,7 @@ fn normalize_format(
             (implementation, spec_name, fields)
         else {
             diagnostics.push(error(
-                codes::SPECIFICATION_INVALID,
+                codes::ArrDiagnosticCode::SpecificationInvalid,
                 "Specification needs implementation, name, and unique fields.",
                 spec_location,
             ));
@@ -258,7 +262,7 @@ fn normalize_format(
         };
         if flag_invalid(&value.negate) || flag_invalid(&value.required) {
             diagnostics.push(error(
-                codes::SPECIFICATION_INVALID,
+                codes::ArrDiagnosticCode::SpecificationInvalid,
                 "Specification needs implementation, name, and unique fields.",
                 spec_location,
             ));

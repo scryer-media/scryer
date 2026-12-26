@@ -228,31 +228,31 @@ mod tests {
 
     #[test]
     fn every_recorded_outcome_code_reads_back_as_its_outcome() {
-        for code in scryer_application::indexer_clients::usage::ALL {
+        for recorded in scryer_application::indexer_clients::IndexerClientUseOutcome::ALL {
+            let code = recorded.code();
             let outcome = stored_outcome(code).expect("recorded code maps to an outcome");
-            let expected = match *code {
-                scryer_application::indexer_clients::usage::CAPS_READY => {
+            let expected = match recorded {
+                scryer_application::indexer_clients::IndexerClientUseOutcome::CapsReady => {
                     IndexerClientRequestOutcomeValue::CapsReady
                 }
-                scryer_application::indexer_clients::usage::SEARCH_READY => {
+                scryer_application::indexer_clients::IndexerClientUseOutcome::SearchReady => {
                     IndexerClientRequestOutcomeValue::SearchReady
                 }
-                scryer_application::indexer_clients::usage::SEARCH_PARTIAL => {
+                scryer_application::indexer_clients::IndexerClientUseOutcome::SearchPartial => {
                     IndexerClientRequestOutcomeValue::SearchPartial
                 }
-                scryer_application::indexer_clients::usage::ARTIFACT_READY => {
+                scryer_application::indexer_clients::IndexerClientUseOutcome::ArtifactReady => {
                     IndexerClientRequestOutcomeValue::ArtifactReady
                 }
-                scryer_application::indexer_clients::usage::REFUSED => {
+                scryer_application::indexer_clients::IndexerClientUseOutcome::Refused => {
                     IndexerClientRequestOutcomeValue::Refused
                 }
-                scryer_application::indexer_clients::usage::UNAVAILABLE => {
+                scryer_application::indexer_clients::IndexerClientUseOutcome::Unavailable => {
                     IndexerClientRequestOutcomeValue::Unavailable
                 }
-                scryer_application::indexer_clients::usage::FAILED => {
+                scryer_application::indexer_clients::IndexerClientUseOutcome::Failed => {
                     IndexerClientRequestOutcomeValue::Failed
                 }
-                other => panic!("unmapped recorded outcome code {other}"),
             };
             assert!(outcome == expected, "{code} read back as the wrong outcome");
         }

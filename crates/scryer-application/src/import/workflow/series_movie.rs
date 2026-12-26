@@ -338,7 +338,7 @@ async fn carry_out_import_rejection(
 
     tracing::info!(
         title_id = %title.id,
-        code = rejection.recycle_reason,
+        code = rejection.recycle_reason.code(),
         ?disposition,
         "{}",
         rejection.message
@@ -386,7 +386,7 @@ async fn carry_out_import_rejection(
         source_video,
         "movie",
         artifact_result,
-        Some(rejection.recycle_reason),
+        Some(rejection.recycle_reason.code()),
         None,
         episode_artifacts,
     )
@@ -1633,16 +1633,16 @@ async fn hold_import_for_profile_slot_not_on_title(
     {
         return Ok(None);
     }
-    let code = crate::ImportReason::QualityProfileNotOnTitle.code();
+    let code = crate::ImportReason::QualityProfileNotOnTitle;
     tracing::info!(
         title_id = %title.id,
         profile_slot = %profile_slot,
-        code,
+        code = code.code(),
         "holding import for manual resolution: the title no longer has the quality profile it was grabbed for"
     );
     let result = ImportResult {
         decision: ImportDecision::Skipped,
-        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for_code(
+        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for(
             code,
         )),
         title_id: Some(title.id.clone()),
@@ -1730,17 +1730,18 @@ async fn hold_replacement_for_manual_resolution(
     source_video: &Path,
     source_size: i64,
     quality: Option<String>,
-    code: &'static str,
+    code: impl Into<crate::post_download_gate::ImportRejectionReason>,
     message: String,
     declared_extent: Option<scryer_media_types::DeclaredExtent>,
     started_at: DateTime<Utc>,
     // The narrower reason behind `code`, when the hold has one.
     detail: Option<&str>,
 ) -> AppResult<ImportResult> {
+    let code = code.into();
     tracing::info!(
         title_id = %title.id,
         file = %source_video.display(),
-        code,
+        code = code.code(),
         detail,
         "holding movie import for manual resolution"
     );
@@ -1752,7 +1753,7 @@ async fn hold_replacement_for_manual_resolution(
         source_video,
         "movie",
         "rejected",
-        Some(code),
+        Some(code.code()),
         None,
         &[],
     )
@@ -1760,7 +1761,7 @@ async fn hold_replacement_for_manual_resolution(
     let result = ImportResult {
         import_id: import_id.to_string(),
         decision: ImportDecision::Skipped,
-        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for_code(
+        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for(
             code,
         )),
         title_id: Some(title.id.clone()),
@@ -1783,9 +1784,11 @@ async fn hold_replacement_for_manual_resolution(
         // A truncated file's hold names its code, so the queue shows the
         // hold with its facts rather than only the sentence.
         reason_code: detail
-            .or((crate::MediaReason::parse(code)
-                == Some(crate::MediaReason::ProbeContainerTruncated))
-            .then_some(code))
+            .or((code
+                == crate::post_download_gate::ImportRejectionReason::Media(
+                    crate::MediaReason::ProbeContainerTruncated,
+                ))
+            .then_some(code.code()))
             .map(str::to_owned),
         needs_reconciliation: false,
         disc_copy_end: None,
@@ -1808,9 +1811,8 @@ async fn import_source_size(source_video: &Path) -> AppResult<i64> {
         PathReading::Known { len, .. } => Ok(len.unwrap_or(0) as i64),
         PathReading::Missing { .. } => Ok(0),
         reading => {
-            let cause = reading
-                .unknown_reason()
-                .unwrap_or(reason::DISK_PATH_UNREACHABLE);
+            let cause = crate::reason_codes::CarriedReason::of_reading(reading)
+                .unwrap_or(crate::MediaSourceUnreadableCause::Unreachable.into());
             Err(AppError::temporary_unavailable_reason(
                 cause,
                 format!(
@@ -2098,7 +2100,7 @@ async fn import_additional_movie_download(
             source_video,
             source_size,
             parsed.quality.clone(),
-            crate::ImportReason::DestinationOtherQualityProfile.code(),
+            crate::ImportReason::DestinationOtherQualityProfile,
             destination_other_profile_message(&dest_path),
             None,
             started_at,
@@ -2377,8 +2379,6 @@ fn is_disc_folder_clip(video: &Path) -> bool {
         || named(parent, "HVDVD_TS")
 }
 
-/// Recorded on the held import's artifact.
-const MOVIE_DOWNLOAD_HOLDS_EPISODES_CODE: &str = "movie_download_holds_episodes";
 
 /// Two different episodes is already a series: a feature with a sample or an
 /// extra names no episode at all.
@@ -2503,7 +2503,7 @@ async fn import_movie_download(
             &source_video,
             source_size,
             parsed.quality.clone(),
-            crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE,
+            crate::post_download_gate::ImportGateReason::DiscReviewRequired,
             message.to_string(),
             None,
             started_at,
@@ -2554,7 +2554,7 @@ async fn import_movie_download(
             &source_video,
             source_size,
             None,
-            MOVIE_DOWNLOAD_HOLDS_EPISODES_CODE,
+            crate::post_download_gate::ImportGateReason::MovieDownloadHoldsEpisodes,
             format!(
                 "This download holds {episode_files} episode files, not a movie. Automatic import is held; use Manual Import if it is the right content."
             ),
@@ -2715,7 +2715,7 @@ async fn import_movie_download(
     // An operator's import of a truncated file proceeds; its result names it.
     let container_truncation = prepared.accepted.container_truncation;
     let truncation_reason =
-        container_truncation.map(|_| crate::post_download_gate::ContainerTruncation::REASON_CODE);
+        container_truncation.map(|_| crate::MediaReason::ProbeContainerTruncated.code());
     let truncation_extent = container_truncation.and_then(|truncation| truncation.declared_extent);
 
     let ext =
@@ -2751,7 +2751,7 @@ async fn import_movie_download(
             &source_video,
             source_size,
             prepared.parsed.quality.clone(),
-            crate::ImportReason::DestinationOtherQualityProfile.code(),
+            crate::ImportReason::DestinationOtherQualityProfile,
             destination_other_profile_message(&dest_path),
             None,
             started_at,
@@ -2859,7 +2859,7 @@ async fn import_movie_download(
             &source_video,
             source_size,
             prepared.parsed.quality.clone(),
-            crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
+            crate::post_download_gate::ImportGateReason::ReplaceBlockedRuntimeMismatch,
             message,
             None,
             started_at,
@@ -3031,7 +3031,7 @@ async fn import_movie_download(
         .await;
     }
     if let Some(directive) = plan.blocklist_after_import.as_ref() {
-        tracing::info!(title_id = %title.id, code = directive.code, "{}", directive.reason);
+        tracing::info!(title_id = %title.id, code = directive.code.code(), "{}", directive.reason);
         crate::post_download_gate::blocklist_release_for_title(
             app,
             title,
@@ -3645,7 +3645,7 @@ async fn import_series_movie_download(
             &source_video,
             source_size,
             parsed.quality.clone(),
-            crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE,
+            crate::post_download_gate::ImportGateReason::DiscReviewRequired,
             message.to_string(),
             None,
             started_at,
@@ -3695,7 +3695,7 @@ async fn import_series_movie_download(
             &source_video,
             source_size,
             parsed.quality.clone(),
-            crate::ImportReason::DestinationOtherQualityProfile.code(),
+            crate::ImportReason::DestinationOtherQualityProfile,
             destination_other_profile_message(&dest_path),
             None,
             started_at,
@@ -3881,7 +3881,7 @@ async fn import_series_movie_download(
             &source_video,
             source_size,
             prepared.parsed.quality.clone(),
-            crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
+            crate::post_download_gate::ImportGateReason::ReplaceBlockedRuntimeMismatch,
             message,
             None,
             started_at,
@@ -4056,7 +4056,7 @@ async fn import_series_movie_download(
         .await;
     }
     if let Some(directive) = plan.blocklist_after_import.as_ref() {
-        tracing::info!(title_id = %title.id, code = directive.code, "{}", directive.reason);
+        tracing::info!(title_id = %title.id, code = directive.code.code(), "{}", directive.reason);
         crate::post_download_gate::blocklist_release_for_title(
             app,
             title,

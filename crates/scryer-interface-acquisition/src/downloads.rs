@@ -98,7 +98,7 @@ impl DownloadMutations {
             scryer_domain::download_identity::DownloadId::parse(input.download_id.as_str())
                 .ok_or_else(|| {
                     to_gql_error(AppError::validation_refused(
-                        scryer_interface_core::refusal::INTERFACE_DOWNLOAD_ID_INVALID,
+                        scryer_interface_core::refusal::InterfaceReason::DownloadIdInvalid,
                         "invalid canonical download id",
                     ))
                 })?;
@@ -218,7 +218,7 @@ impl DownloadMutations {
             .map_err(to_gql_error)?
             .ok_or_else(|| {
                 to_gql_error(AppError::not_found_reason(
-                    scryer_interface_core::refusal::TITLE_NOT_FOUND,
+                    scryer_interface_core::refusal::InterfaceReason::TitleNotFound,
                     format!("title {title_id}"),
                 ))
             })?;

@@ -15,7 +15,7 @@ pub(crate) fn proxy_link_setting(value: Option<i32>, field: &str) -> GqlResult<O
         .map(|value| {
             u16::try_from(value).map_err(|_| {
                 to_gql_error(AppError::validation_refused(
-                    scryer_interface_core::refusal::INTERFACE_CONFIG_VALUE_OUT_OF_RANGE,
+                    scryer_interface_core::refusal::InterfaceReason::ConfigValueOutOfRange,
                     format!("{field} must be between 0 and {}", u16::MAX),
                 ))
             })
@@ -48,7 +48,7 @@ pub(crate) fn parse_challenge_solver_protocol(
     raw.map(|value| {
         scryer_domain::ChallengeSolverProtocol::parse(value).ok_or_else(|| {
             to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_PROXY_PROTOCOL_UNSUPPORTED,
+                scryer_interface_core::refusal::InterfaceReason::ProxyProtocolUnsupported,
                 format!("unsupported proxy protocol '{value}'"),
             ))
         })
@@ -93,14 +93,14 @@ pub(crate) fn merge_omitted_provider_secrets(
     let mut incoming =
         scryer_codec::json::from_str::<serde_json::Value>(&incoming_json).map_err(|error| {
             scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_CONFIG_JSON_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::ConfigJsonInvalid,
                 error.to_string(),
             )
         })?;
     let existing =
         scryer_codec::json::from_str::<serde_json::Value>(existing_json).map_err(|error| {
             scryer_application::AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_CONFIG_JSON_INVALID,
+                scryer_interface_core::refusal::InterfaceReason::ConfigJsonInvalid,
                 error.to_string(),
             )
         })?;
@@ -126,7 +126,7 @@ pub(crate) fn merge_omitted_provider_secrets(
 
     scryer_codec::json::to_string(&incoming).map_err(|error| {
         scryer_application::AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CONFIG_JSON_INVALID,
+            scryer_interface_core::refusal::InterfaceReason::ConfigJsonInvalid,
             error.to_string(),
         )
     })
@@ -141,13 +141,13 @@ pub(crate) fn prepare_download_client_connection_test_config(
 ) -> scryer_application::AppResult<String> {
     let Some((existing_client_type, existing_json)) = existing else {
         return Err(AppError::not_found_reason(
-            scryer_interface_core::refusal::INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND,
+            scryer_interface_core::refusal::InterfaceReason::DownloadClientNotFound,
             format!("download client {id}"),
         ));
     };
     if !existing_client_type.eq_ignore_ascii_case(requested_client_type) {
         return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_DOWNLOAD_CLIENT_PROVIDER_MISMATCH,
+            scryer_interface_core::refusal::InterfaceReason::DownloadClientProviderMismatch,
             format!(
                 "download client {id} uses provider type '{existing_client_type}', not '{requested_client_type}'"
             ),

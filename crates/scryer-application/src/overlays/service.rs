@@ -1486,7 +1486,7 @@ impl AppPosterOverlayServices {
             && !crate::facet_definition_by_id(facet).is_some_and(|facet| facet.has_episodes)
         {
             return Err(AppError::validation_refused(
-                reasons::PREVIEW_FACET_UNKNOWN,
+                reasons::OverlayReason::PreviewFacetUnknown,
                 format!("an episode preview facet must be series or anime, not \"{facet}\""),
             ));
         }
@@ -2003,7 +2003,7 @@ pub fn episode_overlays_offered(facet: &MediaFacet) -> bool {
 /// belongs, or saved as a shape it does not have.
 fn shape_mismatch(template: &PosterOverlayTemplate, wanted: OverlayTemplateShape) -> AppError {
     AppError::validation_refused(
-        reasons::TEMPLATE_SHAPE_MISMATCH,
+        reasons::OverlayReason::TemplateShapeMismatch,
         format!(
             "overlay template {} is a {} template, not a {} template",
             template.name,
@@ -2097,7 +2097,10 @@ impl AppUseCase {
 
     pub(super) fn require_poster_overlays(&self) -> AppResult<&AppPosterOverlayServices> {
         self.poster_overlays().ok_or_else(|| {
-            AppError::validation_refused(reasons::UNAVAILABLE, "overlays are not available")
+            AppError::validation_refused(
+                reasons::OverlayReason::Unavailable,
+                "overlays are not available",
+            )
         })
     }
 
@@ -2246,7 +2249,7 @@ impl AppUseCase {
         }
         .ok_or_else(|| AppError::NotFoundReason {
             message: format!("media server connection {connection_id}"),
-            reason: reasons::PUSH_CONNECTION_NOT_FOUND,
+            reason: reasons::OverlayReason::PushConnectionNotFound.code(),
         })?;
         let supported = match connection.provider {
             MediaServerProvider::Plex => overlays.plex.is_some(),
@@ -2256,7 +2259,7 @@ impl AppUseCase {
         };
         if !supported {
             return Err(AppError::validation_refused(
-                reasons::PUSH_PROVIDER_UNSUPPORTED,
+                reasons::OverlayReason::PushProviderUnsupported,
                 format!(
                     "posters cannot be pushed to {} here",
                     connection.display_name
@@ -2298,7 +2301,7 @@ impl AppUseCase {
         else {
             return Err(AppError::NotFoundReason {
                 message: format!("library {library_id}"),
-                reason: reasons::LIBRARY_NOT_FOUND,
+                reason: reasons::OverlayReason::LibraryNotFound.code(),
             });
         };
         // A facet turned off for the instance is frozen: its overlays can be
@@ -2308,7 +2311,7 @@ impl AppUseCase {
             let Ok(facet) = &library.facet else {
                 return Err(AppError::NotFoundReason {
                     message: format!("library {library_id}"),
-                    reason: reasons::LIBRARY_NOT_FOUND,
+                    reason: reasons::OverlayReason::LibraryNotFound.code(),
                 });
             };
             self.ensure_facet_enabled(facet, "poster overlays").await?;
@@ -2322,7 +2325,7 @@ impl AppUseCase {
                 .filter(|facet| episode_overlays_offered(facet))
                 .ok_or_else(|| {
                     AppError::validation_refused(
-                        reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED,
+                        reasons::OverlayReason::EpisodeOverlaysFacetUnsupported,
                         format!(
                             "episode overlays are offered only for series and anime libraries, not {}",
                             library.library_name
@@ -2345,7 +2348,7 @@ impl AppUseCase {
         if let Some(Some(chosen)) = episode_template_id {
             if !library.facet.as_ref().is_ok_and(episode_overlays_offered) {
                 return Err(AppError::validation_refused(
-                    reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED,
+                    reasons::OverlayReason::EpisodeOverlaysFacetUnsupported,
                     format!(
                         "episode templates are offered only for series and anime libraries, not {}",
                         library.library_name
@@ -2393,7 +2396,7 @@ impl AppUseCase {
         let overlays = self.require_poster_overlays()?;
         if reconcile_interval_seconds < MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS {
             return Err(AppError::validation_refused(
-                reasons::RECONCILE_INTERVAL_TOO_SHORT,
+                reasons::OverlayReason::ReconcileIntervalTooShort,
                 format!(
                     "overlay reconcile interval must be at least {MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS} seconds"
                 ),
@@ -2431,7 +2434,7 @@ impl AppUseCase {
         let name = name.trim();
         if name.is_empty() {
             return Err(AppError::validation_refused(
-                reasons::TEMPLATE_NAME_EMPTY,
+                reasons::OverlayReason::TemplateNameEmpty,
                 "template name must not be empty",
             ));
         }
@@ -2508,7 +2511,7 @@ impl AppUseCase {
         let overlays = self.require_poster_overlays()?;
         if OverlayTemplateShape::of_default_template(template_id).is_some() {
             return Err(AppError::validation_refused(
-                reasons::TEMPLATE_DEFAULT_UNDELETABLE,
+                reasons::OverlayReason::TemplateDefaultUndeletable,
                 "a default template cannot be deleted",
             ));
         }
@@ -2570,7 +2573,7 @@ impl AppUseCase {
             && crate::facet_definition_by_id(facet).is_none()
         {
             return Err(AppError::validation_refused(
-                reasons::PREVIEW_FACET_UNKNOWN,
+                reasons::OverlayReason::PreviewFacetUnknown,
                 format!("preview facet must be movie, series or anime, not \"{facet}\""),
             ));
         }
@@ -2859,7 +2862,7 @@ use crate::lifecycle_rules::poster_badges::LifecycleItemBadges;
 fn template_not_found(template_id: &str) -> AppError {
     AppError::NotFoundReason {
         message: format!("overlay template {template_id}"),
-        reason: reasons::TEMPLATE_NOT_FOUND,
+        reason: reasons::OverlayReason::TemplateNotFound.code(),
     }
 }
 

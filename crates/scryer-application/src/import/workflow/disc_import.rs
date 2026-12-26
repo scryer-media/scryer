@@ -854,7 +854,7 @@ pub fn disc_pick_refusal(
         .is_some_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     if kept && status == ImportStatus::Completed {
         return Some(AppError::validation_refused(
-            DiscImportReason::TitleAlreadyPlaced.code(),
+            DiscImportReason::TitleAlreadyPlaced,
             DISC_TITLE_ALREADY_PLACED_PICK_MESSAGE,
         ));
     }
@@ -869,7 +869,7 @@ pub fn disc_pick_refusal(
         || (pick_is_disc && status.is_active() && !reconciles)
     {
         return Some(AppError::validation_refused(
-            DiscImportReason::OtherTitleQueued.code(),
+            DiscImportReason::OtherTitleQueued,
             DISC_OTHER_TITLE_QUEUED_MESSAGE,
         ));
     }
@@ -1659,7 +1659,7 @@ async fn complete_optical_title(
         })
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::optical::refusal::OpticalReason::ReadIncomplete.code(),
+                crate::optical::refusal::OpticalReason::ReadIncomplete,
                 "The optical import has no folder in the transcode scratch.",
             )
         })?;

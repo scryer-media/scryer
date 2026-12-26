@@ -421,10 +421,7 @@ fn overlaps(left: &Path, right: &Path) -> bool {
 }
 
 fn refused(reason: LinkedFolderReason, folder: &Path, why: impl std::fmt::Display) -> AppError {
-    AppError::validation_refused(
-        reason.code(),
-        format!("linked folder {}: {why}", folder.display()),
-    )
+    AppError::validation_refused(reason, format!("linked folder {}: {why}", folder.display()))
 }
 
 fn unavailable(folder: &Path, error: impl std::fmt::Display) -> AppError {
@@ -479,7 +476,7 @@ async fn overlaps_a_title_folder(app: &AppUseCase, folders: &[&Path]) -> AppResu
             if matches!(
                 error
                     .validation_reason()
-                    .and_then(FolderOwnershipReason::from_code),
+                    .and_then(FolderOwnershipReason::parse),
                 Some(
                     FolderOwnershipReason::FolderAlreadyOwnedTitle
                         | FolderOwnershipReason::FolderOverlapsFolderOwnedTitle

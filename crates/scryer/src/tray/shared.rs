@@ -1659,7 +1659,7 @@ mod tests {
             .transition(
                 &attempt.id,
                 scryer_application::RestoreJobPhase::Failed,
-                Some(scryer_application::restore_refusal::RESTORE_DEADLINE_EXCEEDED),
+                Some(scryer_application::restore_refusal::RestoreRefusal::DeadlineExceeded.into()),
             )
             .unwrap();
         supervisor.ensure_restore_idle().unwrap();

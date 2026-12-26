@@ -1280,11 +1280,11 @@ enum CopyKept {
 
 fn preview_refusal(reason: refusal::OpticalReason) -> AppError {
     use refusal::OpticalReason;
-    let refused = |message| AppError::validation_refused(reason.code(), message);
+    let refused = |message| AppError::validation_refused(reason, message);
     if reason == OpticalReason::PreviewNotFound {
-        AppError::not_found_reason(reason.code(), "The import has no such preview.".to_string())
+        AppError::not_found_reason(reason, "The import has no such preview.".to_string())
     } else if reason == OpticalReason::ImportNotFound {
-        AppError::not_found_reason(reason.code(), "No optical import has this id.".to_string())
+        AppError::not_found_reason(reason, "No optical import has this id.".to_string())
     } else if reason == OpticalReason::PreviewLimit {
         refused("The preview is past the import's preview bounds.")
     } else if reason == OpticalReason::PreviewUnavailable {
@@ -1300,14 +1300,14 @@ fn preview_refusal(reason: refusal::OpticalReason) -> AppError {
 
 fn not_ready() -> AppError {
     AppError::validation_refused(
-        refusal::OpticalReason::ImportNotReady.code(),
+        refusal::OpticalReason::ImportNotReady,
         "The disc's files are not all here.",
     )
 }
 
 fn limit_refused(bound: &'static str, value: impl ToString) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::OpticalReason::PreviewLimit.code(),
+        refusal::OpticalReason::PreviewLimit,
         "The preview is past the import's preview bounds.",
         vec![RefusalFact::new(bound, value.to_string())],
     )

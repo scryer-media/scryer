@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use scryer_application::{AppError, torbox_refusal};
+use scryer_application::{AppError, torbox_refusal::TorboxRefusal};
 
 /// Creates TorBox allows per lane in one window.
 pub const TORBOX_HOURLY_CREATE_LIMIT: usize = 60;
@@ -133,7 +133,7 @@ impl TorboxHourlyBudget {
             .front()
             .map_or_default(|oldest| (*oldest + self.window).saturating_duration_since(now));
         Err(AppError::temporary_unavailable_reason(
-            torbox_refusal::HOURLY_LIMIT,
+            TorboxRefusal::HourlyLimit,
             format!(
                 "TorBox allows {} {} creates an hour; the next may be sent in {}s",
                 self.limit,
@@ -298,7 +298,7 @@ mod tests {
         let error = budget
             .reserve(TorboxBudgetLane::UsenetCreate)
             .expect_err("lane is full");
-        assert_eq!(error.reason(), Some(torbox_refusal::HOURLY_LIMIT));
+        assert_eq!(error.reason(), Some(TorboxRefusal::HourlyLimit.code()));
         match error {
             AppError::TemporaryUnavailable { retry_after, .. } => {
                 assert_eq!(retry_after, Some(Duration::from_mins(50)));

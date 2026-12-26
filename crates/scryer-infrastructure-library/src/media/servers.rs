@@ -215,7 +215,7 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
                     .await?;
                     if rows == 0 {
                         return Err(AppError::not_found_reason(
-                            crate::error_reasons::MEDIA_SERVER_CONNECTION_NOT_FOUND,
+                            crate::error_reasons::MediaServerStoreReason::ConnectionNotFound,
                             format!("media server connection {}", connection.id),
                         ));
                     }
@@ -405,7 +405,7 @@ impl MediaServerConnectionRepository for MediaServerConnectionStore {
                     .await?;
                     if rows == 0 {
                         return Err(AppError::not_found_reason(
-                            crate::error_reasons::MEDIA_SERVER_CONNECTION_NOT_FOUND,
+                            crate::error_reasons::MediaServerStoreReason::ConnectionNotFound,
                             format!("media server connection {id}"),
                         ));
                     }
@@ -584,7 +584,7 @@ fn validate_playback_item_connection_ids(
 ) -> AppResult<()> {
     if items.iter().any(|item| item.connection_id != connection_id) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_PLAYBACK_CONNECTION_MISMATCH,
+            crate::error_reasons::MediaServerStoreReason::PlaybackConnectionMismatch,
             "playback mapping connection ID does not match persistence target",
         ));
     }

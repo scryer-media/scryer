@@ -86,8 +86,8 @@ scryer_codec::lenient_object! {
 }
 
 /// The codes of a list of GraphQL errors, in order. An error without a code,
-/// or of another shape, reads as [`WeaverErrorCode::Other`]; a value that is
-/// not a list has none.
+/// or of another shape, is read the way [`WeaverErrorCode::from_extension`]
+/// reads a missing code; a value that is not a list has none.
 #[derive(Debug, Default)]
 pub(super) struct ErrorCodes(Vec<WeaverErrorCode>);
 

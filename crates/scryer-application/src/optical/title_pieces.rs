@@ -811,7 +811,7 @@ pub(super) fn piece_refused(reason: OpticalPieceReason, ids: Vec<String>) -> cra
         }
     };
     crate::AppError::validation_refused_with_facts(
-        reason.as_str(),
+        reason,
         message,
         vec![crate::RefusalFact::list(
             super::refusal::TITLE_IDS_FACT,

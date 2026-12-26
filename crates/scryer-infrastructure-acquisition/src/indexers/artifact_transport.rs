@@ -382,7 +382,7 @@ impl IndexerArtifactTransport {
         let route = self.proxy_route(&config).await?;
         if route.proxy().is_some() && !artifact_domain_matches(&config.base_url, download_url) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH,
+                crate::error_reasons::ArtifactReason::OriginMismatch,
                 "Proxied download URL does not match the assigned indexer origin.",
             ));
         }
@@ -495,7 +495,7 @@ impl IndexerArtifactTransport {
         let route = self.proxy_route(&config).await?;
         if route.proxy().is_some() && !artifact_domain_matches(&config.base_url, download_url) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH,
+                crate::error_reasons::ArtifactReason::OriginMismatch,
                 "Proxied download URL does not match the assigned indexer origin.",
             ));
         }
@@ -976,7 +976,7 @@ impl IndexerArtifactTransport {
     ) -> AppResult<(Vec<u8>, Option<serde_json::Value>, Option<String>)> {
         let original = url::Url::parse(raw).map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID,
+                crate::error_reasons::ArtifactReason::UrlInvalid,
                 "Download artifact URL is invalid.",
             )
         })?;
@@ -989,7 +989,7 @@ impl IndexerArtifactTransport {
             }
             if !matches!(current.scheme(), "http" | "https") {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED,
+                    crate::error_reasons::ArtifactReason::RedirectSchemeUnsupported,
                     "Download artifact redirects must use HTTP(S) or magnet URLs.",
                 ));
             }
@@ -1031,7 +1031,7 @@ impl IndexerArtifactTransport {
             if response.status().is_redirection() {
                 if hops == 5 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED,
+                        crate::error_reasons::ArtifactReason::RedirectLimitExceeded,
                         "The download artifact exceeded the redirect limit.",
                     ));
                 }
@@ -1040,17 +1040,24 @@ impl IndexerArtifactTransport {
                     .get(reqwest::header::LOCATION)
                     .and_then(|v| v.to_str().ok())
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_MISSING_LOCATION, "Download artifact redirect was missing a location.")
+                        AppError::validation_refused(
+                            crate::error_reasons::ArtifactReason::RedirectMissingLocation,
+                            "Download artifact redirect was missing a location.",
+                        )
                     })?;
-                let next = response.url()
+                let next = response
+                    .url()
                     .join(loc)
                     .or_else(|_| url::Url::parse(loc))
                     .map_err(|_| {
-                        AppError::validation_refused(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID, "Download artifact redirect location was invalid.")
+                        AppError::validation_refused(
+                            crate::error_reasons::ArtifactReason::RedirectLocationInvalid,
+                            "Download artifact redirect location was invalid.",
+                        )
                     })?;
                 if !visited.insert(next.clone()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_LOOP,
+                        crate::error_reasons::ArtifactReason::RedirectLoop,
                         "The download artifact redirect looped.",
                     ));
                 }
@@ -1095,7 +1102,7 @@ impl IndexerArtifactTransport {
             return Ok((bytes, headers, final_url));
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_BUDGET_EXHAUSTED,
+            crate::error_reasons::ArtifactReason::RedirectBudgetExhausted,
             "The download artifact redirect loop was exhausted.",
         ))
     }
@@ -1117,7 +1124,7 @@ impl IndexerArtifactTransport {
     ) -> AppResult<ArtifactFetchResponse> {
         let mut current = url::Url::parse(raw).map_err(|_| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID,
+                crate::error_reasons::ArtifactReason::UrlInvalid,
                 "Download artifact URL is invalid.",
             )
         })?;
@@ -1126,7 +1133,7 @@ impl IndexerArtifactTransport {
         for hops in 0..=5 {
             if !matches!(current.scheme(), "http" | "https") {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_HTTP_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED,
+                    crate::error_reasons::ArtifactReason::HttpRedirectSchemeUnsupported,
                     "Download artifact redirects must use HTTP(S) URLs.",
                 ));
             }
@@ -1153,7 +1160,7 @@ impl IndexerArtifactTransport {
             if response.status().is_redirection() {
                 if hops == 5 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED,
+                        crate::error_reasons::ArtifactReason::RedirectLimitExceeded,
                         "The download artifact exceeded the redirect limit.",
                     ));
                 }
@@ -1162,13 +1169,20 @@ impl IndexerArtifactTransport {
                     .get(reqwest::header::LOCATION)
                     .and_then(|value| value.to_str().ok())
                     .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_MISSING_LOCATION, "Download artifact redirect was missing a location.")
+                        AppError::validation_refused(
+                            crate::error_reasons::ArtifactReason::RedirectMissingLocation,
+                            "Download artifact redirect was missing a location.",
+                        )
                     })?;
-                let next = response.url()
+                let next = response
+                    .url()
                     .join(location)
                     .or_else(|_| url::Url::parse(location))
                     .map_err(|_| {
-                        AppError::validation_refused(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID, "Download artifact redirect location was invalid.")
+                        AppError::validation_refused(
+                            crate::error_reasons::ArtifactReason::RedirectLocationInvalid,
+                            "Download artifact redirect location was invalid.",
+                        )
                     })?;
                 if next.scheme() == "magnet" && is_valid_magnet_uri(next.as_str()) {
                     let uri = next.to_string();
@@ -1181,7 +1195,7 @@ impl IndexerArtifactTransport {
                 }
                 if !visited.insert(next.clone()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_LOOP,
+                        crate::error_reasons::ArtifactReason::RedirectLoop,
                         "The download artifact redirect looped.",
                     ));
                 }
@@ -1210,7 +1224,7 @@ impl IndexerArtifactTransport {
             }));
         }
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_ARTIFACT_REDIRECT_BUDGET_EXHAUSTED,
+            crate::error_reasons::ArtifactReason::RedirectBudgetExhausted,
             "The download artifact redirect loop was exhausted.",
         ))
     }
@@ -1457,7 +1471,7 @@ pub(crate) fn classify(
     {
         if !looks_nzb(&bytes) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_RESOLVED_NZB_INVALID,
+                crate::error_reasons::NzbReason::ResolvedInvalid,
                 format!("{name} resolved invalid NZB bytes."),
             ));
         }
@@ -1488,7 +1502,7 @@ pub(crate) fn classify(
         });
     }
     Err(AppError::validation_refused(
-        crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_TYPE_UNSUPPORTED,
+        crate::error_reasons::ArtifactReason::TypeUnsupported,
         format!(
             "{name} resolved the download URL, but the result was not an NZB, magnet URI, or torrent file."
         ),
@@ -1696,7 +1710,7 @@ mod tests {
     use async_trait::async_trait;
     use chrono::Utc;
     use scryer_application::{IndexerConfigUpdate, IndexerQueryStats};
-    use scryer_outbound_http::INDEXER_PROWLARR_DISABLED;
+    use scryer_outbound_http::DestinationCooldownReason;
     use std::assert_matches;
     use std::sync::atomic::{AtomicU32, Ordering};
     use wiremock::matchers::{header, method, path};
@@ -1990,7 +2004,7 @@ mod tests {
             .unwrap_err();
             assert_eq!(
                 error.validation_reason(),
-                Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH)
+                Some(crate::error_reasons::ArtifactReason::OriginMismatch.code())
             );
             assert!(proxy.requests.lock().unwrap().is_empty());
         }
@@ -2027,7 +2041,8 @@ mod tests {
                             .destination_cooldown_reason(&DestinationKey::from(key))
                             .map(|(reason, _)| reason)
                             .as_deref(),
-                        (prowlarr_child && host == "api").then_some(INDEXER_PROWLARR_DISABLED),
+                        (prowlarr_child && host == "api")
+                            .then_some(DestinationCooldownReason::ProwlarrDisabled.code()),
                         "a refused grab keeps why, for Prowlarr's own answer about a child only"
                     );
                 } else {
@@ -2982,7 +2997,7 @@ mod tests {
         };
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH)
+            Some(crate::error_reasons::ArtifactReason::OriginMismatch.code())
         );
         assert!(server.received_requests().await.unwrap().is_empty());
         assert_eq!(stats.sent.load(Ordering::SeqCst), 0);
@@ -3681,7 +3696,7 @@ mod tests {
                 .expect_err(label);
             assert_eq!(
                 error.validation_reason(),
-                Some(crate::error_reasons::ACQUISITION_DOWNLOAD_ARTIFACT_TYPE_UNSUPPORTED),
+                Some(crate::error_reasons::ArtifactReason::TypeUnsupported.code()),
                 "{label}: {error:?}"
             );
         }
@@ -3695,7 +3710,7 @@ mod tests {
         .expect_err("an html page served as an NZB is refused");
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::ACQUISITION_RESOLVED_NZB_INVALID)
+            Some(crate::error_reasons::NzbReason::ResolvedInvalid.code())
         );
     }
 

@@ -164,13 +164,13 @@ fn monitoring_conflict(
     acts: &Option<MonitoringActsByTitle>,
     candidate: &LifecycleCandidate,
     sequence: &LifecycleActionSequence,
-) -> Option<&'static str> {
+) -> Option<ExecutionReason> {
     let own = MonitoringSides::of_sequence(sequence);
     if !own.monitors && !own.unmonitors {
         return None;
     }
     let Some(acts) = acts else {
-        return Some(execution_reason::UNKNOWN_AT_EXECUTION);
+        return Some(ExecutionReason::UnknownAtExecution);
     };
     acts.0
         .get(&candidate.title_id)
@@ -179,7 +179,7 @@ fn monitoring_conflict(
                 *rule_set_id != candidate.rule_set_id && own.opposes(theirs)
             })
         })
-        .then_some(execution_reason::MONITORING_CONFLICT)
+        .then_some(ExecutionReason::MonitoringConflict)
 }
 
 /// Failed attempts before a candidate is marked terminally failed.
@@ -226,382 +226,151 @@ pub(super) const EXECUTOR_DUE_EXPECTED_STATES: &[LifecycleCandidateState] = &[
 /// SCREAMING_SNAKE convention existed. A released code is never renamed, so
 /// this module keeps that one shape, and its test holds every code to it.
 pub mod execution_reason {
-    /// A stored hold or state reason the executor writes: one variant per condition, each with its stable stored code.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-    pub enum ExecutionReason {
-        /// The rule was disarmed, disabled, left observe mode, or its gate went
-        /// down between selection and execution.
-        RuleNotEligible,
-        /// Fresh re-evaluation at execution time no longer matches.
-        NoMatchAtExecution,
-        /// Fresh re-evaluation could not decide, or errored.
-        UnknownAtExecution,
-        /// A playback session on a configured media server is playing this title.
-        PlaybackHold,
-        /// A configured media server could not be asked about playback. Holds
-        /// destructive work only.
-        PlaybackUnknown,
-        /// A rule that reads a watch fact matched, and reading the subject's
-        /// items back from the media server found a play newer than the stored
-        /// facts, by an account the watch facts count.
-        WatchRecheckNewerPlay,
-        /// The media server's history names a play of the subject that the
-        /// stored facts credit to no account, such as one by an account that is
-        /// not linked to a Scryer user.
-        WatchRecheckUncreditedPlay,
-        /// The subject's items could not be read back from the media server
-        /// before acting on a watch fact.
-        WatchRecheckUnavailable,
-        /// A connected media server's library mapping has no item for the
-        /// subject (or one of its episodes with a file), so it could not be read
-        /// back there and no read was attempted.
-        WatchRecheckUnmapped,
-        /// Reading the subject's items back from the media server found an item
-        /// a counted account has made a favourite since the stored favourites
-        /// were read, for a rule that reads a favourite fact.
-        WatchRecheckNewerFavorite,
-        /// The title has a grab, download, or import in flight.
-        ActiveAcquisition,
-        /// Acquisition activity could not be ruled out.
-        AcquisitionUnknown,
-        /// A storage-pressure deletion owns the conservative global filesystem
-        /// guard. This is a hold because another worker will release it.
-        StorageDeletionInProgress,
-        /// The candidate's subject is not a level this build can act at.
-        ActionNotFullySupported,
-        /// The subject no longer exists in the catalog.
-        TitleMissing,
-        /// A location operation owns the title (FR-084); the action retries once
-        /// the operation releases it.
-        LocationOperationHold,
-        /// This rule's per-pass action-step allowance was spent by earlier
-        /// sequence steps. The candidate remains blocked for the next pass.
-        PassActionStepBudget,
-        /// The shared high-risk allowance was spent by earlier destructive
-        /// sequence steps. Reversible predecessors may still run in a later pass.
-        PassHighRiskStepBudget,
-        /// The action completed.
-        ActionSucceeded,
-        /// The postcondition already held; nothing was mutated.
-        AlreadySatisfied,
-        /// A transient failure was recorded; the candidate is due again.
-        RetryPending,
-        /// The attempt budget is exhausted or the failure was terminal.
-        ActionFailed,
-        /// An attempt's worker stopped before it finished; the abandoned lease was
-        /// reclaimed and its `running` action-run row closed out.
-        LeaseReclaimed,
-        /// A tag the action writes is no longer in the title-tag registry — an
-        /// administrator deleted it after the rule was authored. The candidate
-        /// holds rather than failing: redefining the tag makes the rule work again,
-        /// and writing a label nothing defines would put the catalog in a state the
-        /// assignment path itself refuses.
-        TagNotDefined,
-        /// Another rule in this same pass would write the opposite patch for the
-        /// same label on this title. Both candidates hold: whichever ran last would
-        /// win, so the outcome would depend on rule order rather than on what the
-        /// operator asked for, and that is an authoring mistake to surface rather
-        /// than a race to resolve.
-        TagPatchConflict,
-        /// A high-risk action on a season or episode subject whose files cannot
-        /// all be placed on that subject's episodes.
-        AmbiguousEpisodeFileCoverage,
-        /// The quality profile the rule decided names no single configured
-        /// profile now: it was renamed or removed after the rule was saved, or two
-        /// profiles share the name.
-        QualityProfileUnresolved,
-        /// The rule decided actions that cannot be applied together, such as
-        /// monitoring and unmonitoring, both moves, or a move and a delete.
-        /// Nothing is applied.
-        ActionsConflict,
-        /// The library a move names is not one configured library of the title's
-        /// kind now: it was renamed or removed after the rule was saved, or two
-        /// libraries share the name.
-        MoveLibraryUnresolved,
-        /// The library a move names holds another kind of title.
-        MoveLibraryFacetMismatch,
-        /// The root a move names is not a root of the title's library.
-        MoveRootNotInLibrary,
-        /// The move's plan was refused, or it went stale between the preview and
-        /// the start. The files stay where they are and the step retries.
-        MoveRefused,
-        /// What the rule decided for this subject cannot run as one sequence, such
-        /// as adding and removing the same tag, or a whole-title action decided
-        /// for a season or episode.
-        ActionsNotRunnable,
-        /// Fresh re-evaluation still matches but decides different actions than
-        /// the candidate carries. The next evaluation pass replaces the candidate.
-        ActionsChangedAtExecution,
-        /// The candidate carries an action its rule's current revision does not
-        /// declare. Nothing outside what the stored source can decide ever runs.
-        ActionNotDeclared,
-        /// Another rule recently did the opposite to this title's monitoring:
-        /// it monitored the title this rule would unmonitor or delete from, or
-        /// unmonitored or deleted from the title this rule would monitor. Acting
-        /// would undo the other rule's work, and the two would flip the title
-        /// every cycle, so whichever rule would act next holds instead.
-        MonitoringConflict,
-        /// The quality profile the candidate was decided for is no longer one of
-        /// the title's: it was removed or switched off since.
-        QualityProfileGone,
-        /// The transcode profile the rule names is not a configured profile now:
-        /// it was renamed or removed after the rule was saved.
-        TranscodeProfileUnresolved,
-        /// A file of the subject could not be queued for the transcode, such as
-        /// when no encoder can run it or its source is not analyzed yet. The
-        /// files stay as they are and the step retries.
-        TranscodeRefused,
-        /// Another worker holds the sequence step this candidate would run
-        /// next; the candidate is due again once it is released.
-        StepBusy,
-        /// The sequence's run was left open by a worker that stopped before it
-        /// finished, and was closed out as held.
-        Interrupted,
-    }
-
-    impl ExecutionReason {
-        /// Every variant, in the order the codes are listed.
-        pub const ALL: [Self; 41] = [
-            Self::RuleNotEligible,
-            Self::NoMatchAtExecution,
-            Self::UnknownAtExecution,
-            Self::PlaybackHold,
-            Self::PlaybackUnknown,
-            Self::WatchRecheckNewerPlay,
-            Self::WatchRecheckUncreditedPlay,
-            Self::WatchRecheckUnavailable,
-            Self::WatchRecheckUnmapped,
-            Self::WatchRecheckNewerFavorite,
-            Self::ActiveAcquisition,
-            Self::AcquisitionUnknown,
-            Self::StorageDeletionInProgress,
-            Self::ActionNotFullySupported,
-            Self::TitleMissing,
-            Self::LocationOperationHold,
-            Self::PassActionStepBudget,
-            Self::PassHighRiskStepBudget,
-            Self::ActionSucceeded,
-            Self::AlreadySatisfied,
-            Self::RetryPending,
-            Self::ActionFailed,
-            Self::LeaseReclaimed,
-            Self::TagNotDefined,
-            Self::TagPatchConflict,
-            Self::AmbiguousEpisodeFileCoverage,
-            Self::QualityProfileUnresolved,
-            Self::ActionsConflict,
-            Self::MoveLibraryUnresolved,
-            Self::MoveLibraryFacetMismatch,
-            Self::MoveRootNotInLibrary,
-            Self::MoveRefused,
-            Self::ActionsNotRunnable,
-            Self::ActionsChangedAtExecution,
-            Self::ActionNotDeclared,
-            Self::MonitoringConflict,
-            Self::QualityProfileGone,
-            Self::TranscodeProfileUnresolved,
-            Self::TranscodeRefused,
-            Self::StepBusy,
-            Self::Interrupted,
-        ];
-
-        /// The stable wire code.
-        pub const fn code(self) -> &'static str {
-            match self {
-                Self::RuleNotEligible => "rule_not_eligible",
-                Self::NoMatchAtExecution => "no_match_at_execution",
-                Self::UnknownAtExecution => "unknown_at_execution",
-                Self::PlaybackHold => "playback_hold",
-                Self::PlaybackUnknown => "playback_unknown",
-                Self::WatchRecheckNewerPlay => "watch_recheck_newer_play",
-                Self::WatchRecheckUncreditedPlay => "watch_recheck_uncredited_play",
-                Self::WatchRecheckUnavailable => "watch_recheck_unavailable",
-                Self::WatchRecheckUnmapped => "watch_recheck_unmapped",
-                Self::WatchRecheckNewerFavorite => "watch_recheck_newer_favorite",
-                Self::ActiveAcquisition => "active_acquisition",
-                Self::AcquisitionUnknown => "acquisition_unknown",
-                Self::StorageDeletionInProgress => "storage_deletion_in_progress",
-                Self::ActionNotFullySupported => "action_not_fully_supported",
-                Self::TitleMissing => "title_missing",
-                Self::LocationOperationHold => "location_operation_hold",
-                Self::PassActionStepBudget => "pass_action_step_budget",
-                Self::PassHighRiskStepBudget => "pass_high_risk_step_budget",
-                Self::ActionSucceeded => "action_succeeded",
-                Self::AlreadySatisfied => "already_satisfied",
-                Self::RetryPending => "retry_pending",
-                Self::ActionFailed => "action_failed",
-                Self::LeaseReclaimed => "lease_reclaimed",
-                Self::TagNotDefined => "tag_not_defined",
-                Self::TagPatchConflict => "tag_patch_conflict",
-                Self::AmbiguousEpisodeFileCoverage => "ambiguous_episode_file_coverage",
-                Self::QualityProfileUnresolved => "quality_profile_unresolved",
-                Self::ActionsConflict => "actions_conflict",
-                Self::MoveLibraryUnresolved => "move_library_unresolved",
-                Self::MoveLibraryFacetMismatch => "move_library_facet_mismatch",
-                Self::MoveRootNotInLibrary => "move_root_not_in_library",
-                Self::MoveRefused => "move_refused",
-                Self::ActionsNotRunnable => "actions_not_runnable",
-                Self::ActionsChangedAtExecution => "actions_changed_at_execution",
-                Self::ActionNotDeclared => "action_not_declared",
-                Self::MonitoringConflict => "monitoring_conflict",
-                Self::QualityProfileGone => "quality_profile_gone",
-                Self::TranscodeProfileUnresolved => "transcode_profile_unresolved",
-                Self::TranscodeRefused => "transcode_refused",
-                Self::StepBusy => "step_busy",
-                Self::Interrupted => "interrupted",
-            }
-        }
-
-        /// The variant a code names; `None` for a code this build does not know.
-        pub fn from_code(code: &str) -> Option<Self> {
-            Self::ALL.into_iter().find(|variant| variant.code() == code)
+    crate::reason_codes! {
+        /// A stored hold or state reason the executor writes: one variant per condition, each with its stable stored code.
+        pub enum ExecutionReason {
+            /// The rule was disarmed, disabled, left observe mode, or its gate went
+            /// down between selection and execution.
+            RuleNotEligible => "rule_not_eligible",
+            /// Fresh re-evaluation at execution time no longer matches.
+            NoMatchAtExecution => "no_match_at_execution",
+            /// Fresh re-evaluation could not decide, or errored.
+            UnknownAtExecution => "unknown_at_execution",
+            /// A playback session on a configured media server is playing this title.
+            PlaybackHold => "playback_hold",
+            /// A configured media server could not be asked about playback. Holds
+            /// destructive work only.
+            PlaybackUnknown => "playback_unknown",
+            /// A rule that reads a watch fact matched, and reading the subject's
+            /// items back from the media server found a play newer than the stored
+            /// facts, by an account the watch facts count.
+            WatchRecheckNewerPlay => "watch_recheck_newer_play",
+            /// The media server's history names a play of the subject that the
+            /// stored facts credit to no account, such as one by an account that is
+            /// not linked to a Scryer user.
+            WatchRecheckUncreditedPlay => "watch_recheck_uncredited_play",
+            /// The subject's items could not be read back from the media server
+            /// before acting on a watch fact.
+            WatchRecheckUnavailable => "watch_recheck_unavailable",
+            /// A connected media server's library mapping has no item for the
+            /// subject (or one of its episodes with a file), so it could not be read
+            /// back there and no read was attempted.
+            WatchRecheckUnmapped => "watch_recheck_unmapped",
+            /// Reading the subject's items back from the media server found an item
+            /// a counted account has made a favourite since the stored favourites
+            /// were read, for a rule that reads a favourite fact.
+            WatchRecheckNewerFavorite => "watch_recheck_newer_favorite",
+            /// The title has a grab, download, or import in flight.
+            ActiveAcquisition => "active_acquisition",
+            /// Acquisition activity could not be ruled out.
+            AcquisitionUnknown => "acquisition_unknown",
+            /// A storage-pressure deletion owns the conservative global filesystem
+            /// guard. This is a hold because another worker will release it.
+            StorageDeletionInProgress => "storage_deletion_in_progress",
+            /// The candidate's subject is not a level this build can act at.
+            ActionNotFullySupported => "action_not_fully_supported",
+            /// The subject no longer exists in the catalog.
+            TitleMissing => "title_missing",
+            /// A location operation owns the title (FR-084); the action retries once
+            /// the operation releases it.
+            LocationOperationHold => "location_operation_hold",
+            /// This rule's per-pass action-step allowance was spent by earlier
+            /// sequence steps. The candidate remains blocked for the next pass.
+            PassActionStepBudget => "pass_action_step_budget",
+            /// The shared high-risk allowance was spent by earlier destructive
+            /// sequence steps. Reversible predecessors may still run in a later pass.
+            PassHighRiskStepBudget => "pass_high_risk_step_budget",
+            /// The action completed.
+            ActionSucceeded => "action_succeeded",
+            /// The postcondition already held; nothing was mutated.
+            AlreadySatisfied => "already_satisfied",
+            /// A transient failure was recorded; the candidate is due again.
+            RetryPending => "retry_pending",
+            /// The attempt budget is exhausted or the failure was terminal.
+            ActionFailed => "action_failed",
+            /// An attempt's worker stopped before it finished; the abandoned lease was
+            /// reclaimed and its `running` action-run row closed out.
+            LeaseReclaimed => "lease_reclaimed",
+            /// A tag the action writes is no longer in the title-tag registry — an
+            /// administrator deleted it after the rule was authored. The candidate
+            /// holds rather than failing: redefining the tag makes the rule work again,
+            /// and writing a label nothing defines would put the catalog in a state the
+            /// assignment path itself refuses.
+            TagNotDefined => "tag_not_defined",
+            /// Another rule in this same pass would write the opposite patch for the
+            /// same label on this title. Both candidates hold: whichever ran last would
+            /// win, so the outcome would depend on rule order rather than on what the
+            /// operator asked for, and that is an authoring mistake to surface rather
+            /// than a race to resolve.
+            TagPatchConflict => "tag_patch_conflict",
+            /// A high-risk action on a season or episode subject whose files cannot
+            /// all be placed on that subject's episodes.
+            AmbiguousEpisodeFileCoverage => "ambiguous_episode_file_coverage",
+            /// The quality profile the rule decided names no single configured
+            /// profile now: it was renamed or removed after the rule was saved, or two
+            /// profiles share the name.
+            QualityProfileUnresolved => "quality_profile_unresolved",
+            /// The rule decided actions that cannot be applied together, such as
+            /// monitoring and unmonitoring, both moves, or a move and a delete.
+            /// Nothing is applied.
+            ActionsConflict => "actions_conflict",
+            /// The library a move names is not one configured library of the title's
+            /// kind now: it was renamed or removed after the rule was saved, or two
+            /// libraries share the name.
+            MoveLibraryUnresolved => "move_library_unresolved",
+            /// The library a move names holds another kind of title.
+            MoveLibraryFacetMismatch => "move_library_facet_mismatch",
+            /// The root a move names is not a root of the title's library.
+            MoveRootNotInLibrary => "move_root_not_in_library",
+            /// The move's plan was refused, or it went stale between the preview and
+            /// the start. The files stay where they are and the step retries.
+            MoveRefused => "move_refused",
+            /// What the rule decided for this subject cannot run as one sequence, such
+            /// as adding and removing the same tag, or a whole-title action decided
+            /// for a season or episode.
+            ActionsNotRunnable => "actions_not_runnable",
+            /// Fresh re-evaluation still matches but decides different actions than
+            /// the candidate carries. The next evaluation pass replaces the candidate.
+            ActionsChangedAtExecution => "actions_changed_at_execution",
+            /// The candidate carries an action its rule's current revision does not
+            /// declare. Nothing outside what the stored source can decide ever runs.
+            ActionNotDeclared => "action_not_declared",
+            /// Another rule recently did the opposite to this title's monitoring:
+            /// it monitored the title this rule would unmonitor or delete from, or
+            /// unmonitored or deleted from the title this rule would monitor. Acting
+            /// would undo the other rule's work, and the two would flip the title
+            /// every cycle, so whichever rule would act next holds instead.
+            MonitoringConflict => "monitoring_conflict",
+            /// The quality profile the candidate was decided for is no longer one of
+            /// the title's: it was removed or switched off since.
+            QualityProfileGone => "quality_profile_gone",
+            /// The transcode profile the rule names is not a configured profile now:
+            /// it was renamed or removed after the rule was saved.
+            TranscodeProfileUnresolved => "transcode_profile_unresolved",
+            /// A file of the subject could not be queued for the transcode, such as
+            /// when no encoder can run it or its source is not analyzed yet. The
+            /// files stay as they are and the step retries.
+            TranscodeRefused => "transcode_refused",
+            /// Another worker holds the sequence step this candidate would run
+            /// next; the candidate is due again once it is released.
+            StepBusy => "step_busy",
+            /// The sequence's run was left open by a worker that stopped before it
+            /// finished, and was closed out as held.
+            Interrupted => "interrupted",
         }
     }
-
-    /// The code of [`ExecutionReason::RuleNotEligible`].
-    pub const RULE_NOT_ELIGIBLE: &str = ExecutionReason::RuleNotEligible.code();
-    /// The code of [`ExecutionReason::NoMatchAtExecution`].
-    pub const NO_MATCH_AT_EXECUTION: &str = ExecutionReason::NoMatchAtExecution.code();
-    /// The code of [`ExecutionReason::UnknownAtExecution`].
-    pub const UNKNOWN_AT_EXECUTION: &str = ExecutionReason::UnknownAtExecution.code();
-    /// The code of [`ExecutionReason::PlaybackHold`].
-    pub const PLAYBACK_HOLD: &str = ExecutionReason::PlaybackHold.code();
-    /// The code of [`ExecutionReason::PlaybackUnknown`].
-    pub const PLAYBACK_UNKNOWN: &str = ExecutionReason::PlaybackUnknown.code();
-    /// The code of [`ExecutionReason::WatchRecheckNewerPlay`].
-    pub const WATCH_RECHECK_NEWER_PLAY: &str = ExecutionReason::WatchRecheckNewerPlay.code();
-    /// The code of [`ExecutionReason::WatchRecheckUncreditedPlay`].
-    pub const WATCH_RECHECK_UNCREDITED_PLAY: &str =
-        ExecutionReason::WatchRecheckUncreditedPlay.code();
-    /// The code of [`ExecutionReason::WatchRecheckUnavailable`].
-    pub const WATCH_RECHECK_UNAVAILABLE: &str = ExecutionReason::WatchRecheckUnavailable.code();
-    /// The code of [`ExecutionReason::WatchRecheckUnmapped`].
-    pub const WATCH_RECHECK_UNMAPPED: &str = ExecutionReason::WatchRecheckUnmapped.code();
-    /// The code of [`ExecutionReason::WatchRecheckNewerFavorite`].
-    pub const WATCH_RECHECK_NEWER_FAVORITE: &str =
-        ExecutionReason::WatchRecheckNewerFavorite.code();
-    /// The code of [`ExecutionReason::ActiveAcquisition`].
-    pub const ACTIVE_ACQUISITION: &str = ExecutionReason::ActiveAcquisition.code();
-    /// The code of [`ExecutionReason::AcquisitionUnknown`].
-    pub const ACQUISITION_UNKNOWN: &str = ExecutionReason::AcquisitionUnknown.code();
-    /// The code of [`ExecutionReason::StorageDeletionInProgress`].
-    pub const STORAGE_DELETION_IN_PROGRESS: &str =
-        ExecutionReason::StorageDeletionInProgress.code();
-    /// The code of [`ExecutionReason::ActionNotFullySupported`].
-    pub const ACTION_NOT_FULLY_SUPPORTED: &str = ExecutionReason::ActionNotFullySupported.code();
-    /// The code of [`ExecutionReason::TitleMissing`].
-    pub const TITLE_MISSING: &str = ExecutionReason::TitleMissing.code();
-    /// The code of [`ExecutionReason::LocationOperationHold`].
-    pub const LOCATION_OPERATION_HOLD: &str = ExecutionReason::LocationOperationHold.code();
-    /// The code of [`ExecutionReason::PassActionStepBudget`].
-    pub const PASS_ACTION_STEP_BUDGET: &str = ExecutionReason::PassActionStepBudget.code();
-    /// The code of [`ExecutionReason::PassHighRiskStepBudget`].
-    pub const PASS_HIGH_RISK_STEP_BUDGET: &str = ExecutionReason::PassHighRiskStepBudget.code();
-    /// The code of [`ExecutionReason::ActionSucceeded`].
-    pub const ACTION_SUCCEEDED: &str = ExecutionReason::ActionSucceeded.code();
-    /// The code of [`ExecutionReason::AlreadySatisfied`].
-    pub const ALREADY_SATISFIED: &str = ExecutionReason::AlreadySatisfied.code();
-    /// The code of [`ExecutionReason::RetryPending`].
-    pub const RETRY_PENDING: &str = ExecutionReason::RetryPending.code();
-    /// The code of [`ExecutionReason::ActionFailed`].
-    pub const ACTION_FAILED: &str = ExecutionReason::ActionFailed.code();
-    /// The code of [`ExecutionReason::LeaseReclaimed`].
-    pub const LEASE_RECLAIMED: &str = ExecutionReason::LeaseReclaimed.code();
-    /// The code of [`ExecutionReason::TagNotDefined`].
-    pub const TAG_NOT_DEFINED: &str = ExecutionReason::TagNotDefined.code();
-    /// The code of [`ExecutionReason::TagPatchConflict`].
-    pub const TAG_PATCH_CONFLICT: &str = ExecutionReason::TagPatchConflict.code();
-    /// The code of [`ExecutionReason::MonitoringConflict`].
-    pub const MONITORING_CONFLICT: &str = ExecutionReason::MonitoringConflict.code();
-    /// The code of [`ExecutionReason::AmbiguousEpisodeFileCoverage`].
-    pub const AMBIGUOUS_EPISODE_FILE_COVERAGE: &str =
-        ExecutionReason::AmbiguousEpisodeFileCoverage.code();
-    /// The code of [`ExecutionReason::QualityProfileUnresolved`].
-    pub const QUALITY_PROFILE_UNRESOLVED: &str = ExecutionReason::QualityProfileUnresolved.code();
-    /// The code of [`ExecutionReason::ActionsNotRunnable`].
-    pub const ACTIONS_NOT_RUNNABLE: &str = ExecutionReason::ActionsNotRunnable.code();
-    /// The code of [`ExecutionReason::ActionsChangedAtExecution`].
-    pub const ACTIONS_CHANGED_AT_EXECUTION: &str =
-        ExecutionReason::ActionsChangedAtExecution.code();
-    /// The code of [`ExecutionReason::ActionNotDeclared`].
-    pub const ACTION_NOT_DECLARED: &str = ExecutionReason::ActionNotDeclared.code();
-    /// The code of [`ExecutionReason::ActionsConflict`].
-    pub const ACTIONS_CONFLICT: &str = ExecutionReason::ActionsConflict.code();
-    /// The code of [`ExecutionReason::MoveLibraryUnresolved`].
-    pub const MOVE_LIBRARY_UNRESOLVED: &str = ExecutionReason::MoveLibraryUnresolved.code();
-    /// The code of [`ExecutionReason::MoveLibraryFacetMismatch`].
-    pub const MOVE_LIBRARY_FACET_MISMATCH: &str = ExecutionReason::MoveLibraryFacetMismatch.code();
-    /// The code of [`ExecutionReason::MoveRootNotInLibrary`].
-    pub const MOVE_ROOT_NOT_IN_LIBRARY: &str = ExecutionReason::MoveRootNotInLibrary.code();
-    /// The code of [`ExecutionReason::MoveRefused`].
-    pub const MOVE_REFUSED: &str = ExecutionReason::MoveRefused.code();
-    /// The code of [`ExecutionReason::QualityProfileGone`].
-    pub const QUALITY_PROFILE_GONE: &str = ExecutionReason::QualityProfileGone.code();
-    /// The code of [`ExecutionReason::TranscodeProfileUnresolved`].
-    pub const TRANSCODE_PROFILE_UNRESOLVED: &str =
-        ExecutionReason::TranscodeProfileUnresolved.code();
-    /// The code of [`ExecutionReason::TranscodeRefused`].
-    pub const TRANSCODE_REFUSED: &str = ExecutionReason::TranscodeRefused.code();
-    /// The code of [`ExecutionReason::StepBusy`].
-    pub const STEP_BUSY: &str = ExecutionReason::StepBusy.code();
-    /// The code of [`ExecutionReason::Interrupted`].
-    pub const INTERRUPTED: &str = ExecutionReason::Interrupted.code();
-
-    /// Every code above.
-    pub const ALL: &[&str] = &[
-        RULE_NOT_ELIGIBLE,
-        NO_MATCH_AT_EXECUTION,
-        UNKNOWN_AT_EXECUTION,
-        PLAYBACK_HOLD,
-        PLAYBACK_UNKNOWN,
-        WATCH_RECHECK_NEWER_PLAY,
-        WATCH_RECHECK_UNCREDITED_PLAY,
-        WATCH_RECHECK_UNAVAILABLE,
-        WATCH_RECHECK_UNMAPPED,
-        WATCH_RECHECK_NEWER_FAVORITE,
-        ACTIVE_ACQUISITION,
-        ACQUISITION_UNKNOWN,
-        STORAGE_DELETION_IN_PROGRESS,
-        ACTION_NOT_FULLY_SUPPORTED,
-        TITLE_MISSING,
-        LOCATION_OPERATION_HOLD,
-        PASS_ACTION_STEP_BUDGET,
-        PASS_HIGH_RISK_STEP_BUDGET,
-        ACTION_SUCCEEDED,
-        ALREADY_SATISFIED,
-        RETRY_PENDING,
-        ACTION_FAILED,
-        LEASE_RECLAIMED,
-        TAG_NOT_DEFINED,
-        TAG_PATCH_CONFLICT,
-        AMBIGUOUS_EPISODE_FILE_COVERAGE,
-        QUALITY_PROFILE_UNRESOLVED,
-        ACTIONS_CONFLICT,
-        MOVE_LIBRARY_UNRESOLVED,
-        MOVE_LIBRARY_FACET_MISMATCH,
-        MOVE_ROOT_NOT_IN_LIBRARY,
-        MOVE_REFUSED,
-        ACTIONS_NOT_RUNNABLE,
-        ACTIONS_CHANGED_AT_EXECUTION,
-        ACTION_NOT_DECLARED,
-        MONITORING_CONFLICT,
-        QUALITY_PROFILE_GONE,
-        TRANSCODE_PROFILE_UNRESOLVED,
-        TRANSCODE_REFUSED,
-        STEP_BUSY,
-        INTERRUPTED,
-    ];
 
     #[cfg(test)]
     mod tests {
-        use super::{ALL, ExecutionReason};
+        use super::ExecutionReason;
         use std::collections::BTreeSet;
 
         #[test]
         fn reasons_are_distinct_and_keep_the_stored_snake_case_shape() {
-            let distinct = ALL.iter().collect::<BTreeSet<_>>();
-            assert_eq!(distinct.len(), ALL.len(), "a reason is listed twice");
-            for reason in ALL {
+            let codes = ExecutionReason::CODES;
+            let distinct = codes.iter().collect::<BTreeSet<_>>();
+            assert_eq!(distinct.len(), codes.len(), "a reason is listed twice");
+            for &reason in codes {
                 assert!(!reason.is_empty());
                 assert!(
                     reason
@@ -614,17 +383,17 @@ pub mod execution_reason {
                     "{reason} has a stray underscore"
                 );
             }
-            assert_eq!(ALL.len(), 41);
+            assert_eq!(codes.len(), 41);
         }
 
         #[test]
         fn execution_reasons_keep_their_stored_codes() {
             assert_eq!(ExecutionReason::ALL.len(), 41);
-            for reason in ExecutionReason::ALL {
-                assert_eq!(ExecutionReason::from_code(reason.code()), Some(reason));
+            for &reason in ExecutionReason::ALL {
+                assert_eq!(ExecutionReason::parse(reason.code()), Some(reason));
             }
-            assert_eq!(ExecutionReason::from_code("not_a_lifecycle_reason"), None);
-            let codes = ExecutionReason::ALL.map(ExecutionReason::code);
+            assert_eq!(ExecutionReason::parse("not_a_lifecycle_reason"), None);
+            let codes = ExecutionReason::CODES;
             assert_eq!(
                 codes,
                 [
@@ -671,7 +440,6 @@ pub mod execution_reason {
                     "interrupted",
                 ]
             );
-            assert_eq!(codes, *ALL);
         }
     }
 }
@@ -799,6 +567,15 @@ struct EligibleRuleAction {
     quality_profile_ids: HashMap<String, String>,
 }
 
+crate::reason_union! {
+    /// Why a candidate stopped being acted on: a condition the executor found,
+    /// or one the evaluator names.
+    pub(super) enum CandidateCancelReason {
+        Execution(ExecutionReason),
+        Candidate(super::evaluation::candidate_reason::CandidateReason),
+    }
+}
+
 /// What the pre-execution safety rechecks decided.
 pub(super) enum SafetyDecision {
     /// Act on this title, which every check has just seen fresh.
@@ -806,7 +583,7 @@ pub(super) enum SafetyDecision {
     /// Refuse and block the candidate with this reason.
     Hold(ExecutionReason),
     /// The subject stopped matching (or vanished); cancel the candidate.
-    Cancel(&'static str),
+    Cancel(CandidateCancelReason),
     /// An exclusion now covers the subject.
     Excluded,
 }
@@ -820,7 +597,7 @@ pub(super) enum ActionResult {
     /// The resulting terminal cancellation lets a future match start a new
     /// generation and grace period.
     Canceled {
-        reason: &'static str,
+        reason: CandidateCancelReason,
         detail: serde_json::Value,
     },
     /// Capacity or another live execution fact became unknown after work had
@@ -970,7 +747,7 @@ impl AppUseCase {
         }
         if enabling && !destructive && detail.declared_actions.heads.is_empty() {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_HAS_NO_EFFECT,
+                crate::LifecycleReason::RuleHasNoEffect,
                 "this rule's action never changes anything, so it can only run as a dry run",
             ));
         }
@@ -985,7 +762,7 @@ impl AppUseCase {
                 .is_some_and(|reviewed| reviewed.matches(&detail.rule_set))
             {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::lifecycle::ARM_CONFIRMATION_STALE,
+                    crate::LifecycleReason::ArmConfirmationStale,
                     "the rule configuration must be reviewed again before arming deletion; reopen the confirmation",
                 ));
             }
@@ -995,7 +772,7 @@ impl AppUseCase {
             if acknowledged_candidate_count != Some(current) {
                 // The count is a fact beside the translated refusal sentence.
                 return Err(AppError::validation_refused_with_count(
-                    crate::error_reasons::lifecycle::ARM_COUNT_MISMATCH,
+                    crate::LifecycleReason::ArmCountMismatch,
                     format!(
                         "destructive arming requires acknowledging the current candidate count ({current})"
                     ),
@@ -1016,7 +793,7 @@ impl AppUseCase {
             .await?;
         if !updated {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_CHANGED_WHILE_CONFIRMING,
+                crate::LifecycleReason::RuleChangedWhileConfirming,
                 "the rule changed while confirming; review it again before arming deletion",
             ));
         }
@@ -1291,7 +1068,7 @@ impl AppUseCase {
 
         let Some(rule_set_id) = rule_set_id else {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::ACTION_RUN_RULE_REQUIRED,
+                crate::LifecycleReason::ActionRunRuleRequired,
                 "each lifecycle rule acts on its own schedule; name the rule to act for it now",
             ));
         };
@@ -1448,7 +1225,8 @@ impl AppUseCase {
                 // rule surfaces the refusal until its source is saved again.
                 warn!(
                     rule_set_id = detail.rule_set.id.as_str(),
-                    reason, "skipping lifecycle rule whose revision cannot be acted on"
+                    reason = reason.code(),
+                    "skipping lifecycle rule whose revision cannot be acted on"
                 );
                 continue;
             }
@@ -1469,7 +1247,8 @@ impl AppUseCase {
                 // rule shows the refusal until a maximum is set.
                 warn!(
                     rule_set_id = detail.rule_set.id.as_str(),
-                    reason, "skipping lifecycle rule whose actions are refused"
+                    reason = reason.code(),
+                    "skipping lifecycle rule whose actions are refused"
                 );
                 continue;
             }
@@ -1675,7 +1454,7 @@ impl AppUseCase {
                     // subject and one that encloses it or that it encloses:
                     // it holds before anything is built or run.
                     let built = if candidate.actions_conflict.is_some() {
-                        Err(execution_reason::ACTIONS_CONFLICT)
+                        Err(ExecutionReason::ActionsConflict)
                     } else {
                         declared_candidate_sequence(&candidate, &action.quality_profile_ids)
                     };
@@ -1687,7 +1466,7 @@ impl AppUseCase {
                                 monitoring_conflict(monitoring_acts, &candidate, &sequence) =>
                         {
                             if candidate.state == LifecycleCandidateState::Blocked
-                                && candidate.state_reason == code
+                                && candidate.state_reason == code.code()
                             {
                                 // Already held for it; nothing is written.
                                 wrote = false;
@@ -1742,7 +1521,7 @@ impl AppUseCase {
                         }
                         Err(reason)
                             if candidate.state == LifecycleCandidateState::Blocked
-                                && candidate.state_reason == reason =>
+                                && candidate.state_reason == reason.code() =>
                         {
                             // Already held for it; nothing is written.
                             wrote = false;
@@ -2009,7 +1788,7 @@ impl AppUseCase {
             // which says nothing about the rule — it holds, like every sibling
             // check on this path.
             Err(AppError::NotFound(_) | AppError::NotFoundReason { .. }) => {
-                return SafetyDecision::Cancel(execution_reason::RULE_NOT_ELIGIBLE);
+                return SafetyDecision::Cancel(ExecutionReason::RuleNotEligible.into());
             }
             Err(_) => return SafetyDecision::Hold(ExecutionReason::RuleNotEligible),
         };
@@ -2116,7 +1895,7 @@ impl AppUseCase {
             .await
         {
             Ok(Some(title)) => title,
-            Ok(None) => return SafetyDecision::Cancel(execution_reason::TITLE_MISSING),
+            Ok(None) => return SafetyDecision::Cancel(ExecutionReason::TitleMissing.into()),
             Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
         // The rule's library scope is re-checked against the *fresh* rule and the
@@ -2136,7 +1915,7 @@ impl AppUseCase {
                 Ok(true) => {}
                 Ok(false) => {
                     return SafetyDecision::Cancel(
-                        crate::lifecycle_rules::evaluation::candidate_reason::OUT_OF_SCOPE,
+                        crate::lifecycle_rules::evaluation::candidate_reason::CandidateReason::OutOfScope.into(),
                     );
                 }
                 Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
@@ -2188,7 +1967,7 @@ impl AppUseCase {
                 {
                     Ok(Some(evaluation)) => evaluation,
                     Ok(None) => {
-                        return SafetyDecision::Cancel(execution_reason::QUALITY_PROFILE_GONE);
+                        return SafetyDecision::Cancel(ExecutionReason::QualityProfileGone.into());
                     }
                     Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
                 }
@@ -2348,7 +2127,7 @@ impl AppUseCase {
         {
             Ok(resolved) => resolved,
             Err(AppError::NotFound(_) | AppError::NotFoundReason { .. }) => {
-                return SafetyDecision::Cancel(execution_reason::TITLE_MISSING);
+                return SafetyDecision::Cancel(ExecutionReason::TitleMissing.into());
             }
             Err(_) => return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution),
         };
@@ -2836,7 +2615,7 @@ impl AppUseCase {
                 }
             }
             Some(LifecycleOutcome::NoMatch) => {
-                return SafetyDecision::Cancel(execution_reason::NO_MATCH_AT_EXECUTION);
+                return SafetyDecision::Cancel(ExecutionReason::NoMatchAtExecution.into());
             }
             Some(LifecycleOutcome::Unknown) | None => {
                 return SafetyDecision::Hold(ExecutionReason::UnknownAtExecution);
@@ -3388,7 +3167,7 @@ impl AppUseCase {
             || (candidate.subject_kind == title_kind && candidate.subject_id != title.id)
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::CANDIDATE_TITLE_MISMATCH,
+                crate::LifecycleReason::CandidateTitleMismatch,
                 "lifecycle unmonitoring candidate identity does not match its title",
             ));
         }
@@ -3756,11 +3535,11 @@ fn descendants_unmonitored(
 pub(crate) fn declared_candidate_sequence(
     candidate: &LifecycleCandidate,
     quality_profile_ids: &HashMap<String, String>,
-) -> Result<LifecycleActionSequence, &'static str> {
+) -> Result<LifecycleActionSequence, ExecutionReason> {
     let Some(actions) = super::declared_actions::decided_actions_from_json(
         candidate.decided_actions_json.as_deref(),
     ) else {
-        return Err(execution_reason::ACTIONS_NOT_RUNNABLE);
+        return Err(ExecutionReason::ActionsNotRunnable);
     };
     let subject = match candidate.subject_kind.as_str() {
         "title"
@@ -3772,22 +3551,22 @@ pub(crate) fn declared_candidate_sequence(
         "title" => ActionSubjectKind::Show,
         "season" => ActionSubjectKind::Season,
         "episode" => ActionSubjectKind::Episode,
-        _ => return Err(execution_reason::ACTIONS_NOT_RUNNABLE),
+        _ => return Err(ExecutionReason::ActionsNotRunnable),
     };
     // A cross-level conflict marker is checked by the executor, not here, so
     // a marked candidate still shows its sequence and step progress.
     if actions.conflict().is_some() {
-        return Err(execution_reason::ACTIONS_CONFLICT);
+        return Err(ExecutionReason::ActionsConflict);
     }
     let profile_id = match actions.set_quality_profile.as_deref() {
         Some(name) => match quality_profile_ids.get(name) {
             Some(id) => Some(id.as_str()),
-            None => return Err(execution_reason::QUALITY_PROFILE_UNRESOLVED),
+            None => return Err(ExecutionReason::QualityProfileUnresolved),
         },
         None => None,
     };
     super::declared_actions::build_declared_action_sequence(&actions, subject, profile_id)
-        .map_err(|_| execution_reason::ACTIONS_NOT_RUNNABLE)
+        .map_err(|_| ExecutionReason::ActionsNotRunnable)
 }
 
 impl AppUseCase {
@@ -3816,7 +3595,7 @@ impl AppUseCase {
     async fn hold_unbuilt_lifecycle_candidate(
         &self,
         candidate: &LifecycleCandidate,
-        reason: &'static str,
+        reason: ExecutionReason,
     ) -> AppResult<CandidateOutcome> {
         let candidates = &self.services.customization.lifecycle_evaluation;
         let now = Utc::now();
@@ -3849,7 +3628,7 @@ impl AppUseCase {
                 &candidate.id,
                 now,
                 LifecycleCandidateState::Blocked,
-                reason,
+                reason.code(),
                 None,
                 Utc::now(),
             )
@@ -3931,7 +3710,7 @@ mod monitoring_conflict_lookup_tests {
         acts: &[crate::LifecycleStepAct],
         candidate: &LifecycleCandidate,
         sequence: &LifecycleActionSequence,
-    ) -> Option<&'static str> {
+    ) -> Option<ExecutionReason> {
         let own = MonitoringSides::of_sequence(sequence);
         if !own.monitors && !own.unmonitors {
             return None;
@@ -3947,7 +3726,7 @@ mod monitoring_conflict_lookup_tests {
                     unmonitors: act.step_kind != monitor,
                 })
             })
-            .then_some(execution_reason::MONITORING_CONFLICT)
+            .then_some(ExecutionReason::MonitoringConflict)
     }
 
     #[test]
@@ -3995,7 +3774,7 @@ mod monitoring_conflict_lookup_tests {
                 &candidate,
                 &sequence(LifecycleActionStepKind::Unmonitor)
             ),
-            Some(execution_reason::UNKNOWN_AT_EXECUTION)
+            Some(ExecutionReason::UnknownAtExecution)
         );
         assert_eq!(
             monitoring_conflict(

@@ -25,20 +25,14 @@ impl OpticalDrive {
     pub fn ensure_ready(&self) -> AppResult<()> {
         let (code, message) = match self.drive.state {
             DriveState::Ready => return Ok(()),
-            DriveState::Reading => (
-                refusal::OpticalReason::DriveBusy.code(),
-                "The drive is busy.",
-            ),
+            DriveState::Reading => (refusal::OpticalReason::DriveBusy, "The drive is busy."),
             DriveState::PermissionDenied => (
-                refusal::OpticalReason::DrivePermissionDenied.code(),
+                refusal::OpticalReason::DrivePermissionDenied,
                 "The worker needs access to the optical drive.",
             ),
-            DriveState::Empty => (
-                refusal::OpticalReason::DiscRemoved.code(),
-                "The drive is empty.",
-            ),
+            DriveState::Empty => (refusal::OpticalReason::DiscRemoved, "The drive is empty."),
             _ => (
-                refusal::OpticalReason::DiscUnreadable.code(),
+                refusal::OpticalReason::DiscUnreadable,
                 "The disc is not ready to read.",
             ),
         };
@@ -101,7 +95,7 @@ impl AppUseCase {
     pub(crate) async fn unlisted_drive_refusal(&self, drive_id: &str) -> AppResult<AppError> {
         if !self.optical_enabled().await? {
             return Ok(AppError::validation_refused(
-                refusal::OpticalReason::Disabled.code(),
+                refusal::OpticalReason::Disabled,
                 "Optical imports are disabled.",
             ));
         }
@@ -113,7 +107,7 @@ impl AppUseCase {
             return Ok(super::settings::worker_disabled(worker_id));
         }
         Ok(AppError::validation_refused_with_facts(
-            refusal::OpticalReason::DriveNotFound.code(),
+            refusal::OpticalReason::DriveNotFound,
             "No connected worker offers this drive.",
             vec![RefusalFact::new("driveId", drive_id)],
         ))

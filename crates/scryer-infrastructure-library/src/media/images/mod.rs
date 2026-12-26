@@ -28,7 +28,7 @@ pub fn normalize_title_image_source_url(source_url: &str) -> AppResult<String> {
     let trimmed = source_url.trim();
     if trimmed.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_TITLE_IMAGE_URL_EMPTY,
+            crate::error_reasons::TitleImageReason::UrlEmpty,
             "title image URL must not be empty",
         ));
     }
@@ -40,7 +40,7 @@ pub fn normalize_title_image_source_url(source_url: &str) -> AppResult<String> {
             url::Url::parse(&format!("https://artworks.thetvdb.com/{relative}")).map_err(
                 |error| {
                     AppError::validation_refused(
-                        crate::error_reasons::MEDIA_TITLE_IMAGE_URL_INVALID,
+                        crate::error_reasons::TitleImageReason::UrlInvalid,
                         format!("invalid title image URL: {error}"),
                     )
                 },
@@ -49,19 +49,19 @@ pub fn normalize_title_image_source_url(source_url: &str) -> AppResult<String> {
     };
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_TITLE_IMAGE_URL_SCHEME_UNSUPPORTED,
+            crate::error_reasons::TitleImageReason::UrlSchemeUnsupported,
             "title image URL must use http or https",
         ));
     }
     if parsed.host_str().is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_TITLE_IMAGE_URL_HOST_REQUIRED,
+            crate::error_reasons::TitleImageReason::UrlHostRequired,
             "title image URL must include a host",
         ));
     }
     if !parsed.username().is_empty() || parsed.password().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN,
+            crate::error_reasons::TitleImageReason::UrlCredentialsForbidden,
             "title image URL must not include credentials",
         ));
     }
@@ -75,7 +75,7 @@ pub fn normalize_title_image_source_url(source_url: &str) -> AppResult<String> {
     parsed.set_path(&format!("/{normalized_path}"));
     image_proxy_store::approved_upstream_url(parsed.as_str()).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::MEDIA_TITLE_IMAGE_HOST_UNAPPROVED,
+            crate::error_reasons::TitleImageReason::HostUnapproved,
             "title image URL host must be image.tmdb.org, artworks.thetvdb.com, \
              cdn.myanimelist.net, cdn.anidb.net, or an AniList CDN shard",
         )

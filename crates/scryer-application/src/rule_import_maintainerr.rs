@@ -14,6 +14,7 @@ use crate::lifecycle_rules::maintainerr::{
     MaintainerrTranslatedRule, codes, translate_decoded_maintainerr_rule_groups,
 };
 use crate::lifecycle_rules::service::LifecycleRuleDraft;
+use crate::reason_codes::CarriedReason;
 use crate::rule_import::{
     FetchedMaintainerrRules, MAX_ITEMS, PlannedRuleImportItem, PlannedRuleImportTranslation,
     RuleImportFact, RuleImportFactDetails, RuleImportFactSeverity, RuleImportItemState,
@@ -24,10 +25,14 @@ use crate::{AppError, AppResult, AppUseCase};
 use scryer_domain::User;
 
 pub mod reasons {
-    /// The rule group could not be translated, so it was saved as a disabled
-    /// starter rule; the item's facts carry the translator's diagnostics.
-    pub const GROUP_UNTRANSLATABLE: &str = "RULE_IMPORT_GROUP_UNTRANSLATABLE";
-    pub const ALL: &[&str] = &[GROUP_UNTRANSLATABLE];
+    crate::reason_codes! {
+        /// What a Maintainerr rule group could not carry over.
+        pub enum MaintainerrRuleImportReason {
+            /// The rule group could not be translated, so it was saved as a disabled
+            /// starter rule; the item's facts carry the translator's diagnostics.
+            GroupUntranslatable => "RULE_IMPORT_GROUP_UNTRANSLATABLE",
+        }
+    }
 }
 
 /// What one rule group saves as.
@@ -43,7 +48,7 @@ pub struct PlannedMaintainerrLifecycleRule {
     pub max_titles_per_run: Option<u32>,
     /// `Saved` or `SavedFailedTranslation`.
     pub state: RuleImportItemState,
-    pub reason: Option<&'static str>,
+    pub reason: Option<reasons::MaintainerrRuleImportReason>,
     pub facts: Vec<RuleImportFact>,
 }
 
@@ -63,7 +68,7 @@ fn diagnostic_fact(diagnostic: MaintainerrDiagnostic) -> RuleImportFact {
 /// rule on every Scryer library.
 fn scope_warning(library_id: &str) -> MaintainerrDiagnostic {
     MaintainerrDiagnostic {
-        code: codes::SCOPE_ALL_LIBRARIES,
+        code: codes::MaintainerrDiagnosticCode::ScopeAllLibraries,
         severity: MaintainerrDiagnosticSeverity::Warning,
         message: format!(
             "The group applies to media-server library \"{}\" in Maintainerr; the imported rule applies to every Scryer library.",
@@ -92,7 +97,7 @@ fn planned_item(mut rule: MaintainerrTranslatedRule) -> PlannedRuleImportItem {
         MaintainerrRuleStatus::Translated => (RuleImportItemState::Saved, None),
         MaintainerrRuleStatus::Failed => (
             RuleImportItemState::SavedFailedTranslation,
-            Some(reasons::GROUP_UNTRANSLATABLE),
+            Some(reasons::MaintainerrRuleImportReason::GroupUntranslatable),
         ),
     };
     PlannedRuleImportItem {
@@ -124,7 +129,7 @@ pub fn plan_maintainerr_rule_import(
 ) -> AppResult<Vec<PlannedRuleImportItem>> {
     if fetched.rule_groups.len() > MAX_ITEMS {
         return Err(AppError::validation_refused(
-            refusal::TOO_MANY_ITEMS,
+            refusal::RuleImportRefusal::TooManyItems,
             "the source holds more objects than one import accepts",
         ));
     }
@@ -166,7 +171,7 @@ impl AppUseCase {
             state: RuleImportItemState::SkippedExists,
             saved_name: Some(rule.name),
             rule_set_id: None,
-            reason: Some(refusal::ALREADY_EXISTS),
+            reason: Some(refusal::RuleImportRefusal::AlreadyExists.into()),
             facts: rule.facts,
         };
         if rule
@@ -206,12 +211,13 @@ impl AppUseCase {
                 state: rule.state,
                 saved_name: Some(rule.name),
                 rule_set_id: Some(detail.rule_set.id),
-                reason: rule.reason,
+                reason: rule.reason.map(Into::into),
                 facts: rule.facts,
             },
             Ok(None) => skipped(rule),
             Err(error) => {
-                let reason = error.reason().unwrap_or(refusal::ITEM_FAILED);
+                let reason = CarriedReason::of(&error)
+                    .unwrap_or(refusal::RuleImportRefusal::ItemFailed.into());
                 let mut facts = rule.facts;
                 facts.push(RuleImportFact::new(
                     reason,

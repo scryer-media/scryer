@@ -224,7 +224,7 @@ impl OverlayMutations {
         // Base64 of the largest logo plus slack for padding and whitespace.
         if image_base64.len() > MAX_COLLECTION_LOGO_BYTES / 2 * 3 {
             return Err(to_gql_error(AppError::validation_refused(
-                reasons::COLLECTION_LOGO_TOO_LARGE,
+                reasons::OverlayReason::CollectionLogoTooLarge,
                 format!(
                     "the image may be at most {} MB",
                     MAX_COLLECTION_LOGO_BYTES / (1024 * 1024)
@@ -233,7 +233,7 @@ impl OverlayMutations {
         }
         let bytes = BASE64.decode_to_vec(image_base64.trim()).map_err(|_| {
             to_gql_error(AppError::validation_refused(
-                reasons::COLLECTION_LOGO_UNSUPPORTED,
+                reasons::OverlayReason::CollectionLogoUnsupported,
                 "the image is not base64",
             ))
         })?;

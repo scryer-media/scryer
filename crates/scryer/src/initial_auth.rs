@@ -141,12 +141,15 @@ pub(crate) struct PendingSetup;
 #[derive(Clone)]
 pub(crate) struct SetupAdmission(pub Option<SetupState>);
 
-pub(crate) fn refused(reason: &str) -> Response {
+pub(crate) fn refused(reason: refusal::InitialAuthRefusal) -> Response {
     (
         StatusCode::FORBIDDEN,
         Json(serde_json::json!({"errors": [{
             "message": "Complete initial authentication setup before continuing.",
-            "extensions": {"code": "VALIDATION_ERROR", "reason": reason}
+            "extensions": {
+                "code": scryer_interface::GraphqlErrorCode::ValidationError.code(),
+                "reason": reason.code(),
+            }
         }]})),
     )
         .into_response()
@@ -186,7 +189,7 @@ pub(crate) async fn admit_http(
             _ => false,
         };
         if !allowed {
-            return refused(refusal::REQUIRED);
+            return refused(refusal::InitialAuthRefusal::Required);
         }
         request.extensions_mut().insert(PendingSetup);
     }
@@ -861,7 +864,7 @@ mod tests {
                 .await;
                 assert_eq!(
                     body["errors"][0]["extensions"]["reason"],
-                    refusal::CODE_INVALID,
+                    refusal::InitialAuthRefusal::CodeInvalid.code(),
                     "{body}"
                 );
             }
@@ -873,7 +876,7 @@ mod tests {
             let limited = request(router.clone(), attacker, forwarded, mutation.clone()).await;
             assert_eq!(
                 limited["errors"][0]["extensions"]["reason"],
-                refusal::CODE_RATE_LIMITED,
+                refusal::InitialAuthRefusal::CodeRateLimited.code(),
                 "{limited}"
             );
             let restored = request(
@@ -975,7 +978,7 @@ mod tests {
             .await;
             assert_eq!(
                 body["errors"][0]["extensions"]["reason"],
-                refusal::CODE_INVALID,
+                refusal::InitialAuthRefusal::CodeInvalid.code(),
                 "{body}"
             );
         }
@@ -1006,7 +1009,9 @@ mod tests {
             .await;
         assert_eq!(
             direct.errors[0].extensions().get("reason"),
-            Some(&graphql_turbo::Value::from(refusal::REQUIRED))
+            Some(&graphql_turbo::Value::from(
+                refusal::InitialAuthRefusal::Required.code()
+            ))
         );
         // Exercise the browser's multipart upload boundary as well as JSON controls.
         for (supplied_code, filename) in [
@@ -1048,7 +1053,7 @@ mod tests {
             if supplied_code == "wrong" {
                 assert_eq!(
                     body["errors"][0]["extensions"]["reason"],
-                    refusal::CODE_INVALID,
+                    refusal::InitialAuthRefusal::CodeInvalid.code(),
                     "{body}"
                 );
                 assert!(context.app.restore_coordinator().snapshot().is_none());
@@ -1217,7 +1222,7 @@ mod tests {
                 .await;
                 assert_eq!(
                     failed["errors"][0]["extensions"]["reason"],
-                    refusal::CODE_INVALID,
+                    refusal::InitialAuthRefusal::CodeInvalid.code(),
                     "{failed}"
                 );
                 assert_eq!(
@@ -1254,7 +1259,7 @@ mod tests {
             if password_mode {
                 assert_eq!(
                     stale["errors"][0]["extensions"]["reason"],
-                    refusal::ALREADY_COMPLETED,
+                    refusal::InitialAuthRefusal::AlreadyCompleted.code(),
                     "{stale}"
                 );
             } else {
@@ -1534,7 +1539,7 @@ mod tests {
         let (_, refused) = graphql_with_token(router.clone(), "/graphql", serde_json::json!({"query":"mutation { completeRequiredPasswordChange(input: {password: \"permanent-password\"}) { token } }"}), Some(token)).await;
         assert_eq!(
             refused["errors"][0]["extensions"]["reason"],
-            refusal::MODE_CONFLICT,
+            refusal::InitialAuthRefusal::ModeConflict.code(),
             "{refused}"
         );
         assert_matches!(

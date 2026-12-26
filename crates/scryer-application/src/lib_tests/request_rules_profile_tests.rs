@@ -209,7 +209,7 @@ async fn a_profile_the_library_no_longer_adds_sends_the_request_to_manual_review
     let decisions = harness.request_rule_decisions.recorded().await;
     assert_eq!(
         decisions[0].fallback_reason.as_deref(),
-        Some(FALLBACK_SHAPING_INVALID)
+        Some(RequestFallback::ShapingInvalid.code())
     );
     let shaping: crate::request_rules::ArbitratedShaping =
         serde_json::from_str(decisions[0].shaping_json.as_deref().expect("stored"))
@@ -427,7 +427,10 @@ fn rules_naming_the_same_profiles_in_another_order_agree() {
         arbitration.policy_outcome,
         RequestDecisionOutcome::ManualReview
     );
-    assert_eq!(arbitration.fallback_reason, Some(FALLBACK_SHAPING_CONFLICT));
+    assert_eq!(
+        arbitration.fallback_reason,
+        Some(RequestFallback::ShapingConflict)
+    );
 }
 
 const HD_KEY: &str = "q0000000000000002";
@@ -544,14 +547,17 @@ async fn an_approver_switches_an_added_profile_off_by_its_key() {
     let request_id = submit(&harness, &movie_library(), 9404, None).await;
 
     for (key, reason) in [
-        ("", crate::error_reasons::profile_slots::INVALID_KEY),
+        (
+            "",
+            crate::error_reasons::profile_slots::ProfileSlotsReason::InvalidKey.code(),
+        ),
         (
             "not-a-key",
-            crate::error_reasons::profile_slots::INVALID_KEY,
+            crate::error_reasons::profile_slots::ProfileSlotsReason::InvalidKey.code(),
         ),
         (
             "q00000000000000ff",
-            crate::error_reasons::profile_slots::UNKNOWN_KEY,
+            crate::error_reasons::profile_slots::ProfileSlotsReason::UnknownKey.code(),
         ),
     ] {
         let refusal = approve_with_keys(&harness, &request_id, vec![key.to_string()])

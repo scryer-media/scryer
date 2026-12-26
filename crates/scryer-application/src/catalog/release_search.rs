@@ -659,6 +659,9 @@ fn log_unroutable_releases(
     unroutable_by_indexer: &HashMap<String, UnroutableReleaseCounts>,
 ) {
     for (indexer_id, counts) in unroutable_by_indexer {
+        // In the order of the codes, as when the counts were kept by code.
+        let mut counts: Vec<_> = counts.iter().collect();
+        counts.sort_unstable_by_key(|(missing_client, _)| missing_client.code());
         for (missing_client, count) in counts {
             if mode == SearchMode::Interactive {
                 warn!(

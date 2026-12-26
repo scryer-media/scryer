@@ -1301,7 +1301,7 @@ impl PosterOverlayPlexClient for FakePlex {
         }
         if self.refused.lock().unwrap().contains(&content_type) {
             return Err(AppError::validation_refused(
-                reasons::PUSH_FORMAT_UNSUPPORTED,
+                reasons::OverlayReason::PushFormatUnsupported,
                 "Plex does not take this image format",
             ));
         }

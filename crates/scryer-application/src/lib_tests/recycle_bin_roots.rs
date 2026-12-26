@@ -896,7 +896,7 @@ async fn title_delete_exclusive_guard_preserves_title_and_recycle_files() {
         .unwrap_err();
     assert_eq!(
         error.validation_reason(),
-        Some(crate::title_delete::IN_PROGRESS)
+        Some(crate::title_delete::TitleDeleteReason::InProgress.code())
     );
     assert_eq!(snapshot_tree(&bin), before);
     assert!(
@@ -1228,7 +1228,7 @@ async fn a_root_change_into_the_custom_bin_is_refused_before_anything_moves() {
         matches!(
             &error,
             AppError::LocationRootRefused { code, .. }
-                if *code == refusal_codes::CHANGE_DESTINATION_CONFLICTS_WITH_RECYCLE_BIN
+                if *code == refusal_codes::RootScopeRefusalReason::ChangeDestinationConflictsWithRecycleBin.code()
         ),
         "got {error:?}"
     );
@@ -1420,7 +1420,7 @@ async fn a_library_root_that_links_to_the_folder_holding_the_custom_bin_is_refus
 #[tokio::test]
 async fn title_delete_bulk_matches_one_title_at_a_time() {
     struct Run {
-        outcomes: Vec<Result<(), Option<&'static str>>>,
+        outcomes: Vec<Result<(), Option<crate::title_delete::TitleDeleteReason>>>,
         recorded: Vec<String>,
         bin: Vec<(String, Option<Vec<u8>>)>,
         remaining: Vec<bool>,
@@ -1520,10 +1520,12 @@ async fn title_delete_bulk_matches_one_title_at_a_time() {
                             .unwrap();
                         assert_eq!(
                             failure["reason"],
-                            crate::title_delete::IN_PROGRESS,
+                            crate::title_delete::TitleDeleteReason::InProgress.code(),
                             "the held title is refused with its reason"
                         );
-                        outcomes.push(Err(Some(crate::title_delete::IN_PROGRESS)));
+                        outcomes.push(Err(Some(
+                            crate::title_delete::TitleDeleteReason::InProgress,
+                        )));
                     }
                 }
             }
@@ -1532,7 +1534,7 @@ async fn title_delete_bulk_matches_one_title_at_a_time() {
                 outcomes.push(
                     app.delete_title(&fixture.user, id, false, None)
                         .await
-                        .map_err(|error| error.validation_reason()),
+                        .map_err(|error| crate::title_delete::TitleDeleteReason::of(&error)),
                 );
             }
         }
@@ -2857,7 +2859,7 @@ async fn replacing_a_link_outside_the_title_folder_on_restore_is_still_refused()
     assert_eq!(
         refusal.validation_reason(),
         Some(
-            crate::error_reasons::folder_ownership::RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::RecycleRestorePathOutsideTitleSCurrentOwnedFolder.code()
         )
     );
     assert_eq!(std::fs::read_link(&original).unwrap(), target);
@@ -2898,7 +2900,7 @@ async fn restoring_through_a_linked_folder_leading_outside_the_title_folder_is_s
     assert_eq!(
         refusal.validation_reason(),
         Some(
-            crate::error_reasons::folder_ownership::RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::RecycleRestorePathOutsideTitleSCurrentOwnedFolder.code()
         )
     );
     assert_eq!(std::fs::read_link(&extras).unwrap(), outside.path());
@@ -3003,7 +3005,7 @@ async fn replacing_a_folder_on_restore_is_still_refused() {
 
     assert_eq!(
         refusal.validation_reason(),
-        Some(crate::error_reasons::jobs::REGULAR_FILE_REQUIRED)
+        Some(crate::JobsReason::RegularFileRequired.code())
     );
     assert!(original.is_dir());
 }

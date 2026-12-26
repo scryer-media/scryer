@@ -101,7 +101,7 @@ pub(crate) async fn next_settings_change(
 /// transcoding off.
 pub(crate) fn transcoding_disabled_refusal() -> AppError {
     AppError::validation_refused(
-        refusal::AvailabilityReason::DisabledByEnvironment.code(),
+        refusal::AvailabilityReason::DisabledByEnvironment,
         DISABLED_MESSAGE,
     )
 }

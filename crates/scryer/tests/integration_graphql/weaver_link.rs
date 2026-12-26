@@ -1,7 +1,6 @@
 //! Linking a Weaver download client through GraphQL, against an in-process
 //! model of Weaver's authorization server.
 
-use scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED;
 use scryer_application::weaver_link::{LINK_COOKIE, WeaverLinkReason};
 use scryer_domain::AppPermission;
 use scryer_interface::context::RequestPublicOrigin;
@@ -223,7 +222,11 @@ async fn linking_needs_the_download_client_permission_and_a_weaver_client() {
         assert!(body["errors"][0].is_object(), "{operation}: {body}");
         assert_eq!(cookie, None);
         let (body, cookie) = run(&ctx, Some(&catalog_only), Some(ORIGIN), operation.clone()).await;
-        assert_eq!(reason(&body), ACTION_PERMISSION_DENIED, "{operation}");
+        assert_eq!(
+            reason(&body),
+            scryer_application::AuthorizationReason::ActionPermissionDenied.code(),
+            "{operation}"
+        );
         assert_eq!(cookie, None);
     }
     let [_, availability, start, _] = operations(&other);

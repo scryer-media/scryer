@@ -15,7 +15,6 @@
 //! [`TranscodeQueue::proofs`], and the next round starts the job with it. A
 //! worker's status takes the proof for its job the same way before it locks.
 
-use super::PHASE_PLACING;
 use crate::transcoding::local_ffmpeg;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -61,11 +60,11 @@ use super::plan::{self, PlannedEncoder, TranscodePass};
 use super::refusal::TranscodeReason;
 use super::{
     AssemblyMetadata, AssemblyRequest, DiscAppendFailure, DiscAppendFault, DiscAppendRequest,
-    DiscAppended, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_APPENDING, PHASE_ASSEMBLING,
-    PHASE_ENCODING, SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure,
-    TranscodeJobFilter, TranscodeJobStage, TranscodeJobState, TranscodeLedger,
-    TranscodeMappedChoice, TranscodePiece, TranscodeSource, TranscodeSourceMode,
-    TranscodeSourceUse, TranscodeSubject, inside_transcode_scratch, not_found, refusal,
+    DiscAppended, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, SCRATCH_RECHECK,
+    TranscodeExecutorKind, TranscodeJob, TranscodeJobFailure, TranscodeJobFilter,
+    TranscodeJobStage, TranscodeJobState, TranscodeLedger, TranscodeMappedChoice, TranscodePhase,
+    TranscodePiece, TranscodeSource, TranscodeSourceMode, TranscodeSourceUse, TranscodeSubject,
+    inside_transcode_scratch, not_found, refusal,
 };
 use crate::disk::{Disk, Remove};
 use crate::domain_events::DomainEventActor;
@@ -1580,7 +1579,7 @@ enum PlacementMode {
 
 fn state_conflict(job: &TranscodeJob) -> AppError {
     AppError::validation_refused_with_facts(
-        refusal::JobReason::StateConflict.code(),
+        refusal::JobReason::StateConflict,
         format!("Transcode job {} is {}.", job.id, job.state.as_str()),
         vec![RefusalFact::new(refusal::STATE_FACT, job.state.as_str())],
     )
@@ -2540,7 +2539,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    refusal::JobReason::MediaFileNotFound.code(),
+                    refusal::JobReason::MediaFileNotFound,
                     format!("media file {media_file_id}"),
                 )
             })?;
@@ -2552,7 +2551,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    refusal::JobReason::ProfileNotFound.code(),
+                    refusal::JobReason::ProfileNotFound,
                     format!("transcode profile {profile_id}"),
                 )
             })?;
@@ -2592,7 +2591,7 @@ impl AppUseCase {
         let content = signals.as_ref().map(classify_title);
         if plan::changes_nothing(&profile) {
             return Err(AppError::validation_refused(
-                refusal::JobReason::NothingToChange.code(),
+                refusal::JobReason::NothingToChange,
                 "A Remux profile copies Blu-ray and DVD discs only; it leaves a media file as it is.",
             ));
         }
@@ -2625,7 +2624,7 @@ impl AppUseCase {
         .await
         {
             return Err(AppError::validation_refused_with_facts(
-                taken.code.code(),
+                taken.code,
                 "Another file is where the transcode would be placed, so it was not queued.",
                 taken.facts,
             ));
@@ -2670,7 +2669,7 @@ impl AppUseCase {
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(
-                    refusal::JobReason::ProfileNotFound.code(),
+                    refusal::JobReason::ProfileNotFound,
                     format!("transcode profile {profile_id}"),
                 )
             })?;
@@ -2717,7 +2716,7 @@ impl AppUseCase {
             (disc, Ok(())) => disc,
             (_, Err((clip, fit))) => {
                 return Err(AppError::validation_refused_with_facts(
-                    refusal::JobReason::SourceUnreadable.code(),
+                    refusal::JobReason::SourceUnreadable,
                     format!("Clip {clip} of the disc could not be recorded: {fit:?}."),
                     vec![RefusalFact::new(refusal::DISC_CLIP_FACT, clip)],
                 ));
@@ -2785,7 +2784,7 @@ impl AppUseCase {
                 .await?
         {
             return Err(AppError::validation_refused(
-                refusal::JobReason::AlreadyQueued.code(),
+                refusal::JobReason::AlreadyQueued,
                 "The import already has a disc copy that has not ended.",
             ));
         }
@@ -3038,7 +3037,7 @@ impl AppUseCase {
             .is_some_and(|owner| owner == actor.id);
         if !owner && !manager {
             return Err(AppError::unauthorized_reason(
-                crate::error_reasons::jobs::RUN_CONTROL_DENIED,
+                crate::JobsReason::RunControlDenied,
                 "only the job's owner or a system settings manager may control it",
             ));
         }
@@ -3281,7 +3280,7 @@ impl AppUseCase {
         self.load_transcode_queue(&mut state).await?;
         if state.jobs.len() + jobs.len() > MAX_OPEN_JOBS {
             return Err(AppError::validation_refused_with_facts(
-                refusal::JobReason::QueueFull.code(),
+                refusal::JobReason::QueueFull,
                 format!("At most {MAX_OPEN_JOBS} transcode jobs can wait or run at once."),
                 vec![RefusalFact::new(
                     refusal::MAX_OPEN_JOBS_FACT,
@@ -5961,7 +5960,7 @@ impl AppUseCase {
                     unit: Some(JobProgressUnit::Seconds),
                     rate: mark.rate,
                     estimated_finish_at,
-                    phase: Some(PHASE_ENCODING.to_string()),
+                    phase: Some(TranscodePhase::Encoding.code().to_string()),
                 })
                 .await;
         }
@@ -6933,15 +6932,15 @@ impl AppUseCase {
         Self::transcode_worker_freed(state, worker.as_deref());
         state.marks.remove(&job_id);
         let phase = if appends {
-            PHASE_APPENDING
+            TranscodePhase::Appending
         } else {
-            PHASE_ASSEMBLING
+            TranscodePhase::Assembling
         };
         if let Some(run) = state.runs.get_mut(&job_id) {
             run.update_activity(|activity| {
                 activity.runs_on = JobRunsOn::Scryer;
                 activity.progress = JobRunProgress {
-                    phase: Some(phase.to_string()),
+                    phase: Some(phase.code().to_string()),
                     ..JobRunProgress::default()
                 };
             })
@@ -7793,7 +7792,7 @@ impl AppUseCase {
             .map(PathBuf::from)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::JobReason::SourceNotAnalyzed.code(),
+                    refusal::JobReason::SourceNotAnalyzed,
                     "The disc's copied title has no file.",
                 )
             })?;
@@ -7813,7 +7812,7 @@ impl AppUseCase {
             | crate::MediaAnalysisOutcome::Invalid(_)
             | crate::MediaAnalysisOutcome::Inconclusive(_) => {
                 return Err(AppError::validation_refused(
-                    refusal::JobReason::SourceNotAnalyzed.code(),
+                    refusal::JobReason::SourceNotAnalyzed,
                     "The disc's copied title could not be read.",
                 ));
             }
@@ -8028,7 +8027,7 @@ impl AppUseCase {
                 run.update_activity(|activity| {
                     activity.runs_on = JobRunsOn::Scryer;
                     activity.progress = JobRunProgress {
-                        phase: Some(PHASE_PLACING.to_string()),
+                        phase: Some(TranscodePhase::Placing.code().to_string()),
                         ..JobRunProgress::default()
                     };
                 })

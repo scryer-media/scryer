@@ -353,7 +353,7 @@ pub fn root_scope_destination(
         (Some(path), None) => Ok(RootScopeCallDestination::Path(path)),
         (None, Some(root_id)) => Ok(RootScopeCallDestination::Root(root_id.to_string())),
         _ => Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_LOCATION_DESTINATION_INVALID,
+            scryer_interface_core::refusal::InterfaceReason::LocationDestinationInvalid,
             "name exactly one of a destination path or a destination root",
         )),
     }

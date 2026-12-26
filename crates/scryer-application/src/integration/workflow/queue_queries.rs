@@ -353,7 +353,7 @@ pub(crate) fn known_import_reason_code(code: Option<&str>) -> Option<String> {
         .chain(&[
             crate::MediaReason::ProbeContainerTruncated.code(),
             // A disc pick that names a title the disc does not have.
-            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+            crate::error_reasons::disc::DiscImportReason::RequestedTitleMissing.code(),
         ])
         .copied()
         .find(|known| *known == code)

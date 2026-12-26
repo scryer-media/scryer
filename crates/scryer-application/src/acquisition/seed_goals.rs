@@ -1173,8 +1173,8 @@ mod tests {
         // forever — the opposite of what the default profile was configured to
         // do. Wired through the real gate so the two halves cannot drift.
         use crate::import::seeding_gate::{
-            SeedingGateInput, SeedingGateOutcome, TorrentSeedingObservation, evaluate_seeding_gate,
-            reason,
+            SeedingGateInput, SeedingGateOutcome, SeedingGateReason, TorrentSeedingObservation,
+            evaluate_seeding_gate,
         };
 
         let resolver = resolver_with_floor(
@@ -1215,7 +1215,7 @@ mod tests {
             ..SeedingGateInput::default()
         });
 
-        assert_ne!(decision.reason, reason::PRIVATE_WITHOUT_GOALS);
+        assert_ne!(decision.reason, SeedingGateReason::PrivateWithoutGoals);
         assert_eq!(
             decision.outcome,
             SeedingGateOutcome::Released {

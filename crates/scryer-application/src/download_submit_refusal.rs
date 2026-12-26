@@ -6,36 +6,16 @@
 
 use crate::{AppError, RefusalFact};
 
-/// The conditions, each with its released code.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DownloadSubmitRefusal {
-    /// The request the client's plugin built around the torrent or NZB is
-    /// larger than Scryer sends for that plugin.
-    PayloadTooLargeForClient,
+crate::reason_codes! {
+    /// The conditions, each with its released code.
+    pub enum DownloadSubmitRefusal {
+        /// The request the client's plugin built around the torrent or NZB is
+        /// larger than Scryer sends for that plugin.
+        PayloadTooLargeForClient => "DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT",
+    }
 }
 
 impl DownloadSubmitRefusal {
-    pub const ALL: [Self; 1] = [Self::PayloadTooLargeForClient];
-
-    /// The code the refusal travels with.
-    pub const fn reason(self) -> &'static str {
-        match self {
-            Self::PayloadTooLargeForClient => "DOWNLOAD_SUBMIT_PAYLOAD_TOO_LARGE_FOR_CLIENT",
-        }
-    }
-
-    /// The refusal a code names, if it names one.
-    pub fn from_reason(reason: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|refusal| refusal.reason() == reason)
-    }
-
-    /// The refusal `error` carries, if it carries one.
-    pub fn of(error: &AppError) -> Option<Self> {
-        error.validation_reason().and_then(Self::from_reason)
-    }
-
     /// `client_name` cannot be sent a payload that needs a request of
     /// `request_bytes`, where `limit_bytes` is the most Scryer sends for it.
     pub fn payload_too_large_for_client(
@@ -44,7 +24,7 @@ impl DownloadSubmitRefusal {
         limit_bytes: u64,
     ) -> AppError {
         AppError::validation_refused_with_facts(
-            Self::PayloadTooLargeForClient.reason(),
+            Self::PayloadTooLargeForClient,
             format!(
                 "The download client {client_name} cannot take this release: it needs a request \
                  of {request_bytes} bytes, and the limit for this client is {limit_bytes} bytes."
@@ -65,8 +45,8 @@ mod tests {
     #[test]
     fn codes_are_distinct_prefixed_and_read_back() {
         let mut seen = std::collections::HashSet::new();
-        for refusal in DownloadSubmitRefusal::ALL {
-            let reason = refusal.reason();
+        for refusal in DownloadSubmitRefusal::ALL.iter().copied() {
+            let reason = refusal.code();
             assert!(reason.starts_with("DOWNLOAD_SUBMIT_"), "{reason}");
             assert!(
                 reason
@@ -75,9 +55,9 @@ mod tests {
                 "{reason}"
             );
             assert!(seen.insert(reason), "{reason}");
-            assert_eq!(DownloadSubmitRefusal::from_reason(reason), Some(refusal));
+            assert_eq!(DownloadSubmitRefusal::parse(reason), Some(refusal));
         }
-        assert_eq!(DownloadSubmitRefusal::from_reason("SOMETHING_ELSE"), None);
+        assert_eq!(DownloadSubmitRefusal::parse("SOMETHING_ELSE"), None);
     }
 
     #[test]

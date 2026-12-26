@@ -119,7 +119,7 @@ impl InfinidyskDownloadClient {
         let parsed = parse_download_client_config_json(&config.config_json)?;
         let base_url = resolve_download_client_base_url(&parsed).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID,
+                crate::error_reasons::DownloadClientReason::BaseUrlInvalid,
                 format!("download client {} has no valid base URL", config.id),
             )
         })?;
@@ -858,7 +858,7 @@ async fn nzb_source(request: &DownloadClientAddRequest) -> AppResult<NzbSource> 
             Ok(NzbSource::Url(url.to_string()))
         }
         _ => Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_SOURCE_REQUIRED,
+            crate::error_reasons::DownloadClientReason::SourceRequired,
             "InfiniDysk needs an NZB or an NZB URL to queue a download",
         )),
     }
@@ -867,13 +867,13 @@ async fn nzb_source(request: &DownloadClientAddRequest) -> AppResult<NzbSource> 
 fn check_nzb_size(bytes: &[u8]) -> AppResult<()> {
     if bytes.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_RESOLVED_NZB_INVALID,
+            crate::error_reasons::NzbReason::ResolvedInvalid,
             "the NZB is empty",
         ));
     }
     if bytes.len() as u64 > MAX_NZB_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_NZB_ARTIFACT_TOO_LARGE,
+            crate::error_reasons::NzbReason::ArtifactTooLarge,
             format!("the NZB is larger than {MAX_NZB_BYTES} bytes"),
         ));
     }
@@ -1136,7 +1136,7 @@ fn checked_job_id(id: &str) -> AppResult<&str> {
         Ok(id)
     } else {
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND,
+            crate::error_reasons::DownloadClientReason::ItemNotFound,
             format!("'{id}' is not an InfiniDysk job id"),
         ))
     }
@@ -1430,7 +1430,7 @@ fn api_url_for(base_url: &str) -> String {
 fn api_key_from_config(config: &Value) -> AppResult<String> {
     read_config_string(config, &["api_key", "apiKey", "apikey"]).ok_or_else(|| {
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_INFINIDYSK_API_KEY_REQUIRED,
+            crate::error_reasons::DownloadClientReason::InfinidyskApiKeyRequired,
             "InfiniDysk requires an API key",
         )
     })

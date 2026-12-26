@@ -2457,7 +2457,7 @@ impl AppUseCase {
             {
                 if names_profile {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::profile_slots::KEY_MISMATCH,
+                        crate::error_reasons::profile_slots::ProfileSlotsReason::KeyMismatch,
                         "That wanted item belongs to another quality profile of this title.",
                     ));
                 }

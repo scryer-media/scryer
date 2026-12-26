@@ -19,7 +19,7 @@ use graphql_turbo::{
 use scryer_application::rate_limit_proxy_policy::{
     IpMatcher, TrustedProxyPolicy, TrustedProxyRuntime,
 };
-use scryer_interface::{GRAPHQL_RECURSIVE_DEPTH_LIMIT, LoginAttemptPrincipal};
+use scryer_interface::{GRAPHQL_RECURSIVE_DEPTH_LIMIT, GraphqlErrorCode, LoginAttemptPrincipal};
 
 const GRAPHQL_SELECTION_TRAVERSAL_BUDGET: usize = 1_024;
 const AUTHENTICATION_BUCKET_CLEANUP_INTERVAL: usize = 256;
@@ -758,7 +758,7 @@ pub(crate) fn rate_limited_graphql_response(decision: &RateLimitDecision) -> Bat
 
 pub(crate) fn rate_limited_graphql_single_response(decision: &RateLimitDecision) -> Response {
     let mut extensions = ErrorExtensionValues::default();
-    extensions.set("code", "RATE_LIMITED");
+    extensions.set("code", GraphqlErrorCode::RateLimited.code());
     if let Some(retry_after) = decision.retry_after {
         extensions.set(
             "retryAfterSeconds",
@@ -775,7 +775,7 @@ pub(crate) fn rate_limited_graphql_single_response(decision: &RateLimitDecision)
 
 pub(crate) fn rate_limited_graphql_error(decision: &RateLimitDecision) -> Error {
     Error::new(decision.message.clone()).extend_with(|_, extensions| {
-        extensions.set("code", "RATE_LIMITED");
+        extensions.set("code", GraphqlErrorCode::RateLimited.code());
         if let Some(retry_after) = decision.retry_after {
             extensions.set(
                 "retryAfterSeconds",

@@ -27,34 +27,17 @@ const DISCOVERY_LOWERED_SERIES_LIMIT: usize = 5_000;
 /// Newest dismissals whose likeness to other cards ranks those lower.
 const DISCOVERY_DISMISSED_LIKENESS_LOOKBACK: usize = 100;
 
-/// Why a dismissal call was refused.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DiscoveryDismissalRefusal {
-    /// A named title is not one the caller's discovery shows.
-    TargetUnknown,
-    /// The call names more titles than one call may.
-    BatchTooLarge,
+crate::reason_codes! {
+    /// Why a dismissal call was refused.
+    pub enum DiscoveryDismissalRefusal {
+        /// A named title is not one the caller's discovery shows.
+        TargetUnknown => "DISCOVERY_DISMISSAL_TARGET_UNKNOWN",
+        /// The call names more titles than one call may.
+        BatchTooLarge => "DISCOVERY_DISMISSAL_BATCH_TOO_LARGE",
+    }
 }
 
 impl DiscoveryDismissalRefusal {
-    pub const ALL: &'static [Self] = &[Self::TargetUnknown, Self::BatchTooLarge];
-
-    /// The stable code clients read.
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::TargetUnknown => "DISCOVERY_DISMISSAL_TARGET_UNKNOWN",
-            Self::BatchTooLarge => "DISCOVERY_DISMISSAL_BATCH_TOO_LARGE",
-        }
-    }
-
-    /// The refusal a code names, or `None` for a code this build does not know.
-    pub fn parse(code: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .copied()
-            .find(|refusal| refusal.code() == code)
-    }
-
     fn into_app_error(self) -> AppError {
         let message = match self {
             Self::TargetUnknown => "a title in the request is not in discovery".to_string(),
@@ -62,7 +45,7 @@ impl DiscoveryDismissalRefusal {
                 format!("a request can name at most {DISCOVERY_DISMISSAL_BATCH_LIMIT} titles")
             }
         };
-        AppError::validation_refused(self.code(), message)
+        AppError::validation_refused(self, message)
     }
 }
 

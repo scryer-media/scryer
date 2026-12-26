@@ -98,12 +98,12 @@ pub(crate) struct GuardRefusals<R> {
     pub own_access: (R, &'static str),
 }
 
-impl GuardRefusals<&'static str> {
+impl GuardRefusals<super::oidc::refusal::OidcRefusal> {
     /// A sign-in whose groups from the provider would leave no
     /// administrator is refused as a whole.
     pub(crate) fn single_sign_on() -> Self {
         let refused = (
-            super::oidc::refusal::GROUP_SYNC_REFUSED,
+            super::oidc::refusal::OidcRefusal::GroupSyncRefused,
             "signing in would apply group changes from the provider that leave no administrator",
         );
         Self {
@@ -112,20 +112,22 @@ impl GuardRefusals<&'static str> {
             own_access: refused,
         }
     }
+}
 
+impl GuardRefusals<super::refusal::GroupRefusal> {
     pub(crate) fn groups() -> Self {
         use super::refusal;
         Self {
             last_admin: (
-                refusal::LAST_ADMINISTRATOR,
+                refusal::GroupRefusal::LastAdministrator,
                 "this change would leave no administrator who holds every app permission",
             ),
             last_usable_admin: (
-                refusal::LAST_ADMINISTRATOR,
+                refusal::GroupRefusal::LastAdministrator,
                 "this change would leave no administrator who can sign in",
             ),
             own_access: (
-                refusal::OWN_ACCESS_REQUIRED,
+                refusal::GroupRefusal::OwnAccessRequired,
                 "this change would remove your own user-management or permission-management access",
             ),
         }
@@ -232,7 +234,7 @@ mod tests {
         let after = census(&[("a", true, None, AppPermissionMask::MANAGE_USERS)]);
         assert_eq!(
             reason(guard(&before, &after)),
-            Some(super::super::refusal::LAST_ADMINISTRATOR)
+            Some(super::super::refusal::GroupRefusal::LastAdministrator.code())
         );
         let other = census(&[("a", true, None, full()), ("b", false, None, full())]);
         let after = census(&[("b", false, None, full())]);
@@ -248,7 +250,7 @@ mod tests {
         let with_form_login = admin_guard(None, true, GuardRefusals::groups());
         assert_eq!(
             reason(with_form_login(&before, &after)),
-            Some(super::super::refusal::LAST_ADMINISTRATOR)
+            Some(super::super::refusal::GroupRefusal::LastAdministrator.code())
         );
         // Nobody could sign in before either: nothing is lost.
         let unusable = census(&[("a", true, None, full()), ("b", false, None, full())]);
@@ -265,7 +267,7 @@ mod tests {
         ]);
         assert_eq!(
             reason(guard(&before, &after)),
-            Some(super::super::refusal::OWN_ACCESS_REQUIRED)
+            Some(super::super::refusal::GroupRefusal::OwnAccessRequired.code())
         );
         let kept = census(&[
             (

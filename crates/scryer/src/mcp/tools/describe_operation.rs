@@ -7,10 +7,7 @@ use super::{
     Arguments, ToolContext, ToolEntry, ToolFuture, api_class, coded_error, coded_error_with,
     invalid_argument, local_read, tool,
 };
-use crate::error_reasons::{
-    HTTP_MCP_FIELD_UNKNOWN, HTTP_MCP_OPERATION_AMBIGUOUS, HTTP_MCP_OPERATION_UNKNOWN,
-    HTTP_MCP_SCHEMA_UNREADABLE,
-};
+use crate::error_reasons::HttpMcpReason;
 use crate::mcp::catalog::{CATALOG, DENIED, Operation, Resolution, cut_line};
 use crate::mcp::schema_index::{InputField, NamedType, SchemaIndex, base_name, schema_index};
 use crate::mcp::server::json_result;
@@ -88,7 +85,7 @@ pub(super) fn find_operation(
             }
             Err(coded_error_with(
                 "BAD_USER_INPUT",
-                HTTP_MCP_OPERATION_UNKNOWN,
+                HttpMcpReason::OperationUnknown.code(),
                 "No catalog operation has this name here; see list_operations.",
                 facts,
             ))
@@ -98,7 +95,7 @@ pub(super) fn find_operation(
             facts.insert("skills".into(), json!(skills));
             Err(coded_error_with(
                 "BAD_USER_INPUT",
-                HTTP_MCP_OPERATION_AMBIGUOUS,
+                HttpMcpReason::OperationAmbiguous.code(),
                 "This operation differs between skills; name one with skill.",
                 facts,
             ))
@@ -128,7 +125,7 @@ fn run(context: ToolContext, arguments: Arguments) -> ToolFuture {
         let Some(index) = schema_index(&context.auth).await else {
             return Ok(coded_error(
                 "INTERNAL_SERVER_ERROR",
-                HTTP_MCP_SCHEMA_UNREADABLE,
+                HttpMcpReason::SchemaUnreadable.code(),
                 "The schema could not be read.",
             ));
         };
@@ -225,7 +222,7 @@ async fn describe_field(context: &ToolContext, field: &str) -> CallToolResult {
     let Some(index) = schema_index(&context.auth).await else {
         return coded_error(
             "INTERNAL_SERVER_ERROR",
-            HTTP_MCP_SCHEMA_UNREADABLE,
+            HttpMcpReason::SchemaUnreadable.code(),
             "The schema could not be read.",
         );
     };
@@ -235,7 +232,7 @@ async fn describe_field(context: &ToolContext, field: &str) -> CallToolResult {
     else {
         return coded_error(
             "BAD_USER_INPUT",
-            HTTP_MCP_FIELD_UNKNOWN,
+            HttpMcpReason::FieldUnknown.code(),
             "No root field has this name; see list_operations with uncatalogued.",
         );
     };

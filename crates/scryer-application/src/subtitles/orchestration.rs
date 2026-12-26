@@ -3968,7 +3968,8 @@ async fn upgrade_subtitle_download(
     // while it stays there: it is never upgraded.
     let usable = match pass.usable_bin(app, title, &old_path).await {
         Err(error)
-            if error.validation_reason() == Some(crate::delete_refusal::PATH_OUTSIDE_ROOTS) =>
+            if crate::delete_refusal::DeleteRefusal::of_validation(&error)
+                == Some(crate::delete_refusal::DeleteRefusal::PathOutsideRoots) =>
         {
             return Ok(SubtitleUpgradeStep::Drop);
         }

@@ -1438,7 +1438,7 @@ impl OverlayFields {
                 facts.push(RefusalFact::new(reasons::facts::VALUE, value));
             }
             AppError::validation_refused_with_facts(
-                reasons::PREVIEW_SAMPLE_INVALID,
+                reasons::OverlayReason::PreviewSampleInvalid,
                 format!("preview sample: {message}"),
                 facts,
             )

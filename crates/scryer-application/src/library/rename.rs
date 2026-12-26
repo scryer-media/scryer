@@ -2934,7 +2934,7 @@ impl AppUseCase {
             crate::folder_ownership::find_other_folder_owner(self, &title, folder_path).await?
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle,
                 format!(
                     "the renamed folder {folder_path} is owned by title {}; the previous folder is kept",
                     owner.title_id
@@ -8624,8 +8624,7 @@ impl AppUseCase {
         // The job writes its own end below.
         handle.release();
         let status = if cancelled {
-            run.activity.outcome_reason =
-                Some(crate::error_reasons::jobs::RUN_CANCELLED.to_string());
+            run.activity.outcome_reason = Some(crate::JobsReason::RunCancelled.code().to_string());
             crate::JobRunStatus::Cancelled
         } else if succeeded == 0 && failed > 0 {
             crate::JobRunStatus::Failed

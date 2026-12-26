@@ -15,6 +15,7 @@ use crate::external_import::{
 use crate::lifecycle_rules::maintainerr::{
     ArrKind, MaintainerrArrProfiles, MaintainerrCatalogue, MaintainerrRuleGroups,
 };
+use crate::reason_codes::{CarriedReason, IntoReasonCode};
 use crate::{
     AppError, AppResult, AppUseCase, JobKey, JobRun, JobRunRecord, JobRunStatus, JobTriggerSource,
 };
@@ -23,57 +24,46 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Mutex;
 
 pub mod refusal {
-    /// The request key, URL or other submitted field is invalid.
-    pub const INVALID_REQUEST: &str = "RULE_IMPORT_INVALID_REQUEST";
-    /// A repeated request key was submitted with a different source or URL.
-    pub const REQUEST_CHANGED: &str = "RULE_IMPORT_REQUEST_CHANGED";
-    /// The import run does not exist or belongs to another user.
-    pub const NOT_OWNED: &str = "RULE_IMPORT_NOT_OWNED";
-    /// Too many rule imports are already running.
-    pub const QUEUE_FULL: &str = "RULE_IMPORT_QUEUE_FULL";
-    /// Sonarr and Radarr imports need an API key.
-    pub const API_KEY_REQUIRED: &str = "RULE_IMPORT_API_KEY_REQUIRED";
-    /// Scryer cannot yet translate rules from this source.
-    pub const TRANSLATOR_UNAVAILABLE: &str = "RULE_IMPORT_TRANSLATOR_UNAVAILABLE";
-    /// The source could not be read; the run-level message says why.
-    pub const FETCH_FAILED: &str = "RULE_IMPORT_FETCH_FAILED";
-    /// The source holds more objects than one import accepts.
-    pub const TOO_MANY_ITEMS: &str = "RULE_IMPORT_TOO_MANY_ITEMS";
-    /// The run stopped before this step or item finished.
-    pub const INTERRUPTED: &str = "RULE_IMPORT_INTERRUPTED";
-    /// A rule with the imported name already exists, so the item was skipped.
-    pub const ALREADY_EXISTS: &str = "RULE_IMPORT_ALREADY_EXISTS";
-    /// Saving one item failed; the item's message says why.
-    pub const ITEM_FAILED: &str = "RULE_IMPORT_ITEM_FAILED";
-    /// Maintainerr could not list the quality profiles of one Sonarr or Radarr server.
-    pub const PROFILES_UNAVAILABLE: &str = "RULE_IMPORT_PROFILES_UNAVAILABLE";
-    /// Rule groups name more Sonarr or Radarr servers than one import reads profiles for.
-    pub const TOO_MANY_PROFILE_SOURCES: &str = "RULE_IMPORT_TOO_MANY_PROFILE_SOURCES";
-    /// Scryer could not prepare the import from its own data, such as its
-    /// quality profiles; the source was read and is not at fault.
-    pub const PLAN_FAILED: &str = "RULE_IMPORT_PLAN_FAILED";
-    pub const ALL: &[&str] = &[
-        INVALID_REQUEST,
-        REQUEST_CHANGED,
-        NOT_OWNED,
-        QUEUE_FULL,
-        API_KEY_REQUIRED,
-        TRANSLATOR_UNAVAILABLE,
-        FETCH_FAILED,
-        TOO_MANY_ITEMS,
-        INTERRUPTED,
-        ALREADY_EXISTS,
-        ITEM_FAILED,
-        PROFILES_UNAVAILABLE,
-        TOO_MANY_PROFILE_SOURCES,
-        PLAN_FAILED,
-    ];
+    crate::reason_codes! {
+        /// Why a rule import, or one item of it, is refused or stopped.
+        pub enum RuleImportRefusal {
+            /// The request key, URL or other submitted field is invalid.
+            InvalidRequest => "RULE_IMPORT_INVALID_REQUEST",
+            /// A repeated request key was submitted with a different source or URL.
+            RequestChanged => "RULE_IMPORT_REQUEST_CHANGED",
+            /// The import run does not exist or belongs to another user.
+            NotOwned => "RULE_IMPORT_NOT_OWNED",
+            /// Too many rule imports are already running.
+            QueueFull => "RULE_IMPORT_QUEUE_FULL",
+            /// Sonarr and Radarr imports need an API key.
+            ApiKeyRequired => "RULE_IMPORT_API_KEY_REQUIRED",
+            /// Scryer cannot yet translate rules from this source.
+            TranslatorUnavailable => "RULE_IMPORT_TRANSLATOR_UNAVAILABLE",
+            /// The source could not be read; the run-level message says why.
+            FetchFailed => "RULE_IMPORT_FETCH_FAILED",
+            /// The source holds more objects than one import accepts.
+            TooManyItems => "RULE_IMPORT_TOO_MANY_ITEMS",
+            /// The run stopped before this step or item finished.
+            Interrupted => "RULE_IMPORT_INTERRUPTED",
+            /// A rule with the imported name already exists, so the item was skipped.
+            AlreadyExists => "RULE_IMPORT_ALREADY_EXISTS",
+            /// Saving one item failed; the item's message says why.
+            ItemFailed => "RULE_IMPORT_ITEM_FAILED",
+            /// Maintainerr could not list the quality profiles of one Sonarr or Radarr server.
+            ProfilesUnavailable => "RULE_IMPORT_PROFILES_UNAVAILABLE",
+            /// Rule groups name more Sonarr or Radarr servers than one import reads profiles for.
+            TooManyProfileSources => "RULE_IMPORT_TOO_MANY_PROFILE_SOURCES",
+            /// Scryer could not prepare the import from its own data, such as its
+            /// quality profiles; the source was read and is not at fault.
+            PlanFailed => "RULE_IMPORT_PLAN_FAILED",
+        }
+    }
     #[cfg(test)]
     mod tests {
         #[test]
         fn rule_import_reasons_are_stable_distinct_codes() {
             let mut seen = std::collections::HashSet::new();
-            for code in super::ALL {
+            for code in super::RuleImportRefusal::CODES {
                 assert!(code.starts_with("RULE_IMPORT_"));
                 assert!(
                     code.bytes()
@@ -309,9 +299,9 @@ pub struct RuleImportProfileScore {
 }
 
 impl RuleImportFact {
-    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+    pub fn new(code: impl IntoReasonCode, message: impl Into<String>) -> Self {
         Self {
-            code: code.into(),
+            code: code.into_reason_code().into(),
             message: message.into(),
             details: None,
         }
@@ -450,13 +440,25 @@ pub enum PlannedRuleImportTranslation {
     MaintainerrLifecycleRule(crate::rule_import_maintainerr::PlannedMaintainerrLifecycleRule),
 }
 
+crate::reason_union! {
+    /// The reasons a run that could not plan its import reports as they are.
+    /// Any other failure is reported as a failed fetch.
+    pub(crate) enum RuleImportStopReason {
+        Import(refusal::RuleImportRefusal),
+        ArrFormat(crate::rule_import_arr::reasons::ArrRuleImportReason),
+        MaintainerrGroup(crate::rule_import_maintainerr::reasons::MaintainerrRuleImportReason),
+        External(crate::ExternalImportReason),
+        MaintainerrSource(crate::MaintainerrImportReason),
+    }
+}
+
 /// The outcome of saving one planned item.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuleImportSaveOutcome {
     pub state: RuleImportItemState,
     pub saved_name: Option<String>,
     pub rule_set_id: Option<String>,
-    pub reason: Option<&'static str>,
+    pub reason: Option<CarriedReason>,
     pub facts: Vec<RuleImportFact>,
 }
 
@@ -532,7 +534,7 @@ impl RuleImportConnection {
     fn validate(&self) -> AppResult<()> {
         if self.base_url.trim().is_empty() || self.base_url.len() > 2048 {
             return Err(AppError::validation_refused(
-                refusal::INVALID_REQUEST,
+                refusal::RuleImportRefusal::InvalidRequest,
                 "a source URL is required",
             ));
         }
@@ -541,13 +543,13 @@ impl RuleImportConnection {
                 let key = self.api_key.as_deref().map_or_default(str::trim);
                 if key.is_empty() {
                     return Err(AppError::validation_refused(
-                        refusal::API_KEY_REQUIRED,
+                        refusal::RuleImportRefusal::ApiKeyRequired,
                         "Sonarr and Radarr imports need an API key",
                     ));
                 }
                 if key.len() > 512 {
                     return Err(AppError::validation_refused(
-                        refusal::INVALID_REQUEST,
+                        refusal::RuleImportRefusal::InvalidRequest,
                         "the API key is too long",
                     ));
                 }
@@ -614,7 +616,7 @@ async fn fetch_maintainerr(
         if ids.len() > MAX_PROFILE_SOURCES {
             facts.push(
                 RuleImportFact::new(
-                    refusal::TOO_MANY_PROFILE_SOURCES,
+                    refusal::RuleImportRefusal::TooManyProfileSources,
                     "rule groups name more servers than one import reads profiles for",
                 )
                 .with_details(RuleImportFactDetails {
@@ -633,13 +635,16 @@ async fn fetch_maintainerr(
             match result {
                 Ok(value) => profiles.push((settings_id, value)),
                 Err(error) if error.reason().is_some() => facts.push(
-                    RuleImportFact::new(refusal::PROFILES_UNAVAILABLE, bounded_message(&error))
-                        .with_details(RuleImportFactDetails {
-                            application: Some(kind.into()),
-                            settings_id: Some(settings_id),
-                            source_reason: Some(error.reason().map(str::to_owned)),
-                            ..RuleImportFactDetails::default()
-                        }),
+                    RuleImportFact::new(
+                        refusal::RuleImportRefusal::ProfilesUnavailable,
+                        bounded_message(&error),
+                    )
+                    .with_details(RuleImportFactDetails {
+                        application: Some(kind.into()),
+                        settings_id: Some(settings_id),
+                        source_reason: Some(error.reason().map(str::to_owned)),
+                        ..RuleImportFactDetails::default()
+                    }),
                 ),
                 Err(error) => return Err(error),
             }
@@ -723,7 +728,7 @@ impl AppUseCase {
             .await?;
         if request_key.trim().is_empty() || request_key.len() > 128 {
             return Err(AppError::validation_refused(
-                refusal::INVALID_REQUEST,
+                refusal::RuleImportRefusal::InvalidRequest,
                 "invalid rule import request key",
             ));
         }
@@ -742,13 +747,13 @@ impl AppUseCase {
         }
         if self.restore_coordinator().shutdown_workers.is_cancelled() {
             return Err(AppError::validation_refused(
-                refusal::INTERRUPTED,
+                refusal::RuleImportRefusal::Interrupted,
                 "rule import is shutting down",
             ));
         }
         if self.runtime.imports.rule_import.active.lock().await.len() >= MAX_ACTIVE {
             return Err(AppError::validation_refused(
-                refusal::QUEUE_FULL,
+                refusal::RuleImportRefusal::QueueFull,
                 "too many rule imports are running",
             ));
         }
@@ -815,7 +820,7 @@ impl AppUseCase {
         let (run, progress) = self.rule_import_status(actor, &run.id).await?;
         if progress.source != connection.source || progress.base_url != connection.base_url {
             return Err(AppError::validation_refused(
-                refusal::REQUEST_CHANGED,
+                refusal::RuleImportRefusal::RequestChanged,
                 "a repeated rule import request cannot change its source",
             ));
         }
@@ -856,7 +861,7 @@ impl AppUseCase {
             })
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    refusal::NOT_OWNED,
+                    refusal::RuleImportRefusal::NotOwned,
                     "rule import is unavailable to this user",
                 )
             })?;
@@ -960,7 +965,7 @@ impl AppUseCase {
         let fetched = tokio::select! {
             fetched = connection.fetch() => fetched,
             _ = shutdown.cancelled() => Err(AppError::validation_refused(
-                refusal::INTERRUPTED,
+                refusal::RuleImportRefusal::Interrupted,
                 "rule import stopped while reading the source",
             )),
         };
@@ -986,21 +991,21 @@ impl AppUseCase {
                             .unwrap_or_else(|_| {
                                 Err(AppError::RepositoryFailed {
                                     message: "rule import planning failed".into(),
-                                    reason: refusal::PLAN_FAILED,
+                                    reason: refusal::RuleImportRefusal::PlanFailed.code(),
                                 })
                             })
                     }
                     // Scryer's own data failed to load; the source is not at fault.
                     Err(error) => Err(AppError::RepositoryFailed {
                         message: format!("Scryer could not prepare the import: {error}"),
-                        reason: refusal::PLAN_FAILED,
+                        reason: refusal::RuleImportRefusal::PlanFailed.code(),
                     }),
                 }
             }
         };
         let planned = match outcome {
             Ok(planned) if planned.len() > MAX_ITEMS => Err(AppError::validation_refused(
-                refusal::TOO_MANY_ITEMS,
+                refusal::RuleImportRefusal::TooManyItems,
                 "the source holds more objects than one import accepts",
             )),
             other => other,
@@ -1011,17 +1016,9 @@ impl AppUseCase {
                 progress.reason = Some(
                     error
                         .reason()
-                        .map(|reason| {
-                            if reason.starts_with("RULE_IMPORT_")
-                                || crate::ExternalImportReason::parse(reason).is_some()
-                                || crate::MaintainerrImportReason::parse(reason).is_some()
-                            {
-                                reason
-                            } else {
-                                refusal::FETCH_FAILED
-                            }
-                        })
-                        .unwrap_or(refusal::FETCH_FAILED)
+                        .and_then(RuleImportStopReason::parse)
+                        .unwrap_or(refusal::RuleImportRefusal::FetchFailed.into())
+                        .code()
                         .into(),
                 );
                 progress.message = Some(bounded_message(&error));
@@ -1066,12 +1063,17 @@ impl AppUseCase {
                     entry.state = outcome.state;
                     entry.saved_name = outcome.saved_name;
                     entry.rule_set_id = outcome.rule_set_id;
-                    entry.reason = outcome.reason.map(Into::into);
+                    entry.reason = outcome.reason.map(|reason| reason.code().into());
                     entry.facts = outcome.facts;
                 }
                 Err(error) => {
                     entry.state = RuleImportItemState::Failed;
-                    entry.reason = Some(error.reason().unwrap_or(refusal::ITEM_FAILED).into());
+                    entry.reason = Some(
+                        error
+                            .reason()
+                            .unwrap_or(refusal::RuleImportRefusal::ItemFailed.code())
+                            .into(),
+                    );
                     entry.message = Some(bounded_message(&error));
                 }
             }
@@ -1217,7 +1219,12 @@ impl AppUseCase {
                 for (index, _) in &targets {
                     let entry = &mut progress.items[*index];
                     entry.state = RuleImportItemState::Failed;
-                    entry.reason = Some(error.reason().unwrap_or(refusal::ITEM_FAILED).into());
+                    entry.reason = Some(
+                        error
+                            .reason()
+                            .unwrap_or(refusal::RuleImportRefusal::ItemFailed.code())
+                            .into(),
+                    );
                     entry.message = Some(bounded_message(&error));
                 }
                 Vec::new()
@@ -1235,11 +1242,16 @@ impl AppUseCase {
                 Some(Ok(crate::ClaimedRuleSetOutcome::NameTaken { name })) => {
                     entry.state = RuleImportItemState::SkippedExists;
                     entry.saved_name = Some(name);
-                    entry.reason = Some(refusal::ALREADY_EXISTS.into());
+                    entry.reason = Some(refusal::RuleImportRefusal::AlreadyExists.code().into());
                 }
                 Some(Err(error)) => {
                     entry.state = RuleImportItemState::Failed;
-                    entry.reason = Some(error.reason().unwrap_or(refusal::ITEM_FAILED).into());
+                    entry.reason = Some(
+                        error
+                            .reason()
+                            .unwrap_or(refusal::RuleImportRefusal::ItemFailed.code())
+                            .into(),
+                    );
                     entry.message = Some(bounded_message(&error));
                 }
                 None => {}
@@ -1304,11 +1316,11 @@ fn settle_interrupted(progress: &mut RuleImportProgress) {
     for item in &mut progress.items {
         if item.state == RuleImportItemState::Pending {
             item.state = RuleImportItemState::Failed;
-            item.reason = Some(refusal::INTERRUPTED.into());
+            item.reason = Some(refusal::RuleImportRefusal::Interrupted.code().into());
         }
     }
     if progress.phase != RuleImportPhase::Finished && progress.reason.is_none() {
-        progress.reason = Some(refusal::INTERRUPTED.into());
+        progress.reason = Some(refusal::RuleImportRefusal::Interrupted.code().into());
     }
     progress.counts = RuleImportCounts::of(&progress.items);
 }
@@ -1351,7 +1363,7 @@ mod tests {
             &[RuleImportItemState::SavedNeedsReview],
         );
         report.items[0].facts.push(
-            RuleImportFact::new(refusal::ITEM_FAILED, "synthetic").with_details(
+            RuleImportFact::new(refusal::RuleImportRefusal::ItemFailed, "synthetic").with_details(
                 RuleImportFactDetails {
                     count: Some(1),
                     ..RuleImportFactDetails::default()
@@ -1425,9 +1437,12 @@ mod tests {
         assert_eq!(report.items[1].state, RuleImportItemState::Failed);
         assert_eq!(
             report.items[1].reason.as_deref(),
-            Some(refusal::INTERRUPTED)
+            Some(refusal::RuleImportRefusal::Interrupted.code())
         );
-        assert_eq!(report.reason.as_deref(), Some(refusal::INTERRUPTED));
+        assert_eq!(
+            report.reason.as_deref(),
+            Some(refusal::RuleImportRefusal::Interrupted.code())
+        );
         assert_eq!(report.counts.failed, 1);
         assert_eq!(report.counts.saved, 1);
 
@@ -1502,7 +1517,7 @@ mod tests {
                     .validate()
                     .expect_err("missing key")
                     .validation_reason(),
-                Some(refusal::API_KEY_REQUIRED)
+                Some(refusal::RuleImportRefusal::ApiKeyRequired.code())
             );
         }
         let maintainerr = RuleImportConnection {

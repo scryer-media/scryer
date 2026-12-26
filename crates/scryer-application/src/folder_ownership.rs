@@ -78,7 +78,7 @@ pub(crate) async fn run_folder_check_blocking<T: Send + 'static>(
 pub(crate) fn resolved_folder_identity(path: &Path) -> AppResult<std::path::PathBuf> {
     if !absolute_without_parent_traversal(path) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::folder_ownership::TITLE_FOLDER_INVALID,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderInvalid,
             "title folder must be an absolute path without parent traversal",
         ));
     }
@@ -91,7 +91,7 @@ pub(crate) fn resolved_folder_identity(path: &Path) -> AppResult<std::path::Path
             Some(true) => {
                 let mut resolved = disk.canonicalize_blocking(ancestor).map_err(|error| {
                     AppError::validation_refused(
-                        crate::error_reasons::folder_ownership::CANNOT_RESOLVE_TITLE_FOLDER,
+                        crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotResolveTitleFolder,
                         format!(
                             "cannot resolve title folder {}: {}",
                             ancestor.display(),
@@ -115,7 +115,7 @@ pub(crate) fn resolved_folder_identity(path: &Path) -> AppResult<std::path::Path
             }
             None => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::folder_ownership::CANNOT_INSPECT_TITLE_FOLDER,
+                    crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotInspectTitleFolder,
                     format!(
                         "cannot inspect title folder {}: {}",
                         ancestor.display(),
@@ -149,7 +149,7 @@ fn missing_drive_refusal(path: &Path) -> AppError {
     use crate::error_reasons::folder_ownership as reasons;
     let drive = path.ancestors().last().unwrap_or(path);
     AppError::validation_refused_with_facts(
-        reasons::TITLE_FOLDER_NO_EXISTING_ANCESTOR,
+        crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderNoExistingAncestor,
         format!(
             "title folder {} cannot be reached: drive or volume {} is missing",
             path.display(),
@@ -684,7 +684,7 @@ pub(crate) async fn ensure_title_folder_is_not_a_library_root(
         && title_folder_is_outside_its_library(app, title, folder).await?
     {
         return Err(AppError::validation_refused(
-            crate::error_reasons::folder_ownership::PATH_OUTSIDE_LIBRARY_ROOT,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::PathOutsideLibraryRoot,
             format!(
                 "the recorded folder for \"{}\" is outside its library roots; correct the title's folder first",
                 title.name
@@ -695,7 +695,7 @@ pub(crate) async fn ensure_title_folder_is_not_a_library_root(
         return Ok(());
     }
     Err(AppError::validation_refused(
-        crate::error_reasons::folder_ownership::FOLDER_NOT_TITLE_BOUNDARY,
+        crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderNotTitleBoundary,
         format!(
             "the recorded folder for \"{}\" ({}) is a library root, not a title folder; correct the title's folder first",
             title.name,
@@ -793,13 +793,15 @@ async fn convert_linked_folders(folder: &Path) {
 /// between the caller's checks and the write: another title holds or nests
 /// with the folder, or the title's own folder changed.
 pub(crate) fn title_folder_write_lost(error: &AppError) -> bool {
-    use crate::error_reasons::folder_ownership as reasons;
+    use crate::error_reasons::folder_ownership::FolderOwnershipReason;
     matches!(
-        error.validation_reason(),
+        error
+            .validation_reason()
+            .and_then(FolderOwnershipReason::parse),
         Some(
-            reasons::FOLDER_ALREADY_OWNED_TITLE
-                | reasons::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE
-                | reasons::TITLE_FOLDER_CHANGED
+            FolderOwnershipReason::FolderAlreadyOwnedTitle
+                | FolderOwnershipReason::FolderOverlapsFolderOwnedTitle
+                | FolderOwnershipReason::TitleFolderChanged
         )
     )
 }
@@ -1162,7 +1164,7 @@ pub(crate) async fn ensure_folder_move_available_to_title(
 ) -> AppResult<()> {
     if folder_path.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::folder_ownership::TITLE_FOLDER_PATH_REQUIRED,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderPathRequired,
             "title folder path is required",
         ));
     }
@@ -1206,7 +1208,7 @@ pub(crate) async fn ensure_folder_move_available_to_title(
         let owned_path = owner.folder_path.as_deref().unwrap_or_default();
         if !folder_spans_one_of(owned_path, &scan.root_paths) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE,
+                crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle,
                 format!(
                     "folder {} overlaps the folder owned by title {}",
                     scan.folder_path, owner.title_id
@@ -1264,7 +1266,7 @@ impl MoveOverlapScan {
             let folder_path = &self.folder_path;
             let overlaps = self.left.overlaps(owned_path)
                 .map_err(|error| {
-                    AppError::validation_refused(crate::error_reasons::folder_ownership::CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE, format!(
+                    AppError::validation_refused(crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotCompareFolderFolderOwnedTitle, format!(
                         "cannot compare folder {folder_path} with folder {owned_path} owned by title {}: {error}",
                         owner.title_id
                     ))
@@ -1317,7 +1319,7 @@ fn restore_ownership_check(
             || resolved_destination == resolved_folder
             || !resolved_destination.starts_with(&resolved_folder)
         {
-            return Err(AppError::validation_refused(crate::error_reasons::folder_ownership::RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER, "recycle restore path is outside the title's current owned folder; resolve the folder change before restoring"));
+            return Err(AppError::validation_refused(crate::error_reasons::folder_ownership::FolderOwnershipReason::RecycleRestorePathOutsideTitleSCurrentOwnedFolder, "recycle restore path is outside the title's current owned folder; resolve the folder change before restoring"));
         }
     }
     let mut checked = OverlapLeft::new(current_folder.unwrap_or(destination));
@@ -1331,7 +1333,7 @@ fn restore_ownership_check(
             .filter(|folder| !folder.is_empty())
             && checked.overlaps(folder)?
         {
-            return Err(AppError::validation_refused(crate::error_reasons::folder_ownership::RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER, "recycle restore destination overlaps another title's owned folder; recycled files were preserved"));
+            return Err(AppError::validation_refused(crate::error_reasons::folder_ownership::FolderOwnershipReason::RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder, "recycle restore destination overlaps another title's owned folder; recycled files were preserved"));
         }
     }
     Ok(())
@@ -1344,7 +1346,7 @@ pub(crate) async fn ensure_folder_available_to_title(
 ) -> AppResult<()> {
     if folder_path.is_empty() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::folder_ownership::TITLE_FOLDER_PATH_REQUIRED,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderPathRequired,
             "title folder path is required",
         ));
     }
@@ -1359,7 +1361,7 @@ pub(crate) async fn ensure_folder_available_to_title(
     if let Some(owner) = find_other_folder_owner(app, title, &folder_path).await? {
         let owned_path = owner.folder_path.as_deref().unwrap_or_default();
         return Err(AppError::validation_refused(
-            crate::error_reasons::folder_ownership::FOLDER_ALREADY_OWNED_TITLE,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderAlreadyOwnedTitle,
             format!(
                 "folder {owned_path} is already owned by title {}",
                 owner.title_name
@@ -1369,7 +1371,7 @@ pub(crate) async fn ensure_folder_available_to_title(
 
     if let Some(owned_path) = non_empty_folder_path(title.folder_path.as_deref()) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::folder_ownership::TITLE_ALREADY_OWNS_ANOTHER_FOLDER,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleAlreadyOwnsAnotherFolder,
             format!(
                 "title {} already owns another folder: {owned_path}",
                 title.name
@@ -1409,7 +1411,7 @@ pub(crate) async fn claim_title_folder_for_delete(
                     && checked.overlaps(other)?
                 {
                     return Err(AppError::validation_refused(
-                        crate::title_delete::FOLDER_OVERLAPS_TITLE,
+                        crate::title_delete::TitleDeleteReason::FolderOverlapsTitle,
                         "title folder overlaps another title's recorded folder",
                     ));
                 }
@@ -1430,7 +1432,7 @@ pub(crate) async fn claim_title_folder_for_delete(
         Ok(()) => {}
         Err(error) if title_folder_write_lost(&error) => {
             return Err(AppError::validation_refused(
-                crate::title_delete::FOLDER_CLAIM_LOST,
+                crate::title_delete::TitleDeleteReason::FolderClaimLost,
                 "title folder ownership changed before deletion",
             ));
         }
@@ -1668,7 +1670,7 @@ async fn ensure_unowned_folder_claimable(
             "not recording a library root as a title's folder"
         );
         return Err(AppError::validation_refused(
-            crate::error_reasons::folder_ownership::CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotClaimLibraryRootTitleFolder,
             "cannot claim a library root as a title folder",
         ));
     }
@@ -1683,7 +1685,7 @@ async fn ensure_unowned_folder_claimable(
             "not recording a folder outside the title's library roots as its folder"
         );
         return Err(AppError::validation_refused(
-            crate::error_reasons::folder_ownership::PATH_OUTSIDE_LIBRARY_ROOT,
+            crate::error_reasons::folder_ownership::FolderOwnershipReason::PathOutsideLibraryRoot,
             "cannot claim a title folder outside its library roots",
         ));
     }
@@ -1937,7 +1939,7 @@ mod tests {
             overlap(&dead.join("Owned"), &real.join("Lantern"))
                 .unwrap_err()
                 .validation_reason(),
-            Some(crate::error_reasons::folder_ownership::CANNOT_INSPECT_TITLE_FOLDER)
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotInspectTitleFolder.code())
         );
     }
 
@@ -2197,7 +2199,7 @@ mod tests {
                 assert_eq!(
                     outcome.unwrap_err().validation_reason(),
                     Some(
-                        crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE
+                        crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code()
                     )
                 );
             }
@@ -2229,7 +2231,7 @@ mod tests {
         {
             assert_eq!(
                 outcome.unwrap_err().validation_reason(),
-                Some(crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE)
+                Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code())
             );
         }
     }
@@ -2277,7 +2279,7 @@ mod tests {
                 assert_eq!(
                     outcome.unwrap_err().validation_reason(),
                     Some(
-                        crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE
+                        crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code()
                     )
                 );
             }
@@ -2296,7 +2298,7 @@ mod tests {
         let error = missing_drive_refusal(Path::new(folder));
         assert_eq!(
             error.validation_reason(),
-            Some(crate::error_reasons::folder_ownership::TITLE_FOLDER_NO_EXISTING_ANCESTOR)
+            Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderNoExistingAncestor.code())
         );
         assert!(
             error.to_string().ends_with(&format!(
@@ -2447,7 +2449,7 @@ mod tests {
                 .unwrap_err();
             assert_eq!(
                 error.validation_reason(),
-                Some(crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE)
+                Some(crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code())
             );
             let other = root.path().join("other");
             std::fs::create_dir(&other).unwrap();
@@ -2779,7 +2781,7 @@ mod tests {
         ) -> AppResult<()> {
             if folder_path.is_empty() {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::folder_ownership::TITLE_FOLDER_PATH_REQUIRED,
+                    crate::error_reasons::folder_ownership::FolderOwnershipReason::TitleFolderPathRequired,
                     "title folder path is required",
                 ));
             }
@@ -2814,14 +2816,14 @@ mod tests {
                     continue;
                 }
                 let overlaps = title_folders_overlap(&folder_path, owned_path).map_err(|error| {
-                    AppError::validation_refused(crate::error_reasons::folder_ownership::CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE, format!(
+                    AppError::validation_refused(crate::error_reasons::folder_ownership::FolderOwnershipReason::CannotCompareFolderFolderOwnedTitle, format!(
                         "cannot compare folder {folder_path} with folder {owned_path} owned by title {}: {error}",
                         owner.title_id
                     ))
                 })?;
                 if overlaps && !folder_spans_a_library_root(app, owned_path).await? {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE,
+                        crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle,
                         format!(
                             "folder {folder_path} overlaps the folder owned by title {}",
                             owner.title_id
@@ -2857,7 +2859,7 @@ mod tests {
                     || resolved_destination == resolved_folder
                     || !resolved_destination.starts_with(&resolved_folder)
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::folder_ownership::RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER, "recycle restore path is outside the title's current owned folder; resolve the folder change before restoring"));
+                    return Err(AppError::validation_refused(crate::error_reasons::folder_ownership::FolderOwnershipReason::RecycleRestorePathOutsideTitleSCurrentOwnedFolder, "recycle restore path is outside the title's current owned folder; resolve the folder change before restoring"));
                 }
             }
             for owner in &owners {
@@ -2870,7 +2872,7 @@ mod tests {
                     .filter(|folder| !folder.is_empty())
                     && title_folders_overlap(current_folder.unwrap_or(&destination), folder)?
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::folder_ownership::RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER, "recycle restore destination overlaps another title's owned folder; recycled files were preserved"));
+                    return Err(AppError::validation_refused(crate::error_reasons::folder_ownership::FolderOwnershipReason::RecycleRestoreDestinationOverlapsAnotherTitleSOwnedFolder, "recycle restore destination overlaps another title's owned folder; recycled files were preserved"));
                 }
             }
             Ok(())
@@ -2900,7 +2902,7 @@ mod tests {
                     && title_folders_overlap(&stored, other)?
                 {
                     return Err(AppError::validation_refused(
-                        crate::title_delete::FOLDER_OVERLAPS_TITLE,
+                        crate::title_delete::TitleDeleteReason::FolderOverlapsTitle,
                         "title folder overlaps another title's recorded folder",
                     ));
                 }
@@ -2923,7 +2925,7 @@ mod tests {
                 Ok(()) => {}
                 Err(error) if title_folder_write_lost(&error) => {
                     return Err(AppError::validation_refused(
-                        crate::title_delete::FOLDER_CLAIM_LOST,
+                        crate::title_delete::TitleDeleteReason::FolderClaimLost,
                         "title folder ownership changed before deletion",
                     ));
                 }
@@ -3127,7 +3129,7 @@ mod tests {
                         current.err().and_then(|error| error
                             .validation_reason()
                             .map(str::to_string)),
-                        overlaps.then(|| crate::error_reasons::folder_ownership::FOLDER_OVERLAPS_FOLDER_OWNED_TITLE.to_string()),
+                        overlaps.then(|| crate::error_reasons::folder_ownership::FolderOwnershipReason::FolderOverlapsFolderOwnedTitle.code().to_string()),
                         "{folder}"
                     );
                 }

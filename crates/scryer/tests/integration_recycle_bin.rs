@@ -3653,7 +3653,7 @@ async fn replace_at_a_layout_destination_refuses_a_destination_changed_after_pre
         .expect_err("a destination filled after preview is refused");
     assert_eq!(
         refused.validation_reason(),
-        Some(scryer_application::error_reasons::jobs::RECYCLE_RESTORE_PREVIEW_STALE)
+        Some(scryer_application::JobsReason::RecycleRestorePreviewStale.code())
     );
     assert_eq!(
         std::fs::read(&fixture.destination).expect("read untouched incumbent"),

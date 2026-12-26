@@ -2680,7 +2680,7 @@ async fn password_retry_claim_and_title_delete_exclude_each_other() {
                 .unwrap_err();
             assert_eq!(
                 error.validation_reason(),
-                Some(crate::title_delete::IN_PROGRESS)
+                Some(crate::title_delete::TitleDeleteReason::InProgress.code())
             );
             assert!(
                 submissions.password_claim_gate.lock().await.is_some(),
@@ -2703,7 +2703,7 @@ async fn password_retry_claim_and_title_delete_exclude_each_other() {
                 .unwrap_err();
             assert_eq!(
                 error.validation_reason(),
-                Some(crate::title_delete::IN_PROGRESS)
+                Some(crate::title_delete::TitleDeleteReason::InProgress.code())
             );
             release_tx.send(()).unwrap();
             assert!(

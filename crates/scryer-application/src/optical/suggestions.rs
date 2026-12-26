@@ -155,7 +155,7 @@ impl AppUseCase {
                     .position(|each| each.title_id == after)
                     .ok_or_else(|| {
                         AppError::validation_refused(
-                            refusal::OpticalReason::CursorInvalid.code(),
+                            refusal::OpticalReason::CursorInvalid,
                             "The page cursor is not valid.",
                         )
                     })?
@@ -336,7 +336,7 @@ impl AppUseCase {
     ) -> AppResult<Vec<(String, u64)>> {
         let not_ready = || {
             AppError::validation_refused(
-                refusal::OpticalReason::ImportNotReady.code(),
+                refusal::OpticalReason::ImportNotReady,
                 "The disc is not inspected yet.",
             )
         };
@@ -356,7 +356,7 @@ impl AppUseCase {
         .await
         .map_err(|error| AppError::Repository(format!("reading a disc's listing: {error}")))?
         .map_err(|reason| {
-            AppError::validation_refused(reason.code(), "The disc's listing could not be read.")
+            AppError::validation_refused(reason, "The disc's listing could not be read.")
         })?;
         Ok(stream_clips(&listing))
     }
@@ -369,7 +369,7 @@ impl AppUseCase {
     ) -> AppResult<Suggested> {
         if lookup.is_some() {
             return Err(AppError::validation_refused(
-                refusal::OpticalReason::Disabled.code(),
+                refusal::OpticalReason::Disabled,
                 "This build of Scryer does not read discs.",
             ));
         }

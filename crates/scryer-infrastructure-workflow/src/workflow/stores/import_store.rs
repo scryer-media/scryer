@@ -526,13 +526,13 @@ impl ImportRepository for ImportStore {
                 let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                     "SELECT canonical_download_id, payload_json FROM imports WHERE id = {}",
                     &[SqlArg::Text(import_id.clone())]).await?
-                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::WORKFLOW_IMPORT_NOT_FOUND, "import not found"))?;
+                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::WorkflowStoreReason::ImportNotFound, "import not found"))?;
                 if let Some(download_id) = row.opt_text("canonical_download_id")? {
                     lock_retry_download(tx, &download_id).await?;
                     if pending && SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                         "SELECT download_id FROM download_cleanup WHERE download_id = {} AND (lease_until IS NOT NULL OR payload_checkpoint IS NOT NULL OR (attempts > 0 AND (status <> 'completed' OR outcome IS NULL OR outcome NOT IN ('policy_retained', 'client_removed', 'client_unresolved', 'cleanup_abandoned', 'entry_absent_payload_unverified'))))",
                         &[SqlArg::Text(download_id)]).await?.is_some() {
-                        return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
+                        return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::SourceCleanupAlreadyClaimed, "source cleanup already owns this download"));
                     }
                 }
                 let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
@@ -563,7 +563,7 @@ impl ImportRepository for ImportStore {
                 let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                     "SELECT canonical_download_id, payload_json FROM imports WHERE id = {}",
                     &[SqlArg::Text(import_id.clone())]).await?
-                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::WORKFLOW_IMPORT_NOT_FOUND, "import not found"))?;
+                    .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::WorkflowStoreReason::ImportNotFound, "import not found"))?;
                 if let Some(download_id) = row.opt_text("canonical_download_id")? {
                     // The lock the cleanup claim takes: the claim sees the
                     // mark, or the mark is refused because cleanup owns it.
@@ -571,7 +571,7 @@ impl ImportRepository for ImportStore {
                     if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                         "SELECT download_id FROM download_cleanup WHERE download_id = {} AND (lease_until IS NOT NULL OR payload_checkpoint IS NOT NULL OR (attempts > 0 AND (status <> 'completed' OR outcome IS NULL OR outcome NOT IN ('policy_retained', 'client_removed', 'client_unresolved', 'cleanup_abandoned', 'entry_absent_payload_unverified'))))",
                         &[SqlArg::Text(download_id)]).await?.is_some() {
-                        return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
+                        return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::SourceCleanupAlreadyClaimed, "source cleanup already owns this download"));
                     }
                 }
                 let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
@@ -742,7 +742,7 @@ impl ImportRepository for ImportStore {
                 // either every hold or none of them. Without a canonical
                 // download there is no lock to take, so nothing is released.
                 let Some(download_id) = canonical_download_id.as_deref() else {
-                    return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_DOWNLOAD_IDENTITY_UNRESOLVED, "this download has no stable identity yet; its sources stay held"));
+                    return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::DownloadIdentityUnresolved, "this download has no stable identity yet; its sources stay held"));
                 };
                 lock_retry_download(tx, download_id).await?;
                 let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx),
@@ -757,7 +757,7 @@ impl ImportRepository for ImportStore {
                     let id = row.text("id")?;
                     let status = row.text("status")?;
                     if matches!(status.as_str(), "pending" | "running" | "processing" | "queued") {
-                        return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_IMPORT_RUNNING, "this download is still being imported; release its sources once that finishes"));
+                        return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::ImportRunning, "this download is still being imported; release its sources once that finishes"));
                     }
                     let listed = import_ids.contains(&id);
                     let held = archive_import_has_pending_sources(row)?;
@@ -765,21 +765,21 @@ impl ImportRepository for ImportStore {
                         .map_err(|_| AppError::Repository("import payload is unavailable".into()))
                         .map(|payload| payload_keeps_disc_download(&payload))?
                     {
-                        return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_DISC_DOWNLOAD_KEPT, "a disc import of this download placed a file copied from it, so its sources stay; remove the download to let it go"));
+                        return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::DiscDownloadKept, "a disc import of this download placed a file copied from it, so its sources stay; remove the download to let it go"));
                     }
                     if listed {
                         if ImportStatus::parse(&status) != Some(ImportStatus::Completed) {
-                            return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_IMPORT_RELEASE_STALE, "the import changed while its release was requested; refresh the queue"));
+                            return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::ImportReleaseStale, "the import changed while its release was requested; refresh the queue"));
                         }
                         if held {
                             releasable.push(id);
                         }
                     } else if held {
-                        return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_IMPORT_SOURCES_HELD, "another import of this download holds its sources; refresh the queue"));
+                        return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::ImportSourcesHeld, "another import of this download holds its sources; refresh the queue"));
                     }
                 }
                 if import_ids.iter().any(|id| !rows.iter().any(|row| row.text("id").is_ok_and(|row_id| &row_id == id))) {
-                    return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_IMPORT_RELEASE_STALE, "the import changed while its release was requested; refresh the queue"));
+                    return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::ImportReleaseStale, "the import changed while its release was requested; refresh the queue"));
                 }
                 for id in releasable {
                     let row = rows.iter().find(|row| row.text("id").is_ok_and(|row_id| row_id == id))
@@ -891,7 +891,7 @@ impl ImportRepository for ImportStore {
                 if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                     "SELECT download_id FROM download_cleanup WHERE download_id = {} AND (lease_until IS NOT NULL OR payload_checkpoint IS NOT NULL)",
                     &[SqlArg::Text(download_id)]).await?.is_some() {
-                    return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
+                    return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::SourceCleanupAlreadyClaimed, "source cleanup already owns this download"));
                 }
                 let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;
@@ -988,7 +988,7 @@ impl ImportRepository for ImportStore {
                 if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                     "SELECT download_id FROM download_cleanup WHERE download_id = {} AND (lease_until IS NOT NULL OR payload_checkpoint IS NOT NULL)",
                     &[SqlArg::Text(download_id)]).await?.is_some() {
-                    return Err(AppError::validation_refused(crate::error_reasons::WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED, "source cleanup already owns this download"));
+                    return Err(AppError::validation_refused(crate::error_reasons::WorkflowStoreReason::SourceCleanupAlreadyClaimed, "source cleanup already owns this download"));
                 }
                 let mut payload: serde_json::Value = scryer_codec::json::from_str(&import_payload_json(&row)?)
                     .map_err(|_| AppError::Repository("import payload is unavailable".into()))?;

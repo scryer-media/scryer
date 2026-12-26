@@ -15,7 +15,7 @@ pub(crate) fn claim_rename_idempotency_key(
     let normalized = raw_key.trim();
     if normalized.is_empty() {
         return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_IDEMPOTENCY_KEY_REQUIRED,
+            scryer_interface_core::refusal::InterfaceReason::IdempotencyKeyRequired,
             "idempotencyKey cannot be empty",
         )));
     }
@@ -29,7 +29,7 @@ pub(crate) fn claim_rename_idempotency_key(
     })?;
     if !guard.insert(composite.clone()) {
         return Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_IDEMPOTENCY_KEY_DUPLICATE,
+            scryer_interface_core::refusal::InterfaceReason::IdempotencyKeyDuplicate,
             "duplicate idempotencyKey",
         )));
     }

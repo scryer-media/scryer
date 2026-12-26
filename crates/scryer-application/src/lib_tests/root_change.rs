@@ -487,7 +487,7 @@ async fn a_blocked_title_is_named_and_stops_the_root_change_until_it_is_repaired
     assert!(
         preview
             .retirement
-            .blocker(retirement_blockers::BLOCKED_TITLES)
+            .blocker(retirement_blockers::RootRetirementReason::BlockedTitles)
             .is_some()
     );
     assert!(!preview.retirement.permits_source_removal());
@@ -621,12 +621,12 @@ async fn unknown_content_is_listed_separately_and_keeps_the_old_location_standin
     assert_eq!(listed.len(), 1, "unknown content gets its own section");
     assert_eq!(
         listed[0].reason_code.as_deref(),
-        Some(plan_reasons::UNKNOWN_ROOT_CONTENT)
+        Some(plan_reasons::RootScopePlanReason::UnknownRootContent.code())
     );
     assert!(
         preview
             .retirement
-            .blocker(retirement_blockers::UNEXPLAINED_SOURCE_CONTENT)
+            .blocker(retirement_blockers::RootRetirementReason::UnexplainedSourceContent)
             .is_some()
     );
     assert!(
@@ -829,7 +829,7 @@ async fn a_destination_that_already_holds_content_is_refused() {
     assert_matches!(
         &error,
         AppError::LocationRootRefused { code, .. }
-            if *code == refusal_codes::CHANGE_DESTINATION_NOT_EMPTY,
+            if *code == refusal_codes::RootScopeRefusalReason::ChangeDestinationNotEmpty.code(),
         "got {error:?}"
     );
 }

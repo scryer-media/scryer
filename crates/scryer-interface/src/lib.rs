@@ -23,6 +23,8 @@ pub mod mutation;
 pub mod utils;
 
 pub use resolve::*;
+#[cfg(feature = "resolvers")]
+pub use scryer_interface_core::refusal::GraphqlErrorCode;
 pub use scryer_interface_media::types;
 pub use scryer_interface_query as query;
 pub use scryer_interface_subscription as subscription;

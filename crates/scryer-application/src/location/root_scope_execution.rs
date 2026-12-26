@@ -253,7 +253,7 @@ impl AppUseCase {
             .await?;
         check_root_scope_paths(&facts).map_err(|refusal| AppError::LocationRootRefused {
             message: refusal.detail,
-            code: refusal.code,
+            code: refusal.code.code(),
         })?;
         // A path change makes the destination a new root, so it must stay
         // clear of the custom recycle bin like any other root. Refused here,
@@ -271,7 +271,7 @@ impl AppUseCase {
                     "{} cannot become a root: {reason}",
                     destination_root_path.display()
                 ),
-                code: crate::location::root_scope::refusal_codes::CHANGE_DESTINATION_CONFLICTS_WITH_RECYCLE_BIN,
+                code: crate::location::root_scope::refusal_codes::RootScopeRefusalReason::ChangeDestinationConflictsWithRecycleBin.code(),
             });
         }
 
@@ -463,7 +463,11 @@ impl AppUseCase {
                     match source_folder_refusal(title, Some(scope_library), all_root_paths) {
                         Some(reason) => (
                             Some(reason),
-                            Some(reason_codes::SOURCE_FOLDER_NOT_A_TITLE_FOLDER.to_string()),
+                            Some(
+                                reason_codes::TitleLocationReason::SourceFolderNotATitleFolder
+                                    .code()
+                                    .to_string(),
+                            ),
                         ),
                         None => root_scope_title_blockers(
                             title,
@@ -1499,7 +1503,11 @@ fn root_scope_title_blockers(
     if let Some(detail) = facts.active_work.get(&title.id) {
         return (
             Some(detail.clone()),
-            Some(reason_codes::ACTIVE_DOWNLOAD_OR_IMPORT.to_string()),
+            Some(
+                reason_codes::TitleLocationReason::ActiveDownloadOrImport
+                    .code()
+                    .to_string(),
+            ),
         );
     }
     if let Some(operation_id) = facts.owners.get(&title.id) {
@@ -1508,7 +1516,11 @@ fn root_scope_title_blockers(
                 "\"{}\" is already owned by location operation {operation_id}",
                 title.name
             )),
-            Some(reason_codes::OWNED_BY_LOCATION_OPERATION.to_string()),
+            Some(
+                reason_codes::TitleLocationReason::OwnedByLocationOperation
+                    .code()
+                    .to_string(),
+            ),
         );
     }
     if let Some(summary) = merge_summary.filter(|summary| summary.is_blocked()) {
@@ -1520,7 +1532,11 @@ fn root_scope_title_blockers(
                     .blocked_reason()
                     .unwrap_or_else(|| "unmappable records".to_string())
             )),
-            Some(reason_codes::MERGE_RECORDS_UNMAPPED.to_string()),
+            Some(
+                reason_codes::TitleLocationReason::MergeRecordsUnmapped
+                    .code()
+                    .to_string(),
+            ),
         );
     }
     (None, None)

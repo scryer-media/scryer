@@ -3582,9 +3582,9 @@ async fn handle_tracked_download_command(
                 &tracked,
                 TrackedDownloadState::FailedPending,
                 Some(if skip_reacquire {
-                    crate::tracked_downloads::MANUAL_FAILURE_NO_REACQUIRE_REASON
+                    crate::tracked_downloads::TrackedFailureReason::ManualCleanupNoReacquire.code()
                 } else {
-                    crate::tracked_downloads::MANUAL_FAILURE_CLEANUP_REASON
+                    crate::tracked_downloads::TrackedFailureReason::ManualCleanup.code()
                 }),
                 None,
             )

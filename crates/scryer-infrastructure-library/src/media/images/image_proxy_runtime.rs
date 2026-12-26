@@ -24,6 +24,7 @@ use tokio::sync::{Mutex, Notify, OnceCell, OwnedRwLockReadGuard, RwLock};
 
 use super::MAX_SOURCE_BYTES;
 use super::image_proxy_store::approved_upstream_url;
+use crate::error_reasons::ImageDecodeReason;
 
 const DEFAULT_CACHE_BYTES: u64 = 256 * 1024 * 1024;
 const FRESH_DAYS: i64 = 7;
@@ -551,7 +552,7 @@ impl ImageProxyRuntime {
             .and_then(|url| approved_upstream_url(&url))
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED,
+                    crate::error_reasons::ImageProxyReason::SourceUnapproved,
                     "unapproved image proxy source".to_string(),
                 )
             })?;
@@ -606,7 +607,7 @@ impl ImageProxyRuntime {
             && length > MAX_SOURCE_BYTES
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE,
+                crate::error_reasons::ImageProxyReason::ResponseTooLarge,
                 "image proxy response is too large".to_string(),
             ));
         }
@@ -617,7 +618,7 @@ impl ImageProxyRuntime {
             .and_then(approved_content_type)
             .ok_or_else(|| {
                 AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_PROXY_CONTENT_TYPE_UNSUPPORTED,
+                    crate::error_reasons::ImageProxyReason::ContentTypeUnsupported,
                     "unsupported image proxy content type".to_string(),
                 )
             })?;
@@ -636,7 +637,7 @@ impl ImageProxyRuntime {
             .map_err(|error| match error {
                 scryer_outbound_http::BoundedBodyError::TooLarge { .. } => {
                     AppError::validation_refused(
-                        crate::error_reasons::MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE,
+                        crate::error_reasons::ImageProxyReason::ResponseTooLarge,
                         "image proxy response is too large".to_string(),
                     )
                 }
@@ -646,7 +647,7 @@ impl ImageProxyRuntime {
             })?;
         if !valid_raster_bytes(content_type, &bytes) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH,
+                crate::error_reasons::ImageProxyReason::ContentTypeMismatch,
                 "image proxy response bytes do not match its image content type".to_string(),
             ));
         }
@@ -1114,7 +1115,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             }
             if entry.byte_size <= 0 || entry.byte_size as u64 > MAX_SOURCE_BYTES as u64 {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::MEDIA_CACHED_JPEG_TOO_LARGE,
+                    crate::error_reasons::CachedImageReason::JpegTooLarge,
                     "cached JPEG exceeds source size limit",
                 ));
             }
@@ -1123,7 +1124,7 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             };
             let Some(width) = conversion_width(source.image_kind, &entry.variant) else {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::MEDIA_CACHED_JPEG_KIND_UNSUPPORTED,
+                    crate::error_reasons::CachedImageReason::JpegKindUnsupported,
                     "unsupported cached JPEG kind",
                 ));
             };
@@ -1146,15 +1147,26 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             Err(error) => {
                 // A JPEG cut short is dropped, so the next request for it
                 // downloads it again; any other refusal leaves it cached.
-                if error.validation_reason() == Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED) {
-                    self.drop_truncated_jpeg(&entry, &conversion).await?;
+                match error.validation_reason().and_then(ImageDecodeReason::parse) {
+                    Some(ImageDecodeReason::Truncated) => {
+                        self.drop_truncated_jpeg(&entry, &conversion).await?;
+                    }
+                    Some(
+                        ImageDecodeReason::DecodeFailed
+                        | ImageDecodeReason::FormatDetectionFailed
+                        | ImageDecodeReason::DimensionsEmpty
+                        | ImageDecodeReason::DimensionsTooLarge
+                        | ImageDecodeReason::JpegSamplingUnsupported
+                        | ImageDecodeReason::FormatUnsupported,
+                    )
+                    | None => {}
                 }
                 return Err(error);
             }
         };
         if !valid_raster_bytes(ImageFormat::Webp, &encoded) {
             return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_CACHED_WEBP_INVALID,
+                crate::error_reasons::CachedImageReason::WebpInvalid,
                 "cached JPEG encoder returned invalid WebP",
             ));
         }
@@ -1655,11 +1667,11 @@ mod tests {
             }
             match bytes.as_slice() {
                 b"cut!" => Err(scryer_application::AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_TRUNCATED,
+                    crate::error_reasons::ImageDecodeReason::Truncated,
                     "JPEG data ends before the last pixel",
                 )),
                 b"bad!" => Err(scryer_application::AppError::validation_refused(
-                    crate::error_reasons::MEDIA_CACHED_JPEG_DECODE_FAILED,
+                    crate::error_reasons::CachedImageReason::JpegDecodeFailed,
                     "failed to decode cached JPEG",
                 )),
                 _ => Ok([&b"RIFF"[..], &20u32.to_le_bytes(), b"WEBP", &[0u8; 16]].concat()),
@@ -1747,7 +1759,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_CACHED_JPEG_DECODE_FAILED)
+            Some(crate::error_reasons::CachedImageReason::JpegDecodeFailed.code())
         );
         assert!(cached(&repo).await);
         assert_eq!(tokio::fs::read(&path).await.unwrap(), b"bad!");
@@ -1775,7 +1787,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED)
+            Some(crate::error_reasons::ImageDecodeReason::Truncated.code())
         );
         assert!(!cached(&repo).await);
         assert_eq!(

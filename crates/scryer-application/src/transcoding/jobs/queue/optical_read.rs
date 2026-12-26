@@ -391,7 +391,7 @@ impl AppUseCase {
         self.load_transcode_queue(&mut state).await?;
         if state.jobs.len() >= MAX_OPEN_JOBS {
             return Err(AppError::validation_refused_with_facts(
-                refusal::JobReason::QueueFull.code(),
+                refusal::JobReason::QueueFull,
                 format!("At most {MAX_OPEN_JOBS} transcode jobs can wait or run at once."),
                 vec![RefusalFact::new(
                     refusal::MAX_OPEN_JOBS_FACT,
@@ -407,7 +407,7 @@ impl AppUseCase {
             .await?
         {
             return Err(AppError::validation_refused(
-                refusal::JobReason::AlreadyQueued.code(),
+                refusal::JobReason::AlreadyQueued,
                 "The disc already has a read that has not ended.",
             ));
         }

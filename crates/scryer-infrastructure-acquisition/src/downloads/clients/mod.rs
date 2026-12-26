@@ -94,7 +94,7 @@ pub(crate) fn native_download_client_http_client(
                 &message,
             );
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_TRANSPORT_PROXY_INVALID,
+                crate::error_reasons::ProxyReason::TransportProxyInvalid,
                 message,
             )
         },
@@ -127,7 +127,7 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
         let config = parse_download_client_config_json(config_json)?;
         let base_url = resolve_download_client_base_url(&config).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED,
+                crate::error_reasons::DownloadClientReason::HostRequired,
                 "cannot compute base URL from config - host is required",
             )
         })?;
@@ -151,7 +151,7 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
                 let password = read_config_string(&config, &["password"]);
                 if api_key.is_none() && (username.is_none() || password.is_none()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED,
+                        crate::error_reasons::DownloadClientReason::SabnzbdCredentialsRequired,
                         "sabnzbd requires an API key or username/password",
                     ));
                 }
@@ -176,7 +176,7 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
             }
             _ => {
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_CONNECTION_TEST_UNSUPPORTED,
+                    crate::error_reasons::DownloadClientReason::ConnectionTestUnsupported,
                     format!("test connection is not supported for client type '{client_type}'"),
                 ));
             }
@@ -194,7 +194,7 @@ impl scryer_application::BuiltinDownloadClientConnectionTester
         let config = parse_download_client_config_json(config_json)?;
         let base_url = resolve_download_client_base_url(&config).ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED,
+                crate::error_reasons::DownloadClientReason::HostRequired,
                 "cannot compute base URL from config - host is required",
             )
         })?;
@@ -218,25 +218,25 @@ pub fn resolve_base_url_from_config_json(config_json: &str) -> Option<String> {
 fn validate_test_flight_url(raw: &str) -> AppResult<()> {
     let url = url::Url::parse(raw).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_URL_INVALID,
+            crate::error_reasons::DownloadClientReason::UrlInvalid,
             format!("invalid URL: {error}"),
         )
     })?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_URL_SCHEME_UNSUPPORTED,
+            crate::error_reasons::DownloadClientReason::UrlSchemeUnsupported,
             "URL must use http or https",
         ));
     }
     if url.host_str().is_none() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_URL_HOST_REQUIRED,
+            crate::error_reasons::DownloadClientReason::UrlHostRequired,
             "URL must include a host",
         ));
     }
     if !url.username().is_empty() || url.password().is_some() {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_URL_CREDENTIALS_FORBIDDEN,
+            crate::error_reasons::DownloadClientReason::UrlCredentialsForbidden,
             "URL must not include embedded credentials",
         ));
     }
@@ -250,7 +250,7 @@ fn parse_download_client_config_json(raw: &str) -> AppResult<Value> {
     }
     scryer_codec::json::from_str::<Value>(trimmed).map_err(|error| {
         AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_CLIENT_CONFIG_INVALID,
+            crate::error_reasons::DownloadClientReason::ConfigInvalid,
             format!("invalid download client config JSON: {error}"),
         )
     })
@@ -570,7 +570,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Text(text)) if !saw_root => {
                 let text = scryer_codec::xml::unescape(text.as_ref()).map_err(|err| {
                     AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_TEXT_DECODE_FAILED,
+                        crate::error_reasons::NzbReason::TextDecodeFailed,
                         format!("nzb XML text decode failed: {err}"),
                     )
                 })?;
@@ -579,7 +579,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
                     .is_empty()
                 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_PAYLOAD_NOT_XML,
+                        crate::error_reasons::NzbReason::PayloadNotXml,
                         "nzb download payload did not look like xml",
                     ));
                 }
@@ -587,7 +587,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Start(start)) if !saw_root => {
                 if !is_nzb_root_name(start.name().as_ref()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_ROOT_INVALID,
+                        crate::error_reasons::NzbReason::RootInvalid,
                         "nzb download payload root element must be <nzb>",
                     ));
                 }
@@ -597,7 +597,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Empty(start)) if !saw_root => {
                 if !is_nzb_root_name(start.name().as_ref()) {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_ROOT_INVALID,
+                        crate::error_reasons::NzbReason::RootInvalid,
                         "nzb download payload root element must be <nzb>",
                     ));
                 }
@@ -613,13 +613,13 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
             Ok(Event::Eof) => {
                 if !saw_root {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_ROOT_INVALID,
+                        crate::error_reasons::NzbReason::RootInvalid,
                         "nzb download payload root element must be <nzb>",
                     ));
                 }
                 if depth != 0 {
                     return Err(AppError::validation_refused(
-                        crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
+                        crate::error_reasons::NzbReason::XmlInvalid,
                         "nzb download payload was not valid xml: unexpected end of file",
                     ));
                 }
@@ -632,7 +632,7 @@ fn validate_nzb_reader<R: BufRead>(mut reader: Reader<R>) -> AppResult<Reader<R>
                     Some(reader.error_position()),
                 );
                 return Err(AppError::validation_refused(
-                    crate::error_reasons::ACQUISITION_NZB_XML_INVALID,
+                    crate::error_reasons::NzbReason::XmlInvalid,
                     format!("nzb download payload was not valid xml: {error}"),
                 ));
             }
@@ -671,7 +671,7 @@ fn validate_nzb_xml(bytes: &[u8]) -> AppResult<()> {
 
     if bytes.len() as u64 > MAX_NZB_BYTES {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_STAGED_PAYLOAD_TOO_LARGE,
+            crate::error_reasons::NzbReason::StagedPayloadTooLarge,
             format!("nzb download payload exceeded {} bytes", MAX_NZB_BYTES),
         ));
     }
@@ -693,14 +693,14 @@ pub fn request_source_hint_for_nzb(request: &DownloadClientAddRequest) -> AppRes
         })
         .ok_or_else(|| {
             AppError::validation_refused(
-                crate::error_reasons::ACQUISITION_DOWNLOAD_SOURCE_REQUIRED,
+                crate::error_reasons::DownloadClientReason::SourceRequired,
                 "source hint is required to queue a download",
             )
         })?;
 
     if !is_http_url(&source_hint) {
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_DOWNLOAD_SOURCE_NOT_NZB_URL,
+            crate::error_reasons::DownloadClientReason::SourceNotNzbUrl,
             format!("source hint must be an NZB URL; got {source_hint}"),
         ));
     }
@@ -733,7 +733,7 @@ pub async fn stage_nzb_from_bytes(
     if bytes.len() as u64 > MAX_NZB_BYTES {
         // A property of the artifact, not a storage fault: reported, not masked.
         return Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_NZB_ARTIFACT_TOO_LARGE,
+            crate::error_reasons::NzbReason::ArtifactTooLarge,
             format!(
                 "resolved NZB download artifact exceeded {} bytes",
                 MAX_NZB_BYTES

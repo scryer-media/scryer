@@ -17,6 +17,17 @@ use super::*;
 use crate::plugins::catalog::RequiredSigner;
 use crate::transcoding::local_ffmpeg::release;
 
+#[cfg(test)]
+mod fixture_reasons {
+    crate::reason_codes! {
+        /// A reason another crate defines, or one only these tests know.
+        pub(super) enum FixtureReason {
+            /// The one refusal the fixture answers with.
+            SignatureRefused => "TEST_SIGNATURE_REFUSED",
+        }
+    }
+}
+
 const BOUND: Duration = Duration::from_secs(60);
 
 async fn bounded<F: Future>(future: F) -> F::Output {
@@ -73,7 +84,7 @@ fn synthetic_verifier(
             Ok(())
         } else {
             Err(AppError::validation_refused(
-                "TEST_SIGNATURE_REFUSED",
+                fixture_reasons::FixtureReason::SignatureRefused,
                 "the synthetic signature does not match",
             ))
         }
@@ -1653,7 +1664,7 @@ fn synthetic_worker_verifier(
             Ok(())
         } else {
             Err(AppError::validation_refused(
-                "TEST_SIGNATURE_REFUSED",
+                fixture_reasons::FixtureReason::SignatureRefused,
                 "the synthetic signature does not match",
             ))
         }

@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
-use scryer_application::{AppError, AppResult, http_release_refusal};
+use scryer_application::{AppError, AppResult, http_release_refusal::HttpReleaseRefusal};
 use scryer_plugin_sdk::{
     HttpResourceRole, HttpSubtitleMode, HttpSubtitleRole, HttpTransport, PluginHttpDownloadSource,
     PluginHttpResource,
@@ -71,7 +71,7 @@ pub(crate) fn plan_download(
     let offered = source.release.offered_transports();
     if !offered.contains(&HttpTransport::DirectFile) {
         return Err(AppError::validation_refused(
-            http_release_refusal::UNSUPPORTED_TRANSPORT,
+            HttpReleaseRefusal::UnsupportedTransport,
             format!(
                 "this release offers only {}; the HTTP downloader fetches direct files",
                 offered
@@ -116,12 +116,12 @@ pub(crate) fn plan_download(
         });
         if needs_muxing {
             return Err(AppError::validation_refused(
-                http_release_refusal::SEPARATE_TRACKS,
+                HttpReleaseRefusal::SeparateTracks,
                 "this release offers separate audio and video tracks, which need muxing; the HTTP downloader does not mux",
             ));
         }
         return Err(AppError::validation_refused(
-            http_release_refusal::NO_MEDIA_RESOURCE,
+            HttpReleaseRefusal::NoMediaResource,
             "the selection holds no direct media file to download",
         ));
     }
@@ -149,7 +149,7 @@ pub(crate) fn plan_download(
         .collect::<Vec<_>>();
     if media_candidates.is_empty() {
         return Err(AppError::validation_refused(
-            http_release_refusal::NO_AUDIO_RESOURCE,
+            HttpReleaseRefusal::NoAudioResource,
             "no media resource satisfies the required audio languages",
         ));
     }
@@ -251,7 +251,7 @@ pub(crate) fn validate_output_basename(raw: &str) -> AppResult<&str> {
         Ok(basename)
     } else {
         Err(AppError::validation_refused(
-            crate::error_reasons::ACQUISITION_OUTPUT_FILENAME_INVALID,
+            crate::error_reasons::HttpDownloadReason::OutputFilenameInvalid,
             format!("the output name {raw:?} is not a plain file name"),
         ))
     }
@@ -359,7 +359,7 @@ fn choose_subtitles<'a>(
         && !source.selected.subtitle_languages.is_empty()
     {
         return Err(AppError::validation_refused(
-            http_release_refusal::NO_SUBTITLE_RESOURCE,
+            HttpReleaseRefusal::NoSubtitleResource,
             "subtitle sidecars are required but none in a wanted language was offered",
         ));
     }

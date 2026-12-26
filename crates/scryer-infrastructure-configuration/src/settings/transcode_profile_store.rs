@@ -157,7 +157,7 @@ impl TranscodeProfileRepository for TranscodeProfileStore {
                 // row no saved choice produced: it is never read as keep.
                 original: TranscodeOriginal::from_stored(&original).ok_or_else(|| {
                     AppError::validation_refused(
-                        scryer_application::transcode_profiles::refusal::TranscodeProfileReason::OriginalNotChosen.code(),
+                        scryer_application::transcode_profiles::refusal::TranscodeProfileReason::OriginalNotChosen,
                         format!("a quality profile holds no keep or delete choice ({original:?})"),
                     )
                 })?,

@@ -2992,7 +2992,7 @@ async fn guarded_rule_deletion_refuses_while_a_candidate_is_executing() {
         .expect_err("a rule acting on a title right now is kept");
     assert_eq!(
         refused.validation_reason(),
-        Some(scryer_application::error_reasons::lifecycle::RULE_DELETE_HAS_ACTIVE_CANDIDATES)
+        Some(scryer_application::LifecycleReason::RuleDeleteHasActiveCandidates.code())
     );
     assert!(rules.get_rule_set("acting-rule").await.unwrap().is_some());
     let remaining: Vec<String> =

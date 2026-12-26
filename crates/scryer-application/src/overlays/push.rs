@@ -136,7 +136,8 @@ impl PushCopies {
 /// Whether an upload failed only because the server does not take the
 /// image's format.
 pub(super) fn is_format_refusal(error: &AppError) -> bool {
-    error.validation_reason() == Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+    reasons::OverlayReason::of_validation(error)
+        == Some(reasons::OverlayReason::PushFormatUnsupported)
 }
 
 /// The `thumb` Plex shows an upload under, and whether the item read back
@@ -149,7 +150,7 @@ pub(super) fn plex_upload_thumb(upload: PlexPosterUpload) -> AppResult<(Option<S
             "Plex no longer has the item the poster was uploaded to".into(),
         )),
         PlexPosterUpload::TooLarge => Err(AppError::validation_refused(
-            reasons::PUSH_IMAGE_TOO_LARGE,
+            reasons::OverlayReason::PushImageTooLarge,
             "Plex refused the poster as too large",
         )),
     }
@@ -759,7 +760,9 @@ impl AppPosterOverlayServices {
                     refusal = Some(error);
                 }
                 Err(error) => {
-                    if error.validation_reason() == Some(reasons::PUSH_IMAGE_TOO_LARGE) {
+                    if reasons::OverlayReason::of_validation(&error)
+                        == Some(reasons::OverlayReason::PushImageTooLarge)
+                    {
                         state.pushed_bytes_hash = previous;
                     }
                     return Err(error);
@@ -768,7 +771,7 @@ impl AppPosterOverlayServices {
         }
         Err(refusal.unwrap_or_else(|| {
             AppError::validation_refused(
-                reasons::PUSH_FORMAT_UNSUPPORTED,
+                reasons::OverlayReason::PushFormatUnsupported,
                 "the server takes none of the formats posters are pushed in",
             )
         }))
@@ -863,7 +866,7 @@ impl AppPosterOverlayServices {
             // Scryer's copies are never larger than the server takes back.
             ItemArtworkRead::TooLarge => Ok((Shows::Other, None)),
             ItemArtworkRead::Unsupported => Err(AppError::validation_refused(
-                reasons::SERVER_POSTER_UNREADABLE,
+                reasons::OverlayReason::ServerPosterUnreadable,
                 "Scryer cannot read the poster the server shows",
             )),
         }
@@ -1045,7 +1048,7 @@ impl AppPosterOverlayServices {
         }
         Err(refusal.unwrap_or_else(|| {
             AppError::validation_refused(
-                reasons::PUSH_FORMAT_UNSUPPORTED,
+                reasons::OverlayReason::PushFormatUnsupported,
                 "the server takes none of the formats posters are pushed in",
             )
         }))

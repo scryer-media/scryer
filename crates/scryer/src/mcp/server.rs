@@ -17,7 +17,7 @@ use serde_json::{Map, Value, json};
 use super::confirm::Confirmations;
 use super::tools::{self, ToolContext};
 use crate::diagnostics_routes::DiagnosticsHost;
-use crate::error_reasons::{HTTP_MCP_GRAPHQL_ERROR, HTTP_MCP_TOOL_UNKNOWN};
+use crate::error_reasons::HttpMcpReason;
 use crate::middleware::{ApiKeyCaller, AuthState};
 
 const INSTRUCTIONS: &str = "Calls act as the API key's account, with its permissions. \
@@ -80,7 +80,7 @@ impl ServerHandler for ScryerMcpServer {
         let Some(entry) = tools::find(&request.name) else {
             return Err(ErrorData::invalid_params(
                 "unknown tool",
-                Some(json!({"reason": HTTP_MCP_TOOL_UNKNOWN})),
+                Some(json!({"reason": HttpMcpReason::ToolUnknown.code()})),
             ));
         };
         let arguments = tools::Arguments::new(request.arguments, entry.accepts)?;
@@ -242,7 +242,7 @@ pub(crate) fn graphql_value(response: GraphQLResponse) -> (Value, bool) {
             let code = facts
                 .remove("code")
                 .filter(Value::is_string)
-                .unwrap_or_else(|| json!(HTTP_MCP_GRAPHQL_ERROR));
+                .unwrap_or_else(|| json!(HttpMcpReason::GraphqlError.code()));
             entry.insert("code".into(), code);
             if let Some(reason) = facts.remove("reason").filter(Value::is_string) {
                 entry.insert("reason".into(), reason);

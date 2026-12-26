@@ -702,7 +702,7 @@ impl SettingsMutations {
         )?
         .ok_or_else(|| {
             to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_LOGIN_MFA_REQUIRED,
+                scryer_interface_core::refusal::InterfaceReason::LoginMfaRequired,
                 "an MFA requirement for Jellyfin login is required",
             ))
         })?;
@@ -1155,7 +1155,7 @@ impl SettingsMutations {
             .find(|summary| summary.definition.id == id)
             .ok_or_else(|| {
                 to_gql_error(AppError::not_found_reason(
-                    scryer_interface_core::refusal::INTERFACE_TAG_NOT_FOUND,
+                    scryer_interface_core::refusal::InterfaceReason::TagNotFound,
                     format!("title tag {id}"),
                 ))
             })?;
@@ -2172,7 +2172,7 @@ impl SettingsMutations {
                 && runtime.snapshot().effective_form_login_enabled != password_mode)
         {
             return Err(to_gql_error(AppError::validation_refused(
-                refusal::MODE_CONFLICT,
+                refusal::InitialAuthRefusal::ModeConflict,
                 "the authentication choice conflicts with its password or environment configuration",
             )));
         }
@@ -2370,7 +2370,7 @@ mod tests {
             assert_eq!(
                 reason(serde_json::json!({ "minMissingEpisodesForPack": count })),
                 Some(graphql_turbo::Value::from(
-                    scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_PACK_MIN_MISSING_EPISODES_INVALID
+                    scryer_interface_core::refusal::InterfaceReason::QualityProfilePackMinMissingEpisodesInvalid.code()
                 )),
                 "count {count}"
             );
@@ -2379,7 +2379,7 @@ mod tests {
             assert_eq!(
                 reason(serde_json::json!({ "minMissingPercentForSeriesPack": percent })),
                 Some(graphql_turbo::Value::from(
-                    scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_SERIES_PACK_MIN_MISSING_PERCENT_INVALID
+                    scryer_interface_core::refusal::InterfaceReason::QualityProfileSeriesPackMinMissingPercentInvalid.code()
                 )),
                 "percent {percent}"
             );
@@ -2514,7 +2514,7 @@ mod tests {
         assert_eq!(
             reason,
             Some(graphql_turbo::Value::from(
-                scryer_interface_core::refusal::INTERFACE_QUALITY_PROFILE_DECISION_PIPELINE_DUPLICATE_GATE
+                scryer_interface_core::refusal::InterfaceReason::QualityProfileDecisionPipelineDuplicateGate.code()
             ))
         );
     }

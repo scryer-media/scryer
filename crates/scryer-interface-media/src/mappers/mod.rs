@@ -677,7 +677,7 @@ mod tests {
                 }]),
                 ..Default::default()
             }),
-            Some(scryer_interface_core::refusal::INTERFACE_FILTER_RATING_SOURCE_UNKNOWN)
+            Some(scryer_interface_core::refusal::InterfaceReason::FilterRatingSourceUnknown.code())
         );
         assert_eq!(
             refused(DiscoveryHomeFiltersInput {
@@ -688,14 +688,14 @@ mod tests {
                 }]),
                 ..Default::default()
             }),
-            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK)
+            Some(scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank.code())
         );
         assert_eq!(
             refused(DiscoveryHomeFiltersInput {
                 exclude_genre_tag_keys: Some(vec![" ".to_string()]),
                 ..Default::default()
             }),
-            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK)
+            Some(scryer_interface_core::refusal::InterfaceReason::DiscoveryFilterBlank.code())
         );
         assert_eq!(
             refused(DiscoveryHomeFiltersInput {
@@ -706,7 +706,7 @@ mod tests {
                 ),
                 ..Default::default()
             }),
-            Some(scryer_interface_core::refusal::INTERFACE_FILTER_CONDITIONS_TOO_MANY)
+            Some(scryer_interface_core::refusal::InterfaceReason::FilterConditionsTooMany.code())
         );
     }
 

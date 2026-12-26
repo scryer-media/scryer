@@ -237,13 +237,13 @@ async fn execute_resolved_episode_import(
                 rejection: crate::post_download_gate::ImportedFileRejection {
                     message: "additional-file episode imports support exactly one episode"
                         .to_string(),
-                    recycle_reason: "additional_file_multi_episode",
+                    recycle_reason: crate::post_download_gate::ImportGateReason::AdditionalFileMultiEpisode.into(),
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
-                    blocking_rule_codes: vec!["additional_file_multi_episode".to_string()],
+                    blocking_rule_codes: vec![crate::post_download_gate::ImportGateReason::AdditionalFileMultiEpisode.to_string()],
                     declared_extent: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
-                reason_code: Some("additional_file_multi_episode".to_string()),
+                reason_code: Some(crate::post_download_gate::ImportGateReason::AdditionalFileMultiEpisode.to_string()),
                 episode_ids: target_episode_ids.clone(),
             });
         }
@@ -715,7 +715,7 @@ async fn execute_resolved_episode_import(
         )
     {
         tracing::info!(
-            code = issue.code,
+            code = issue.code.code(),
             expected_runtime_minutes = issue.expected_runtime_minutes,
             actual_runtime_minutes = issue.actual_runtime_minutes,
             covered_episode_count = issue.covered_episode_count,
@@ -725,7 +725,7 @@ async fn execute_resolved_episode_import(
         );
         let rejection = crate::post_download_gate::ImportedFileRejection {
             message: issue.message,
-            recycle_reason: super::coverage_validation::COVERAGE_RUNTIME_MISMATCH_CODE,
+            recycle_reason: crate::post_download_gate::ImportGateReason::CoverageRuntimeMismatch.into(),
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
             declared_extent: None,
@@ -738,7 +738,7 @@ async fn execute_resolved_episode_import(
             ),
             rejection,
             reason_code: Some(
-                super::coverage_validation::COVERAGE_RUNTIME_MISMATCH_CODE.to_string(),
+                crate::post_download_gate::ImportGateReason::CoverageRuntimeMismatch.to_string(),
             ),
             episode_ids: target_episode_ids.clone(),
         });
@@ -762,7 +762,7 @@ async fn execute_resolved_episode_import(
         tracing::info!(
             title_id = %title.id,
             file = %source_video.display(),
-            code = crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
+            code = crate::post_download_gate::ImportGateReason::ReplaceBlockedRuntimeMismatch.code(),
             "holding episode replacement for manual resolution"
         );
         return Ok(EpisodeImportOutcome::Skipped {
@@ -770,7 +770,7 @@ async fn execute_resolved_episode_import(
             blocklist: None,
             message,
             reason_code: Some(
-                crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE.to_string(),
+                crate::post_download_gate::ImportGateReason::ReplaceBlockedRuntimeMismatch.to_string(),
             ),
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             episode_ids: target_episode_ids.clone(),
@@ -895,7 +895,7 @@ async fn execute_resolved_episode_import(
             }
             tracing::info!(
                 title_id = %title.id,
-                code = rejection.recycle_reason,
+                code = rejection.recycle_reason.code(),
                 ?disposition,
                 "{}",
                 rejection.message

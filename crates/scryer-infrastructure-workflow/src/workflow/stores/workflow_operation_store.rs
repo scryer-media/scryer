@@ -251,7 +251,7 @@ impl JobRunRepository for WorkflowOperationStore {
             || run.job_key != JobKey::AcquisitionSearch
         {
             return Err(AppError::validation_refused(
-                crate::error_reasons::WORKFLOW_ACQUISITION_RECEIPT_REQUIRED,
+                crate::error_reasons::WorkflowStoreReason::AcquisitionReceiptRequired,
                 "lifecycle Search requires an accepted receipt for its acquisition job run",
             ));
         }
@@ -414,7 +414,7 @@ impl JobRunRepository for WorkflowOperationStore {
                         .await?
                         .ok_or_else(|| {
                             AppError::not_found_reason(
-                                crate::error_reasons::WORKFLOW_OPERATION_NOT_FOUND,
+                                crate::error_reasons::WorkflowStoreReason::OperationNotFound,
                                 format!("workflow operation {id}"),
                             )
                         })
