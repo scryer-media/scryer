@@ -90,6 +90,8 @@ fn test_movie_title_with_aliases_and_ids(
 
 fn test_completed_download(name: &str, dest_dir: &std::path::Path) -> CompletedDownload {
     CompletedDownload { client_job_protocol: None,
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         subtitle_paths: Vec::new(),
         client_type: "weaver".to_string(),
         client_id: "client-1".to_string(),
@@ -3184,6 +3186,7 @@ fn completed_manual_import_record_for(
             error_code: None,
             error_message: None,
             declared_extent: None,
+            source_fault: None,
             reason_code: None,
         }],
         disc_copy_end: None,

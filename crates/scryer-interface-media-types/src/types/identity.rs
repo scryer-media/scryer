@@ -440,6 +440,100 @@ pub struct CreateMyApiKeyPayload {
     pub key: ApiKeyPayload,
 }
 
+/// What the pairing screen shows.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum DevicePairingStateValue {
+    /// A code another device may enter.
+    Code,
+    /// Too many wrong codes were entered; a new code follows the pause.
+    Paused,
+}
+
+/// The pairing code on the screen of the app that runs this instance.
+#[derive(SimpleObject)]
+pub struct DevicePairingPayload {
+    /// Whether a code is on offer or pairing is paused.
+    pub state: DevicePairingStateValue,
+    /// The code another device enters; null while pairing is paused.
+    pub code: Option<String>,
+    /// Seconds until the code runs out; ask again then for the next one.
+    /// Null while pairing is paused.
+    pub expires_in_seconds: Option<i32>,
+    /// Seconds a fresh code lasts. Null while pairing is paused.
+    pub lifetime_seconds: Option<i32>,
+    /// Seconds until pairing resumes; ask again then. Null unless paused.
+    pub resumes_in_seconds: Option<i32>,
+    /// Addresses another device can open to reach this instance. Empty
+    /// while the instance only listens to this device.
+    pub addresses: Vec<String>,
+}
+
+/// The browser a device paired with.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum PairedBrowserValue {
+    /// Google Chrome.
+    Chrome,
+    /// Microsoft Edge.
+    Edge,
+    /// Mozilla Firefox.
+    Firefox,
+    /// Apple Safari.
+    Safari,
+    /// A browser that is none of the others.
+    Other,
+}
+
+/// The system a device paired from.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum PairedPlatformValue {
+    /// An Android phone, tablet or TV.
+    Android,
+    /// A Chromebook.
+    ChromeOs,
+    /// An iPhone or iPad.
+    Ios,
+    /// A Linux computer.
+    Linux,
+    /// A Mac.
+    MacOs,
+    /// A Windows computer.
+    Windows,
+    /// A system that is none of the others.
+    Other,
+}
+
+/// A device paired with this instance.
+#[derive(SimpleObject)]
+pub struct PairedDevicePayload {
+    /// Identifier of the paired device, used to remove it.
+    pub id: ID,
+    /// The browser the device paired with.
+    pub browser: PairedBrowserValue,
+    /// The system the device paired from.
+    pub platform: PairedPlatformValue,
+    /// When the device was paired.
+    pub created_at: DateTime<Utc>,
+}
+
+/// The code a device read from the pairing screen.
+#[derive(InputObject)]
+pub struct PairDeviceInput {
+    /// The six symbols; case, spaces and the dash between groups are ignored.
+    pub code: String,
+}
+
+/// Result of removing a paired device.
+#[derive(SimpleObject)]
+pub struct RemovePairedDevicePayload {
+    /// Identifier of the device the removal named.
+    pub id: ID,
+    /// False when no such device was paired.
+    pub removed: bool,
+}
+
 /// Revocation result for a user-owned API key.
 #[derive(SimpleObject)]
 pub struct RevokeMyApiKeyPayload {

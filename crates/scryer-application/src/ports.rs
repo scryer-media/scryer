@@ -1429,6 +1429,22 @@ pub struct EpisodeImageUrlUpdate {
     pub image_url: Option<String>,
 }
 
+/// A season's poster address as the metadata gateway gives it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CollectionPosterUrl {
+    pub title_id: String,
+    pub collection_id: String,
+    pub poster_url: String,
+}
+
+/// One season's new poster address for
+/// [`ShowRepository::update_collection_poster_urls`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CollectionPosterUrlUpdate {
+    pub collection_id: String,
+    pub poster_url: String,
+}
+
 /// One episode's library layout as [`ShowRepository::apply_episode_layouts`]
 /// writes it; `None` clears it back to the official numbers.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -5219,6 +5235,8 @@ pub enum ImageProxyOwnerType {
     Title,
     /// An episode in the library.
     Episode,
+    /// A season in the library.
+    Season,
     /// A movie entity, for its credits.
     Movie,
     /// A discovery item not yet in the library.
@@ -5236,9 +5254,10 @@ pub enum ImageProxyOwnerType {
 }
 
 impl ImageProxyOwnerType {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Title,
         Self::Episode,
+        Self::Season,
         Self::Movie,
         Self::Discovery,
         Self::MediaRequest,
@@ -5253,6 +5272,7 @@ impl ImageProxyOwnerType {
         match self {
             Self::Title => "title",
             Self::Episode => "episode",
+            Self::Season => "season",
             Self::Movie => "movie",
             Self::Discovery => "discovery",
             Self::MediaRequest => "media_request",
@@ -5803,6 +5823,22 @@ pub trait ShowRepository: Send + Sync {
     ) -> AppResult<u64> {
         Ok(0)
     }
+    /// The poster addresses of the titles' seasons; a season without one is
+    /// absent. Reads only the ids and the address.
+    async fn list_collection_poster_urls(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<CollectionPosterUrl>> {
+        Ok(Vec::new())
+    }
+    /// Stores the seasons' poster addresses in one transaction and returns
+    /// how many rows changed.
+    async fn update_collection_poster_urls(
+        &self,
+        _updates: &[CollectionPosterUrlUpdate],
+    ) -> AppResult<u64> {
+        Ok(0)
+    }
     async fn delete_episodes_for_title(&self, title_id: &str) -> AppResult<()>;
     async fn find_episode_by_title_and_numbers(
         &self,
@@ -6050,6 +6086,21 @@ pub trait UserUiSettingsRepository: Send + Sync {
 
 #[async_trait]
 pub trait OAuthRepository: Send + Sync {
+    /// Records a newly paired device.
+    async fn create_paired_device(
+        &self,
+        record: crate::identity::paired_devices::PairedDeviceRecord,
+    ) -> AppResult<crate::identity::paired_devices::PairedDeviceRecord>;
+    /// Whether the device is still paired. One primary-key probe.
+    async fn paired_device_exists(&self, id: &str) -> AppResult<bool>;
+    async fn count_paired_devices(&self) -> AppResult<u64>;
+    /// Paired devices, newest first, at most `limit`.
+    async fn list_paired_devices(
+        &self,
+        limit: u64,
+    ) -> AppResult<Vec<crate::identity::paired_devices::PairedDeviceRecord>>;
+    /// Removes a device; `false` when there was none.
+    async fn delete_paired_device(&self, id: &str) -> AppResult<bool>;
     async fn create_api_key(&self, record: ApiKeyRecord) -> AppResult<ApiKeyRecord>;
     async fn get_api_key_by_lookup_id(&self, lookup_id: &str) -> AppResult<Option<ApiKeyRecord>>;
     async fn list_api_keys(&self, user_id: &str) -> AppResult<Vec<ApiKeyRecord>>;
@@ -12324,11 +12375,27 @@ pub struct ImportFilePermissions {
     pub chown_group: Option<String>,
 }
 
+/// What becomes of an import's source once the import is done, as known before
+/// the file is placed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportSourceAfterImport {
+    /// Something still needs the source at its path, such as a torrent that is
+    /// seeding, or nothing says it will be removed.
+    #[default]
+    Kept,
+    /// The source is removed after the import: it is a move, or the download's
+    /// data is removed from its client. Where a hard link is not possible, the
+    /// importer may place the source itself instead of a copy of it.
+    Disposable,
+}
+
 #[derive(Clone)]
 pub struct ImportFileExecutionContext {
     client_lane_key: String,
     active_import_stream: Option<crate::ActiveImportStreamHandle>,
     archive_workspace_source: bool,
+    source_after_import: ImportSourceAfterImport,
 }
 
 impl ImportFileExecutionContext {
@@ -12343,6 +12410,7 @@ impl ImportFileExecutionContext {
             client_lane_key,
             active_import_stream: None,
             archive_workspace_source: false,
+            source_after_import: ImportSourceAfterImport::Kept,
         }
     }
 
@@ -12360,6 +12428,19 @@ impl ImportFileExecutionContext {
 
     pub fn archive_workspace_source(&self) -> bool {
         self.archive_workspace_source
+    }
+
+    /// States what becomes of the source once the import is done.
+    pub fn with_source_after_import(
+        mut self,
+        source_after_import: ImportSourceAfterImport,
+    ) -> Self {
+        self.source_after_import = source_after_import;
+        self
+    }
+
+    pub fn source_after_import(&self) -> ImportSourceAfterImport {
+        self.source_after_import
     }
 
     pub fn with_active_import_stream(

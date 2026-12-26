@@ -664,6 +664,16 @@ const ko: LocaleDictionary = {
     "구성된 미디어 루트를 사용할 수 없습니다.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "구성된 미디어 루트를 읽을 수 없습니다.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "네트워크 공유에서 이 경로에 대한 접근을 허용하지 않습니다.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "이 파일은 네트워크 공유에 있으며, 공유에서는 다른 하드 링크가 있는지 알 수 없어 파일을 그대로 두었습니다.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "네트워크 공유가 연결되어 있지 않습니다.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "네트워크 공유가 응답하지 않았습니다.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "네트워크 공유의 이 경로를 읽을 수 없습니다.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "API 탐색기가 비활성화되어 있습니다.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -884,6 +894,8 @@ const ko: LocaleDictionary = {
     "압축 파일 소스 메타데이터는 일반 파일을 가리켜야 합니다.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "압축 파일 소스가 일반 디렉터리가 아닙니다.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "네트워크 공유에 있는 압축 파일은 압축 해제할 수 없습니다. 다운로드가 로컬 폴더에 있어야 합니다.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "압축 파일 소스는 심볼릭 링크일 수 없습니다.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -1096,6 +1108,8 @@ const ko: LocaleDictionary = {
     "이전 파일이 현재 미디어 루트 밖에 있어 업그레이드를 거부합니다. 기존 파일을 이동, 교체 또는 삭제할 때까지 이전 루트를 구성된 상태로 두세요.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "데이터 디렉터리의 소유를 확인하지 못해 공유 디렉터리 삭제를 거부합니다.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "이 다운로드를 가져온 네트워크 공유 폴더가 더 이상 저장된 위치로 연결되지 않습니다. 파일은 유지되었습니다.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "데이터가 휴지통 루트와 겹칩니다.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3563,6 +3577,8 @@ const ko: LocaleDictionary = {
     "Scryer에 충돌 파일 또는 폴더를 읽을 권한이 없습니다.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "충돌 파일 또는 폴더를 읽을 수 없습니다. 스토리지 접근을 확인하고 미리보기를 새로고침하세요.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "네트워크 공유에 있는 폴더는 통합할 수 없습니다.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "충돌 미리보기를 준비할 수 없습니다. 미리보기를 새로고침하고, 계속 실패하면 서버 로그를 확인하세요.",
   "pendingImports.conflict.actionableCount":
@@ -3628,7 +3644,7 @@ const ko: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "폴더 하나만 유지",
   "settings.copyVerificationTitle": "복사 검증",
   "settings.copyVerificationScope":
-    "다운로드 클라이언트 가져오기와 라이브러리 및 루트 이동에 적용됩니다. 기본값은 빠름입니다. 지울 예정인 디스크에서 옮길 때는 전체를 선택하세요.",
+    "다운로드 클라이언트 가져오기와 라이브러리 및 루트 이동에 적용됩니다. 기본값은 빠름입니다.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "미디어를 검증할 수 없어 기존 라이브러리 파일을 대체할 수 없습니다.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -3798,6 +3814,26 @@ const ko: LocaleDictionary = {
   "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
     "다시 시도할 때까지 압축 해제가 차단됨",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT": "타이틀 폴더 확인 필요",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "완료된 다운로드가 해당 위치에 없습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "완료된 다운로드에 대한 접근이 거부되었습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "완료된 다운로드가 있는 네트워크 공유가 연결되어 있지 않습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "완료된 다운로드가 있는 서버에 연결할 수 없습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "완료된 다운로드가 있는 서버가 연결을 거부했습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "완료된 다운로드를 읽는 시간이 초과되었습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "완료된 다운로드를 읽는 중 서버와의 연결이 끊어졌습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "서버가 네트워크 공유 로그인을 거부했습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "서버에 해당 이름의 네트워크 공유가 없습니다.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "완료된 다운로드를 읽을 수 없습니다.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "목록 제공자가 요청 횟수를 줄여 달라고 했습니다.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "목록 제공자에 연결할 수 없습니다.",
@@ -5619,11 +5655,11 @@ const ko: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "라이브러리 루트의 .scry-ex 폴더에 있는 항목 {{unmarked}}개는 Scryer가 만든 것이 아니므로 그대로 두었습니다",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Weaver가 연결을 종료한 Weaver 다운로드 클라이언트: {{clients}}개. 다운로드 클라이언트 설정에서 다시 연결하세요.",
+    "Weaver가 연결을 종료한 Weaver 다운로드 클라이언트: {{clients}}개.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver가 더 이상 Scryer를 인식하지 못하는 Weaver 다운로드 클라이언트: {{clients}}개. 다운로드 클라이언트 설정에서 다시 연결하세요.",
+    "Weaver가 더 이상 Scryer를 인식하지 못하는 Weaver 다운로드 클라이언트: {{clients}}개.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "연결했던 것과 다른 Weaver를 가리키는 Weaver 다운로드 클라이언트: {{clients}}개. 다운로드 클라이언트 설정에서 다시 연결하세요.",
+    "연결했던 것과 다른 Weaver를 가리키는 Weaver 다운로드 클라이언트: {{clients}}개.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "이 버전의 Scryer가 읽을 수 없는 미디어 유형의 타이틀이 {{titles}}개, 라이브러리가 {{libraries}}개 있습니다. 이 항목에는 아무 작업도 하지 않으며 파일은 그대로 둡니다.",
   "jobs.triggerSource.manual": "수동",
@@ -7661,6 +7697,8 @@ const ko: LocaleDictionary = {
     "타이틀 폴더 복구 필요",
   "pendingImports.invalidOwnershipHelp":
     "이 타이틀이 라이브러리 루트나 그 상위 폴더를 잘못 소유하고 있습니다. 활동에서 타이틀 폴더 복구를 확인하세요. 원본 파일은 보존되어 있으니 기록된 루트로 파일을 옮기지 마세요.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "충분히 일치하는 메타데이터 결과가 없음",
   "pendingImports.reason.title_already_owns_another_folder":
     "타이틀이 이미 다른 폴더를 소유하고 있음",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -9948,7 +9986,7 @@ const ko: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "다운로드 클라이언트가 이 다운로드를 거부했습니다.",
   "plugins.failure.pathNotWritable":
-    "플러그인이 설정된 폴더에 쓸 수 없습니다. 폴더가 있고 쓰기 가능한지 확인하세요.",
+    "플러그인이 설정된 폴더에 쓸 수 없습니다.",
   "plugins.failure.unknown": "플러그인이 문제를 보고했습니다: {{code}}",
   "status.testingIndexerConnection": "연결 테스트 중…",
   "status.indexerConnectionTestPassed": "인덱서 연결 테스트를 통과했습니다.",
@@ -10746,6 +10784,7 @@ const ko: LocaleDictionary = {
   "history.placement": "배치",
   "history.placementHardLink": "하드 링크됨",
   "history.placementCopy": "복사됨",
+  "history.placementServerCopy": "서버에서 복사됨",
   "history.placementSymlink": "심볼릭 링크됨",
   "history.placementRenamed": "제자리로 이동됨",
   "history.placementAlreadyPresent": "이미 라이브러리에 있음",
@@ -17026,20 +17065,20 @@ const ko: LocaleDictionary = {
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "로그인을 시작한 브라우저에서 마치세요.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "이 Weaver는 연결을 지원하지 않습니다. API 키를 사용하세요.",
+    "이 Weaver는 연결을 지원하지 않습니다.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver에 연결할 수 없습니다.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "이 방법으로는 Weaver 다운로드 클라이언트만 연결할 수 있습니다.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "다운로드 클라이언트의 주소가 올바르지 않습니다.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "브라우저용 Weaver 주소가 올바르지 않습니다. 전체 http 또는 https 주소를 입력하세요.",
+    "브라우저용 Weaver 주소가 올바르지 않습니다.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "연결하려면 공개 URL로 Scryer를 열거나 설정에서 공개 URL을 수정하세요.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "연결이 만료되었거나 다른 브라우저에서 시작되었습니다. 다시 연결하세요.",
+    "연결이 만료되었거나 다른 브라우저에서 시작되었습니다.",
   "error.reason.WEAVER_LINK_BUSY":
-    "응답을 기다리는 연결이 너무 많습니다. 잠시 후 다시 시도하세요.",
+    "응답을 기다리는 연결이 너무 많습니다.",
   "error.reason.WEAVER_LINK_DENIED": "Weaver에서 액세스가 거부되었습니다.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver가 연결 요청을 거절했습니다.",
@@ -17050,13 +17089,13 @@ const ko: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver가 Scryer에서 사용할 수 없는 응답을 보냈습니다.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver가 이 연결을 종료했습니다. 다시 연결하세요.",
+    "Weaver가 이 연결을 종료했습니다.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver가 더 이상 Scryer를 인식하지 못합니다. 다시 연결하세요.",
+    "Weaver가 더 이상 Scryer를 인식하지 못합니다.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "주소가 이제 연결했던 것과 다른 Weaver를 가리킵니다. 다시 연결하세요.",
+    "주소가 이제 연결했던 것과 다른 Weaver를 가리킵니다.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver가 연결된 앱에 이 작업을 허용하지 않습니다. Weaver를 업데이트하세요.",
+    "Weaver가 연결된 앱에 이 작업을 허용하지 않습니다.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer가 연결을 완료하지 못했습니다.",
   "sso.issuerChangeTitle": "발급자를 변경할까요?",
   "sso.issuerChangeConfirm":
@@ -17181,6 +17220,166 @@ const ko: LocaleDictionary = {
     "OCR 시작 시각은 HH:MM 형식의 시각이어야 합니다.",
   "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
     "OCR 실행 시간은 1~24시간이어야 합니다.",
+  "pairing.title": "다른 기기",
+  "pairing.addDevice": "기기 추가",
+  "pairing.instructions": "코드를 스캔하거나 이 주소를 열고 아래 코드를 입력하세요.",
+  "pairing.newCodeIn": "{{time}} 후 새 코드",
+  "pairing.paused": "잘못된 코드가 너무 많아 페어링이 일시 중지되었습니다. {{time}} 후에 새 코드가 표시됩니다.",
+  "pairing.networkOff": "Scryer는 이 기기의 연결만 받고 있습니다.",
+  "pairing.noDevices": "페어링된 다른 기기가 없습니다.",
+  "pairing.deviceLabel": "{{platform}}의 {{browser}}",
+  "pairing.unknownDevice": "알 수 없는 기기",
+  "pairing.added": "{{date}}에 추가됨",
+  "pairing.qrLabel": "페어링 QR 코드",
+  "pairing.failed": "문제가 발생했습니다.",
+  "pairing.enterTitle": "이 기기 페어링",
+  "pairing.enterDescription": "Scryer를 실행하는 기기의 설정, 보안에 표시된 코드를 입력하세요.",
+  "pairing.codeLabel": "페어링 코드",
+  "pairing.pair": "페어링",
+  "pairing.pairing": "페어링 중…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "제공 중인 페어링 코드가 없습니다.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG": "화면의 코드와 다릅니다.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "잘못된 코드가 너무 많습니다.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "페어링된 기기가 너무 많습니다.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "이 기기는 제거되었습니다.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Scryer를 실행하는 기기에서만 기기를 추가하거나 제거할 수 있습니다.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "페어링된 기기는 다른 세션을 시작할 수 없습니다.",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "뒤로",
+  "tvSetup.hintChoose": "선택",
+  "tvSetup.hintMove": "이동",
+  "tvSetup.hintBack": "이전 단계",
+  "tvSetup.hintToggle": "켜기 또는 끄기",
+  "tvSetup.hintItsFolders": "해당 폴더",
+  "tvSetup.hintOpenFolder": "폴더 열기",
+  "tvSetup.progressCollect": "라이브러리",
+  "tvSetup.progressStorage": "저장 공간",
+  "tvSetup.progressQuality": "화질",
+  "tvSetup.progressDownloader": "다운로더",
+  "tvSetup.progressIndexer": "인덱서",
+  "tvSetup.welcomeTitle": "Scryer 설정",
+  "tvSetup.fromPhoneShort": "휴대폰에서",
+  "tvSetup.skip": "지금은 건너뛰기",
+  "tvSetup.recommended": "권장",
+  "tvSetup.phoneWaiting": "휴대폰 또는 노트북을 기다리는 중",
+  "tvSetup.phoneTitle": "휴대폰이나 노트북에서 마무리하세요",
+  "tvSetup.phoneStep1": "이 TV와 같은 네트워크에 연결",
+  "tvSetup.phoneStep2": "코드 스캔",
+  "tvSetup.phoneStep2Note": "또는 브라우저에서 주소를 열고 코드를 입력하세요.",
+  "tvSetup.phoneStep3": "그곳에서 계속",
+  "tvSetup.phoneStep3Note": "휴대폰은 로그인된 상태로 유지됩니다. 설정에서 언제든지 제거할 수 있습니다.",
+  "tvSetup.phoneHere": "그냥 여기서 설정",
+  "tvSetup.pairOrOpen": "또는 이 주소를 열고 코드를 입력하세요",
+  "tvSetup.pairNetworkOff": "지금은 Scryer가 이 TV에만 응답합니다. 홈 네트워크에도 응답하게 하면 휴대폰이나 노트북이 참여할 수 있습니다.",
+  "tvSetup.pairAllow": "다른 기기 허용",
+  "tvSetup.pairAllowNote": "Scryer가 다시 시작되며 몇 초가 걸립니다. 기기가 들어오려면 여전히 이 화면의 코드가 필요합니다.",
+  "tvSetup.collectTitle": "무엇을 모으시나요?",
+  "tvSetup.storageTitle": "라이브러리를 어디에 둘까요?",
+  "tvSetup.storageOwn": "Scryer 전용 폴더",
+  "tvSetup.storageInternal": "내부 저장 공간",
+  "tvSetup.storageRoom": "{{total}} 중 {{available}} 남음",
+  "tvSetup.storageRoomUnknown": "남은 공간을 알 수 없음",
+  "tvSetup.storageSmall": "라이브러리를 두기에는 너무 작음",
+  "tvSetup.storageNone": "저장 공간을 찾지 못했습니다.",
+  "tvSetup.storagePlanTitle": "{{name}}의 새 라이브러리",
+  "tvSetup.storageFits": "1080p로 들어가는 영화: 약 {{count}}편",
+  "tvSetup.storageShared": "이 TV의 미디어 서버가 새 파일을 바로 읽을 수 있습니다.",
+  "tvSetup.storageOwnPrivate": "다른 앱은 이 폴더를 읽을 수 없습니다.",
+  "tvSetup.storageUse": "이 드라이브 사용",
+  "tvSetup.chooseFolders": "폴더 선택",
+  "tvSetup.foldersTitle": "폴더를 고르세요",
+  "tvSetup.foldersBody": "이미 가지고 있는 라이브러리용입니다. Scryer는 있는 것을 읽고 새 항목을 그 옆에 정리합니다.",
+  "tvSetup.foldersChoose": "폴더 선택",
+  "tvSetup.foldersChoosing": "선택 중",
+  "tvSetup.foldersChosen": "선택됨",
+  "tvSetup.foldersLeft": "계속하려면 각각에 폴더를 골라 주세요.",
+  "tvSetup.foldersFor": "{{name}}용 폴더",
+  "tvSetup.foldersUp": "한 폴더 위로",
+  "tvSetup.foldersUse": "{{name}} 사용",
+  "tvSetup.foldersNew": "새 폴더: {{name}}",
+  "tvSetup.foldersTooMany": "처음 {{count}}개 폴더를 표시합니다.",
+  "tvSetup.foldersAllChosen": "모든 폴더를 골랐습니다.",
+  "tvSetup.qualityTitle": "화질은 어느 정도로 할까요?",
+  "tvSetup.qualityBody": "Scryer가 목표로 하는 화질입니다. 이 수준까지 찾을 수 있는 가장 좋은 릴리스를 받고, 더 좋은 것이 나오면 교체합니다.",
+  "tvSetup.qualityFilmSize": "영화 한 편 용량, 약",
+  "tvSetup.qualityFits": "들어가는 영화 수, 약",
+  "tvSetup.qualityCounted": "{{name}}의 남은 공간 {{available}} 기준으로 계산했습니다. 영화, 시리즈, 애니메이션은 나중에 설정에서 각각 다르게 할 수 있습니다.",
+  "tvSetup.qualityLater": "영화, 시리즈, 애니메이션은 나중에 설정에서 각각 다르게 할 수 있습니다.",
+  "tvSetup.scryerDoes": "찾고 정리",
+  "tvSetup.weaverDoes": "다운로드",
+  "tvSetup.weaverLooking": "이 TV에서 Weaver를 찾는 중…",
+  "tvSetup.weaverHere": "Weaver가 이 TV에 있습니다",
+  "tvSetup.weaverHereBody": "Scryer가 Weaver에 접근 권한을 요청합니다. Weaver 화면에서 한 번만 허용하면 되고, 입력할 것은 없습니다.",
+  "tvSetup.weaverConnect": "Weaver 연결",
+  "tvSetup.weaverConnected": "Weaver가 연결되었습니다",
+  "tvSetup.weaverMay": "Scryer 권한",
+  "tvSetup.weaverRuns": "Weaver 실행 위치",
+  "tvSetup.weaverOnThisTv": "이 TV",
+  "tvSetup.otherDownloader": "다른 다운로더 사용",
+  "tvSetup.otherDownloaderNote": "네트워크의 SABnzbd, NZBGet, qBittorrent 등",
+  "tvSetup.downloaderTitle": "Scryer를 위해 무엇이 다운로드할까요?",
+  "tvSetup.weaverNotInstalled": "Weaver가 아직 이 TV에 없습니다.",
+  "tvSetup.weaverNotStarted": "Weaver가 이 TV에 있지만 실행 중이 아닙니다.",
+  "tvSetup.weaverNotAnswering": "Weaver가 응답하지 않습니다.",
+  "tvSetup.weaverNotRecognised": "이 TV의 Weaver는 이 Scryer의 요청을 받지 않습니다.",
+  "tvSetup.weaverNoAddress": "Weaver가 실행 위치를 알려 주지 않았습니다.",
+  "tvSetup.lookAgain": "다시 확인",
+  "tvSetup.lookAgainNote": "이제 Weaver가 설치되어 실행 중입니다",
+  "tvSetup.skipDownloaderNote": "Scryer가 검색은 할 수 있지만 아직 아무것도 내려받지 않습니다",
+  "tvSetup.weaverWhat": "유즈넷과 토렌트, 이 TV에서",
+  "tvSetup.indexerTitle": "한 단계는 키보드가 필요합니다",
+  "tvSetup.indexerBody": "인덱서는 Scryer가 검색하는 곳입니다. 추가하려면 주소와 긴 키가 필요하므로 휴대폰이나 노트북에서 진행하세요.",
+  "tvSetup.indexerWaiting": "인덱서를 기다리는 중",
+  "tvSetup.indexerSaved": "인덱서가 저장되었습니다",
+  "tvSetup.indexerPaired": "휴대폰 또는 노트북이 페어링되었습니다",
+  "tvSetup.indexerPairedNote": "그 기기의 설정에서 인덱서를 추가하세요",
+  "tvSetup.readyTitle": "Scryer가 준비되었습니다",
+  "tvSetup.readyCollecting": "모으는 것",
+  "tvSetup.readyWeaverHere": "Weaver, 이 TV",
+  "tvSetup.readyAdded": "추가됨",
+  "tvSetup.readyDownloaderNone": "아직 없어서 아무것도 내려받지 않습니다",
+  "tvSetup.readyIndexerNone": "아직 없어서 아무것도 찾지 못합니다",
+  "tvSetup.readyOpen": "Scryer 열기",
+  "tvSetup.readyAddIndexer": "인덱서 추가",
+  "tvApp.rail": "기본 메뉴",
+  "tvApp.newest": "라이브러리의 최신 항목",
+  "tvApp.recentlyAdded": "최근 추가됨",
+  "tvApp.seeAll": "모두 보기",
+  "tvApp.downloading": "지금 다운로드 중",
+  "tvApp.watchIn": "{{server}}에서 보기",
+  "tvApp.searchBetter": "더 좋은 릴리스 찾기",
+  "tvApp.searchTitle": "검색하기",
+  "tvApp.searchEpisodes": "누락된 에피소드 검색",
+  "tvApp.searchStarted": "{{title}} 검색 중",
+  "tvApp.searchSeasonStarted": "{{title}} 시즌 {{number}} 검색 중",
+  "tvApp.searchFailed": "검색을 시작할 수 없습니다",
+  "tvApp.saveFailed": "저장할 수 없습니다",
+  "tvApp.loadFailed": "불러올 수 없습니다",
+  "tvApp.emptyHome": "라이브러리가 비어 있습니다",
+  "tvApp.emptyLibrary": "아직 아무것도 없습니다",
+  "tvApp.titleGone": "이 타이틀은 더 이상 라이브러리에 없습니다",
+  "tvApp.titlesCount": "타이틀: {{count}}",
+  "tvApp.onDisk": "디스크: {{size}}",
+  "tvApp.noFile": "아직 파일 없음",
+  "tvApp.noFileWatching": "Scryer가 릴리스를 기다리고 있습니다.",
+  "tvApp.noFileNotWatching": "이 타이틀은 모니터링되지 않아 Scryer가 찾지 않습니다.",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "스페셜",
+  "tvApp.episodesHave": "에피소드: {{have}} / {{expected}}",
+  "tvApp.activityEmpty": "다운로드 중인 항목이 없습니다",
+  "tvApp.timeLeft": "{{time}} 남음",
+  "tvApp.searchPrompt": "라이브러리의 타이틀이나 추가할 새 타이틀 찾기",
+  "tvApp.searchNew": "아직 라이브러리에 없음",
+  "tvApp.addOptions": "옵션",
+  "tvApp.addTo": "{{library}}에 추가",
+  "tvApp.alreadyInLibrary": "{{name}}은(는) 이미 라이브러리에 있습니다",
+  "tvApp.addFailed": "추가할 수 없습니다",
+  "tvApp.tomorrow": "내일",
+  "tvApp.calendarEmpty": "앞으로 2주 동안 예정된 항목이 없습니다",
+  "tvApp.storageEmpty": "아직 라이브러리 폴더가 없습니다.",
+  "tvApp.seasonEmpty": "이 시즌에는 아직 에피소드가 없습니다",
+  "tvApp.searchNewFailed": "새 타이틀을 검색할 수 없습니다",
+  "tvApp.emptyHomeSearchNote": "영화나 시리즈를 검색해 추가하세요.",
   "label.scrollDownIn": "{{label}}: 아래로 스크롤",
   "title.metadataInactive": "메타데이터 비활성",
   "title.table.ratingScryer": "Scryer 평점",
@@ -17973,7 +18172,7 @@ const ko: LocaleDictionary = {
     "제안된 에피소드를 에피소드가 없던 타이틀에 연결했습니다.",
   "optical.suggestions.undone": "실행 취소됨: 제안된 연결을 제거했습니다.",
   "networkShares.title": "네트워크 공유",
-  "networkShares.help": "Scryer가 NAS나 다른 컴퓨터의 공유에 직접 연결합니다. 추가한 뒤에는 해당 경로 아래의 폴더를 라이브러리와 다운로드에 사용할 수 있습니다.",
+  "networkShares.help": "Scryer가 NAS나 다른 컴퓨터의 공유에 직접 연결합니다.",
   "networkShares.empty": "아직 네트워크 공유가 없습니다.",
   "networkShares.share": "공유",
   "networkShares.passwordKeep": "현재 비밀번호를 유지하려면 비워 두세요",
@@ -17983,6 +18182,9 @@ const ko: LocaleDictionary = {
   "networkShares.changeAccount": "계정 변경",
   "networkShares.checking": "확인 중…",
   "networkShares.space": "{{total}} 중 {{available}} 사용 가능",
+  "networkShares.protectionEncrypted": "암호화된 연결",
+  "networkShares.protectionSigned": "서명된 연결, 암호화되지 않음",
+  "networkShares.protectionUnprotected": "보호되지 않은 연결",
   "networkShares.failed": "네트워크 공유 요청에 실패했습니다.",
   "networkShares.noSharesFound": "서버가 이 계정에 제공하는 공유가 없습니다.",
   "error.reason.NETWORK_SHARE_HOST_INVALID": "서버는 호스트 이름 또는 IP 주소여야 합니다.",
@@ -17990,29 +18192,33 @@ const ko: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "포트는 1에서 65535 사이여야 합니다.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "사용자 이름, 비밀번호 또는 도메인이 너무 깁니다.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "이 공유는 이미 추가되었습니다.",
-  "error.reason.NETWORK_SHARE_LIMIT": "네트워크 공유를 더 추가할 수 없습니다. 먼저 하나를 제거하세요.",
+  "error.reason.NETWORK_SHARE_LIMIT": "네트워크 공유를 더 추가할 수 없습니다.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "이 네트워크 공유는 더 이상 존재하지 않습니다.",
-  "error.reason.NETWORK_SHARE_IN_USE": "라이브러리 폴더 또는 휴지통이 이 공유에 있습니다. 먼저 옮기세요.",
+  "error.reason.NETWORK_SHARE_IN_USE": "라이브러리 폴더 또는 휴지통이 이 공유에 있습니다.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "서버 이름을 찾을 수 없습니다.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "서버에 연결할 수 없습니다.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "서버가 연결을 거부했습니다. 파일 공유가 켜져 있고 포트가 올바른지 확인하세요.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "서버가 연결을 거부했습니다.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "서버가 제때 응답하지 않았습니다.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "서버와의 연결이 끊어졌습니다.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "서버가 사용자 이름 또는 비밀번호를 거부했습니다.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "서버가 이 계정을 게스트로 로그인시켰습니다. 사용자 이름과 비밀번호를 확인하세요.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "서버가 이 계정을 게스트로 로그인시켰습니다.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "서버가 이 계정의 세션을 거부했습니다.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "서버가 연결을 암호화할 수 없습니다.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "서버가 암호화를 요구하며, 이를 위해 사용자 이름과 비밀번호가 필요합니다.",
   "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "서버에 해당 이름의 공유가 없습니다.",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "이 계정은 공유를 열 수 없습니다.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "서버의 응답을 읽거나 신뢰할 수 없습니다.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "이 Scryer 빌드는 네트워크 공유에 연결할 수 없습니다.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "디스크 이미지와 미디어 진단은 네트워크 공유에서 읽을 수 없습니다.",
   "error.reason.NETWORK_SHARE_FAILED": "공유를 사용할 수 없습니다.",
   "networkShares.stepServer": "서버",
   "networkShares.stepAccount": "계정",
   "networkShares.chooseServer": "서버 선택",
   "networkShares.searchAgain": "다시 검색",
   "networkShares.searching": "네트워크에서 파일 서버를 찾는 중…",
-  "networkShares.searchFailed": "네트워크를 검색할 수 없습니다. 아래에 서버 이름이나 주소를 입력하세요.",
-  "networkShares.noServersFound": "응답한 파일 서버가 없습니다. 아래에 서버 이름이나 주소를 입력하세요.",
+  "networkShares.searchFailed": "네트워크를 검색할 수 없습니다.",
+  "networkShares.noServersFound": "응답한 파일 서버가 없습니다.",
   "networkShares.unnamedServer": "이름 없는 서버",
   "networkShares.foundNote": "이 서버들이 네트워크에서 응답했습니다. Scryer는 선택한 서버에만 연결합니다.",
   "networkShares.typeAddress": "서버 이름 또는 주소 입력",
@@ -18026,6 +18232,32 @@ const ko: LocaleDictionary = {
   "networkShares.connectedAs": "{{username}}(으)로 연결되었습니다.",
   "networkShares.useAccount": "계정 사용",
   "networkShares.typeShare": "공유 이름 입력",
+  "tvApp.comingUp": "공개 예정",
+  "tvApp.recentlyFinished": "최근 종료됨",
+  "tvApp.recentSearches": "최근 검색",
+  "tvApp.removeRecentSearch": "최근 검색에서 “{{text}}” 제거",
+  "tvApp.downloadNoTitle": "“{{name}}”은(는) 라이브러리의 타이틀에 연결되어 있지 않습니다",
+  "tvApp.moreOptions": "옵션 더 보기",
+  "tvApp.phoneSetup": "휴대폰이나 컴퓨터에서 설정",
+  "tvApp.phoneSetupNote": "키보드로 Scryer의 모든 기능을 사용합니다",
+  "tvApp.phoneShareNote": "주소와 비밀번호를 그곳에서 입력하세요",
+  "tvApp.serverNote": "주소, 버전, 파일 접근 권한, 서버 중지",
+  "tvApp.openFullAppHere": "여기서 전체 앱 열기",
+  "tvApp.openFullAppNote": "리모컨이 아닌 마우스나 터치용입니다",
+  "tvApp.shareAdded": "{{share}} 추가됨",
+  "tvApp.shareRemoved": "{{share}} 제거됨",
+  "tvApp.shareRemoveNote":
+    "제거하면 Scryer가 이 공유를 더 이상 사용하지 않고 계정 정보를 지웁니다. 파일은 삭제되지 않습니다.",
+  "tvApp.more": "더 보기",
+  "tvApp.refreshTitle": "이 타이틀 새로고침",
+  "tvApp.refreshStarted": "{{title}} 새로고침 중",
+  "tvApp.searchEpisode": "이 에피소드 검색",
+  "tvApp.emptyHomeNote": "휴대폰이나 컴퓨터에서 타이틀을 추가하세요.",
+  "tvSetup.lookTitle": "모양 선택",
+  "tvSetup.lookBody": "OK를 누르면 모양이 적용되어 바로 볼 수 있습니다. 설정에서 언제든지 바꿀 수 있습니다.",
+  "tvSetup.privacySrrdbShort": "파일 이름 복구",
+  "tvSetup.privacyDiscdbShort": "블루레이 타이틀 조회",
+  "tvApp.shareRemoveAsk": "{{share}}을(를) 제거할까요?",
 };
 
 export default ko;

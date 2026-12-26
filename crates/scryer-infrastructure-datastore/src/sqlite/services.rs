@@ -11,6 +11,11 @@ use crate::storage::sql::runtime::{SqlRuntime, StoreDatastore, repo_err};
 use crate::storage::sqlite::writer::{SqliteWriterGate, new_writer_gate};
 use crate::types::MigrationMode;
 
+/// An Android device runs the server beside a media player in a few GiB of
+/// memory, and every connection carries its own page cache.
+#[cfg(target_os = "android")]
+const DEFAULT_SQLITE_MAX_CONNECTIONS: u32 = 8;
+#[cfg(not(target_os = "android"))]
 const DEFAULT_SQLITE_MAX_CONNECTIONS: u32 = 16;
 const MAX_SQLITE_CONNECTIONS_CAP: u32 = 64;
 const SQLITE_SLOW_STATEMENT_MS: u64 = 2000;

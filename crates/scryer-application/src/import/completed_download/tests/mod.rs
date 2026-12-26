@@ -2102,6 +2102,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
         completed_source: None,
         state: TrackedDownloadState::Downloading,
@@ -2139,6 +2140,8 @@ fn build_completed_download(
     category: Option<&str>,
 ) -> CompletedDownload {
     CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),

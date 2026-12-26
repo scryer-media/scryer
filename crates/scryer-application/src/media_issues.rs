@@ -1272,6 +1272,7 @@ impl AppUseCase {
     ) -> AppResult<MediaIssueRecyclePreview> {
         Self::require_media_issue_recyclable()?;
         let path = crate::stored_paths::stored_path_to_path_buf(&issue.file_path_snapshot);
+        crate::fs_safety::refuse_uncounted_links(&path).await?;
         let (_, library_mark) = crate::location::resolution::regular_file_snapshot(&path).await?;
         let copy = self
             .media_issue_download_copy(issue, Some(&library_mark))
@@ -1373,7 +1374,12 @@ impl AppUseCase {
         }
         let mark = match crate::disk::Disk::process().fingerprint(&path).await {
             Ok(mark) => mark,
-            Err(reading) if reading.exists() == Some(false) => return Ok(None),
+            Err(reading) if reading.exists() == Some(false) => {
+                return match crate::fs_safety::share_not_connected(&path).await {
+                    Some(unread) => Err(unread.into()),
+                    None => Ok(None),
+                };
+            }
             Err(reading) => return Err(AppError::Repository(reading.absence().to_string())),
         };
         if mark.kind() != Some(crate::disk::EntryKind::File) {

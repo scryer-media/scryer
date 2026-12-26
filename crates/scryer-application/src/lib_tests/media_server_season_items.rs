@@ -5,6 +5,10 @@
 
 use super::*;
 
+use std::assert_matches;
+
+use super::lifecycle_watch_facts::link;
+use super::media_server_signals::StubExternalAccounts;
 use crate::{
     ExternalIdentityVerifier, JellyfinServerUser, MediaServerCatalogItem,
     MediaServerCatalogItemKind, MediaServerConnectionRepository, PlexServerDiscovery,
@@ -212,7 +216,7 @@ fn connection(provider: MediaServerProvider) -> MediaServerConnection {
         provider,
         display_name: "Example server".to_string(),
         base_url: "http://media.example".to_string(),
-        external_url: None,
+        external_url: Some("https://watch.example".to_string()),
         enabled: true,
         login_enabled: false,
         linking_enabled: false,
@@ -912,4 +916,139 @@ async fn an_incremental_scan_reads_its_titles_and_stored_series_items_once_each(
     // The episode of the second series maps under this connection's series
     // item, not the other connection's.
     assert!(stored(&fixture.mappings).contains(&row("episode", "ep-h-1-1", "srv2-ep-1-1")));
+}
+
+/// A user who may view the library `library_id`, or no library at all.
+fn library_viewer(id: &str, library_id: Option<&str>) -> User {
+    let mut user = test_admin_user();
+    user.id = id.to_string();
+    user.username = id.to_string();
+    user.authorization = Default::default();
+    user.authorization.libraries = library_id
+        .map(|library_id| {
+            (
+                library_id.to_string(),
+                scryer_domain::LibraryPermissionMask::VIEW,
+            )
+        })
+        .into_iter()
+        .collect();
+    user.authorization.loaded = true;
+    user
+}
+
+/// The series fixture with its catalog mapped, except episode 3x01, and with
+/// `linked-viewer` and `barred-viewer` linked to the server.
+async fn mapped_episodes_fixture() -> Fixture {
+    let mut fixture = fixture(MediaServerProvider::Jellyfin).await;
+    fixture.server.serve(full_catalog());
+    fixture
+        .app
+        .refresh_media_server_playback_mappings_for_connection(&fixture.connection)
+        .await
+        .expect("full scan");
+    fixture
+        .mappings
+        .items
+        .lock()
+        .expect("items")
+        .retain(|item| item.entity_id != "ep-3-1");
+    fixture.app = fixture.app.with_test_overrides(|services| {
+        services.with_external_account_store(Arc::new(StubExternalAccounts {
+            accounts: vec![
+                link("linked-viewer", CONNECTION_ID, "srv-user-1"),
+                link("barred-viewer", CONNECTION_ID, "srv-user-2"),
+            ],
+        }))
+    });
+    fixture
+}
+
+fn episode_ids() -> Vec<String> {
+    ["ep-1-1", "ep-1-2", "ep-2-1", "ep-3-1", "ep-gone"]
+        .map(str::to_string)
+        .to_vec()
+}
+
+fn series_library_id() -> String {
+    scryer_domain::default_library_id_for_facet(&MediaFacet::Series)
+}
+
+#[tokio::test]
+async fn episode_playback_links_are_read_together_and_match_the_single_read() {
+    let fixture = mapped_episodes_fixture().await;
+    let viewer = library_viewer("linked-viewer", Some(&series_library_id()));
+
+    let links = fixture
+        .app
+        .media_server_playback_links_for_episodes(&viewer, &episode_ids())
+        .await
+        .expect("links");
+
+    assert_eq!(
+        fixture
+            .mappings
+            .entity_reads
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1
+    );
+    for id in ["ep-1-1", "ep-1-2", "ep-2-1"] {
+        assert_eq!(links[id].len(), 1, "{id}");
+        assert!(links[id][0].href.contains(&format!("srv-{id}")), "{id}");
+    }
+    // The server holds no item for this one; the last is not in the catalog.
+    assert!(links["ep-3-1"].is_empty());
+    assert!(!links.contains_key("ep-gone"));
+
+    for (id, batched) in &links {
+        let single = fixture
+            .app
+            .media_server_playback_links(&viewer, MediaServerPlaybackEntityKind::Episode, id)
+            .await
+            .expect("single read");
+        assert_eq!(&single, batched, "{id}");
+    }
+}
+
+#[tokio::test]
+async fn a_viewer_with_no_linked_account_gets_empty_episode_links_and_reads_no_mapping() {
+    let fixture = mapped_episodes_fixture().await;
+    let viewer = library_viewer("unlinked-viewer", Some(&series_library_id()));
+
+    let links = fixture
+        .app
+        .media_server_playback_links_for_episodes(&viewer, &episode_ids())
+        .await
+        .expect("links");
+
+    assert_eq!(links.len(), 4);
+    assert!(links.values().all(Vec::is_empty));
+    assert_eq!(
+        fixture
+            .mappings
+            .entity_reads
+            .load(std::sync::atomic::Ordering::SeqCst),
+        0
+    );
+}
+
+#[tokio::test]
+async fn a_linked_user_who_cannot_view_the_library_gets_no_episode_links() {
+    let fixture = mapped_episodes_fixture().await;
+    let barred = library_viewer("barred-viewer", None);
+
+    let links = fixture
+        .app
+        .media_server_playback_links_for_episodes(&barred, &episode_ids())
+        .await
+        .expect("links");
+
+    assert!(links.is_empty());
+    assert_matches!(
+        fixture
+            .app
+            .media_server_playback_links(&barred, MediaServerPlaybackEntityKind::Episode, "ep-1-1")
+            .await,
+        Err(AppError::UnauthorizedReason { .. })
+    );
 }

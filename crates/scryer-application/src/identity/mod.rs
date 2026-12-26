@@ -14,6 +14,7 @@ mod groups;
 mod guard;
 mod key_limits;
 pub mod oidc;
+pub mod paired_devices;
 pub mod pairing;
 pub mod refusal;
 #[cfg(test)]

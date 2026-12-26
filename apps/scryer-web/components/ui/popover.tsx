@@ -1,13 +1,18 @@
 import * as React from "react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 
+import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { cn } from "@/lib/utils";
 import { focusingPanelOnTouch } from "@/lib/utils/open-focus";
 
 function Popover({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />;
+  const state = useDialogOnBack({ open, defaultOpen, onOpenChange }, "menu");
+  return <PopoverPrimitive.Root data-slot="popover" {...state} {...props} />;
 }
 
 function PopoverTrigger({

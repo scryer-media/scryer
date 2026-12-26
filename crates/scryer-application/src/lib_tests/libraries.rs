@@ -3346,6 +3346,7 @@ fn finished_series_metadata() -> (Vec<SeasonMetadata>, Vec<EpisodeMetadata>) {
         number: 1,
         label: "Season 1".into(),
         episode_type: "official".into(),
+        poster_url: None,
     }];
     let episodes = (1..=2i32)
         .map(|number| EpisodeMetadata {

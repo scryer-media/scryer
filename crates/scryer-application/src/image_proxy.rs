@@ -172,6 +172,7 @@ mod tests {
             [
                 "title",
                 "episode",
+                "season",
                 "movie",
                 "discovery",
                 "media_request",

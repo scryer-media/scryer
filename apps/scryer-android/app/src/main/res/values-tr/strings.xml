@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Sunucu</string>
+    <string name="notice_starting">Başlatılıyor</string>
+    <string name="notice_running">Çalışıyor</string>
+    <string name="notice_stopping">Durduruluyor</string>
+    <string name="notice_restarting">Yeniden başlatılıyor</string>
+    <string name="welcome_title">Scryer’ı kur</string>
+    <string name="welcome_body">Scryer bu cihazda çalışır ve arka planda çalışmaya devam eder. Başladıktan sonra kurulum Scryer içinde devam eder.</string>
+    <string name="action_start">Başlat</string>
+    <string name="status_starting">Scryer başlatılıyor</string>
+    <string name="status_running">Scryer çalışıyor</string>
+    <string name="status_stopping">Scryer durduruluyor</string>
+    <string name="status_restarting">Scryer yeniden başlatılıyor</string>
+    <string name="status_stopped">Scryer durduruldu</string>
+    <string name="status_failed">Scryer başlatılamadı</string>
+    <string name="fault_missing_binary">Bu derleme Scryer sunucusunu içermiyor.</string>
+    <string name="fault_certificates">Bu cihazın güvendiği sertifikalar okunamadı.</string>
+    <string name="fault_start_failed">Sunucu başlatılamadı.</string>
+    <string name="fault_exited">Sunucu %1$d koduyla durdu.</string>
+    <string name="fault_gave_up">Sunucu %1$d koduyla durmaya devam etti, bu yüzden Scryer denemeyi bıraktı.</string>
+    <string name="row_this_device">Bu cihazda</string>
+    <string name="row_network">Ağınızda</string>
+    <string name="row_network_off">Yalnızca bu cihaz</string>
+    <string name="row_version">Sürüm</string>
+    <string name="row_start_on_boot">Cihaz açıldığında başlat</string>
+    <string name="value_on">Açık</string>
+    <string name="value_off">Kapalı</string>
+    <string name="action_open">Scryer’ı aç</string>
+    <string name="action_start_server">Sunucuyu başlat</string>
+    <string name="action_stop_server">Sunucuyu durdur</string>
+    <string name="heading_recent_log">Sunucudan son satırlar</string>
+    <string name="link_no_app">Bu cihazdaki hiçbir uygulama bu bağlantıyı açmıyor.</string>
+    <string name="weaver_link_not_recognised">Weaver, Scryer’ın bu kopyasından gelen istekleri kabul etmiyor.</string>
+    <string name="weaver_link_not_started">Önce Weaver’ı başlatın, ardından yeniden deneyin.</string>
+    <string name="qr_caption">Scryer’ı başka bir cihazda açmak için tarayın</string>
+
+    <string name="storage_title">Scryer\'ın dosyalarınızı yönetmesine izin verin</string>
+    <string name="storage_body">Bu cihazda veya takılı bir sürücüde kitaplık tutmak için Scryer\'ın tüm dosyalara erişmesi gerekir. Ağ paylaşımındaki bir kitaplık için bu gerekmez.</string>
+    <string name="storage_without">Bu erişim olmadan Scryer yalnızca kendi klasörünü kullanabilir ve Scryer kaldırıldığında Android bu klasörü siler.</string>
+    <string name="storage_no_setting">Bu cihazda bu erişim için bir ayar yok.</string>
+    <string name="storage_on_title">Scryer dosyalarınızı yönetebilir</string>
+    <string name="storage_on_body">Kitaplığınız bu cihazdaki veya takılı bir sürücüdeki herhangi bir klasörde olabilir.</string>
+    <string name="action_allow_storage">Erişime izin ver</string>
+    <string name="action_skip_storage">Şimdi değil</string>
+    <string name="action_continue">Devam</string>
+    <string name="row_storage">Dosya erişimi</string>
+    <string name="value_storage_all">Tüm dosyalar</string>
+    <string name="value_storage_own">Yalnızca Scryer klasörü</string>
+</resources>

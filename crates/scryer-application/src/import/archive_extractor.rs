@@ -11,7 +11,10 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use crate::disk::{Access, Disk, EntryKind, Open, Parents, PathReading, Remove, Replace, reason};
+use crate::disk::{
+    Access, Disk, DiskError, EntryKind, Open, Parents, PathFaultCause, PathReading, Refused,
+    Remove, Replace, reason,
+};
 use crate::import::archive_passwords::{ArchivePasswordCandidates, redact_archive_diagnostic};
 use crate::{AppError, AppResult, ArchiveExtractorPluginProvider};
 use scryer_plugin_sdk::{
@@ -47,6 +50,18 @@ const MAX_NESTED_ARCHIVE_DEPTH: usize = 2;
 /// Archives found inside extracted output, across every level.
 const MAX_NESTED_ARCHIVES: usize = 16;
 const NESTED_OUTPUT_DIR_PREFIX: &str = "nested-";
+
+/// Refuses archives the extractor plugin could not be shown. Costs no round
+/// trip.
+fn refuse_source_on_share(source: &Path) -> AppResult<()> {
+    if Disk::process().is_on_network_share(source) {
+        return Err(AppError::validation_refused(
+            crate::ImportReason::ArchiveSourceOnNetworkShare,
+            "archives on a network share cannot be extracted; the download must be on a local folder",
+        ));
+    }
+    Ok(())
+}
 
 /// Output counted across every archive set and nested level of one workspace,
 /// so the output caps bound the whole extraction rather than each set.
@@ -233,12 +248,77 @@ fn archive_workspace_key() -> Option<&'static [u8; 32]> {
     ARCHIVE_WORKSPACE_KEY.get()
 }
 
+/// What can be said of which directory a workspace is.
+enum WorkspaceIdentity {
+    /// The filesystem or the server numbers its files, so the directory can
+    /// be told from every other.
+    Numbered(Vec<u8>),
+    /// A folder on a share whose server gives no file numbers.
+    Unnumbered,
+    /// Nothing is there, or no directory is.
+    NoDirectory,
+    /// The share gave no answer, so nothing is known.
+    Unreadable,
+}
+
+impl WorkspaceIdentity {
+    fn of(root: &Path) -> Self {
+        let disk = Disk::process();
+        if !disk.is_on_network_share(root) {
+            return match local_workspace_identity(root) {
+                Some(identity) => Self::Numbered(identity),
+                // Where shares appear, a share that is not mounted reads as
+                // missing to the operating system; the disk service says so.
+                None if root.starts_with(scryer_disk::NETWORK_ROOT)
+                    && disk
+                        .read_name_blocking(root)
+                        .is_err_and(|fault| fault.cause() == PathFaultCause::ShareNotConnected) =>
+                {
+                    Self::Unreadable
+                }
+                None => Self::NoDirectory,
+            };
+        }
+        match disk.read_name_blocking(root) {
+            Ok(read) if read.kind != EntryKind::Directory => Self::NoDirectory,
+            Ok(read) => read.identity.map_or(Self::Unnumbered, |identity| {
+                let mut numbers = IdentityNumbers::default();
+                std::hash::Hash::hash(&identity, &mut numbers);
+                Self::Numbered(numbers.0)
+            }),
+            Err(fault) if fault.cause() == PathFaultCause::Missing => Self::NoDirectory,
+            Err(_) => Self::Unreadable,
+        }
+    }
+}
+
+/// Collects the volume and file numbers of a [`scryer_disk::FileIdentity`],
+/// which shows them to a hasher only. Were they ever given differently, an
+/// older proof would no longer match and its workspace would be kept.
+#[derive(Default)]
+struct IdentityNumbers(Vec<u8>);
+
+impl std::hash::Hasher for IdentityNumbers {
+    fn write(&mut self, bytes: &[u8]) {
+        self.0.extend_from_slice(bytes);
+    }
+
+    fn write_u64(&mut self, number: u64) {
+        self.0.extend_from_slice(&number.to_le_bytes());
+    }
+
+    /// Never asked for: the bytes are read, not a hash of them.
+    fn finish(&self) -> u64 {
+        0
+    }
+}
+
 /// Directory identity survives a same-filesystem move but cannot be supplied
 /// by a downloaded marker or copied to another directory.
 // disk-guard: the identity is read from a handle on the directory itself,
 // opened without following a link; the owner opens only regular files.
 #[allow(clippy::disallowed_methods)]
-fn archive_workspace_identity(root: &Path) -> Option<Vec<u8>> {
+fn local_workspace_identity(root: &Path) -> Option<Vec<u8>> {
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
@@ -257,7 +337,7 @@ fn archive_workspace_identity(root: &Path) -> Option<Vec<u8>> {
     archive_workspace_identity_from_file(&options.open(root).ok()?)
 }
 
-// disk-guard: as for `archive_workspace_identity`; on Windows the identity is
+// disk-guard: as for `local_workspace_identity`; on Windows the identity is
 // read from the directory handle.
 #[allow(clippy::disallowed_methods)]
 fn archive_workspace_identity_from_file(directory: &std::fs::File) -> Option<Vec<u8>> {
@@ -300,8 +380,24 @@ fn archive_workspace_identity_from_file(directory: &std::fs::File) -> Option<Vec
     Some(identity)
 }
 
+/// The numbers that tell the workspace's directory from every other, where
+/// there are any.
+fn archive_workspace_identity(root: &Path) -> Option<Vec<u8>> {
+    match WorkspaceIdentity::of(root) {
+        WorkspaceIdentity::Numbered(identity) => Some(identity),
+        WorkspaceIdentity::Unnumbered
+        | WorkspaceIdentity::NoDirectory
+        | WorkspaceIdentity::Unreadable => None,
+    }
+}
+
+/// The proof a new workspace's marker carries.
 fn archive_owner_proof(root: &Path, owner: &ArchiveWorkspaceOwner) -> Option<blake3::Hash> {
-    archive_owner_proof_for_identity(&archive_workspace_identity(root)?, owner)
+    match WorkspaceIdentity::of(root) {
+        WorkspaceIdentity::Numbered(identity) => archive_owner_proof_for_identity(&identity, owner),
+        WorkspaceIdentity::Unnumbered => unnumbered_owner_proof(owner),
+        WorkspaceIdentity::NoDirectory | WorkspaceIdentity::Unreadable => None,
+    }
 }
 
 fn archive_owner_proof_for_identity(
@@ -333,6 +429,26 @@ fn archive_owner_proof_with_key(
     ))
     .ok()?;
     Some(blake3::keyed_hash(key, &bytes))
+}
+
+/// Says that Scryer wrote the marker for a workspace of this name and owner,
+/// and nothing of which directory the marker is in now: it could have been
+/// copied to another. It lets a workspace be read, never removed.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "proof bytes, compared with the proof a marker written earlier carries"
+)]
+fn unnumbered_owner_proof(owner: &ArchiveWorkspaceOwner) -> Option<blake3::Hash> {
+    // serde_json on purpose: proof bytes, compared with the proof a marker
+    // written earlier carries.
+    let bytes = serde_json::to_vec(&(
+        "archive-owner-unnumbered-v1",
+        owner.schema,
+        &owner.workspace,
+        &owner.import_id,
+    ))
+    .ok()?;
+    Some(blake3::keyed_hash(archive_workspace_key()?, &bytes))
 }
 
 fn archive_release_proof(root: &Path, release: &ArchiveWorkspaceRelease) -> Option<blake3::Hash> {
@@ -367,39 +483,46 @@ fn archive_release_proof_with_key(
     Some(blake3::keyed_hash(key, &bytes))
 }
 
-fn read_archive_marker<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
-    read_archive_marker_at(path).map(|(marker, _)| marker)
+/// One read of a workspace marker.
+enum MarkerRead<T> {
+    /// The marker and when it was last written, from the one reading taken
+    /// before it is opened.
+    Found(T, Option<SystemTime>),
+    /// Nothing is there, or nothing a marker could be.
+    NoMarker,
+    /// The disk gave no answer.
+    Unreadable,
 }
 
-/// The marker and when it was last written, from the one reading taken
-/// before it is opened.
 #[expect(
     clippy::disallowed_methods,
     reason = "streams the bounded file; the codec has no reader"
 )]
-fn read_archive_marker_at<T: serde::de::DeserializeOwned>(
-    path: &Path,
-) -> Option<(T, Option<SystemTime>)> {
+fn read_archive_marker<T: serde::de::DeserializeOwned>(path: &Path) -> MarkerRead<T> {
     let disk = Disk::process();
     // Checked before opening, so a special file in its place is never opened.
-    let PathReading::Known {
-        kind: EntryKind::File,
-        len: Some(len),
-        modified,
-        ..
-    } = disk.fresh_blocking(path)
-    else {
-        return None;
+    let modified = match disk.fresh_blocking(path) {
+        PathReading::Known {
+            kind: EntryKind::File,
+            len: Some(len),
+            modified,
+            ..
+        } if len <= 4096 => modified,
+        PathReading::Known { .. } | PathReading::Missing { .. } => return MarkerRead::NoMarker,
+        _ => return MarkerRead::Unreadable,
     };
-    if len > 4096 {
-        return None;
-    }
-    let file = disk
-        .open_blocking(path, Open::read().without_following_links())
-        .ok()?;
-    let mut bounded = std::io::Read::take(file, 4097);
+    let Ok(file) = disk.open_blocking(path, Open::read().without_following_links()) else {
+        return MarkerRead::Unreadable;
+    };
+    // The decoder takes one byte at a time, and each read may be a call to a
+    // share.
+    let bounded = std::io::BufReader::new(std::io::Read::take(file, 4097));
     // serde_json on purpose: streams the bounded file; the codec has no reader.
-    Some((serde_json::from_reader(&mut bounded).ok()?, modified))
+    match serde_json::from_reader(bounded) {
+        Ok(marker) => MarkerRead::Found(marker, modified),
+        Err(error) if error.is_io() => MarkerRead::Unreadable,
+        Err(_) => MarkerRead::NoMarker,
+    }
 }
 
 fn release_archive_workspace(root: &Path) -> std::io::Result<()> {
@@ -450,8 +573,11 @@ fn release_archive_workspace_at(root: &Path, at: SystemTime) -> std::io::Result<
 
 fn archive_workspace_release(root: &Path) -> Option<SystemTime> {
     let owner = archive_workspace_owner(root)?;
-    let release: ArchiveWorkspaceRelease =
-        read_archive_marker(&root.join(ARCHIVE_WORKSPACE_RELEASED_FILE))?;
+    let MarkerRead::Found(release, _) =
+        read_archive_marker::<ArchiveWorkspaceRelease>(&root.join(ARCHIVE_WORKSPACE_RELEASED_FILE))
+    else {
+        return None;
+    };
     if release.schema != 2
         || release.owner_proof != owner.proof
         || blake3::Hash::from_hex(&release.proof).ok()? != archive_release_proof(root, &release)?
@@ -463,14 +589,22 @@ fn archive_workspace_release(root: &Path) -> Option<SystemTime> {
 
 impl Drop for ArchiveWorkspaceLease {
     fn drop(&mut self) {
-        // An unpublished workspace was never handed out, so no video from it
-        // can have been imported.
-        if !self.published
-            && archive_workspace_owner(&self.root).is_some()
-            && archive_workspace_inventory(&self.root).permits_release(false)
-            && let Err(error) = release_archive_workspace(&self.root)
-        {
-            tracing::warn!(error = %redact_archive_diagnostic(&error.to_string()), "unpublished archive workspace could not be released");
+        if self.published {
+            return;
+        }
+        match archive_workspace_standing(&self.root) {
+            // An unpublished workspace was never handed out, so no video from
+            // it can have been imported.
+            WorkspaceStanding::Owned(..) => {
+                if archive_workspace_inventory(&self.root).permits_release(false)
+                    && let Err(error) = release_archive_workspace(&self.root)
+                {
+                    tracing::warn!(error = %redact_archive_diagnostic(&error.to_string()), "unpublished archive workspace could not be released");
+                }
+            }
+            WorkspaceStanding::Unproven(_) => WorkspaceKept::NoFileNumbers.report(&self.root),
+            WorkspaceStanding::Unreadable => WorkspaceKept::Unreachable.report(&self.root),
+            WorkspaceStanding::NotScryers => {}
         }
     }
 }
@@ -485,47 +619,102 @@ pub(crate) fn is_owned_archive_workspace_handle(root: &Path, directory: &std::fs
     let Some(identity) = archive_workspace_identity_from_file(directory) else {
         return false;
     };
-    archive_workspace_owner_for_identity(root, &identity).is_some()
+    matches!(
+        archive_workspace_standing_for(root, &WorkspaceIdentity::Numbered(identity)),
+        WorkspaceStanding::Owned(..)
+    )
 }
 
+/// What is known of a folder with the shape of a workspace.
+enum WorkspaceStanding {
+    /// Scryer made it, and it is the very directory Scryer made. With when
+    /// its marker was written.
+    Owned(ArchiveWorkspaceOwner, Option<SystemTime>),
+    /// Scryer wrote its marker, on a share without file numbers, so nothing
+    /// proves that this is the directory it was written for. It is read and
+    /// never removed.
+    Unproven(ArchiveWorkspaceOwner),
+    NotScryers,
+    /// The share gave no answer, so nothing is known. Never said of a local
+    /// folder.
+    Unreadable,
+}
+
+/// The name is checked first, so a folder that cannot be a workspace is
+/// never opened. On a share: one read of the folder, one of the marker, and
+/// the marker's open and read.
+fn archive_workspace_standing(root: &Path) -> WorkspaceStanding {
+    if !is_archive_workspace_root(root) {
+        return WorkspaceStanding::NotScryers;
+    }
+    archive_workspace_standing_for(root, &WorkspaceIdentity::of(root))
+}
+
+fn archive_workspace_standing_for(root: &Path, identity: &WorkspaceIdentity) -> WorkspaceStanding {
+    let Some(name) = root
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|_| is_archive_workspace_root(root))
+    else {
+        return WorkspaceStanding::NotScryers;
+    };
+    match identity {
+        WorkspaceIdentity::Numbered(_) | WorkspaceIdentity::Unnumbered => {}
+        WorkspaceIdentity::NoDirectory => return WorkspaceStanding::NotScryers,
+        WorkspaceIdentity::Unreadable => return WorkspaceStanding::Unreadable,
+    }
+    let marker = root.join(ARCHIVE_WORKSPACE_OWNER_FILE);
+    let (owner, marked_at) = match read_archive_marker::<ArchiveWorkspaceOwner>(&marker) {
+        MarkerRead::Found(owner, marked_at) => (owner, marked_at),
+        MarkerRead::Unreadable if Disk::process().is_on_network_share(root) => {
+            return WorkspaceStanding::Unreadable;
+        }
+        MarkerRead::Unreadable | MarkerRead::NoMarker => return WorkspaceStanding::NotScryers,
+    };
+    let Ok(proof) = blake3::Hash::from_hex(&owner.proof) else {
+        return WorkspaceStanding::NotScryers;
+    };
+    if owner.schema != 2 || owner.workspace != name || owner.import_id.is_empty() {
+        return WorkspaceStanding::NotScryers;
+    }
+    if let WorkspaceIdentity::Numbered(identity) = identity
+        && archive_owner_proof_for_identity(identity, &owner) == Some(proof)
+    {
+        return WorkspaceStanding::Owned(owner, marked_at);
+    }
+    if unnumbered_owner_proof(&owner) == Some(proof) {
+        return WorkspaceStanding::Unproven(owner);
+    }
+    WorkspaceStanding::NotScryers
+}
+
+/// The owner of a workspace proven to be Scryer's, the only kind anything is
+/// moved out of or removed from.
 fn archive_workspace_owner(root: &Path) -> Option<ArchiveWorkspaceOwner> {
-    archive_workspace_marked_owner(root).map(|(owner, _)| owner)
-}
-
-/// The owner and when its marker was written. The name is checked first, so
-/// a folder that cannot be a workspace is never opened.
-fn archive_workspace_marked_owner(
-    root: &Path,
-) -> Option<(ArchiveWorkspaceOwner, Option<SystemTime>)> {
-    if !is_archive_workspace_root(root) {
-        return None;
+    match archive_workspace_standing(root) {
+        WorkspaceStanding::Owned(owner, _) => Some(owner),
+        WorkspaceStanding::Unproven(_)
+        | WorkspaceStanding::NotScryers
+        | WorkspaceStanding::Unreadable => None,
     }
-    archive_workspace_marked_owner_for_identity(root, &archive_workspace_identity(root)?)
 }
 
-fn archive_workspace_owner_for_identity(
-    root: &Path,
-    identity: &[u8],
-) -> Option<ArchiveWorkspaceOwner> {
-    archive_workspace_marked_owner_for_identity(root, identity).map(|(owner, _)| owner)
-}
-
-fn archive_workspace_marked_owner_for_identity(
-    root: &Path,
-    identity: &[u8],
-) -> Option<(ArchiveWorkspaceOwner, Option<SystemTime>)> {
-    let name = root.file_name()?.to_str()?;
-    if !is_archive_workspace_root(root) {
-        return None;
+/// Whether `root` is a workspace whose extracted files may be read: one
+/// proven to be Scryer's, or one on a share without file numbers that carries
+/// Scryer's marker. Says nothing about removal. Fails when the share it is
+/// on gives no answer, which is never "no workspace".
+pub(crate) fn archive_workspace_is_readable(root: &Path) -> AppResult<bool> {
+    match archive_workspace_standing(root) {
+        WorkspaceStanding::Owned(..) | WorkspaceStanding::Unproven(_) => Ok(true),
+        WorkspaceStanding::NotScryers => Ok(false),
+        WorkspaceStanding::Unreadable => Err(AppError::RepositoryFailed {
+            message: format!(
+                "archive workspace {} could not be read on its network share",
+                redact_archive_diagnostic(&root.to_string_lossy())
+            ),
+            reason: crate::ImportReason::IoFailed.code(),
+        }),
     }
-    let (owner, marked_at): (ArchiveWorkspaceOwner, _) =
-        read_archive_marker_at(&root.join(ARCHIVE_WORKSPACE_OWNER_FILE))?;
-    (owner.schema == 2
-        && owner.workspace == name
-        && !owner.import_id.is_empty()
-        && blake3::Hash::from_hex(&owner.proof).ok()?
-            == archive_owner_proof_for_identity(identity, &owner)?)
-    .then_some((owner, marked_at))
 }
 
 /// When the workspace at `root` was made, by its ownership marker, which is
@@ -538,10 +727,9 @@ pub(crate) async fn download_workspace_marked_at(
 ) -> Option<SystemTime> {
     let root = root.to_path_buf();
     let owner_id = owner_id.to_string();
-    tokio::task::spawn_blocking(move || {
-        archive_workspace_marked_owner(&root)
-            .filter(|(owner, _)| owner.import_id == owner_id)
-            .and_then(|(_, marked_at)| marked_at)
+    tokio::task::spawn_blocking(move || match archive_workspace_standing(&root) {
+        WorkspaceStanding::Owned(owner, marked_at) if owner.import_id == owner_id => marked_at,
+        _ => None,
     })
     .await
     .ok()
@@ -612,6 +800,7 @@ pub async fn extract_archives_if_needed(
     if sets.is_empty() {
         return Ok(None);
     }
+    refuse_source_on_share(&dir)?;
     let Some(destination) = destination else {
         return Err(AppError::validation_refused(crate::ImportReason::ArchiveExtractionRequiresResolvedImportDestinationBeforeStagingOutput, format!(
             "archive extraction requires a resolved import destination before staging output for {}",
@@ -625,6 +814,19 @@ pub async fn extract_archives_if_needed(
             redact_archive_diagnostic(&dir.to_string_lossy()),
         )));
     };
+    if Disk::process().is_on_network_share(&destination.staging_parent) {
+        return Ok(extract_onto_share(
+            &dir,
+            sets,
+            is_sample,
+            passwords,
+            &provider,
+            &destination,
+            PublishOutput::WithMedia,
+        )
+        .await?
+        .map(|(root, _)| root));
+    }
     let mut workspace = ArchiveExtractionWorkspace::create(&destination).await?;
 
     info!(
@@ -694,6 +896,7 @@ pub(crate) async fn plan_download_extraction(
     if sized.is_empty() {
         return Ok(None);
     }
+    refuse_source_on_share(&dir)?;
     let digest = archive_set_digest(&dir, &sized)?;
     let sets: Vec<_> = sized
         .into_iter()
@@ -783,6 +986,24 @@ pub(crate) async fn extract_planned_download(
     passwords: &ArchivePasswordCandidates,
     archive_provider: &Arc<dyn ArchiveExtractorPluginProvider>,
 ) -> AppResult<DownloadArchiveOutput> {
+    if Disk::process().is_on_network_share(&destination.staging_parent) {
+        let totals = extract_onto_share(
+            &plan.dir,
+            plan.sets,
+            plan.is_sample,
+            passwords,
+            archive_provider,
+            destination,
+            PublishOutput::Always,
+        )
+        .await?
+        .map(|(_, totals)| totals)
+        .unwrap_or_default();
+        return Ok(DownloadArchiveOutput {
+            files: totals.files as u64,
+            bytes: totals.bytes,
+        });
+    }
     let mut workspace = ArchiveExtractionWorkspace::create(destination).await?;
     info!(
         archive_sets = plan.sets.len(),
@@ -817,11 +1038,421 @@ pub(crate) async fn extract_planned_download(
     }
 }
 
+/// Which output of an extraction is worth a workspace on a share.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PublishOutput {
+    Always,
+    /// Only output that holds video or subtitles.
+    WithMedia,
+}
+
+/// An extraction's workspace on this machine, before its output goes to the
+/// share. Everything in it goes when it is dropped, by the scratch folder,
+/// which makes a random name of its own and removes nothing but itself.
+struct LocalExtraction {
+    workspace: ArchiveExtractionWorkspace,
+    _scratch: crate::disk::ScratchDir,
+    /// Last, so the sweep leaves the folder alone until it is gone.
+    _live: LiveLocalExtraction,
+}
+
+/// What the scratch folder of a local extraction is named, before nine hex
+/// digits.
+const LOCAL_SCRATCH_PREFIX: &str = "scry-ax-";
+const LOCAL_SCRATCH_HEX_LEN: usize = 9;
+
+/// The scratch folders in use by this process, one per extraction running.
+static LIVE_LOCAL_EXTRACTIONS: std::sync::Mutex<std::collections::BTreeSet<PathBuf>> =
+    std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// Keeps the sweep off one scratch folder for as long as it is held.
+struct LiveLocalExtraction(PathBuf);
+
+impl LiveLocalExtraction {
+    fn register(scratch: &Path) -> Self {
+        LIVE_LOCAL_EXTRACTIONS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(scratch.to_path_buf());
+        Self(scratch.to_path_buf())
+    }
+
+    fn holds(scratch: &Path) -> bool {
+        LIVE_LOCAL_EXTRACTIONS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .contains(scratch)
+    }
+}
+
+impl Drop for LiveLocalExtraction {
+    fn drop(&mut self) {
+        LIVE_LOCAL_EXTRACTIONS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&self.0);
+    }
+}
+
+fn is_local_scratch_name(name: &str) -> bool {
+    name.strip_prefix(LOCAL_SCRATCH_PREFIX).is_some_and(|hex| {
+        hex.len() == LOCAL_SCRATCH_HEX_LEN
+            && hex
+                .bytes()
+                .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+    })
+}
+
+/// Remove the scratch folders in `parent` that a stopped process left there,
+/// made at or before `made_before`. Returns how many went.
+///
+/// One listing of `parent`. Only a folder named like a scratch folder is
+/// opened, and it goes only when it is empty or holds one thing: a workspace
+/// that this instance's marker proves it made. Anything else is left alone.
+pub(crate) async fn sweep_abandoned_local_extractions_in(
+    parent: &Path,
+    made_before: SystemTime,
+) -> usize {
+    let Ok(entries) = Disk::process().list(parent).await else {
+        return 0;
+    };
+    tokio::task::spawn_blocking(move || {
+        entries
+            .iter()
+            .filter(|entry| {
+                entry.reading.kind() == Some(EntryKind::Directory)
+                    && entry
+                        .path
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .is_some_and(is_local_scratch_name)
+                    && !LiveLocalExtraction::holds(&entry.path)
+            })
+            .filter(|entry| remove_abandoned_local_extraction(&entry.path, made_before))
+            .count()
+    })
+    .await
+    .unwrap_or(0)
+}
+
+fn remove_abandoned_local_extraction(scratch: &Path, made_before: SystemTime) -> bool {
+    let disk = Disk::process();
+    let Ok(held) = disk.list_blocking(scratch) else {
+        return false;
+    };
+    match held.as_slice() {
+        [] => {
+            matches!(
+                disk.fresh_blocking(scratch),
+                PathReading::Known { kind: EntryKind::Directory, modified: Some(modified), .. }
+                    if modified <= made_before
+            ) && disk.remove_blocking(scratch, Remove::EmptyDir).is_ok()
+        }
+        [only] => match archive_workspace_standing(&only.path) {
+            WorkspaceStanding::Owned(_, Some(made)) if made <= made_before => {
+                remove_workspace_output(&only.path)
+                    .and_then(|()| disk.remove_blocking(&only.path, Remove::Tree))
+                    .and_then(|_| disk.remove_blocking(scratch, Remove::EmptyDir))
+                    .inspect_err(|error| {
+                        tracing::warn!(error = %redact_archive_diagnostic(&error.to_string()), "an abandoned archive scratch folder could not be removed");
+                    })
+                    .is_ok()
+            }
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+impl LocalExtraction {
+    fn create_blocking(import_id: &str) -> AppResult<Self> {
+        let scratch = Disk::process()
+            .scratch_dir_blocking(LOCAL_SCRATCH_PREFIX)
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "failed to create the local archive scratch folder: {error}"
+                ))
+            })?;
+        let live = LiveLocalExtraction::register(scratch.path());
+        let mut workspace = ArchiveExtractionWorkspace::create_sync(
+            &ArchiveExtractionDestination::new(scratch.path(), import_id),
+        )?;
+        // The scratch folder removes it, so nothing is released in it.
+        workspace.lease.published = true;
+        Ok(Self {
+            workspace,
+            _scratch: scratch,
+            _live: live,
+        })
+    }
+
+    /// Removes it off the async runtime.
+    async fn discard(self) {
+        if tokio::task::spawn_blocking(move || drop(self))
+            .await
+            .is_err()
+        {
+            tracing::warn!("the local archive scratch folder may not have been removed");
+        }
+    }
+}
+
+/// Extract archives for a workspace on a network share. The extractor plugin
+/// writes to folders of this machine only, so the whole extraction, nested
+/// archives and checks included, runs in a scratch folder here, and its
+/// finished output is then copied across.
+///
+/// The workspace on the share is made last: a failed extraction, or one that
+/// waits for a password, leaves nothing there, which matters where the share
+/// gives no file numbers and a workspace could never be removed again.
+/// `None` when the output holds nothing `publish` asks for.
+async fn extract_onto_share(
+    source: &Path,
+    sets: Vec<(PathBuf, ArchiveType)>,
+    is_sample: fn(&Path) -> bool,
+    passwords: &ArchivePasswordCandidates,
+    provider: &Arc<dyn ArchiveExtractorPluginProvider>,
+    destination: &ArchiveExtractionDestination,
+    publish: PublishOutput,
+) -> AppResult<Option<(PathBuf, PluginOutputTotals)>> {
+    // First, so a share that cannot be written to is known before the work.
+    ArchiveExtractionWorkspace::prepare_parents(destination).await?;
+    if let Some(root) = destination.workspace_root() {
+        match Disk::process().read_name(&root).await {
+            Ok(_) => return Err(crate::import::archive_extraction::workspace_occupied_error()),
+            Err(fault) if fault.cause() == PathFaultCause::Missing => {}
+            Err(fault) => {
+                return Err(AppError::RepositoryFailed {
+                    message: format!("the archive workspace's path could not be read: {fault}"),
+                    reason: crate::ImportReason::IoFailed.code(),
+                });
+            }
+        }
+    }
+    let import_id = destination.import_id.clone();
+    let local = tokio::task::spawn_blocking(move || LocalExtraction::create_blocking(&import_id))
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("archive workspace creation task failed: {error}"))
+        })??;
+    info!(
+        archive_sets = sets.len(),
+        "extracting archives on this machine for a workspace on a network share"
+    );
+    let extraction = extract_into_workspace(
+        &local.workspace,
+        source,
+        sets,
+        is_sample,
+        passwords,
+        provider,
+    )
+    .await;
+    let (has_media, totals) = match extraction {
+        Ok(extracted) => extracted,
+        Err(error) => {
+            local.discard().await;
+            return Err(classify_archive_failure(error));
+        }
+    };
+    if !has_media && publish == PublishOutput::WithMedia {
+        info!("archive extracted but no media or subtitle files found in output");
+        local.discard().await;
+        return Ok(None);
+    }
+    let destination = destination.clone();
+    let mut workspace = tokio::task::spawn_blocking(move || {
+        let published = publish_workspace(&local.workspace.root, &destination);
+        drop(local);
+        published
+    })
+    .await
+    .map_err(|error| {
+        AppError::Repository(format!("archive workspace copy task failed: {error}"))
+    })??;
+    workspace.lease.published = true;
+    Ok(Some((workspace.root.clone(), totals)))
+}
+
+/// The files and folders of a local workspace, by their paths inside it.
+#[derive(Default)]
+struct WorkspaceContents {
+    /// Each after the folder that holds it.
+    folders: Vec<PathBuf>,
+    files: Vec<PathBuf>,
+    bytes: u64,
+}
+
+/// Everything in the workspace but Scryer's two markers, which name this
+/// directory and are written afresh for the one on the share.
+fn workspace_contents(root: &Path) -> AppResult<WorkspaceContents> {
+    let disk = Disk::process();
+    let mut contents = WorkspaceContents::default();
+    let mut queue = std::collections::VecDeque::from([(root.to_path_buf(), PathBuf::new())]);
+    while let Some((folder, inside)) = queue.pop_front() {
+        let entries = disk.list_blocking(&folder).map_err(|error| {
+            AppError::Repository(format!("archive output listing failed: {error}"))
+        })?;
+        for entry in entries {
+            let Some(name) = entry.path.file_name() else {
+                continue;
+            };
+            if inside.as_os_str().is_empty()
+                && (name == ARCHIVE_WORKSPACE_OWNER_FILE || name == ARCHIVE_WORKSPACE_RELEASED_FILE)
+            {
+                continue;
+            }
+            // The output was held to its caps already; this only keeps the
+            // two lists bounded.
+            if contents.folders.len() + contents.files.len() >= 2 * MAX_PLUGIN_OUTPUT_ENTRIES {
+                return Err(AppError::validation_refused(
+                    crate::ImportReason::ArchiveDiscoveryEntryLimitExceeded,
+                    "archive discovery entry limit exceeded",
+                ));
+            }
+            let inside = inside.join(name);
+            match entry.reading.kind() {
+                Some(EntryKind::Directory) => {
+                    queue.push_back((entry.path, inside.clone()));
+                    contents.folders.push(inside);
+                }
+                Some(EntryKind::File) => {
+                    contents.bytes = contents
+                        .bytes
+                        .saturating_add(entry.reading.size().unwrap_or(0));
+                    contents.files.push(inside);
+                }
+                Some(EntryKind::Symlink | EntryKind::Other) | None => {
+                    return Err(AppError::Repository(
+                        "archive output holds an entry that is no file or folder".into(),
+                    ));
+                }
+            }
+        }
+    }
+    Ok(contents)
+}
+
+/// Copy a finished local workspace into a new one on the share. When any
+/// file does not get across, what was made there goes again under the rule
+/// every workspace is removed by.
+fn publish_workspace(
+    local: &Path,
+    destination: &ArchiveExtractionDestination,
+) -> AppResult<ArchiveExtractionWorkspace> {
+    let contents = workspace_contents(local)?;
+    // Asked before anything is made there. Without a figure the copy finds
+    // out for itself.
+    if let Ok(space) = crate::disk::capacity::StorageCapacity::process()
+        .refresh_blocking(&destination.staging_parent)
+        && usable_archive_space(space.available_bytes) < contents.bytes
+    {
+        return Err(AppError::RepositoryFailed {
+            message: "the network share has too little room for the extracted archives".into(),
+            reason: crate::ImportReason::DiskFull.code(),
+        });
+    }
+    let mut workspace = ArchiveExtractionWorkspace::create_sync(destination)?;
+    if let Err(error) = copy_workspace_contents(local, &contents, &workspace) {
+        // A folder that had to stay is logged by the removal itself.
+        let _ = remove_workspace(&workspace.root);
+        // Settled here; the lease has nothing left to do.
+        workspace.lease.published = true;
+        return Err(error);
+    }
+    Ok(workspace)
+}
+
+fn copy_workspace_contents(
+    local: &Path,
+    contents: &WorkspaceContents,
+    workspace: &ArchiveExtractionWorkspace,
+) -> AppResult<()> {
+    let disk = Disk::process();
+    for folder in &contents.folders {
+        let folder = workspace.root.join(folder);
+        // Made with the workspace.
+        if folder == workspace.output_dir {
+            continue;
+        }
+        disk.create_dir_blocking(&folder, Parents::MustExist)
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "failed to create an archive output folder on the network share: {error}"
+                ))
+            })?;
+    }
+    for file in &contents.files {
+        let (from, to) = (local.join(file), workspace.root.join(file));
+        if replacement_manifest_output(&from).is_some()
+            && file
+                .parent()
+                .is_some_and(|parent| parent.as_os_str().is_empty())
+        {
+            publish_replacement_manifest(local, &from, &workspace.root, &to)?;
+            continue;
+        }
+        // The copy every import of a file onto another volume takes: streamed,
+        // written under a name of its own, proven, then given its name.
+        disk.place_blocking(
+            &from,
+            &to,
+            crate::disk::placement::verified_copy(
+                crate::VerificationDepth::Quick,
+                crate::location::verify::DestinationClaim::ClaimHere,
+            ),
+        )
+        .map_err(|refusal| AppError::RepositoryFailed {
+            message: format!(
+                "an extracted file could not be copied to the network share: {}",
+                redact_archive_diagnostic(&refusal.to_string())
+            ),
+            reason: match refusal.refused {
+                Refused::NoSpace => crate::ImportReason::DiskFull.code(),
+                Refused::Denied(_) => crate::ImportReason::PermissionDenied.code(),
+                _ => crate::ImportReason::IoFailed.code(),
+            },
+        })?;
+    }
+    Ok(())
+}
+
+/// A manifest names files by full path. Those inside the local workspace
+/// (volumes of a nested archive) are named where they are on the share.
+fn publish_replacement_manifest(
+    local: &Path,
+    from: &Path,
+    share_root: &Path,
+    to: &Path,
+) -> AppResult<()> {
+    let disk = Disk::process();
+    let local = disk
+        .canonicalize_blocking(local)
+        .map_err(|error| AppError::Repository(error.to_string()))?;
+    let replaced: Vec<PathBuf> = read_replacement_manifest(from)?
+        .into_iter()
+        .map(|path| match path.strip_prefix(&local) {
+            Ok(inside) => share_root.join(inside),
+            Err(_) => path,
+        })
+        .collect();
+    let encoded = source_replacements_json(&replaced)
+        .map_err(|error| AppError::Repository(error.to_string()))?;
+    disk.write_blocking(to, &encoded, Replace::Never, Access::Default)
+        .map_err(|error| {
+            AppError::Repository(format!("failed to record repaired sources: {error}"))
+        })
+}
+
 /// Where a download's fixed workspace path stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DownloadWorkspacePresence {
     Missing,
-    /// An owned workspace of this download.
+    /// An owned workspace of this download. On a network share also one that
+    /// cannot be proven to be the directory Scryer made, because the server
+    /// gives no file numbers, and one the share gave no answer about: either
+    /// may be this download's, so its record is kept, and removal still
+    /// refuses it.
     Owned,
     /// Anything else: another owner's workspace, an unmarked folder, a file.
     /// It is never removed.
@@ -836,15 +1467,20 @@ pub(crate) async fn download_workspace_presence(
     let root = root.to_path_buf();
     let owner_id = owner_id.to_string();
     tokio::task::spawn_blocking(move || {
-        if archive_workspace_owned_by(&root, &owner_id) {
-            DownloadWorkspacePresence::Owned
-        } else if matches!(
-            Disk::process().uncached_blocking(&root),
-            PathReading::Missing { .. }
-        ) {
-            DownloadWorkspacePresence::Missing
-        } else {
-            DownloadWorkspacePresence::Foreign
+        match archive_workspace_standing(&root) {
+            WorkspaceStanding::Owned(owner, _) | WorkspaceStanding::Unproven(owner)
+                if owner.import_id == owner_id =>
+            {
+                return DownloadWorkspacePresence::Owned;
+            }
+            WorkspaceStanding::Unreadable => return DownloadWorkspacePresence::Owned,
+            WorkspaceStanding::Owned(..)
+            | WorkspaceStanding::Unproven(_)
+            | WorkspaceStanding::NotScryers => {}
+        }
+        match Disk::process().uncached_blocking(&root) {
+            PathReading::Missing { .. } => DownloadWorkspacePresence::Missing,
+            _ => DownloadWorkspacePresence::Foreign,
         }
     })
     .await
@@ -858,14 +1494,23 @@ pub(crate) const PROVES_WORKSPACE_OWNERSHIP: bool = true;
 /// Remove a download's workspace when `owner_id` owns it. True when it is
 /// gone.
 pub(crate) async fn remove_download_workspace(root: &Path, owner_id: &str) -> bool {
-    let owned = {
-        let root = root.to_path_buf();
-        let owner_id = owner_id.to_string();
-        tokio::task::spawn_blocking(move || archive_workspace_owned_by(&root, &owner_id))
-            .await
-            .unwrap_or(false)
-    };
-    owned && remove_owned_workspace(root).await
+    let (dir, owner_id) = (root.to_path_buf(), owner_id.to_string());
+    tokio::task::spawn_blocking(move || match archive_workspace_standing(&dir) {
+        WorkspaceStanding::Owned(owner, _) if owner.import_id == owner_id => {
+            remove_workspace(&dir) == WorkspaceRemoval::Removed
+        }
+        WorkspaceStanding::Unproven(owner) if owner.import_id == owner_id => {
+            WorkspaceKept::NoFileNumbers.report(&dir);
+            false
+        }
+        WorkspaceStanding::Unreadable => {
+            WorkspaceKept::Unreachable.report(&dir);
+            false
+        }
+        _ => false,
+    })
+    .await
+    .unwrap_or(false)
 }
 
 /// Refusals of the extractor's own layout: where the workspace and its
@@ -1034,10 +1679,9 @@ async fn extract_into_workspace(
 async fn inventory_bytes(dir: &Path, only_with_par2: bool) -> AppResult<u64> {
     let dir = dir.to_path_buf();
     tokio::task::spawn_blocking(move || {
-        let disk = Disk::process();
-        let files = archive_inventory(&dir, MAX_ARCHIVE_DISCOVERY_DEPTH)?;
+        let files = archive_inventory_sized(&dir, MAX_ARCHIVE_DISCOVERY_DEPTH)?;
         if only_with_par2
-            && !files.iter().any(|path| {
+            && !files.iter().any(|(path, _)| {
                 path.extension()
                     .and_then(|ext| ext.to_str())
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("par2"))
@@ -1045,15 +1689,18 @@ async fn inventory_bytes(dir: &Path, only_with_par2: bool) -> AppResult<u64> {
         {
             return Ok(0);
         }
+        // The listing gave the sizes; only one it did not is read.
         Ok(files
             .iter()
-            .filter_map(|path| match disk.fresh_blocking(path) {
-                PathReading::Known {
-                    kind: EntryKind::File,
-                    len,
-                    ..
-                } => len,
-                _ => None,
+            .filter_map(|(path, size)| {
+                size.or_else(|| match Disk::process().fresh_blocking(path) {
+                    PathReading::Known {
+                        kind: EntryKind::File,
+                        len,
+                        ..
+                    } => len,
+                    _ => None,
+                })
             })
             .fold(0u64, u64::saturating_add))
     })
@@ -1647,13 +2294,9 @@ fn validate_reported_sources(source_dir: &Path, paths: &[String]) -> AppResult<V
         .collect()
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "streams the bounded file; the codec has no reader"
-)]
 pub fn replaced_archive_sources(workspace: &Path) -> AppResult<std::collections::HashSet<PathBuf>> {
     let mut sources = std::collections::HashSet::new();
-    if archive_workspace_owner(workspace).is_none() {
+    if !archive_workspace_is_readable(workspace)? {
         return Ok(sources);
     }
     // Host metadata lives outside plugin-writable output directories. Archive
@@ -1664,13 +2307,7 @@ pub fn replaced_archive_sources(workspace: &Path) -> AppResult<std::collections:
         .map_err(|e| AppError::Repository(e.to_string()))?;
     for entry in entries {
         let path = entry.path;
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        let Some(output_name) = name.strip_circumfix(".source-replacements-", ".json") else {
-            continue;
-        };
-        if !is_workspace_output_dir_name(output_name) {
+        if replacement_manifest_output(&path).is_none() {
             continue;
         }
         match entry.reading.kind() {
@@ -1683,20 +2320,38 @@ pub fn replaced_archive_sources(workspace: &Path) -> AppResult<std::collections:
                 )));
             }
         }
-        let file = disk
-            .open_blocking(&path, Open::read())
-            .map_err(|e| AppError::Repository(e.to_string()))?;
-        let bounded = std::io::Read::take(file, 8 * 1024 * 1024);
-        // serde_json on purpose: streams the bounded file; the codec has no reader.
-        let replaced: Vec<PathBuf> = serde_json::from_reader(bounded)
-            .map_err(|e| AppError::Repository(format!("invalid repaired-source manifest: {e}")))?;
-        sources.extend(replaced);
+        sources.extend(read_replacement_manifest(&path)?);
     }
     Ok(sources)
 }
 
+/// The output directory a repaired-source manifest is named for, or `None`
+/// for any other name.
+fn replacement_manifest_output(path: &Path) -> Option<&str> {
+    path.file_name()?
+        .to_str()?
+        .strip_circumfix(".source-replacements-", ".json")
+        .filter(|output| is_workspace_output_dir_name(output))
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "streams the bounded file; the codec has no reader"
+)]
+fn read_replacement_manifest(path: &Path) -> AppResult<Vec<PathBuf>> {
+    let file = Disk::process()
+        .open_blocking(path, Open::read())
+        .map_err(|e| AppError::Repository(e.to_string()))?;
+    let bounded = std::io::BufReader::new(std::io::Read::take(file, 8 * 1024 * 1024));
+    // serde_json on purpose: streams the bounded file; the codec has no reader.
+    serde_json::from_reader(bounded)
+        .map_err(|e| AppError::Repository(format!("invalid repaired-source manifest: {e}")))
+}
+
 impl ArchiveExtractionWorkspace {
-    async fn create(destination: &ArchiveExtractionDestination) -> AppResult<Self> {
+    /// Makes the folder workspaces are staged in, and runs the stale cleanup
+    /// a new workspace runs on the folders around it.
+    async fn prepare_parents(destination: &ArchiveExtractionDestination) -> AppResult<()> {
         Disk::process()
             .create_dir(&destination.staging_parent, Parents::Create)
             .await
@@ -1716,7 +2371,11 @@ impl ArchiveExtractionWorkspace {
                 cleanup_stale_archive_artifacts(parent).await;
             }
         }
+        Ok(())
+    }
 
+    async fn create(destination: &ArchiveExtractionDestination) -> AppResult<Self> {
+        Self::prepare_parents(destination).await?;
         let destination = destination.clone();
         tokio::task::spawn_blocking(move || Self::create_sync(&destination))
             .await
@@ -1874,27 +2533,28 @@ async fn cleanup_archive_artifacts_older_than(parent: &Path, min_age: Duration) 
         return 0;
     };
     let now = SystemTime::now();
-    let mut removed = 0;
-    for entry in entries {
-        let path = entry.path;
-        if archive_workspace_owner(&path).is_none() {
-            continue;
+    tokio::task::spawn_blocking(move || {
+        let mut removed = 0;
+        for entry in entries {
+            // An active or persisted manual-import reference never expires
+            // merely because its directory has not changed. Only explicit
+            // release makes an owned workspace eligible for abandoned-cleanup
+            // recovery, and only one proven to be Scryer's has a release.
+            let Some(released_at) = archive_workspace_release(&entry.path) else {
+                continue;
+            };
+            if now
+                .duration_since(released_at)
+                .is_ok_and(|age| age >= min_age)
+                && remove_workspace_tree(&entry.path).is_ok()
+            {
+                removed += 1;
+            }
         }
-        // An active or persisted manual-import reference never expires merely
-        // because its directory has not changed. Only explicit release makes
-        // an owned workspace eligible for abandoned-cleanup recovery.
-        let Some(released_at) = archive_workspace_release(&path) else {
-            continue;
-        };
-        if now
-            .duration_since(released_at)
-            .is_ok_and(|age| age >= min_age)
-            && disk.remove(path, Remove::Tree).await.is_ok()
-        {
-            removed += 1;
-        }
-    }
-    removed
+        removed
+    })
+    .await
+    .unwrap_or(0)
 }
 
 fn is_old_rar_volume_extension(ext: &str) -> bool {
@@ -2662,17 +3322,22 @@ pub(crate) async fn abandon_extracted_dir(dir: &Path) {
     if is_download_workspace(dir) {
         return;
     }
-    match archive_workspace_inventory(dir) {
-        ArchiveWorkspaceInventory::Clean => cleanup_extracted_dir(dir).await,
+    let dir = dir.to_path_buf();
+    let _ = tokio::task::spawn_blocking(move || match archive_workspace_inventory(&dir) {
+        ArchiveWorkspaceInventory::Clean => {
+            // A folder that had to stay is logged by the removal itself.
+            let _ = remove_workspace(&dir);
+        }
         ArchiveWorkspaceInventory::HasSubtitles => {
-            if archive_workspace_owner(dir).is_some()
-                && let Err(error) = release_archive_workspace(dir)
+            if archive_workspace_owner(&dir).is_some()
+                && let Err(error) = release_archive_workspace(&dir)
             {
                 tracing::warn!(error = %redact_archive_diagnostic(&error.to_string()), "abandoned archive workspace could not be released; output preserved");
             }
         }
         ArchiveWorkspaceInventory::Unsafe => {}
-    }
+    })
+    .await;
 }
 
 /// Owned workspaces directly under `parent` whose authenticated owner is
@@ -2703,16 +3368,22 @@ pub(crate) fn owned_archive_workspaces_for(
             lookup.complete = false;
             break;
         }
-        if archive_workspace_owned_by(&entry.path, owner_id) {
-            lookup.workspaces.push(entry.path);
+        match archive_workspace_standing(&entry.path) {
+            WorkspaceStanding::Owned(owner, _) if owner.import_id == owner_id => {
+                lookup.workspaces.push(entry.path);
+            }
+            // One of this owner that may not be removed, or one the share
+            // gave no answer about: it stays, and the search says so.
+            WorkspaceStanding::Unproven(owner) if owner.import_id == owner_id => {
+                lookup.complete = false;
+            }
+            WorkspaceStanding::Unreadable => lookup.complete = false,
+            WorkspaceStanding::Owned(..)
+            | WorkspaceStanding::Unproven(_)
+            | WorkspaceStanding::NotScryers => {}
         }
     }
     lookup
-}
-
-/// Whether `root` is an owned workspace whose authenticated owner is `owner_id`.
-fn archive_workspace_owned_by(root: &Path, owner_id: &str) -> bool {
-    archive_workspace_owner(root).is_some_and(|owner| owner.import_id == owner_id)
 }
 
 /// Remove a held workspace an operator released, through the ordinary
@@ -2729,9 +3400,31 @@ pub(crate) async fn remove_released_held_workspace(
     imported_workspace_paths: &std::collections::HashSet<String>,
     imports_of_unknown_origin: bool,
 ) -> Result<(), crate::import_workflow::HeldWorkspacePreserved> {
+    let root = root.to_path_buf();
+    let imported = imported_workspace_paths.clone();
+    tokio::task::spawn_blocking(move || {
+        remove_released_held_workspace_blocking(&root, &imported, imports_of_unknown_origin)
+    })
+    .await
+    .unwrap_or(Err(
+        crate::import_workflow::HeldWorkspacePreserved::RemovalFailed,
+    ))
+}
+
+fn remove_released_held_workspace_blocking(
+    root: &Path,
+    imported_workspace_paths: &std::collections::HashSet<String>,
+    imports_of_unknown_origin: bool,
+) -> Result<(), crate::import_workflow::HeldWorkspacePreserved> {
     use crate::import_workflow::HeldWorkspacePreserved;
-    if archive_workspace_owner(root).is_none() {
-        return Err(HeldWorkspacePreserved::NotOwned);
+    match archive_workspace_standing(root) {
+        WorkspaceStanding::Owned(..) => {}
+        WorkspaceStanding::Unproven(_) => {
+            WorkspaceKept::NoFileNumbers.report(root);
+            return Err(HeldWorkspacePreserved::NotOwned);
+        }
+        WorkspaceStanding::NotScryers => return Err(HeldWorkspacePreserved::NotOwned),
+        WorkspaceStanding::Unreadable => return Err(HeldWorkspacePreserved::Unverified),
     }
     let scan = scan_archive_workspace(root).ok_or(HeldWorkspacePreserved::Unsafe)?;
     let proven_imported = |video: &PathBuf| {
@@ -2747,10 +3440,9 @@ pub(crate) async fn remove_released_held_workspace(
             HeldWorkspacePreserved::HoldsUnimportedVideo
         });
     }
-    if remove_owned_workspace(root).await {
-        Ok(())
-    } else {
-        Err(HeldWorkspacePreserved::RemovalFailed)
+    match remove_workspace(root) {
+        WorkspaceRemoval::Removed => Ok(()),
+        WorkspaceRemoval::Kept(_) => Err(HeldWorkspacePreserved::RemovalFailed),
     }
 }
 
@@ -2787,25 +3479,120 @@ pub async fn cleanup_extracted_dir(dir: &Path) {
 
 /// [`cleanup_extracted_dir`], answering whether the workspace is gone.
 async fn remove_owned_workspace(dir: &Path) -> bool {
-    if archive_workspace_owner(dir).is_none() {
-        return false;
+    let dir = dir.to_path_buf();
+    tokio::task::spawn_blocking(move || remove_workspace(&dir))
+        .await
+        .is_ok_and(|removal| removal == WorkspaceRemoval::Removed)
+}
+
+/// What became of a workspace that was to go.
+#[must_use]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WorkspaceRemoval {
+    Removed,
+    Kept(WorkspaceKept),
+}
+
+/// Why a workspace that was to go is still there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WorkspaceKept {
+    /// It carries Scryer's marker, on a share whose server gives no file
+    /// numbers, so nothing proves that it is the directory Scryer made. It
+    /// is for the operator to remove.
+    NoFileNumbers,
+    /// It is not proven to be Scryer's.
+    NotOwned,
+    /// The share gave no answer. Nothing was removed.
+    Unreachable,
+    /// Its release could not be recorded. Nothing was removed.
+    ReleaseFailed,
+    /// The removal failed on the way. The output goes first, so what is left
+    /// still carries the marker and the release and a later pass can finish
+    /// it; only a failure among those last two leaves a folder that holds
+    /// nothing else and is not removed again.
+    RemovalFailed,
+}
+
+impl WorkspaceKept {
+    /// Names a kept workspace in the log, so that it can be found.
+    fn report(self, root: &Path) {
+        let workspace = redact_archive_diagnostic(&root.to_string_lossy());
+        match self {
+            Self::NoFileNumbers => tracing::warn!(
+                workspace = %workspace,
+                "archive workspace kept: its network share gives no file numbers, so it cannot be proven to be Scryer's own; it can be deleted by hand once nothing needs it"
+            ),
+            Self::Unreachable => tracing::warn!(
+                workspace = %workspace,
+                "archive workspace kept: its network share gave no answer"
+            ),
+            // Said where they happen, with the error.
+            Self::NotOwned | Self::ReleaseFailed | Self::RemovalFailed => {}
+        }
+    }
+}
+
+/// Remove a workspace proven to be Scryer's own, and nothing else. Never
+/// call it on a runtime worker thread.
+fn remove_workspace(dir: &Path) -> WorkspaceRemoval {
+    let kept = |why: WorkspaceKept| {
+        why.report(dir);
+        WorkspaceRemoval::Kept(why)
+    };
+    match archive_workspace_standing(dir) {
+        WorkspaceStanding::Owned(..) => {}
+        WorkspaceStanding::Unproven(_) => return kept(WorkspaceKept::NoFileNumbers),
+        WorkspaceStanding::NotScryers => return kept(WorkspaceKept::NotOwned),
+        WorkspaceStanding::Unreadable => return kept(WorkspaceKept::Unreachable),
     }
     // Callers release only after their workflow/selection no longer needs the
     // output. If removal fails, the release record permits a later retry.
     if let Err(error) = release_archive_workspace(dir) {
         tracing::warn!(error = %redact_archive_diagnostic(&error.to_string()), "archive workspace release could not be authenticated");
-        return false;
+        return kept(WorkspaceKept::ReleaseFailed);
     }
     if archive_workspace_release(dir).is_none() {
-        return false;
+        return kept(WorkspaceKept::ReleaseFailed);
     }
-    match Disk::process().remove(dir, Remove::Tree).await {
-        Ok(_) => true,
+    match remove_workspace_tree(dir) {
+        Ok(()) => WorkspaceRemoval::Removed,
         Err(error) => {
             tracing::warn!(error = %redact_archive_diagnostic(&error.to_string()), "released archive workspace could not be removed");
-            false
+            kept(WorkspaceKept::RemovalFailed)
         }
     }
+}
+
+/// Remove the tree of a workspace the caller has just proven to be Scryer's
+/// and released. On a share, where a connection can be lost half way, the
+/// marker and the release go last, so a removal that stopped can still be
+/// proven and finished. The first failure ends it.
+fn remove_workspace_tree(root: &Path) -> Result<(), DiskError> {
+    let disk = Disk::process();
+    if disk.is_on_network_share(root) {
+        remove_workspace_output(root)?;
+    }
+    disk.remove_blocking(root, Remove::Tree).map(|_| ())
+}
+
+/// Remove everything in a workspace but its two markers.
+fn remove_workspace_output(root: &Path) -> Result<(), DiskError> {
+    let disk = Disk::process();
+    for entry in disk.list_blocking(root)? {
+        let is_marker = entry.path.file_name().is_some_and(|name| {
+            name == ARCHIVE_WORKSPACE_OWNER_FILE || name == ARCHIVE_WORKSPACE_RELEASED_FILE
+        });
+        if is_marker {
+            continue;
+        }
+        let what = if entry.reading.kind() == Some(EntryKind::Directory) {
+            Remove::Tree
+        } else {
+            Remove::File
+        };
+        disk.remove_blocking(&entry.path, what)?;
+    }
+    Ok(())
 }
 
 /// Whether `source` lies inside an output directory of one of the extractor's
@@ -6119,6 +6906,431 @@ mod tests {
             None
         );
         assert_eq!(owned_archive_workspace_relative_path(&workspace), None);
+    }
+
+    use crate::disk::test_support::{
+        CallRefusal, ConnectRefusal, LostAnswer, ShareCall, TestShare,
+    };
+
+    const SHARE_VIDEO: &str = "Fixture.Movie.2000.1080p-GRP.mkv";
+
+    fn extracting_client(status: ArchivePluginStatus) -> ScriptedArchiveClient {
+        ScriptedArchiveClient {
+            emitted: vec![
+                (SHARE_VIDEO, b"synthetic video"),
+                (
+                    "Subs/Fixture.Movie.2000.1080p-GRP.eng.srt",
+                    b"synthetic subtitle",
+                ),
+            ],
+            status,
+            error_code: None,
+            message: None,
+            copied_bytes: None,
+            replaced_sources: Vec::new(),
+        }
+    }
+
+    fn local_download() -> tempfile::TempDir {
+        let source = tempfile::tempdir().unwrap();
+        fs::write(
+            source.path().join("fixture.movie.2000.7z"),
+            b"synthetic archive",
+        )
+        .unwrap();
+        source
+    }
+
+    async fn extract_onto(
+        share: &TestShare,
+        source: &Path,
+        status: ArchivePluginStatus,
+    ) -> AppResult<Option<PathBuf>> {
+        extract_archives_if_needed(
+            source,
+            is_sample_named_file,
+            Some(ArchiveExtractionDestination::new(
+                share.path("library"),
+                "synthetic-import",
+            )),
+            &ArchivePasswordCandidates::default(),
+            Some(scripted_provider(extracting_client(status))),
+        )
+        .await
+    }
+
+    fn library_share() -> TestShare {
+        let share = TestShare::mount();
+        share.put_file("library/keep.mkv", b"keep");
+        share.put_file("library/.scryer-ex-notes/keep.srt", b"keep too");
+        share
+    }
+
+    fn assert_neighbours_survive(share: &TestShare) {
+        assert_eq!(share.file_bytes("library/keep.mkv").unwrap(), b"keep");
+        assert_eq!(
+            share
+                .file_bytes("library/.scryer-ex-notes/keep.srt")
+                .unwrap(),
+            b"keep too"
+        );
+    }
+
+    fn below(share: &TestShare, path: &Path) -> String {
+        path.strip_prefix(share.root())
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    #[tokio::test]
+    async fn archives_are_extracted_into_a_workspace_on_a_share_and_cleaned_up() {
+        let share = library_share();
+        let source = local_download();
+        let root = extract_onto(&share, source.path(), ArchivePluginStatus::Ok)
+            .await
+            .unwrap()
+            .expect("the output holds video");
+
+        assert!(root.starts_with(share.path("library")), "{root:?}");
+        let inside = below(&share, &root);
+        assert_eq!(
+            share
+                .file_bytes(&format!("{inside}/out/{SHARE_VIDEO}"))
+                .unwrap(),
+            b"synthetic video"
+        );
+        assert_eq!(
+            share
+                .file_bytes(&format!(
+                    "{inside}/out/Subs/Fixture.Movie.2000.1080p-GRP.eng.srt"
+                ))
+                .unwrap(),
+            b"synthetic subtitle"
+        );
+        assert!(is_owned_archive_workspace(&root));
+        assert!(source.path().join("fixture.movie.2000.7z").is_file());
+
+        assert_eq!(remove_workspace(&root), WorkspaceRemoval::Removed);
+        assert!(share.names(&inside).is_none());
+        assert_neighbours_survive(&share);
+    }
+
+    #[tokio::test]
+    async fn a_workspace_on_a_share_without_file_numbers_is_kept_and_reported() {
+        let share = library_share();
+        share.set_file_numbers(false);
+        let source = local_download();
+        let root = extract_onto(&share, source.path(), ArchivePluginStatus::Ok)
+            .await
+            .unwrap()
+            .expect("the output holds video");
+        let inside = below(&share, &root);
+
+        // Its files may be read; it is not proven to be Scryer's own.
+        assert!(archive_workspace_is_readable(&root).unwrap());
+        assert!(!is_owned_archive_workspace(&root));
+        share.reset_calls();
+        assert_eq!(
+            remove_workspace(&root),
+            WorkspaceRemoval::Kept(WorkspaceKept::NoFileNumbers)
+        );
+        assert!(!remove_download_workspace(&root, "synthetic-import").await);
+        assert_eq!(
+            cleanup_archive_artifacts_older_than(&share.path("library"), Duration::ZERO).await,
+            0
+        );
+        assert_eq!(
+            share.calls(ShareCall::RemoveFile) + share.calls(ShareCall::RemoveFolder),
+            0
+        );
+        assert_eq!(
+            share
+                .file_bytes(&format!("{inside}/out/{SHARE_VIDEO}"))
+                .unwrap(),
+            b"synthetic video"
+        );
+        let found = owned_archive_workspaces_for(&share.path("library"), "synthetic-import");
+        assert!(found.workspaces.is_empty());
+        assert!(!found.complete);
+        assert_neighbours_survive(&share);
+    }
+
+    #[tokio::test]
+    async fn a_failed_extraction_makes_no_workspace_on_the_share() {
+        let share = library_share();
+        // Without file numbers nothing made there could be removed again.
+        share.set_file_numbers(false);
+        let source = local_download();
+        extract_onto(&share, source.path(), ArchivePluginStatus::Failed)
+            .await
+            .unwrap_err();
+        let mut names = share.names("library").unwrap();
+        names.sort();
+        assert_eq!(names, [".scryer-ex-notes", "keep.mkv"]);
+    }
+
+    #[tokio::test]
+    async fn output_that_does_not_get_across_is_removed_from_the_share() {
+        let share = library_share();
+        let source = local_download();
+        share.refuse(ShareCall::StartFile, Some(CallRefusal::NoRoom));
+        extract_onto(&share, source.path(), ArchivePluginStatus::Ok)
+            .await
+            .unwrap_err();
+        let mut names = share.names("library").unwrap();
+        names.sort();
+        assert_eq!(names, [".scryer-ex-notes", "keep.mkv"]);
+        assert_neighbours_survive(&share);
+    }
+
+    /// A connection lost at every call of a removal in turn.
+    #[test]
+    fn a_connection_lost_during_cleanup_ends_it_and_a_later_pass_finishes() {
+        let mut finished_untouched = false;
+        for nth in 1..200 {
+            let share = library_share();
+            let root = create_test_archive_workspace(&share.path("library"));
+            let inside = below(&share, &root);
+            share.put_file(&format!("{inside}/out/{SHARE_VIDEO}"), b"synthetic video");
+            share.put_file(&format!("{inside}/out/Subs/a.srt"), b"synthetic subtitle");
+            share.reset_calls();
+            // Both the call and its one repeat, so that a read fails too.
+            share.lose_connection_at(nth, LostAnswer::BeforeItRan);
+            share.lose_connection_at(nth + 1, LostAnswer::BeforeItRan);
+            let outcome = remove_workspace(&root);
+            assert_neighbours_survive(&share);
+            let calls = share.total_calls();
+            match outcome {
+                WorkspaceRemoval::Removed => assert!(share.names(&inside).is_none(), "call {nth}"),
+                WorkspaceRemoval::Kept(why) => {
+                    assert_ne!(why, WorkspaceKept::NoFileNumbers, "call {nth}");
+                    let left = share.names(&inside).expect("a kept workspace is there");
+                    // Both markers go last: while any output is left, so are they.
+                    if left.iter().any(|name| name == ARCHIVE_STAGING_OUTPUT_DIR) {
+                        assert!(
+                            left.iter().any(|name| name == ARCHIVE_WORKSPACE_OWNER_FILE),
+                            "call {nth}: {left:?}"
+                        );
+                    }
+                    if left.iter().any(|name| name == ARCHIVE_WORKSPACE_OWNER_FILE) {
+                        // The second loss may still be waiting for a call.
+                        let _ = archive_workspace_is_readable(&root);
+                        assert_eq!(
+                            remove_workspace(&root),
+                            WorkspaceRemoval::Removed,
+                            "call {nth}"
+                        );
+                    }
+                }
+            }
+            if calls < u64::from(nth) {
+                finished_untouched = true;
+                break;
+            }
+        }
+        assert!(finished_untouched, "every call of a removal was lost once");
+    }
+
+    #[tokio::test]
+    async fn a_share_that_gives_no_answer_is_neither_absent_nor_removed() {
+        let share = library_share();
+        let root = create_test_archive_workspace(&share.path("library"));
+        let inside = below(&share, &root);
+        share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+
+        assert_eq!(
+            remove_workspace(&root),
+            WorkspaceRemoval::Kept(WorkspaceKept::Unreachable)
+        );
+        assert_matches!(
+            archive_workspace_is_readable(&root).unwrap_err(),
+            AppError::RepositoryFailed { reason, .. }
+                if reason == crate::error_reasons::import::IO_FAILED
+        );
+        assert_matches!(
+            download_workspace_presence(&root, "test-import").await,
+            DownloadWorkspacePresence::Owned
+        );
+
+        share.refuse_connections(None);
+        assert!(share.names(&inside).is_some());
+        assert_eq!(remove_workspace(&root), WorkspaceRemoval::Removed);
+        assert_neighbours_survive(&share);
+    }
+
+    #[test]
+    fn a_marker_copied_into_another_folder_of_the_share_proves_nothing() {
+        let share = library_share();
+        let root = create_test_archive_workspace(&share.path("library"));
+        let marker = format!("{}/{ARCHIVE_WORKSPACE_OWNER_FILE}", below(&share, &root));
+        let copied = format!(
+            "other/{}",
+            root.file_name().and_then(|name| name.to_str()).unwrap()
+        );
+        share.put_file(
+            &format!("{copied}/{ARCHIVE_WORKSPACE_OWNER_FILE}"),
+            &share.file_bytes(&marker).unwrap(),
+        );
+        share.put_file(&format!("{copied}/keep.srt"), b"keep");
+
+        assert_eq!(
+            remove_workspace(&share.path(&copied)),
+            WorkspaceRemoval::Kept(WorkspaceKept::NotOwned)
+        );
+        assert_eq!(
+            share.file_bytes(&format!("{copied}/keep.srt")).unwrap(),
+            b"keep"
+        );
+    }
+
+    #[test]
+    fn repaired_sources_inside_the_workspace_are_named_where_they_are_on_the_share() {
+        let share = library_share();
+        let scratch = tempfile::tempdir().unwrap();
+        let local = create_test_archive_workspace(scratch.path());
+        fs::write(local.join("out/volume.srt"), b"damaged").unwrap();
+        let outside = PathBuf::from("/srv/fixture-download/volume.r00");
+        fs::write(
+            local.join(".source-replacements-out.json"),
+            serde_json::to_vec(&[
+                fs::canonicalize(&local).unwrap().join("out/volume.srt"),
+                outside.clone(),
+            ])
+            .unwrap(),
+        )
+        .unwrap();
+
+        let mut workspace = publish_workspace(
+            &local,
+            &ArchiveExtractionDestination::new(share.path("library"), "synthetic-import"),
+        )
+        .unwrap();
+        workspace.lease.published = true;
+        let replaced = replaced_archive_sources(&workspace.root).unwrap();
+        assert!(replaced.contains(&workspace.root.join("out/volume.srt")));
+        assert!(replaced.contains(&outside));
+        assert_eq!(replaced.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn archives_on_a_share_are_refused_with_a_code() {
+        let share = library_share();
+        share.put_file("job/fixture.movie.2000.7z", b"synthetic archive");
+        let error = extract_onto(&share, &share.path("job"), ArchivePluginStatus::Ok)
+            .await
+            .unwrap_err();
+        assert_matches!(
+            error,
+            AppError::ValidationRefused { reason, .. }
+                if reason == crate::ImportReason::ArchiveSourceOnNetworkShare.code()
+        );
+        assert_eq!(
+            share.file_bytes("job/fixture.movie.2000.7z").unwrap(),
+            b"synthetic archive"
+        );
+        assert_neighbours_survive(&share);
+    }
+
+    /// A scratch folder as a stopped process leaves it, with its workspace.
+    fn abandoned_scratch(parent: &Path, hex: &str) -> (PathBuf, PathBuf) {
+        let scratch = parent.join(format!("{LOCAL_SCRATCH_PREFIX}{hex}"));
+        fs::create_dir(&scratch).unwrap();
+        let workspace = create_test_archive_workspace_owned_by(&scratch, "synthetic-import");
+        fs::create_dir_all(workspace.join("out/Subs")).unwrap();
+        fs::write(workspace.join("out/Subs/fixture.srt"), b"synthetic").unwrap();
+        (scratch, workspace)
+    }
+
+    #[tokio::test]
+    async fn abandoned_local_extractions_go_and_their_neighbours_survive() {
+        let temp = tempfile::tempdir().unwrap();
+        let parent = temp.path();
+        let (abandoned, _) = abandoned_scratch(parent, "0a1b2c3d4");
+        let empty = parent.join("scry-ax-0a1b2c3d5");
+        fs::create_dir(&empty).unwrap();
+        let (running, _) = abandoned_scratch(parent, "0a1b2c3d6");
+        let live = LiveLocalExtraction::register(&running);
+
+        // Named like one, but not only Scryer's work inside.
+        let (shared, _) = abandoned_scratch(parent, "0a1b2c3d7");
+        fs::write(shared.join("keep.txt"), b"keep").unwrap();
+        let (unproven, workspace) = abandoned_scratch(parent, "0a1b2c3d8");
+        fs::remove_file(workspace.join(ARCHIVE_WORKSPACE_OWNER_FILE)).unwrap();
+        let foreign = parent.join("scry-ax-0a1b2c3d9");
+        fs::create_dir(&foreign).unwrap();
+        fs::write(foreign.join("keep.mkv"), b"keep").unwrap();
+        // Named otherwise.
+        let other_name = parent.join("scry-ax-notes");
+        fs::create_dir(&other_name).unwrap();
+        let other_scratch = parent.join("scry-sa-0a1b2c3d4");
+        fs::create_dir(&other_scratch).unwrap();
+        let file = parent.join("scry-ax-0a1b2c3da");
+        fs::write(&file, b"keep").unwrap();
+        let (outside, _) = abandoned_scratch(temp.path(), "0a1b2c3db-kept");
+        #[cfg(unix)]
+        let link = {
+            let link = parent.join("scry-ax-0a1b2c3dc");
+            std::os::unix::fs::symlink(&outside, &link).unwrap();
+            link
+        };
+
+        let long_ago = SystemTime::now() - Duration::from_secs(60 * 60);
+        assert_eq!(
+            sweep_abandoned_local_extractions_in(parent, long_ago).await,
+            0,
+            "made too recently"
+        );
+        assert!(abandoned.exists() && empty.exists());
+
+        let cutoff = SystemTime::now() + Duration::from_secs(60 * 60);
+        assert_eq!(
+            sweep_abandoned_local_extractions_in(parent, cutoff).await,
+            2
+        );
+        assert!(!abandoned.exists());
+        assert!(!empty.exists());
+        for kept in [
+            &running,
+            &shared,
+            &unproven,
+            &foreign,
+            &other_name,
+            &other_scratch,
+            &file,
+            &outside,
+        ] {
+            assert!(kept.exists(), "{kept:?}");
+        }
+        #[cfg(unix)]
+        assert!(link.is_symlink());
+        assert_eq!(fs::read(foreign.join("keep.mkv")).unwrap(), b"keep");
+        assert_eq!(fs::read(shared.join("keep.txt")).unwrap(), b"keep");
+        assert_eq!(
+            fs::read(workspace.join("out/Subs/fixture.srt")).unwrap(),
+            b"synthetic"
+        );
+
+        drop(live);
+        assert_eq!(
+            sweep_abandoned_local_extractions_in(parent, cutoff).await,
+            1
+        );
+        assert!(!running.exists());
+    }
+
+    #[test]
+    fn a_running_local_extraction_is_known_to_the_sweep() {
+        let local = LocalExtraction::create_blocking("synthetic-import").unwrap();
+        let scratch = local.workspace.root.parent().unwrap().to_path_buf();
+        assert!(is_local_scratch_name(
+            scratch.file_name().unwrap().to_str().unwrap()
+        ));
+        assert!(LiveLocalExtraction::holds(&scratch));
+        drop(local);
+        assert!(!scratch.exists());
+        assert!(!LiveLocalExtraction::holds(&scratch));
     }
 }
 

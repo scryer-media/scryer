@@ -679,6 +679,16 @@ const es: LocaleDictionary = {
     "Una raíz de medios configurada no está disponible.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "No se puede leer una raíz de medios configurada.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "El recurso compartido de red no permite acceder a esta ruta.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Este archivo está en un recurso compartido de red, que no indica si el archivo tiene otros enlaces duros, así que se conservó.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "El recurso compartido de red no está conectado.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "El recurso compartido de red no respondió.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "No se pudo leer esta ruta del recurso compartido de red.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "El explorador de API está desactivado.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -900,6 +910,8 @@ const es: LocaleDictionary = {
     "Los metadatos del origen del archivo comprimido deben identificar un archivo normal.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "El origen del archivo comprimido no es un directorio normal.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Los archivos comprimidos en un recurso compartido de red no se pueden extraer. La descarga debe estar en una carpeta local.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "El origen del archivo comprimido no debe ser un enlace simbólico.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -1115,6 +1127,8 @@ const es: LocaleDictionary = {
     "Se rechaza la mejora porque el archivo antiguo está fuera de las raíces de medios actuales; mantén configurada la raíz antigua hasta que los archivos existentes se muevan, se reemplacen o se eliminen.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "La propiedad del directorio de contenido no está verificada; se rechaza eliminar un directorio compartido.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "La carpeta del recurso compartido de red desde la que se importó esta descarga ya no lleva a la ubicación guardada; se conservaron sus archivos.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "El contenido se solapa con una raíz de reciclaje.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3621,6 +3635,8 @@ const es: LocaleDictionary = {
     "Scryer no tiene permiso para leer un archivo o carpeta del conflicto.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "No se pudo leer un archivo o carpeta del conflicto. Comprueba el acceso al almacenamiento y actualiza la vista previa.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Las carpetas de un recurso compartido de red no se pueden consolidar.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "No se pudo preparar la vista previa del conflicto. Actualiza la vista previa y revisa los registros del servidor si sigue fallando.",
   "pendingImports.conflict.actionableCount":
@@ -3689,7 +3705,7 @@ const es: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Conservar una carpeta",
   "settings.copyVerificationTitle": "Verificación de copia",
   "settings.copyVerificationScope":
-    "Se aplica a las importaciones desde clientes de descarga y a los traslados de bibliotecas y raíces. Rápida es la opción predeterminada. Elige Completa al mover datos fuera de un disco que piensas borrar.",
+    "Se aplica a las importaciones desde clientes de descarga y a los traslados de bibliotecas y raíces. Rápida es la opción predeterminada.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "No se pudo verificar el archivo multimedia, por lo que no puede reemplazar un archivo existente de la biblioteca.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -3870,6 +3886,26 @@ const es: LocaleDictionary = {
     "La extracción del archivo comprimido está bloqueada hasta que reintentes",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "La carpeta del título requiere atención",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "La descarga terminada no está en su ubicación.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Se denegó el acceso a la descarga terminada.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "El recurso compartido de red con la descarga terminada no está conectado.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "No se puede acceder al servidor con la descarga terminada.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "El servidor con la descarga terminada rechazó la conexión.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Se agotó el tiempo de lectura de la descarga terminada.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Se perdió la conexión con el servidor al leer la descarga terminada.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "El servidor rechazó el inicio de sesión en el recurso compartido de red.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "El servidor no tiene ningún recurso compartido de red con ese nombre.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "No se pudo leer la descarga terminada.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "El proveedor de la lista pidió menos solicitudes.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -5751,11 +5787,11 @@ const es: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "{{unmarked}} elemento(s) de las carpetas .scry-ex de las raíces de biblioteca no los creó Scryer y se dejan en su sitio",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Clientes de descargas Weaver cuya conexión finalizó Weaver: {{clients}}. Vuelve a conectarlos en los ajustes de clientes de descargas.",
+    "Clientes de descargas Weaver cuya conexión finalizó Weaver: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Clientes de descargas Weaver cuyo Weaver ya no reconoce a Scryer: {{clients}}. Vuelve a conectarlos en los ajustes de clientes de descargas.",
+    "Clientes de descargas Weaver cuyo Weaver ya no reconoce a Scryer: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Clientes de descargas Weaver que ahora apuntan a un Weaver distinto del que se conectó: {{clients}}. Vuelve a conectarlos en los ajustes de clientes de descargas.",
+    "Clientes de descargas Weaver que ahora apuntan a un Weaver distinto del que se conectó: {{clients}}.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Títulos: {{titles}}, bibliotecas: {{libraries}} con un tipo de medio que esta versión de Scryer no puede leer. No se hace nada con ellos y sus archivos se dejan en su sitio.",
   "jobs.triggerSource.manual": "Manual",
@@ -7900,6 +7936,8 @@ const es: LocaleDictionary = {
     "La carpeta del título necesita recuperación",
   "pendingImports.invalidOwnershipHelp":
     "Este título reclama por error una raíz de biblioteca o su carpeta superior. Revisa la recuperación de carpetas de títulos en Actividad. Los archivos originales se conservan; no muevas archivos a la raíz registrada.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Ningún resultado de metadatos coincidió lo suficiente",
   "pendingImports.reason.title_already_owns_another_folder":
     "El título ya posee otra carpeta",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -10318,7 +10356,7 @@ const es: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "El cliente de descargas rechazó esta descarga.",
   "plugins.failure.pathNotWritable":
-    "El plugin no pudo escribir en la carpeta configurada. Comprueba que exista y que se pueda escribir en ella.",
+    "El plugin no pudo escribir en la carpeta configurada.",
   "plugins.failure.unknown": "El plugin informó de un problema: {{code}}.",
   "status.testingIndexerConnection": "Probando conexión…",
   "status.indexerConnectionTestPassed":
@@ -11161,6 +11199,7 @@ const es: LocaleDictionary = {
   "history.placement": "Colocación",
   "history.placementHardLink": "Enlazado con enlace duro",
   "history.placementCopy": "Copiado",
+  "history.placementServerCopy": "Copiado por el servidor",
   "history.placementSymlink": "Enlazado con enlace simbólico",
   "history.placementRenamed": "Movido a su sitio",
   "history.placementAlreadyPresent": "Ya estaba en la biblioteca",
@@ -17745,20 +17784,20 @@ const es: LocaleDictionary = {
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Termina de iniciar sesión en el navegador donde empezaste.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Este Weaver no admite la conexión. Usa una clave de API.",
+    "Este Weaver no admite la conexión.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "No se pudo acceder a Weaver.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Solo un cliente de descargas Weaver puede conectarse de esta forma.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "La dirección del cliente de descargas no es válida.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "La dirección de Weaver para tu navegador no es válida. Introduce una dirección http o https completa.",
+    "La dirección de Weaver para tu navegador no es válida.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Abre Scryer en su URL pública para conectar, o corrige la URL pública en los ajustes.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "La conexión caducó o se inició en otro navegador. Vuelve a conectar.",
+    "La conexión caducó o se inició en otro navegador.",
   "error.reason.WEAVER_LINK_BUSY":
-    "Hay demasiadas conexiones a la espera de respuesta. Inténtalo de nuevo en breve.",
+    "Hay demasiadas conexiones a la espera de respuesta.",
   "error.reason.WEAVER_LINK_DENIED": "Se rechazó el acceso en Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver rechazó la solicitud de conexión.",
@@ -17769,13 +17808,13 @@ const es: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver envió una respuesta que Scryer no puede usar.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver finalizó esta conexión. Vuelve a conectar.",
+    "Weaver finalizó esta conexión.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver ya no reconoce a Scryer. Vuelve a conectar.",
+    "Weaver ya no reconoce a Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "La dirección apunta ahora a un Weaver distinto del que se conectó. Vuelve a conectar.",
+    "La dirección apunta ahora a un Weaver distinto del que se conectó.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver no permite esto a una aplicación conectada. Actualiza Weaver.",
+    "Weaver no permite esto a una aplicación conectada.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer no pudo completar la conexión.",
   "sso.issuerChangeTitle": "¿Cambiar el emisor?",
   "sso.issuerChangeConfirm":
@@ -17903,6 +17942,166 @@ const es: LocaleDictionary = {
     "La hora de inicio del OCR debe ser una hora del día con el formato HH:MM.",
   "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
     "La duración del OCR debe estar entre 1 y 24 horas.",
+  "pairing.title": "Otros dispositivos",
+  "pairing.addDevice": "Añadir un dispositivo",
+  "pairing.instructions": "Escanea el código o abre esta dirección e introduce el código de abajo.",
+  "pairing.newCodeIn": "Nuevo código en {{time}}",
+  "pairing.paused": "La vinculación está en pausa tras demasiados códigos incorrectos. Aparecerá un código nuevo en {{time}}.",
+  "pairing.networkOff": "Scryer solo escucha a este dispositivo.",
+  "pairing.noDevices": "No hay otros dispositivos vinculados.",
+  "pairing.deviceLabel": "{{browser}} en {{platform}}",
+  "pairing.unknownDevice": "Dispositivo desconocido",
+  "pairing.added": "Añadido el {{date}}",
+  "pairing.qrLabel": "Código QR de vinculación",
+  "pairing.failed": "Algo ha fallado.",
+  "pairing.enterTitle": "Vincular este dispositivo",
+  "pairing.enterDescription": "Introduce el código que se muestra en el dispositivo que ejecuta Scryer, en Ajustes, Seguridad.",
+  "pairing.codeLabel": "Código de vinculación",
+  "pairing.pair": "Vincular",
+  "pairing.pairing": "Vinculando…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "No hay ningún código de vinculación disponible.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG": "Ese no es el código de la pantalla.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Demasiados códigos incorrectos.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Hay demasiados dispositivos vinculados.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Este dispositivo se ha quitado.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Solo el dispositivo que ejecuta Scryer puede añadir o quitar dispositivos.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Un dispositivo vinculado no puede iniciar otra sesión.",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "ATRÁS",
+  "tvSetup.hintChoose": "Elegir",
+  "tvSetup.hintMove": "Mover",
+  "tvSetup.hintBack": "Paso anterior",
+  "tvSetup.hintToggle": "Activar o desactivar",
+  "tvSetup.hintItsFolders": "Sus carpetas",
+  "tvSetup.hintOpenFolder": "Abrir carpeta",
+  "tvSetup.progressCollect": "Biblioteca",
+  "tvSetup.progressStorage": "Almacenamiento",
+  "tvSetup.progressQuality": "Calidad",
+  "tvSetup.progressDownloader": "Descargador",
+  "tvSetup.progressIndexer": "Indexador",
+  "tvSetup.welcomeTitle": "Configurar Scryer",
+  "tvSetup.fromPhoneShort": "Desde un teléfono",
+  "tvSetup.skip": "Omitir por ahora",
+  "tvSetup.recommended": "Recomendado",
+  "tvSetup.phoneWaiting": "Esperando un teléfono o portátil",
+  "tvSetup.phoneTitle": "Termina en un teléfono o portátil",
+  "tvSetup.phoneStep1": "Conéctate a la misma red que este televisor",
+  "tvSetup.phoneStep2": "Escanea el código",
+  "tvSetup.phoneStep2Note": "O abre la dirección en un navegador y escribe el código.",
+  "tvSetup.phoneStep3": "Continúa allí",
+  "tvSetup.phoneStep3Note": "El teléfono sigue con la sesión iniciada. Quítalo cuando quieras en Ajustes.",
+  "tvSetup.phoneHere": "Mejor configurar aquí",
+  "tvSetup.pairOrOpen": "o abre esta dirección y escribe el código",
+  "tvSetup.pairNetworkOff": "Por ahora Scryer solo responde a este televisor. Un teléfono o portátil podrá unirse cuando también responda a tu red doméstica.",
+  "tvSetup.pairAllow": "Permitir otros dispositivos",
+  "tvSetup.pairAllowNote": "Scryer se reinicia, lo que tarda unos segundos. Un dispositivo sigue necesitando el código de esta pantalla para entrar.",
+  "tvSetup.collectTitle": "¿Qué coleccionas?",
+  "tvSetup.storageTitle": "¿Dónde debe estar tu biblioteca?",
+  "tvSetup.storageOwn": "La carpeta propia de Scryer",
+  "tvSetup.storageInternal": "Almacenamiento interno",
+  "tvSetup.storageRoom": "{{available}} libres de {{total}}",
+  "tvSetup.storageRoomUnknown": "Espacio libre desconocido",
+  "tvSetup.storageSmall": "Demasiado pequeño para una biblioteca",
+  "tvSetup.storageNone": "No se encontró almacenamiento.",
+  "tvSetup.storagePlanTitle": "Una biblioteca nueva en {{name}}",
+  "tvSetup.storageFits": "Películas que caben a 1080p: unas {{count}}",
+  "tvSetup.storageShared": "Un servidor multimedia en este televisor puede leer los archivos nuevos al instante.",
+  "tvSetup.storageOwnPrivate": "Otras aplicaciones no pueden leer esta carpeta.",
+  "tvSetup.storageUse": "Usar esta unidad",
+  "tvSetup.chooseFolders": "Elegir carpetas",
+  "tvSetup.foldersTitle": "Elige las carpetas",
+  "tvSetup.foldersBody": "Para una biblioteca que ya tienes. Scryer lee lo que hay y guarda lo nuevo al lado.",
+  "tvSetup.foldersChoose": "Elige una carpeta",
+  "tvSetup.foldersChoosing": "Eligiendo",
+  "tvSetup.foldersChosen": "Elegida",
+  "tvSetup.foldersLeft": "Elige una carpeta para cada una para continuar.",
+  "tvSetup.foldersFor": "Una carpeta para {{name}}",
+  "tvSetup.foldersUp": "Subir una carpeta",
+  "tvSetup.foldersUse": "Usar {{name}}",
+  "tvSetup.foldersNew": "Carpeta nueva: {{name}}",
+  "tvSetup.foldersTooMany": "Se muestran las primeras {{count}} carpetas.",
+  "tvSetup.foldersAllChosen": "Todas las carpetas están elegidas.",
+  "tvSetup.qualityTitle": "¿Cómo de bien debe verse?",
+  "tvSetup.qualityBody": "La imagen a la que aspira Scryer. Toma la mejor versión que encuentre hasta este nivel y la mejora cuando aparece otra superior.",
+  "tvSetup.qualityFilmSize": "Una película ocupa unos",
+  "tvSetup.qualityFits": "Películas que caben, unas",
+  "tvSetup.qualityCounted": "Calculado con los {{available}} libres en {{name}}. Películas, Series y Anime pueden diferir más adelante, en Ajustes.",
+  "tvSetup.qualityLater": "Películas, Series y Anime pueden diferir más adelante, en Ajustes.",
+  "tvSetup.scryerDoes": "Busca y ordena",
+  "tvSetup.weaverDoes": "Descarga",
+  "tvSetup.weaverLooking": "Buscando Weaver en este televisor…",
+  "tvSetup.weaverHere": "Weaver está en este televisor",
+  "tvSetup.weaverHereBody": "Scryer pide acceso a Weaver. Dices que sí una vez, en la pantalla de Weaver, y no hay nada que escribir.",
+  "tvSetup.weaverConnect": "Conectar Weaver",
+  "tvSetup.weaverConnected": "Weaver está conectado",
+  "tvSetup.weaverMay": "Scryer puede",
+  "tvSetup.weaverRuns": "Weaver funciona",
+  "tvSetup.weaverOnThisTv": "En este televisor",
+  "tvSetup.otherDownloader": "Usar otro descargador",
+  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent y otros en tu red",
+  "tvSetup.downloaderTitle": "¿Qué debe descargar para Scryer?",
+  "tvSetup.weaverNotInstalled": "Weaver aún no está en este televisor.",
+  "tvSetup.weaverNotStarted": "Weaver está en este televisor pero no está en marcha.",
+  "tvSetup.weaverNotAnswering": "Weaver no responde.",
+  "tvSetup.weaverNotRecognised": "El Weaver de este televisor no acepta peticiones de esta copia de Scryer.",
+  "tvSetup.weaverNoAddress": "Weaver no ha dicho dónde funciona.",
+  "tvSetup.lookAgain": "Volver a mirar",
+  "tvSetup.lookAgainNote": "Weaver ya está instalado y en marcha",
+  "tvSetup.skipDownloaderNote": "Scryer puede buscar, pero todavía no se descarga nada",
+  "tvSetup.weaverWhat": "Usenet y torrents, en este televisor",
+  "tvSetup.indexerTitle": "Un paso necesita teclado",
+  "tvSetup.indexerBody": "Un indexador es donde Scryer busca. Añadir uno requiere una dirección y una clave larga, así que hazlo desde un teléfono o portátil.",
+  "tvSetup.indexerWaiting": "Esperando un indexador",
+  "tvSetup.indexerSaved": "Hay un indexador guardado",
+  "tvSetup.indexerPaired": "Hay un teléfono o portátil vinculado",
+  "tvSetup.indexerPairedNote": "Añade allí el indexador, en Ajustes",
+  "tvSetup.readyTitle": "Scryer está listo",
+  "tvSetup.readyCollecting": "Colección",
+  "tvSetup.readyWeaverHere": "Weaver, en este televisor",
+  "tvSetup.readyAdded": "Añadido",
+  "tvSetup.readyDownloaderNone": "Ninguno aún, así que no se descarga nada",
+  "tvSetup.readyIndexerNone": "Ninguno aún, así que no se encuentra nada",
+  "tvSetup.readyOpen": "Abrir Scryer",
+  "tvSetup.readyAddIndexer": "Añadir un indexador",
+  "tvApp.rail": "Menú principal",
+  "tvApp.newest": "Lo más nuevo de tu biblioteca",
+  "tvApp.recentlyAdded": "Añadido recientemente",
+  "tvApp.seeAll": "Ver todo",
+  "tvApp.downloading": "Descargando ahora",
+  "tvApp.watchIn": "Ver en {{server}}",
+  "tvApp.searchBetter": "Buscar un lanzamiento mejor",
+  "tvApp.searchTitle": "Buscarlo",
+  "tvApp.searchEpisodes": "Buscar episodios que faltan",
+  "tvApp.searchStarted": "Buscando {{title}}",
+  "tvApp.searchSeasonStarted": "Buscando la temporada {{number}} de {{title}}",
+  "tvApp.searchFailed": "No se pudo iniciar la búsqueda",
+  "tvApp.saveFailed": "No se pudo guardar",
+  "tvApp.loadFailed": "No se pudo cargar",
+  "tvApp.emptyHome": "Tu biblioteca está vacía",
+  "tvApp.emptyLibrary": "Aún no hay nada aquí",
+  "tvApp.titleGone": "Este título ya no está en la biblioteca",
+  "tvApp.titlesCount": "Títulos: {{count}}",
+  "tvApp.onDisk": "En disco: {{size}}",
+  "tvApp.noFile": "Aún no hay archivo",
+  "tvApp.noFileWatching": "Scryer está pendiente de un lanzamiento.",
+  "tvApp.noFileNotWatching": "Este título no está monitorizado, así que Scryer no lo busca.",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "Especiales",
+  "tvApp.episodesHave": "Episodios: {{have}} de {{expected}}",
+  "tvApp.activityEmpty": "No se está descargando nada",
+  "tvApp.timeLeft": "quedan {{time}}",
+  "tvApp.searchPrompt": "Busca un título en tu biblioteca o uno nuevo para añadir",
+  "tvApp.searchNew": "Aún no está en tu biblioteca",
+  "tvApp.addOptions": "Opciones",
+  "tvApp.addTo": "Añadir a {{library}}",
+  "tvApp.alreadyInLibrary": "{{name}} ya está en tu biblioteca",
+  "tvApp.addFailed": "No se pudo añadir",
+  "tvApp.tomorrow": "Mañana",
+  "tvApp.calendarEmpty": "Nada en las próximas dos semanas",
+  "tvApp.storageEmpty": "Aún no hay carpetas de biblioteca.",
+  "tvApp.seasonEmpty": "Aún no hay episodios en esta temporada",
+  "tvApp.searchNewFailed": "No se pudieron buscar títulos nuevos",
+  "tvApp.emptyHomeSearchNote": "Busca una película o una serie para añadirla.",
   "label.scrollDownIn": "{{label}}: desplazar hacia abajo",
   "title.metadataInactive": "Metadatos inactivos",
   "title.table.ratingScryer": "Puntuación de Scryer",
@@ -18715,7 +18914,7 @@ const es: LocaleDictionary = {
     "Los episodios sugeridos se vincularon a los títulos que no tenían ninguno.",
   "optical.suggestions.undone": "Deshecho: se quitaron los vínculos sugeridos.",
   "networkShares.title": "Recursos compartidos de red",
-  "networkShares.help": "Scryer se conecta por sí mismo a un recurso compartido de un NAS u otro equipo. Tras añadirlo, usa carpetas bajo su ruta para bibliotecas y descargas.",
+  "networkShares.help": "Scryer se conecta por sí mismo a un recurso compartido de un NAS u otro equipo.",
   "networkShares.empty": "Aún no hay recursos compartidos de red.",
   "networkShares.share": "Recurso compartido",
   "networkShares.passwordKeep": "Déjalo vacío para conservar la contraseña actual",
@@ -18725,6 +18924,9 @@ const es: LocaleDictionary = {
   "networkShares.changeAccount": "Cambiar cuenta",
   "networkShares.checking": "Comprobando…",
   "networkShares.space": "{{available}} libres de {{total}}",
+  "networkShares.protectionEncrypted": "Conexión cifrada",
+  "networkShares.protectionSigned": "Conexión firmada, sin cifrar",
+  "networkShares.protectionUnprotected": "Conexión sin protección",
   "networkShares.failed": "La solicitud del recurso compartido de red ha fallado.",
   "networkShares.noSharesFound": "El servidor no ofrece recursos compartidos a esta cuenta.",
   "error.reason.NETWORK_SHARE_HOST_INVALID": "El servidor debe ser un nombre de host o una dirección IP.",
@@ -18732,29 +18934,33 @@ const es: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "El puerto debe estar entre 1 y 65535.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "El nombre de usuario, la contraseña o el dominio son demasiado largos.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Este recurso compartido ya está añadido.",
-  "error.reason.NETWORK_SHARE_LIMIT": "No se pueden añadir más recursos compartidos de red. Quita uno primero.",
+  "error.reason.NETWORK_SHARE_LIMIT": "No se pueden añadir más recursos compartidos de red.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Este recurso compartido de red ya no existe.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Hay una carpeta de biblioteca o la papelera de reciclaje en este recurso compartido. Muévela primero.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Hay una carpeta de biblioteca o la papelera de reciclaje en este recurso compartido.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "No se encontró el nombre del servidor.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "No se puede acceder al servidor.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "El servidor rechazó la conexión. Comprueba que el uso compartido de archivos esté activado y que el puerto sea correcto.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "El servidor rechazó la conexión.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "El servidor no respondió a tiempo.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Se perdió la conexión con el servidor.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "El servidor rechazó el nombre de usuario o la contraseña.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "El servidor inició sesión con esta cuenta como invitado. Comprueba el nombre de usuario y la contraseña.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "El servidor inició sesión con esta cuenta como invitado.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "El servidor se negó a abrir una sesión para esta cuenta.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "El servidor no puede cifrar la conexión.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "El servidor exige cifrado, que requiere un nombre de usuario y una contraseña.",
   "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "El servidor no tiene ningún recurso compartido con ese nombre.",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Esta cuenta no puede abrir el recurso compartido.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "La respuesta del servidor no se pudo leer o no es de confianza.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Esta compilación de Scryer no puede conectarse a recursos compartidos de red.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Las imágenes de disco y los diagnósticos multimedia no se pueden leer desde un recurso compartido de red.",
   "error.reason.NETWORK_SHARE_FAILED": "No se pudo usar el recurso compartido.",
   "networkShares.stepServer": "Servidor",
   "networkShares.stepAccount": "Cuenta",
   "networkShares.chooseServer": "Elige un servidor",
   "networkShares.searchAgain": "Buscar de nuevo",
   "networkShares.searching": "Buscando servidores de archivos en tu red…",
-  "networkShares.searchFailed": "No se pudo buscar en la red. Escribe abajo el nombre o la dirección del servidor.",
-  "networkShares.noServersFound": "Ningún servidor de archivos respondió. Escribe abajo el nombre o la dirección del servidor.",
+  "networkShares.searchFailed": "No se pudo buscar en la red.",
+  "networkShares.noServersFound": "Ningún servidor de archivos respondió.",
   "networkShares.unnamedServer": "Servidor sin nombre",
   "networkShares.foundNote": "Estos servidores respondieron en tu red. Scryer solo se conecta al que elijas.",
   "networkShares.typeAddress": "Escribe el nombre o la dirección de un servidor",
@@ -18768,6 +18974,36 @@ const es: LocaleDictionary = {
   "networkShares.connectedAs": "Conectado como {{username}}.",
   "networkShares.useAccount": "Usar una cuenta",
   "networkShares.typeShare": "Escribe el nombre del recurso compartido",
+  "tvApp.comingUp": "Próximamente",
+  "tvApp.recentlyFinished": "Finalizados recientemente",
+  "tvApp.recentSearches": "Búsquedas recientes",
+  "tvApp.removeRecentSearch": "Quitar «{{text}}» de las búsquedas recientes",
+  "tvApp.downloadNoTitle":
+    "«{{name}}» no está vinculado a ningún título de tu biblioteca",
+  "tvApp.moreOptions": "Más opciones",
+  "tvApp.phoneSetup": "Configurar en el móvil o el ordenador",
+  "tvApp.phoneSetupNote": "Todo Scryer, con teclado",
+  "tvApp.phoneShareNote": "Escribe allí la dirección y la contraseña",
+  "tvApp.serverNote":
+    "Dirección, versión, acceso a archivos y detener el servidor",
+  "tvApp.openFullAppHere": "Abrir aquí la aplicación completa",
+  "tvApp.openFullAppNote":
+    "Pensada para ratón o pantalla táctil, no para un mando",
+  "tvApp.shareAdded": "Se ha añadido {{share}}",
+  "tvApp.shareRemoved": "Se ha quitado {{share}}",
+  "tvApp.shareRemoveNote":
+    "Al quitarlo, Scryer deja de usar el recurso compartido y olvida su cuenta. No se elimina ningún archivo.",
+  "tvApp.more": "Más",
+  "tvApp.refreshTitle": "Actualizar este título",
+  "tvApp.refreshStarted": "Actualizando {{title}}",
+  "tvApp.searchEpisode": "Buscar este episodio",
+  "tvApp.emptyHomeNote": "Añade títulos desde un teléfono o un ordenador.",
+  "tvSetup.lookTitle": "Elige un aspecto",
+  "tvSetup.lookBody":
+    "Con OK se aplica un aspecto para que puedas verlo. Cámbialo cuando quieras en Ajustes.",
+  "tvSetup.privacySrrdbShort": "Recuperar nombres de archivo",
+  "tvSetup.privacyDiscdbShort": "Consulta de títulos de Blu-ray",
+  "tvApp.shareRemoveAsk": "¿Quitar {{share}}?",
 };
 
 export default es;

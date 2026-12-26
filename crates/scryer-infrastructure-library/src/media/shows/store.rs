@@ -2,8 +2,9 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, CalendarEntryKind, CalendarFilter, CatalogOwnedProbe,
-    CatalogOwnedSeriesMovieRecord, CollectionUpdate, EpisodeImageUrlUpdate, EpisodeUpdate,
-    EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
+    CatalogOwnedSeriesMovieRecord, CollectionPosterUrl, CollectionPosterUrlUpdate,
+    CollectionUpdate, EpisodeImageUrlUpdate, EpisodeUpdate, EpisodeWrite, FilmFileLink,
+    FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
     SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter,
     TitleExternalIdLookup,
 };
@@ -763,6 +764,71 @@ impl ShowRepository for ShowStore {
                 Ok(changed)
             })
         })
+        .await
+    }
+
+    async fn list_collection_poster_urls(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<CollectionPosterUrl>> {
+        let mut posters = Vec::new();
+        for chunk in title_ids.chunks(SQL_BIND_CHUNK) {
+            let sql = format!(
+                "SELECT title_id, id, poster_url
+                   FROM collections
+                  WHERE title_id IN ({})
+                    AND poster_url IS NOT NULL
+                    AND poster_url <> ''",
+                bind_placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in
+                SqlRuntime::fetch_all(SqlExec::Target(self.read_target()), &sql, &args).await?
+            {
+                posters.push(CollectionPosterUrl {
+                    title_id: row.text("title_id")?,
+                    collection_id: row.text("id")?,
+                    poster_url: row.text("poster_url")?,
+                });
+            }
+        }
+        Ok(posters)
+    }
+
+    async fn update_collection_poster_urls(
+        &self,
+        updates: &[CollectionPosterUrlUpdate],
+    ) -> AppResult<u64> {
+        if updates.is_empty() {
+            return Ok(0);
+        }
+        let updates = updates.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "update_collection_poster_urls",
+            move |tx| {
+                let updates = updates.clone();
+                Box::pin(async move {
+                    let mut changed = 0_u64;
+                    for update in updates {
+                        changed += tx
+                            .execute(
+                                "UPDATE collections
+                                    SET poster_url = {}
+                                  WHERE id = {}
+                                    AND COALESCE(poster_url, '') <> {}",
+                                &[
+                                    SqlArg::Text(update.poster_url.clone()),
+                                    SqlArg::Text(update.collection_id),
+                                    SqlArg::Text(update.poster_url),
+                                ],
+                            )
+                            .await?;
+                    }
+                    Ok(changed)
+                })
+            },
+        )
         .await
     }
 

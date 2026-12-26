@@ -87,8 +87,17 @@ import type {
   MonitorSelectionDraft,
   RootFolderOption,
 } from "@/lib/types/titles";
-import { animeAddTitleOptions } from "@/lib/utils/anime-add-options";
 import { monitorSelectionInput } from "@/lib/utils/monitor-selection";
+import {
+  addTitleInput,
+  monitorTypeToMonitored,
+} from "@/lib/utils/add-title-input";
+import {
+  metadataResultCatalogLookupKeys,
+  metadataResultIdentityKey,
+  metadataResultSmgId,
+  metadataResultTvdbId,
+} from "@/lib/utils/metadata-result-identity";
 import type {
   TitleExternalRating,
   TitleExternalRatingInput,
@@ -207,37 +216,6 @@ function buildCatalogTitleLookupByMetadataId(
     }
   }
   return lookup;
-}
-
-function metadataResultTvdbId(result: MetadataTvdbSearchItem): string {
-  return String(result.tvdbId).trim();
-}
-
-function metadataResultSmgId(result: MetadataTvdbSearchItem): string {
-  return result.smgId == null ? "" : String(result.smgId).trim();
-}
-
-/**
- * The key two search results are the same title under: the SMG title id when
- * SMG supplied one, else the TVDB id. Empty when the result has neither, which
- * a caller must treat as "unknown", never as equal to another empty key.
- */
-function metadataResultIdentityKey(result: MetadataTvdbSearchItem): string {
-  const smgId = metadataResultSmgId(result);
-  if (smgId) return `smg:${smgId}`;
-  const tvdbId = metadataResultTvdbId(result);
-  return tvdbId ? `tvdb:${tvdbId}` : "";
-}
-
-function metadataResultCatalogLookupKeys(
-  result: MetadataTvdbSearchItem,
-): string[] {
-  const smgId = metadataResultSmgId(result);
-  const tvdbId = metadataResultTvdbId(result);
-  return [
-    ...(smgId ? [`smg:${smgId}`] : []),
-    ...(tvdbId ? [`tvdb:${tvdbId}`] : []),
-  ];
 }
 
 function isMetadataResultCataloged(
@@ -418,13 +396,6 @@ export interface UseGlobalSearchResult {
   queueFacet: Facet | null;
   setQueueFacet: (value: Facet | null) => void;
   catalogChangeSignal: number;
-}
-
-function monitorTypeToMonitored(
-  monitorType: MetadataCatalogMonitorType,
-): boolean {
-  // ADVANCED monitors the title and lets the selection decide the seasons.
-  return monitorType !== "UNMONITORED" && monitorType !== "NONE";
 }
 
 function normalizeCatalogAddRequestKey(
@@ -1806,59 +1777,7 @@ export function useGlobalSearch({
       try {
         const { data: addData, error: addError } = await client
           .mutation(addTitleMutation, {
-            input: {
-              name,
-              facet,
-              libraryId: options.libraryId || undefined,
-              monitored,
-              tags: [],
-              options: {
-                qualityProfileId: options.qualityProfileId?.trim() || undefined,
-                rootFolderId: options.rootFolderId || undefined,
-                monitorType: options.monitorType,
-                ...(facet === "MOVIE"
-                  ? {}
-                  : { useSeasonFolders: options.seasonFolder }),
-                ...animeAddTitleOptions(facet, options),
-                ...(options.monitorType === "ADVANCED"
-                  ? {
-                      monitorSelection: monitorSelectionInput(
-                        options.monitorSelection,
-                      ),
-                    }
-                  : {}),
-                ...(options.requiredAudioLanguages
-                  ? { requiredAudioLanguages: options.requiredAudioLanguages }
-                  : {}),
-                ...(options.preferredAudioLanguages?.length
-                  ? { preferredAudioLanguages: options.preferredAudioLanguages }
-                  : {}),
-              },
-              externalIds,
-              smgId: result.smgId ?? undefined,
-              tvdbId: metadataResultTvdbId(result) || undefined,
-              tmdbId: result.tmdbId ?? undefined,
-              imdbId: result.imdbId?.trim() || undefined,
-              ...(facet === "MOVIE" && options.minAvailability
-                ? { minAvailability: options.minAvailability }
-                : {}),
-              year: result.year ?? undefined,
-              overview: result.overview || undefined,
-              sortTitle: result.sortTitle || undefined,
-              slug: result.slug || undefined,
-              runtimeMinutes: result.runtimeMinutes ?? undefined,
-              language: result.language || undefined,
-              contentStatus: result.status || undefined,
-              ...(facet === "MOVIE" && options.linkSameFilm
-                ? { linkSameFilm: options.linkSameFilm }
-                : {}),
-              ...(options.disabledQualityProfileKeys?.length
-                ? {
-                    disabledQualityProfileKeys:
-                      options.disabledQualityProfileKeys,
-                  }
-                : {}),
-            },
+            input: addTitleInput(result, facet, options),
           })
           .toPromise();
         if (addError) throw addError;

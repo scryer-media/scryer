@@ -75,6 +75,12 @@ impl AppUseCase {
             ));
         }
         let is_oauth = oauth_client_present && oauth_grant_present;
+        if is_oauth && claims.paired_device_id.is_some() {
+            return Err(AppError::unauthorized_reason(
+                crate::SecurityReason::OauthTokenClaimsInvalid,
+                "invalid OAuth token claims",
+            ));
+        }
         let is_authless_oauth = is_oauth
             && matches!(
                 claims.oauth_authorization_source,
@@ -137,6 +143,7 @@ impl AppUseCase {
             oauth_authorization_source: claims.oauth_authorization_source,
             actor_capabilities,
             sign_in: claims.sign_in,
+            paired_device_id: claims.paired_device_id,
         };
         let mut user = self
             .services
@@ -152,7 +159,13 @@ impl AppUseCase {
             })?;
         let disabled_authless_grant_allowed =
             is_authless_oauth && AppUseCase::is_default_admin_username(&user.username);
-        if !(user.login_status().is_enabled() || disabled_authless_grant_allowed) {
+        // A paired device acts as the device's owner, who has no sign-in.
+        let paired_owner_allowed = token_claims.paired_device_id.is_some()
+            && AppUseCase::is_default_admin_username(&user.username);
+        if !(user.login_status().is_enabled()
+            || disabled_authless_grant_allowed
+            || paired_owner_allowed)
+        {
             return Err(AppError::unauthorized_reason(
                 crate::SecurityReason::CredentialsUnavailable,
                 "credentials unavailable",

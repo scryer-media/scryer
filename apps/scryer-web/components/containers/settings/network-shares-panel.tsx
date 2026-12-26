@@ -16,6 +16,10 @@ import {
 import { useAuth } from "@/lib/hooks/use-auth";
 import { NetworkShareSetup } from "./network-share-setup";
 import { formatBytes } from "@/lib/utils/activity-utils";
+import {
+  networkShareProtectionLabelKey,
+  type NetworkShareProtection,
+} from "@/lib/utils/network-share-protection";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 import { APP_PERMISSIONS, hasAppPermission } from "@/lib/utils/permissions";
 
@@ -33,6 +37,7 @@ type NetworkShare = {
 type ShareSpace = {
   totalBytes: number | string;
   availableBytes: number | string;
+  protection: NetworkShareProtection;
 };
 
 type Draft = {
@@ -208,6 +213,9 @@ export function NetworkSharesPanel() {
         <ul className="space-y-2">
           {shares.map((share) => {
             const found = space[share.id];
+            const protection = found
+              ? networkShareProtectionLabelKey(found.protection)
+              : null;
             return (
               <li
                 key={share.id}
@@ -221,12 +229,19 @@ export function NetworkSharesPanel() {
                     {share.root}
                   </p>
                   {found ? (
-                    <p role="status" className="text-xs text-green-400">
-                      {t("networkShares.space", {
-                        available: formatBytes(found.availableBytes),
-                        total: formatBytes(found.totalBytes),
-                      })}
-                    </p>
+                    <div role="status" className="space-y-1 text-xs">
+                      <p className="text-green-400">
+                        {t("networkShares.space", {
+                          available: formatBytes(found.availableBytes),
+                          total: formatBytes(found.totalBytes),
+                        })}
+                      </p>
+                      {protection ? (
+                        <p className="text-[var(--scry-muted)]">
+                          {t(protection)}
+                        </p>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">

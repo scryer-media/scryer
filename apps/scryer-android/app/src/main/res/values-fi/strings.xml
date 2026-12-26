@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Palvelin</string>
+    <string name="notice_starting">Käynnistyy</string>
+    <string name="notice_running">Käynnissä</string>
+    <string name="notice_stopping">Pysähtyy</string>
+    <string name="notice_restarting">Käynnistyy uudelleen</string>
+    <string name="welcome_title">Ota Scryer käyttöön</string>
+    <string name="welcome_body">Scryer toimii tällä laitteella ja pysyy käynnissä taustalla. Käyttöönotto jatkuu Scryerissä, kun se on käynnistynyt.</string>
+    <string name="action_start">Käynnistä</string>
+    <string name="status_starting">Scryer käynnistyy</string>
+    <string name="status_running">Scryer on käynnissä</string>
+    <string name="status_stopping">Scryer pysähtyy</string>
+    <string name="status_restarting">Scryer käynnistyy uudelleen</string>
+    <string name="status_stopped">Scryer on pysäytetty</string>
+    <string name="status_failed">Scryer ei käynnistynyt</string>
+    <string name="fault_missing_binary">Tämä koontiversio ei sisällä Scryer-palvelinta.</string>
+    <string name="fault_certificates">Varmenteita, joihin tämä laite luottaa, ei voitu lukea.</string>
+    <string name="fault_start_failed">Palvelinta ei voitu käynnistää.</string>
+    <string name="fault_exited">Palvelin pysähtyi koodilla %1$d.</string>
+    <string name="fault_gave_up">Palvelin pysähtyi toistuvasti koodilla %1$d, joten Scryer lopetti yrittämisen.</string>
+    <string name="row_this_device">Tällä laitteella</string>
+    <string name="row_network">Verkossasi</string>
+    <string name="row_network_off">Vain tämä laite</string>
+    <string name="row_version">Versio</string>
+    <string name="row_start_on_boot">Käynnistä, kun laite käynnistyy</string>
+    <string name="value_on">Päällä</string>
+    <string name="value_off">Pois</string>
+    <string name="action_open">Avaa Scryer</string>
+    <string name="action_start_server">Käynnistä palvelin</string>
+    <string name="action_stop_server">Pysäytä palvelin</string>
+    <string name="heading_recent_log">Palvelimen viimeiset rivit</string>
+    <string name="link_no_app">Mikään tämän laitteen sovellus ei avaa tätä linkkiä.</string>
+    <string name="weaver_link_not_recognised">Weaver ei hyväksy pyyntöjä tältä Scryerin kopiolta.</string>
+    <string name="weaver_link_not_started">Käynnistä ensin Weaver ja yritä sitten uudelleen.</string>
+    <string name="qr_caption">Skannaa avataksesi Scryerin toisella laitteella</string>
+
+    <string name="storage_title">Anna Scryerin hallita tiedostojasi</string>
+    <string name="storage_body">Jotta kirjasto voi olla tässä laitteessa tai siihen liitetyllä asemalla, Scryer tarvitsee pääsyn kaikkiin tiedostoihin. Verkkojaossa oleva kirjasto ei tarvitse sitä.</string>
+    <string name="storage_without">Ilman pääsyä Scryer voi käyttää vain omaa kansiotaan, ja Android poistaa sen kansion, kun Scryer poistetaan.</string>
+    <string name="storage_no_setting">Tässä laitteessa ei ole asetusta tälle pääsylle.</string>
+    <string name="storage_on_title">Scryer voi hallita tiedostojasi</string>
+    <string name="storage_on_body">Kirjastosi voi olla missä tahansa kansiossa tässä laitteessa tai siihen liitetyllä asemalla.</string>
+    <string name="action_allow_storage">Salli pääsy</string>
+    <string name="action_skip_storage">Ei nyt</string>
+    <string name="action_continue">Jatka</string>
+    <string name="row_storage">Tiedostojen käyttö</string>
+    <string name="value_storage_all">Kaikki tiedostot</string>
+    <string name="value_storage_own">Vain Scryerin kansio</string>
+</resources>

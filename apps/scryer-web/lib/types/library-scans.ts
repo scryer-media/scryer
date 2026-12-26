@@ -38,4 +38,6 @@ export type LibraryScanProgress = {
   mediaAnalysisProgress: LibraryScanPhaseProgress;
   summary?: LibraryScanSummary | null;
   warningMessage?: string | null;
+  /** The reason code of what ended a failed scan. */
+  failureReason?: string | null;
 };

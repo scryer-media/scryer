@@ -24,9 +24,9 @@ use graphql_turbo::runtime::{TokioSpawner, TokioTimer};
 use scryer_application::{
     AcquisitionScopeState, AppUseCase, CollectionEpisodeProgressSummary,
     CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
-    LibraryAudioLanguageDefaults, PrimaryCollectionSummary, RequestQualityProfileSettings,
-    TitleEpisodeProgressSummary, TitleMediaFile, TitleMediaSizeSummary, TitleMovieMediaSummary,
-    TitleQualitySummary, TitleRatingSummary,
+    LibraryAudioLanguageDefaults, MediaServerPlaybackLink, PrimaryCollectionSummary,
+    RequestQualityProfileSettings, TitleEpisodeProgressSummary, TitleMediaFile,
+    TitleMediaSizeSummary, TitleMovieMediaSummary, TitleQualitySummary, TitleRatingSummary,
 };
 use scryer_domain::{Collection, Episode, Library, SeriesMovieLink, Title, User};
 
@@ -216,6 +216,20 @@ loader!(EpisodeLoader, String, Episode, |ctx, keys| {
     Ok(by_id(episodes, |e| e.id.clone()))
 });
 
+// An episode the actor can view always has an entry, empty when no linked
+// server holds it. A missing key is an episode that is gone or not visible.
+loader!(
+    EpisodePlaybackLinksLoader,
+    String,
+    Vec<MediaServerPlaybackLink>,
+    |ctx, keys| {
+        ctx.app
+            .media_server_playback_links_for_episodes(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
 loader!(
     MediaFilesForTitleLoader,
     String,
@@ -383,6 +397,26 @@ loader!(
         });
         summaries.retain(|key, _| keys.contains(key));
         Ok(summaries)
+    }
+);
+
+loader!(
+    CollectionPosterUrlLoader,
+    (String, String),
+    String,
+    |ctx, keys| {
+        let title_ids = dedup_first(keys);
+        let posters = ctx
+            .app
+            .list_collection_poster_urls(&ctx.actor, &title_ids)
+            .await
+            .map_err(to_gql_error)?;
+        let wanted: std::collections::HashSet<&(String, String)> = keys.iter().collect();
+        Ok(posters
+            .into_iter()
+            .map(|poster| ((poster.title_id, poster.collection_id), poster.poster_url))
+            .filter(|(key, _)| wanted.contains(key))
+            .collect::<HashMap<_, _>>())
     }
 );
 
@@ -770,6 +804,7 @@ pub struct RequestLoaders {
     pub library_full_hash_backfill: DataLoader<LibraryFullHashBackfillLoader>,
     pub collection: DataLoader<CollectionLoader>,
     pub episode: DataLoader<EpisodeLoader>,
+    pub episode_playback_links: DataLoader<EpisodePlaybackLinksLoader>,
     pub media_files_for_title: DataLoader<MediaFilesForTitleLoader>,
     pub collections_for_title: DataLoader<CollectionsForTitleLoader>,
     pub episodes_for_collection: DataLoader<EpisodesForCollectionLoader>,
@@ -783,6 +818,7 @@ pub struct RequestLoaders {
     pub primary_collection_summary: DataLoader<PrimaryCollectionSummaryLoader>,
     pub media_size_summary: DataLoader<MediaSizeSummaryLoader>,
     pub collection_media_size_summary: DataLoader<CollectionMediaSizeSummaryLoader>,
+    pub collection_poster_url: DataLoader<CollectionPosterUrlLoader>,
     pub episode_media_size_summary: DataLoader<EpisodeMediaSizeSummaryLoader>,
     pub quality_summary: DataLoader<QualitySummaryLoader>,
     pub effective_quality_summary: DataLoader<EffectiveQualitySummaryLoader>,
@@ -834,6 +870,7 @@ impl RequestLoaders {
             library_full_hash_backfill: dl!(LibraryFullHashBackfillLoader),
             collection: dl!(CollectionLoader),
             episode: dl!(EpisodeLoader),
+            episode_playback_links: dl!(EpisodePlaybackLinksLoader),
             media_files_for_title: dl!(MediaFilesForTitleLoader),
             collections_for_title: dl!(CollectionsForTitleLoader),
             episodes_for_collection: dl!(EpisodesForCollectionLoader),
@@ -847,6 +884,7 @@ impl RequestLoaders {
             primary_collection_summary: dl!(PrimaryCollectionSummaryLoader),
             media_size_summary: dl!(MediaSizeSummaryLoader),
             collection_media_size_summary: dl!(CollectionMediaSizeSummaryLoader),
+            collection_poster_url: dl!(CollectionPosterUrlLoader),
             episode_media_size_summary: dl!(EpisodeMediaSizeSummaryLoader),
             quality_summary: dl!(QualitySummaryLoader),
             effective_quality_summary: dl!(EffectiveQualitySummaryLoader),

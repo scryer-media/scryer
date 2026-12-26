@@ -2145,6 +2145,16 @@ pub(crate) async fn sweep_noted_pass_workspaces(app: &AppUseCase) -> AppResult<u
     Ok(removed)
 }
 
+/// Remove the folders that extractions for a network share left in this
+/// machine's temporary folder when Scryer stopped in the middle, a day after
+/// they were made.
+pub(crate) async fn sweep_abandoned_local_extractions(app: &AppUseCase) -> usize {
+    let made_before =
+        std::time::SystemTime::from(app.runtime.environment.now() - SETTLED_WORKSPACE_RETENTION);
+    archive_extractor::sweep_abandoned_local_extractions_in(&std::env::temp_dir(), made_before)
+        .await
+}
+
 /// What housekeeping's workspace upkeep did.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ArchiveWorkspaceHousekeeping {
@@ -2154,6 +2164,8 @@ pub(crate) struct ArchiveWorkspaceHousekeeping {
     pub pass_workspaces_removed: usize,
     /// Per-pass workspaces removed from folders a library scan noted.
     pub noted_pass_workspaces_removed: usize,
+    /// Folders of stopped extractions removed from the temporary folder.
+    pub local_extractions_removed: usize,
 }
 
 /// Housekeeping's workspace upkeep, each step on its own: a step that fails
@@ -2192,11 +2204,13 @@ pub(crate) async fn archive_workspace_housekeeping(
             tracing::warn!(error = %error, "stale archive workspaces in noted title folders could not be swept")
         }
     }
+    report.local_extractions_removed = sweep_abandoned_local_extractions(app).await;
     report
 }
 
-/// The startup sweep: orphaned download workspaces and stale per-pass
-/// workspaces in the library roots. Downloads are not settled here, since
+/// The startup sweep: orphaned download workspaces, stale per-pass
+/// workspaces in the library roots, and what stopped extractions left in the
+/// temporary folder. Downloads are not settled here, since
 /// no client has been listed yet.
 pub async fn sweep_archive_workspaces_at_startup(app: &AppUseCase) {
     let orphans = match sweep_orphaned_download_workspaces(app).await {
@@ -2210,12 +2224,17 @@ pub async fn sweep_archive_workspaces_at_startup(app: &AppUseCase) {
         tracing::warn!(error = %error, "stale archive workspaces in library roots could not be swept at startup");
         0
     });
-    if orphans != OrphanSweep::default() || pass_workspaces_removed > 0 {
+    let local_extractions_removed = sweep_abandoned_local_extractions(app).await;
+    if orphans != OrphanSweep::default()
+        || pass_workspaces_removed > 0
+        || local_extractions_removed > 0
+    {
         tracing::info!(
             orphans_removed = orphans.removed,
             orphans_waiting = orphans.waiting,
             unmarked = orphans.unmarked,
             pass_workspaces_removed,
+            local_extractions_removed,
             "swept archive workspaces at startup"
         );
     }
@@ -2432,6 +2451,8 @@ mod tests {
         assert!(DownloadExtractionKey::new(Some(""), "item-1").is_none());
         assert!(DownloadExtractionKey::new(Some("  "), "item-1").is_none());
         let completed = crate::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             client_type: "nzbget".to_string(),
             client_id: String::new(),

@@ -122,6 +122,8 @@ fn scryer_completed(
     facet_id: &str,
 ) -> CompletedDownload {
     CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
@@ -918,6 +920,8 @@ async fn import_returns_unmatched_when_title_not_found() {
     .expect("write");
 
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
@@ -1395,6 +1399,8 @@ async fn import_movie_decypharr_symlink_release_folder_succeeds() {
     .await;
 
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "qbittorrent".to_string(),
@@ -1488,6 +1494,8 @@ async fn import_movie_decypharr_symlink_release_folder_uses_remote_path_mapping(
     .await;
 
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "qbittorrent".to_string(),
@@ -3128,6 +3136,7 @@ fn tracked_movie_download(
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
         completed_source: Some(completed.clone()),
         state: scryer_domain::TrackedDownloadState::ImportBlocked,
@@ -4007,6 +4016,8 @@ async fn a_titleless_obfuscated_download_matches_and_imports_on_its_recovered_na
     .await;
     let episode = seed_short_form_series_episode(&ctx, &title).await;
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "sabnzbd".to_string(),

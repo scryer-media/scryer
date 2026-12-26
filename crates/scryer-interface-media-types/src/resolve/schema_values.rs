@@ -2,8 +2,8 @@ use crate::types::schema_values::*;
 use scryer_domain::{
     AppPermission, CollectionType, DomainEventActorKind, DomainEventType, DownloadQueueState,
     EpisodeType, ExecutionMode, ImportDecision, ImportErrorCode, ImportMode, ImportSkipReason,
-    ImportStatus, ImportTransferPhase, ImportType, LibraryPermission, MediaFacet,
-    MediaRequestStatus, TitleMatchType, TrackedDownloadState, TrackedDownloadStatus,
+    ImportSourceFault, ImportStatus, ImportTransferPhase, ImportType, LibraryPermission,
+    MediaFacet, MediaRequestStatus, TitleMatchType, TrackedDownloadState, TrackedDownloadStatus,
 };
 
 impl SubsystemValue {
@@ -664,6 +664,23 @@ impl ImportSkipReasonValue {
             ImportSkipReason::ArchiveExtractionTimedOut => Self::ArchiveExtractionTimedOut,
             ImportSkipReason::ArchiveExtractionBlocked => Self::ArchiveExtractionBlocked,
             ImportSkipReason::TitleFolderConflict => Self::TitleFolderConflict,
+        }
+    }
+}
+
+impl ImportSourceFaultValue {
+    pub fn from_domain(value: ImportSourceFault) -> Self {
+        match value {
+            ImportSourceFault::Missing => Self::Missing,
+            ImportSourceFault::AccessDenied => Self::AccessDenied,
+            ImportSourceFault::ShareNotConnected => Self::ShareNotConnected,
+            ImportSourceFault::HostUnreachable => Self::HostUnreachable,
+            ImportSourceFault::ConnectionRefused => Self::ConnectionRefused,
+            ImportSourceFault::TimedOut => Self::TimedOut,
+            ImportSourceFault::ConnectionLost => Self::ConnectionLost,
+            ImportSourceFault::SignInRefused => Self::SignInRefused,
+            ImportSourceFault::ShareNotFound => Self::ShareNotFound,
+            ImportSourceFault::Unreadable => Self::Unreadable,
         }
     }
 }

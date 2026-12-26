@@ -177,6 +177,7 @@ async fn run_import(
                     skip_reason: completed_import_error_skip_reason(&error),
                     error_message: Some(error.to_string()),
                     reason_code: error.reason().map(str::to_string),
+                    source_fault: error.import_source_fault(),
                     needs_reconciliation: false,
                     disc_copy_end: None,
                     source_cleanup_failed: true,
@@ -422,6 +423,7 @@ async fn carry_out_import_rejection(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
     let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
@@ -1733,6 +1735,7 @@ async fn hold_replacement_for_manual_resolution(
     code: &'static str,
     message: String,
     declared_extent: Option<scryer_media_types::DeclaredExtent>,
+    source_fault: Option<scryer_domain::ImportSourceFault>,
     started_at: DateTime<Utc>,
     // The narrower reason behind `code`, when the hold has one.
     detail: Option<&str>,
@@ -1791,6 +1794,7 @@ async fn hold_replacement_for_manual_resolution(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent,
+        source_fault,
     };
     let result_json = scryer_codec::json::to_string(&result).ok();
     let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
@@ -1804,22 +1808,25 @@ async fn hold_replacement_for_manual_resolution(
 /// failed is a retryable error, never a zero that would skip the
 /// identical-incumbent guard.
 async fn import_source_size(source_video: &Path) -> AppResult<i64> {
-    match Disk::process().follow(source_video).await {
-        PathReading::Known { len, .. } => Ok(len.unwrap_or(0) as i64),
-        PathReading::Missing { .. } => Ok(0),
-        reading => {
-            let cause = reading
-                .unknown_reason()
-                .unwrap_or(reason::DISK_PATH_UNREACHABLE);
-            Err(AppError::temporary_unavailable_reason(
-                cause,
-                format!(
-                    "failed to read the size of import source {}: {cause}",
+    match Disk::process().read_target(source_video).await {
+        Ok(read) => Ok(i64::try_from(read.size).unwrap_or(i64::MAX)),
+        Err(fault) => match fault.cause() {
+            PathFaultCause::Missing => Ok(0),
+            cause => Err(AppError::RepositoryFailedWithFacts {
+                message: format!(
+                    "failed to read the size of import source {}: {fault}",
                     source_video.display()
                 ),
-                None,
-            ))
-        }
+                reason: if cause == PathFaultCause::TimedOut {
+                    reason::DISK_TIMED_OUT
+                } else {
+                    reason::DISK_PATH_UNREACHABLE
+                },
+                facts: vec![crate::import_source_fault_fact(
+                    crate::import_source_fault_of(cause),
+                )],
+            }),
+        },
     }
 }
 
@@ -2010,6 +2017,7 @@ async fn import_additional_movie_download(
                 rejection.recycle_reason,
                 rejection.message,
                 rejection.declared_extent,
+                rejection.source_fault,
                 started_at,
                 rejection.blocking_rule_codes.first().map(String::as_str),
             )
@@ -2100,6 +2108,7 @@ async fn import_additional_movie_download(
             parsed.quality.clone(),
             crate::ImportReason::DestinationOtherQualityProfile.code(),
             destination_other_profile_message(&dest_path),
+            None,
             None,
             started_at,
             None,
@@ -2197,6 +2206,7 @@ async fn import_additional_movie_download(
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
         let result_json = scryer_codec::json::to_string(&result).ok();
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
@@ -2326,6 +2336,7 @@ async fn import_additional_movie_download(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
     let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)
@@ -2506,6 +2517,7 @@ async fn import_movie_download(
             crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE,
             message.to_string(),
             None,
+            None,
             started_at,
             detail.map(crate::error_reasons::disc::DiscHoldReason::code),
         )
@@ -2558,6 +2570,7 @@ async fn import_movie_download(
             format!(
                 "This download holds {episode_files} episode files, not a movie. Automatic import is held; use Manual Import if it is the right content."
             ),
+            None,
             None,
             started_at,
             None,
@@ -2628,6 +2641,7 @@ async fn import_movie_download(
                     rejection.recycle_reason,
                     rejection.message.clone(),
                     rejection.declared_extent,
+                    rejection.source_fault,
                     started_at,
                     rejection.blocking_rule_codes.first().map(String::as_str),
                 )
@@ -2649,6 +2663,7 @@ async fn import_movie_download(
                         rejection.recycle_reason, rejection.message
                     ),
                     rejection.declared_extent,
+                    rejection.source_fault,
                     started_at,
                     rejection.blocking_rule_codes.first().map(String::as_str),
                 )
@@ -2704,6 +2719,7 @@ async fn import_movie_download(
                 disc_copy_end: None,
                 source_cleanup_failed: false,
                 declared_extent: None,
+                source_fault: None,
             };
             let result_json = scryer_codec::json::to_string(&result).ok();
             let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
@@ -2753,6 +2769,7 @@ async fn import_movie_download(
             prepared.parsed.quality.clone(),
             crate::ImportReason::DestinationOtherQualityProfile.code(),
             destination_other_profile_message(&dest_path),
+            None,
             None,
             started_at,
             None,
@@ -2829,6 +2846,7 @@ async fn import_movie_download(
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
         let result_json = scryer_codec::json::to_string(&result).ok();
         let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
@@ -2861,6 +2879,7 @@ async fn import_movie_download(
             prepared.parsed.quality.clone(),
             crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
             message,
+            None,
             None,
             started_at,
             None,
@@ -3119,6 +3138,7 @@ async fn import_movie_download(
                     disc_copy_end: None,
                     source_cleanup_failed: false,
                     declared_extent: truncation_extent,
+                    source_fault: None,
                 };
                 tracing::info!(
                     title = %title.name,
@@ -3283,7 +3303,9 @@ async fn import_movie_download(
                 dest_path = %dest_path.display(),
                 "failed to insert media_files record (import will still succeed)"
             );
-            if import_mode == scryer_domain::ImportMode::Move {
+            // A placed source went back where it came from, so nothing was
+            // imported.
+            if import_mode == scryer_domain::ImportMode::Move || file_result.placed_the_source() {
                 return Err(AppError::Repository(format!(
                     "move import source cleanup blocked because media file insert failed: {err}"
                 )));
@@ -3406,6 +3428,7 @@ async fn import_movie_download(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: truncation_extent,
+        source_fault: None,
     };
     let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)
@@ -3648,6 +3671,7 @@ async fn import_series_movie_download(
             crate::post_download_gate::DISC_REVIEW_REQUIRED_CODE,
             message.to_string(),
             None,
+            None,
             started_at,
             detail.map(crate::error_reasons::disc::DiscHoldReason::code),
         )
@@ -3697,6 +3721,7 @@ async fn import_series_movie_download(
             parsed.quality.clone(),
             crate::ImportReason::DestinationOtherQualityProfile.code(),
             destination_other_profile_message(&dest_path),
+            None,
             None,
             started_at,
             None,
@@ -3772,6 +3797,7 @@ async fn import_series_movie_download(
                     rejection.recycle_reason,
                     rejection.message.clone(),
                     rejection.declared_extent,
+                    rejection.source_fault,
                     started_at,
                     rejection.blocking_rule_codes.first().map(String::as_str),
                 )
@@ -3793,6 +3819,7 @@ async fn import_series_movie_download(
                         rejection.recycle_reason, rejection.message
                     ),
                     rejection.declared_extent,
+                    rejection.source_fault,
                     started_at,
                     rejection.blocking_rule_codes.first().map(String::as_str),
                 )
@@ -3851,6 +3878,7 @@ async fn import_series_movie_download(
                 disc_copy_end: None,
                 source_cleanup_failed: false,
                 declared_extent: None,
+                source_fault: None,
             };
             let result_json = scryer_codec::json::to_string(&result).ok();
             app.update_import_status_and_notify(import_id, ImportStatus::Skipped, result_json)
@@ -3883,6 +3911,7 @@ async fn import_series_movie_download(
             prepared.parsed.quality.clone(),
             crate::post_download_gate::REPLACE_BLOCKED_RUNTIME_MISMATCH_CODE,
             message,
+            None,
             None,
             started_at,
             None,
@@ -4181,6 +4210,7 @@ async fn import_series_movie_download(
                         disc_copy_end: None,
                         source_cleanup_failed: false,
                         declared_extent: None,
+                        source_fault: None,
                     };
                     let result_json = scryer_codec::json::to_string(&result).ok();
                     app.update_import_status_and_notify(
@@ -4258,6 +4288,7 @@ async fn import_series_movie_download(
                         disc_copy_end: None,
                         source_cleanup_failed: false,
                         declared_extent: None,
+                        source_fault: None,
                     };
                     let result_json = scryer_codec::json::to_string(&result).ok();
                     let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
@@ -4380,7 +4411,9 @@ async fn import_series_movie_download(
                 dest_path = %dest_path.display(),
                 "failed to insert series movie media_files record"
             );
-            if import_mode == scryer_domain::ImportMode::Move {
+            // A placed source went back where it came from, so nothing was
+            // imported.
+            if import_mode == scryer_domain::ImportMode::Move || file_result.placed_the_source() {
                 return Err(AppError::Repository(format!(
                     "move import source cleanup blocked because media file insert failed: {err}"
                 )));
@@ -4504,6 +4537,7 @@ async fn import_series_movie_download(
         disc_copy_end: None,
         source_cleanup_failed: false,
         declared_extent: None,
+        source_fault: None,
     };
     let result_json = scryer_codec::json::to_string(&result).ok();
     app.update_import_status_and_notify(import_id, ImportStatus::Completed, result_json)

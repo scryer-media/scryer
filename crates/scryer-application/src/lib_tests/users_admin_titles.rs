@@ -1300,6 +1300,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
         DownloadQueueItem {
             post_processing_stage: None,
@@ -1348,6 +1349,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
         DownloadQueueItem {
             post_processing_stage: None,
@@ -1396,6 +1398,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         },
     ];
 

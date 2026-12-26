@@ -337,6 +337,7 @@ impl MetadataGateway for NestedDiscoveryGateway {
                             number,
                             label: format!("Season {number}"),
                             episode_type: "official".into(),
+                            poster_url: None,
                         })
                         .collect(),
                     episodes: [0, 1]
@@ -1000,7 +1001,7 @@ impl MediaAnalyzer for BlockingMediaAnalyzer {
 }
 
 #[derive(Clone, Default)]
-struct CountingValidMediaAnalyzer {
+pub(super) struct CountingValidMediaAnalyzer {
     analyze_calls: Arc<AtomicUsize>,
 }
 

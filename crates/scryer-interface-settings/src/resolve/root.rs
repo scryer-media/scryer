@@ -857,6 +857,8 @@ pub(crate) fn from_auth_runtime_state(
         password_min_length: security_settings.password_min_length,
         effective_form_login_enabled: auth_runtime.effective_form_login_enabled,
         skip_login_for_local_ips: auth_runtime.skip_login_for_local_ips,
+        device_session: false,
+        pairs_devices: false,
         passkey_enabled: auth_runtime.passkey_enabled,
         default_persist_session,
         env_override_active: auth_runtime.env_override_active,

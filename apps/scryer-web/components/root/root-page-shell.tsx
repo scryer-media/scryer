@@ -1,4 +1,5 @@
 import { useTranslate } from "@/lib/context/translate-context";
+import { TV_SETUP_RESUME_KEY, tvSetupResumePath } from "@/lib/utils/tv-setup";
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import {
   lazy,
@@ -71,6 +72,7 @@ import { IconButton } from "@/components/ui/icon-button";
 
 import { useGlobalStatusToast } from "@/lib/hooks/use-global-status-toast";
 import { useLanguage } from "@/lib/hooks/use-language";
+import { useSetupCheck } from "@/lib/hooks/use-setup-check";
 import { ScryerGraphqlProvider } from "@/lib/graphql/urql-provider";
 import { backendClient } from "@/lib/graphql/urql-client";
 import { useOnlineStatus } from "@/lib/hooks/use-online-status";
@@ -763,6 +765,16 @@ function MainContent({
   );
 }
 
+/** Setup on a television left for Weaver's approval: its answer goes back. */
+function takeTvSetupResumePath(): string | null {
+  const resume = tvSetupResumePath(
+    window.sessionStorage.getItem(TV_SETUP_RESUME_KEY) != null,
+    window.location.search,
+  );
+  if (resume) window.sessionStorage.removeItem(TV_SETUP_RESUME_KEY);
+  return resume;
+}
+
 export default function HomePage() {
   const { serviceRestarting } = useBackendRestarting();
   const {
@@ -774,7 +786,6 @@ export default function HomePage() {
     adoptSession,
   } = useAuth();
   const navigate = useNavigate();
-  const [setupChecked, setSetupChecked] = useState(false);
 
   useEffect(() => {
     if (
@@ -793,30 +804,10 @@ export default function HomePage() {
     serviceRestarting,
   ]);
 
-  // Check if setup wizard needs to run (first-run detection).
-  useEffect(() => {
-    if (serviceRestarting || authLoading || !user || setupChecked) return;
-    (async () => {
-      try {
-        const { data } = await import("@/lib/graphql/urql-client").then((mod) =>
-          mod.backendClient
-            .query(
-              `query SetupStatus { setupStatus { setupComplete } }`,
-              {},
-              { requestPolicy: "network-only" },
-            )
-            .toPromise(),
-        );
-        if (data?.setupStatus?.setupComplete === false) {
-          navigate("/setup", { replace: true });
-          return;
-        }
-      } catch {
-        // If the query fails (e.g., old backend), skip the check
-      }
-      setSetupChecked(true);
-    })();
-  }, [authLoading, user, setupChecked, navigate, serviceRestarting]);
+  const setupChecked = useSetupCheck(
+    !serviceRestarting && !authLoading && user != null,
+    takeTvSetupResumePath,
+  );
 
   if (serviceRestarting) {
     return <BackendRestartOverlay />;

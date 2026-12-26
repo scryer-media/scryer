@@ -20,9 +20,11 @@ import { useClient, useQuery } from "urql";
 import { toast } from "@/components/ui/sonner";
 import type { Translate } from "@/components/root/types";
 import { cancelLibraryScanMutation } from "@/lib/graphql/mutations";
+import { PUBLIC_ERROR_REASON_KEYS } from "@/lib/graphql/public-error-reason-keys";
 import { librariesQuery } from "@/lib/graphql/queries";
 import { facetById } from "@/lib/facets/registry";
 import type { Facet } from "@/lib/types/titles";
+import { knownCode } from "@/lib/utils/known-code";
 import type {
   LibraryScanPhaseProgress,
   LibraryScanProgress,
@@ -721,12 +723,15 @@ export function LibraryScanToast({
       };
     }
   } else if (visualState === "failed") {
+    const reason = knownCode(PUBLIC_ERROR_REASON_KEYS, session.failureReason);
     chip = {
       Icon: CircleAlert,
       color: "var(--scry-danger-text-soft)",
       bg: "var(--scry-danger-bg)",
       border: "var(--scry-danger-border)",
-      text: session.warningMessage || t("settings.libraryScanFailed"),
+      text: reason
+        ? t(PUBLIC_ERROR_REASON_KEYS[reason])
+        : session.warningMessage || t("settings.libraryScanFailed"),
     };
   }
 

@@ -42,6 +42,7 @@ pub(crate) use discovery::{
 mod download_client_config;
 mod download_client_path_mappings;
 mod download_identity;
+mod download_output_share;
 mod download_submit_refusal;
 pub mod http_release_refusal;
 pub mod indexer_clients;
@@ -281,6 +282,7 @@ pub use import::archive_extraction::{
     sweep_archive_workspaces_at_startup,
 };
 pub(crate) use import::archive_extractor;
+#[cfg(feature = "runtime-archives")]
 pub use import::archive_extractor::initialize_archive_workspace_ownership;
 pub(crate) use import::checks as import_checks;
 pub(crate) use import::decide as import_decide;
@@ -321,20 +323,21 @@ pub use import::completed_download as completed_download_handler;
 pub use ports::{
     CatalogDiscoveryCandidatesRecord, CatalogDiscoveryGroup, CatalogDiscoveryGroupKind,
     CatalogDiscoveryQuery, CatalogDiscoveryResult, CatalogDiscoverySectionCandidatesRecord,
-    CatalogDiscoverySurface, DISCOVERY_DEFAULT_SCOPE_KEY, DiscoveryAffinitySignalRecord,
-    DiscoveryBrowseLabel, DiscoveryBrowseLabelFamily, DiscoveryCanonicalTagFilterOption,
-    DiscoveryConditions, DiscoveryContextIncrementalCommit, DiscoveryContextSnapshotCommit,
-    DiscoveryExternalIdRecord, DiscoveryFacetRecord, DiscoveryHomeCandidate,
-    DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult,
-    DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
-    DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemsPageRecord,
-    DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery, DiscoveryMatchedSubject,
-    DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord, DiscoveryNumberCondition,
-    DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType,
-    DiscoveryPruneReport, DiscoveryPublicFeedCommit, DiscoveryRelationKind,
-    DiscoveryRelationSubtype, DiscoveryReleaseState, DiscoveryRepository,
-    DiscoverySectionItemsQuery, DiscoverySectionItemsRecord, DiscoverySectionRecord,
-    DiscoverySectionResult, DiscoverySectionSeed, DiscoverySectionSort, DiscoverySourceTagRecord,
+    CatalogDiscoverySurface, CollectionPosterUrl, CollectionPosterUrlUpdate,
+    DISCOVERY_DEFAULT_SCOPE_KEY, DiscoveryAffinitySignalRecord, DiscoveryBrowseLabel,
+    DiscoveryBrowseLabelFamily, DiscoveryCanonicalTagFilterOption, DiscoveryConditions,
+    DiscoveryContextIncrementalCommit, DiscoveryContextSnapshotCommit, DiscoveryExternalIdRecord,
+    DiscoveryFacetRecord, DiscoveryHomeCandidate, DiscoveryHomeFilterOptions, DiscoveryHomeFilters,
+    DiscoveryHomeQuery, DiscoveryHomeResult, DiscoveryHomeSectionCandidatesRecord,
+    DiscoveryItemDetailQuery, DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord,
+    DiscoveryItemsPageRecord, DiscoveryItemsQuery, DiscoveryItemsResult,
+    DiscoveryItemsStorageQuery, DiscoveryMatchedSubject, DiscoveryNeighborCacheRecord,
+    DiscoveryNeighborItemRecord, DiscoveryNumberCondition, DiscoveryNumberField,
+    DiscoveryPendingContextChangeRecord, DiscoveryProgrammeType, DiscoveryPruneReport,
+    DiscoveryPublicFeedCommit, DiscoveryRelationKind, DiscoveryRelationSubtype,
+    DiscoveryReleaseState, DiscoveryRepository, DiscoverySectionItemsQuery,
+    DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
+    DiscoverySectionSeed, DiscoverySectionSort, DiscoverySourceTagRecord,
     DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
     DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
     DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeWrite, FilmFileLink,
@@ -359,6 +362,10 @@ pub use events::retention::live_feed_domain_event_types;
 pub use import::failed_download as failed_download_handler;
 pub use import::post_processing as app_usecase_post_processing;
 pub use import::refusal::ImportReason;
+pub use import::source_fault::{
+    import_read_reason_of, import_source_fault_fact, import_source_fault_of,
+    import_source_fault_of_io, import_source_fault_sentence,
+};
 pub use import::srrdb::{SRRDB_API_BASE_URL, SrrdbHttpFilenameLookup};
 pub use import::thediscdb::{THEDISCDB_BASE_URL, TheDiscDbHttpLookup};
 pub use import::upgrade;
@@ -580,14 +587,17 @@ pub use contracts::{
 };
 pub use discovery::DiscoveryReason;
 pub use discovery::LibraryGraphReason;
-pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
+pub use disk::capacity::{
+    CapacityCaveat, folder_space_blocking, sampled_available_bytes, start_storage_capacity_sampler,
+};
 pub use domain_events::DomainEventActor;
 pub use download_client_config::DownloadClientConfigReason;
 pub use download_client_path_mappings::DownloadPathMappingReason;
 pub use download_client_path_mappings::{
-    DownloadClientRemotePathMapping, apply_remote_path_mappings_to_completed_download,
-    apply_remote_path_mappings_to_status, has_download_client_remote_path_mappings,
-    parse_download_client_remote_path_mappings, remap_remote_path,
+    DownloadClientRemotePathMapping, RemotePathMappingOutcome,
+    apply_remote_path_mappings_to_completed_download, apply_remote_path_mappings_to_status,
+    has_download_client_remote_path_mappings, parse_download_client_remote_path_mappings,
+    remap_remote_path,
 };
 pub use event_views::{
     apply_download_queue_projection_event, apply_job_next_run_projection_event,
@@ -921,8 +931,8 @@ pub use ports::{
     ImageProxyOwnerType, ImageProxyRegistration, ImageProxyRepository, ImageProxySourceRecord,
     ImportArtifactRepository, ImportFileExecutionContext, ImportFilePermissions,
     ImportFileTransferProgress, ImportFileTransferProgressSender, ImportRepository,
-    ImportRetryClaim, ImportRetryClaimOutcome, ImportRetryFinishOutcome, ImportStatusUpdate,
-    ImportedMediaFileSource, IndexerAccountingContext, IndexerArtifactResolver,
+    ImportRetryClaim, ImportRetryClaimOutcome, ImportRetryFinishOutcome, ImportSourceAfterImport,
+    ImportStatusUpdate, ImportedMediaFileSource, IndexerAccountingContext, IndexerArtifactResolver,
     IndexerCapsSnapshotRefresher, IndexerClient, IndexerConfigRepository, IndexerDispatchGate,
     IndexerGrabClient, IndexerGrabSelection, IndexerLoginChallenge, IndexerManagementClient,
     IndexerPluginProvider, IndexerSearchCandidateWrite, IndexerSearchLearningBatch,
@@ -1455,13 +1465,23 @@ pub enum AppError {
     ImportEvidenceUnavailable(String),
 
     #[error("failed to inspect import source {path}: {message}")]
-    ImportSourceInspection { path: String, message: String },
+    ImportSourceInspection {
+        path: String,
+        message: String,
+        /// Why it could not be read, when the disk service named a cause.
+        fault: Option<scryer_domain::ImportSourceFault>,
+    },
 
     #[error("unsupported import source type: {path}")]
     UnsupportedImportSource { path: String },
 
     #[error("import source changed while being inspected {path}: {message}")]
-    ImportSourceChanged { path: String, message: String },
+    ImportSourceChanged {
+        path: String,
+        message: String,
+        /// Why it could not be read again, when that is how it changed.
+        fault: Option<scryer_domain::ImportSourceFault>,
+    },
 
     /// A discovery generation was built for a presentation (metadata language
     /// and revision) that changed before it could be committed. The commit is

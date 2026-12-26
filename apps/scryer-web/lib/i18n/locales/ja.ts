@@ -676,6 +676,16 @@ const ja: LocaleDictionary = {
     "設定されたメディアルートを利用できません。",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "設定されたメディアルートを読み取れません。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "ネットワーク共有がこのパスへのアクセスを許可していません。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "このファイルがあるネットワーク共有では、他のハードリンクの有無が分からないため、ファイルは残されました。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "ネットワーク共有が接続されていません。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "ネットワーク共有が応答しませんでした。",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "ネットワーク共有のこのパスを読み取れませんでした。",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "API エクスプローラーは無効になっています。",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -897,6 +907,8 @@ const ja: LocaleDictionary = {
     "アーカイブのソースのメタデータは通常のファイルを示す必要があります。",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "アーカイブのソースが通常のディレクトリではありません。",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "ネットワーク共有上のアーカイブは展開できません。ダウンロードはローカルフォルダーに置く必要があります。",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "アーカイブのソースにシンボリックリンクは使用できません。",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -1113,6 +1125,8 @@ const ja: LocaleDictionary = {
     "古いファイルが現在のメディアルートの外にあるため、アップグレードを拒否しました。既存のファイルを移動、置き換え、または削除するまで、古いルートを設定したままにしてください。",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "ペイロードディレクトリの所有権が確認されていないため、共有ディレクトリの削除を拒否しました。",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "このダウンロードのインポート元だったネットワーク共有のフォルダーは、保存された場所を指さなくなっています。ファイルは残されました。",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "ペイロードがごみ箱のルートと重なっています。",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -3620,6 +3634,8 @@ const ja: LocaleDictionary = {
     "Scryer には競合しているファイルまたはフォルダーを読み取る権限がありません。",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "競合しているファイルまたはフォルダーを読み取れませんでした。ストレージへのアクセスを確認し、プレビューを更新してください。",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "ネットワーク共有上のフォルダーは統合できません。",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "競合のプレビューを準備できませんでした。プレビューを更新し、それでも失敗する場合はサーバーログを確認してください。",
   "pendingImports.conflict.actionableCount":
@@ -3686,7 +3702,7 @@ const ja: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "フォルダーを1つ保持",
   "settings.copyVerificationTitle": "コピーの検証",
   "settings.copyVerificationScope":
-    "ダウンロードクライアントからのインポートと、ライブラリおよびルートの移動に適用されます。デフォルトはクイックです。消去する予定のディスクから移動する場合はフルを選択してください。",
+    "ダウンロードクライアントからのインポートと、ライブラリおよびルートの移動に適用されます。デフォルトはクイックです。",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "メディアを検証できないため、ライブラリの既存ファイルを置き換えることはできません。",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -3863,6 +3879,26 @@ const ja: LocaleDictionary = {
     "再試行するまでアーカイブの展開はブロックされます",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "タイトルフォルダーの確認が必要です",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "完了したダウンロードが所定の場所にありません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "完了したダウンロードへのアクセスが拒否されました。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "完了したダウンロードがあるネットワーク共有は接続されていません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "完了したダウンロードがあるサーバーに到達できません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "完了したダウンロードがあるサーバーが接続を拒否しました。",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "完了したダウンロードの読み取りがタイムアウトしました。",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "完了したダウンロードの読み取り中にサーバーとの接続が失われました。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "サーバーがネットワーク共有へのサインインを拒否しました。",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "サーバーにその名前のネットワーク共有はありません。",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "完了したダウンロードを読み取れませんでした。",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "リストプロバイダーからリクエストを減らすよう求められました。",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -5722,11 +5758,11 @@ const ja: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "ライブラリのルートの .scry-ex フォルダーにある {{unmarked}} 個の項目は Scryer が作成したものではないため、そのまま残しています",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Weaver が接続を終了した Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
+    "Weaver が接続を終了した Weaver ダウンロードクライアント: {{clients}}。",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver が Scryer を認識しなくなった Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
+    "Weaver が Scryer を認識しなくなった Weaver ダウンロードクライアント: {{clients}}。",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "接続したものとは別の Weaver を指している Weaver ダウンロードクライアント: {{clients}}。ダウンロードクライアントの設定でもう一度接続してください。",
+    "接続したものとは別の Weaver を指している Weaver ダウンロードクライアント: {{clients}}。",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "このバージョンの Scryer では読み取れないメディアタイプのタイトルが {{titles}} 件、ライブラリが {{libraries}} 件あります。これらには何も処理を行わず、ファイルはそのまま残しています。",
   "jobs.triggerSource.manual": "手動",
@@ -7821,6 +7857,8 @@ const ja: LocaleDictionary = {
     "タイトルフォルダーの復旧が必要です",
   "pendingImports.invalidOwnershipHelp":
     "このタイトルは、ライブラリのルートまたはその親を誤って自分のフォルダーとしています。アクティビティでタイトルフォルダーの復旧を確認してください。元のファイルは保持されています。記録されたルートにファイルを移動しないでください。",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "十分に一致するメタデータの検索結果がありませんでした",
   "pendingImports.reason.title_already_owns_another_folder":
     "タイトルはすでに別のフォルダーを所有しています",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -10192,7 +10230,7 @@ const ja: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "ダウンロードクライアントがこのダウンロードを拒否しました。",
   "plugins.failure.pathNotWritable":
-    "プラグインが設定されたフォルダーに書き込めませんでした。フォルダーが存在し、書き込み可能か確認してください。",
+    "プラグインが設定されたフォルダーに書き込めませんでした。",
   "plugins.failure.unknown": "プラグインが問題を報告しました: {{code}}",
   "status.testingIndexerConnection": "接続をテスト中…",
   "status.indexerConnectionTestPassed":
@@ -11013,6 +11051,7 @@ const ja: LocaleDictionary = {
   "history.placement": "配置",
   "history.placementHardLink": "ハードリンク",
   "history.placementCopy": "コピー",
+  "history.placementServerCopy": "サーバー側でコピー",
   "history.placementSymlink": "シンボリックリンク",
   "history.placementRenamed": "所定の場所に移動",
   "history.placementAlreadyPresent": "ライブラリに登録済み",
@@ -17450,20 +17489,20 @@ const ja: LocaleDictionary = {
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "サインインを始めたブラウザーで完了してください。",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "この Weaver は接続に対応していません。API キーを使用してください。",
+    "この Weaver は接続に対応していません。",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver にアクセスできませんでした。",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "この方法で接続できるのは Weaver のダウンロードクライアントだけです。",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "ダウンロードクライアントのアドレスが無効です。",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "ブラウザー用の Weaver のアドレスが無効です。http または https の完全なアドレスを入力してください。",
+    "ブラウザー用の Weaver のアドレスが無効です。",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "接続するには Scryer を公開 URL で開くか、設定で公開 URL を修正してください。",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "接続の期限が切れたか、別のブラウザーで開始されました。もう一度接続してください。",
+    "接続の期限が切れたか、別のブラウザーで開始されました。",
   "error.reason.WEAVER_LINK_BUSY":
-    "応答待ちの接続が多すぎます。しばらくしてからもう一度お試しください。",
+    "応答待ちの接続が多すぎます。",
   "error.reason.WEAVER_LINK_DENIED": "Weaver でアクセスが拒否されました。",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver が接続要求を受け付けませんでした。",
@@ -17474,13 +17513,13 @@ const ja: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver から Scryer が使用できない応答が返されました。",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver がこの接続を終了しました。もう一度接続してください。",
+    "Weaver がこの接続を終了しました。",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver が Scryer を認識しなくなりました。もう一度接続してください。",
+    "Weaver が Scryer を認識しなくなりました。",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "アドレスが、接続したものとは別の Weaver を指しています。もう一度接続してください。",
+    "アドレスが、接続したものとは別の Weaver を指しています。",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver は接続済みアプリにこの操作を許可していません。Weaver を更新してください。",
+    "Weaver は接続済みアプリにこの操作を許可していません。",
   "error.reason.WEAVER_LINK_FAILED": "Scryer は接続を完了できませんでした。",
   "sso.issuerChangeTitle": "発行者を変更しますか?",
   "sso.issuerChangeConfirm":
@@ -17606,6 +17645,166 @@ const ja: LocaleDictionary = {
     "OCR の開始時刻は HH:MM 形式の時刻にしてください。",
   "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
     "OCR の実行時間は 1〜24 時間にしてください。",
+  "pairing.title": "ほかのデバイス",
+  "pairing.addDevice": "デバイスを追加",
+  "pairing.instructions": "コードをスキャンするか、このアドレスを開いて下のコードを入力してください。",
+  "pairing.newCodeIn": "新しいコードまで {{time}}",
+  "pairing.paused": "間違ったコードが多すぎたため、ペアリングを一時停止しました。新しいコードは {{time}} 後に表示されます。",
+  "pairing.networkOff": "Scryer はこのデバイスからの接続のみ受け付けています。",
+  "pairing.noDevices": "ペアリングされたほかのデバイスはありません。",
+  "pairing.deviceLabel": "{{platform}} の {{browser}}",
+  "pairing.unknownDevice": "不明なデバイス",
+  "pairing.added": "{{date}} に追加",
+  "pairing.qrLabel": "ペアリング用 QR コード",
+  "pairing.failed": "問題が発生しました。",
+  "pairing.enterTitle": "このデバイスをペアリング",
+  "pairing.enterDescription": "Scryer を実行しているデバイスの「設定」→「セキュリティ」に表示されているコードを入力してください。",
+  "pairing.codeLabel": "ペアリングコード",
+  "pairing.pair": "ペアリング",
+  "pairing.pairing": "ペアリング中…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "ペアリングコードが表示されていません。",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG": "画面のコードと一致しません。",
+  "error.reason.DEVICE_PAIRING_PAUSED": "間違ったコードが多すぎます。",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "ペアリングされたデバイスが多すぎます。",
+  "error.reason.DEVICE_PAIRING_REMOVED": "このデバイスは削除されました。",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "デバイスの追加と削除は、Scryer を実行しているデバイスでのみ行えます。",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "ペアリングされたデバイスは別のセッションを開始できません。",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "戻る",
+  "tvSetup.hintChoose": "選択",
+  "tvSetup.hintMove": "移動",
+  "tvSetup.hintBack": "前のステップ",
+  "tvSetup.hintToggle": "オン／オフ",
+  "tvSetup.hintItsFolders": "そのフォルダー",
+  "tvSetup.hintOpenFolder": "フォルダーを開く",
+  "tvSetup.progressCollect": "ライブラリ",
+  "tvSetup.progressStorage": "ストレージ",
+  "tvSetup.progressQuality": "画質",
+  "tvSetup.progressDownloader": "ダウンローダー",
+  "tvSetup.progressIndexer": "インデクサー",
+  "tvSetup.welcomeTitle": "Scryer をセットアップ",
+  "tvSetup.fromPhoneShort": "スマートフォンから",
+  "tvSetup.skip": "今はスキップ",
+  "tvSetup.recommended": "おすすめ",
+  "tvSetup.phoneWaiting": "スマートフォンまたはパソコンを待っています",
+  "tvSetup.phoneTitle": "スマートフォンまたはパソコンで仕上げる",
+  "tvSetup.phoneStep1": "このテレビと同じネットワークに接続",
+  "tvSetup.phoneStep2": "コードをスキャン",
+  "tvSetup.phoneStep2Note": "または、ブラウザーでアドレスを開いてコードを入力します。",
+  "tvSetup.phoneStep3": "そちらで続ける",
+  "tvSetup.phoneStep3Note": "スマートフォンはサインインしたままになります。設定からいつでも削除できます。",
+  "tvSetup.phoneHere": "やはりここでセットアップ",
+  "tvSetup.pairOrOpen": "または、このアドレスを開いてコードを入力",
+  "tvSetup.pairNetworkOff": "今のところ Scryer はこのテレビにだけ応答します。家庭内ネットワークにも応答するようにすると、スマートフォンやパソコンから参加できます。",
+  "tvSetup.pairAllow": "他の機器を許可",
+  "tvSetup.pairAllowNote": "Scryer が再起動します。数秒かかります。機器が入るには、引き続きこの画面のコードが必要です。",
+  "tvSetup.collectTitle": "何を集めますか？",
+  "tvSetup.storageTitle": "ライブラリをどこに置きますか？",
+  "tvSetup.storageOwn": "Scryer 専用フォルダー",
+  "tvSetup.storageInternal": "内部ストレージ",
+  "tvSetup.storageRoom": "{{total}} 中 {{available}} 空き",
+  "tvSetup.storageRoomUnknown": "空き容量は不明",
+  "tvSetup.storageSmall": "ライブラリには小さすぎます",
+  "tvSetup.storageNone": "ストレージが見つかりません。",
+  "tvSetup.storagePlanTitle": "{{name}} に新しいライブラリ",
+  "tvSetup.storageFits": "1080p で入る映画：約 {{count}} 本",
+  "tvSetup.storageShared": "このテレビのメディアサーバーが、新しいファイルをすぐに読み取れます。",
+  "tvSetup.storageOwnPrivate": "他のアプリはこのフォルダーを読み取れません。",
+  "tvSetup.storageUse": "このドライブを使う",
+  "tvSetup.chooseFolders": "フォルダーを選ぶ",
+  "tvSetup.foldersTitle": "フォルダーを選ぶ",
+  "tvSetup.foldersBody": "すでにあるライブラリ向けです。Scryer は今あるものを読み取り、新しいものをその横に整理します。",
+  "tvSetup.foldersChoose": "フォルダーを選択",
+  "tvSetup.foldersChoosing": "選択中",
+  "tvSetup.foldersChosen": "選択済み",
+  "tvSetup.foldersLeft": "続けるには、それぞれにフォルダーを選んでください。",
+  "tvSetup.foldersFor": "{{name}} のフォルダー",
+  "tvSetup.foldersUp": "1 つ上のフォルダー",
+  "tvSetup.foldersUse": "{{name}} を使う",
+  "tvSetup.foldersNew": "新しいフォルダー：{{name}}",
+  "tvSetup.foldersTooMany": "最初の {{count}} 個のフォルダーを表示しています。",
+  "tvSetup.foldersAllChosen": "すべてのフォルダーが選ばれています。",
+  "tvSetup.qualityTitle": "どのくらいの画質にしますか？",
+  "tvSetup.qualityBody": "Scryer が目指す画質です。この水準までで見つかる最良のリリースを取得し、より良いものが出たら入れ替えます。",
+  "tvSetup.qualityFilmSize": "映画 1 本あたり約",
+  "tvSetup.qualityFits": "入る映画の本数（約）",
+  "tvSetup.qualityCounted": "{{name}} の空き {{available}} をもとに計算しています。映画、シリーズ、アニメは、あとで設定から別々に変えられます。",
+  "tvSetup.qualityLater": "映画、シリーズ、アニメは、あとで設定から別々に変えられます。",
+  "tvSetup.scryerDoes": "探して整理",
+  "tvSetup.weaverDoes": "ダウンロード",
+  "tvSetup.weaverLooking": "このテレビで Weaver を探しています…",
+  "tvSetup.weaverHere": "Weaver はこのテレビにあります",
+  "tvSetup.weaverHereBody": "Scryer が Weaver にアクセスを求めます。Weaver の画面で一度許可するだけで、入力は何もいりません。",
+  "tvSetup.weaverConnect": "Weaver を接続",
+  "tvSetup.weaverConnected": "Weaver は接続済みです",
+  "tvSetup.weaverMay": "Scryer にできること",
+  "tvSetup.weaverRuns": "Weaver の動作場所",
+  "tvSetup.weaverOnThisTv": "このテレビ",
+  "tvSetup.otherDownloader": "別のダウンローダーを使う",
+  "tvSetup.otherDownloaderNote": "ネットワーク上の SABnzbd、NZBGet、qBittorrent など",
+  "tvSetup.downloaderTitle": "Scryer のために何がダウンロードしますか？",
+  "tvSetup.weaverNotInstalled": "Weaver はまだこのテレビにありません。",
+  "tvSetup.weaverNotStarted": "Weaver はこのテレビにありますが、動いていません。",
+  "tvSetup.weaverNotAnswering": "Weaver が応答しません。",
+  "tvSetup.weaverNotRecognised": "このテレビの Weaver は、この Scryer からのリクエストを受け付けません。",
+  "tvSetup.weaverNoAddress": "Weaver が動作場所を伝えてきませんでした。",
+  "tvSetup.lookAgain": "もう一度確認",
+  "tvSetup.lookAgainNote": "Weaver をインストールして起動しました",
+  "tvSetup.skipDownloaderNote": "Scryer は検索できますが、まだ何もダウンロードされません",
+  "tvSetup.weaverWhat": "Usenet とトレント。このテレビで",
+  "tvSetup.indexerTitle": "キーボードが必要なステップが 1 つあります",
+  "tvSetup.indexerBody": "インデクサーは Scryer が検索する場所です。追加にはアドレスと長いキーが必要なので、スマートフォンかパソコンから行ってください。",
+  "tvSetup.indexerWaiting": "インデクサーを待っています",
+  "tvSetup.indexerSaved": "インデクサーが保存されました",
+  "tvSetup.indexerPaired": "スマートフォンまたはパソコンがペアリングされました",
+  "tvSetup.indexerPairedNote": "そちらの設定からインデクサーを追加してください",
+  "tvSetup.readyTitle": "Scryer の準備ができました",
+  "tvSetup.readyCollecting": "集めるもの",
+  "tvSetup.readyWeaverHere": "Weaver（このテレビ）",
+  "tvSetup.readyAdded": "追加済み",
+  "tvSetup.readyDownloaderNone": "まだありません。何もダウンロードされません",
+  "tvSetup.readyIndexerNone": "まだありません。何も見つかりません",
+  "tvSetup.readyOpen": "Scryer を開く",
+  "tvSetup.readyAddIndexer": "インデクサーを追加",
+  "tvApp.rail": "メインメニュー",
+  "tvApp.newest": "ライブラリの最新",
+  "tvApp.recentlyAdded": "最近追加",
+  "tvApp.seeAll": "すべて表示",
+  "tvApp.downloading": "ダウンロード中",
+  "tvApp.watchIn": "{{server}} で見る",
+  "tvApp.searchBetter": "より良いリリースを探す",
+  "tvApp.searchTitle": "検索する",
+  "tvApp.searchEpisodes": "未取得のエピソードを検索",
+  "tvApp.searchStarted": "{{title}} を検索しています",
+  "tvApp.searchSeasonStarted": "{{title}} のシーズン {{number}} を検索しています",
+  "tvApp.searchFailed": "検索を開始できませんでした",
+  "tvApp.saveFailed": "保存できませんでした",
+  "tvApp.loadFailed": "読み込めませんでした",
+  "tvApp.emptyHome": "ライブラリは空です",
+  "tvApp.emptyLibrary": "まだ何もありません",
+  "tvApp.titleGone": "このタイトルはライブラリにありません",
+  "tvApp.titlesCount": "タイトル: {{count}}",
+  "tvApp.onDisk": "ディスク上: {{size}}",
+  "tvApp.noFile": "ファイルはまだありません",
+  "tvApp.noFileWatching": "Scryer がリリースを待っています。",
+  "tvApp.noFileNotWatching": "このタイトルはモニタリングされていないため、Scryer は探していません。",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "スペシャル",
+  "tvApp.episodesHave": "エピソード: {{have}} / {{expected}}",
+  "tvApp.activityEmpty": "ダウンロード中のものはありません",
+  "tvApp.timeLeft": "残り {{time}}",
+  "tvApp.searchPrompt": "ライブラリのタイトル、または追加する新しいタイトルを検索",
+  "tvApp.searchNew": "まだライブラリにありません",
+  "tvApp.addOptions": "オプション",
+  "tvApp.addTo": "{{library}}に追加",
+  "tvApp.alreadyInLibrary": "{{name}}はすでにライブラリにあります",
+  "tvApp.addFailed": "追加できませんでした",
+  "tvApp.tomorrow": "明日",
+  "tvApp.calendarEmpty": "今後2週間の予定はありません",
+  "tvApp.storageEmpty": "ライブラリフォルダーはまだありません。",
+  "tvApp.seasonEmpty": "このシーズンにはまだエピソードがありません",
+  "tvApp.searchNewFailed": "新しいタイトルを検索できませんでした",
+  "tvApp.emptyHomeSearchNote": "映画や番組を検索して追加できます。",
   "label.scrollDownIn": "{{label}}: 下にスクロール",
   "title.metadataInactive": "メタデータ無効",
   "title.table.ratingScryer": "Scryer 評価",
@@ -18426,7 +18625,7 @@ const ja: LocaleDictionary = {
     "候補のエピソードを、エピソードのないタイトルにリンクしました。",
   "optical.suggestions.undone": "元に戻しました: 候補のリンクを外しました。",
   "networkShares.title": "ネットワーク共有",
-  "networkShares.help": "Scryer は NAS やほかのコンピューターの共有に自分で接続します。追加後は、そのパス以下のフォルダーをライブラリやダウンロードに使用できます。",
+  "networkShares.help": "Scryer は NAS やほかのコンピューターの共有に自分で接続します。",
   "networkShares.empty": "ネットワーク共有はまだありません。",
   "networkShares.share": "共有",
   "networkShares.passwordKeep": "現在のパスワードを維持するには空のままにします",
@@ -18436,6 +18635,9 @@ const ja: LocaleDictionary = {
   "networkShares.changeAccount": "アカウントを変更",
   "networkShares.checking": "確認中…",
   "networkShares.space": "空き {{available}} / {{total}}",
+  "networkShares.protectionEncrypted": "暗号化された接続",
+  "networkShares.protectionSigned": "署名付きの接続（暗号化なし）",
+  "networkShares.protectionUnprotected": "保護されていない接続",
   "networkShares.failed": "ネットワーク共有のリクエストに失敗しました。",
   "networkShares.noSharesFound": "サーバーはこのアカウントに共有を提供していません。",
   "error.reason.NETWORK_SHARE_HOST_INVALID": "サーバーにはホスト名または IP アドレスを指定してください。",
@@ -18443,29 +18645,33 @@ const ja: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "ポートは 1 から 65535 の範囲で指定してください。",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "ユーザー名、パスワード、またはドメインが長すぎます。",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "この共有はすでに追加されています。",
-  "error.reason.NETWORK_SHARE_LIMIT": "これ以上ネットワーク共有を追加できません。先に 1 つ削除してください。",
+  "error.reason.NETWORK_SHARE_LIMIT": "これ以上ネットワーク共有を追加できません。",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "このネットワーク共有はもう存在しません。",
-  "error.reason.NETWORK_SHARE_IN_USE": "ライブラリのフォルダーまたはごみ箱がこの共有上にあります。先に移動してください。",
+  "error.reason.NETWORK_SHARE_IN_USE": "ライブラリのフォルダーまたはごみ箱がこの共有上にあります。",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "サーバーの名前が見つかりませんでした。",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "サーバーに到達できません。",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "サーバーが接続を拒否しました。ファイル共有が有効で、ポートが正しいことを確認してください。",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "サーバーが接続を拒否しました。",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "サーバーが時間内に応答しませんでした。",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "サーバーとの接続が失われました。",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "サーバーがユーザー名またはパスワードを拒否しました。",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "サーバーはこのアカウントをゲストとしてサインインさせました。ユーザー名とパスワードを確認してください。",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "サーバーはこのアカウントをゲストとしてサインインさせました。",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "サーバーがこのアカウントのセッションを拒否しました。",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "サーバーは接続を暗号化できません。",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "サーバーは暗号化を必須としており、ユーザー名とパスワードが必要です。",
   "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "サーバーにその名前の共有はありません。",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "このアカウントは共有を開くことができません。",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "サーバーの応答を読み取れないか、信頼できませんでした。",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "この Scryer のビルドはネットワーク共有に接続できません。",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "ディスクイメージとメディア診断はネットワーク共有から読み取れません。",
   "error.reason.NETWORK_SHARE_FAILED": "共有を使用できませんでした。",
   "networkShares.stepServer": "サーバー",
   "networkShares.stepAccount": "アカウント",
   "networkShares.chooseServer": "サーバーを選択",
   "networkShares.searchAgain": "再検索",
   "networkShares.searching": "ネットワーク上のファイルサーバーを検索中…",
-  "networkShares.searchFailed": "ネットワークを検索できませんでした。下にサーバーの名前またはアドレスを入力してください。",
-  "networkShares.noServersFound": "応答したファイルサーバーはありません。下にサーバーの名前またはアドレスを入力してください。",
+  "networkShares.searchFailed": "ネットワークを検索できませんでした。",
+  "networkShares.noServersFound": "応答したファイルサーバーはありません。",
   "networkShares.unnamedServer": "名前のないサーバー",
   "networkShares.foundNote": "これらのサーバーがネットワーク上で応答しました。Scryer は選択したサーバーにのみ接続します。",
   "networkShares.typeAddress": "サーバーの名前またはアドレスを入力",
@@ -18479,6 +18685,32 @@ const ja: LocaleDictionary = {
   "networkShares.connectedAs": "{{username}} として接続しました。",
   "networkShares.useAccount": "アカウントを使用",
   "networkShares.typeShare": "共有の名前を入力",
+  "tvApp.comingUp": "まもなく公開",
+  "tvApp.recentlyFinished": "最近終了したもの",
+  "tvApp.recentSearches": "最近の検索",
+  "tvApp.removeRecentSearch": "「{{text}}」を最近の検索から削除",
+  "tvApp.downloadNoTitle": "「{{name}}」はライブラリのタイトルに関連付けられていません",
+  "tvApp.moreOptions": "その他のオプション",
+  "tvApp.phoneSetup": "スマートフォンまたはパソコンで設定する",
+  "tvApp.phoneSetupNote": "キーボードを使って Scryer のすべてを操作できます",
+  "tvApp.phoneShareNote": "アドレスとパスワードはそちらで入力できます",
+  "tvApp.serverNote": "アドレス、バージョン、ファイルへのアクセス、サーバーの停止",
+  "tvApp.openFullAppHere": "ここでフルアプリを開く",
+  "tvApp.openFullAppNote": "マウスまたはタッチ向けで、リモコン向けではありません",
+  "tvApp.shareAdded": "{{share}} を追加しました",
+  "tvApp.shareRemoved": "{{share}} を削除しました",
+  "tvApp.shareRemoveNote":
+    "削除すると、Scryer はこの共有を使わなくなり、アカウント情報も破棄します。ファイルは削除されません。",
+  "tvApp.more": "その他",
+  "tvApp.refreshTitle": "このタイトルを更新",
+  "tvApp.refreshStarted": "{{title}} を更新しています",
+  "tvApp.searchEpisode": "このエピソードを検索",
+  "tvApp.emptyHomeNote": "スマートフォンやパソコンからタイトルを追加してください。",
+  "tvSetup.lookTitle": "外観を選ぶ",
+  "tvSetup.lookBody": "OK を押すと外観が切り替わり、その場で確認できます。設定でいつでも変更できます。",
+  "tvSetup.privacySrrdbShort": "ファイル名の復元",
+  "tvSetup.privacyDiscdbShort": "Blu-ray タイトルの照会",
+  "tvApp.shareRemoveAsk": "{{share}} を削除しますか？",
 };
 
 export default ja;

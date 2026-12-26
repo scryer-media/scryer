@@ -8,6 +8,7 @@ import type {
 export const IMPORT_PLACEMENT_KEYS = {
   HARD_LINK: "history.placementHardLink",
   COPY: "history.placementCopy",
+  SERVER_COPY: "history.placementServerCopy",
   SYMLINK: "history.placementSymlink",
   RENAMED: "history.placementRenamed",
   ALREADY_PRESENT: "history.placementAlreadyPresent",

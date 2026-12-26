@@ -283,6 +283,12 @@ fn apply_tracked_download_queue_metadata(
         item.attention_reason = Some(stalled.text().to_string());
         item.attention_reason_code = Some(stalled.code().code().to_string());
     }
+    if tracked.source_fault.is_some() {
+        item.attention_source_fault = tracked.source_fault;
+    } else if item.import_error_message.is_none() {
+        // The path answers again: only an import's own failure keeps one.
+        item.attention_source_fault = None;
+    }
     item.tracked_match_type = Some(tracked.match_type);
     item.tracked_import_retry_at = tracked.import_retry_at.map(|at| at.to_rfc3339());
     apply_running_import_wait(item, tracked);
@@ -317,6 +323,7 @@ fn apply_running_import_wait(item: &mut DownloadQueueItem, tracked: &TrackedDown
         item.attention_reason_code = Some(WAITING.code().to_string());
         item.attention_reason = tracked.status_messages.first().cloned();
         item.attention_declared_extent = None;
+        item.attention_source_fault = None;
     } else if item.import_error_message.is_none()
         && item.attention_reason_code
             .as_deref()
@@ -500,6 +507,7 @@ fn carry_stored_import_result(staged: &DownloadQueueItem, item: &mut DownloadQue
         item.attention_reason.clone_from(&staged.attention_reason);
         item.attention_reason_code.clone_from(&staged.attention_reason_code);
         item.attention_declared_extent.clone_from(&staged.attention_declared_extent);
+        item.attention_source_fault = staged.attention_source_fault;
     }
 }
 
@@ -3654,6 +3662,21 @@ async fn handle_tracked_download_command(
                 let _ = reply.send(result);
                 return;
             }
+            if td.state == TrackedDownloadState::ImportBlocked && td.source_fault().is_some() {
+                match crate::import_workflow::tracked_import_record(app, &td).await {
+                    // An attempt is on record, and its own retry repeats it.
+                    Ok(Some(_)) => {}
+                    Ok(None) => {
+                        let result = recheck_blocked_import_source(app, tracker, &td).await;
+                        let _ = reply.send(result);
+                        return;
+                    }
+                    Err(error) => {
+                        let _ = reply.send(Err(error));
+                        return;
+                    }
+                }
+            }
             let app = app.clone();
             let actor = actor.clone();
             // Execute outside the command loop: the common retry path reserves this tracker.
@@ -3717,6 +3740,29 @@ async fn retry_waiting_tracked_import_now(
     tracker: &mut crate::tracked_downloads::TrackedDownloadService,
     td: &TrackedDownload,
 ) -> AppResult<()> {
+    restart_tracked_import(app, tracker, td, TrackedDownloadState::ImportPending).await
+}
+
+/// Sends a download blocked before any import ran, because its source could
+/// not be read, back to the completed-path check. The next tracker pass reads
+/// the source again: a cause that is gone lets the import run, one that is
+/// still there blocks it again.
+async fn recheck_blocked_import_source(
+    app: &AppUseCase,
+    tracker: &mut crate::tracked_downloads::TrackedDownloadService,
+    td: &TrackedDownload,
+) -> AppResult<()> {
+    restart_tracked_import(app, tracker, td, TrackedDownloadState::Downloading).await
+}
+
+/// Resets a download's automatic import and starts it again from
+/// `restart_at`, unless another import holds its source.
+async fn restart_tracked_import(
+    app: &AppUseCase,
+    tracker: &mut crate::tracked_downloads::TrackedDownloadService,
+    td: &TrackedDownload,
+    restart_at: TrackedDownloadState,
+) -> AppResult<()> {
     if app
         .runtime
         .imports
@@ -3741,6 +3787,7 @@ async fn retry_waiting_tracked_import_now(
     };
     let had_stalled_passes = live.stalled_import_passes > 0;
     live.reset_for_import_retry();
+    live.state = restart_at;
     // The count survives a restart only through its persisted copy, so the
     // reset is written too. One write, and only when there was a count.
     if had_stalled_passes {

@@ -64,6 +64,7 @@ mod base_path;
 mod bundle_relaunch;
 #[cfg(any(debug_assertions, test, feature = "e2e-harness"))]
 mod dev_api_keys;
+mod device_session;
 mod diagnostics_routes;
 mod environment_file;
 mod fd_limit;
@@ -358,6 +359,20 @@ impl AuthModeConfig {
     fn recovery_active(&self) -> bool {
         self.recovery_admin_password_set
     }
+
+    /// The mode of a server an app runs on a phone or TV. Every app on such
+    /// a device can reach the loopback address, so only the app's own screen
+    /// is let in without a credential: sign-in is required of everyone else,
+    /// whatever was saved or set.
+    fn for_device_session(mut self) -> Self {
+        if !self.recovery_active() {
+            self.env_override_form_login_enabled = Some(true);
+            self.env_override_description = Some(format!("{}=set", device_session::ENVIRONMENT));
+        }
+        self.used_legacy_dev_auto_login = false;
+        self.allow_unauthenticated_public_access = false;
+        self
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -397,9 +412,19 @@ fn current_restart_spec() -> io::Result<RestartSpec> {
     Ok(restart_spec_from_parts(executable, args, env, current_dir))
 }
 
+/// The status a server run by an app exits with to be started again.
+const APP_OWNED_RESTART_STATUS: i32 = 75;
+
 #[cfg(unix)]
 fn restart_current_process(spec: &RestartSpec) -> io::Result<()> {
     use std::os::unix::process::CommandExt;
+
+    // An app that runs this server gave it a device-session secret, which is
+    // gone from the environment by now: a copy of this process started from
+    // here would have none. The app starts the next one, with a new secret.
+    if middleware::device_session_installed() {
+        std::process::exit(APP_OWNED_RESTART_STATUS);
+    }
 
     let mut command = Command::new(&spec.executable);
     command.current_dir(&spec.current_dir);
@@ -700,7 +725,59 @@ fn install_panic_logging_hook() {
     }));
 }
 
+/// Takes the device-session secret out of the environment, so nothing this
+/// process starts later inherits it and no dump of the environment shows it.
+fn take_device_session_secret() -> Option<std::ffi::OsString> {
+    let value = std::env::var_os(device_session::ENVIRONMENT)?;
+    #[cfg(unix)]
+    scrub_environment_value(device_session::ENVIRONMENT);
+    // SAFETY: called as the first statement of `main`, before this process
+    // has started a thread or a runtime, so nothing else reads or writes the
+    // environment at the same time.
+    unsafe { std::env::remove_var(device_session::ENVIRONMENT) };
+    Some(value)
+}
+
+/// Overwrites a variable's value where the process was given it. Removing a
+/// variable only drops the pointer to it: the bytes stay in the block the
+/// kernel shows as this process's starting environment.
+#[cfg(unix)]
+fn scrub_environment_value(name: &str) {
+    let Ok(name) = std::ffi::CString::new(name) else {
+        return;
+    };
+    // SAFETY: called from the first statement of `main`, before any thread
+    // exists, so nothing else reads or changes the environment. `getenv`
+    // returns null or a pointer to the NUL-terminated value inside the
+    // process's own writable environment block; exactly the value's bytes,
+    // up to and not including its terminator, are overwritten.
+    unsafe {
+        let value = libc::getenv(name.as_ptr());
+        if value.is_null() {
+            return;
+        }
+        let length = libc::strlen(value);
+        for offset in 0..length {
+            std::ptr::write_volatile(value.add(offset).cast::<u8>(), b'x');
+        }
+    }
+}
+
 fn main() -> std::process::ExitCode {
+    let device_session = match device_session::from_environment_value(take_device_session_secret())
+    {
+        Ok(session) => session,
+        Err(refusal) => {
+            eprintln!(
+                "{} cannot be used: it is {refusal}",
+                device_session::ENVIRONMENT
+            );
+            return std::process::ExitCode::FAILURE;
+        }
+    };
+    if let Some(session) = device_session {
+        middleware::install_device_session(session);
+    }
     #[cfg(target_os = "linux")]
     configure_jemalloc();
     // Read as OS strings: a data path that is not UTF-8 must not panic here.
@@ -2467,6 +2544,12 @@ async fn bootstrap_application(
     }
     let bootstrap_admin = startup_auth::read_bootstrap_admin()?;
     let auth_mode = resolve_auth_mode_from_env(bootstrap_admin.active())?;
+    let device_session_active = middleware::device_session_installed();
+    let auth_mode = if device_session_active {
+        auth_mode.for_device_session()
+    } else {
+        auth_mode
+    };
     scryer_application::mcp_enabled_env_override()?;
     if bootstrap_admin.active() {
         app_use_case
@@ -2521,8 +2604,10 @@ async fn bootstrap_application(
             env_override_description: auth_mode.env_override_description.clone(),
             epoch: 0,
         },
-        bootstrap_admin.active(),
-    );
+        // An address proves nothing where every app shares loopback.
+        bootstrap_admin.active() || device_session_active,
+    )
+    .with_device_pairing(device_session_active);
     let log_buf_snapshot = log_ring_buffer.clone();
     let log_buf_subscribe = log_ring_buffer.clone();
     let schema = match build_schema_with_log_buffer_and_restore_and_application_upgrade(
@@ -2573,7 +2658,24 @@ async fn bootstrap_application(
             "SCRYER_DEV_AUTO_LOGIN is deprecated; use SCRYER_AUTH_ENABLED=false instead"
         );
     }
-    let initial_auth_state = app_use_case.initial_authentication_state().await?;
+    let mut initial_auth_state = app_use_case.initial_authentication_state().await?;
+    if device_session_active
+        && matches!(
+            initial_auth_state,
+            Some(scryer_application::initial_auth::SetupState::Choice)
+        )
+    {
+        // The owner signs in by holding the device. No password is chosen;
+        // other devices are let in by pairing, never by address.
+        app_use_case
+            .complete_initial_authentication_with_network(
+                None,
+                true,
+                Some(scryer_application::network_bind::InitialNetworkAccess::ThisComputer),
+            )
+            .await?;
+        initial_auth_state = app_use_case.initial_authentication_state().await?;
+    }
     if let Some(state) = &initial_auth_state {
         state.validate_runtime_mode(auth_runtime.snapshot().effective_form_login_enabled)?;
     }
@@ -2588,6 +2690,15 @@ async fn bootstrap_application(
                 env = RECOVERY_ADMIN_PASSWORD_ENV,
                 "running with authentication enabled in recovery mode; recovery-admin credentials are available for this boot"
             );
+        } else if device_session_active {
+            // The owner needs no password: the app's own screen is let in by
+            // the device session, and other devices by pairing.
+            tracing::info!("running with a device session; sign-in is required of other callers");
+            startup_auth::ensure_default_admin_password_changed(&app_use_case).await?;
+            app_use_case
+                .find_or_create_default_user()
+                .await
+                .map_err(|error| format!("failed to ensure the device owner's account: {error}"))?;
         } else {
             tracing::info!("running with authentication enabled");
             ensure_admin_password_configured(&app_use_case).await?;

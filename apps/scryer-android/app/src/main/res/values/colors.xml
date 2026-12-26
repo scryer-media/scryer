@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown by the system before the app can draw, when the chosen look is not known: a dark that sits with every dark look. -->
+    <color name="window_background">#0A0D14</color>
+    <color name="notification_accent">#5B64FF</color>
+</resources>

@@ -519,6 +519,7 @@ mod tests {
             skip_reason,
             episode_ids: Vec::new(),
             reason_code: None,
+            source_fault: None,
         }
     }
 
@@ -637,6 +638,7 @@ mod tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         }
     }
 
@@ -955,6 +957,7 @@ mod tests {
                 LibraryScanFailedEventData {
                     session_id: "session-1".to_string(),
                     error_message: "boom".to_string(),
+                    reason: None,
                 },
             )),
             event(DomainEventPayload::LibraryScanCanceled(
@@ -1392,6 +1395,7 @@ mod tests {
             DomainEventPayload::LibraryScanFailed(LibraryScanFailedEventData {
                 session_id: "session-1".to_string(),
                 error_message: "boom".to_string(),
+                reason: None,
             }),
             DomainEventPayload::JobRunStarted(JobRunStartedEventData {
                 run_id: "run-1".to_string(),

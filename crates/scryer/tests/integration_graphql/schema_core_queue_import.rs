@@ -2719,8 +2719,11 @@ async fn graphql_download_import_exposes_background_import_blocked_state_from_ca
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     };
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "weaver".to_string(),
@@ -3418,6 +3421,10 @@ async fn graphql_introspection_exposes_import_enums() {
         record_field("skipReason")["type"]["name"],
         "ImportSkipReasonValue"
     );
+    assert_eq!(
+        record_field("sourceFault")["type"]["name"],
+        "ImportSourceFaultValue"
+    );
 
     let result_fields = body["data"]["importResult"]["fields"]
         .as_array()
@@ -3437,6 +3444,10 @@ async fn graphql_introspection_exposes_import_enums() {
     assert_eq!(
         result_field("skipReason")["type"]["name"],
         "ImportSkipReasonValue"
+    );
+    assert_eq!(
+        result_field("sourceFault")["type"]["name"],
+        "ImportSourceFaultValue"
     );
 
     let import_status_names: Vec<&str> = body["data"]["importStatus"]["enumValues"]
@@ -3910,8 +3921,11 @@ async fn drive_unlinked_completed_grab(with_identity: bool, staged: u8) -> Optio
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     };
     let completed = CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "weaver".to_string(),

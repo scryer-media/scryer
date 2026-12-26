@@ -415,3 +415,120 @@ async fn a_run_cancel_stops_every_stream_and_clears_only_what_a_started_one_stag
     })
     .await;
 }
+
+/// Records what each import says becomes of its source, then stops it.
+struct SourceFateImporter {
+    seen: tokio::sync::mpsc::UnboundedSender<crate::ImportSourceAfterImport>,
+}
+
+#[async_trait]
+impl FileImporter for SourceFateImporter {
+    async fn snapshot_import_source(
+        &self,
+        _source: &Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        Err(AppError::Repository("not used".into()))
+    }
+
+    async fn import_file(
+        &self,
+        _source: &Path,
+        _dest: &Path,
+        _mode: scryer_domain::ImportMode,
+        _expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        Err(AppError::Repository("not used".into()))
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _dest: &Path,
+    ) -> AppResult<()> {
+        Err(AppError::Repository("not used".into()))
+    }
+
+    async fn import_file_verified_with_execution_context(
+        &self,
+        _source: &Path,
+        _dest: &Path,
+        _mode: scryer_domain::ImportMode,
+        _expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+        _progress: Option<crate::ImportFileTransferProgressSender>,
+        _permissions: &crate::ImportFilePermissions,
+        context: &crate::ImportFileExecutionContext,
+        _depth: crate::location::model::VerificationDepth,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        self.seen.send(context.source_after_import()).unwrap();
+        Err(AppError::Canceled("placement not under test".into()))
+    }
+}
+
+#[tokio::test]
+async fn an_import_tells_the_importer_what_becomes_of_its_source() {
+    let (seen, mut fates) = tokio::sync::mpsc::unbounded_channel();
+    let app = bootstrap_media_request_app()
+        .app
+        .with_test_overrides(|services| {
+            services.with_file_importer(Arc::new(SourceFateImporter { seen }))
+        });
+    let folder = tempfile::tempdir().unwrap();
+    for (mode, expected) in [
+        (
+            scryer_domain::ImportMode::Move,
+            crate::ImportSourceAfterImport::Disposable,
+        ),
+        (
+            scryer_domain::ImportMode::HardlinkOrCopy,
+            crate::ImportSourceAfterImport::Kept,
+        ),
+    ] {
+        let result = crate::import_workflow::import_file_with_record_progress(
+            &app,
+            "import-source-fate",
+            "library-synthetic",
+            &MediaFacet::Movie,
+            &crate::import_workflow::ImportDestinationOwnership::title(),
+            &folder.path().join("source.mkv"),
+            &folder.path().join("Fixture Movie (2000).mkv"),
+            mode,
+            None,
+            None,
+        )
+        .await;
+        assert!(matches!(result, Err(AppError::Canceled(_))));
+        assert_eq!(fates.try_recv().ok(), Some(expected));
+    }
+}
+
+#[tokio::test]
+async fn undoing_a_placed_source_never_removes_it() {
+    use crate::import_workflow::PlacedFileUndo;
+
+    let folder = tempfile::tempdir().unwrap();
+    let source = folder.path().join("Fixture.Movie.2000.mkv");
+    let placed = folder.path().join("Fixture Movie (2000).mkv");
+    let neighbour = folder.path().join("Fixture Movie (2000).nfo");
+    std::fs::write(&placed, b"the only copy").unwrap();
+    std::fs::write(&neighbour, b"neighbour").unwrap();
+
+    PlacedFileUndo::Leave.undo(&placed).await;
+    assert_eq!(std::fs::read(&placed).unwrap(), b"the only copy");
+
+    // Its own path holds another file: both stay.
+    std::fs::write(&source, b"another file").unwrap();
+    let put_back = PlacedFileUndo::PutBack(source.clone());
+    put_back.undo(&placed).await;
+    assert_eq!(std::fs::read(&placed).unwrap(), b"the only copy");
+    assert_eq!(std::fs::read(&source).unwrap(), b"another file");
+
+    std::fs::remove_file(&source).unwrap();
+    put_back.undo(&placed).await;
+    assert!(!placed.exists());
+    assert_eq!(std::fs::read(&source).unwrap(), b"the only copy");
+
+    // A second undo finds nothing to put back.
+    put_back.undo(&placed).await;
+    assert_eq!(std::fs::read(&source).unwrap(), b"the only copy");
+    assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour");
+}

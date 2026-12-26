@@ -453,9 +453,14 @@ async function computeAuthBootstrapSnapshot(): Promise<AuthBootstrapSnapshot> {
   }
 
   let user: AuthUser | null = null;
-  if (runtimeState == null || runtimeState?.skipLoginForLocalIps === true) {
+  // Sign-in is skipped for a trusted local address, and for the screen of
+  // the app that runs this instance on a phone or TV.
+  const entersWithoutSignIn =
+    runtimeState?.skipLoginForLocalIps === true ||
+    runtimeState?.deviceSession === true;
+  if (runtimeState == null || entersWithoutSignIn) {
     user = await loadUserFromBypass();
-    if (!user && runtimeState?.skipLoginForLocalIps === true && currentToken) {
+    if (!user && entersWithoutSignIn && currentToken) {
       user = await loadUserFromBypass({ clearToken: true });
     }
   }

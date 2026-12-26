@@ -145,6 +145,7 @@ pub(crate) async fn complete_disc_import(
                 skip_reason: super::completed_import_error_skip_reason(&error),
                 error_message: Some(error.to_string()),
                 reason_code: error.reason().map(str::to_string),
+                source_fault: error.import_source_fault(),
                 title_id: Some(title.id.clone()),
                 ..base_completed_import_result(
                     import_id,
@@ -1685,6 +1686,8 @@ async fn complete_optical_title(
         posted_file_names: Vec::new(),
         subtitle_paths: Vec::new(),
         client_job_protocol: None,
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
     };
     let ended = |reason: OpticalReason| {
         DiscImportPlacement::NotPlaced(Box::new(ImportResult {

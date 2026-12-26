@@ -1597,7 +1597,7 @@ async fn dispatch_media_work(
                     "library scan media work queued for hydration"
                 );
             }
-            Ok(())
+            Ok::<(), AppError>(())
         }
         ScanHydrationSubmission::Ready(reservation) => {
             pool.commit_reserved(*reservation);

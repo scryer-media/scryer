@@ -6,7 +6,11 @@ import { BackLayers } from "./back-layers.ts";
 type Entry = { state: Record<string, unknown> | null; href: string };
 
 /** A browser tab: its history, a router and the back-button layers. */
-function openTab({ entries, at }: { entries?: Entry[]; at?: number } = {}) {
+function openTab({
+  entries,
+  at,
+  keepsEntries = true,
+}: { entries?: Entry[]; at?: number; keepsEntries?: boolean } = {}) {
   const stack: Entry[] = entries ?? [
     { state: { usr: null, key: "a", idx: 0 }, href: "/a" },
   ];
@@ -44,6 +48,7 @@ function openTab({ entries, at }: { entries?: Entry[]; at?: number } = {}) {
   };
 
   const layers = new BackLayers({
+    keepsEntries,
     history,
     routerEntry: () => location,
     settle: (run) => settled.push(run),
@@ -279,4 +284,39 @@ test("a reload with a layer open drops that layer's entry", () => {
 
   assert.equal(tab.entriesBelow, 0);
   assert.deepEqual(tab.seenByRouter, []);
+});
+
+test("the app's back closes what is open, topmost first, before it leaves", () => {
+  const tab = openTab({ keepsEntries: false });
+  tab.navigate("/b");
+  const closed: string[] = [];
+  openLayer(tab, closed, "dialog");
+  openLayer(tab, closed, "menu");
+  assert.equal(tab.entriesBelow, 1, "open layers add nothing to the history");
+
+  assert.equal(tab.layers.back(), true);
+  assert.deepEqual(closed, ["menu"]);
+  assert.equal(tab.layers.back(), true);
+  assert.deepEqual(closed, ["menu", "dialog"]);
+  tab.settle();
+  assert.equal(tab.href, "/b");
+
+  assert.equal(tab.layers.back(), false);
+  tab.back();
+  assert.equal(tab.href, "/a");
+  assert.deepEqual(tab.seenByRouter, ["/a"]);
+  assert.equal(tab.layers.back(), false);
+});
+
+test("the app's back stays on a layer that refuses to close", () => {
+  const tab = openTab({ keepsEntries: false });
+  let presses = 0;
+  const remove = tab.layers.add({ back: () => (presses += 1) });
+
+  assert.equal(tab.layers.back(), true);
+  assert.equal(tab.layers.back(), true);
+  assert.equal(presses, 2);
+
+  remove();
+  assert.equal(tab.layers.back(), false);
 });

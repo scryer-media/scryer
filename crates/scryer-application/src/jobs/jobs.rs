@@ -864,6 +864,7 @@ impl AppUseCase {
                     scryer_domain::LibraryScanFailedEventData {
                         session_id: session.session_id.clone(),
                         error_message: ORPHANED_LIBRARY_SCAN_FAILURE_MESSAGE.to_string(),
+                        reason: None,
                     },
                 ),
             };
@@ -2060,6 +2061,10 @@ impl AppUseCase {
                         super::image_runs::failure_reason(&error),
                     )
                     .await;
+                } else if (library_scan || is_background_library_refresh_job(run.job_key))
+                    && let Some(reason) = error.reason()
+                {
+                    super::image_runs::record_outcome_reason(&mut handle, reason).await;
                 }
                 handle
                     .finish(JobRunOutcome::Failed {

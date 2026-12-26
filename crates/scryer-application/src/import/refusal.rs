@@ -203,6 +203,8 @@ crate::reason_codes! {
         ArchiveSourceLiesInsideOwnExtractionOutput => "IMPORT_ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT",
         /// Archive source must not be a symlink.
         ArchiveSourceSymlinkForbidden => "IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN",
+        /// The archives lie on a network share, where they cannot be extracted.
+        ArchiveSourceOnNetworkShare => "IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE",
         /// The download holds more than 256 archive sets.
         DownloadHoldsMoreArchiveSets => "IMPORT_DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS",
         /// Archive source metadata exceeds entry limit.
@@ -325,6 +327,8 @@ crate::reason_codes! {
         FilePayloadChangedSinceImport => "IMPORT_FILE_PAYLOAD_CHANGED_SINCE_IMPORT",
         /// Payload directory ownership is unverified; refusing shared-directory deletion.
         PayloadDirectoryOwnershipUnverified => "IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED",
+        /// The network share folder a download was imported from no longer resolves to the location that was saved, so its files are kept.
+        PayloadShareLocationUnresolved => "IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED",
         /// The download client payload path is not a file, directory, or symlink.
         DownloadClientPayloadPathNotFileDirectorySymlink => "IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK",
         /// The download client payload cleanup checkpoint is not a directory.

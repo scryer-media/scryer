@@ -4154,3 +4154,42 @@ export const restoreAllMyDiscoveryItemsMutation = `mutation RestoreAllMyDiscover
     restoredCount
   }
 }`;
+
+export const showDevicePairingMutation = `mutation ShowDevicePairing {
+  showDevicePairing {
+    state
+    code
+    expiresInSeconds
+    resumesInSeconds
+    addresses
+  }
+}`;
+
+export const closeDevicePairingMutation = `mutation CloseDevicePairing {
+  closeDevicePairing
+}`;
+
+export const pairDeviceMutation = `mutation PairDevice($input: PairDeviceInput!) {
+  pairDevice(input: $input) {
+${LOGIN_PAYLOAD_FIELDS}
+  }
+}`;
+
+export const removePairedDeviceMutation = `mutation RemovePairedDevice($id: ID!) {
+  removePairedDevice(id: $id) {
+    id
+    removed
+  }
+}`;
+
+/** Adds a found title from the TV; it reads only where to go next. */
+export const tvAddTitleMutation = `mutation TvAddTitle($input: AddTitleInput!) {
+  addTitle(input: $input) {
+    title {
+      id
+      name
+      facet
+    }
+    reusedExistingTitle
+  }
+}`;

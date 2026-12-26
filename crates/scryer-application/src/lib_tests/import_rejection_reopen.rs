@@ -110,6 +110,7 @@ async fn reject_import(
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: vec!["language_mismatch".to_string()],
             declared_extent: None,
+            source_fault: None,
         },
     )
     .await;

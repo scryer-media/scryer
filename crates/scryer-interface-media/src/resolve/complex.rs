@@ -185,6 +185,7 @@ pub(crate) fn from_media_server_playback_link(
         display_name: link.display_name,
         provider: MediaServerProviderValue::from_domain(link.provider),
         href: link.href,
+        app_href: link.app_href,
     }
 }
 

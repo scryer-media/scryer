@@ -114,7 +114,7 @@ impl StorageWatch {
                         _ => return None,
                     }
                 }
-                anchors.push((parent.to_path_buf(), volume_identity(parent).ok()?));
+                anchors.push((parent.to_path_buf(), storage_identity(parent).ok()?));
             }
             Some(Self {
                 anchors,
@@ -141,7 +141,7 @@ impl StorageWatch {
             }
             let _done = Done(probing);
             anchors.iter().all(|(path, expected)| {
-                volume_identity(path).is_ok_and(|actual| &actual == expected)
+                storage_identity(path).is_ok_and(|actual| &actual == expected)
                     && Disk::process().has_entries_blocking(path).is_ok()
             })
         });
@@ -149,6 +149,16 @@ impl StorageWatch {
             Ok(joined) => joined.unwrap_or(false),
             Err(_elapsed) => false,
         }
+    }
+}
+
+/// What holds `path`: the network share the disk service has it on, or the
+/// operating system's mount. A share's identity is its root and asks the
+/// server nothing; whether it answers is for the listing that follows.
+fn storage_identity(path: &Path) -> io::Result<String> {
+    match Disk::process().network_share_root_of(path) {
+        Some(root) => Ok(format!("network share {}", root.display())),
+        None => volume_identity(path),
     }
 }
 
@@ -336,5 +346,30 @@ mod tests {
         let mut wrong_volume = watch.clone();
         wrong_volume.anchors[1].1 = "another volume".into();
         assert!(!wrong_volume.available().await);
+    }
+
+    /// A share the disk service has connected is watched like a mounted one:
+    /// it is unavailable while it is away, and available once it is back.
+    #[tokio::test]
+    async fn storage_watch_waits_for_a_network_share_to_return() {
+        use scryer_disk::test_support::{ConnectRefusal, TestShare};
+
+        let share = TestShare::mount();
+        share.put_folder("Movies");
+        share.put_folder("Series");
+        let available = async |watch: &StorageWatch| {
+            crate::test_wait::within_deadline("the storage probe", watch.available()).await
+        };
+        let watch = StorageWatch::capture(
+            &share.path("Movies/synthetic.mkv"),
+            &share.path("Series/synthetic.mkv"),
+        )
+        .await
+        .expect("a share is watched");
+        assert!(available(&watch).await);
+        share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+        assert!(!available(&watch).await);
+        share.refuse_connections(None);
+        assert!(available(&watch).await);
     }
 }

@@ -768,6 +768,7 @@ async fn graphql_title_history_filters_skipped_import_by_episode_id() {
                 skip_reason: Some(scryer_domain::ImportSkipReason::DuplicateFile),
                 episode_ids: vec![episode.id.clone()],
                 reason_code: None,
+                source_fault: None,
             }),
         })
         .await

@@ -536,6 +536,9 @@ pub fn from_download_queue_item(item: DownloadQueueItem) -> DownloadQueueItemPay
         attention_reason: item.attention_reason,
         attention_reason_code: item.attention_reason_code,
         attention_declared_extent: item.attention_declared_extent.map(Into::into),
+        attention_source_fault: item
+            .attention_source_fault
+            .map(ImportSourceFaultValue::from_domain),
         download_client_item_id: item.download_client_item_id,
         download_id: item.download_id,
         import_status: item.import_status.map(ImportStatusValue::from_domain),

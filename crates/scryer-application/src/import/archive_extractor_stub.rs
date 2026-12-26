@@ -143,6 +143,14 @@ pub(crate) async fn sweep_stale_archive_workspaces_in(_parent: &Path) -> usize {
     0
 }
 
+/// Without archive support nothing is extracted on this machine.
+pub(crate) async fn sweep_abandoned_local_extractions_in(
+    _parent: &Path,
+    _made_before: std::time::SystemTime,
+) -> usize {
+    0
+}
+
 pub(crate) fn is_download_workspace_name(name: &str) -> bool {
     name.len() == 16
         && name
@@ -211,4 +219,9 @@ pub fn is_owned_archive_workspace(_root: &Path) -> bool {
 
 pub(crate) fn is_owned_archive_workspace_handle(_root: &Path, _directory: &std::fs::File) -> bool {
     false
+}
+
+/// Without archive support no workspace is ever made, so none is read.
+pub(crate) fn archive_workspace_is_readable(_root: &Path) -> AppResult<bool> {
+    Ok(false)
 }

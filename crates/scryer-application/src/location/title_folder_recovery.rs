@@ -5,7 +5,8 @@ mod execute;
 mod tests;
 
 use super::model::*;
-use crate::disk::{Disk, EntryKind, PathReading, Visited};
+use crate::disk::{Disk, EntryKind, NameRead, PathFaultCause, PathReading, Visited};
+use crate::fs_safety::{ShareUnread, settled_reading, share_failure, share_not_connected};
 use crate::stored_paths::{folder_paths_match, path_to_stored_string, stored_path_to_path_buf};
 use crate::title_folder_rules::{
     path_is_strictly_within, stored_path_is_inside_folder, title_folder_from_media_paths,
@@ -116,6 +117,15 @@ fn relay_disk_failure(error: &crate::disk::DiskError) -> AppError {
     AppError::validation_refused(error.reason(), error.to_string())
 }
 
+/// A folder that could not be listed: on a share the typed refusal, on a
+/// local disk the failure in its own words.
+fn relay_listing_failure(directory: &Path, error: crate::disk::DiskError) -> AppError {
+    match share_failure(directory, error) {
+        Ok(unread) => unread.into(),
+        Err(error) => relay_failure(error.to_string()),
+    }
+}
+
 /// A reading that does not say what is at a path, relayed as its reason, with
 /// the reason code the reading carries: why it could not be taken, when the
 /// disk said, else what it lacks.
@@ -141,6 +151,7 @@ async fn listed<T: Send + 'static>(
     mut read: impl FnMut(&Visited) -> ControlFlow<T, T> + Send + 'static,
 ) -> AppResult<(Vec<(PathBuf, T)>, AppResult<()>)> {
     let disk = Disk::process();
+    let listing = directory.to_path_buf();
     let visit = disk.visit(
         directory,
         (Vec::new(), Ok(())),
@@ -150,7 +161,7 @@ async fn listed<T: Send + 'static>(
                 stopped => {
                     *end = Err(match stopped {
                         Ok(_) => fail(limit.0, limit.1),
-                        Err(error) => relay_failure(error.to_string()),
+                        Err(error) => relay_listing_failure(&listing, error),
                     });
                     return ControlFlow::Break(());
                 }
@@ -165,7 +176,7 @@ async fn listed<T: Send + 'static>(
     );
     visit
         .await
-        .map_err(|error| relay_failure(error.to_string()))
+        .map_err(|error| relay_listing_failure(directory, error))
 }
 
 fn path_key(path: &str) -> String {
@@ -290,16 +301,136 @@ pub fn validate_catalog(plan: &RecoveryPlan, catalog: &RecoveryCatalog) -> AppRe
     Ok(())
 }
 
+/// Whether a network share, connected now, holds `path`. Reads the mounts
+/// alone.
+fn on_share(path: &Path) -> bool {
+    Disk::process().is_on_network_share(path)
+}
+
 /// Reject links in every existing component, including Windows junctions.
 /// Missing final components are allowed only for a destination about to be created.
-#[allow(clippy::disallowed_methods)] // disk-guard: Windows reparse attribute
 pub(crate) async fn inspect_path(path: &Path, allow_missing: bool) -> AppResult<()> {
+    inspect(path, allow_missing).await.map(|_| ())
+}
+
+/// [`inspect_path`] of a local path whose version is read next; that read
+/// inspects a path on a share itself.
+async fn inspect_before_version(path: &Path) -> AppResult<()> {
+    if on_share(path) {
+        return Ok(());
+    }
+    inspect_path(path, false).await
+}
+
+/// What an inspection that refused nothing learned of the path itself.
+enum Inspected {
+    /// A local path; the walk keeps none of its reads.
+    Local,
+    /// The server says nothing is at the path, or at a folder above it.
+    ShareMissing,
+    ShareFound(NameRead),
+}
+
+/// Why a path on a share was not accepted.
+enum ShareStop {
+    /// One of its components below the start is a link.
+    Link,
+    Unread(ShareUnread),
+}
+
+/// Read each component of `path` below `above`, a folder on a mounted share,
+/// refusing the first that is a link, and answer with the read of the last;
+/// `None` when one of them is not there. The server's own folder is no link
+/// of the share's, so the walk starts below it. Round trips: one per
+/// component; one of `above` itself when `path` is `above`.
+async fn walk_share(above: &Path, path: &Path) -> Result<Option<NameRead>, ShareStop> {
+    let disk = Disk::process();
+    let mut current = above.to_path_buf();
+    let mut below = path
+        .strip_prefix(above)
+        .unwrap_or(Path::new(""))
+        .components();
+    let mut next = below.next();
+    loop {
+        if let Some(component) = next {
+            current.push(component);
+        }
+        next = below.next();
+        let read = match disk.read_name(&current).await {
+            Ok(read) => read,
+            Err(fault) if fault.cause() == PathFaultCause::Missing => return Ok(None),
+            Err(fault) => return Err(ShareStop::Unread(ShareUnread::new(&current, fault))),
+        };
+        if read.kind == EntryKind::Symlink {
+            return Err(ShareStop::Link);
+        }
+        if next.is_none() {
+            return Ok(Some(read));
+        }
+    }
+}
+
+impl From<ShareStop> for AppError {
+    fn from(stop: ShareStop) -> Self {
+        match stop {
+            ShareStop::Link => fail(
+                crate::LocationReason::RecoverySymlinkForbidden,
+                "Recovery does not follow symbolic links",
+            ),
+            ShareStop::Unread(unread) => unread.into(),
+        }
+    }
+}
+
+/// Inspect `path`, on a mounted share, below `above`, a folder of the same
+/// share the caller has settled. Links above it are the caller's to judge.
+/// `None` when nothing is there.
+pub(crate) async fn inspect_share_path_below(
+    above: &Path,
+    path: &Path,
+) -> AppResult<Option<NameRead>> {
+    Ok(walk_share(above, path).await?)
+}
+
+async fn inspect(path: &Path, allow_missing: bool) -> AppResult<Inspected> {
     if !path.is_absolute() {
         return Err(fail(
             crate::LocationReason::RecoveryNativeAbsolutePathRequired,
             "Recovery requires an absolute native filesystem path",
         ));
     }
+    let Some(share) = Disk::process().network_share_root_of(path) else {
+        return inspect_local(path, allow_missing)
+            .await
+            .map(|()| Inspected::Local);
+    };
+    let is_dots = |component| {
+        matches!(
+            component,
+            std::path::Component::ParentDir | std::path::Component::CurDir
+        )
+    };
+    if path.components().any(is_dots) {
+        return Err(fail(
+            crate::LocationReason::RecoveryDotSegmentPathForbidden,
+            "Recovery does not follow dot-segment paths",
+        ));
+    }
+    match walk_share(&share, path).await? {
+        Some(read) => Ok(Inspected::ShareFound(read)),
+        None if allow_missing => Ok(Inspected::ShareMissing),
+        None => Err(fail(
+            crate::LocationReason::RecoveryPathUnavailable,
+            format!(
+                "Recovery path is unavailable: nothing is at {}",
+                path.display()
+            ),
+        )),
+    }
+}
+
+#[allow(clippy::disallowed_methods)] // disk-guard: Windows reparse attribute
+async fn inspect_local(path: &Path, allow_missing: bool) -> AppResult<()> {
     let mut current = PathBuf::new();
     for component in path.components() {
         if matches!(
@@ -337,7 +468,19 @@ pub(crate) async fn inspect_path(path: &Path, allow_missing: bool) -> AppResult<
                     ));
                 }
             }
-            Err(e) if allow_missing && e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                // Nothing is known of a file whose share is not connected.
+                if let Some(unread) = share_not_connected(path).await {
+                    return Err(unread.into());
+                }
+                if allow_missing {
+                    return Ok(());
+                }
+                return Err(fail(
+                    crate::LocationReason::RecoveryPathUnavailable,
+                    format!("Recovery path is unavailable: {e}"),
+                ));
+            }
             Err(e) => {
                 return Err(fail(
                     crate::LocationReason::RecoveryPathUnavailable,
@@ -357,6 +500,47 @@ const RECOVERY_IDENTITY_FIELDS: usize = 4;
 #[cfg(not(unix))]
 const RECOVERY_IDENTITY_FIELDS: usize = 2;
 
+/// Starts the recovery version of a file on a network share; the disk
+/// service's stored mark follows. No version of a local file starts so.
+const SHARE_VERSION_PREFIX: &str = "share:";
+
+/// The recovery version of a file on a share, from its inspection's own read.
+/// Refused where the server gives no file number that can be told again:
+/// a local file's version always carries one.
+fn share_file_version(read: &NameRead) -> AppResult<String> {
+    if read.kind != EntryKind::File {
+        return Err(fail(
+            crate::LocationReason::RecoveryRegularFileRequired,
+            "Recovery requires a regular file",
+        ));
+    }
+    let record = Disk::process().numbered_record(&read.mark).ok_or_else(|| {
+        fail(
+            crate::LocationReason::RecoveryFileIdentityUnavailable,
+            "Filesystem identity is unavailable",
+        )
+    })?;
+    Ok(format!("{SHARE_VERSION_PREFIX}{record}"))
+}
+
+/// The disk service's record in a share file's recovery version; `None` for
+/// a local file's.
+fn share_record(version: &str) -> Option<&str> {
+    version.strip_prefix(SHARE_VERSION_PREFIX)
+}
+
+/// Whether a source and a destination with these versions are one file. Two
+/// names of one local file read alike whole; on a share the server's file
+/// numbers say it.
+fn versions_name_one_file(source: &str, destination: &str) -> bool {
+    source == destination
+        || share_record(source)
+            .zip(share_record(destination))
+            .is_some_and(|(source, destination)| {
+                Disk::process().records_number_one_file(source, destination)
+            })
+}
+
 /// A recovery receipt's version of the regular file at `path`: its file
 /// numbers, then [`super::resolution::file_version`]. The spelling is the
 /// one every earlier build wrote, so receipts of either age read alike; they
@@ -364,9 +548,12 @@ const RECOVERY_IDENTITY_FIELDS: usize = 2;
 /// disk service's read, taken from the version itself.
 ///
 /// Probes: [`inspect_path`]'s, one read of the name, and on Windows one read
-/// of its file numbers.
+/// of its file numbers. On a network share, [`inspect_path`]'s alone, and
+/// the version is [`share_file_version`]'s.
 async fn recovery_file_version(path: &Path) -> AppResult<String> {
-    inspect_path(path, false).await?;
+    if let Inspected::ShareFound(read) = inspect(path, false).await? {
+        return share_file_version(&read);
+    }
     let mark = crate::disk::Disk::process()
         .fingerprint(path)
         .await
@@ -420,8 +607,16 @@ async fn recovery_file_version(path: &Path) -> AppResult<String> {
 /// file, never another. The file's own version is then held as every stored
 /// version is, by [`super::resolution::version_still_holds`]: read whole
 /// where its numbers say one file, by length and modification time where
-/// they do not. No probe.
+/// they do not. A file on a share has to be the same file by its numbers and
+/// read alike whole: there is no second evidence to fall back on. No probe.
 pub(super) fn recovery_version_holds(actual: &str, recorded: &str) -> bool {
+    match (share_record(actual), share_record(recorded)) {
+        (Some(now), Some(then)) => {
+            return Disk::process().numbered_record_holds(now, then);
+        }
+        (Some(_), None) | (None, Some(_)) => return false,
+        (None, None) => {}
+    }
     let own_version = |version: &'_ str| -> Option<String> {
         let mut fields = version.splitn(RECOVERY_IDENTITY_FIELDS + 1, ':');
         for _ in 0..RECOVERY_IDENTITY_FIELDS {
@@ -497,6 +692,7 @@ async fn folder_matches(title: &Title, path: &Path) -> AppResult<bool> {
     folder_identity_matches(title, path, false).await
 }
 
+/// `path` was inspected by the caller, or listed as a folder.
 async fn folder_identity_matches(
     title: &Title,
     path: &Path,
@@ -518,13 +714,17 @@ async fn folder_identity_matches(
     for name in ["tvshow.nfo", "movie.nfo"] {
         let file = path.join(name);
         let content: AppResult<Option<String>> = async {
-            let reading = Disk::process().uncached(&file).await;
+            let reading = settled_reading(&file).await?;
             match reading.exists() {
                 Some(true)
                     if reading.is(EntryKind::File)
                         && reading.size().is_some_and(|len| len <= 1024 * 1024) =>
                 {
-                    inspect_path(&file, false).await?;
+                    // On a share the caller inspected the folder, and the
+                    // reading says the name itself is no link.
+                    if !on_share(&file) {
+                        inspect_path(&file, false).await?;
+                    }
                     Disk::process()
                         .read_to_string(&file)
                         .await
@@ -601,6 +801,62 @@ async fn folder_identity_matches(
     Ok(external_ids_match(title, &ids))
 }
 
+/// The version of a planned source that is there with its catalog length;
+/// `None` when the disk or the server says it is gone, and an error when
+/// neither is known.
+async fn planned_source_version(source: &Path, size: u64) -> AppResult<Option<String>> {
+    let changed = || {
+        fail(
+            crate::LocationReason::RecoverySourceChanged,
+            "Source size or type changed",
+        )
+    };
+    if on_share(source) {
+        return match inspect(source, true).await? {
+            Inspected::ShareFound(read) if read.kind != EntryKind::File || read.size != size => {
+                Err(changed())
+            }
+            Inspected::ShareFound(read) => share_file_version(&read).map(Some),
+            Inspected::ShareMissing => Ok(None),
+            // The share was disconnected between the two looks at the mounts.
+            Inspected::Local => Err(fail(
+                crate::LocationReason::RecoveryPathUnavailable,
+                "Recovery path is unavailable",
+            )),
+        };
+    }
+    let reading = settled_reading(source).await?;
+    match reading.exists() {
+        Some(true) => {
+            inspect_path(source, false).await?;
+            if !reading.is(EntryKind::File) || reading.size() != Some(size) {
+                return Err(changed());
+            }
+            recovery_file_version(source).await.map(Some)
+        }
+        Some(false) => Ok(None),
+        None => Err(unreadable(reading)),
+    }
+}
+
+/// What is at a generated destination; `None` when the disk or the server
+/// says nothing is. On a share this is an inspection of the path too.
+async fn generated_destination_kind(path: &Path) -> AppResult<Option<EntryKind>> {
+    if on_share(path) {
+        match inspect(path, true).await? {
+            Inspected::ShareFound(read) => return Ok(Some(read.kind)),
+            Inspected::ShareMissing => return Ok(None),
+            Inspected::Local => {}
+        }
+    }
+    let reading = settled_reading(path).await?;
+    match reading.exists() {
+        Some(false) => Ok(None),
+        Some(true) => Ok(reading.kind()),
+        None => Err(unreadable(reading)),
+    }
+}
+
 /// What identifies a missing source's file in the destination.
 enum MissingSourceMatch<'a> {
     /// Its recorded full hash; every file of its length is read.
@@ -619,17 +875,24 @@ async fn locate_hashed_destination(
     let mut pending = vec![folder.to_path_buf()];
     let mut found = None;
     let mut seen = 0usize;
+    // A share's listing says what each entry is and how long it is, so only
+    // the first folder is inspected there.
+    let listing_answers = on_share(folder);
     while let Some(directory) = pending.pop() {
-        inspect_path(&directory, false).await?;
+        if !listing_answers || directory == folder {
+            inspect_path(&directory, false).await?;
+        }
         let limit = (
             crate::LocationReason::RecoveryContentDiscoveryLimitReached,
             "Content discovery limit reached",
         );
         let budget = MAX_DISCOVERY_ENTRIES - seen;
-        let (entries, end) =
-            listed(&directory, budget, limit, |_| ControlFlow::Continue(())).await?;
+        let (entries, end) = listed(&directory, budget, limit, move |entry| {
+            ControlFlow::Continue(listing_answers.then(|| (entry.kind(), entry.len())))
+        })
+        .await?;
         seen += entries.len();
-        for (path, ()) in entries {
+        for (path, facts) in entries {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             if name == ".scryer-recycle"
                 || name == crate::ARCHIVE_EXTRACTION_DIR_NAME
@@ -643,16 +906,29 @@ async fn locate_hashed_destination(
             {
                 continue;
             }
-            inspect_path(&path, false).await?;
-            let reading = Disk::process().uncached(&path).await;
-            if reading.exists().is_none() {
-                return Err(unreadable(reading));
-            }
-            if reading.is(EntryKind::Directory) {
+            let (kind, length) = match facts {
+                Some((kind, length)) => {
+                    let kind = kind.map_err(|error| relay_disk_failure(&error))?;
+                    if kind == EntryKind::Symlink {
+                        return Err(ShareStop::Link.into());
+                    }
+                    let length = length.map_err(|error| relay_disk_failure(&error))?;
+                    (Some(kind), Some(length))
+                }
+                None => {
+                    inspect_path(&path, false).await?;
+                    let reading = settled_reading(&path).await?;
+                    if reading.exists().is_none() {
+                        return Err(unreadable(reading));
+                    }
+                    (reading.kind(), reading.size())
+                }
+            };
+            if kind == Some(EntryKind::Directory) {
                 pending.push(path);
                 continue;
             }
-            if !reading.is(EntryKind::File) || reading.size() != Some(size) {
+            if kind != Some(EntryKind::File) || length != Some(size) {
                 continue;
             }
             let hash = match wanted {
@@ -822,7 +1098,11 @@ impl AppUseCase {
                 .iter()
                 .all(|m| unambiguous_layout(&implied, &m.file_path))
         {
-            folder_identity_matches(&plan.title, &stored_path_to_path_buf(&implied), true).await?;
+            let folder = stored_path_to_path_buf(&implied);
+            if on_share(&folder) {
+                inspect_path(&folder, true).await?;
+            }
+            folder_identity_matches(&plan.title, &folder, true).await?;
             candidates.insert(path_key(&implied), implied);
         }
         let mut seen = 0usize;
@@ -857,7 +1137,11 @@ impl AppUseCase {
                 {
                     continue;
                 }
-                inspect_path(&folder, false).await?;
+                // On a share the root was inspected and its listing says this
+                // is a folder and no link.
+                if !on_share(&folder) {
+                    inspect_path(&folder, false).await?;
+                }
                 if folder_matches(&plan.title, &folder).await? {
                     let folder = path_to_stored_string(&folder);
                     candidates.insert(path_key(&folder), folder);
@@ -986,23 +1270,8 @@ impl AppUseCase {
                     )
                 })?)
             };
-            let reading = Disk::process().uncached(&source).await;
-            let source_version = match reading.exists() {
-                Some(true) => {
-                    inspect_path(&source, false).await?;
-                    if !reading.is(EntryKind::File)
-                        || reading.size() != Some(media.size_bytes.max(0) as u64)
-                    {
-                        return Err(fail(
-                            crate::LocationReason::RecoverySourceChanged,
-                            "Source size or type changed",
-                        ));
-                    }
-                    Some(recovery_file_version(&source).await?)
-                }
-                Some(false) => None,
-                None => return Err(unreadable(reading)),
-            };
+            let source_version =
+                planned_source_version(&source, media.size_bytes.max(0) as u64).await?;
             let expected_hash = media
                 .content_hashes
                 .as_ref()
@@ -1108,19 +1377,21 @@ impl AppUseCase {
             return Ok(());
         }
         let path = stored_path_to_path_buf(destination);
-        let reading = Disk::process().uncached(&path).await;
-        match reading.exists() {
-            Some(false) => return Ok(()),
-            None => return Err(unreadable(reading)),
-            Some(true) if !reading.is(EntryKind::Directory) => {
+        match generated_destination_kind(&path).await? {
+            None => return Ok(()),
+            Some(EntryKind::Directory) => {}
+            Some(_) => {
                 return Err(fail(
                     crate::LocationReason::RecoveryGeneratedDestinationNotDirectory,
                     "Generated destination is not a directory",
                 ));
             }
-            Some(true) => {}
         }
-        inspect_path(&path, false).await?;
+        // On a share the kind came from an inspection.
+        let shared = on_share(&path);
+        if !shared {
+            inspect_path(&path, false).await?;
+        }
         let store = &self.services.library.location_operations;
         let previous = store
             .get_location_operation_plan_json(&plan.operation_id())
@@ -1175,7 +1446,9 @@ impl AppUseCase {
         )
         .await?;
         for (entry_path, owned) in entries {
-            inspect_path(&entry_path, false).await?;
+            if !shared {
+                inspect_path(&entry_path, false).await?;
+            }
             if !owned.map_err(|error| relay_failure(error.to_string()))? {
                 return Err(fail(
                     crate::LocationReason::RecoveryDestinationUnrelatedContent,

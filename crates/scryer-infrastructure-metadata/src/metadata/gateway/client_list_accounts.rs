@@ -78,14 +78,12 @@ impl HttpListAccountAuthGateway {
         client_identifier: String,
     ) -> AppResult<Self> {
         require_value(&client_identifier, 512)?;
-        let http = Client::builder()
-            .timeout(REQUEST_TIMEOUT)
-            .connect_timeout(Duration::from_secs(10))
-            .redirect(reqwest::redirect::Policy::none())
-            .retry(reqwest::retry::never())
-            .user_agent(concat!("Scryer/list-oauth/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .map_err(|_| failure(AuthFailure::TransportUnavailable))?;
+        let http = scryer_outbound_http::single_shot_reqwest_client(
+            REQUEST_TIMEOUT,
+            Duration::from_secs(10),
+            concat!("Scryer/list-oauth/", env!("CARGO_PKG_VERSION")),
+        )
+        .map_err(|_| failure(AuthFailure::TransportUnavailable))?;
         Ok(Self {
             gateway,
             http,

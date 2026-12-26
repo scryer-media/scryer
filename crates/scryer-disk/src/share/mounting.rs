@@ -14,7 +14,9 @@ use super::driver::{Connect, run};
 use super::failure::ShareFailure;
 use super::{ShareBackend, ShareTimings};
 use crate::capacity::FilesystemSpace;
-use crate::network::{NetworkShare, ShareProblem};
+use crate::network::{
+    NetworkShare, NetworkShareCheck, ShareProblem, ShareProtection, ShareProtectionCause,
+};
 
 /// The most addresses of one name that are tried.
 const MOST_ADDRESSES: usize = 4;
@@ -99,7 +101,7 @@ impl ShareBackend {
 }
 
 /// [`crate::Disk::check_network_share`].
-pub(crate) fn check(share: &NetworkShare) -> Result<FilesystemSpace, ShareProblem> {
+pub(crate) fn check(share: &NetworkShare) -> Result<NetworkShareCheck, ShareProblem> {
     let timings = ShareTimings::default();
     let dialled = Dialled {
         share: share.clone(),
@@ -107,16 +109,42 @@ pub(crate) fn check(share: &NetworkShare) -> Result<FilesystemSpace, ShareProble
     let answer = run(timings.connect + timings.call, async move {
         let share = dialled.connect().await?;
         let space = share.free_space().await;
+        // Read after a call, which can change what protects the connection.
+        let connection = share.capabilities();
         share.close().await;
-        space
+        space.map(|space| (space, connection.protection, connection.protection_cause))
     });
     match answer {
-        Ok(Ok(space)) => Ok(FilesystemSpace {
-            total_bytes: space.total_bytes,
-            available_bytes: space.free_bytes,
+        Ok(Ok((space, protection, cause))) => Ok(NetworkShareCheck {
+            space: FilesystemSpace {
+                total_bytes: space.total_bytes,
+                available_bytes: space.free_bytes,
+            },
+            protection: protected(protection),
+            protection_cause: protection_cause(cause),
         }),
         Ok(Err(error)) => Err(problem(&ShareFailure::Share(error)).unwrap_or(ShareProblem::Other)),
         Err(failure) => Err(problem(&failure).unwrap_or(ShareProblem::Other)),
+    }
+}
+
+fn protected(protection: smb_share::Protection) -> ShareProtection {
+    match protection {
+        smb_share::Protection::Encrypted => ShareProtection::Encrypted,
+        smb_share::Protection::Signed => ShareProtection::Signed,
+        smb_share::Protection::Unprotected => ShareProtection::Unprotected,
+    }
+}
+
+fn protection_cause(cause: smb_share::ProtectionCause) -> ShareProtectionCause {
+    use smb_share::ProtectionCause as Cause;
+    match cause {
+        Cause::CallerRequired => ShareProtectionCause::RequiredHere,
+        Cause::ServerRequired => ShareProtectionCause::RequiredByServer,
+        Cause::SlowSigning => ShareProtectionCause::FasterThanSigning,
+        Cause::EncryptionRefused => ShareProtectionCause::EncryptionNotAnswered,
+        Cause::NothingMoreAsked => ShareProtectionCause::NothingMoreAsked,
+        Cause::NoKey => ShareProtectionCause::NoAccount,
     }
 }
 
@@ -165,13 +193,10 @@ fn problem(failure: &ShareFailure) -> Option<ShareProblem> {
             ShareError::ServerUnresponsive => ShareProblem::TimedOut,
             ShareError::SignInRefused => ShareProblem::SignInRefused,
             ShareError::GuestRefused => ShareProblem::GuestOnly,
+            ShareError::SessionRefused => ShareProblem::SessionRefused,
             ShareError::EncryptionUnavailable => ShareProblem::EncryptionUnavailable,
+            ShareError::EncryptionRequired => ShareProblem::EncryptionRequired,
             ShareError::ShareNotFound => ShareProblem::ShareNotFound,
-            // The server takes no session from this account, or none without
-            // one, so no file on the share was asked about.
-            ShareError::SessionRefused | ShareError::EncryptionRequired => {
-                ShareProblem::AccessDenied
-            }
             ShareError::Tampered | ShareError::Malformed => ShareProblem::BadAnswer,
             ShareError::AccessDenied
             | ShareError::NotFound
@@ -187,9 +212,14 @@ fn problem(failure: &ShareFailure) -> Option<ShareProblem> {
             | ShareError::NameInvalid(_)
             | ShareError::LinksUnsupported
             | ShareError::CopyUnsupported
+            | ShareError::SourceChanged
+            | ShareError::CopyIncomplete { .. }
             | ShareError::DifferentShare
             | ShareError::TooLarge { .. }
+            | ShareError::FieldTooLong { .. }
             | ShareError::ShortWrite { .. }
+            | ShareError::UploadInterrupted
+            | ShareError::RangeUnknown { .. }
             | ShareError::FlushUnsupported
             | ShareError::SparseUnsupported
             | ShareError::ReserveUnsupported
@@ -212,10 +242,18 @@ mod tests {
         assert_eq!(problem_of(&unreachable), Some(ShareProblem::HostNotFound));
         let signed_out: io::Error = ShareFailure::Share(ShareError::SignInRefused).into();
         assert_eq!(problem_of(&signed_out), Some(ShareProblem::SignInRefused));
-        for refused in [ShareError::SessionRefused, ShareError::EncryptionRequired] {
-            let refused: io::Error = ShareFailure::Share(refused).into();
-            assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
-            assert_eq!(problem_of(&refused), Some(ShareProblem::AccessDenied));
+        let no_session: io::Error = ShareFailure::Share(ShareError::SessionRefused).into();
+        assert_eq!(problem_of(&no_session), Some(ShareProblem::SessionRefused));
+        let no_key: io::Error = ShareFailure::Share(ShareError::EncryptionRequired).into();
+        assert_eq!(problem_of(&no_key), Some(ShareProblem::EncryptionRequired));
+        for of_a_file in [
+            ShareError::IsALink,
+            ShareError::SourceChanged,
+            ShareError::CopyIncomplete { copied: 1, len: 2 },
+            ShareError::CopyUnsupported,
+        ] {
+            let error: io::Error = ShareFailure::Share(of_a_file.clone()).into();
+            assert_eq!(problem_of(&error), None, "{of_a_file:?}");
         }
         let waiting: io::Error = ShareFailure::Waiting.into();
         assert_eq!(problem_of(&waiting), Some(ShareProblem::Unreachable));

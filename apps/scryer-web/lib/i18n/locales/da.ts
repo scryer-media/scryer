@@ -38,6 +38,8 @@ const da: LocaleDictionary = {
     "Scryer har ikke tilladelse til at læse en konfliktfil eller -mappe.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "En konfliktfil eller -mappe kunne ikke læses. Kontrollér adgangen til lageret, og opdater forhåndsvisningen.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Mapper på et netværksshare kan ikke samles.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Forhåndsvisningen af konflikten kunne ikke forberedes. Opdater forhåndsvisningen, og se serverens logfiler, hvis det stadig mislykkes.",
   "pendingImports.conflict.actionableCount":
@@ -107,7 +109,7 @@ const da: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Behold én mappe",
   "settings.copyVerificationTitle": "Verificering af kopier",
   "settings.copyVerificationScope":
-    "Gælder import fra downloadklienter og flytning af biblioteker og rodmapper. »Hurtig« er standard. Vælg »Fuld«, når du flytter fra en disk, du vil slette.",
+    "Gælder import fra downloadklienter og flytning af biblioteker og rodmapper. »Hurtig« er standard.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Mediet kunne ikke verificeres, så det kan ikke erstatte en eksisterende biblioteksfil.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -303,6 +305,26 @@ const da: LocaleDictionary = {
     "Arkivudpakning er blokeret, indtil du prøver igen",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Titelmappen kræver opmærksomhed",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Den færdige download findes ikke på sin placering.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Adgang til den færdige download blev nægtet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Netværkssharet med den færdige download er ikke forbundet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Serveren med den færdige download kan ikke nås.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Serveren med den færdige download afviste forbindelsen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Læsning af den færdige download fik timeout.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Forbindelsen til serveren blev afbrudt under læsning af den færdige download.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Serveren afviste login til netværkssharet.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Serveren har ikke noget netværksshare med det navn.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Den færdige download kunne ikke læses.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Listeudbyderen bad om færre forespørgsler.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "Listeudbyderen kunne ikke nås.",
@@ -1204,6 +1226,16 @@ const da: LocaleDictionary = {
     "En konfigureret medierodmappe er ikke tilgængelig.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "En konfigureret medierodmappe kan ikke læses.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Netværkssharet giver ikke adgang til denne sti.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Denne fil ligger på et netværksshare, som ikke oplyser, om filen har andre hårde links, så den blev beholdt.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Netværkssharet er ikke forbundet.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Netværkssharet svarede ikke.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Denne sti på netværkssharet kunne ikke læses.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API-stifinderen er deaktiveret.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Dublet af adgangstilstand for API-stifinderen.",
@@ -1423,6 +1455,8 @@ const da: LocaleDictionary = {
     "Metadata for arkivets kilde skal angive en almindelig fil.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Arkivets kilde er ikke en almindelig mappe.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Arkiver på et netværksshare kan ikke udpakkes. Downloaden skal ligge i en lokal mappe.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Arkivets kilde må ikke være et symbolsk link.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -1636,6 +1670,8 @@ const da: LocaleDictionary = {
     "Nægter at opgradere, fordi den gamle fil ligger uden for de nuværende medierodmapper; behold den gamle rodmappe konfigureret, indtil eksisterende filer er flyttet, erstattet eller slettet.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Ejerskabet af indholdsmappen er ikke verificeret; nægter at slette en delt mappe.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Mappen på netværkssharet, som denne download blev importeret fra, fører ikke længere til den gemte placering; filerne blev beholdt.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Indholdet overlapper en papirkurvsrodmappe.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -5984,11 +6020,11 @@ const da: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elementer i .scry-ex-mapperne i biblioteksrodmapper, som ikke er lavet af Scryer og bliver liggende: {{unmarked}}",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Weaver-downloadklienter, hvis forbindelse Weaver har afsluttet: {{clients}}. Forbind dem igen i indstillingerne for downloadklienter.",
+    "Weaver-downloadklienter, hvis forbindelse Weaver har afsluttet: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver-downloadklienter, hvis Weaver ikke længere kender Scryer: {{clients}}. Forbind dem igen i indstillingerne for downloadklienter.",
+    "Weaver-downloadklienter, hvis Weaver ikke længere kender Scryer: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Weaver-downloadklienter, der nu peger på en anden Weaver end den, de blev forbundet til: {{clients}}. Forbind dem igen i indstillingerne for downloadklienter.",
+    "Weaver-downloadklienter, der nu peger på en anden Weaver end den, de blev forbundet til: {{clients}}.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titler: {{titles}}, biblioteker: {{libraries}} med en medietype, som denne version af Scryer ikke kan læse. Der gøres intet for dem, og deres filer bliver liggende.",
   "jobs.triggerSource.manual": "Manuel",
@@ -7495,6 +7531,8 @@ const da: LocaleDictionary = {
     "Titelmappen skal genoprettes",
   "pendingImports.invalidOwnershipHelp":
     "Denne titel gør fejlagtigt krav på en biblioteksrod eller dens overmappe. Se genopretning af titelmapper under Aktivitet. De originale filer bevares; flyt ikke filer ind i den registrerede rod.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Intet metadataresultat matchede tæt nok",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titlen ejer allerede en anden mappe",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -10239,7 +10277,7 @@ const da: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "Downloadklienten afviste denne download.",
   "plugins.failure.pathNotWritable":
-    "Pluginnet kunne ikke skrive til den konfigurerede mappe. Kontrollér, at den findes og er skrivbar.",
+    "Pluginnet kunne ikke skrive til den konfigurerede mappe.",
   "plugins.failure.unknown": "Pluginnet rapporterede et problem: {{code}}.",
   "status.testingIndexerConnection": "Tester forbindelse…",
   "status.indexerConnectionTestPassed": "Test af indekserforbindelse lykkedes.",
@@ -11210,6 +11248,7 @@ const da: LocaleDictionary = {
   "history.placement": "Placering",
   "history.placementHardLink": "Hårdt linket",
   "history.placementCopy": "Kopieret",
+  "history.placementServerCopy": "Kopieret af serveren",
   "history.placementSymlink": "Symbolsk linket",
   "history.placementRenamed": "Flyttet på plads",
   "history.placementAlreadyPresent": "Allerede i biblioteket",
@@ -17435,20 +17474,20 @@ const da: LocaleDictionary = {
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Afslut login i den browser, hvor du startede.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Denne Weaver understøtter ikke forbindelse. Brug en API-nøgle.",
+    "Denne Weaver understøtter ikke forbindelse.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver kunne ikke nås.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Kun en Weaver-downloadklient kan forbindes på denne måde.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "Downloadklientens adresse er ikke gyldig.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "Weaver-adressen til din browser er ikke gyldig. Angiv en fuld http- eller https-adresse.",
+    "Weaver-adressen til din browser er ikke gyldig.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Åbn Scryer på dens offentlige URL for at forbinde, eller ret den offentlige URL i indstillingerne.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "Forbindelsen udløb eller blev startet i en anden browser. Forbind igen.",
+    "Forbindelsen udløb eller blev startet i en anden browser.",
   "error.reason.WEAVER_LINK_BUSY":
-    "For mange forbindelser venter på svar. Prøv igen om lidt.",
+    "For mange forbindelser venter på svar.",
   "error.reason.WEAVER_LINK_DENIED": "Adgangen blev afvist i Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver afviste anmodningen om at forbinde.",
@@ -17459,13 +17498,13 @@ const da: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver sendte et svar, som Scryer ikke kan bruge.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver afsluttede denne forbindelse. Forbind igen.",
+    "Weaver afsluttede denne forbindelse.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver kender ikke længere Scryer. Forbind igen.",
+    "Weaver kender ikke længere Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Adressen peger nu på en anden Weaver end den, der blev forbundet. Forbind igen.",
+    "Adressen peger nu på en anden Weaver end den, der blev forbundet.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver tillader ikke en forbundet app at gøre dette. Opdater Weaver.",
+    "Weaver tillader ikke en forbundet app at gøre dette.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer kunne ikke fuldføre forbindelsen.",
   "sso.issuerChangeTitle": "Skift udsteder?",
   "sso.issuerChangeConfirm":
@@ -17589,6 +17628,166 @@ const da: LocaleDictionary = {
     "OCR-starttidspunktet skal være et klokkeslæt i formatet HH:MM.",
   "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
     "OCR-kørselslængden skal være fra 1 til 24 timer.",
+  "pairing.title": "Andre enheder",
+  "pairing.addDevice": "Tilføj en enhed",
+  "pairing.instructions": "Scan koden, eller åbn denne adresse og indtast koden nedenfor.",
+  "pairing.newCodeIn": "Ny kode om {{time}}",
+  "pairing.paused": "Parring er sat på pause efter for mange forkerte koder. En ny kode vises om {{time}}.",
+  "pairing.networkOff": "Scryer lytter kun til denne enhed.",
+  "pairing.noDevices": "Ingen andre enheder er parret.",
+  "pairing.deviceLabel": "{{browser}} på {{platform}}",
+  "pairing.unknownDevice": "Ukendt enhed",
+  "pairing.added": "Tilføjet {{date}}",
+  "pairing.qrLabel": "QR-kode til parring",
+  "pairing.failed": "Noget gik galt.",
+  "pairing.enterTitle": "Par denne enhed",
+  "pairing.enterDescription": "Indtast koden, der vises på den enhed, der kører Scryer, under Indstillinger, Sikkerhed.",
+  "pairing.codeLabel": "Parringskode",
+  "pairing.pair": "Par",
+  "pairing.pairing": "Parrer…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Der tilbydes ingen parringskode.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG": "Det er ikke koden på skærmen.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "For mange forkerte koder.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "For mange enheder er parret.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Denne enhed blev fjernet.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Kun den enhed, der kører Scryer, kan tilføje eller fjerne enheder.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "En parret enhed kan ikke starte en ny session.",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "TILBAGE",
+  "tvSetup.hintChoose": "Vælg",
+  "tvSetup.hintMove": "Flyt",
+  "tvSetup.hintBack": "Forrige trin",
+  "tvSetup.hintToggle": "Slå til eller fra",
+  "tvSetup.hintItsFolders": "Dens mapper",
+  "tvSetup.hintOpenFolder": "Åbn mappe",
+  "tvSetup.progressCollect": "Bibliotek",
+  "tvSetup.progressStorage": "Lager",
+  "tvSetup.progressQuality": "Kvalitet",
+  "tvSetup.progressDownloader": "Downloader",
+  "tvSetup.progressIndexer": "Indekser",
+  "tvSetup.welcomeTitle": "Sæt Scryer op",
+  "tvSetup.fromPhoneShort": "Fra en telefon",
+  "tvSetup.skip": "Spring over for nu",
+  "tvSetup.recommended": "Anbefalet",
+  "tvSetup.phoneWaiting": "Venter på en telefon eller bærbar",
+  "tvSetup.phoneTitle": "Gør færdig på en telefon eller bærbar",
+  "tvSetup.phoneStep1": "Gå på samme netværk som dette tv",
+  "tvSetup.phoneStep2": "Scan koden",
+  "tvSetup.phoneStep2Note": "Eller åbn adressen i en browser, og skriv koden.",
+  "tvSetup.phoneStep3": "Fortsæt der",
+  "tvSetup.phoneStep3Note": "Telefonen forbliver logget ind. Fjern den når som helst i Indstillinger.",
+  "tvSetup.phoneHere": "Sæt op her i stedet",
+  "tvSetup.pairOrOpen": "eller åbn denne adresse, og skriv koden",
+  "tvSetup.pairNetworkOff": "Scryer svarer kun dette tv indtil videre. En telefon eller bærbar kan være med, når Scryer også svarer på dit hjemmenetværk.",
+  "tvSetup.pairAllow": "Tillad andre enheder",
+  "tvSetup.pairAllowNote": "Scryer genstarter, hvilket tager et par sekunder. En enhed skal stadig bruge koden på denne skærm for at komme ind.",
+  "tvSetup.collectTitle": "Hvad samler du på?",
+  "tvSetup.storageTitle": "Hvor skal dit bibliotek ligge?",
+  "tvSetup.storageOwn": "Scryers egen mappe",
+  "tvSetup.storageInternal": "Intern lagerplads",
+  "tvSetup.storageRoom": "{{available}} ledig af {{total}}",
+  "tvSetup.storageRoomUnknown": "Ledig plads ukendt",
+  "tvSetup.storageSmall": "For lille til et bibliotek",
+  "tvSetup.storageNone": "Ingen lagerplads fundet.",
+  "tvSetup.storagePlanTitle": "Et nyt bibliotek på {{name}}",
+  "tvSetup.storageFits": "Film, der er plads til i 1080p: cirka {{count}}",
+  "tvSetup.storageShared": "En medieserver på dette tv kan læse nye filer med det samme.",
+  "tvSetup.storageOwnPrivate": "Andre apps kan ikke læse denne mappe.",
+  "tvSetup.storageUse": "Brug dette drev",
+  "tvSetup.chooseFolders": "Vælg mapper",
+  "tvSetup.foldersTitle": "Vælg mapperne",
+  "tvSetup.foldersBody": "Til et bibliotek, du allerede har. Scryer læser det, der er, og arkiverer nyt ved siden af.",
+  "tvSetup.foldersChoose": "Vælg en mappe",
+  "tvSetup.foldersChoosing": "Vælger",
+  "tvSetup.foldersChosen": "Valgt",
+  "tvSetup.foldersLeft": "Vælg en mappe til hver for at fortsætte.",
+  "tvSetup.foldersFor": "En mappe til {{name}}",
+  "tvSetup.foldersUp": "En mappe op",
+  "tvSetup.foldersUse": "Brug {{name}}",
+  "tvSetup.foldersNew": "Ny mappe: {{name}}",
+  "tvSetup.foldersTooMany": "Viser de første {{count}} mapper.",
+  "tvSetup.foldersAllChosen": "Alle mapper er valgt.",
+  "tvSetup.qualityTitle": "Hvor godt skal det se ud?",
+  "tvSetup.qualityBody": "Det billede, Scryer går efter. Den tager den bedste udgivelse op til dette niveau og opgraderer, når en bedre dukker op.",
+  "tvSetup.qualityFilmSize": "En film fylder cirka",
+  "tvSetup.qualityFits": "Film, der er plads til, cirka",
+  "tvSetup.qualityCounted": "Regnet ud fra de {{available}}, der er ledige på {{name}}. Film, Serier og Anime kan være forskellige senere, i Indstillinger.",
+  "tvSetup.qualityLater": "Film, Serier og Anime kan være forskellige senere, i Indstillinger.",
+  "tvSetup.scryerDoes": "Finder og arkiverer",
+  "tvSetup.weaverDoes": "Henter",
+  "tvSetup.weaverLooking": "Leder efter Weaver på dette tv…",
+  "tvSetup.weaverHere": "Weaver er på dette tv",
+  "tvSetup.weaverHereBody": "Scryer beder Weaver om adgang. Du siger ja én gang, på Weavers egen skærm, og der er intet at skrive.",
+  "tvSetup.weaverConnect": "Forbind Weaver",
+  "tvSetup.weaverConnected": "Weaver er forbundet",
+  "tvSetup.weaverMay": "Scryer må",
+  "tvSetup.weaverRuns": "Weaver kører",
+  "tvSetup.weaverOnThisTv": "På dette tv",
+  "tvSetup.otherDownloader": "Brug en anden downloader",
+  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent og andre på dit netværk",
+  "tvSetup.downloaderTitle": "Hvad skal hente for Scryer?",
+  "tvSetup.weaverNotInstalled": "Weaver er ikke på dette tv endnu.",
+  "tvSetup.weaverNotStarted": "Weaver er på dette tv, men kører ikke.",
+  "tvSetup.weaverNotAnswering": "Weaver svarer ikke.",
+  "tvSetup.weaverNotRecognised": "Weaver på dette tv accepterer ikke anmodninger fra denne kopi af Scryer.",
+  "tvSetup.weaverNoAddress": "Weaver oplyste ikke, hvor den kører.",
+  "tvSetup.lookAgain": "Se igen",
+  "tvSetup.lookAgainNote": "Weaver er installeret og kører nu",
+  "tvSetup.skipDownloaderNote": "Scryer kan søge, men intet hentes endnu",
+  "tvSetup.weaverWhat": "Usenet og torrents, på dette tv",
+  "tvSetup.indexerTitle": "Ét trin kræver et tastatur",
+  "tvSetup.indexerBody": "En indekser er der, hvor Scryer søger. At tilføje en kræver en adresse og en lang nøgle, så gør det fra en telefon eller bærbar.",
+  "tvSetup.indexerWaiting": "Venter på en indekser",
+  "tvSetup.indexerSaved": "En indekser er gemt",
+  "tvSetup.indexerPaired": "En telefon eller bærbar er parret",
+  "tvSetup.indexerPairedNote": "Tilføj indekseren der, under Indstillinger",
+  "tvSetup.readyTitle": "Scryer er klar",
+  "tvSetup.readyCollecting": "Samler",
+  "tvSetup.readyWeaverHere": "Weaver, på dette tv",
+  "tvSetup.readyAdded": "Tilføjet",
+  "tvSetup.readyDownloaderNone": "Ingen endnu, så intet hentes",
+  "tvSetup.readyIndexerNone": "Ingen endnu, så intet findes",
+  "tvSetup.readyOpen": "Åbn Scryer",
+  "tvSetup.readyAddIndexer": "Tilføj en indekser",
+  "tvApp.rail": "Hovedmenu",
+  "tvApp.newest": "Nyeste i dit bibliotek",
+  "tvApp.recentlyAdded": "Senest tilføjet",
+  "tvApp.seeAll": "Se alle",
+  "tvApp.downloading": "Downloader nu",
+  "tvApp.watchIn": "Se i {{server}}",
+  "tvApp.searchBetter": "Find en bedre udgivelse",
+  "tvApp.searchTitle": "Søg efter den",
+  "tvApp.searchEpisodes": "Søg efter manglende afsnit",
+  "tvApp.searchStarted": "Søger efter {{title}}",
+  "tvApp.searchSeasonStarted": "Søger efter sæson {{number}} af {{title}}",
+  "tvApp.searchFailed": "Søgningen kunne ikke starte",
+  "tvApp.saveFailed": "Det kunne ikke gemmes",
+  "tvApp.loadFailed": "Dette kunne ikke indlæses",
+  "tvApp.emptyHome": "Dit bibliotek er tomt",
+  "tvApp.emptyLibrary": "Intet her endnu",
+  "tvApp.titleGone": "Denne titel er ikke længere i biblioteket",
+  "tvApp.titlesCount": "Titler: {{count}}",
+  "tvApp.onDisk": "På disken: {{size}}",
+  "tvApp.noFile": "Ingen fil endnu",
+  "tvApp.noFileWatching": "Scryer holder øje med en udgivelse.",
+  "tvApp.noFileNotWatching": "Denne titel er ikke overvåget, så Scryer leder ikke efter den.",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "Specialafsnit",
+  "tvApp.episodesHave": "Afsnit: {{have}} af {{expected}}",
+  "tvApp.activityEmpty": "Intet downloades",
+  "tvApp.timeLeft": "{{time}} tilbage",
+  "tvApp.searchPrompt": "Find en titel i dit bibliotek, eller en ny at tilføje",
+  "tvApp.searchNew": "Endnu ikke i dit bibliotek",
+  "tvApp.addOptions": "Muligheder",
+  "tvApp.addTo": "Føj til {{library}}",
+  "tvApp.alreadyInLibrary": "{{name}} er allerede i dit bibliotek",
+  "tvApp.addFailed": "Det kunne ikke tilføjes",
+  "tvApp.tomorrow": "I morgen",
+  "tvApp.calendarEmpty": "Intet i de næste to uger",
+  "tvApp.storageEmpty": "Ingen biblioteksmapper endnu.",
+  "tvApp.seasonEmpty": "Ingen afsnit i denne sæson endnu",
+  "tvApp.searchNewFailed": "Der kunne ikke søges efter nye titler",
+  "tvApp.emptyHomeSearchNote": "Søg efter en film eller en serie for at tilføje den.",
   "label.scrollDownIn": "{{label}}: rul ned",
   "title.metadataInactive": "Metadata inaktive",
   "title.table.ratingScryer": "Scryer-vurdering",
@@ -18385,7 +18584,7 @@ const da: LocaleDictionary = {
   "optical.suggestions.undone":
     "Fortrudt: de foreslåede tilknytninger er fjernet.",
   "networkShares.title": "Netværksshares",
-  "networkShares.help": "Scryer opretter selv forbindelse til et share på en NAS eller en anden computer. Når det er tilføjet, kan du bruge mapper under dets sti til biblioteker og downloads.",
+  "networkShares.help": "Scryer opretter selv forbindelse til et share på en NAS eller en anden computer.",
   "networkShares.empty": "Ingen netværksshares endnu.",
   "networkShares.share": "Share",
   "networkShares.passwordKeep": "Lad feltet stå tomt for at beholde den nuværende adgangskode",
@@ -18395,6 +18594,9 @@ const da: LocaleDictionary = {
   "networkShares.changeAccount": "Skift konto",
   "networkShares.checking": "Kontrollerer…",
   "networkShares.space": "{{available}} ledig af {{total}}",
+  "networkShares.protectionEncrypted": "Krypteret forbindelse",
+  "networkShares.protectionSigned": "Signeret forbindelse, ikke krypteret",
+  "networkShares.protectionUnprotected": "Ubeskyttet forbindelse",
   "networkShares.failed": "Anmodningen om netværksshare mislykkedes.",
   "networkShares.noSharesFound": "Serveren tilbyder ingen shares til denne konto.",
   "error.reason.NETWORK_SHARE_HOST_INVALID": "Serveren skal være et værtsnavn eller en IP-adresse.",
@@ -18402,29 +18604,33 @@ const da: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Porten skal være fra 1 til 65535.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Brugernavnet, adgangskoden eller domænet er for langt.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Dette share er allerede tilføjet.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Der kan ikke tilføjes flere netværksshares. Fjern først et.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Der kan ikke tilføjes flere netværksshares.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Dette netværksshare findes ikke længere.",
-  "error.reason.NETWORK_SHARE_IN_USE": "En biblioteksmappe eller papirkurven ligger på dette share. Flyt den først.",
+  "error.reason.NETWORK_SHARE_IN_USE": "En biblioteksmappe eller papirkurven ligger på dette share.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Serverens navn blev ikke fundet.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Serveren kan ikke nås.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serveren afviste forbindelsen. Kontrollér, at fildeling er slået til, og at porten er rigtig.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serveren afviste forbindelsen.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Serveren svarede ikke i tide.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Forbindelsen til serveren blev afbrudt.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Serveren afviste brugernavnet eller adgangskoden.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serveren loggede denne konto ind som gæst. Kontrollér brugernavn og adgangskode.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serveren loggede denne konto ind som gæst.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Serveren afviste at åbne en session for denne konto.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Serveren kan ikke kryptere forbindelsen.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Serveren kræver kryptering, og det kræver et brugernavn og en adgangskode.",
   "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Serveren har ikke noget share med det navn.",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Denne konto må ikke åbne sharet.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Serverens svar kunne ikke læses eller stoles på.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Denne udgave af Scryer kan ikke oprette forbindelse til netværksshares.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Diskbilleder og mediediagnostik kan ikke læses fra et netværksshare.",
   "error.reason.NETWORK_SHARE_FAILED": "Sharet kunne ikke bruges.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Konto",
   "networkShares.chooseServer": "Vælg en server",
   "networkShares.searchAgain": "Søg igen",
   "networkShares.searching": "Søger efter filservere på dit netværk…",
-  "networkShares.searchFailed": "Netværket kunne ikke gennemsøges. Skriv serverens navn eller adresse nedenfor.",
-  "networkShares.noServersFound": "Ingen filservere svarede. Skriv serverens navn eller adresse nedenfor.",
+  "networkShares.searchFailed": "Netværket kunne ikke gennemsøges.",
+  "networkShares.noServersFound": "Ingen filservere svarede.",
   "networkShares.unnamedServer": "Server uden navn",
   "networkShares.foundNote": "Disse servere svarede på dit netværk. Scryer opretter kun forbindelse til den, du vælger.",
   "networkShares.typeAddress": "Skriv et servernavn eller en adresse",
@@ -18438,6 +18644,35 @@ const da: LocaleDictionary = {
   "networkShares.connectedAs": "Forbundet som {{username}}.",
   "networkShares.useAccount": "Brug en konto",
   "networkShares.typeShare": "Skriv sharets navn",
+  "tvApp.comingUp": "Kommer snart",
+  "tvApp.recentlyFinished": "Afsluttet for nylig",
+  "tvApp.recentSearches": "Seneste søgninger",
+  "tvApp.removeRecentSearch": "Fjern “{{text}}” fra seneste søgninger",
+  "tvApp.downloadNoTitle":
+    "“{{name}}” er ikke knyttet til en titel i dit bibliotek",
+  "tvApp.moreOptions": "Flere muligheder",
+  "tvApp.phoneSetup": "Sæt op på din telefon eller computer",
+  "tvApp.phoneSetupNote": "Alt i Scryer, med et tastatur",
+  "tvApp.phoneShareNote": "Skriv adressen og adgangskoden der i stedet",
+  "tvApp.serverNote": "Adresse, version, filadgang og stop af serveren",
+  "tvApp.openFullAppHere": "Åbn den fulde app her",
+  "tvApp.openFullAppNote":
+    "Lavet til mus eller berøring, ikke en fjernbetjening",
+  "tvApp.shareAdded": "{{share}} er tilføjet",
+  "tvApp.shareRemoved": "{{share}} er fjernet",
+  "tvApp.shareRemoveNote":
+    "Fjernes det, holder Scryer op med at bruge sharet og glemmer dets konto. Ingen filer slettes.",
+  "tvApp.more": "Mere",
+  "tvApp.refreshTitle": "Opdater denne titel",
+  "tvApp.refreshStarted": "Opdaterer {{title}}",
+  "tvApp.searchEpisode": "Søg efter dette afsnit",
+  "tvApp.emptyHomeNote": "Tilføj titler fra en telefon eller en computer.",
+  "tvSetup.lookTitle": "Vælg et udseende",
+  "tvSetup.lookBody":
+    "OK slår et udseende til, så du kan se det. Skift det når som helst i Indstillinger.",
+  "tvSetup.privacySrrdbShort": "Gendannelse af filnavne",
+  "tvSetup.privacyDiscdbShort": "Opslag af Blu-ray-titel",
+  "tvApp.shareRemoveAsk": "Fjern {{share}}?",
 };
 
 export default da;

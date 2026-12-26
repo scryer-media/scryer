@@ -115,7 +115,7 @@ query Titles($ids: [Int!]!, $language: String!, $includeEpisodes: Boolean! = fal
       tagged_aliases { name language }
       artworks { source kind url thumbnail_url language width height rank }
       external_ids { source kind id }
-      seasons { tvdb_id tmdb_id number label episode_type }
+      seasons { tvdb_id tmdb_id number label episode_type poster_url }
       episodes {
         tvdb_id
         tmdb_id

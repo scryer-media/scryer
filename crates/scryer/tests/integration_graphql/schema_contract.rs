@@ -1019,8 +1019,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `weaverLinkAvailability`: 298->300.
     assert!(query_field_names.contains(&"weaverLink"));
     assert!(query_field_names.contains(&"weaverLinkAvailability"));
+    // Pairing a device with the instance adds `pairedDevices`: 300->301.
+    assert!(query_field_names.contains(&"pairedDevices"));
     assert_eq!(
-        query_field_count, 300,
+        query_field_count, 301,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1381,8 +1383,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `unlinkWeaver`: 439->441.
     assert!(mutation_field_names.contains(&"startWeaverLink"));
     assert!(mutation_field_names.contains(&"unlinkWeaver"));
+    // Pairing a device adds `showDevicePairing`, `closeDevicePairing`,
+    // `pairDevice` and `removePairedDevice`: 441->445.
+    assert!(mutation_field_names.contains(&"pairDevice"));
     assert_eq!(
-        mutation_field_count, 441,
+        mutation_field_count, 445,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2399,9 +2404,21 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Linking a Weaver download client adds four payload objects (the link,
     // its problem, a started connection and a removed link) and the
     // availability and scope enums: 1575->1581.
+    // Pairing a device adds three objects, one input and three enums, and the
+    // folder browser StorageLocationKindValue: 1581->1589.
+    // ImportSourceFaultValue: 1589->1590.
+    // A share's check says how its connection is protected and why: 1590->1592.
+    for name in [
+        "StorageLocationKindValue",
+        "ImportSourceFaultValue",
+        "NetworkShareProtectionValue",
+        "NetworkShareProtectionCauseValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1581,
+        1592,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2646,7 +2663,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Network shares add three: 801->804.
     // LocalNetworkServer: 804->805.
     // The Weaver link payloads: 805->809.
-    assert_eq!(kind_count("OBJECT"), 809);
+    assert_eq!(kind_count("OBJECT"), 812);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2711,7 +2728,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalBackgroundPreviewInput is gone: 341->340.
     assert!(!public_type_names.contains(&"OpticalBackgroundPreviewInput"));
     // NetworkShareInput and NetworkShareAccountInput: 340->342.
-    assert_eq!(kind_count("INPUT_OBJECT"), 342);
+    assert_eq!(kind_count("INPUT_OBJECT"), 343);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2891,7 +2908,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeWorkerLinkState and TranscodeWorkerLinkFailure: 414->416.
     assert!(public_type_names.contains(&"TranscodeWorkerPlatformValue"));
     // The Weaver link availability and scope: 416->418.
-    assert_eq!(kind_count("ENUM"), 418);
+    assert_eq!(kind_count("ENUM"), 425);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

@@ -28,7 +28,7 @@ fn recorded(depth: Depth, landing: Landing, replace: Replace) -> Placement {
 fn claiming(watch: &Watch) -> Writing<'_> {
     Writing {
         opening: Opening::Claim,
-        hash: true,
+        prove: Some(Depth::Unproven),
         sync_folder: false,
         carry_permissions: true,
         chunk_bytes: 1024 * 1024,
@@ -160,8 +160,10 @@ fn a_recorded_copy_reports_what_it_streamed_and_proved() {
         .expect("copied");
     assert_eq!(placed.done, Done::Copied);
     let copied = placed.copied.expect("a recorded copy reports");
-    assert_eq!(copied.hashes, whole.finalize());
-    assert_eq!(copied.hashes.crc_kind, CrcKind::Crc64Nvme);
+    let hashes = copied.content.hashes().expect("a stream is read whole");
+    assert_eq!(*hashes, whole.finalize());
+    assert_eq!(hashes.crc_kind, CrcKind::Crc64Nvme);
+    assert_eq!(copied.by, CopyCarrier::Stream);
     let proof = copied.proof.expect("proven");
     assert_eq!(
         (proof.asked, proof.verdict),
@@ -568,7 +570,7 @@ fn a_staged_copy_clears_its_own_name_and_lands_whole() {
 
     let mut expected = ContentHasher::new();
     expected.update(&payload());
-    assert_eq!(copied.hashes, expected.finalize());
+    assert_eq!(copied.content.hashes(), Some(&expected.finalize()));
     assert_eq!(std::fs::read(&fixture.dest).unwrap(), payload());
     assert!(!fixture.staged.exists());
     #[cfg(unix)]

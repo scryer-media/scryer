@@ -14,8 +14,8 @@ use scryer_application::{
 };
 use scryer_codec::json::{JsonError, JsonErrorKind};
 use scryer_domain::{
-    ClientJobProtocol, CompletedDownload, DownloadClientConfig, DownloadQueueItem,
-    DownloadQueueState, PostedFileName,
+    ClientJobProtocol, CompletedDownload, DestDirOrigin, DownloadClientConfig, DownloadOutputShare,
+    DownloadQueueItem, DownloadQueueState, PostedFileName,
 };
 use scryer_outbound_http::{
     OutboundHttpClient, OutboundHttpError, OutboundRequestError, RateLimitRegistry, RequestPolicy,
@@ -622,6 +622,10 @@ pub struct WeaverQueueItem {
     pub attributes: Vec<WeaverAttribute>,
     pub client_request_id: Option<String>,
     pub output_dir: Option<String>,
+    /// Where on a network share the finished job is. Selected only from a
+    /// Weaver that reports it ([`MIN_WEAVER_OUTPUT_SHARE_VERSION`]).
+    #[serde(default)]
+    pub output_share: Option<WeaverOutputShare>,
     pub created_at: DateTime<Utc>,
     pub completed_at: Option<DateTime<Utc>>,
     pub attention: Option<WeaverAttention>,
@@ -640,6 +644,29 @@ impl WeaverQueueItem {
     /// The job is a torrent: Weaver says so, or it carries a torrent row.
     pub fn is_torrent(&self) -> bool {
         self.protocol == Some(WeaverProtocol::Torrent) || self.torrent.is_some()
+    }
+}
+
+/// A finished job's folder on a network share, as Weaver names it.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WeaverOutputShare {
+    /// Weaver's own id for the share.
+    pub share_id: i64,
+    pub host: String,
+    pub share: String,
+    /// The job's folder inside the share, separated by `/`.
+    pub path: String,
+}
+
+impl From<&WeaverOutputShare> for DownloadOutputShare {
+    fn from(location: &WeaverOutputShare) -> Self {
+        Self {
+            share_id: location.share_id,
+            host: location.host.clone(),
+            share: location.share.clone(),
+            path: location.path.clone(),
+        }
     }
 }
 
@@ -696,6 +723,36 @@ struct VersionPayload {
 /// `Torrent.infohashV1`, which Weaver serves from 0.17.6. An older Weaver
 /// keeps taking NZBs, read with the documents that select no torrent fields.
 const MIN_WEAVER_TORRENT_VERSION: (u64, u64, u64) = (0, 17, 6);
+
+/// The oldest Weaver that reports the network share a finished job was sent
+/// to (`outputShare`). An older one refuses the field, so it is never asked.
+const MIN_WEAVER_OUTPUT_SHARE_VERSION: (u64, u64, u64) = (0, 18, 2);
+
+/// The queue, history and subscription documents a Weaver is read with,
+/// chosen by the version it reports.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum WeaverDocuments {
+    /// Older than [`MIN_WEAVER_TORRENT_VERSION`], or its version cannot be
+    /// read: no torrent field is selected and every row is an NZB.
+    NzbOnly,
+    /// Takes torrents, but does not report a job's network share.
+    #[default]
+    Torrents,
+    /// Takes torrents and reports a job's network share.
+    TorrentsAndOutputShare,
+}
+
+impl WeaverDocuments {
+    fn for_version(reported: Option<&str>) -> Self {
+        if weaver_version_is_at_least(reported, MIN_WEAVER_OUTPUT_SHARE_VERSION) {
+            Self::TorrentsAndOutputShare
+        } else if weaver_version_takes_torrents(reported) {
+            Self::Torrents
+        } else {
+            Self::NzbOnly
+        }
+    }
+}
 
 /// How long a Weaver's reported version is reused before it is read again.
 const WEAVER_VERSION_TTL: Duration = Duration::from_secs(300);
@@ -762,9 +819,14 @@ fn parse_weaver_version(reported: &str) -> Option<(u64, u64, u64)> {
     parts.next().is_none().then_some(version)
 }
 
-/// Whether a Weaver reporting this version takes torrents. A version that is
-/// missing or cannot be read as a release number counts as older.
+/// Whether a Weaver reporting this version takes torrents.
 fn weaver_version_takes_torrents(reported: Option<&str>) -> bool {
+    weaver_version_is_at_least(reported, MIN_WEAVER_TORRENT_VERSION)
+}
+
+/// Whether a reported version is `minimum` or newer. A version that is
+/// missing or cannot be read as a release number counts as older.
+fn weaver_version_is_at_least(reported: Option<&str>, minimum: (u64, u64, u64)) -> bool {
     let Some(reported) = reported else {
         return false;
     };
@@ -777,9 +839,9 @@ fn weaver_version_takes_torrents(reported: Option<&str>) -> bool {
         .next()
         .is_some_and(|core| core.contains('-'));
     if pre_release {
-        version > MIN_WEAVER_TORRENT_VERSION
+        version > minimum
     } else {
-        version >= MIN_WEAVER_TORRENT_VERSION
+        version >= minimum
     }
 }
 
@@ -1771,21 +1833,25 @@ impl WeaverDownloadClient {
         }
     }
 
-    /// Whether this Weaver takes torrents, from its remembered version. The
-    /// queue, history and subscription documents are chosen by this, so a
-    /// Weaver that would refuse a torrent selection is never sent one.
+    /// Whether this Weaver takes torrents, from its remembered version.
     async fn takes_torrents(&self) -> bool {
         weaver_version_takes_torrents(self.reported_version(false).await.as_deref())
     }
 
-    /// Whether this Weaver takes torrents, read again now. The subscription
-    /// bridge asks on every (re)connect; a read that fails is returned so the
-    /// bridge treats it as a failed connect rather than a Weaver without
-    /// torrents.
-    pub(crate) async fn refresh_takes_torrents(&self) -> AppResult<bool> {
+    /// The documents this Weaver is read with, from its remembered version,
+    /// so a Weaver that would refuse a selection is never sent it.
+    async fn documents(&self) -> WeaverDocuments {
+        WeaverDocuments::for_version(self.reported_version(false).await.as_deref())
+    }
+
+    /// The documents this Weaver is read with, its version read again now.
+    /// The subscription bridge asks on every (re)connect; a read that fails is
+    /// returned so the bridge treats it as a failed connect rather than a
+    /// Weaver without torrents.
+    pub(crate) async fn refresh_documents(&self) -> AppResult<WeaverDocuments> {
         self.read_reported_version()
             .await
-            .map(|reported| weaver_version_takes_torrents(reported.as_deref()))
+            .map(|reported| WeaverDocuments::for_version(reported.as_deref()))
             .map_err(AppError::from)
     }
 
@@ -1829,18 +1895,20 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        if !self.takes_torrents().await {
-            return self
-                .query_queue_items_without_torrents(title_id, use_title_filter)
-                .await
-                .map(marked_nzb_only);
-        }
-        self.query_queue_items_once(
-            graphql_docs::QUEUE_ITEMS_WITH_TORRENTS_QUERY,
-            title_id,
-            use_title_filter,
-        )
-        .await
+        let document = match self.documents().await {
+            WeaverDocuments::NzbOnly => {
+                return self
+                    .query_queue_items_without_torrents(title_id, use_title_filter)
+                    .await
+                    .map(marked_nzb_only);
+            }
+            WeaverDocuments::Torrents => graphql_docs::QUEUE_ITEMS_WITH_TORRENTS_QUERY,
+            WeaverDocuments::TorrentsAndOutputShare => {
+                graphql_docs::QUEUE_ITEMS_WITH_OUTPUT_SHARE_QUERY
+            }
+        };
+        self.query_queue_items_once(document, title_id, use_title_filter)
+            .await
     }
 
     async fn query_queue_items_without_torrents(
@@ -2067,19 +2135,19 @@ impl WeaverDownloadClient {
         title_id: Option<&str>,
         use_title_filter: bool,
     ) -> AppResult<Vec<WeaverQueueItem>> {
-        if !self.takes_torrents().await {
-            return self
-                .query_history_items_without_protocol(limit, offset, title_id, use_title_filter)
-                .await;
-        }
-        self.query_history_items_once(
-            graphql_docs::HISTORY_ITEMS_WITH_PROTOCOL_QUERY,
-            limit,
-            offset,
-            title_id,
-            use_title_filter,
-        )
-        .await
+        let document = match self.documents().await {
+            WeaverDocuments::NzbOnly => {
+                return self
+                    .query_history_items_without_protocol(limit, offset, title_id, use_title_filter)
+                    .await;
+            }
+            WeaverDocuments::Torrents => graphql_docs::HISTORY_ITEMS_WITH_PROTOCOL_QUERY,
+            WeaverDocuments::TorrentsAndOutputShare => {
+                graphql_docs::HISTORY_ITEMS_WITH_OUTPUT_SHARE_QUERY
+            }
+        };
+        self.query_history_items_once(document, limit, offset, title_id, use_title_filter)
+            .await
     }
 
     async fn query_history_items_without_protocol(
@@ -2121,14 +2189,19 @@ impl WeaverDownloadClient {
 
     /// One history job, with its protocol from a Weaver that takes torrents.
     async fn query_history_item(&self, id: i32) -> AppResult<Option<WeaverQueueItem>> {
-        if !self.takes_torrents().await {
-            return Ok(self
-                .query_history_item_once(graphql_docs::HISTORY_ITEM_QUERY, id)
-                .await?
-                .map(nzb_only));
-        }
-        self.query_history_item_once(graphql_docs::HISTORY_ITEM_WITH_PROTOCOL_QUERY, id)
-            .await
+        let document = match self.documents().await {
+            WeaverDocuments::NzbOnly => {
+                return Ok(self
+                    .query_history_item_once(graphql_docs::HISTORY_ITEM_QUERY, id)
+                    .await?
+                    .map(nzb_only));
+            }
+            WeaverDocuments::Torrents => graphql_docs::HISTORY_ITEM_WITH_PROTOCOL_QUERY,
+            WeaverDocuments::TorrentsAndOutputShare => {
+                graphql_docs::HISTORY_ITEM_WITH_OUTPUT_SHARE_QUERY
+            }
+        };
+        self.query_history_item_once(document, id).await
     }
 
     async fn query_history_item_once(
@@ -2578,6 +2651,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
         seeding: weaver_seeding_snapshot(job),
         client_job_protocol: weaver_client_job_protocol(job),
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -2663,6 +2737,8 @@ fn completed_download_at(
     );
 
     CompletedDownload {
+        output_share: job.output_share.as_ref().map(DownloadOutputShare::from),
+        dest_dir_origin: DestDirOrigin::Client,
         subtitle_paths: Vec::new(),
         client_job_protocol: weaver_client_job_protocol(job),
         client_type: "weaver".to_string(),
@@ -2808,6 +2884,7 @@ fn compat_job_to_queue_item(job: PublishedWeaverJob) -> WeaverQueueItem {
         attributes: job.metadata,
         client_request_id: None,
         output_dir: job.output_dir,
+        output_share: None,
         created_at: compat_timestamp_to_utc(job.created_at),
         completed_at: None,
         attention: None,
@@ -3883,16 +3960,18 @@ mod tests {
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::{
-        QueueItemsPayload, SubmissionPayload, WeaverDownloadClient, WeaverQueueItem,
-        WeaverQueueState, map_weaver_outbound_error, map_weaver_status, nzb_only,
-        weaver_http_failure, weaver_item_to_completed_download, weaver_item_to_queue_item,
+        QueueItemsPayload, SubmissionPayload, WeaverDocuments, WeaverDownloadClient,
+        WeaverQueueItem, WeaverQueueState, graphql_docs, map_weaver_outbound_error,
+        map_weaver_status, nzb_only, weaver_http_failure, weaver_item_to_completed_download,
+        weaver_item_to_queue_item,
     };
     use scryer_application::{
         AppError, DownloadClient, DownloadClientAddRequest, DownloadSubmissionPurpose,
         ResolvedDownloadArtifact,
     };
     use scryer_domain::{
-        ClientJobProtocol, DownloadClientConfig, DownloadQueueState, MediaFacet, Title,
+        ClientJobProtocol, DestDirOrigin, DownloadClientConfig, DownloadOutputShare,
+        DownloadQueueState, MediaFacet, Title,
     };
     use scryer_outbound_http::OutboundHttpError;
     use std::sync::Arc;
@@ -7059,6 +7138,140 @@ mod tests {
                 takes_torrents,
                 "{reported:?}"
             );
+        }
+    }
+
+    #[test]
+    fn the_documents_follow_the_reported_version() {
+        use WeaverDocuments::{NzbOnly, Torrents, TorrentsAndOutputShare};
+        for (reported, documents) in [
+            (Some("0.18.2"), TorrentsAndOutputShare),
+            (Some("0.18.2+build.7"), TorrentsAndOutputShare),
+            (Some("0.18.3-rc.1"), TorrentsAndOutputShare),
+            (Some("1.0.0"), TorrentsAndOutputShare),
+            (Some("0.18.2-rc.1"), Torrents),
+            (Some("0.18.1"), Torrents),
+            (Some("0.17.6"), Torrents),
+            (Some("0.17.6-rc.1"), NzbOnly),
+            (Some("0.17.5"), NzbOnly),
+            (Some("dev"), NzbOnly),
+            (None, NzbOnly),
+        ] {
+            assert_eq!(
+                WeaverDocuments::for_version(reported),
+                documents,
+                "{reported:?}"
+            );
+        }
+    }
+
+    /// The document each read sent, in order, without the version reads.
+    async fn documents_sent(server: &MockServer) -> Vec<String> {
+        request_bodies(server)
+            .await
+            .iter()
+            .map(|body| serde_json::from_str::<serde_json::Value>(body).expect("a JSON body"))
+            .filter_map(|body| body["query"].as_str().map(str::to_owned))
+            .filter(|document| !document.contains("query VersionCompat"))
+            .collect()
+    }
+
+    // The queue, the history page and one history row are each read with
+    // exactly the document of the reported version; only 0.18.2 and newer is
+    // asked for the network share.
+    #[tokio::test]
+    async fn each_read_sends_the_document_of_the_reported_version() {
+        for (version, expected) in [
+            (
+                "0.17.5",
+                [
+                    graphql_docs::QUEUE_ITEMS_QUERY,
+                    graphql_docs::HISTORY_ITEMS_QUERY,
+                    graphql_docs::HISTORY_ITEM_QUERY,
+                ],
+            ),
+            (
+                "0.18.1",
+                [
+                    graphql_docs::QUEUE_ITEMS_WITH_TORRENTS_QUERY,
+                    graphql_docs::HISTORY_ITEMS_WITH_PROTOCOL_QUERY,
+                    graphql_docs::HISTORY_ITEM_WITH_PROTOCOL_QUERY,
+                ],
+            ),
+            (
+                "0.18.2",
+                [
+                    graphql_docs::QUEUE_ITEMS_WITH_OUTPUT_SHARE_QUERY,
+                    graphql_docs::HISTORY_ITEMS_WITH_OUTPUT_SHARE_QUERY,
+                    graphql_docs::HISTORY_ITEM_WITH_OUTPUT_SHARE_QUERY,
+                ],
+            ),
+        ] {
+            let server = MockServer::start().await;
+            mount_version(&server, version).await;
+            Mock::given(method("POST"))
+                .and(path("/graphql"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                    "data": { "queueItems": [], "historyItems": [], "historyItem": null }
+                })))
+                .mount(&server)
+                .await;
+            let client = WeaverDownloadClient::new(server.uri(), None);
+
+            client.query_queue_items(None, false).await.expect("queue");
+            client
+                .query_history_items(Some(1), None, None, false)
+                .await
+                .expect("history");
+            client.query_history_item(7).await.expect("history row");
+
+            assert_eq!(documents_sent(&server).await, expected, "{version}");
+            for document in expected {
+                assert_eq!(
+                    document.contains("outputShare"),
+                    version == "0.18.2",
+                    "{version}"
+                );
+            }
+        }
+    }
+
+    // A finished job carries the share Weaver names, unresolved, beside the
+    // folder Weaver reports; a job on no share, and a Weaver that does not
+    // say, carry none.
+    #[test]
+    fn a_finished_job_carries_the_share_weaver_names() {
+        let named = DownloadOutputShare {
+            share_id: 3,
+            host: "nas.test".to_string(),
+            share: "media".to_string(),
+            path: "complete/Synthetic.Nzb.Row".to_string(),
+        };
+        for (reported, expected) in [
+            (
+                Some(json!({
+                    "shareId": 3,
+                    "host": "nas.test",
+                    "share": "media",
+                    "path": "complete/Synthetic.Nzb.Row"
+                })),
+                Some(named),
+            ),
+            (Some(serde_json::Value::Null), None),
+            (None, None),
+        ] {
+            let mut row = nzb_queue_row();
+            row["state"] = json!("COMPLETED");
+            row["outputDir"] = json!("/weaver/complete/Synthetic.Nzb.Row");
+            if let Some(reported) = reported {
+                row["outputShare"] = reported;
+            }
+            let item: WeaverQueueItem = serde_json::from_value(row).expect("a row");
+
+            let completed = weaver_item_to_completed_download(&item).expect("finished");
+            assert_eq!(completed.output_share, expected);
+            assert_eq!(completed.dest_dir_origin, DestDirOrigin::Client);
+            assert_eq!(completed.dest_dir, "/weaver/complete/Synthetic.Nzb.Row");
         }
     }
 

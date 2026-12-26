@@ -616,6 +616,7 @@ const DOWNLOAD_QUEUE_ITEM_FIELDS = `
       fileLength
       missingBytes
     }
+    attentionSourceFault
     passwordFailureCode
     passwordRetryImportId
     heldImportSources {
@@ -944,6 +945,7 @@ const TITLE_EVENT_FIELDS = `
     clientName
     failureReason
     failureReasonCode
+    importSourceFault
     blocklistReason
     dataJson
     occurredAt
@@ -2901,6 +2903,7 @@ export const LIBRARY_SCAN_PROGRESS_FIELDS = `
     arrFilesFromHistory
     arrFilesConflicted
   }
+  failureReason
 `;
 
 export const activeLibraryScansQuery = `query ActiveLibraryScans {
@@ -4422,6 +4425,8 @@ export const authRuntimeStateQuery = `query AuthRuntimeState {
     passwordMinLength
     effectiveFormLoginEnabled
     skipLoginForLocalIps
+    deviceSession
+    pairsDevices
     passkeyEnabled
     defaultPersistSession
     envOverrideActive
@@ -5074,7 +5079,8 @@ export const recycledItemHistoryQuery = `query RecycledItemHistory($id: ID!) {
       eventType actorKind actorUserId actorDisplayName
       sourceTitle displayTitle sourceSystem sourceRef sourceProvider sourceHint
       quality downloadId clientId clientName importId skipReason
-      retryRequiresPassword failureReasonCode failureReason blocklistReason
+      retryRequiresPassword failureReasonCode importSourceFault failureReason
+      blocklistReason
       sourcePath destPath dataJson occurredAt createdAt
     }
     truncated
@@ -6159,6 +6165,13 @@ export const titleSearchSetupStatusQuery = `query TitleSearchSetupStatus {
   }
 }`;
 
+/** Whether setup is done, for the check every page load makes. */
+export const setupCompleteQuery = `query SetupComplete {
+  setupStatus {
+    setupComplete
+  }
+}`;
+
 export const setupStatusQuery = `query SetupStatus {
   setupStatus {
     setupComplete
@@ -6172,6 +6185,16 @@ export const browsePathQuery = `query BrowsePath($path: String!, $includeFiles: 
     name
     path
     isDirectory
+  }
+}`;
+
+// The places the folder browser starts from, with what each is and its room.
+export const storageLocationsQuery = `query StorageLocations($path: String!) {
+  browsePath(path: $path) {
+    path
+    storageKind
+    availableBytes
+    totalBytes
   }
 }`;
 
@@ -6304,6 +6327,7 @@ export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilter
       retryRequiresPassword
       failureReason
     failureReasonCode
+      importSourceFault
       blocklistReason
       sourcePath
       destPath
@@ -7753,4 +7777,314 @@ export const oidcLinkedAccountCountQuery = `query OidcLinkedAccountCount {
 
 export const singleSignOnSignOutUrlQuery = `query SingleSignOnSignOutUrl {
   singleSignOnSignOutUrl
+}`;
+
+export const devicePairingModeQuery = `query DevicePairingMode {
+  authRuntimeState {
+    deviceSession
+    pairsDevices
+  }
+}`;
+
+export const pairedDevicesQuery = `query PairedDevices {
+  pairedDevices {
+    id
+    browser
+    platform
+    createdAt
+  }
+}`;
+
+// ── The app on a television ─────────────────────────────────
+// Each TV screen reads only what it draws.
+
+/** A row or a grid page of posters. The totals are read with a page that asks. */
+export const tvTitlesQuery = `query TvTitles(
+  $facet: MediaFacetValue!, $sort: TitleCatalogSortInput,
+  $limit: Int!, $offset: Int!, $withTotals: Boolean! = false
+) {
+  titles(facet: $facet, sort: $sort, limit: $limit, offset: $offset) {
+    items {
+      id
+      name
+      year
+      posterUrl
+      backgroundUrl
+      createdAt
+      runtimeMinutes
+      mediaResolution
+      mediaHdr
+      sizeBytes
+    }
+    hasMore
+    totalCount @include(if: $withTotals)
+    managedBytes @include(if: $withTotals)
+  }
+}`;
+
+/** One title as the TV shows it. Files are read for a film, seasons for a show. */
+export const tvTitleQuery = `query TvTitle($id: ID!, $withFiles: Boolean!, $withSeasons: Boolean!) {
+  title(id: $id) {
+    id
+    name
+    facet
+    libraryId
+    year
+    overview
+    posterUrl
+    backgroundUrl
+    runtimeMinutes
+    monitored
+    certificationLabel
+    mediaResolution
+    mediaHdr
+    mediaAudioCodec
+    ratings {
+      rating
+    }
+    playbackLinks {
+      connectionId
+      displayName
+      href
+      appHref
+    }
+    mediaFiles @include(if: $withFiles) {
+      id
+      filePath
+      sizeBytes
+      qualityLabel
+      videoCodec
+      videoHeight
+      videoHdrFormat
+      audioCodec
+      audioChannels
+      subtitleLanguages
+    }
+    collections @include(if: $withSeasons) {
+      id
+      collectionType
+      collectionIndex
+      label
+      posterUrl
+      monitored
+      episodesOnDisk
+      episodesExpected
+      episodesAired
+    }
+  }
+}`;
+
+/**
+ * What a TV offers when adding a title to one facet: the quality profiles by
+ * name, the default the server resolved for each scope, and the libraries
+ * the viewer may add to with their folders.
+ */
+export const tvAddConfigQuery = `query TvAddConfig($facet: MediaFacetValue!) {
+  qualityProfileSettings {
+    globalProfileId
+    profiles {
+      id
+      name
+    }
+    categorySelections {
+      scope
+      effectiveProfileId
+    }
+  }
+  libraries(facet: $facet, permission: MANAGE_TITLES) {
+    id
+    name
+    isDefault
+    qualityProfileId
+    defaultMonitorType
+    inheritedRequiredAudioLanguages
+    inheritedPreferredAudioLanguages
+    roots {
+      id
+      path
+      isDefault
+      availableBytes
+    }
+  }
+}`;
+
+/** What is downloading, for the home screen's row. */
+export const tvDownloadsQuery = `query TvDownloads($limit: Int!, $filters: [DownloadActivityFilterValue!]) {
+  downloadQueuePage(limit: $limit, filters: $filters) {
+    items {
+      id
+      titleId
+      titleName
+      facet
+      progressPercent
+    }
+    totalCount
+  }
+}`;
+
+export const tvActivityQuery = `query TvActivity($limit: Int!, $filters: [DownloadActivityFilterValue!]) {
+  downloadQueuePage(limit: $limit, filters: $filters) {
+    items {
+      id
+      titleId
+      titleName
+      facet
+      displayState
+      progressPercent
+      sizeBytes
+      remainingSeconds
+      clientName
+    }
+    totalCount
+  }
+}`;
+
+/** The newest finished downloads, for the list under the running ones. */
+export const tvFinishedQuery = `query TvFinished($filter: TitleHistoryFilterInput!) {
+  titleHistory(filter: $filter) {
+    items {
+      id
+      titleId
+      titleName
+      displayTitle
+      facet
+      posterUrl
+      eventType
+      quality
+      occurredAt
+    }
+  }
+}`;
+
+/** Library titles matching what was typed, as the TV's posters read them. */
+export const tvSearchTitlesQuery = `query TvSearchTitles($query: String!, $limit: Int!) {
+  titles(query: $query, limit: $limit) {
+    items {
+      id
+      name
+      facet
+      year
+      posterUrl
+      backgroundUrl
+      createdAt
+      runtimeMinutes
+      mediaResolution
+      mediaHdr
+      sizeBytes
+    }
+  }
+}`;
+
+/** Which of a search's found titles the library already holds. */
+export const tvOwnedTitlesQuery = `query TvOwnedTitles($smg: [String!]!, $tvdb: [String!]!) {
+  bySmg: titlesByExternalIds(source: "smg", values: $smg) {
+    id
+    externalIds {
+      source
+      value
+    }
+  }
+  byTvdb: titlesByExternalIds(source: "tvdb", values: $tvdb) {
+    id
+    externalIds {
+      source
+      value
+    }
+  }
+}`;
+
+/** The TV calendar: only what one row shows and what opens its title. */
+export const tvCalendarQuery = `query TvCalendar($startDate: Date!, $endDate: Date!) {
+  calendarEpisodes(startDate: $startDate, endDate: $endDate) {
+    id
+    titleId
+    libraryId
+    titleName
+    titleFacet
+    seasonNumber
+    episodeNumber
+    episodeTitle
+    imageUrl
+    titleBackgroundUrl
+    airDate
+    airDateEstimated
+    monitored
+    mediaAvailability {
+      state
+    }
+  }
+}`;
+
+/** A show's seasons by number, to open the one a calendar episode is in. */
+export const tvSeasonPlacesQuery = `query TvSeasonPlaces($id: ID!) {
+  title(id: $id) {
+    id
+    collections {
+      id
+      collectionType
+      collectionIndex
+    }
+  }
+}`;
+
+/** The TV settings screen's heading. */
+export const tvSettingsQuery = `query TvSettings {
+  scryerVersion
+}`;
+
+/** Whether the TV can let other devices on the network reach Scryer. */
+export const tvNetworkChoiceQuery = `query TvNetworkChoice {
+  serviceSettings {
+    bindEditable
+  }
+}`;
+
+/** Posters of what is popular now, for TV setup's wall and cards. */
+export const tvSetupPostersQuery = `query TvSetupPosters {
+  discoveryHomeCards(input: { includePersonalized: false, limitPerSection: 20 }) {
+    publicSections {
+      items {
+        targetKey
+        targetKind
+        contentType
+        posterUrl
+        isAdult
+      }
+    }
+  }
+}`;
+
+/** The folders a TV lists under Storage: where, whose, and how full. */
+export const tvStorageQuery = `query TvStorage {
+  storageRoots {
+    path
+    libraryName
+    usedBytes
+    totalBytes
+  }
+}`;
+
+/** A season's episodes on the TV: the row, and whether the file is here. */
+export const tvSeasonQuery = `query TvSeason($id: ID!) {
+  collectionById(id: $id) {
+    id
+    episodes {
+      id
+      episodeNumber
+      title
+      airDate
+      overview
+      imageUrl
+      monitored
+      mediaAvailability {
+        state
+      }
+      playbackLinks {
+        connectionId
+        displayName
+        href
+        appHref
+      }
+    }
+  }
 }`;

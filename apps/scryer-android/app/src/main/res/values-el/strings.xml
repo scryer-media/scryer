@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Διακομιστής</string>
+    <string name="notice_starting">Εκκίνηση</string>
+    <string name="notice_running">Εκτελείται</string>
+    <string name="notice_stopping">Διακοπή</string>
+    <string name="notice_restarting">Επανεκκίνηση</string>
+    <string name="welcome_title">Ρύθμιση του Scryer</string>
+    <string name="welcome_body">Το Scryer εκτελείται σε αυτή τη συσκευή και συνεχίζει να εκτελείται στο παρασκήνιο. Η ρύθμιση συνεχίζεται στο Scryer μόλις ξεκινήσει.</string>
+    <string name="action_start">Έναρξη</string>
+    <string name="status_starting">Το Scryer ξεκινά</string>
+    <string name="status_running">Το Scryer εκτελείται</string>
+    <string name="status_stopping">Το Scryer σταματά</string>
+    <string name="status_restarting">Το Scryer ξεκινά ξανά</string>
+    <string name="status_stopped">Το Scryer έχει σταματήσει</string>
+    <string name="status_failed">Το Scryer δεν μπόρεσε να ξεκινήσει</string>
+    <string name="fault_missing_binary">Αυτή η έκδοση δεν περιλαμβάνει τον διακομιστή Scryer.</string>
+    <string name="fault_certificates">Δεν ήταν δυνατή η ανάγνωση των πιστοποιητικών που εμπιστεύεται αυτή η συσκευή.</string>
+    <string name="fault_start_failed">Δεν ήταν δυνατή η εκκίνηση του διακομιστή.</string>
+    <string name="fault_exited">Ο διακομιστής σταμάτησε με κωδικό %1$d.</string>
+    <string name="fault_gave_up">Ο διακομιστής σταματούσε συνεχώς με κωδικό %1$d, οπότε το Scryer έπαψε να προσπαθεί.</string>
+    <string name="row_this_device">Σε αυτή τη συσκευή</string>
+    <string name="row_network">Στο δίκτυό σας</string>
+    <string name="row_network_off">Μόνο αυτή η συσκευή</string>
+    <string name="row_version">Έκδοση</string>
+    <string name="row_start_on_boot">Εκκίνηση όταν ξεκινά η συσκευή</string>
+    <string name="value_on">Ενεργό</string>
+    <string name="value_off">Ανενεργό</string>
+    <string name="action_open">Άνοιγμα του Scryer</string>
+    <string name="action_start_server">Εκκίνηση διακομιστή</string>
+    <string name="action_stop_server">Διακοπή διακομιστή</string>
+    <string name="heading_recent_log">Τελευταίες γραμμές από τον διακομιστή</string>
+    <string name="link_no_app">Καμία εφαρμογή σε αυτή τη συσκευή δεν ανοίγει αυτόν τον σύνδεσμο.</string>
+    <string name="weaver_link_not_recognised">Το Weaver δεν δέχεται αιτήματα από αυτό το αντίγραφο του Scryer.</string>
+    <string name="weaver_link_not_started">Εκκινήστε πρώτα το Weaver και δοκιμάστε ξανά.</string>
+    <string name="qr_caption">Σαρώστε για να ανοίξετε το Scryer σε άλλη συσκευή</string>
+
+    <string name="storage_title">Επιτρέψτε στο Scryer να διαχειρίζεται τα αρχεία σας</string>
+    <string name="storage_body">Για μια βιβλιοθήκη σε αυτήν τη συσκευή ή σε συνδεδεμένο δίσκο, το Scryer χρειάζεται πρόσβαση σε όλα τα αρχεία. Μια βιβλιοθήκη σε κοινόχρηστο φάκελο δικτύου δεν τη χρειάζεται.</string>
+    <string name="storage_without">Χωρίς αυτήν, το Scryer μπορεί να χρησιμοποιεί μόνο τον δικό του φάκελο, και το Android διαγράφει αυτόν τον φάκελο όταν απεγκατασταθεί το Scryer.</string>
+    <string name="storage_no_setting">Αυτή η συσκευή δεν έχει ρύθμιση για αυτήν την πρόσβαση.</string>
+    <string name="storage_on_title">Το Scryer μπορεί να διαχειρίζεται τα αρχεία σας</string>
+    <string name="storage_on_body">Η βιβλιοθήκη σας μπορεί να βρίσκεται σε οποιονδήποτε φάκελο αυτής της συσκευής ή συνδεδεμένου δίσκου.</string>
+    <string name="action_allow_storage">Να επιτρέπεται η πρόσβαση</string>
+    <string name="action_skip_storage">Όχι τώρα</string>
+    <string name="action_continue">Συνέχεια</string>
+    <string name="row_storage">Πρόσβαση σε αρχεία</string>
+    <string name="value_storage_all">Όλα τα αρχεία</string>
+    <string name="value_storage_own">Μόνο ο φάκελος του Scryer</string>
+</resources>

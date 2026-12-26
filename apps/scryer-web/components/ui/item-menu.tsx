@@ -9,6 +9,7 @@ import {
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 
 import { IconButton } from "@/components/ui/icon-button";
+import { useBackLayer } from "@/lib/hooks/use-back-layer";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
@@ -314,6 +315,8 @@ export function useItemMenu(): ItemMenu {
       window.removeEventListener("blur", onLeave);
     };
   }, [isOpen]);
+
+  useBackLayer(isOpen, () => setIsOpen(false), "menu");
 
   // Asked for from the keyboard, the menu starts on its first entry.
   const byKeyboard = request?.byKeyboard === true;

@@ -37,6 +37,8 @@ const fi: LocaleDictionary = {
     "Scryerillä ei ole oikeutta lukea ristiriidan tiedostoa tai kansiota.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Ristiriidan tiedostoa tai kansiota ei voitu lukea. Tarkista tallennustilan käyttöoikeus ja päivitä esikatselu.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Verkkojaossa olevia kansioita ei voi yhdistää.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Ristiriidan esikatselua ei voitu valmistella. Päivitä esikatselu ja tarkista palvelimen lokit, jos se epäonnistuu edelleen.",
   "pendingImports.conflict.actionableCount":
@@ -102,7 +104,7 @@ const fi: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Säilytä yksi kansio",
   "settings.copyVerificationTitle": "Kopioinnin tarkistus",
   "settings.copyVerificationScope":
-    "Koskee latauspalvelujen tuonteja sekä kirjasto- ja juurisiirtoja. Nopea on oletus. Valitse Täysi, kun siirrät pois levyltä, jonka aiot tyhjentää.",
+    "Koskee latauspalvelujen tuonteja sekä kirjasto- ja juurisiirtoja. Nopea on oletus.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Mediaa ei voitu tarkistaa, joten se ei voi korvata olemassa olevaa kirjaston tiedostoa.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -295,6 +297,26 @@ const fi: LocaleDictionary = {
     "Arkiston purku on estetty, kunnes yrität uudelleen",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Nimikkeen kansio vaatii huomiota",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Valmis lataus ei ole sijainnissaan.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Pääsy valmiiseen lataukseen evättiin.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Verkkojako, jossa valmis lataus on, ei ole yhdistetty.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Palvelimeen, jossa valmis lataus on, ei saada yhteyttä.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Palvelin, jossa valmis lataus on, hylkäsi yhteyden.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Valmiin latauksen lukeminen aikakatkaistiin.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Yhteys palvelimeen katkesi valmista latausta luettaessa.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Palvelin hylkäsi kirjautumisen verkkojakoon.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Palvelimella ei ole sen nimistä verkkojakoa.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Valmista latausta ei voitu lukea.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Listan tarjoaja pyysi vähemmän pyyntöjä.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "Listan tarjoajaa ei tavoitettu.",
@@ -1199,6 +1221,16 @@ const fi: LocaleDictionary = {
     "Määritetty mediajuuri ei ole käytettävissä.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Määritettyä mediajuurta ei voi lukea.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Verkkojako ei salli pääsyä tähän polkuun.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Tämä tiedosto on verkkojaossa, joka ei kerro, onko tiedostolla muita kovia linkkejä, joten se säilytettiin.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Verkkojako ei ole yhdistetty.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Verkkojako ei vastannut.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Tätä verkkojaon polkua ei voitu lukea.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API-selain on pois käytöstä.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "API-selaimen käyttötila on annettu kahdesti.",
@@ -1419,6 +1451,8 @@ const fi: LocaleDictionary = {
     "Arkiston lähteen metatietojen on osoitettava tavalliseen tiedostoon.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Arkiston lähde ei ole tavallinen kansio.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Verkkojaossa olevia arkistoja ei voi purkaa. Latauksen on oltava paikallisessa kansiossa.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Arkiston lähde ei saa olla symbolinen linkki.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -1631,6 +1665,8 @@ const fi: LocaleDictionary = {
     "Päivitystä ei tehdä, koska vanha tiedosto on nykyisten mediajuurten ulkopuolella; pidä vanha juuri määritettynä, kunnes olemassa olevat tiedostot on siirretty, korvattu tai poistettu.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Sisältökansion omistajuutta ei ole varmistettu; jaettua kansiota ei poisteta.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Verkkojaon kansio, josta tämä lataus tuotiin, ei enää johda tallennettuun sijaintiin; sen tiedostot säilytettiin.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Sisältö menee päällekkäin roskakorin juuren kanssa.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -5999,11 +6035,11 @@ const fi: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Kirjaston juurten .scry-ex-kansioissa on kohteita, joita Scryer ei tehnyt ({{unmarked}} kpl); ne jätetään paikalleen",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Weaver-latausasiakkaat, joiden yhteyden Weaver päätti: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
+    "Weaver-latausasiakkaat, joiden yhteyden Weaver päätti: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver-latausasiakkaat, joiden Weaver ei enää tunne Scryeria: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
+    "Weaver-latausasiakkaat, joiden Weaver ei enää tunne Scryeria: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Weaver-latausasiakkaat, jotka johtavat nyt eri Weaveriin kuin se, johon ne yhdistettiin: {{clients}}. Yhdistä ne uudelleen latausasiakkaiden asetuksissa.",
+    "Weaver-latausasiakkaat, jotka johtavat nyt eri Weaveriin kuin se, johon ne yhdistettiin: {{clients}}.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Nimikkeitä: {{titles}}, kirjastoja: {{libraries}}, joiden mediatyyppiä tämä Scryer-versio ei osaa lukea. Niille ei tehdä mitään, ja niiden tiedostot jätetään paikalleen.",
   "jobs.triggerSource.manual": "Manuaalinen",
@@ -7476,6 +7512,8 @@ const fi: LocaleDictionary = {
     "Nimikkeen kansio on palautettava",
   "pendingImports.invalidOwnershipHelp":
     "Tämä nimike omistaa virheellisesti kirjaston juuren tai sen yläkansion. Tarkista nimikekansion palautus Toiminta-näkymästä. Alkuperäiset tiedostot säilytetään; älä siirrä tiedostoja tallennettuun juureen.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Mikään metatietotulos ei vastannut riittävän tarkasti",
   "pendingImports.reason.title_already_owns_another_folder":
     "Nimike omistaa jo toisen kansion",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -10210,7 +10248,7 @@ const fi: LocaleDictionary = {
   "plugins.failure.itemNotFound": "Palvelulla ei enää ole tätä kohdetta.",
   "plugins.failure.downloadRejected": "Latauspalvelu hylkäsi tämän latauksen.",
   "plugins.failure.pathNotWritable":
-    "Liitännäinen ei voinut kirjoittaa määritettyyn kansioon. Tarkista, että se on olemassa ja kirjoitettavissa.",
+    "Liitännäinen ei voinut kirjoittaa määritettyyn kansioon.",
   "plugins.failure.unknown": "Liitännäinen ilmoitti ongelmasta: {{code}}.",
   "status.testingIndexerConnection": "Testataan yhteyttä…",
   "status.indexerConnectionTestPassed": "Hakupalvelun yhteystesti onnistui.",
@@ -11162,6 +11200,7 @@ const fi: LocaleDictionary = {
   "history.placement": "Sijoitus",
   "history.placementHardLink": "Kovalinkitetty",
   "history.placementCopy": "Kopioitu",
+  "history.placementServerCopy": "Palvelimen kopioima",
   "history.placementSymlink": "Symbolisesti linkitetty",
   "history.placementRenamed": "Siirretty paikalleen",
   "history.placementAlreadyPresent": "Jo kirjastossa",
@@ -17415,20 +17454,20 @@ const fi: LocaleDictionary = {
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Viimeistele kirjautuminen selaimessa, jossa aloitit.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Tämä Weaver ei tue yhdistämistä. Käytä API-avainta.",
+    "Tämä Weaver ei tue yhdistämistä.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaveriin ei saatu yhteyttä.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Vain Weaver-latausasiakkaan voi yhdistää näin.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "Latausasiakkaan osoite ei kelpaa.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "Weaverin osoite selaimellesi ei kelpaa. Anna täydellinen http- tai https-osoite.",
+    "Weaverin osoite selaimellesi ei kelpaa.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Yhdistä avaamalla Scryer sen julkisessa URL-osoitteessa tai korjaa julkinen URL asetuksissa.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "Yhdistäminen vanheni tai aloitettiin toisessa selaimessa. Yhdistä uudelleen.",
+    "Yhdistäminen vanheni tai aloitettiin toisessa selaimessa.",
   "error.reason.WEAVER_LINK_BUSY":
-    "Liian moni yhdistäminen odottaa vastausta. Yritä pian uudelleen.",
+    "Liian moni yhdistäminen odottaa vastausta.",
   "error.reason.WEAVER_LINK_DENIED": "Pääsy evättiin Weaverissa.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver hylkäsi yhdistämispyynnön.",
@@ -17439,13 +17478,13 @@ const fi: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver lähetti vastauksen, jota Scryer ei voi käyttää.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver päätti tämän yhteyden. Yhdistä uudelleen.",
+    "Weaver päätti tämän yhteyden.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver ei enää tunne Scryeria. Yhdistä uudelleen.",
+    "Weaver ei enää tunne Scryeria.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Osoite johtaa nyt eri Weaveriin kuin se, johon yhdistettiin. Yhdistä uudelleen.",
+    "Osoite johtaa nyt eri Weaveriin kuin se, johon yhdistettiin.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver ei salli tätä yhdistetylle sovellukselle. Päivitä Weaver.",
+    "Weaver ei salli tätä yhdistetylle sovellukselle.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer ei voinut viimeistellä yhteyttä.",
   "sso.issuerChangeTitle": "Vaihdetaanko myöntäjä?",
   "sso.issuerChangeConfirm":
@@ -17568,6 +17607,166 @@ const fi: LocaleDictionary = {
     "OCR:n aloitusajan on oltava kellonaika muodossa HH:MM.",
   "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
     "OCR:n ajon pituuden on oltava 1–24 tuntia.",
+  "pairing.title": "Muut laitteet",
+  "pairing.addDevice": "Lisää laite",
+  "pairing.instructions": "Skannaa koodi tai avaa tämä osoite ja anna alla oleva koodi.",
+  "pairing.newCodeIn": "Uusi koodi {{time}} kuluttua",
+  "pairing.paused": "Paritus on keskeytetty liian monen väärän koodin jälkeen. Uusi koodi näkyy {{time}} kuluttua.",
+  "pairing.networkOff": "Scryer kuuntelee vain tätä laitetta.",
+  "pairing.noDevices": "Muita laitteita ei ole paritettu.",
+  "pairing.deviceLabel": "{{browser}}, {{platform}}",
+  "pairing.unknownDevice": "Tuntematon laite",
+  "pairing.added": "Lisätty {{date}}",
+  "pairing.qrLabel": "Parituksen QR-koodi",
+  "pairing.failed": "Jokin meni vikaan.",
+  "pairing.enterTitle": "Parita tämä laite",
+  "pairing.enterDescription": "Anna koodi, joka näkyy Scryeria suorittavassa laitteessa kohdassa Asetukset, Tietoturva.",
+  "pairing.codeLabel": "Parituskoodi",
+  "pairing.pair": "Parita",
+  "pairing.pairing": "Paritetaan…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Parituskoodia ei ole tarjolla.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG": "Se ei ole näytöllä oleva koodi.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Liian monta väärää koodia.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Liian monta laitetta on paritettu.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Tämä laite poistettiin.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Vain Scryeria suorittava laite voi lisätä tai poistaa laitteita.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Paritettu laite ei voi aloittaa toista istuntoa.",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "TAKAISIN",
+  "tvSetup.hintChoose": "Valitse",
+  "tvSetup.hintMove": "Siirry",
+  "tvSetup.hintBack": "Edellinen vaihe",
+  "tvSetup.hintToggle": "Ota käyttöön tai pois",
+  "tvSetup.hintItsFolders": "Sen kansiot",
+  "tvSetup.hintOpenFolder": "Avaa kansio",
+  "tvSetup.progressCollect": "Kirjasto",
+  "tvSetup.progressStorage": "Tallennustila",
+  "tvSetup.progressQuality": "Laatu",
+  "tvSetup.progressDownloader": "Lataaja",
+  "tvSetup.progressIndexer": "Hakupalvelu",
+  "tvSetup.welcomeTitle": "Ota Scryer käyttöön",
+  "tvSetup.fromPhoneShort": "Puhelimella",
+  "tvSetup.skip": "Ohita toistaiseksi",
+  "tvSetup.recommended": "Suositeltu",
+  "tvSetup.phoneWaiting": "Odotetaan puhelinta tai kannettavaa",
+  "tvSetup.phoneTitle": "Viimeistele puhelimella tai kannettavalla",
+  "tvSetup.phoneStep1": "Liity samaan verkkoon kuin tämä televisio",
+  "tvSetup.phoneStep2": "Skannaa koodi",
+  "tvSetup.phoneStep2Note": "Tai avaa osoite selaimessa ja kirjoita koodi.",
+  "tvSetup.phoneStep3": "Jatka siellä",
+  "tvSetup.phoneStep3Note": "Puhelin pysyy kirjautuneena. Voit poistaa sen milloin tahansa Asetuksissa.",
+  "tvSetup.phoneHere": "Tee asetukset sittenkin tässä",
+  "tvSetup.pairOrOpen": "tai avaa tämä osoite ja kirjoita koodi",
+  "tvSetup.pairNetworkOff": "Scryer vastaa toistaiseksi vain tälle televisiolle. Puhelin tai kannettava voi liittyä, kun Scryer vastaa myös kotiverkollesi.",
+  "tvSetup.pairAllow": "Salli muut laitteet",
+  "tvSetup.pairAllowNote": "Scryer käynnistyy uudelleen, mikä kestää muutaman sekunnin. Laite tarvitsee silti tämän näytön koodin päästäkseen sisään.",
+  "tvSetup.collectTitle": "Mitä keräät?",
+  "tvSetup.storageTitle": "Missä kirjastosi sijaitsee?",
+  "tvSetup.storageOwn": "Scryerin oma kansio",
+  "tvSetup.storageInternal": "Sisäinen tallennustila",
+  "tvSetup.storageRoom": "{{available}} vapaana / {{total}}",
+  "tvSetup.storageRoomUnknown": "Vapaa tila ei ole tiedossa",
+  "tvSetup.storageSmall": "Liian pieni kirjastolle",
+  "tvSetup.storageNone": "Tallennustilaa ei löytynyt.",
+  "tvSetup.storagePlanTitle": "Uusi kirjasto kohteessa {{name}}",
+  "tvSetup.storageFits": "Mahtuvia elokuvia 1080p-laadulla: noin {{count}}",
+  "tvSetup.storageShared": "Tämän television mediapalvelin voi lukea uudet tiedostot heti.",
+  "tvSetup.storageOwnPrivate": "Muut sovellukset eivät voi lukea tätä kansiota.",
+  "tvSetup.storageUse": "Käytä tätä asemaa",
+  "tvSetup.chooseFolders": "Valitse kansiot",
+  "tvSetup.foldersTitle": "Valitse kansiot",
+  "tvSetup.foldersBody": "Kirjastolle, joka sinulla jo on. Scryer lukee sen sisällön ja tallentaa uudet viereen.",
+  "tvSetup.foldersChoose": "Valitse kansio",
+  "tvSetup.foldersChoosing": "Valitaan",
+  "tvSetup.foldersChosen": "Valittu",
+  "tvSetup.foldersLeft": "Valitse jokaiselle kansio jatkaaksesi.",
+  "tvSetup.foldersFor": "Kansio kohteelle {{name}}",
+  "tvSetup.foldersUp": "Yksi kansio ylöspäin",
+  "tvSetup.foldersUse": "Käytä kansiota {{name}}",
+  "tvSetup.foldersNew": "Uusi kansio: {{name}}",
+  "tvSetup.foldersTooMany": "Näytetään ensimmäiset {{count}} kansiota.",
+  "tvSetup.foldersAllChosen": "Kaikki kansiot on valittu.",
+  "tvSetup.qualityTitle": "Miten hyvältä sen pitää näyttää?",
+  "tvSetup.qualityBody": "Kuva, johon Scryer tähtää. Se ottaa parhaan löytämänsä julkaisun tähän tasoon asti ja päivittää, kun parempi ilmestyy.",
+  "tvSetup.qualityFilmSize": "Elokuva vie noin",
+  "tvSetup.qualityFits": "Mahtuvia elokuvia noin",
+  "tvSetup.qualityCounted": "Laskettu kohteen {{name}} vapaasta tilasta ({{available}}). Elokuvat, Sarjat ja Anime voivat myöhemmin erota toisistaan Asetuksissa.",
+  "tvSetup.qualityLater": "Elokuvat, Sarjat ja Anime voivat myöhemmin erota toisistaan Asetuksissa.",
+  "tvSetup.scryerDoes": "Etsii ja järjestää",
+  "tvSetup.weaverDoes": "Lataa",
+  "tvSetup.weaverLooking": "Etsitään Weaveria tältä televisiolta…",
+  "tvSetup.weaverHere": "Weaver on tässä televisiossa",
+  "tvSetup.weaverHereBody": "Scryer pyytää Weaverilta käyttöoikeutta. Hyväksyt kerran Weaverin omalla näytöllä, eikä mitään tarvitse kirjoittaa.",
+  "tvSetup.weaverConnect": "Yhdistä Weaver",
+  "tvSetup.weaverConnected": "Weaver on yhdistetty",
+  "tvSetup.weaverMay": "Scryer saa",
+  "tvSetup.weaverRuns": "Weaver toimii",
+  "tvSetup.weaverOnThisTv": "Tässä televisiossa",
+  "tvSetup.otherDownloader": "Käytä toista lataajaa",
+  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent ja muut verkossasi",
+  "tvSetup.downloaderTitle": "Mikä lataa Scryerille?",
+  "tvSetup.weaverNotInstalled": "Weaver ei ole vielä tässä televisiossa.",
+  "tvSetup.weaverNotStarted": "Weaver on tässä televisiossa, mutta se ei ole käynnissä.",
+  "tvSetup.weaverNotAnswering": "Weaver ei vastaa.",
+  "tvSetup.weaverNotRecognised": "Tämän television Weaver ei hyväksy pyyntöjä tältä Scryerin kopiolta.",
+  "tvSetup.weaverNoAddress": "Weaver ei kertonut, missä se toimii.",
+  "tvSetup.lookAgain": "Katso uudelleen",
+  "tvSetup.lookAgainNote": "Weaver on nyt asennettu ja käynnissä",
+  "tvSetup.skipDownloaderNote": "Scryer voi hakea, mutta mitään ei vielä ladata",
+  "tvSetup.weaverWhat": "Usenet ja torrentit tässä televisiossa",
+  "tvSetup.indexerTitle": "Yksi vaihe vaatii näppäimistön",
+  "tvSetup.indexerBody": "Hakupalvelu on paikka, josta Scryer hakee. Sen lisääminen vaatii osoitteen ja pitkän avaimen, joten tee se puhelimella tai kannettavalla.",
+  "tvSetup.indexerWaiting": "Odotetaan hakupalvelua",
+  "tvSetup.indexerSaved": "Hakupalvelu on tallennettu",
+  "tvSetup.indexerPaired": "Puhelin tai kannettava on paritettu",
+  "tvSetup.indexerPairedNote": "Lisää hakupalvelu siellä Asetuksissa",
+  "tvSetup.readyTitle": "Scryer on valmis",
+  "tvSetup.readyCollecting": "Kerätään",
+  "tvSetup.readyWeaverHere": "Weaver, tässä televisiossa",
+  "tvSetup.readyAdded": "Lisätty",
+  "tvSetup.readyDownloaderNone": "Ei vielä yhtään, joten mitään ei ladata",
+  "tvSetup.readyIndexerNone": "Ei vielä yhtään, joten mitään ei löydy",
+  "tvSetup.readyOpen": "Avaa Scryer",
+  "tvSetup.readyAddIndexer": "Lisää hakupalvelu",
+  "tvApp.rail": "Päävalikko",
+  "tvApp.newest": "Kirjastosi uusin",
+  "tvApp.recentlyAdded": "Äskettäin lisätyt",
+  "tvApp.seeAll": "Näytä kaikki",
+  "tvApp.downloading": "Ladataan nyt",
+  "tvApp.watchIn": "Katso palvelimella {{server}}",
+  "tvApp.searchBetter": "Etsi parempi julkaisu",
+  "tvApp.searchTitle": "Etsi sitä",
+  "tvApp.searchEpisodes": "Etsi puuttuvia jaksoja",
+  "tvApp.searchStarted": "Etsitään: {{title}}",
+  "tvApp.searchSeasonStarted": "Etsitään kautta {{number}}: {{title}}",
+  "tvApp.searchFailed": "Hakua ei voitu aloittaa",
+  "tvApp.saveFailed": "Tallennus ei onnistunut",
+  "tvApp.loadFailed": "Lataus ei onnistunut",
+  "tvApp.emptyHome": "Kirjastosi on tyhjä",
+  "tvApp.emptyLibrary": "Täällä ei ole vielä mitään",
+  "tvApp.titleGone": "Tämä nimike ei ole enää kirjastossa",
+  "tvApp.titlesCount": "Nimikkeitä: {{count}}",
+  "tvApp.onDisk": "Levyllä: {{size}}",
+  "tvApp.noFile": "Ei vielä tiedostoa",
+  "tvApp.noFileWatching": "Scryer odottaa julkaisua.",
+  "tvApp.noFileNotWatching": "Tätä nimikettä ei valvota, joten Scryer ei etsi sitä.",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "Erikoisjaksot",
+  "tvApp.episodesHave": "Jaksoja: {{have}} / {{expected}}",
+  "tvApp.activityEmpty": "Mitään ei ladata",
+  "tvApp.timeLeft": "{{time}} jäljellä",
+  "tvApp.searchPrompt": "Etsi nimike kirjastostasi tai uusi lisättäväksi",
+  "tvApp.searchNew": "Ei vielä kirjastossasi",
+  "tvApp.addOptions": "Valinnat",
+  "tvApp.addTo": "Lisää kohteeseen {{library}}",
+  "tvApp.alreadyInLibrary": "{{name}} on jo kirjastossasi",
+  "tvApp.addFailed": "Lisääminen ei onnistunut",
+  "tvApp.tomorrow": "Huomenna",
+  "tvApp.calendarEmpty": "Ei mitään seuraavan kahden viikon aikana",
+  "tvApp.storageEmpty": "Ei vielä kirjastokansioita.",
+  "tvApp.seasonEmpty": "Tällä kaudella ei ole vielä jaksoja",
+  "tvApp.searchNewFailed": "Uusia nimikkeitä ei voitu hakea",
+  "tvApp.emptyHomeSearchNote": "Hae elokuvaa tai sarjaa lisätäksesi sen.",
   "label.scrollDownIn": "{{label}}: vieritä alas",
   "title.metadataInactive": "Metatiedot eivät ole käytössä",
   "title.table.ratingScryer": "Scryer-arvosana",
@@ -18366,7 +18565,7 @@ const fi: LocaleDictionary = {
     "Ehdotetut jaksot on linkitetty nimikkeisiin, joilla ei ollut jaksoa.",
   "optical.suggestions.undone": "Kumottu: ehdotetut linkit on poistettu.",
   "networkShares.title": "Verkkojaot",
-  "networkShares.help": "Scryer yhdistää itse NAS-laitteen tai toisen tietokoneen jakoon. Lisäämisen jälkeen voit käyttää sen polun alla olevia kansioita kirjastoille ja latauksille.",
+  "networkShares.help": "Scryer yhdistää itse NAS-laitteen tai toisen tietokoneen jakoon.",
   "networkShares.empty": "Ei vielä verkkojakoja.",
   "networkShares.share": "Jako",
   "networkShares.passwordKeep": "Jätä tyhjäksi, jos haluat säilyttää nykyisen salasanan",
@@ -18376,6 +18575,9 @@ const fi: LocaleDictionary = {
   "networkShares.changeAccount": "Vaihda tili",
   "networkShares.checking": "Tarkistetaan…",
   "networkShares.space": "{{available}} vapaana, yhteensä {{total}}",
+  "networkShares.protectionEncrypted": "Salattu yhteys",
+  "networkShares.protectionSigned": "Allekirjoitettu yhteys, ei salattu",
+  "networkShares.protectionUnprotected": "Suojaamaton yhteys",
   "networkShares.failed": "Verkkojakopyyntö epäonnistui.",
   "networkShares.noSharesFound": "Palvelin ei tarjoa tälle tilille jakoja.",
   "error.reason.NETWORK_SHARE_HOST_INVALID": "Palvelimen on oltava isäntänimi tai IP-osoite.",
@@ -18383,29 +18585,33 @@ const fi: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Portin on oltava väliltä 1–65535.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Käyttäjänimi, salasana tai toimialue on liian pitkä.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Tämä jako on jo lisätty.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Verkkojakoja ei voi lisätä enempää. Poista ensin yksi.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Verkkojakoja ei voi lisätä enempää.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Tätä verkkojakoa ei enää ole.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Tällä jaolla on kirjastokansio tai roskakori. Siirrä se ensin.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Tällä jaolla on kirjastokansio tai roskakori.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Palvelimen nimeä ei löytynyt.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Palvelimeen ei saada yhteyttä.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Palvelin hylkäsi yhteyden. Tarkista, että tiedostojen jakaminen on käytössä ja portti on oikea.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Palvelin hylkäsi yhteyden.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Palvelin ei vastannut ajoissa.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Yhteys palvelimeen katkesi.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Palvelin hylkäsi käyttäjänimen tai salasanan.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Palvelin kirjasi tämän tilin sisään vieraana. Tarkista käyttäjänimi ja salasana.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Palvelin kirjasi tämän tilin sisään vieraana.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Palvelin kieltäytyi avaamasta istuntoa tälle tilille.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Palvelin ei pysty salaamaan yhteyttä.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Palvelin vaatii salauksen, johon tarvitaan käyttäjänimi ja salasana.",
   "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Palvelimella ei ole sen nimistä jakoa.",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Tämä tili ei saa avata jakoa.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Palvelimen vastausta ei voitu lukea tai siihen ei voitu luottaa.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Tämä Scryerin koontiversio ei voi yhdistää verkkojakoihin.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Levykuvia ja mediadiagnostiikkaa ei voi lukea verkkojaosta.",
   "error.reason.NETWORK_SHARE_FAILED": "Jakoa ei voitu käyttää.",
   "networkShares.stepServer": "Palvelin",
   "networkShares.stepAccount": "Tili",
   "networkShares.chooseServer": "Valitse palvelin",
   "networkShares.searchAgain": "Hae uudelleen",
   "networkShares.searching": "Etsitään tiedostopalvelimia verkostasi…",
-  "networkShares.searchFailed": "Verkkoa ei voitu hakea. Kirjoita palvelimen nimi tai osoite alle.",
-  "networkShares.noServersFound": "Yksikään tiedostopalvelin ei vastannut. Kirjoita palvelimen nimi tai osoite alle.",
+  "networkShares.searchFailed": "Verkkoa ei voitu hakea.",
+  "networkShares.noServersFound": "Yksikään tiedostopalvelin ei vastannut.",
   "networkShares.unnamedServer": "Nimetön palvelin",
   "networkShares.foundNote": "Nämä palvelimet vastasivat verkossasi. Scryer yhdistää vain valitsemaasi palvelimeen.",
   "networkShares.typeAddress": "Kirjoita palvelimen nimi tai osoite",
@@ -18419,6 +18625,36 @@ const fi: LocaleDictionary = {
   "networkShares.connectedAs": "Yhdistetty käyttäjänä {{username}}.",
   "networkShares.useAccount": "Käytä tiliä",
   "networkShares.typeShare": "Kirjoita jaon nimi",
+  "tvApp.comingUp": "Tulossa",
+  "tvApp.recentlyFinished": "Äskettäin päättyneet",
+  "tvApp.recentSearches": "Viimeisimmät haut",
+  "tvApp.removeRecentSearch": "Poista ”{{text}}” viimeisimmistä hauista",
+  "tvApp.downloadNoTitle":
+    "”{{name}}” ei liity mihinkään kirjastosi nimikkeeseen",
+  "tvApp.moreOptions": "Lisää valintoja",
+  "tvApp.phoneSetup": "Määritä puhelimella tai tietokoneella",
+  "tvApp.phoneSetupNote": "Koko Scryer, näppäimistöllä",
+  "tvApp.phoneShareNote": "Kirjoita osoite ja salasana mieluummin siellä",
+  "tvApp.serverNote":
+    "Osoite, versio, tiedostojen käyttö ja palvelimen pysäytys",
+  "tvApp.openFullAppHere": "Avaa koko sovellus tässä",
+  "tvApp.openFullAppNote":
+    "Tehty hiirelle tai kosketukselle, ei kaukosäätimelle",
+  "tvApp.shareAdded": "Lisätty: {{share}}",
+  "tvApp.shareRemoved": "Poistettu: {{share}}",
+  "tvApp.shareRemoveNote":
+    "Kun jako poistetaan, Scryer lakkaa käyttämästä sitä ja unohtaa sen tilin. Yhtään tiedostoa ei poisteta.",
+  "tvApp.more": "Lisää",
+  "tvApp.refreshTitle": "Päivitä tämä nimike",
+  "tvApp.refreshStarted": "Päivitetään: {{title}}",
+  "tvApp.searchEpisode": "Etsi tämä jakso",
+  "tvApp.emptyHomeNote": "Lisää nimikkeitä puhelimella tai tietokoneella.",
+  "tvSetup.lookTitle": "Valitse ulkoasu",
+  "tvSetup.lookBody":
+    "OK ottaa ulkoasun käyttöön, jotta näet sen. Voit vaihtaa sen milloin tahansa Asetuksissa.",
+  "tvSetup.privacySrrdbShort": "Tiedostonimien palautus",
+  "tvSetup.privacyDiscdbShort": "Blu-ray-nimikkeen haku",
+  "tvApp.shareRemoveAsk": "Poistetaanko {{share}}?",
 };
 
 export default fi;

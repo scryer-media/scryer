@@ -40,6 +40,8 @@ const ro: LocaleDictionary = {
     "Scryer nu are permisiunea de a citi un fișier sau folder din conflict.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Un fișier sau folder din conflict nu a putut fi citit. Verificați accesul la stocare și reîmprospătați previzualizarea.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Folderele de pe o partajare de rețea nu pot fi consolidate.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Previzualizarea conflictului nu a putut fi pregătită. Reîmprospătați previzualizarea și verificați jurnalele serverului dacă eșuează în continuare.",
   "pendingImports.conflict.actionableCount":
@@ -108,7 +110,7 @@ const ro: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Păstrarea unui singur folder",
   "settings.copyVerificationTitle": "Verificarea copierii",
   "settings.copyVerificationScope":
-    "Se aplică importurilor din clientul de descărcare și mutărilor de biblioteci și rădăcini. Rapid este implicit. Alegeți Complet când mutați de pe un disc pe care intenționați să-l ștergeți.",
+    "Se aplică importurilor din clientul de descărcare și mutărilor de biblioteci și rădăcini. Rapid este implicit.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Media nu a putut fi verificată, așa că nu poate înlocui un fișier existent din bibliotecă.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -306,6 +308,26 @@ const ro: LocaleDictionary = {
     "Dezarhivarea este blocată până la reîncercare",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Folderul titlului necesită atenție",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Descărcarea finalizată nu se află la locația sa.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Accesul la descărcarea finalizată a fost refuzat.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Partajarea de rețea cu descărcarea finalizată nu este conectată.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Serverul cu descărcarea finalizată nu poate fi contactat.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Serverul cu descărcarea finalizată a refuzat conexiunea.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Citirea descărcării finalizate a depășit limita de timp.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Conexiunea cu serverul s-a pierdut în timpul citirii descărcării finalizate.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Serverul a refuzat autentificarea la partajarea de rețea.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Serverul nu are nicio partajare de rețea cu acest nume.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Descărcarea finalizată nu a putut fi citită.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Furnizorul listei a cerut mai puține cereri.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -1225,6 +1247,16 @@ const ro: LocaleDictionary = {
     "O rădăcină media configurată nu este disponibilă.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "O rădăcină media configurată nu poate fi citită.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Partajarea de rețea nu permite accesul la această cale.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Acest fișier se află pe o partajare de rețea, care nu indică dacă fișierul are alte legături fixe, așa că a fost păstrat.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Partajarea de rețea nu este conectată.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Partajarea de rețea nu a răspuns.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Această cale din partajarea de rețea nu a putut fi citită.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "Exploratorul API este dezactivat.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1445,6 +1477,8 @@ const ro: LocaleDictionary = {
     "Metadatele sursei arhivei trebuie să identifice un fișier obișnuit.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Sursa arhivei nu este un director obișnuit.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Arhivele de pe o partajare de rețea nu pot fi dezarhivate. Descărcarea trebuie să fie într-un folder local.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Sursa arhivei nu trebuie să fie o legătură simbolică.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -1660,6 +1694,8 @@ const ro: LocaleDictionary = {
     "Îmbunătățirea este refuzată, deoarece fișierul vechi este în afara rădăcinilor media curente; păstrați vechea rădăcină configurată până când fișierele existente sunt mutate, înlocuite sau șterse.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Proprietatea directorului de conținut nu este verificată; ștergerea directorului partajat este refuzată.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Folderul partajării de rețea din care a fost importată această descărcare nu mai duce la locația salvată; fișierele au fost păstrate.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Conținutul se suprapune cu o rădăcină de reciclare.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -6098,11 +6134,11 @@ const ro: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Elemente din folderele .scry-ex ale rădăcinilor bibliotecii care nu au fost create de Scryer și sunt lăsate pe loc: {{unmarked}}",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Clienți de descărcare Weaver a căror conexiune a fost încheiată de Weaver: {{clients}}. Conectați-i din nou în setările clienților de descărcare.",
+    "Clienți de descărcare Weaver a căror conexiune a fost încheiată de Weaver: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Clienți de descărcare Weaver al căror Weaver nu mai recunoaște Scryer: {{clients}}. Conectați-i din nou în setările clienților de descărcare.",
+    "Clienți de descărcare Weaver al căror Weaver nu mai recunoaște Scryer: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Clienți de descărcare Weaver care duc acum la alt Weaver decât cel la care au fost conectați: {{clients}}. Conectați-i din nou în setările clienților de descărcare.",
+    "Clienți de descărcare Weaver care duc acum la alt Weaver decât cel la care au fost conectați: {{clients}}.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Titluri: {{titles}}, biblioteci: {{libraries}} cu un tip media pe care această versiune de Scryer nu îl poate citi. Nu se face nimic pentru ele, iar fișierele lor sunt lăsate pe loc.",
   "jobs.triggerSource.manual": "Manual",
@@ -7647,6 +7683,8 @@ const ro: LocaleDictionary = {
     "Folderul titlului trebuie recuperat",
   "pendingImports.invalidOwnershipHelp":
     "Acest titlu revendică în mod greșit o rădăcină a bibliotecii sau părintele ei. Verificați recuperarea folderului titlului în Activitate. Fișierele originale sunt păstrate; nu mutați fișiere în rădăcina înregistrată.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Niciun rezultat de metadate nu s-a potrivit suficient",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titlul deține deja alt folder",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -10432,7 +10470,7 @@ const ro: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "Clientul de descărcare a refuzat această descărcare.",
   "plugins.failure.pathNotWritable":
-    "Pluginul nu a putut scrie în folderul configurat. Verificați că există și permite scrierea.",
+    "Pluginul nu a putut scrie în folderul configurat.",
   "plugins.failure.unknown": "Pluginul a raportat o problemă: {{code}}.",
   "status.testingIndexerConnection": "Se testează conexiunea…",
   "status.indexerConnectionTestPassed":
@@ -11410,6 +11448,7 @@ const ro: LocaleDictionary = {
   "history.placement": "Plasare",
   "history.placementHardLink": "Legătură fixă",
   "history.placementCopy": "Copiat",
+  "history.placementServerCopy": "Copiat de server",
   "history.placementSymlink": "Legătură simbolică",
   "history.placementRenamed": "Mutat la locul său",
   "history.placementAlreadyPresent": "Deja în bibliotecă",
@@ -17788,20 +17827,20 @@ const ro: LocaleDictionary = {
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Finalizează conectarea în browserul în care ai început-o.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Acest Weaver nu acceptă conectarea. Folosiți o cheie API.",
+    "Acest Weaver nu acceptă conectarea.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver nu a putut fi contactat.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Doar un client de descărcare Weaver poate fi conectat astfel.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "Adresa clientului de descărcare nu este validă.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "Adresa Weaver pentru browserul dvs. nu este validă. Introduceți o adresă http sau https completă.",
+    "Adresa Weaver pentru browserul dvs. nu este validă.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Deschideți Scryer la adresa sa URL publică pentru conectare sau corectați adresa URL publică în setări.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "Conectarea a expirat sau a fost începută în alt browser. Conectați din nou.",
+    "Conectarea a expirat sau a fost începută în alt browser.",
   "error.reason.WEAVER_LINK_BUSY":
-    "Prea multe conectări așteaptă un răspuns. Încercați din nou în scurt timp.",
+    "Prea multe conectări așteaptă un răspuns.",
   "error.reason.WEAVER_LINK_DENIED": "Accesul a fost refuzat în Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver a respins cererea de conectare.",
@@ -17812,13 +17851,13 @@ const ro: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver a trimis un răspuns pe care Scryer nu îl poate folosi.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver a încheiat această conexiune. Conectați din nou.",
+    "Weaver a încheiat această conexiune.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver nu mai recunoaște Scryer. Conectați din nou.",
+    "Weaver nu mai recunoaște Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Adresa duce acum la alt Weaver decât cel conectat. Conectați din nou.",
+    "Adresa duce acum la alt Weaver decât cel conectat.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver nu permite acest lucru unei aplicații conectate. Actualizează Weaver.",
+    "Weaver nu permite acest lucru unei aplicații conectate.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer nu a putut finaliza conectarea.",
   "sso.issuerChangeTitle": "Schimbi emitentul?",
   "sso.issuerChangeConfirm":
@@ -17945,6 +17984,166 @@ const ro: LocaleDictionary = {
     "Ora de început OCR trebuie să fie o oră din zi în formatul HH:MM.",
   "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
     "Durata rulării OCR trebuie să fie între 1 și 24 de ore.",
+  "pairing.title": "Alte dispozitive",
+  "pairing.addDevice": "Adaugă un dispozitiv",
+  "pairing.instructions": "Scanează codul sau deschide această adresă și introdu codul de mai jos.",
+  "pairing.newCodeIn": "Cod nou în {{time}}",
+  "pairing.paused": "Asocierea este în pauză după prea multe coduri greșite. Un cod nou apare în {{time}}.",
+  "pairing.networkOff": "Scryer ascultă doar acest dispozitiv.",
+  "pairing.noDevices": "Niciun alt dispozitiv nu este asociat.",
+  "pairing.deviceLabel": "{{browser}} pe {{platform}}",
+  "pairing.unknownDevice": "Dispozitiv necunoscut",
+  "pairing.added": "Adăugat la {{date}}",
+  "pairing.qrLabel": "Cod QR de asociere",
+  "pairing.failed": "Ceva nu a mers bine.",
+  "pairing.enterTitle": "Asociază acest dispozitiv",
+  "pairing.enterDescription": "Introdu codul afișat pe dispozitivul care rulează Scryer, în Setări, Securitate.",
+  "pairing.codeLabel": "Cod de asociere",
+  "pairing.pair": "Asociază",
+  "pairing.pairing": "Se asociază…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Niciun cod de asociere nu este disponibil.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG": "Acesta nu este codul de pe ecran.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Prea multe coduri greșite.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Sunt asociate prea multe dispozitive.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Acest dispozitiv a fost eliminat.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Doar dispozitivul care rulează Scryer poate adăuga sau elimina dispozitive.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Un dispozitiv asociat nu poate începe altă sesiune.",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "ÎNAPOI",
+  "tvSetup.hintChoose": "Alege",
+  "tvSetup.hintMove": "Mută",
+  "tvSetup.hintBack": "Pasul anterior",
+  "tvSetup.hintToggle": "Pornește sau oprește",
+  "tvSetup.hintItsFolders": "Dosarele sale",
+  "tvSetup.hintOpenFolder": "Deschide dosarul",
+  "tvSetup.progressCollect": "Bibliotecă",
+  "tvSetup.progressStorage": "Stocare",
+  "tvSetup.progressQuality": "Calitate",
+  "tvSetup.progressDownloader": "Program de descărcare",
+  "tvSetup.progressIndexer": "Indexator",
+  "tvSetup.welcomeTitle": "Configurează Scryer",
+  "tvSetup.fromPhoneShort": "De pe telefon",
+  "tvSetup.skip": "Omite deocamdată",
+  "tvSetup.recommended": "Recomandat",
+  "tvSetup.phoneWaiting": "Se așteaptă un telefon sau un laptop",
+  "tvSetup.phoneTitle": "Termină pe un telefon sau laptop",
+  "tvSetup.phoneStep1": "Conectează-te la aceeași rețea ca acest televizor",
+  "tvSetup.phoneStep2": "Scanează codul",
+  "tvSetup.phoneStep2Note": "Sau deschide adresa într-un browser și tastează codul.",
+  "tvSetup.phoneStep3": "Continuă acolo",
+  "tvSetup.phoneStep3Note": "Telefonul rămâne conectat. Îl poți elimina oricând din Setări.",
+  "tvSetup.phoneHere": "Configurează totuși aici",
+  "tvSetup.pairOrOpen": "sau deschide această adresă și tastează codul",
+  "tvSetup.pairNetworkOff": "Deocamdată Scryer răspunde doar acestui televizor. Un telefon sau laptop se poate alătura după ce Scryer răspunde și în rețeaua de acasă.",
+  "tvSetup.pairAllow": "Permite alte dispozitive",
+  "tvSetup.pairAllowNote": "Scryer repornește, ceea ce durează câteva secunde. Un dispozitiv are în continuare nevoie de codul de pe acest ecran ca să intre.",
+  "tvSetup.collectTitle": "Ce colecționezi?",
+  "tvSetup.storageTitle": "Unde să stea biblioteca ta?",
+  "tvSetup.storageOwn": "Dosarul propriu al Scryer",
+  "tvSetup.storageInternal": "Stocare internă",
+  "tvSetup.storageRoom": "{{available}} liberi din {{total}}",
+  "tvSetup.storageRoomUnknown": "Spațiu liber necunoscut",
+  "tvSetup.storageSmall": "Prea mic pentru o bibliotecă",
+  "tvSetup.storageNone": "Nu s-a găsit niciun spațiu de stocare.",
+  "tvSetup.storagePlanTitle": "O bibliotecă nouă pe {{name}}",
+  "tvSetup.storageFits": "Filme care încap la 1080p: aproximativ {{count}}",
+  "tvSetup.storageShared": "Un server media de pe acest televizor poate citi imediat fișierele noi.",
+  "tvSetup.storageOwnPrivate": "Alte aplicații nu pot citi acest dosar.",
+  "tvSetup.storageUse": "Folosește această unitate",
+  "tvSetup.chooseFolders": "Alege dosarele",
+  "tvSetup.foldersTitle": "Alege dosarele",
+  "tvSetup.foldersBody": "Pentru o bibliotecă pe care o ai deja. Scryer citește ce este acolo și așază lucrurile noi alături.",
+  "tvSetup.foldersChoose": "Alege un dosar",
+  "tvSetup.foldersChoosing": "Se alege",
+  "tvSetup.foldersChosen": "Ales",
+  "tvSetup.foldersLeft": "Alege câte un dosar pentru fiecare ca să continui.",
+  "tvSetup.foldersFor": "Un dosar pentru {{name}}",
+  "tvSetup.foldersUp": "Un dosar mai sus",
+  "tvSetup.foldersUse": "Folosește {{name}}",
+  "tvSetup.foldersNew": "Dosar nou: {{name}}",
+  "tvSetup.foldersTooMany": "Se afișează primele {{count}} dosare.",
+  "tvSetup.foldersAllChosen": "Toate dosarele sunt alese.",
+  "tvSetup.qualityTitle": "Cât de bine să arate?",
+  "tvSetup.qualityBody": "Imaginea pe care o țintește Scryer. Ia cea mai bună lansare până la acest nivel și o înlocuiește când apare una mai bună.",
+  "tvSetup.qualityFilmSize": "Un film ocupă aproximativ",
+  "tvSetup.qualityFits": "Filme care încap, aproximativ",
+  "tvSetup.qualityCounted": "Calculat pe baza celor {{available}} liberi pe {{name}}. Filmele, Serialele și Anime pot diferi mai târziu, în Setări.",
+  "tvSetup.qualityLater": "Filmele, Serialele și Anime pot diferi mai târziu, în Setări.",
+  "tvSetup.scryerDoes": "Găsește și așază",
+  "tvSetup.weaverDoes": "Descarcă",
+  "tvSetup.weaverLooking": "Se caută Weaver pe acest televizor…",
+  "tvSetup.weaverHere": "Weaver este pe acest televizor",
+  "tvSetup.weaverHereBody": "Scryer îi cere acces lui Weaver. Spui da o singură dată, pe ecranul Weaver, și nu ai nimic de tastat.",
+  "tvSetup.weaverConnect": "Conectează Weaver",
+  "tvSetup.weaverConnected": "Weaver este conectat",
+  "tvSetup.weaverMay": "Scryer poate",
+  "tvSetup.weaverRuns": "Weaver rulează",
+  "tvSetup.weaverOnThisTv": "Pe acest televizor",
+  "tvSetup.otherDownloader": "Folosește alt program de descărcare",
+  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent și altele din rețeaua ta",
+  "tvSetup.downloaderTitle": "Ce să descarce pentru Scryer?",
+  "tvSetup.weaverNotInstalled": "Weaver nu este încă pe acest televizor.",
+  "tvSetup.weaverNotStarted": "Weaver este pe acest televizor, dar nu rulează.",
+  "tvSetup.weaverNotAnswering": "Weaver nu răspunde.",
+  "tvSetup.weaverNotRecognised": "Weaver de pe acest televizor nu acceptă cereri de la această copie de Scryer.",
+  "tvSetup.weaverNoAddress": "Weaver nu a spus unde rulează.",
+  "tvSetup.lookAgain": "Verifică din nou",
+  "tvSetup.lookAgainNote": "Weaver este acum instalat și rulează",
+  "tvSetup.skipDownloaderNote": "Scryer poate căuta, dar încă nu se descarcă nimic",
+  "tvSetup.weaverWhat": "Usenet și torrente, pe acest televizor",
+  "tvSetup.indexerTitle": "Un pas are nevoie de tastatură",
+  "tvSetup.indexerBody": "Un indexator este locul în care caută Scryer. Adăugarea unuia cere o adresă și o cheie lungă, așa că fă asta de pe un telefon sau laptop.",
+  "tvSetup.indexerWaiting": "Se așteaptă un indexator",
+  "tvSetup.indexerSaved": "Un indexator este salvat",
+  "tvSetup.indexerPaired": "Un telefon sau laptop este asociat",
+  "tvSetup.indexerPairedNote": "Adaugă indexatorul acolo, în Setări",
+  "tvSetup.readyTitle": "Scryer este gata",
+  "tvSetup.readyCollecting": "Colecție",
+  "tvSetup.readyWeaverHere": "Weaver, pe acest televizor",
+  "tvSetup.readyAdded": "Adăugat",
+  "tvSetup.readyDownloaderNone": "Niciunul încă, deci nu se descarcă nimic",
+  "tvSetup.readyIndexerNone": "Niciunul încă, deci nu se găsește nimic",
+  "tvSetup.readyOpen": "Deschide Scryer",
+  "tvSetup.readyAddIndexer": "Adaugă un indexator",
+  "tvApp.rail": "Meniu principal",
+  "tvApp.newest": "Cel mai nou din biblioteca ta",
+  "tvApp.recentlyAdded": "Adăugate recent",
+  "tvApp.seeAll": "Vezi tot",
+  "tvApp.downloading": "Se descarcă acum",
+  "tvApp.watchIn": "Urmărește în {{server}}",
+  "tvApp.searchBetter": "Găsește o lansare mai bună",
+  "tvApp.searchTitle": "Caută",
+  "tvApp.searchEpisodes": "Caută episoadele lipsă",
+  "tvApp.searchStarted": "Se caută {{title}}",
+  "tvApp.searchSeasonStarted": "Se caută sezonul {{number}} din {{title}}",
+  "tvApp.searchFailed": "Căutarea nu a putut porni",
+  "tvApp.saveFailed": "Nu s-a putut salva",
+  "tvApp.loadFailed": "Nu s-a putut încărca",
+  "tvApp.emptyHome": "Biblioteca ta este goală",
+  "tvApp.emptyLibrary": "Încă nimic aici",
+  "tvApp.titleGone": "Acest titlu nu mai este în bibliotecă",
+  "tvApp.titlesCount": "Titluri: {{count}}",
+  "tvApp.onDisk": "Pe disc: {{size}}",
+  "tvApp.noFile": "Încă niciun fișier",
+  "tvApp.noFileWatching": "Scryer așteaptă o lansare.",
+  "tvApp.noFileNotWatching": "Acest titlu nu este monitorizat, așa că Scryer nu îl caută.",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "Episoade speciale",
+  "tvApp.episodesHave": "Episoade: {{have}} din {{expected}}",
+  "tvApp.activityEmpty": "Nu se descarcă nimic",
+  "tvApp.timeLeft": "{{time}} rămase",
+  "tvApp.searchPrompt": "Găsește un titlu în biblioteca ta sau unul nou de adăugat",
+  "tvApp.searchNew": "Încă nu este în biblioteca ta",
+  "tvApp.addOptions": "Opțiuni",
+  "tvApp.addTo": "Adaugă în {{library}}",
+  "tvApp.alreadyInLibrary": "{{name}} este deja în biblioteca ta",
+  "tvApp.addFailed": "Nu s-a putut adăuga",
+  "tvApp.tomorrow": "Mâine",
+  "tvApp.calendarEmpty": "Nimic în următoarele două săptămâni",
+  "tvApp.storageEmpty": "Încă nu există foldere de bibliotecă.",
+  "tvApp.seasonEmpty": "Încă nu există episoade în acest sezon",
+  "tvApp.searchNewFailed": "Titlurile noi nu au putut fi căutate",
+  "tvApp.emptyHomeSearchNote": "Caută un film sau un serial pentru a-l adăuga.",
   "label.scrollDownIn": "{{label}}: derulează în jos",
   "title.metadataInactive": "Metadate inactive",
   "title.table.ratingScryer": "Evaluare Scryer",
@@ -18763,7 +18962,7 @@ const ro: LocaleDictionary = {
   "optical.suggestions.undone":
     "Anulat: asocierile sugerate au fost eliminate.",
   "networkShares.title": "Partajări de rețea",
-  "networkShares.help": "Scryer se conectează singur la o partajare de pe un NAS sau de pe alt computer. După adăugare, folosiți dosare de sub calea ei pentru biblioteci și descărcări.",
+  "networkShares.help": "Scryer se conectează singur la o partajare de pe un NAS sau de pe alt computer.",
   "networkShares.empty": "Nicio partajare de rețea încă.",
   "networkShares.share": "Partajare",
   "networkShares.passwordKeep": "Lăsați gol pentru a păstra parola actuală",
@@ -18773,6 +18972,9 @@ const ro: LocaleDictionary = {
   "networkShares.changeAccount": "Schimbă contul",
   "networkShares.checking": "Se verifică…",
   "networkShares.space": "{{available}} liber din {{total}}",
+  "networkShares.protectionEncrypted": "Conexiune criptată",
+  "networkShares.protectionSigned": "Conexiune semnată, necriptată",
+  "networkShares.protectionUnprotected": "Conexiune neprotejată",
   "networkShares.failed": "Solicitarea pentru partajarea de rețea a eșuat.",
   "networkShares.noSharesFound": "Serverul nu oferă acestui cont nicio partajare.",
   "error.reason.NETWORK_SHARE_HOST_INVALID": "Serverul trebuie să fie un nume de gazdă sau o adresă IP.",
@@ -18780,29 +18982,33 @@ const ro: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Portul trebuie să fie între 1 și 65535.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Numele de utilizator, parola sau domeniul sunt prea lungi.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Această partajare este deja adăugată.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Nu se mai pot adăuga partajări de rețea. Eliminați mai întâi una.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Nu se mai pot adăuga partajări de rețea.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Această partajare de rețea nu mai există.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Un dosar de bibliotecă sau coșul de reciclare se află pe această partajare. Mutați-l mai întâi.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Un dosar de bibliotecă sau coșul de reciclare se află pe această partajare.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Numele serverului nu a fost găsit.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Serverul nu poate fi contactat.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serverul a refuzat conexiunea. Verificați că partajarea fișierelor este activată și că portul este corect.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Serverul a refuzat conexiunea.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Serverul nu a răspuns la timp.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Conexiunea cu serverul s-a pierdut.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Serverul a refuzat numele de utilizator sau parola.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serverul a autentificat acest cont ca invitat. Verificați numele de utilizator și parola.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Serverul a autentificat acest cont ca invitat.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Serverul a refuzat să deschidă o sesiune pentru acest cont.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Serverul nu poate cripta conexiunea.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Serverul cere criptare, pentru care sunt necesare un nume de utilizator și o parolă.",
   "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Serverul nu are nicio partajare cu acest nume.",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Acest cont nu are voie să deschidă partajarea.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Răspunsul serverului nu a putut fi citit sau considerat de încredere.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Această versiune de Scryer nu se poate conecta la partajări de rețea.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Imaginile de disc și diagnosticarea media nu pot fi citite de pe o partajare de rețea.",
   "error.reason.NETWORK_SHARE_FAILED": "Partajarea nu a putut fi folosită.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Cont",
   "networkShares.chooseServer": "Alegeți un server",
   "networkShares.searchAgain": "Caută din nou",
   "networkShares.searching": "Se caută servere de fișiere în rețeaua dvs.…",
-  "networkShares.searchFailed": "Rețeaua nu a putut fi căutată. Introduceți mai jos numele sau adresa serverului.",
-  "networkShares.noServersFound": "Niciun server de fișiere nu a răspuns. Introduceți mai jos numele sau adresa serverului.",
+  "networkShares.searchFailed": "Rețeaua nu a putut fi căutată.",
+  "networkShares.noServersFound": "Niciun server de fișiere nu a răspuns.",
   "networkShares.unnamedServer": "Server fără nume",
   "networkShares.foundNote": "Aceste servere au răspuns în rețeaua dvs. Scryer se conectează doar la cel pe care îl alegeți.",
   "networkShares.typeAddress": "Introduceți numele sau adresa unui server",
@@ -18816,6 +19022,36 @@ const ro: LocaleDictionary = {
   "networkShares.connectedAs": "Conectat ca {{username}}.",
   "networkShares.useAccount": "Folosește un cont",
   "networkShares.typeShare": "Introduceți numele partajării",
+  "tvApp.comingUp": "În curând",
+  "tvApp.recentlyFinished": "Finalizate recent",
+  "tvApp.recentSearches": "Căutări recente",
+  "tvApp.removeRecentSearch": "Elimină „{{text}}” din căutările recente",
+  "tvApp.downloadNoTitle":
+    "„{{name}}” nu este asociat cu un titlu din biblioteca ta",
+  "tvApp.moreOptions": "Mai multe opțiuni",
+  "tvApp.phoneSetup": "Configurează de pe telefon sau calculator",
+  "tvApp.phoneSetupNote": "Tot ce oferă Scryer, cu tastatură",
+  "tvApp.phoneShareNote": "Scrie acolo adresa și parola",
+  "tvApp.serverNote":
+    "Adresă, versiune, acces la fișiere și oprirea serverului",
+  "tvApp.openFullAppHere": "Deschide aplicația completă aici",
+  "tvApp.openFullAppNote":
+    "Făcută pentru mouse sau atingere, nu pentru telecomandă",
+  "tvApp.shareAdded": "S-a adăugat {{share}}",
+  "tvApp.shareRemoved": "S-a eliminat {{share}}",
+  "tvApp.shareRemoveNote":
+    "După eliminare, Scryer nu mai folosește partajarea și îi uită contul. Niciun fișier nu este șters.",
+  "tvApp.more": "Mai mult",
+  "tvApp.refreshTitle": "Reîmprospătează acest titlu",
+  "tvApp.refreshStarted": "Se reîmprospătează {{title}}",
+  "tvApp.searchEpisode": "Caută acest episod",
+  "tvApp.emptyHomeNote": "Adaugă titluri de pe un telefon sau un computer.",
+  "tvSetup.lookTitle": "Alege un aspect",
+  "tvSetup.lookBody":
+    "OK aplică un aspect ca să îl poți vedea. Îl poți schimba oricând din Setări.",
+  "tvSetup.privacySrrdbShort": "Recuperarea numelor de fișiere",
+  "tvSetup.privacyDiscdbShort": "Căutarea titlului Blu-ray",
+  "tvApp.shareRemoveAsk": "Eliminați {{share}}?",
 };
 
 export default ro;

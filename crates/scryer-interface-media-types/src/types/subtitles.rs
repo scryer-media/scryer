@@ -1,5 +1,5 @@
 use super::{
-    ActorKindValue, Long, MediaFacetValue, QualityProfileAssignmentPayload,
+    ActorKindValue, ImportSourceFaultValue, Long, MediaFacetValue, QualityProfileAssignmentPayload,
     ReleaseDecidingStepValue, TitleCatalogDateOperatorValue,
 };
 use chrono::{DateTime, Utc};
@@ -389,6 +389,9 @@ pub struct TitleHistoryEventPayload {
     pub failure_reason: Option<String>,
     /// Stable failure condition separate from the human-readable reason.
     pub failure_reason_code: Option<String>,
+    /// Why a failed import could not read its source, or null when that is not
+    /// what failed.
+    pub import_source_fault: Option<ImportSourceFaultValue>,
     /// Blocklist reason, or null when the event was not blocklisted.
     pub blocklist_reason: Option<String>,
     /// Source file path, or null when unavailable.
@@ -439,6 +442,9 @@ pub enum ImportPlacementValue {
     HardLink,
     /// A copy of the download's file, proven before the import went on.
     Copy,
+    /// A copy of the download's file that the file server made on its own
+    /// storage, proven before the import went on.
+    ServerCopy,
     /// A symbolic link, made because the download's file is itself one.
     Symlink,
     /// The download's file was renamed into place.

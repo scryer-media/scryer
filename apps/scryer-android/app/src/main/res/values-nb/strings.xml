@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Server</string>
+    <string name="notice_starting">Starter</string>
+    <string name="notice_running">Kjører</string>
+    <string name="notice_stopping">Stopper</string>
+    <string name="notice_restarting">Starter på nytt</string>
+    <string name="welcome_title">Konfigurer Scryer</string>
+    <string name="welcome_body">Scryer kjører på denne enheten og fortsetter å kjøre i bakgrunnen. Konfigureringen fortsetter i Scryer når den har startet.</string>
+    <string name="action_start">Start</string>
+    <string name="status_starting">Scryer starter</string>
+    <string name="status_running">Scryer kjører</string>
+    <string name="status_stopping">Scryer stopper</string>
+    <string name="status_restarting">Scryer starter på nytt</string>
+    <string name="status_stopped">Scryer er stoppet</string>
+    <string name="status_failed">Scryer kunne ikke starte</string>
+    <string name="fault_missing_binary">Denne versjonen inneholder ikke Scryer-serveren.</string>
+    <string name="fault_certificates">Sertifikatene denne enheten stoler på, kunne ikke leses.</string>
+    <string name="fault_start_failed">Serveren kunne ikke startes.</string>
+    <string name="fault_exited">Serveren stoppet med kode %1$d.</string>
+    <string name="fault_gave_up">Serveren fortsatte å stoppe med kode %1$d, så Scryer sluttet å prøve.</string>
+    <string name="row_this_device">På denne enheten</string>
+    <string name="row_network">På nettverket ditt</string>
+    <string name="row_network_off">Bare denne enheten</string>
+    <string name="row_version">Versjon</string>
+    <string name="row_start_on_boot">Start når enheten starter</string>
+    <string name="value_on">På</string>
+    <string name="value_off">Av</string>
+    <string name="action_open">Åpne Scryer</string>
+    <string name="action_start_server">Start serveren</string>
+    <string name="action_stop_server">Stopp serveren</string>
+    <string name="heading_recent_log">Siste linjer fra serveren</string>
+    <string name="link_no_app">Ingen app på denne enheten åpner den lenken.</string>
+    <string name="weaver_link_not_recognised">Weaver godtar ikke forespørsler fra denne kopien av Scryer.</string>
+    <string name="weaver_link_not_started">Start Weaver først, og prøv igjen.</string>
+    <string name="qr_caption">Skann for å åpne Scryer på en annen enhet</string>
+
+    <string name="storage_title">La Scryer administrere filene dine</string>
+    <string name="storage_body">For å ha et bibliotek på denne enheten eller på en tilkoblet disk trenger Scryer tilgang til alle filer. Et bibliotek på en nettverksressurs trenger det ikke.</string>
+    <string name="storage_without">Uten tilgangen kan Scryer bare bruke sin egen mappe, og Android sletter den mappen når Scryer avinstalleres.</string>
+    <string name="storage_no_setting">Denne enheten har ingen innstilling for denne tilgangen.</string>
+    <string name="storage_on_title">Scryer kan administrere filene dine</string>
+    <string name="storage_on_body">Biblioteket ditt kan ligge i hvilken som helst mappe på denne enheten eller på en tilkoblet disk.</string>
+    <string name="action_allow_storage">Gi tilgang</string>
+    <string name="action_skip_storage">Ikke nå</string>
+    <string name="action_continue">Fortsett</string>
+    <string name="row_storage">Filtilgang</string>
+    <string name="value_storage_all">Alle filer</string>
+    <string name="value_storage_own">Bare Scryers mappe</string>
+</resources>

@@ -2,6 +2,7 @@ import * as React from "react";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
 
+import { useDialogOnBack } from "@/lib/hooks/use-back-layer";
 import { cn } from "@/lib/utils";
 
 export type SelectSize = "sm" | "compact" | "default" | "large";
@@ -86,9 +87,13 @@ function selectItemClassName(className?: string) {
 }
 
 function Select({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+  const state = useDialogOnBack({ open, defaultOpen, onOpenChange }, "menu");
+  return <SelectPrimitive.Root data-slot="select" {...state} {...props} />;
 }
 
 function SelectGroup({

@@ -760,6 +760,7 @@ async fn finalize_completed_import_error(
             error.to_string()
         }),
         reason_code: error.reason().map(str::to_string),
+        source_fault: error.import_source_fault(),
         needs_reconciliation: requires_reconciliation,
         disc_copy_end: None,
         release_burned: false,
@@ -876,6 +877,7 @@ mod poller_tests {
             link_type: None,
             error_message: Some(changed.to_string()),
             declared_extent: None,
+            source_fault: None,
             needs_reconciliation: changed.requires_manual_reconciliation(),
             disc_copy_end: None,
             source_cleanup_failed: false,

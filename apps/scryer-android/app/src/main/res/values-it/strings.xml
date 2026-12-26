@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Server</string>
+    <string name="notice_starting">Avvio in corso</string>
+    <string name="notice_running">In esecuzione</string>
+    <string name="notice_stopping">Arresto in corso</string>
+    <string name="notice_restarting">Riavvio in corso</string>
+    <string name="welcome_title">Configura Scryer</string>
+    <string name="welcome_body">Scryer viene eseguito su questo dispositivo e resta attivo in background. La configurazione prosegue in Scryer non appena è stato avviato.</string>
+    <string name="action_start">Avvia</string>
+    <string name="status_starting">Scryer si sta avviando</string>
+    <string name="status_running">Scryer è in esecuzione</string>
+    <string name="status_stopping">Scryer si sta arrestando</string>
+    <string name="status_restarting">Scryer si sta riavviando</string>
+    <string name="status_stopped">Scryer è arrestato</string>
+    <string name="status_failed">Impossibile avviare Scryer</string>
+    <string name="fault_missing_binary">Questa build non include il server Scryer.</string>
+    <string name="fault_certificates">Impossibile leggere i certificati considerati attendibili da questo dispositivo.</string>
+    <string name="fault_start_failed">Impossibile avviare il server.</string>
+    <string name="fault_exited">Il server si è arrestato con il codice %1$d.</string>
+    <string name="fault_gave_up">Il server ha continuato ad arrestarsi con il codice %1$d, quindi Scryer ha smesso di riprovare.</string>
+    <string name="row_this_device">Su questo dispositivo</string>
+    <string name="row_network">Sulla tua rete</string>
+    <string name="row_network_off">Solo questo dispositivo</string>
+    <string name="row_version">Versione</string>
+    <string name="row_start_on_boot">Avvia all’accensione del dispositivo</string>
+    <string name="value_on">Attivo</string>
+    <string name="value_off">Disattivo</string>
+    <string name="action_open">Apri Scryer</string>
+    <string name="action_start_server">Avvia server</string>
+    <string name="action_stop_server">Arresta server</string>
+    <string name="heading_recent_log">Ultime righe dal server</string>
+    <string name="link_no_app">Nessuna app su questo dispositivo apre quel link.</string>
+    <string name="weaver_link_not_recognised">Weaver non accetta richieste da questa copia di Scryer.</string>
+    <string name="weaver_link_not_started">Avvia prima Weaver, poi riprova.</string>
+    <string name="qr_caption">Scansiona per aprire Scryer su un altro dispositivo</string>
+
+    <string name="storage_title">Consenti a Scryer di gestire i tuoi file</string>
+    <string name="storage_body">Per tenere una libreria su questo dispositivo o su un\'unità collegata, Scryer ha bisogno dell\'accesso a tutti i file. Una libreria su una condivisione di rete non ne ha bisogno.</string>
+    <string name="storage_without">Senza questo accesso, Scryer può usare solo la propria cartella, e Android la elimina quando Scryer viene disinstallato.</string>
+    <string name="storage_no_setting">Questo dispositivo non ha un\'impostazione per questo accesso.</string>
+    <string name="storage_on_title">Scryer può gestire i tuoi file</string>
+    <string name="storage_on_body">La tua libreria può trovarsi in qualsiasi cartella di questo dispositivo o di un\'unità collegata.</string>
+    <string name="action_allow_storage">Consenti accesso</string>
+    <string name="action_skip_storage">Non ora</string>
+    <string name="action_continue">Continua</string>
+    <string name="row_storage">Accesso ai file</string>
+    <string name="value_storage_all">Tutti i file</string>
+    <string name="value_storage_own">Solo la cartella di Scryer</string>
+</resources>

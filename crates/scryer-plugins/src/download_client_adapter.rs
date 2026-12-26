@@ -923,6 +923,7 @@ fn map_queue_item(
         tracked_import_retry_at: None,
         seeding,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -1016,6 +1017,8 @@ fn map_completed_download(
         },
     );
     CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         client_type: client_type.to_string(),
         client_id: client_id.to_string(),
@@ -1145,6 +1148,7 @@ fn history_item_from_completed(
         // adapter stamps the last queue observation on afterwards.
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 

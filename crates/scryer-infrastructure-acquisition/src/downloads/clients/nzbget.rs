@@ -1114,6 +1114,7 @@ fn nzbget_queue_from_groups(body: &str) -> AppResult<QueueListing> {
                     tracked_import_retry_at: None,
                     seeding: None,
                     attention_declared_extent: None,
+                    attention_source_fault: None,
                 },
                 attention_stage,
             ))
@@ -1334,6 +1335,7 @@ fn merge_nzbget_postqueue(body: &str, queue: &mut QueueListing) {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         });
         let next_index = items.len() - 1;
         item_index_by_id.insert(id, next_index);
@@ -1491,6 +1493,7 @@ fn history_queue_item_from_nzbget_entry(entry: &Entry<'_>) -> Option<DownloadQue
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     })
 }
 
@@ -2123,6 +2126,8 @@ fn nzbget_cleanup_payload(
     };
     Ok(Some(scryer_application::DownloadCleanupPayload {
         download: scryer_domain::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "nzbget".into(),
@@ -2217,6 +2222,8 @@ fn completed_download_from_nzbget_history_entry(
     );
 
     Some(scryer_domain::CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
@@ -3672,6 +3679,7 @@ mod tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         };
         let wrong_release = DownloadQueueItem {
             post_processing_stage: None,

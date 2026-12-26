@@ -1292,6 +1292,9 @@ pub struct DownloadQueueItemPayload {
     /// structure that declares the file reaches further than it does, with
     /// its declared end and the file's length; null otherwise.
     pub attention_declared_extent: Option<MediaDeclaredExtentPayload>,
+    /// Why the import could not read the finished download; null when that is
+    /// not what holds it.
+    pub attention_source_fault: Option<ImportSourceFaultValue>,
     /// Stable password-related download failure classification; never contains credentials.
     pub password_failure_code: Option<DownloadPasswordFailureCodeValue>,
     /// Client-local item identifier; together with `client_id` it identifies the remote item.

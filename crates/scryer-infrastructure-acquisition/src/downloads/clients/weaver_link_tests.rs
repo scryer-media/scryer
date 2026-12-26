@@ -213,13 +213,13 @@ fn auth_failure(error: &AppError) -> bool {
 async fn a_linked_client_sends_its_access_token() {
     let weaver = LinkedWeaver::start().await;
     let client = weaver.client();
-    client.refresh_takes_torrents().await.unwrap();
-    client.refresh_takes_torrents().await.unwrap();
+    client.refresh_documents().await.unwrap();
+    client.refresh_documents().await.unwrap();
     assert_eq!(weaver.seen(), ["access-1", "access-1"]);
 
     // Fifteen minutes less the margin: the next request refreshes first.
     weaver.pass(840);
-    client.refresh_takes_torrents().await.unwrap();
+    client.refresh_documents().await.unwrap();
     assert_eq!(weaver.seen()[2], "access-2");
 }
 
@@ -227,13 +227,13 @@ async fn a_linked_client_sends_its_access_token() {
 async fn a_refused_token_is_refreshed_and_the_request_repeated_once() {
     let weaver = LinkedWeaver::start().await;
     let client = weaver.client();
-    client.refresh_takes_torrents().await.unwrap();
+    client.refresh_documents().await.unwrap();
     weaver.refuse("access-1");
-    client.refresh_takes_torrents().await.unwrap();
+    client.refresh_documents().await.unwrap();
     assert_eq!(weaver.seen(), ["access-1", "access-1", "access-2"]);
 
     weaver.weaver.lock().unwrap().refuse_all = true;
-    let error = client.refresh_takes_torrents().await.unwrap_err();
+    let error = client.refresh_documents().await.unwrap_err();
     assert!(auth_failure(&error), "{error:?}");
     assert_eq!(weaver.seen()[3..], ["access-2", "access-3"]);
 }
@@ -244,7 +244,7 @@ async fn an_ended_link_never_falls_back_to_the_saved_api_key() {
     weaver.weaver.lock().unwrap().ended = true;
     let client = weaver.client();
     for _ in 0..2 {
-        let error = client.refresh_takes_torrents().await.unwrap_err();
+        let error = client.refresh_documents().await.unwrap_err();
         assert!(auth_failure(&error), "{error:?}");
     }
     assert!(weaver.seen().is_empty());
@@ -257,7 +257,7 @@ async fn a_client_without_a_link_sends_its_api_key() {
     let client = WeaverDownloadClient::new(weaver.server.uri(), Some(API_KEY.into()))
         .linked_through(&unlinked, CLIENT, None)
         .unwrap();
-    client.refresh_takes_torrents().await.unwrap();
+    client.refresh_documents().await.unwrap();
     assert_eq!(weaver.seen(), [API_KEY]);
 }
 

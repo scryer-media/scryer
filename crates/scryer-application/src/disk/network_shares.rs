@@ -12,6 +12,7 @@ use chrono::{DateTime, Utc};
 use scryer_disk::{
     DEFAULT_SHARE_PORT, NetworkShare, Offloaded, ShareAddressRefused, ShareProblem, offload,
 };
+pub use scryer_disk::{ShareProtection, ShareProtectionCause};
 use scryer_domain::{AppPermission, Id, User};
 
 use super::Disk;
@@ -126,8 +127,12 @@ pub enum NetworkShareRefusal {
     SignInRefused,
     /// The server offered a guest session instead of the account.
     GuestOnly,
+    /// The server refused the session, and not the account name or password.
+    SessionRefused,
     /// The server cannot encrypt the connection.
     EncryptionUnavailable,
+    /// The server encrypts, which a session without an account cannot do.
+    EncryptionRequired,
     /// The server has no share of that name.
     ShareNotFound,
     /// The account may not open the share.
@@ -136,13 +141,16 @@ pub enum NetworkShareRefusal {
     BadAnswer,
     /// This build has no network share client.
     NotBuiltIn,
+    /// The file on the share needs an inspection that reads only local files:
+    /// a disc image, or structural media diagnostics.
+    MediaInspectionUnsupported,
     /// The share could not be used, for a reason with no code of its own.
     Failed,
 }
 
 impl NetworkShareRefusal {
     /// Every refusal, for the test that keeps the wire strings distinct.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 24] = [
         Self::HostInvalid,
         Self::ShareInvalid,
         Self::PortInvalid,
@@ -158,11 +166,14 @@ impl NetworkShareRefusal {
         Self::ConnectionLost,
         Self::SignInRefused,
         Self::GuestOnly,
+        Self::SessionRefused,
         Self::EncryptionUnavailable,
+        Self::EncryptionRequired,
         Self::ShareNotFound,
         Self::AccessDenied,
         Self::BadAnswer,
         Self::NotBuiltIn,
+        Self::MediaInspectionUnsupported,
         Self::Failed,
     ];
 
@@ -184,11 +195,14 @@ impl NetworkShareRefusal {
             Self::ConnectionLost => "NETWORK_SHARE_CONNECTION_LOST",
             Self::SignInRefused => "NETWORK_SHARE_SIGN_IN_REFUSED",
             Self::GuestOnly => "NETWORK_SHARE_GUEST_ONLY",
+            Self::SessionRefused => "NETWORK_SHARE_SESSION_REFUSED",
             Self::EncryptionUnavailable => "NETWORK_SHARE_ENCRYPTION_UNAVAILABLE",
+            Self::EncryptionRequired => "NETWORK_SHARE_ENCRYPTION_REQUIRED",
             Self::ShareNotFound => "NETWORK_SHARE_SHARE_NOT_FOUND",
             Self::AccessDenied => "NETWORK_SHARE_ACCESS_DENIED",
             Self::BadAnswer => "NETWORK_SHARE_BAD_ANSWER",
             Self::NotBuiltIn => "NETWORK_SHARE_NOT_BUILT_IN",
+            Self::MediaInspectionUnsupported => "NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED",
             Self::Failed => "NETWORK_SHARE_FAILED",
         }
     }
@@ -210,11 +224,16 @@ impl NetworkShareRefusal {
             Self::ConnectionLost => "the connection to the server was lost",
             Self::SignInRefused => "the server refused the account name or password",
             Self::GuestOnly => "the server offered a guest session instead of the account",
+            Self::SessionRefused => "the server refused to open a session for the account",
             Self::EncryptionUnavailable => "the server cannot encrypt the connection",
+            Self::EncryptionRequired => "the server requires encryption, which needs an account",
             Self::ShareNotFound => "the server has no share of that name",
             Self::AccessDenied => "the account may not open the share",
             Self::BadAnswer => "the server's answer could not be trusted or read",
             Self::NotBuiltIn => "this build has no network share client",
+            Self::MediaInspectionUnsupported => {
+                "this kind of media inspection cannot read a file on a network share"
+            }
             Self::Failed => "the share could not be used",
         }
     }
@@ -241,7 +260,9 @@ impl From<ShareProblem> for NetworkShareRefusal {
             ShareProblem::ConnectionLost => Self::ConnectionLost,
             ShareProblem::SignInRefused => Self::SignInRefused,
             ShareProblem::GuestOnly => Self::GuestOnly,
+            ShareProblem::SessionRefused => Self::SessionRefused,
             ShareProblem::EncryptionUnavailable => Self::EncryptionUnavailable,
+            ShareProblem::EncryptionRequired => Self::EncryptionRequired,
             ShareProblem::ShareNotFound => Self::ShareNotFound,
             ShareProblem::AccessDenied => Self::AccessDenied,
             ShareProblem::BadAnswer => Self::BadAnswer,
@@ -251,7 +272,7 @@ impl From<ShareProblem> for NetworkShareRefusal {
     }
 }
 
-fn refuse(refusal: NetworkShareRefusal) -> AppError {
+pub(crate) fn refuse(refusal: NetworkShareRefusal) -> AppError {
     match refusal {
         NetworkShareRefusal::NotFound => {
             AppError::not_found_reason(refusal.code(), refusal.message())
@@ -270,11 +291,14 @@ fn refuse(refusal: NetworkShareRefusal) -> AppError {
         | NetworkShareRefusal::ConnectionLost
         | NetworkShareRefusal::SignInRefused
         | NetworkShareRefusal::GuestOnly
+        | NetworkShareRefusal::SessionRefused
         | NetworkShareRefusal::EncryptionUnavailable
+        | NetworkShareRefusal::EncryptionRequired
         | NetworkShareRefusal::ShareNotFound
         | NetworkShareRefusal::AccessDenied
         | NetworkShareRefusal::BadAnswer
         | NetworkShareRefusal::NotBuiltIn
+        | NetworkShareRefusal::MediaInspectionUnsupported
         | NetworkShareRefusal::Failed => {
             AppError::validation_refused(refusal.code(), refusal.message())
         }
@@ -305,6 +329,9 @@ fn path_text(path: &Path) -> String {
 pub struct NetworkShareSpace {
     pub total_bytes: u64,
     pub available_bytes: u64,
+    /// What kept others from this connection, and why it was that.
+    pub protection: ShareProtection,
+    pub protection_cause: ShareProtectionCause,
 }
 
 /// An SMB server that answered a search of the local network. Any machine
@@ -608,10 +635,12 @@ fn described(description: &NetworkShareDescription) -> Result<NetworkShare, Netw
 }
 
 async fn check(share: NetworkShare) -> AppResult<NetworkShareSpace> {
-    let space = ask(move || Disk::check_network_share(&share)).await?;
+    let found = ask(move || Disk::check_network_share(&share)).await?;
     Ok(NetworkShareSpace {
-        total_bytes: space.total_bytes,
-        available_bytes: space.available_bytes,
+        total_bytes: found.space.total_bytes,
+        available_bytes: found.space.available_bytes,
+        protection: found.protection,
+        protection_cause: found.protection_cause,
     })
 }
 

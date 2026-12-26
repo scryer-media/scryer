@@ -102,4 +102,4 @@ pub use service::{
     PosterOverlayPreviewChoice, PosterOverlayTemplateThumbnail, PosterPushTarget,
     episode_overlays_offered, master_episode_for_proxy_source, overlay_title_for_proxy_source,
 };
-pub use silo::{silo_content_ids, silo_season_content_id};
+pub use silo::{silo_content_id_from_item_id, silo_content_ids, silo_season_content_id};

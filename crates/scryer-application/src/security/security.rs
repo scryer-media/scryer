@@ -27,9 +27,13 @@ struct AccessTokenOptions {
     persist_session: bool,
     password_change_required_after_enrollment: bool,
     oauth: Option<(String, String, OAuthAuthorizationSource)>,
+    /// The paired device the session is given to.
+    paired_device: Option<String>,
 }
 
 impl AppUseCase {
+    /// Ten years: a paired device keeps access until it is removed.
+    pub(crate) const PAIRED_DEVICE_TOKEN_TTL_SECONDS: i64 = 10 * 365 * 24 * 60 * 60;
     const BACKUP_DOWNLOAD_TOKEN_KIND: &'static str = "backup_download_v1";
     const BACKUP_DOWNLOAD_TOKEN_TTL_SECONDS: i64 = 5 * 60;
     const MFA_ENROLLMENT_TOKEN_TTL_SECONDS: i64 = 10 * 60;
@@ -68,6 +72,7 @@ impl AppUseCase {
             jwt_signing_keys: Arc::new(RwLock::new(HashMap::new())),
             jwt_signing_keys_loaded: Arc::new(OnceCell::new()),
             jwt_signing_keys_seed_lock: Arc::new(Mutex::new(())),
+            pairing_desk: Arc::default(),
             webauthn: webauthn.map_or_default(RuntimeFeature::enabled),
         }
     }
@@ -677,6 +682,7 @@ impl AppUseCase {
         self.issue_access_token_with_mfa_scope_and_oauth(
             actor,
             AccessTokenOptions {
+                paired_device: None,
                 mfa_verified_until,
                 mfa_step_up_verified_until,
                 security_action_verified_until: Some(self.security_action_verified_until()),
@@ -701,6 +707,7 @@ impl AppUseCase {
         self.issue_access_token_with_mfa_scope_and_oauth(
             actor,
             AccessTokenOptions {
+                paired_device: None,
                 mfa_verified_until: None,
                 mfa_step_up_verified_until: None,
                 security_action_verified_until: None,
@@ -725,6 +732,7 @@ impl AppUseCase {
         self.issue_access_token_with_mfa_scope_and_oauth(
             actor,
             AccessTokenOptions {
+                paired_device: None,
                 mfa_verified_until,
                 mfa_step_up_verified_until: None,
                 security_action_verified_until: None,
@@ -788,6 +796,7 @@ impl AppUseCase {
         self.issue_access_token_with_mfa_scope_and_oauth(
             actor,
             AccessTokenOptions {
+                paired_device: None,
                 mfa_verified_until: None,
                 mfa_step_up_verified_until: None,
                 security_action_verified_until: None,
@@ -806,6 +815,34 @@ impl AppUseCase {
         .await
     }
 
+    /// The session of a paired device: the device owner's, kept until the
+    /// device is removed. Every request checks that the device is still
+    /// paired, so the long life of the token is not the life of the access.
+    pub(crate) async fn issue_paired_device_token(
+        &self,
+        owner: &User,
+        device_id: &str,
+    ) -> AppResult<String> {
+        self.issue_access_token_with_mfa_scope_and_oauth(
+            owner,
+            AccessTokenOptions {
+                paired_device: Some(device_id.to_string()),
+                // The owner has no second factor to ask for; holding the
+                // device and reading its screen is what admitted this one.
+                mfa_verified_until: Some(chrono::DateTime::<Utc>::MAX_UTC),
+                mfa_step_up_verified_until: Some(chrono::DateTime::<Utc>::MAX_UTC),
+                security_action_verified_until: None,
+                auth_scope: JwtSessionScope::Full,
+                ttl_seconds: Self::PAIRED_DEVICE_TOKEN_TTL_SECONDS,
+                persist_session: true,
+                password_change_required_after_enrollment: false,
+                oauth: None,
+            },
+            None,
+        )
+        .await
+    }
+
     async fn issue_access_token_with_mfa_and_scope(
         &self,
         actor: &User,
@@ -818,6 +855,7 @@ impl AppUseCase {
         self.issue_access_token_with_mfa_scope_and_oauth(
             actor,
             AccessTokenOptions {
+                paired_device: None,
                 mfa_verified_until,
                 mfa_step_up_verified_until,
                 security_action_verified_until: (auth_scope == JwtSessionScope::Full)
@@ -848,14 +886,25 @@ impl AppUseCase {
             persist_session,
             password_change_required_after_enrollment,
             oauth,
+            paired_device,
         } = options;
+        // A paired device keeps the one session it was given: any other
+        // session issued to it would outlive the device's removal.
+        if paired_device.is_none()
+            && actor.caller().authentication == scryer_domain::CallerAuthentication::PairedDevice
+        {
+            return Err(crate::identity::paired_devices::PairingRefusal::SessionFixed.refusal());
+        }
         let sign_in = crate::identity::session_sign_in_of(actor);
         let actor = self.load_user_for_auth_payload(actor).await?;
         let is_authless_oauth = matches!(
             oauth.as_ref().map(|(_, _, source)| source),
             Some(OAuthAuthorizationSource::Authless)
         ) && Self::is_default_admin_username(&actor.username);
-        if !actor.login_status().is_enabled() && !is_authless_oauth {
+        // A paired device acts as the device's owner, who has no sign-in.
+        let is_paired_owner =
+            paired_device.is_some() && Self::is_default_admin_username(&actor.username);
+        if !actor.login_status().is_enabled() && !is_authless_oauth && !is_paired_owner {
             return Err(AppError::unauthorized_reason(
                 crate::SecurityReason::CredentialsUnavailable,
                 "credentials unavailable",
@@ -926,6 +975,7 @@ impl AppUseCase {
             } else {
                 sign_in
             },
+            paired_device_id: paired_device,
         };
 
         let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);

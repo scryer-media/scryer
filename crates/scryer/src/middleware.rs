@@ -718,7 +718,9 @@ async fn authless_web_client_proof_decision(
         return AuthlessAccessDecision::Reject(AuthlessAccessRejectReason::HostNotAllowed);
     }
 
-    if local_ip_bypass_active_with(snapshot, local_trust, headers, remote_addr) {
+    if local_ip_bypass_active_with(snapshot, local_trust, headers, remote_addr)
+        || device_session_active(local_trust, headers, remote_addr)
+    {
         return AuthlessAccessDecision::Allow;
     }
 
@@ -1302,12 +1304,10 @@ pub(crate) async fn graphql_ws_handler(
     let auth_runtime = state.auth_runtime.clone();
     let auth_snapshot = auth_runtime.snapshot();
     let auth_enabled = auth_snapshot.effective_form_login_enabled;
-    let local_bypass_active = local_ip_bypass_active_with(
-        &auth_snapshot,
-        &LocalTrustContext::from_app(&state.app).snapshot(),
-        &headers,
-        Some(remote_addr),
-    );
+    let local_trust = LocalTrustContext::from_app(&state.app).snapshot();
+    let local_bypass_active =
+        local_ip_bypass_active_with(&auth_snapshot, &local_trust, &headers, Some(remote_addr))
+            || device_session_active(&local_trust, &headers, Some(remote_addr));
     let connection_epoch = auth_snapshot.epoch;
     // Subscribed before the upgrade, so an invalidation that lands while the
     // connection is being set up still closes it.
@@ -2371,6 +2371,7 @@ pub(crate) async fn graphql_handler(
                     .map(|authority| authority.as_str().to_string())
             }),
         oidc_code_binding: crate::oidc_routes::code_binding_cookie(&headers),
+        user_agent: bounded_user_agent(&headers),
         public_origin: crate::weaver_link_routes::public_origin_of(&state.app, &headers),
     };
     let caller = actor.as_ref().zip(loaders.as_ref());
@@ -2457,6 +2458,8 @@ struct GraphqlRequestFacts {
     host: Option<String>,
     /// The single sign-on code binding cookie, when the request brought one.
     oidc_code_binding: Option<String>,
+    /// The start of the `User-Agent` header, when the request brought one.
+    user_agent: Option<String>,
     /// Scryer's public origin, when the request was made there.
     public_origin: Option<String>,
 }
@@ -2498,10 +2501,20 @@ fn attach_graphql_request_data(
         .data(scryer_interface::context::RequestOidcCodeBinding(
             facts.oidc_code_binding.clone(),
         ))
+        .data(scryer_interface::context::RequestUserAgent(
+            facts.user_agent.clone(),
+        ))
         .data(scryer_interface::context::RequestPublicOrigin(
             facts.public_origin.clone(),
         ))
         .data(list_account_origin_policy.request_context())
+}
+
+/// The start of the request's `User-Agent`: client text, kept short.
+fn bounded_user_agent(headers: &HeaderMap) -> Option<String> {
+    const KEPT_CHARACTERS: usize = 512;
+    let value = headers.get(axum::http::header::USER_AGENT)?.to_str().ok()?;
+    Some(value.chars().take(KEPT_CHARACTERS).collect())
 }
 
 /// A caller admitted by API key alone, with the request facts its GraphQL
@@ -2655,6 +2668,7 @@ pub(crate) async fn execute_graphql_as_api_key_caller(
         client_ip: caller.client_ip,
         host: caller.host.clone(),
         oidc_code_binding: None,
+        user_agent: None,
         // An agent holds no cookie jar for the browser Weaver returns to.
         public_origin: None,
     };
@@ -3296,6 +3310,7 @@ pub(crate) async fn resolve_actor(
             headers,
             remote_addr,
         ),
+        device_session: device_session_active(&local_trust, headers, remote_addr),
     };
     let credential = match authorization_token_from_headers(headers)? {
         Some(token) => CallerCredential::Bearer(token),
@@ -3623,6 +3638,54 @@ fn local_ip_bypass_active_with(
 
     local_trust.allows_host(headers)
         && local_trust.has_trusted_local_provenance(headers, remote_addr)
+}
+
+/// The device session of this launch, when an app on a phone or TV started
+/// this server. Set once, before the server listens.
+static DEVICE_SESSION: std::sync::OnceLock<crate::device_session::DeviceSession> =
+    std::sync::OnceLock::new();
+
+/// Records the secret the app that started this server shares with it.
+pub(crate) fn install_device_session(session: crate::device_session::DeviceSession) {
+    // Start-up installs at most one; a second would be a different launch.
+    let _ = DEVICE_SESSION.set(session);
+}
+
+/// Whether an app on a phone or TV started this server.
+pub(crate) fn device_session_installed() -> bool {
+    DEVICE_SESSION.get().is_some()
+}
+
+/// Whether the request comes from the screen of the app that runs this
+/// server. Sign-in is skipped for that screen and for nothing else.
+fn device_session_active(
+    local_trust: &LocalTrustSnapshot,
+    headers: &HeaderMap,
+    remote_addr: Option<SocketAddr>,
+) -> bool {
+    device_session_proves(DEVICE_SESSION.get(), local_trust, headers, remote_addr)
+}
+
+/// The secret alone is not enough: the request must also arrive directly
+/// from this device, for a host this instance answers to, and not on behalf
+/// of another site.
+fn device_session_proves(
+    session: Option<&crate::device_session::DeviceSession>,
+    local_trust: &LocalTrustSnapshot,
+    headers: &HeaderMap,
+    remote_addr: Option<SocketAddr>,
+) -> bool {
+    let Some(session) = session else {
+        return false;
+    };
+    let Some(peer_ip) = remote_addr.map(|addr| addr.ip().to_canonical()) else {
+        return false;
+    };
+    peer_ip.is_loopback()
+        && !has_proxy_forwarding_headers(headers)
+        && !request_is_cross_site(headers)
+        && local_trust.allows_host(headers)
+        && session.carried_by(headers)
 }
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -6648,6 +6711,92 @@ mod tests {
                 "{headers:?} {remote_addr:?}"
             );
         }
+    }
+
+    const DEVICE_SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    fn device_headers(host: &str, secret: &str) -> HeaderMap {
+        let mut headers = host_headers(Some(host), None);
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_str(&format!("{}={secret}", crate::device_session::COOKIE))
+                .expect("cookie"),
+        );
+        headers
+    }
+
+    #[test]
+    fn the_device_session_admits_only_the_apps_own_screen() {
+        let session = crate::device_session::DeviceSession::from_secret(DEVICE_SECRET.as_bytes())
+            .expect("secret");
+        let open = LocalTrustContext::for_test(&[], false, &[], None).snapshot();
+        let loopback = peer([127, 0, 0, 1]);
+        let own = device_headers("127.0.0.1:8080", DEVICE_SECRET);
+
+        assert!(device_session_proves(Some(&session), &open, &own, loopback));
+
+        // No device session on this server: the cookie means nothing.
+        assert!(!device_session_proves(None, &open, &own, loopback));
+        // Another app on the device: it reaches loopback but has no secret.
+        assert!(!device_session_proves(
+            Some(&session),
+            &open,
+            &host_headers(Some("127.0.0.1:8080"), None),
+            loopback
+        ));
+        assert!(!device_session_proves(
+            Some(&session),
+            &open,
+            &device_headers("127.0.0.1:8080", &DEVICE_SECRET.replace('0', "1")),
+            loopback
+        ));
+        // The secret from anywhere but this device.
+        assert!(!device_session_proves(
+            Some(&session),
+            &open,
+            &own,
+            peer([192, 168, 1, 20])
+        ));
+        assert!(!device_session_proves(Some(&session), &open, &own, None));
+        // Relayed by a proxy on this device.
+        let mut forwarded = own.clone();
+        forwarded.insert("x-forwarded-for", HeaderValue::from_static("192.168.1.20"));
+        assert!(!device_session_proves(
+            Some(&session),
+            &open,
+            &forwarded,
+            loopback
+        ));
+        // Sent on behalf of another site.
+        let mut cross_site = own.clone();
+        cross_site.insert("sec-fetch-site", HeaderValue::from_static("cross-site"));
+        assert!(!device_session_proves(
+            Some(&session),
+            &open,
+            &cross_site,
+            loopback
+        ));
+    }
+
+    #[test]
+    fn the_device_session_honours_the_allowed_host_list() {
+        let session = crate::device_session::DeviceSession::from_secret(DEVICE_SECRET.as_bytes())
+            .expect("secret");
+        let listed = LocalTrustContext::for_test(&["scryer.lan"], false, &[], None).snapshot();
+        let loopback = peer([127, 0, 0, 1]);
+
+        assert!(device_session_proves(
+            Some(&session),
+            &listed,
+            &device_headers("127.0.0.1:8080", DEVICE_SECRET),
+            loopback
+        ));
+        assert!(!device_session_proves(
+            Some(&session),
+            &listed,
+            &device_headers("attacker.example", DEVICE_SECRET),
+            loopback
+        ));
     }
 
     #[test]

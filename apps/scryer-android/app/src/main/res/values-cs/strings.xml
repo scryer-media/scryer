@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Server</string>
+    <string name="notice_starting">Spouští se</string>
+    <string name="notice_running">Běží</string>
+    <string name="notice_stopping">Zastavuje se</string>
+    <string name="notice_restarting">Spouští se znovu</string>
+    <string name="welcome_title">Nastavení Scryeru</string>
+    <string name="welcome_body">Scryer běží na tomto zařízení a zůstává spuštěný na pozadí. Nastavení pokračuje ve Scryeru, jakmile se spustí.</string>
+    <string name="action_start">Spustit</string>
+    <string name="status_starting">Scryer se spouští</string>
+    <string name="status_running">Scryer běží</string>
+    <string name="status_stopping">Scryer se zastavuje</string>
+    <string name="status_restarting">Scryer se spouští znovu</string>
+    <string name="status_stopped">Scryer je zastavený</string>
+    <string name="status_failed">Scryer se nepodařilo spustit</string>
+    <string name="fault_missing_binary">Toto sestavení neobsahuje server Scryer.</string>
+    <string name="fault_certificates">Certifikáty, kterým toto zařízení důvěřuje, se nepodařilo načíst.</string>
+    <string name="fault_start_failed">Server se nepodařilo spustit.</string>
+    <string name="fault_exited">Server se zastavil s kódem %1$d.</string>
+    <string name="fault_gave_up">Server se opakovaně zastavoval s kódem %1$d, takže Scryer další pokusy ukončil.</string>
+    <string name="row_this_device">Na tomto zařízení</string>
+    <string name="row_network">Ve vaší síti</string>
+    <string name="row_network_off">Jen toto zařízení</string>
+    <string name="row_version">Verze</string>
+    <string name="row_start_on_boot">Spustit při startu zařízení</string>
+    <string name="value_on">Zapnuto</string>
+    <string name="value_off">Vypnuto</string>
+    <string name="action_open">Otevřít Scryer</string>
+    <string name="action_start_server">Spustit server</string>
+    <string name="action_stop_server">Zastavit server</string>
+    <string name="heading_recent_log">Poslední řádky ze serveru</string>
+    <string name="link_no_app">Žádná aplikace v tomto zařízení tento odkaz neotevře.</string>
+    <string name="weaver_link_not_recognised">Weaver nepřijímá požadavky od této kopie aplikace Scryer.</string>
+    <string name="weaver_link_not_started">Nejprve spusťte Weaver a pak to zkuste znovu.</string>
+    <string name="qr_caption">Naskenujte a otevřete Scryer na jiném zařízení</string>
+
+    <string name="storage_title">Povolte Scryeru spravovat soubory</string>
+    <string name="storage_body">Aby mohla být knihovna v tomto zařízení nebo na připojeném disku, potřebuje Scryer přístup ke všem souborům. Knihovna na síťové složce ho nepotřebuje.</string>
+    <string name="storage_without">Bez něj může Scryer používat jen vlastní složku a tu Android při odinstalování Scryeru smaže.</string>
+    <string name="storage_no_setting">Toto zařízení nemá pro tento přístup žádné nastavení.</string>
+    <string name="storage_on_title">Scryer může spravovat soubory</string>
+    <string name="storage_on_body">Knihovna může být v libovolné složce v tomto zařízení nebo na připojeném disku.</string>
+    <string name="action_allow_storage">Povolit přístup</string>
+    <string name="action_skip_storage">Teď ne</string>
+    <string name="action_continue">Pokračovat</string>
+    <string name="row_storage">Přístup k souborům</string>
+    <string name="value_storage_all">Všechny soubory</string>
+    <string name="value_storage_own">Jen složka Scryeru</string>
+</resources>

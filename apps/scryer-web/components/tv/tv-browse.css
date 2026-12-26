@@ -1,0 +1,207 @@
+/*
+ * Home, the libraries, Search, Calendar and Activity: what these screens add
+ * to tv-app.css. Sizes are design pixels of the 1920x1080 stage.
+ */
+
+/* The artwork behind Home belongs to its top and leaves with it. */
+.tva-scroll.tva-home {
+  isolation: isolate;
+  padding-bottom: 440px;
+}
+
+.tva-home > .tva-backdrop {
+  z-index: -1;
+}
+
+/* A row's last card: the same size as the posters before it. */
+.tva-stage .tva-poster.tva-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 18px;
+  background: var(--tvs-surf);
+  border: 1px solid var(--tvs-line);
+  font-size: 25px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--tvs-hi);
+}
+
+.tva-stage .tva-poster.tva-more.is-wide {
+  height: 268px;
+}
+
+.tva-stage .tva-poster.tva-more.is-low {
+  height: 150px;
+}
+
+/* ── Coming up ────────────────────────────────────────────── */
+.tva-stage .tva-soon {
+  display: flex;
+  flex-direction: column;
+  width: 333px;
+  height: 268px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--tvs-surf);
+  border: 1px solid var(--tvs-line);
+  text-align: left;
+  scroll-margin: 60px 96px 60px 24px;
+}
+
+.tva-soon-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 176px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--tvs-surf2);
+}
+
+.tva-soon-art img,
+.tva-act-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+}
+
+.tva-soon-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  flex-grow: 1;
+  min-width: 0;
+  padding: 0 20px;
+}
+
+.tva-soon-text span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tva-soon-name {
+  font-size: 25px;
+  font-weight: 600;
+  color: var(--tvs-hi);
+}
+
+.tva-soon-when {
+  font-size: 21px;
+  color: var(--tvs-mute);
+}
+
+/* ── The wall of posters ──────────────────────────────────── */
+.tva-grid.tva-wall {
+  padding-top: 34px;
+}
+
+/* ── Search ───────────────────────────────────────────────── */
+/* The rows scroll by their headings, so the last ones need room to come up. */
+.tva-results {
+  flex-shrink: 0;
+  margin-top: 6px;
+  padding-bottom: 440px;
+}
+
+.tva-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex-shrink: 0;
+  width: 1100px;
+  margin-top: 26px;
+  padding-bottom: 60px;
+}
+
+.tva-recent h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-space-grotesk);
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--tvs-hi);
+}
+
+.tva-recent-row {
+  display: flex;
+  gap: 18px;
+}
+
+.tva-stage .tva-recent-text,
+.tva-stage .tva-recent-drop {
+  display: flex;
+  align-items: center;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: 18px;
+  background: var(--tvs-surf);
+  border: 1px solid var(--tvs-line);
+  color: var(--tvs-hi);
+}
+
+.tva-stage .tva-recent-text {
+  gap: 20px;
+  width: 1010px;
+  padding: 0 26px;
+  font-size: 27px;
+  text-align: left;
+}
+
+.tva-recent-text span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tva-recent-text svg {
+  flex-shrink: 0;
+}
+
+.tva-stage .tva-recent-drop {
+  justify-content: center;
+  width: 72px;
+  padding: 0;
+}
+
+/* ── Activity ─────────────────────────────────────────────── */
+.tva-stage .tva-act.is-finished {
+  padding-left: 16px;
+  gap: 28px;
+}
+
+/* A list's heading stays in view with the row under it. */
+.tva-cal-day .tva-act {
+  scroll-margin-top: 74px;
+  scroll-margin-bottom: 40px;
+}
+
+.tva-act-art {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 96px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--tvs-surf2);
+}
+
+.tva-act-release {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Under the field, where the keyboard does not cover it. */
+.tva-find-state .tva-state {
+  height: auto;
+  justify-content: flex-start;
+  margin-top: 28px;
+}

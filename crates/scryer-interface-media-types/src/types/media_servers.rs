@@ -17,6 +17,9 @@ pub struct MediaServerPlaybackLinkPayload {
     pub provider: MediaServerProviderValue,
     /// Browser URL for the exact provider media item.
     pub href: String,
+    /// Address that opens the item in the provider's own app on the device.
+    /// Null for a provider whose app takes no such address.
+    pub app_href: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]

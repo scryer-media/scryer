@@ -2,12 +2,19 @@
 //!
 //! One short run asks by mDNS and by WS-Discovery, over IPv4, on every
 //! network this machine is on. The sockets use a free port each, so servers
-//! answer straight to it and nothing else on this machine is disturbed. What comes back is a suggestion to show: any
-//! machine on the network can claim any name.
+//! answer straight to it and nothing else on this machine is disturbed. That
+//! is also what lets it work on Android, whose Wi-Fi drops what is sent to a
+//! group but not what is sent to the device. What comes back is a suggestion
+//! to show: any machine on the network can claim any name.
+//!
+//! "Nobody answered" is only said when a question went out. A search that
+//! could not ask fails with the reason.
 
 use std::collections::BTreeMap;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use smb_share::discovery::{
@@ -29,6 +36,33 @@ const ASK_AGAIN_AFTER: Duration = Duration::from_secs(1);
 /// What the run is given past its listening time before it is dropped.
 const SLACK: Duration = Duration::from_secs(2);
 
+/// Why a search asked nobody.
+#[derive(Debug, thiserror::Error)]
+enum NotSearched {
+    #[error("this machine's networks could not be listed")]
+    Networks(#[source] io::Error),
+    #[error("this machine is on no IPv4 network")]
+    NoNetwork,
+    /// The last refusal, when every network refused.
+    #[error("no network took a socket")]
+    NoSocket(#[source] io::Error),
+    /// No question went out, or every socket failed with nothing heard. The
+    /// first cause a socket gave, when one did.
+    #[error("the network refused the search")]
+    Refused(#[source] Option<SocketRefused>),
+}
+
+impl From<NotSearched> for ShareProblem {
+    fn from(cause: NotSearched) -> Self {
+        match cause {
+            NotSearched::Networks(_) => Self::Other,
+            NotSearched::NoNetwork | NotSearched::NoSocket(_) | NotSearched::Refused(_) => {
+                Self::Unreachable
+            }
+        }
+    }
+}
+
 /// One network this machine is on: its own address there and the mask.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Network {
@@ -48,8 +82,9 @@ impl Network {
     }
 }
 
-/// The IPv4 networks to search: every interface that is up and not this
-/// machine talking to itself, at most [`MOST_NETWORKS`].
+/// The IPv4 networks to search: every interface with an address that is not
+/// this machine talking to itself, at most [`MOST_NETWORKS`]. Android lets an
+/// app list addresses this way; it hides only the hardware addresses.
 fn networks() -> io::Result<Vec<Network>> {
     let mut networks: Vec<Network> = if_addrs::get_if_addrs()?
         .into_iter()
@@ -70,13 +105,18 @@ fn networks() -> io::Result<Vec<Network>> {
 struct Socket {
     socket: UdpSocket,
     network: Network,
+    /// Set once any socket of the search has sent a question.
+    asked: Arc<AtomicBool>,
 }
 
 #[async_trait::async_trait]
 impl DiscoverySocket for Socket {
     async fn send_to(&mut self, datagram: &[u8], to: SocketAddr) -> Result<(), SocketRefused> {
         match self.socket.send_to(datagram, to).await {
-            Ok(_) => Ok(()),
+            Ok(_) => {
+                self.asked.store(true, Ordering::Relaxed);
+                Ok(())
+            }
             Err(error) => Err(refused(&error)),
         }
     }
@@ -110,11 +150,16 @@ fn refused(error: &io::Error) -> SocketRefused {
 }
 
 /// A socket on a free port of the network's own address. Binding to that
-/// address is what sends its multicast out of that interface.
-async fn open(network: Network) -> io::Result<Socket> {
+/// address is what sends its multicast out of that interface; neither that
+/// nor the hop limit takes a privilege.
+async fn open(network: Network, asked: Arc<AtomicBool>) -> io::Result<Socket> {
     let socket = UdpSocket::bind((network.address, 0)).await?;
     socket.set_multicast_ttl_v4(u32::from(MULTICAST_HOPS))?;
-    Ok(Socket { socket, network })
+    Ok(Socket {
+        socket,
+        network,
+        asked,
+    })
 }
 
 /// The addresses with IPv4 first, each kind in the order it was learned. An
@@ -173,48 +218,87 @@ impl Servers {
     }
 }
 
+type Sockets = Vec<(SocketKind, Box<dyn DiscoverySocket>)>;
+
+/// Asks on every network, and listens for as long as it is told to.
+async fn search(networks: Vec<Network>, listen: Duration) -> Result<Vec<FoundServer>, NotSearched> {
+    let asked = Arc::new(AtomicBool::new(false));
+    let mut sockets: Sockets = Vec::new();
+    let mut refusal = None;
+    for network in networks {
+        for kind in [SocketKind::MdnsV4, SocketKind::WsDiscoveryV4] {
+            // An interface that takes no socket is left out of the search.
+            match open(network, Arc::clone(&asked)).await {
+                Ok(socket) => sockets.push((kind, Box::new(socket))),
+                Err(error) => refusal = Some(error),
+            }
+        }
+    }
+    if sockets.is_empty() {
+        return Err(refusal.map_or(NotSearched::NoNetwork, NotSearched::NoSocket));
+    }
+    ask(sockets, &asked, listen).await
+}
+
+/// Runs one search over open sockets, which set `asked` when they send.
+async fn ask(
+    sockets: Sockets,
+    asked: &AtomicBool,
+    listen: Duration,
+) -> Result<Vec<FoundServer>, NotSearched> {
+    let opened = sockets.len();
+    let seed = *uuid::Uuid::new_v4().as_bytes();
+    let mut discovery = Discovery::run(sockets, DiscoveryOptions::new(seed));
+    let started = Instant::now();
+    let ends = started + listen;
+    let mut asks_again = Some(started + ASK_AGAIN_AFTER);
+    let mut servers = Servers::default();
+    let mut every_socket_failed = false;
+    loop {
+        let until = asks_again.map_or(ends, |again| again.min(ends));
+        match tokio::time::timeout_at(until, discovery.next()).await {
+            Ok(Some(found)) => servers.learn(found),
+            // What was heard so far is the answer.
+            Ok(None) => {
+                every_socket_failed = true;
+                break;
+            }
+            Err(_) if until >= ends => break,
+            Err(_) => {
+                asks_again = None;
+                discovery.resend();
+            }
+        }
+    }
+    let servers = servers.listed();
+    let faults = &discovery.notes().socket_faults;
+    tracing::info!(
+        sockets = opened,
+        servers = servers.len(),
+        ?faults,
+        "searched the local network for file servers"
+    );
+    if servers.is_empty() && (every_socket_failed || !asked.load(Ordering::Relaxed)) {
+        return Err(NotSearched::Refused(faults.first().map(|fault| fault.why)));
+    }
+    Ok(servers)
+}
+
 /// [`crate::Disk::find_network_servers`].
 pub(crate) fn find_servers(listen: Duration) -> Result<Vec<FoundServer>, ShareProblem> {
-    let seed = *uuid::Uuid::new_v4().as_bytes();
-    let answer = run(listen + SLACK, async move {
-        let mut sockets: Vec<(SocketKind, Box<dyn DiscoverySocket>)> = Vec::new();
-        for network in networks()? {
-            for kind in [SocketKind::MdnsV4, SocketKind::WsDiscoveryV4] {
-                // An interface that takes no socket is left out of the search.
-                if let Ok(socket) = open(network).await {
-                    sockets.push((kind, Box::new(socket)));
-                }
-            }
+    let searched = match networks() {
+        Ok(networks) => {
+            run(listen + SLACK, search(networks, listen)).map_err(|_| ShareProblem::Other)?
         }
-        if sockets.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut discovery = Discovery::run(sockets, DiscoveryOptions::new(seed));
-        let started = Instant::now();
-        let ends = started + listen;
-        let mut asks_again = Some(started + ASK_AGAIN_AFTER);
-        let mut servers = Servers::default();
-        loop {
-            let until = asks_again.map_or(ends, |again| again.min(ends));
-            match tokio::time::timeout_at(until, discovery.next()).await {
-                Ok(Some(found)) => servers.learn(found),
-                // Every socket failed; what was heard so far is the answer.
-                Ok(None) => break,
-                Err(_) if until >= ends => break,
-                Err(_) => {
-                    asks_again = None;
-                    discovery.resend();
-                }
-            }
-        }
-        Ok::<_, io::Error>(servers.listed())
-    });
-    match answer {
-        Ok(Ok(servers)) => Ok(servers),
-        // No network to search is not a failure: nothing was found.
-        Ok(Err(_)) => Ok(Vec::new()),
-        Err(_) => Err(ShareProblem::Other),
-    }
+        Err(error) => Err(NotSearched::Networks(error)),
+    };
+    searched.map_err(|cause| {
+        tracing::warn!(
+            ?cause,
+            "the local network was not searched for file servers"
+        );
+        cause.into()
+    })
 }
 
 #[cfg(test)]
@@ -260,5 +344,87 @@ mod tests {
             SocketRefused::Unreachable
         );
         assert_eq!(of(io::ErrorKind::BrokenPipe), SocketRefused::Closed);
+    }
+
+    /// A socket no server ever answers.
+    struct Silent {
+        sends: Result<(), SocketRefused>,
+        hears: Option<SocketRefused>,
+        asked: Arc<AtomicBool>,
+    }
+
+    #[async_trait::async_trait]
+    impl DiscoverySocket for Silent {
+        async fn send_to(&mut self, _: &[u8], _: SocketAddr) -> Result<(), SocketRefused> {
+            if self.sends.is_ok() {
+                self.asked.store(true, Ordering::Relaxed);
+            }
+            self.sends
+        }
+
+        async fn recv_from(&mut self, _: &mut [u8]) -> Result<(usize, SocketAddr), SocketRefused> {
+            match self.hears {
+                Some(why) => Err(why),
+                None => std::future::pending().await,
+            }
+        }
+    }
+
+    /// Runs on a clock that moves by itself, so nothing is waited for.
+    fn on_a_moving_clock<T>(search: impl Future<Output = T>) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()
+            .unwrap()
+            .block_on(search)
+    }
+
+    fn ask_silence(
+        sends: Result<(), SocketRefused>,
+        hears: Option<SocketRefused>,
+    ) -> Result<Vec<FoundServer>, NotSearched> {
+        let asked = Arc::new(AtomicBool::new(false));
+        let socket = Silent {
+            sends,
+            hears,
+            asked: Arc::clone(&asked),
+        };
+        on_a_moving_clock(ask(
+            vec![(SocketKind::MdnsV4, Box::new(socket))],
+            &asked,
+            Duration::from_secs(3),
+        ))
+    }
+
+    #[test]
+    fn silence_after_a_question_is_no_servers() {
+        assert_eq!(ask_silence(Ok(()), None).unwrap(), []);
+    }
+
+    #[test]
+    fn a_question_that_never_went_out_is_a_failure() {
+        assert!(matches!(
+            ask_silence(Err(SocketRefused::NotPermitted), None),
+            Err(NotSearched::Refused(Some(SocketRefused::NotPermitted)))
+        ));
+    }
+
+    #[test]
+    fn losing_every_socket_with_nothing_heard_is_a_failure() {
+        assert!(matches!(
+            ask_silence(Ok(()), Some(SocketRefused::NetworkDown)),
+            Err(NotSearched::Refused(Some(SocketRefused::NetworkDown)))
+        ));
+    }
+
+    #[test]
+    fn a_machine_on_no_ipv4_network_did_not_search() {
+        let searched = on_a_moving_clock(search(Vec::new(), Duration::from_secs(3)));
+        assert!(matches!(searched, Err(NotSearched::NoNetwork)));
+        assert_eq!(
+            ShareProblem::from(NotSearched::NoNetwork),
+            ShareProblem::Unreachable
+        );
     }
 }

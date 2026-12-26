@@ -241,6 +241,9 @@ pub enum HealthCheckReason {
     /// Weaver download clients whose link cannot be used, sent under the
     /// link's own code; fact `clients`.
     WeaverLink(WeaverLinkReason),
+    /// A library root on a network share that gave no usable answer, sent
+    /// under the share's own code.
+    NetworkShare(FsSafetyReason),
 }
 
 impl HealthCheckReason {
@@ -253,6 +256,11 @@ impl HealthCheckReason {
         Self::WeaverLink(WeaverLinkReason::Ended),
         Self::WeaverLink(WeaverLinkReason::ClientRejected),
         Self::WeaverLink(WeaverLinkReason::AddressChanged),
+        // The reasons a share's fault is given.
+        Self::NetworkShare(FsSafetyReason::NetworkShareNotConnected),
+        Self::NetworkShare(FsSafetyReason::NetworkShareAccessDenied),
+        Self::NetworkShare(FsSafetyReason::NetworkShareUnreachable),
+        Self::NetworkShare(FsSafetyReason::NetworkShareUnreadable),
     ];
 
     /// The stable code sent for this reason.
@@ -263,6 +271,7 @@ impl HealthCheckReason {
             Self::ArchiveUnmarkedEntries => "ARCHIVE_WORKSPACE_UNMARKED_ENTRIES",
             Self::FacetUnreadable => "CATALOG_FACET_UNREADABLE",
             Self::WeaverLink(reason) => reason.code(),
+            Self::NetworkShare(reason) => reason.code(),
         }
     }
 
@@ -671,6 +680,31 @@ impl AppUseCase {
                 continue;
             }
             let label = health_library_root_label(&root);
+            // Only the disk service reads a network share: one round trip. A
+            // share says nothing about whether the root is read-only.
+            let path = std::path::Path::new(&root.path);
+            if path.starts_with(scryer_disk::NETWORK_ROOT) {
+                let (message, reason) = match crate::fs_safety::settled_target(path).await {
+                    Ok(reading) if reading.exists() == Some(false) => (
+                        format!("{label} root folder does not exist: {}", root.path),
+                        None,
+                    ),
+                    Ok(_) => continue,
+                    Err(unread) => {
+                        let message = format!("{label} root folder: {unread}");
+                        let reason = crate::fs_safety::share_fault_reason(unread.cause());
+                        (message, Some(HealthCheckReason::NetworkShare(reason)))
+                    }
+                };
+                results.push(HealthCheckResult {
+                    source: HealthCheckSource::RootFolder,
+                    status: HealthCheckStatus::Error,
+                    message,
+                    reason,
+                    facts: Vec::new(),
+                });
+                continue;
+            }
             match tokio::fs::metadata(&root.path).await {
                 Err(_) => results.push(HealthCheckResult {
                     source: HealthCheckSource::RootFolder,
@@ -1170,9 +1204,14 @@ mod tests {
         for reason in HealthCheckReason::ALL {
             let code = reason.as_str();
             assert!(
-                ["ARCHIVE_WORKSPACE_", "CATALOG_", "WEAVER_LINK_"]
-                    .iter()
-                    .any(|area| code.starts_with(area)),
+                [
+                    "ARCHIVE_WORKSPACE_",
+                    "CATALOG_",
+                    "WEAVER_LINK_",
+                    "FS_SAFETY_"
+                ]
+                .iter()
+                .any(|area| code.starts_with(area)),
                 "{code}"
             );
             assert!(!crate::error_reasons::catalog::ALL.contains(&code));

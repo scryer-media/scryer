@@ -1280,6 +1280,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "crc-turbo"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8740aed1f6ea9f1f844b5a7e5fa0f3bb0fe1409a6bf43efa7598533a7724ecef"
+
+[[package]]
 name = "crc32fast"
 version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5533,7 +5539,7 @@ dependencies = [
  "chardetng",
  "chrono",
  "chrono-tz",
- "crc-turbo",
+ "crc-turbo 1.13.1",
  "croner",
  "encoding_rs",
  "flate2",
@@ -5606,7 +5612,7 @@ dependencies = [
  "async-trait",
  "blake3",
  "chrono",
- "crc-turbo",
+ "crc-turbo 1.13.1",
  "if-addrs 0.16.0",
  "libc",
  "smb-share",
@@ -5956,6 +5962,7 @@ dependencies = [
  "metrics",
  "scryer-application",
  "scryer-codec",
+ "scryer-disk",
  "scryer-domain",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-sql",
@@ -6290,7 +6297,7 @@ dependencies = [
  "blake3",
  "bytes",
  "chrono",
- "crc-turbo",
+ "crc-turbo 1.13.1",
  "futures-util",
  "glob",
  "metrics",
@@ -6374,7 +6381,7 @@ dependencies = [
  "base64-simd",
  "blake3",
  "bytes",
- "crc-turbo",
+ "crc-turbo 1.13.1",
  "flate2",
  "h2",
  "http",
@@ -6392,7 +6399,7 @@ version = "0.2.5"
 source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=3df772cfa674147557cda65225ac9f3e0176b0e6#3df772cfa674147557cda65225ac9f3e0176b0e6"
 dependencies = [
  "anyhow",
- "crc-turbo",
+ "crc-turbo 1.13.1",
  "libc",
  "scryer-transcode-command",
  "scryer-transcode-link",
@@ -6720,11 +6727,12 @@ dependencies = [
 
 [[package]]
 name = "smb-share"
-version = "0.1.1"
-source = "git+https://github.com/scryer-media/smb-share.git?tag=v0.1.1#6fa827110d67948144c0702610f0117ec33e2679"
+version = "0.2.0"
+source = "git+https://github.com/scryer-media/smb-share.git?rev=9afb031528bf9c60554961197e0fd089ad07b453#9afb031528bf9c60554961197e0fd089ad07b453"
 dependencies = [
  "async-trait",
  "aws-lc-rs",
+ "crc-turbo 2.0.0",
  "smb2",
  "thiserror 2.0.21",
  "tokio",
@@ -6732,12 +6740,13 @@ dependencies = [
 
 [[package]]
 name = "smb2"
-version = "0.44.0"
-source = "git+https://github.com/scryer-media/smb2.git?rev=bd12a6ec4eb3d50b820e3cfd93936dfd002216d8#bd12a6ec4eb3d50b820e3cfd93936dfd002216d8"
+version = "0.45.2"
+source = "git+https://github.com/scryer-media/smb2.git?rev=318674631783ddab05e72dc6de5afa534e9fe1ec#318674631783ddab05e72dc6de5afa534e9fe1ec"
 dependencies = [
  "aes",
  "async-trait",
  "aws-lc-rs",
+ "bytes",
  "ccm",
  "digest 0.11.3",
  "futures-util",

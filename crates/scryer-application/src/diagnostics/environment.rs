@@ -401,6 +401,7 @@ fn linux_filesystem_name(magic: u64) -> String {
         0xFE53_4D42 => "smb2",
         0x517B => "smb",
         0x6573_5546 => "fuse",
+        0x5DCA_2DF5 => "sdcardfs",
         0x4D44 => "vfat",
         0x5346_544E => "ntfs",
         0x2011_BAB0 => "exfat",

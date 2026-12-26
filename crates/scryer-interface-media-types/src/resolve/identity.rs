@@ -60,3 +60,48 @@ impl InitialNetworkAccess {
         }
     }
 }
+
+impl PairedBrowserValue {
+    pub fn from_application(
+        browser: scryer_application::identity::paired_devices::PairedBrowser,
+    ) -> Self {
+        use scryer_application::identity::paired_devices::PairedBrowser;
+        match browser {
+            PairedBrowser::Chrome => Self::Chrome,
+            PairedBrowser::Edge => Self::Edge,
+            PairedBrowser::Firefox => Self::Firefox,
+            PairedBrowser::Safari => Self::Safari,
+            PairedBrowser::Other => Self::Other,
+        }
+    }
+}
+
+impl PairedPlatformValue {
+    pub fn from_application(
+        platform: scryer_application::identity::paired_devices::PairedPlatform,
+    ) -> Self {
+        use scryer_application::identity::paired_devices::PairedPlatform;
+        match platform {
+            PairedPlatform::Android => Self::Android,
+            PairedPlatform::ChromeOs => Self::ChromeOs,
+            PairedPlatform::Ios => Self::Ios,
+            PairedPlatform::Linux => Self::Linux,
+            PairedPlatform::MacOs => Self::MacOs,
+            PairedPlatform::Windows => Self::Windows,
+            PairedPlatform::Other => Self::Other,
+        }
+    }
+}
+
+impl PairedDevicePayload {
+    pub fn from_application(
+        device: scryer_application::identity::paired_devices::PairedDeviceRecord,
+    ) -> Self {
+        Self {
+            id: device.id.into(),
+            browser: PairedBrowserValue::from_application(device.browser),
+            platform: PairedPlatformValue::from_application(device.platform),
+            created_at: device.created_at,
+        }
+    }
+}

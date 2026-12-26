@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_server">Kiszolgáló</string>
+    <string name="notice_starting">Indítás</string>
+    <string name="notice_running">Fut</string>
+    <string name="notice_stopping">Leállítás</string>
+    <string name="notice_restarting">Újraindítás</string>
+    <string name="welcome_title">A Scryer beállítása</string>
+    <string name="welcome_body">A Scryer ezen az eszközön fut, és a háttérben is működik tovább. A beállítás a Scryerben folytatódik, amint elindult.</string>
+    <string name="action_start">Indítás</string>
+    <string name="status_starting">A Scryer indul</string>
+    <string name="status_running">A Scryer fut</string>
+    <string name="status_stopping">A Scryer leáll</string>
+    <string name="status_restarting">A Scryer újraindul</string>
+    <string name="status_stopped">A Scryer le van állítva</string>
+    <string name="status_failed">A Scryer nem tudott elindulni</string>
+    <string name="fault_missing_binary">Ez a build nem tartalmazza a Scryer-kiszolgálót.</string>
+    <string name="fault_certificates">Nem sikerült beolvasni azokat a tanúsítványokat, amelyekben ez az eszköz megbízik.</string>
+    <string name="fault_start_failed">A kiszolgálót nem sikerült elindítani.</string>
+    <string name="fault_exited">A kiszolgáló %1$d kóddal leállt.</string>
+    <string name="fault_gave_up">A kiszolgáló ismételten leállt %1$d kóddal, ezért a Scryer felhagyott a próbálkozással.</string>
+    <string name="row_this_device">Ezen az eszközön</string>
+    <string name="row_network">A hálózatodon</string>
+    <string name="row_network_off">Csak ez az eszköz</string>
+    <string name="row_version">Verzió</string>
+    <string name="row_start_on_boot">Indítás az eszköz indulásakor</string>
+    <string name="value_on">Be</string>
+    <string name="value_off">Ki</string>
+    <string name="action_open">A Scryer megnyitása</string>
+    <string name="action_start_server">Kiszolgáló indítása</string>
+    <string name="action_stop_server">Kiszolgáló leállítása</string>
+    <string name="heading_recent_log">A kiszolgáló utolsó sorai</string>
+    <string name="link_no_app">Ezen az eszközön egyetlen alkalmazás sem nyitja meg ezt a hivatkozást.</string>
+    <string name="weaver_link_not_recognised">A Weaver nem fogad kéréseket a Scryer ezen példányától.</string>
+    <string name="weaver_link_not_started">Előbb indítsa el a Weavert, majd próbálja újra.</string>
+    <string name="qr_caption">Olvasd be a Scryer megnyitásához egy másik eszközön</string>
+
+    <string name="storage_title">Engedélyezze, hogy a Scryer kezelje a fájljait</string>
+    <string name="storage_body">Ahhoz, hogy a könyvtár ezen az eszközön vagy egy csatlakoztatott meghajtón legyen, a Scryernek hozzá kell férnie az összes fájlhoz. A hálózati megosztáson lévő könyvtárhoz erre nincs szükség.</string>
+    <string name="storage_without">Enélkül a Scryer csak a saját mappáját használhatja, és az Android törli ezt a mappát a Scryer eltávolításakor.</string>
+    <string name="storage_no_setting">Ezen az eszközön nincs beállítás ehhez a hozzáféréshez.</string>
+    <string name="storage_on_title">A Scryer kezelheti a fájljait</string>
+    <string name="storage_on_body">A könyvtár az eszköz vagy egy csatlakoztatott meghajtó bármelyik mappájában lehet.</string>
+    <string name="action_allow_storage">Hozzáférés engedélyezése</string>
+    <string name="action_skip_storage">Most nem</string>
+    <string name="action_continue">Tovább</string>
+    <string name="row_storage">Fájlhozzáférés</string>
+    <string name="value_storage_all">Minden fájl</string>
+    <string name="value_storage_own">Csak a Scryer mappája</string>
+</resources>

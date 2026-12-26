@@ -428,6 +428,7 @@ impl DownloadMutations {
             source_path: result.source_path,
             dest_path: result.dest_path,
             error_message: result.error_message,
+            source_fault: result.source_fault.map(ImportSourceFaultValue::from_domain),
         })
     }
 

@@ -41,7 +41,10 @@ import {
   type QueueRowPresentation,
   type TranslateFn,
 } from "@/lib/utils/activity-utils";
-import { sameDownloadQueueItem } from "@/lib/utils/download-queue";
+import {
+  importErrorText,
+  sameDownloadQueueItem,
+} from "@/lib/utils/download-queue";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
 import {
@@ -264,14 +267,14 @@ export const QueueTableRow = memo(function QueueTableRow({
               className="mt-1 max-w-full break-words whitespace-normal text-xs text-[var(--scry-danger-text-soft)]"
               title={
                 queueItem.deleteErrorMessage ??
-                queueItem.importErrorMessage ??
+                importErrorText(queueItem, t) ??
                 ""
               }
             >
               {isWaitingForDiskSpace(queueItem)
                 ? diskSpaceReason(queueItem)
                 : (queueItem.deleteErrorMessage ??
-                  queueItem.importErrorMessage)}
+                  importErrorText(queueItem, t))}
             </p>
           )}
         </TableCell>

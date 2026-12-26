@@ -1189,6 +1189,10 @@ pub(crate) fn title_history_record_from_domain_event(
                 .or_else(|| legacy_import_rejected_reason_code(data.reason.as_deref())),
             _ => None,
         },
+        import_source_fault: match &event.payload {
+            DomainEventPayload::ImportRejected(data) => data.source_fault,
+            _ => None,
+        },
         blocklist_reason,
         source_path,
         dest_path,
@@ -2267,6 +2271,7 @@ mod tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         }
     }
 
@@ -2386,6 +2391,7 @@ mod tests {
                 skip_reason: None,
                 episode_ids: vec!["ep-1".to_string()],
                 reason_code: None,
+                source_fault: None,
             }),
         ))
         .expect("import rejected should project to activity");
@@ -2416,6 +2422,7 @@ mod tests {
                     skip_reason,
                     episode_ids: Vec::new(),
                     reason_code: None,
+                    source_fault: None,
                 }),
             )
         };

@@ -1077,6 +1077,8 @@ const cs: LocaleDictionary = {
     "Scryer nemá oprávnění číst soubor nebo složku konfliktu.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Soubor nebo složku konfliktu se nepodařilo přečíst. Zkontrolujte přístup k úložišti a obnovte náhled.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Složky na síťové sdílené složce nelze sloučit.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Náhled konfliktu se nepodařilo připravit. Obnovte náhled, a pokud chyba přetrvá, zkontrolujte protokoly serveru.",
   "pendingImports.conflict.actionableCount":
@@ -1145,7 +1147,7 @@ const cs: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Ponechat jednu složku",
   "settings.copyVerificationTitle": "Ověření kopie",
   "settings.copyVerificationScope":
-    "Platí pro importy z klientů pro stahování a pro přesuny knihoven a kořenových složek. Výchozí je Rychlá. Zvolte Úplná při přesunu z disku, který chcete vymazat.",
+    "Platí pro importy z klientů pro stahování a pro přesuny knihoven a kořenových složek. Výchozí je Rychlá.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Médium se nepodařilo ověřit, a proto nemůže nahradit existující soubor v knihovně.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -1319,6 +1321,26 @@ const cs: LocaleDictionary = {
     "Rozbalení archivu je zablokováno, dokud import nezopakujete",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Složka titulu vyžaduje pozornost",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Dokončené stahování není na svém místě.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Přístup k dokončenému stahování byl odepřen.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Síťová sdílená složka s dokončeným stahováním není připojena.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Server s dokončeným stahováním není dostupný.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Server s dokončeným stahováním odmítl připojení.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Čtení dokončeného stahování překročilo časový limit.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Spojení se serverem bylo při čtení dokončeného stahování ztraceno.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Server odmítl přihlášení k síťové sdílené složce.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Server nemá síťovou sdílenou složku s tímto názvem.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Dokončené stahování se nepodařilo přečíst.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Poskytovatel seznamu požádal o méně požadavků.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -2832,11 +2854,11 @@ const cs: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Položky ve složkách .scry-ex kořenových složek knihoven, které nevytvořil Scryer, a proto zůstávají na místě: {{unmarked}}",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Klienti Weaver, jejichž připojení Weaver ukončil: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
+    "Klienti Weaver, jejichž připojení Weaver ukončil: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Klienti Weaver, jejichž Weaver už Scryer nezná: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
+    "Klienti Weaver, jejichž Weaver už Scryer nezná: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Klienti Weaver, kteří nyní vedou na jiný Weaver, než ke kterému byli připojeni: {{clients}}. Připojte je znovu v nastavení klientů pro stahování.",
+    "Klienti Weaver, kteří nyní vedou na jiný Weaver, než ke kterému byli připojeni: {{clients}}.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Tituly: {{titles}}, knihovny: {{libraries}} s typem média, který tato verze Scryeru nedokáže přečíst. Nic se pro ně neprovádí a jejich soubory zůstávají na místě.",
   "jobs.triggerSource.manual": "Ručně",
@@ -4590,6 +4612,8 @@ const cs: LocaleDictionary = {
     "Složka titulu vyžaduje obnovu",
   "pendingImports.invalidOwnershipHelp":
     "Tento titul si nesprávně nárokuje kořenovou složku knihovny nebo její nadřazenou složku. Zkontrolujte obnovu složky titulu v sekci Aktivita. Původní soubory jsou zachovány; nepřesouvejte soubory do zaznamenaného kořene.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Žádný výsledek metadat neodpovídal dostatečně přesně",
   "pendingImports.reason.title_already_owns_another_folder":
     "Titul již vlastní jinou složku",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -7016,7 +7040,7 @@ const cs: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "Klient pro stahování toto stažení odmítl.",
   "plugins.failure.pathNotWritable":
-    "Plugin nemohl zapisovat do nastavené složky. Zkontrolujte, zda existuje a je zapisovatelná.",
+    "Plugin nemohl zapisovat do nastavené složky.",
   "plugins.failure.unknown": "Plugin nahlásil problém: {{code}}.",
   "status.testingIndexerConnection": "Testování připojení…",
   "status.indexerConnectionTestPassed": "Test připojení indexeru úspěšný.",
@@ -8105,6 +8129,7 @@ const cs: LocaleDictionary = {
   "history.placement": "Umístění",
   "history.placementHardLink": "Pevný odkaz",
   "history.placementCopy": "Zkopírováno",
+  "history.placementServerCopy": "Zkopírováno serverem",
   "history.placementSymlink": "Symbolický odkaz",
   "history.placementRenamed": "Přesunuto na místo",
   "history.placementAlreadyPresent": "Už v knihovně",
@@ -12184,6 +12209,16 @@ const cs: LocaleDictionary = {
     "Nastavená kořenová složka médií není dostupná.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Nastavenou kořenovou složku médií nelze číst.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Síťová sdílená složka neumožňuje přístup k této cestě.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Tento soubor je v síťové sdílené složce, která neuvádí, zda má soubor další pevné odkazy, proto byl ponechán.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Síťová sdílená složka není připojena.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Síťová sdílená složka neodpověděla.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Tuto cestu v síťové sdílené složce nelze přečíst.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "Průzkumník API je vypnutý.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Duplicitní režim přístupu průzkumníka API.",
@@ -12402,6 +12437,8 @@ const cs: LocaleDictionary = {
     "Metadata zdroje archivu musí určovat běžný soubor.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Zdroj archivu není běžná složka.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Archivy na síťové sdílené složce nelze rozbalit. Stahování musí být v místní složce.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Zdroj archivu nesmí být symbolický odkaz.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -12615,6 +12652,8 @@ const cs: LocaleDictionary = {
     "Upgrade byl odmítnut, protože starý soubor je mimo aktuální kořenové složky médií; ponechte starou kořenovou složku nastavenou, dokud nebudou existující soubory přesunuty, nahrazeny nebo smazány.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Vlastnictví složky obsahu není ověřeno; smazání sdílené složky bylo odmítnuto.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Síťová sdílená složka, ze které bylo toto stahování importováno, už nevede na uložené umístění; jeho soubory byly ponechány.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Obsah se překrývá s kořenovou složkou koše.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -17242,20 +17281,20 @@ const cs: LocaleDictionary = {
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Dokončete přihlášení v prohlížeči, ve kterém jste začali.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Tento Weaver připojení nepodporuje. Použijte klíč API.",
+    "Tento Weaver připojení nepodporuje.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver není dostupný.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Takto lze připojit pouze klienta pro stahování Weaver.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "Adresa klienta pro stahování není platná.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "Adresa Weaveru pro váš prohlížeč není platná. Zadejte úplnou adresu http nebo https.",
+    "Adresa Weaveru pro váš prohlížeč není platná.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Pro připojení otevřete Scryer na jeho veřejné URL nebo veřejnou URL v nastavení opravte.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "Připojení vypršelo nebo bylo zahájeno v jiném prohlížeči. Připojte se znovu.",
+    "Připojení vypršelo nebo bylo zahájeno v jiném prohlížeči.",
   "error.reason.WEAVER_LINK_BUSY":
-    "Na odpověď čeká příliš mnoho připojení. Zkuste to za chvíli znovu.",
+    "Na odpověď čeká příliš mnoho připojení.",
   "error.reason.WEAVER_LINK_DENIED": "Přístup byl ve Weaveru odmítnut.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver požadavek na připojení odmítl.",
@@ -17266,13 +17305,13 @@ const cs: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver poslal odpověď, kterou Scryer nemůže použít.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver toto připojení ukončil. Připojte se znovu.",
+    "Weaver toto připojení ukončil.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver už Scryer nezná. Připojte se znovu.",
+    "Weaver už Scryer nezná.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Adresa nyní vede na jiný Weaver než ten, který byl připojen. Připojte se znovu.",
+    "Adresa nyní vede na jiný Weaver než ten, který byl připojen.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver to připojené aplikaci nedovoluje. Aktualizujte Weaver.",
+    "Weaver to připojené aplikaci nedovoluje.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer nemohl připojení dokončit.",
   "sso.issuerChangeTitle": "Změnit vydavatele?",
   "sso.issuerChangeConfirm":
@@ -17397,6 +17436,166 @@ const cs: LocaleDictionary = {
     "Čas spuštění OCR musí být denní čas ve tvaru HH:MM.",
   "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
     "Délka běhu OCR musí být od 1 do 24 hodin.",
+  "pairing.title": "Další zařízení",
+  "pairing.addDevice": "Přidat zařízení",
+  "pairing.instructions": "Naskenujte kód, nebo otevřete tuto adresu a zadejte kód níže.",
+  "pairing.newCodeIn": "Nový kód za {{time}}",
+  "pairing.paused": "Párování je pozastaveno po příliš mnoha chybných kódech. Nový kód se zobrazí za {{time}}.",
+  "pairing.networkOff": "Scryer naslouchá jen tomuto zařízení.",
+  "pairing.noDevices": "Žádná další zařízení nejsou spárována.",
+  "pairing.deviceLabel": "{{browser}} v systému {{platform}}",
+  "pairing.unknownDevice": "Neznámé zařízení",
+  "pairing.added": "Přidáno {{date}}",
+  "pairing.qrLabel": "QR kód pro párování",
+  "pairing.failed": "Něco se pokazilo.",
+  "pairing.enterTitle": "Spárovat toto zařízení",
+  "pairing.enterDescription": "Zadejte kód zobrazený na zařízení, na kterém běží Scryer, v Nastavení, Zabezpečení.",
+  "pairing.codeLabel": "Párovací kód",
+  "pairing.pair": "Spárovat",
+  "pairing.pairing": "Párování…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Žádný párovací kód není k dispozici.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG": "To není kód na obrazovce.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Příliš mnoho chybných kódů.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Je spárováno příliš mnoho zařízení.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Toto zařízení bylo odebráno.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Přidávat a odebírat zařízení lze jen na zařízení, na kterém běží Scryer.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Spárované zařízení nemůže zahájit další relaci.",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "ZPĚT",
+  "tvSetup.hintChoose": "Vybrat",
+  "tvSetup.hintMove": "Pohyb",
+  "tvSetup.hintBack": "Předchozí krok",
+  "tvSetup.hintToggle": "Zapnout nebo vypnout",
+  "tvSetup.hintItsFolders": "Jeho složky",
+  "tvSetup.hintOpenFolder": "Otevřít složku",
+  "tvSetup.progressCollect": "Knihovna",
+  "tvSetup.progressStorage": "Úložiště",
+  "tvSetup.progressQuality": "Kvalita",
+  "tvSetup.progressDownloader": "Stahování",
+  "tvSetup.progressIndexer": "Indexer",
+  "tvSetup.welcomeTitle": "Nastavení Scryeru",
+  "tvSetup.fromPhoneShort": "Z telefonu",
+  "tvSetup.skip": "Prozatím přeskočit",
+  "tvSetup.recommended": "Doporučeno",
+  "tvSetup.phoneWaiting": "Čeká se na telefon nebo notebook",
+  "tvSetup.phoneTitle": "Dokončete na telefonu nebo notebooku",
+  "tvSetup.phoneStep1": "Připojte se ke stejné síti jako tato televize",
+  "tvSetup.phoneStep2": "Naskenujte kód",
+  "tvSetup.phoneStep2Note": "Nebo otevřete adresu v prohlížeči a zadejte kód.",
+  "tvSetup.phoneStep3": "Pokračujte tam",
+  "tvSetup.phoneStep3Note": "Telefon zůstane přihlášený. Kdykoli ho odeberete v Nastavení.",
+  "tvSetup.phoneHere": "Nastavit přece jen tady",
+  "tvSetup.pairOrOpen": "nebo otevřete tuto adresu a zadejte kód",
+  "tvSetup.pairNetworkOff": "Scryer zatím odpovídá jen této televizi. Telefon nebo notebook se připojí, až bude odpovídat i vaší domácí síti.",
+  "tvSetup.pairAllow": "Povolit další zařízení",
+  "tvSetup.pairAllowNote": "Scryer se restartuje, což trvá pár sekund. Zařízení i tak potřebuje kód z této obrazovky, aby se dostalo dovnitř.",
+  "tvSetup.collectTitle": "Co sbíráte?",
+  "tvSetup.storageTitle": "Kde má být vaše knihovna?",
+  "tvSetup.storageOwn": "Vlastní složka Scryeru",
+  "tvSetup.storageInternal": "Vnitřní úložiště",
+  "tvSetup.storageRoom": "Volných {{available}} z {{total}}",
+  "tvSetup.storageRoomUnknown": "Volné místo není známo",
+  "tvSetup.storageSmall": "Příliš malé pro knihovnu",
+  "tvSetup.storageNone": "Nenašlo se žádné úložiště.",
+  "tvSetup.storagePlanTitle": "Nová knihovna na: {{name}}",
+  "tvSetup.storageFits": "Filmy, které se vejdou v 1080p: asi {{count}}",
+  "tvSetup.storageShared": "Mediální server na této televizi přečte nové soubory hned.",
+  "tvSetup.storageOwnPrivate": "Jiné aplikace tuto složku číst nemohou.",
+  "tvSetup.storageUse": "Použít tento disk",
+  "tvSetup.chooseFolders": "Vybrat složky",
+  "tvSetup.foldersTitle": "Vyberte složky",
+  "tvSetup.foldersBody": "Pro knihovnu, kterou už máte. Scryer přečte, co v ní je, a nové věci ukládá vedle.",
+  "tvSetup.foldersChoose": "Vyberte složku",
+  "tvSetup.foldersChoosing": "Vybírá se",
+  "tvSetup.foldersChosen": "Vybráno",
+  "tvSetup.foldersLeft": "Chcete-li pokračovat, vyberte složku pro každou položku.",
+  "tvSetup.foldersFor": "Složka pro: {{name}}",
+  "tvSetup.foldersUp": "O složku výš",
+  "tvSetup.foldersUse": "Použít: {{name}}",
+  "tvSetup.foldersNew": "Nová složka: {{name}}",
+  "tvSetup.foldersTooMany": "Zobrazeno prvních {{count}} složek.",
+  "tvSetup.foldersAllChosen": "Všechny složky jsou vybrané.",
+  "tvSetup.qualityTitle": "Jak dobře to má vypadat?",
+  "tvSetup.qualityBody": "Obraz, o který Scryer usiluje. Vezme nejlepší vydání až po tuto úroveň a vymění ho, jakmile se objeví lepší.",
+  "tvSetup.qualityFilmSize": "Film zabere asi",
+  "tvSetup.qualityFits": "Vejde se filmů, asi",
+  "tvSetup.qualityCounted": "Počítáno s {{available}} volného místa na: {{name}}. Filmy, Seriály a Anime lze později nastavit zvlášť v Nastavení.",
+  "tvSetup.qualityLater": "Filmy, Seriály a Anime lze později nastavit zvlášť v Nastavení.",
+  "tvSetup.scryerDoes": "Hledá a uklízí",
+  "tvSetup.weaverDoes": "Stahuje",
+  "tvSetup.weaverLooking": "Hledá se Weaver na této televizi…",
+  "tvSetup.weaverHere": "Weaver je na této televizi",
+  "tvSetup.weaverHereBody": "Scryer požádá Weaver o přístup. Jednou potvrdíte na obrazovce Weaveru a nemusíte nic psát.",
+  "tvSetup.weaverConnect": "Připojit Weaver",
+  "tvSetup.weaverConnected": "Weaver je připojen",
+  "tvSetup.weaverMay": "Scryer smí",
+  "tvSetup.weaverRuns": "Weaver běží",
+  "tvSetup.weaverOnThisTv": "Na této televizi",
+  "tvSetup.otherDownloader": "Použít jiný program pro stahování",
+  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent a další ve vaší síti",
+  "tvSetup.downloaderTitle": "Co má pro Scryer stahovat?",
+  "tvSetup.weaverNotInstalled": "Weaver na této televizi zatím není.",
+  "tvSetup.weaverNotStarted": "Weaver na této televizi je, ale neběží.",
+  "tvSetup.weaverNotAnswering": "Weaver neodpovídá.",
+  "tvSetup.weaverNotRecognised": "Weaver na této televizi nepřijímá požadavky od této kopie Scryeru.",
+  "tvSetup.weaverNoAddress": "Weaver neuvedl, kde běží.",
+  "tvSetup.lookAgain": "Podívat se znovu",
+  "tvSetup.lookAgainNote": "Weaver je teď nainstalovaný a běží",
+  "tvSetup.skipDownloaderNote": "Scryer umí hledat, ale zatím se nic nestahuje",
+  "tvSetup.weaverWhat": "Usenet a torrenty, na této televizi",
+  "tvSetup.indexerTitle": "Jeden krok potřebuje klávesnici",
+  "tvSetup.indexerBody": "Indexer je místo, kde Scryer hledá. K jeho přidání je potřeba adresa a dlouhý klíč, proto to udělejte z telefonu nebo notebooku.",
+  "tvSetup.indexerWaiting": "Čeká se na indexer",
+  "tvSetup.indexerSaved": "Indexer je uložen",
+  "tvSetup.indexerPaired": "Telefon nebo notebook je spárován",
+  "tvSetup.indexerPairedNote": "Přidejte indexer tam, v Nastavení",
+  "tvSetup.readyTitle": "Scryer je připraven",
+  "tvSetup.readyCollecting": "Sbírá se",
+  "tvSetup.readyWeaverHere": "Weaver, na této televizi",
+  "tvSetup.readyAdded": "Přidáno",
+  "tvSetup.readyDownloaderNone": "Zatím žádný, takže se nic nestahuje",
+  "tvSetup.readyIndexerNone": "Zatím žádný, takže se nic nenajde",
+  "tvSetup.readyOpen": "Otevřít Scryer",
+  "tvSetup.readyAddIndexer": "Přidat indexer",
+  "tvApp.rail": "Hlavní nabídka",
+  "tvApp.newest": "Nejnovější ve vaší knihovně",
+  "tvApp.recentlyAdded": "Nedávno přidané",
+  "tvApp.seeAll": "Zobrazit vše",
+  "tvApp.downloading": "Právě se stahuje",
+  "tvApp.watchIn": "Přehrát v {{server}}",
+  "tvApp.searchBetter": "Najít lepší vydání",
+  "tvApp.searchTitle": "Vyhledat",
+  "tvApp.searchEpisodes": "Vyhledat chybějící epizody",
+  "tvApp.searchStarted": "Vyhledává se {{title}}",
+  "tvApp.searchSeasonStarted": "Vyhledává se {{number}}. řada titulu {{title}}",
+  "tvApp.searchFailed": "Vyhledávání se nepodařilo spustit",
+  "tvApp.saveFailed": "Nepodařilo se to uložit",
+  "tvApp.loadFailed": "Nepodařilo se to načíst",
+  "tvApp.emptyHome": "Vaše knihovna je prázdná",
+  "tvApp.emptyLibrary": "Zatím tu nic není",
+  "tvApp.titleGone": "Tento titul už v knihovně není",
+  "tvApp.titlesCount": "Tituly: {{count}}",
+  "tvApp.onDisk": "Na disku: {{size}}",
+  "tvApp.noFile": "Zatím žádný soubor",
+  "tvApp.noFileWatching": "Scryer čeká na vydání.",
+  "tvApp.noFileNotWatching": "Tento titul není sledován, takže ho Scryer nehledá.",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "Speciály",
+  "tvApp.episodesHave": "Epizody: {{have}} z {{expected}}",
+  "tvApp.activityEmpty": "Nic se nestahuje",
+  "tvApp.timeLeft": "zbývá {{time}}",
+  "tvApp.searchPrompt": "Najděte titul ve své knihovně nebo nový k přidání",
+  "tvApp.searchNew": "Zatím není ve vaší knihovně",
+  "tvApp.addOptions": "Možnosti",
+  "tvApp.addTo": "Přidat do: {{library}}",
+  "tvApp.alreadyInLibrary": "{{name}} už je ve vaší knihovně",
+  "tvApp.addFailed": "Nepodařilo se to přidat",
+  "tvApp.tomorrow": "Zítra",
+  "tvApp.calendarEmpty": "V příštích dvou týdnech nic není",
+  "tvApp.storageEmpty": "Zatím žádné složky knihovny.",
+  "tvApp.seasonEmpty": "V této sérii zatím nejsou žádné epizody",
+  "tvApp.searchNewFailed": "Nové tituly se nepodařilo vyhledat",
+  "tvApp.emptyHomeSearchNote": "Vyhledejte film nebo seriál a přidejte ho.",
   "label.scrollDownIn": "{{label}}: posunout dolů",
   "title.metadataInactive": "Metadata neaktivní",
   "title.table.ratingScryer": "Hodnocení Scryer",
@@ -18189,7 +18388,7 @@ const cs: LocaleDictionary = {
     "Navržené epizody jsou propojeny s tituly, které žádnou neměly.",
   "optical.suggestions.undone": "Vráceno: navržená propojení jsou odebrána.",
   "networkShares.title": "Síťové sdílené složky",
-  "networkShares.help": "Scryer se ke sdílené složce na NAS nebo jiném počítači připojuje sám. Po přidání použijte složky pod její cestou pro knihovny a stahování.",
+  "networkShares.help": "Scryer se ke sdílené složce na NAS nebo jiném počítači připojuje sám.",
   "networkShares.empty": "Zatím žádné síťové sdílené složky.",
   "networkShares.share": "Sdílená složka",
   "networkShares.passwordKeep": "Ponechte prázdné pro zachování současného hesla",
@@ -18199,6 +18398,9 @@ const cs: LocaleDictionary = {
   "networkShares.changeAccount": "Změnit účet",
   "networkShares.checking": "Kontrola…",
   "networkShares.space": "Volno {{available}} z {{total}}",
+  "networkShares.protectionEncrypted": "Šifrované připojení",
+  "networkShares.protectionSigned": "Podepsané připojení, nešifrované",
+  "networkShares.protectionUnprotected": "Nechráněné připojení",
   "networkShares.failed": "Požadavek na síťovou sdílenou složku selhal.",
   "networkShares.noSharesFound": "Server tomuto účtu nenabízí žádné sdílené složky.",
   "error.reason.NETWORK_SHARE_HOST_INVALID": "Server musí být název hostitele nebo IP adresa.",
@@ -18206,29 +18408,33 @@ const cs: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Port musí být od 1 do 65535.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Uživatelské jméno, heslo nebo doména jsou příliš dlouhé.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Tato sdílená složka je již přidána.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Další síťové sdílené složky přidat nelze. Nejprve některou odeberte.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Další síťové sdílené složky přidat nelze.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Tato síťová sdílená složka již neexistuje.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Na této sdílené složce je složka knihovny nebo koš. Nejprve je přesuňte.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Na této sdílené složce je složka knihovny nebo koš.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Název serveru nebyl nalezen.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Server není dostupný.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Server odmítl připojení. Zkontrolujte, zda je zapnuté sdílení souborů a zda je port správný.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Server odmítl připojení.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Server neodpověděl včas.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Spojení se serverem bylo ztraceno.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Server odmítl uživatelské jméno nebo heslo.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Server přihlásil tento účet jako hosta. Zkontrolujte uživatelské jméno a heslo.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Server přihlásil tento účet jako hosta.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Server odmítl pro tento účet otevřít relaci.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Server neumí připojení šifrovat.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Server vyžaduje šifrování, ke kterému je potřeba uživatelské jméno a heslo.",
   "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Server nemá sdílenou složku s tímto názvem.",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Tento účet nesmí sdílenou složku otevřít.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Odpověď serveru nebylo možné přečíst nebo jí důvěřovat.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Toto sestavení Scryeru se k síťovým sdíleným složkám připojit neumí.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Obrazy disků a diagnostiku médií nelze číst ze síťové sdílené složky.",
   "error.reason.NETWORK_SHARE_FAILED": "Sdílenou složku nelze použít.",
   "networkShares.stepServer": "Server",
   "networkShares.stepAccount": "Účet",
   "networkShares.chooseServer": "Vyberte server",
   "networkShares.searchAgain": "Hledat znovu",
   "networkShares.searching": "Hledání souborových serverů ve vaší síti…",
-  "networkShares.searchFailed": "Síť se nepodařilo prohledat. Zadejte název nebo adresu serveru níže.",
-  "networkShares.noServersFound": "Žádný souborový server neodpověděl. Zadejte název nebo adresu serveru níže.",
+  "networkShares.searchFailed": "Síť se nepodařilo prohledat.",
+  "networkShares.noServersFound": "Žádný souborový server neodpověděl.",
   "networkShares.unnamedServer": "Server bez názvu",
   "networkShares.foundNote": "Tyto servery odpověděly ve vaší síti. Scryer se připojí jen k tomu, který vyberete.",
   "networkShares.typeAddress": "Zadejte název nebo adresu serveru",
@@ -18242,6 +18448,34 @@ const cs: LocaleDictionary = {
   "networkShares.connectedAs": "Připojeno jako {{username}}.",
   "networkShares.useAccount": "Použít účet",
   "networkShares.typeShare": "Zadejte název sdílené složky",
+  "tvApp.comingUp": "Už brzy",
+  "tvApp.recentlyFinished": "Nedávno dokončené",
+  "tvApp.recentSearches": "Nedávná hledání",
+  "tvApp.removeRecentSearch": "Odebrat „{{text}}“ z nedávných hledání",
+  "tvApp.downloadNoTitle":
+    "„{{name}}“ není propojeno s titulem ve vaší knihovně",
+  "tvApp.moreOptions": "Další možnosti",
+  "tvApp.phoneSetup": "Nastavit na telefonu nebo počítači",
+  "tvApp.phoneSetupNote": "Celý Scryer, s klávesnicí",
+  "tvApp.phoneShareNote": "Adresu a heslo zadejte raději tam",
+  "tvApp.serverNote": "Adresa, verze, přístup k souborům a zastavení serveru",
+  "tvApp.openFullAppHere": "Otevřít plnou aplikaci zde",
+  "tvApp.openFullAppNote": "Určeno pro myš nebo dotyk, ne pro ovladač",
+  "tvApp.shareAdded": "Přidáno: {{share}}",
+  "tvApp.shareRemoved": "Odebráno: {{share}}",
+  "tvApp.shareRemoveNote":
+    "Po odebrání přestane Scryer sdílenou složku používat a zapomene její účet. Žádný soubor se nesmaže.",
+  "tvApp.more": "Více",
+  "tvApp.refreshTitle": "Obnovit tento titul",
+  "tvApp.refreshStarted": "Obnovuje se {{title}}",
+  "tvApp.searchEpisode": "Vyhledat tuto epizodu",
+  "tvApp.emptyHomeNote": "Přidejte tituly z telefonu nebo počítače.",
+  "tvSetup.lookTitle": "Vyberte vzhled",
+  "tvSetup.lookBody":
+    "Tlačítkem OK vzhled zapnete a hned ho uvidíte. Kdykoli ho změníte v Nastavení.",
+  "tvSetup.privacySrrdbShort": "Obnova názvů souborů",
+  "tvSetup.privacyDiscdbShort": "Vyhledání titulu na Blu-ray",
+  "tvApp.shareRemoveAsk": "Odebrat {{share}}?",
 };
 
 export default cs;

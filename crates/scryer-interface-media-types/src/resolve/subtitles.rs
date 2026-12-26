@@ -113,6 +113,7 @@ impl ImportFilePlacementPayload {
             placement: match placement.placement {
                 ImportPlacement::HardLink => ImportPlacementValue::HardLink,
                 ImportPlacement::Copy => ImportPlacementValue::Copy,
+                ImportPlacement::ServerCopy => ImportPlacementValue::ServerCopy,
                 ImportPlacement::Symlink => ImportPlacementValue::Symlink,
                 ImportPlacement::Renamed => ImportPlacementValue::Renamed,
                 ImportPlacement::AlreadyPresent => ImportPlacementValue::AlreadyPresent,

@@ -242,6 +242,63 @@ pub(crate) fn from_totp_enrollment_complete(
     }
 }
 
+/// The addresses another device can open: every approved origin that is not
+/// this device talking to itself.
+pub(crate) fn other_device_addresses(approved_origins: &[String]) -> Vec<String> {
+    approved_origins
+        .iter()
+        .filter(|origin| {
+            let Some((_, authority)) = origin.split_once("://") else {
+                return false;
+            };
+            match authority.parse::<std::net::SocketAddr>() {
+                Ok(address) => !address.ip().is_loopback(),
+                // A name: the public address the operator set.
+                Err(_) => {
+                    let host = authority
+                        .rsplit_once(':')
+                        .map_or(authority, |(host, _)| host);
+                    !host.eq_ignore_ascii_case("localhost")
+                }
+            }
+        })
+        .cloned()
+        .collect()
+}
+
+fn whole_seconds(duration: std::time::Duration) -> i32 {
+    i32::try_from(duration.as_secs().max(1)).unwrap_or(i32::MAX)
+}
+
+pub(crate) fn device_pairing_payload(
+    offer: scryer_application::identity::pairing::PairingOffer,
+    addresses: Vec<String>,
+) -> DevicePairingPayload {
+    use scryer_application::identity::pairing::PairingOffer;
+    match offer {
+        PairingOffer::Code {
+            code,
+            expires_in,
+            lifetime,
+        } => DevicePairingPayload {
+            state: DevicePairingStateValue::Code,
+            code: Some(code),
+            expires_in_seconds: Some(whole_seconds(expires_in)),
+            lifetime_seconds: Some(whole_seconds(lifetime)),
+            resumes_in_seconds: None,
+            addresses,
+        },
+        PairingOffer::Paused { resumes_in } => DevicePairingPayload {
+            state: DevicePairingStateValue::Paused,
+            code: None,
+            expires_in_seconds: None,
+            lifetime_seconds: None,
+            resumes_in_seconds: Some(whole_seconds(resumes_in)),
+            addresses,
+        },
+    }
+}
+
 pub(crate) async fn login_payload_from_user(
     app: &scryer_application::AppUseCase,
     user: scryer_domain::User,

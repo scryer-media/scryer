@@ -1558,6 +1558,16 @@ type AuthRuntimeStatePayload {
 	"""
 	skipLoginForLocalIps: Boolean!
 	"""
+	Whether this request comes from the screen of the app that runs this
+	instance on a phone or TV. That screen is never asked to sign in.
+	"""
+	deviceSession: Boolean!
+	"""
+	Whether an app runs this instance on a phone or TV. Other devices
+	then get in by pairing with the code on its screen, not by signing in.
+	"""
+	pairsDevices: Boolean!
+	"""
 	Whether passkey authentication is enabled.
 	"""
 	passkeyEnabled: Boolean!
@@ -2547,6 +2557,11 @@ type CollectionPayload {
 	"""
 	sizeBytes: Long
 	"""
+	The season's poster, served by Scryer's image proxy; null when the
+	season has none. Read only when selected.
+	"""
+	posterUrl: String
+	"""
 	Size in bytes of the media file associated with this collection, or null when unavailable.
 	"""
 	fileSizeBytes: Long
@@ -2575,6 +2590,11 @@ type CollectionPayload {
 	file, or that is monitored and has aired.
 	"""
 	episodesExpected: Int
+	"""
+	Episodes in this collection that have aired, monitored or not, plus any
+	episode with a file.
+	"""
+	episodesAired: Int
 	"""
 	Parent title for this collection, or null if the title is no longer available to the caller.
 	"""
@@ -4810,6 +4830,52 @@ type DeleteUserPayload {
 }
 
 """
+The pairing code on the screen of the app that runs this instance.
+"""
+type DevicePairingPayload {
+	"""
+	Whether a code is on offer or pairing is paused.
+	"""
+	state: DevicePairingStateValue!
+	"""
+	The code another device enters; null while pairing is paused.
+	"""
+	code: String
+	"""
+	Seconds until the code runs out; ask again then for the next one.
+	Null while pairing is paused.
+	"""
+	expiresInSeconds: Int
+	"""
+	Seconds a fresh code lasts. Null while pairing is paused.
+	"""
+	lifetimeSeconds: Int
+	"""
+	Seconds until pairing resumes; ask again then. Null unless paused.
+	"""
+	resumesInSeconds: Int
+	"""
+	Addresses another device can open to reach this instance. Empty
+	while the instance only listens to this device.
+	"""
+	addresses: [String!]!
+}
+
+"""
+What the pairing screen shows.
+"""
+enum DevicePairingStateValue {
+	"""
+	A code another device may enter.
+	"""
+	CODE
+	"""
+	Too many wrong codes were entered; a new code follows the pause.
+	"""
+	PAUSED
+}
+
+"""
 Directory entry returned while browsing a configured path.
 """
 type DirectoryEntryPayload {
@@ -4825,6 +4891,23 @@ type DirectoryEntryPayload {
 	Whether the entry is a directory rather than a file.
 	"""
 	isDirectory: Boolean!
+	"""
+	What kind of storage this entry is, when it is one of the places the
+	folder browser starts from on a device that names them; null for every
+	other entry.
+	"""
+	storageKind: StorageLocationKindValue
+	"""
+	Bytes available on the entry's volume. Read only for an entry that has
+	a storageKind; null for every other entry and when the volume cannot
+	be inspected.
+	"""
+	availableBytes: Long
+	"""
+	Total bytes on the entry's volume, null in the same cases as
+	availableBytes.
+	"""
+	totalBytes: Long
 }
 
 """
@@ -7617,6 +7700,11 @@ type DownloadQueueItemPayload {
 	its declared end and the file's length; null otherwise.
 	"""
 	attentionDeclaredExtent: MediaDeclaredExtentPayload
+	"""
+	Why the import could not read the finished download; null when that is
+	not what holds it.
+	"""
+	attentionSourceFault: ImportSourceFaultValue
 	"""
 	Stable password-related download failure classification; never contains credentials.
 	"""
@@ -10742,6 +10830,11 @@ enum ImportPlacementValue {
 	"""
 	COPY
 	"""
+	A copy of the download's file that the file server made on its own
+	storage, proven before the import went on.
+	"""
+	SERVER_COPY
+	"""
 	A symbolic link, made because the download's file is itself one.
 	"""
 	SYMLINK
@@ -10800,6 +10893,11 @@ type ImportRecordPayload {
 	"""
 	skipReason: ImportSkipReasonValue
 	"""
+	Why the import could not read its source, or null when that is not what
+	failed.
+	"""
+	sourceFault: ImportSourceFaultValue
+	"""
 	Bound title ID, or null when no title was selected.
 	"""
 	titleId: ID
@@ -10857,6 +10955,11 @@ type ImportResultPayload {
 	Error message, or null when the operation completed without an error.
 	"""
 	errorMessage: String
+	"""
+	Why the import could not read its source, or null when that is not what
+	failed.
+	"""
+	sourceFault: ImportSourceFaultValue
 }
 
 """
@@ -10939,6 +11042,52 @@ enum ImportSkipReasonValue {
 	The title's folder must be resolved before the import can run.
 	"""
 	TITLE_FOLDER_CONFLICT
+}
+
+"""
+Why an import could not read its source.
+"""
+enum ImportSourceFaultValue {
+	"""
+	Nothing is at the source location.
+	"""
+	IMPORT_SOURCE_MISSING
+	"""
+	Access to the source was denied. The import is not retried by itself.
+	"""
+	IMPORT_SOURCE_ACCESS_DENIED
+	"""
+	The network share holding the source is not connected.
+	"""
+	IMPORT_SOURCE_SHARE_NOT_CONNECTED
+	"""
+	The host of the network share could not be reached.
+	"""
+	IMPORT_SOURCE_HOST_UNREACHABLE
+	"""
+	The host of the network share refused the connection.
+	"""
+	IMPORT_SOURCE_CONNECTION_REFUSED
+	"""
+	Reading the source timed out.
+	"""
+	IMPORT_SOURCE_TIMED_OUT
+	"""
+	The connection to the network share was lost.
+	"""
+	IMPORT_SOURCE_CONNECTION_LOST
+	"""
+	The network share refused the sign-in. The import is not retried by itself.
+	"""
+	IMPORT_SOURCE_SIGN_IN_REFUSED
+	"""
+	The host has no share with this name. The import is not retried by itself.
+	"""
+	IMPORT_SOURCE_SHARE_NOT_FOUND
+	"""
+	The source could not be read for a cause that has no value of its own.
+	"""
+	IMPORT_SOURCE_UNREADABLE
 }
 
 """
@@ -13990,6 +14139,10 @@ type LibraryScanProgressPayload {
 	Final scan summary, or null until a summary is available.
 	"""
 	summary: LibraryScanSummaryPayload
+	"""
+	Reason code of what ended a failed scan, or null when it has none.
+	"""
+	failureReason: String
 }
 
 """
@@ -22615,6 +22768,11 @@ type MediaServerPlaybackLinkPayload {
 	Browser URL for the exact provider media item.
 	"""
 	href: String!
+	"""
+	Address that opens the item in the provider's own app on the device.
+	Null for a provider whose app takes no such address.
+	"""
+	appHref: String
 }
 
 """
@@ -25183,6 +25341,32 @@ type MutationRoot {
 		"""
 		id: ID!
 	): RevokeMyApiKeyPayload!
+	"""
+	Shows the pairing code on the screen of the app that runs this instance. Only that screen may ask. Ask again when the code runs out or the pause ends to get the next one.
+	"""
+	showDevicePairing: DevicePairingPayload!
+	"""
+	Withdraws the pairing code: the pairing screen was left. Only the screen of the app that runs this instance may ask.
+	"""
+	closeDevicePairing: Boolean!
+	"""
+	Pairs the calling device using the code on the pairing screen and issues its session. Needs no session; attempts are limited per address and per code.
+	"""
+	pairDevice(
+		"""
+		The code shown on the pairing screen.
+		"""
+		input: PairDeviceInput!
+	): LoginPayload!
+	"""
+	Removes a paired device; its session stops working. Only the screen of the app that runs this instance may ask.
+	"""
+	removePairedDevice(
+		"""
+		ID of the paired device.
+		"""
+		id: ID!
+	): RemovePairedDevicePayload!
 	"""
 	Authenticates local credentials, optionally verifies required TOTP, and issues a session or MFA-enrollment token.
 	"""
@@ -28701,6 +28885,14 @@ type NetworkShareCheck {
 	The space left on the share in bytes.
 	"""
 	availableBytes: Long!
+	"""
+	What kept others on the network from this connection.
+	"""
+	protection: NetworkShareProtectionValue!
+	"""
+	Why the connection had that protection.
+	"""
+	protectionCause: NetworkShareProtectionCauseValue!
 }
 
 """
@@ -28735,6 +28927,55 @@ input NetworkShareInput {
 	Refuse a server that cannot encrypt the connection.
 	"""
 	requireEncryption: Boolean! = false
+}
+
+"""
+Why a connection to a share has the protection it has.
+"""
+enum NetworkShareProtectionCauseValue {
+	"""
+	Encrypted, because the share is set to require it.
+	"""
+	REQUIRED_HERE
+	"""
+	Encrypted, because the server requires it.
+	"""
+	REQUIRED_BY_SERVER
+	"""
+	Encrypted, because the server signs too slowly.
+	"""
+	FASTER_THAN_SIGNING
+	"""
+	Signed: the server offered encryption and then did not answer an
+	encrypted request.
+	"""
+	ENCRYPTION_NOT_ANSWERED
+	"""
+	Signed, with nothing that asked for more.
+	"""
+	NOTHING_MORE_ASKED
+	"""
+	Unprotected, because a session without an account has no key.
+	"""
+	NO_ACCOUNT
+}
+
+"""
+What keeps others on the network from a share's traffic.
+"""
+enum NetworkShareProtectionValue {
+	"""
+	Nobody else can read or change it.
+	"""
+	ENCRYPTED
+	"""
+	Nobody else can change it; anyone on the way can read it.
+	"""
+	SIGNED
+	"""
+	Anyone on the way can read and change it.
+	"""
+	UNPROTECTED
 }
 
 """
@@ -33101,6 +33342,98 @@ type OverlayTemplateValidation {
 	null when valid.
 	"""
 	errorReason: String
+}
+
+"""
+The code a device read from the pairing screen.
+"""
+input PairDeviceInput {
+	"""
+	The six symbols; case, spaces and the dash between groups are ignored.
+	"""
+	code: String!
+}
+
+"""
+The browser a device paired with.
+"""
+enum PairedBrowserValue {
+	"""
+	Google Chrome.
+	"""
+	CHROME
+	"""
+	Microsoft Edge.
+	"""
+	EDGE
+	"""
+	Mozilla Firefox.
+	"""
+	FIREFOX
+	"""
+	Apple Safari.
+	"""
+	SAFARI
+	"""
+	A browser that is none of the others.
+	"""
+	OTHER
+}
+
+"""
+A device paired with this instance.
+"""
+type PairedDevicePayload {
+	"""
+	Identifier of the paired device, used to remove it.
+	"""
+	id: ID!
+	"""
+	The browser the device paired with.
+	"""
+	browser: PairedBrowserValue!
+	"""
+	The system the device paired from.
+	"""
+	platform: PairedPlatformValue!
+	"""
+	When the device was paired.
+	"""
+	createdAt: DateTime!
+}
+
+"""
+The system a device paired from.
+"""
+enum PairedPlatformValue {
+	"""
+	An Android phone, tablet or TV.
+	"""
+	ANDROID
+	"""
+	A Chromebook.
+	"""
+	CHROME_OS
+	"""
+	An iPhone or iPad.
+	"""
+	IOS
+	"""
+	A Linux computer.
+	"""
+	LINUX
+	"""
+	A Mac.
+	"""
+	MAC_OS
+	"""
+	A Windows computer.
+	"""
+	WINDOWS
+	"""
+	A system that is none of the others.
+	"""
+	OTHER
 }
 
 """
@@ -37527,6 +37860,10 @@ type QueryRoot {
 		search: String
 	): [MediaServerUserGroupPayload!]!
 	"""
+	Devices paired with this instance, newest first. Only the screen of the app that runs this instance may ask.
+	"""
+	pairedDevices: [PairedDevicePayload!]!
+	"""
 	Returns effective authentication and MFA requirements after runtime overrides are applied.
 	"""
 	authRuntimeState: AuthRuntimeStatePayload!
@@ -40454,6 +40791,20 @@ type RemoveNetworkSharePayload {
 	The removed share's id.
 	"""
 	id: ID!
+}
+
+"""
+Result of removing a paired device.
+"""
+type RemovePairedDevicePayload {
+	"""
+	Identifier of the device the removal named.
+	"""
+	id: ID!
+	"""
+	False when no such device was paired.
+	"""
+	removed: Boolean!
 }
 
 """
@@ -44942,6 +45293,28 @@ enum StorageCapacityCaveatValue {
 }
 
 """
+What kind of storage a folder browser starting point is.
+"""
+enum StorageLocationKindValue {
+	"""
+	A folder the device keeps for Scryer alone, which needs no permission.
+	"""
+	OWN_FOLDER
+	"""
+	The device's built-in shared storage.
+	"""
+	INTERNAL
+	"""
+	A volume attached to the device, such as a USB drive or a mounted share.
+	"""
+	ATTACHED
+	"""
+	A share on a file server that Scryer connects to itself.
+	"""
+	NETWORK_SHARE
+}
+
+"""
 Filesystem usage of the volume backing one library root folder.
 """
 type StorageRootUsagePayload {
@@ -47585,6 +47958,11 @@ type TitleHistoryEventPayload {
 	Stable failure condition separate from the human-readable reason.
 	"""
 	failureReasonCode: String
+	"""
+	Why a failed import could not read its source, or null when that is not
+	what failed.
+	"""
+	importSourceFault: ImportSourceFaultValue
 	"""
 	Blocklist reason, or null when the event was not blocklisted.
 	"""

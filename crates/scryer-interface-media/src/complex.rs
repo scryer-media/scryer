@@ -1265,6 +1265,37 @@ impl CollectionPayload {
         .await
     }
 
+    /// The season's poster, served by Scryer's image proxy; null when the
+    /// season has none. Read only when selected.
+    async fn poster_url(&self, ctx: &Context<'_>) -> GqlResult<Option<String>> {
+        let app = app_from_ctx(ctx)?;
+        let title_id = self.title_id.to_string();
+        let collection_id = self.id.to_string();
+        let upstream = if let Some(loaders) = loaders_from_ctx(ctx) {
+            loaders
+                .collection_poster_url
+                .load_one((title_id, collection_id.clone()))
+                .await?
+        } else {
+            let actor = actor_from_ctx(ctx)?;
+            app.list_collection_poster_urls(&actor, std::slice::from_ref(&title_id))
+                .await
+                .map_err(to_gql_error)?
+                .into_iter()
+                .find(|poster| poster.collection_id == collection_id)
+                .map(|poster| poster.poster_url)
+        };
+        Ok(upstream.and_then(|upstream| {
+            app.media_image_url(
+                Some(&upstream),
+                Some(ImageProxyOwnerType::Season),
+                Some(&collection_id),
+                ImageProxyKind::Poster,
+                "w250",
+            )
+        }))
+    }
+
     /// Size in bytes of the media file associated with this collection, or null when unavailable.
     async fn file_size_bytes(&self, ctx: &Context<'_>) -> GqlResult<Option<Long>> {
         let Some(ordered_path) = self.ordered_path.clone() else {
@@ -1334,6 +1365,16 @@ impl CollectionPayload {
             collection_episode_progress(ctx, self.title_id.as_str(), self.id.as_str())
                 .await?
                 .map(|summary| summary.episodes_expected),
+        )
+    }
+
+    /// Episodes in this collection that have aired, monitored or not, plus any
+    /// episode with a file.
+    async fn episodes_aired(&self, ctx: &Context<'_>) -> GqlResult<Option<i64>> {
+        Ok(
+            collection_episode_progress(ctx, self.title_id.as_str(), self.id.as_str())
+                .await?
+                .map(|summary| summary.episodes_aired),
         )
     }
 
@@ -1420,6 +1461,19 @@ impl EpisodePayload {
         &self,
         ctx: &Context<'_>,
     ) -> GqlResult<Vec<MediaServerPlaybackLinkPayload>> {
+        // Sibling episodes share one read. An episode the batch leaves out is
+        // gone or not visible, and the read below says which.
+        if let Some(loaders) = loaders_from_ctx(ctx)
+            && let Some(links) = loaders
+                .episode_playback_links
+                .load_one(self.id.to_string())
+                .await?
+        {
+            return Ok(links
+                .into_iter()
+                .map(from_media_server_playback_link)
+                .collect());
+        }
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         app.media_server_playback_links(

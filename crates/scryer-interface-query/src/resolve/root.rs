@@ -79,6 +79,7 @@ pub(crate) fn from_metadata_search_item(
 pub(crate) fn browse_path_entries(
     path: &str,
     include_files: bool,
+    #[cfg_attr(not(target_os = "android"), allow(unused_variables))] with_space: bool,
 ) -> Result<Vec<DirectoryEntryPayload>, AppError> {
     use scryer_application::disk::{Disk, EntryKind};
     #[cfg(windows)]
@@ -87,11 +88,7 @@ pub(crate) fn browse_path_entries(
             .into_iter()
             .map(|root| {
                 let path = root.to_string_lossy().into_owned();
-                DirectoryEntryPayload {
-                    name: path.clone(),
-                    path,
-                    is_directory: true,
-                }
+                DirectoryEntryPayload::entry(path.clone(), path, true)
             })
             .collect());
     }
@@ -100,6 +97,56 @@ pub(crate) fn browse_path_entries(
             scryer_interface_core::refusal::INTERFACE_BROWSE_PATH_NOT_ABSOLUTE,
             "Path must be absolute.",
         ));
+    }
+    #[cfg(target_os = "android")]
+    if let Some(roots) = std::env::var_os(android_storage::ENVIRONMENT)
+        .map(|value| android_storage::roots_from(&value))
+        .filter(|roots| android_storage::is_above_a_root(Path::new(path), roots))
+    {
+        // A drive plugged in after the server started is not in the list it
+        // was given, so the folder the volumes mount under is read as well.
+        let mounted = Disk::process()
+            .list_blocking(Path::new(android_storage::MOUNTS))
+            .map(|listed| {
+                listed
+                    .into_iter()
+                    .filter(|entry| matches!(entry.reading.kind(), Some(EntryKind::Directory)))
+                    .map(|entry| entry.path)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        // The shares Scryer connects to itself are starting points too: they
+        // are mounted nowhere on the device, so no volume above names them.
+        // Read from the mounts in memory; no share is contacted to list them.
+        let volumes = android_storage::starting_points(roots, mounted)
+            .into_iter()
+            .map(|root| {
+                let kind = storage_kind_value(android_storage::kind_of(&root));
+                (root, kind)
+            });
+        let shares = Disk::process()
+            .network_share_roots()
+            .into_iter()
+            .map(|root| (root, StorageLocationKindValue::NetworkShare));
+        return Ok(volumes
+            .chain(shares)
+            .map(|(root, kind)| {
+                // One capacity call per volume, and only when the figures
+                // were asked for; a device mounts a handful of volumes.
+                let space = with_space
+                    .then(|| scryer_application::folder_space_blocking(&root))
+                    .flatten();
+                let shown = root.to_string_lossy().into_owned();
+                DirectoryEntryPayload {
+                    name: shown.clone(),
+                    path: shown,
+                    is_directory: true,
+                    storage_kind: Some(kind),
+                    available_bytes: space.map(|(available, _)| Long(available)),
+                    total_bytes: space.map(|(_, total)| Long(total)),
+                }
+            })
+            .collect());
     }
     let listed = Disk::process()
         .list_blocking(Path::new(path))
@@ -118,11 +165,11 @@ pub(crate) fn browse_path_entries(
         if name.starts_with('.') {
             continue;
         }
-        entries.push(DirectoryEntryPayload {
+        entries.push(DirectoryEntryPayload::entry(
             name,
-            path: entry.path.to_string_lossy().into_owned(),
+            entry.path.to_string_lossy().into_owned(),
             is_directory,
-        });
+        ));
     }
     entries.sort_by_key(|a| a.name.to_lowercase());
     Ok(entries)
@@ -904,5 +951,196 @@ pub(crate) fn scope_rename_plan_items(
     if let Some(remaining) = budget.as_mut() {
         plan.items.truncate((*remaining).max(0) as usize);
         *remaining = remaining.saturating_sub(i32::try_from(plan.items.len()).unwrap_or(i32::MAX));
+    }
+}
+
+#[cfg(target_os = "android")]
+fn storage_kind_value(kind: android_storage::Kind) -> StorageLocationKindValue {
+    match kind {
+        android_storage::Kind::OwnFolder => StorageLocationKindValue::OwnFolder,
+        android_storage::Kind::Internal => StorageLocationKindValue::Internal,
+        android_storage::Kind::Attached => StorageLocationKindValue::Attached,
+    }
+}
+
+/// Where the folder browser starts on Android. An app there can list neither
+/// the top of the filesystem nor the folders above a storage volume, so the
+/// app names the volumes and the browser shows them in place of those folders.
+#[cfg(any(target_os = "android", all(test, unix)))]
+mod android_storage {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    use std::path::{Path, PathBuf};
+
+    /// Set by the app: absolute folders joined with `:`.
+    #[cfg_attr(test, allow(dead_code))]
+    pub(super) const ENVIRONMENT: &str = "SCRYER_ANDROID_STORAGE_ROOTS";
+
+    /// The folder every volume mounts under.
+    #[cfg_attr(test, allow(dead_code))]
+    pub(super) const MOUNTS: &str = "/storage";
+
+    /// Far more volumes than a device mounts; the rest of a longer list is ignored.
+    const MAX_ROOTS: usize = 64;
+
+    /// Mount-folder entries that are the system's own, not volumes.
+    const NOT_VOLUMES: [&str; 2] = ["emulated", "self"];
+
+    /// What a starting point is, which decides how a screen describes it.
+    #[cfg_attr(test, allow(dead_code))]
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(super) enum Kind {
+        /// A folder inside the built-in storage that the system keeps for one app.
+        OwnFolder,
+        /// The built-in shared storage of one user of the device.
+        Internal,
+        /// Any other volume: a drive, a card or a mounted share.
+        Attached,
+    }
+
+    /// The folder the built-in storage of every user is under.
+    const BUILT_IN: &str = "/storage/emulated";
+
+    /// A starting point's kind, read from where it lies: the built-in storage
+    /// is `/storage/emulated/<user>`, and an app's own folder is inside it.
+    #[cfg_attr(test, allow(dead_code))]
+    pub(super) fn kind_of(root: &Path) -> Kind {
+        match root.strip_prefix(BUILT_IN) {
+            Ok(inside) => match inside.components().count() {
+                0 | 1 => Kind::Internal,
+                _ => Kind::OwnFolder,
+            },
+            Err(_) => Kind::Attached,
+        }
+    }
+
+    pub(super) fn roots_from(value: &OsStr) -> Vec<PathBuf> {
+        value
+            .as_bytes()
+            .split(|byte| *byte == b':')
+            .map(|part| PathBuf::from(OsStr::from_bytes(part)))
+            .filter(|root| root.is_absolute() && root.parent().is_some())
+            .take(MAX_ROOTS)
+            .collect()
+    }
+
+    /// True for a folder that holds a root and is neither a root nor inside one.
+    pub(super) fn is_above_a_root(path: &Path, roots: &[PathBuf]) -> bool {
+        !roots.iter().any(|root| path.starts_with(root))
+            && roots.iter().any(|root| root.starts_with(path))
+    }
+
+    /// The named roots in their order, then each mounted volume not among them.
+    pub(super) fn starting_points(roots: Vec<PathBuf>, mounted: Vec<PathBuf>) -> Vec<PathBuf> {
+        let mut extra: Vec<PathBuf> = mounted
+            .into_iter()
+            .filter(|volume| {
+                volume.file_name().is_some_and(|name| {
+                    !NOT_VOLUMES.iter().any(|system| name == OsStr::new(system))
+                }) && !roots.contains(volume)
+            })
+            .collect();
+        extra.sort();
+        extra.dedup();
+        let mut points = roots;
+        points.extend(extra.into_iter().take(MAX_ROOTS));
+        points
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        fn paths(values: &[&str]) -> Vec<PathBuf> {
+            values.iter().map(PathBuf::from).collect()
+        }
+
+        #[test]
+        fn roots_are_the_absolute_folders_in_the_list() {
+            let roots = roots_from(OsStr::new(
+                "/storage/emulated/0/Android/media/app:/storage/emulated/0::relative:/:/storage/1A2B-3C4D",
+            ));
+            assert_eq!(
+                roots,
+                paths(&[
+                    "/storage/emulated/0/Android/media/app",
+                    "/storage/emulated/0",
+                    "/storage/1A2B-3C4D",
+                ])
+            );
+            assert!(roots_from(OsStr::new("")).is_empty());
+        }
+
+        #[test]
+        fn a_starting_point_is_typed_by_where_it_lies() {
+            for (root, kind) in [
+                ("/storage/emulated/0", Kind::Internal),
+                ("/storage/emulated/10", Kind::Internal),
+                ("/storage/emulated/0/Android/media/app", Kind::OwnFolder),
+                ("/storage/1A2B-3C4D", Kind::Attached),
+                ("/storage/NAS/Media", Kind::Attached),
+                ("/mnt/media_rw/1A2B-3C4D", Kind::Attached),
+                // A name that only starts like the built-in folder is another volume.
+                ("/storage/emulated-card", Kind::Attached),
+            ] {
+                assert_eq!(kind_of(Path::new(root)), kind, "{root}");
+            }
+        }
+
+        #[test]
+        fn only_folders_above_a_root_are_replaced() {
+            let roots = paths(&["/storage/emulated/0", "/storage/1A2B-3C4D"]);
+            for above in ["/", "/storage", "/storage/emulated"] {
+                assert!(is_above_a_root(Path::new(above), &roots), "{above}");
+            }
+            for listed in [
+                "/storage/emulated/0",
+                "/storage/emulated/0/Movies",
+                "/storage/1A2B-3C4D",
+                "/storage/emul",
+                "/data",
+            ] {
+                assert!(!is_above_a_root(Path::new(listed), &roots), "{listed}");
+            }
+            assert!(!is_above_a_root(Path::new("/"), &[]));
+
+            // A root inside another root does not hide the outer one's folders.
+            let nested = paths(&[
+                "/storage/emulated/0/Android/media/app",
+                "/storage/emulated/0",
+            ]);
+            assert!(is_above_a_root(Path::new("/storage/emulated"), &nested));
+            for listed in [
+                "/storage/emulated/0",
+                "/storage/emulated/0/Android",
+                "/storage/emulated/0/Android/media",
+                "/storage/emulated/0/Android/media/app",
+            ] {
+                assert!(!is_above_a_root(Path::new(listed), &nested), "{listed}");
+            }
+        }
+
+        #[test]
+        fn mounted_volumes_follow_the_named_roots_once() {
+            let points = starting_points(
+                paths(&["/storage/emulated/0", "/storage/1A2B-3C4D"]),
+                paths(&[
+                    "/storage/self",
+                    "/storage/NAS",
+                    "/storage/emulated",
+                    "/storage/1A2B-3C4D",
+                    "/storage/5E6F-7081",
+                ]),
+            );
+            assert_eq!(
+                points,
+                paths(&[
+                    "/storage/emulated/0",
+                    "/storage/1A2B-3C4D",
+                    "/storage/5E6F-7081",
+                    "/storage/NAS",
+                ])
+            );
+        }
     }
 }

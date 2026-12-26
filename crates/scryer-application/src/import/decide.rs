@@ -880,6 +880,7 @@ pub(crate) fn admission_rejection_to_import(
         skip_reason: Some(skip_reason),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -895,6 +896,7 @@ pub(crate) fn missing_incumbent_rejection(scope_label: &str) -> ImportedFileReje
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -912,6 +914,7 @@ pub(crate) fn identical_incumbent_rejection(
         skip_reason: Some(ImportSkipReason::AlreadyImported),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -930,6 +933,7 @@ pub(crate) fn placed_by_this_download_rejection(
         skip_reason: Some(ImportSkipReason::AlreadyImported),
         blocking_rule_codes: Vec::new(),
         declared_extent: None,
+        source_fault: None,
     }
 }
 
@@ -971,6 +975,7 @@ mod tests {
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
             declared_extent: None,
+            source_fault: None,
         }
     }
 

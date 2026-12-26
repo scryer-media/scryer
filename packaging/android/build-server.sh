@@ -5,7 +5,8 @@
 #
 # Usage: packaging/android/build-server.sh [options]
 #   --release            Build the release profile (default rc).
-#   --cargo-profile <p>  Cargo profile for the server.
+#   --cargo-profile <p>  Cargo profile for the server; dev for a quick build
+#                        while iterating on a device.
 #   --check              Type-check for Android only; link nothing.
 #
 # Requires the pinned Rust toolchain with the aarch64-linux-android target and
@@ -106,7 +107,10 @@ env "${build_env[@]}" \
 target_dir=${CARGO_TARGET_DIR:-$root/target}
 lib="$out/server/$abi/libscryer.so"
 mkdir -p "${lib%/*}"
-"$bin/llvm-strip" -o "$lib" "$target_dir/$triple/$cargo_profile/scryer"
+# Cargo writes the dev profile to a folder named debug.
+profile_dir=$cargo_profile
+[[ $cargo_profile == dev ]] && profile_dir=debug
+"$bin/llvm-strip" -o "$lib" "$target_dir/$triple/$profile_dir/scryer"
 
 header=$("$bin/llvm-readelf" -h "$lib")
 grep -q 'Class: *ELF64' <<<"$header" && grep -q 'Machine: *AArch64' <<<"$header" \

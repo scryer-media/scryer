@@ -797,6 +797,7 @@ pub(crate) fn queue_item_for(
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -830,6 +831,8 @@ pub(crate) fn completed_download_for(
         .map(|file| file.total_bytes.unwrap_or(file.bytes_done))
         .sum::<u64>();
     Some(CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         client_type: client_type.to_string(),
         client_id: String::new(),

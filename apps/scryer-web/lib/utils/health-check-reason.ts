@@ -17,6 +17,15 @@ export const HEALTH_CHECK_REASON_KEYS: Record<string, string> = {
     "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED",
   WEAVER_LINK_ADDRESS_CHANGED:
     "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED",
+  // A share that gives no answer reads the same here as in a refusal.
+  FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED:
+    "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED",
+  FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED:
+    "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED",
+  FS_SAFETY_NETWORK_SHARE_UNREACHABLE:
+    "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE",
+  FS_SAFETY_NETWORK_SHARE_UNREADABLE:
+    "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE",
 };
 
 export type HealthCheckFacts = Record<string, number>;

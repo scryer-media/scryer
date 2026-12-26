@@ -1511,6 +1511,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "paired_devices",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "rule_pack_dismissals",
         classification: BackupTableClassification::Export,
     },

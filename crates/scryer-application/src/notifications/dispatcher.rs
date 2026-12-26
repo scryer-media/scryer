@@ -2857,6 +2857,7 @@ mod tests {
                     skip_reason: None,
                     episode_ids: Vec::new(),
                     reason_code: None,
+                    source_fault: None,
                 }),
             },
             DomainEvent {

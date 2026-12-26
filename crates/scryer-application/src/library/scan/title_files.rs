@@ -1,7 +1,7 @@
 use super::*;
-use crate::disk::VolumeToken;
+use crate::disk::{Disk, PathFault, PathFaultCause, VolumeToken};
 use crate::file_source_signature::{
-    FileSourceSignature, MEDIA_FILE_SOURCE_SIGNATURE_SCHEME, file_source_signature_from_metadata,
+    FileSourceSignature, MEDIA_FILE_SOURCE_SIGNATURE_SCHEME, file_source_signature_from_modified,
 };
 
 #[derive(Clone, Debug)]
@@ -68,42 +68,51 @@ pub(crate) async fn file_source_snapshot_from_path(
         .map_err(|failed| failed.error)
 }
 
-/// A read of a discovered file that failed: the I/O kind, and the error.
+/// A read of a discovered file that failed: why, and the error.
 pub(crate) struct FileSourceReadError {
-    pub(crate) kind: std::io::ErrorKind,
+    /// [`PathFaultCause::Missing`] only where the disk or a share's server
+    /// answered that nothing has the name, never for a share that gave no
+    /// answer.
+    pub(crate) cause: PathFaultCause,
     pub(crate) error: AppError,
 }
 
 /// [`file_source_snapshot_from_path`], with the volume the file is on read
 /// from the same stat.
-// disk-guard: the source signature is built from the platform's own metadata
-// fields (nanosecond mtime, last write time), which owner readings do not keep;
-// the disk service builds the volume token from that same metadata.
-#[allow(clippy::disallowed_methods)]
 pub(crate) async fn file_source_snapshot_and_volume_from_path(
     path: &std::path::Path,
 ) -> Result<(FileSourceSnapshot, Option<VolumeToken>), FileSourceReadError> {
-    let metadata = tokio::fs::metadata(path)
+    let unread = |fault: PathFault| FileSourceReadError {
+        cause: fault.cause(),
+        error: crate::fs_safety::share_error_or(path, fault, |fault| {
+            AppError::Repository(format!(
+                "failed to stat media file {}: {}",
+                path.display(),
+                fault.words()
+            ))
+        }),
+    };
+    let (read, volume) = Disk::process()
+        .read_target_with_volume(path)
         .await
-        .map_err(|error| FileSourceReadError {
-            kind: error.kind(),
+        .map_err(unread)?;
+    let signature = read
+        .modified
+        .and_then(file_source_signature_from_modified)
+        .ok_or_else(|| FileSourceReadError {
+            cause: PathFaultCause::Other,
             error: AppError::Repository(format!(
-                "failed to stat media file {}: {error}",
+                "failed to read media file modified time: {}",
                 path.display()
             )),
-        })?;
-    let signature =
-        file_source_signature_from_metadata(&metadata).map_err(|error| FileSourceReadError {
-            kind: std::io::ErrorKind::Other,
-            error,
         })?;
 
     Ok((
         FileSourceSnapshot {
-            size_bytes: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
+            size_bytes: i64::try_from(read.size).unwrap_or(i64::MAX),
             signature: Some(signature),
         },
-        VolumeToken::of_metadata(&metadata),
+        volume,
     ))
 }
 

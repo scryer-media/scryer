@@ -6,6 +6,9 @@
  * the page's address and a depth marker. Back pops that entry and the topmost
  * layer closes; the router never hears of it. A layer closed any other way has
  * its entry taken off again, so no extra press of back is left behind.
+ *
+ * The Android app has Back to itself and asks the page before it goes back in
+ * the history, so there the layers keep no entries and `back` closes one.
  */
 
 const DEPTH_KEY = "scryerLayerDepth";
@@ -19,6 +22,8 @@ type RouterEntry = {
 };
 
 export type BackLayersEnvironment = {
+  /** False where Back is asked for through `back` and needs no entries. */
+  keepsEntries: boolean;
   history: Pick<History, "state" | "pushState" | "replaceState" | "go">;
   /** The router's current location, the truth for the page's own entry. */
   routerEntry: () => RouterEntry;
@@ -73,6 +78,15 @@ export class BackLayers {
       this.layers.splice(position, 1);
       this.scheduleReconcile();
     };
+  }
+
+  /** Back, asked for by the app. False when nothing is open over the page. */
+  back(): boolean {
+    const top = this.layers.at(-1);
+    if (!top) return false;
+    // A layer that refuses to close has still used the press.
+    top.back();
+    return true;
   }
 
   /** The router finished a navigation. */
@@ -180,8 +194,8 @@ export class BackLayers {
 
   private reconcile(): void {
     if (this.traversal) return;
-    const { history } = this.environment;
-    const wanted = this.layers.length;
+    const { history, keepsEntries } = this.environment;
+    const wanted = keepsEntries ? this.layers.length : 0;
     if (this.depth > wanted) {
       const steps = wanted - this.depth;
       this.travel(steps, {

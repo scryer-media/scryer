@@ -13,11 +13,12 @@ use std::fmt;
 use std::hint::black_box;
 use std::io;
 use std::net::IpAddr;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 use super::Disk;
 use super::capacity::FilesystemSpace;
+use super::name::PathFaultCause;
 
 /// The folder every network share appears under.
 pub const NETWORK_ROOT: &str = "/smb";
@@ -200,6 +201,43 @@ pub struct FoundServer {
     pub domain: Option<String>,
 }
 
+/// What one connection to a share found out about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NetworkShareCheck {
+    pub space: FilesystemSpace,
+    pub protection: ShareProtection,
+    pub protection_cause: ShareProtectionCause,
+}
+
+/// What keeps others on the network from a share's traffic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ShareProtection {
+    /// Nobody else can read or change it.
+    Encrypted,
+    /// Nobody else can change it; anyone on the way can read it.
+    Signed,
+    /// Anyone on the way can read and change it.
+    Unprotected,
+}
+
+/// Why a connection has the [`ShareProtection`] it has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ShareProtectionCause {
+    /// Encrypted, because this share is set to require it.
+    RequiredHere,
+    /// Encrypted, because the server requires it.
+    RequiredByServer,
+    /// Encrypted, because the server signs too slowly.
+    FasterThanSigning,
+    /// Signed: the server offered encryption and then did not answer an
+    /// encrypted request.
+    EncryptionNotAnswered,
+    /// Signed, with nothing that asked for more.
+    NothingMoreAsked,
+    /// Unprotected: a session without an account has no key.
+    NoAccount,
+}
+
 /// Why a share cannot be used, as far as its operator can act on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, thiserror::Error)]
 pub enum ShareProblem {
@@ -217,8 +255,14 @@ pub enum ShareProblem {
     SignInRefused,
     #[error("the server offered a guest session instead of the account")]
     GuestOnly,
+    /// The server refused the session, and not the account name or password.
+    #[error("the server refused the session")]
+    SessionRefused,
     #[error("the server cannot encrypt the connection")]
     EncryptionUnavailable,
+    /// The server encrypts, which a session without an account cannot do.
+    #[error("the server requires encryption, which needs an account")]
+    EncryptionRequired,
     #[error("the server has no share of that name")]
     ShareNotFound,
     #[error("the account may not open the share")]
@@ -340,10 +384,77 @@ impl Disk {
                 .any(|root| super::volume::path_is_under_configured_root(path, root))
     }
 
+    /// The folder of the mounted share `path` lies on, or `None` when it lies
+    /// on none. Read from the mounts alone.
+    pub fn network_share_root_of(&self, path: &Path) -> Option<PathBuf> {
+        if !path.starts_with(NETWORK_ROOT) {
+            return None;
+        }
+        let mut roots = self.mounted_roots();
+        roots.retain(|root| {
+            root.starts_with(NETWORK_ROOT)
+                && super::volume::path_is_under_configured_root(path, root)
+        });
+        roots.into_iter().max_by_key(|root| root.as_os_str().len())
+    }
+
+    /// Whether both paths lie on one mounted share, so that a rename or a
+    /// hard link can join them; `false` for paths on two shares, and for any
+    /// path on none. One server reached under two names is two shares here.
+    /// Read from the mounts alone.
+    pub fn on_same_network_share(&self, one: &Path, other: &Path) -> bool {
+        self.network_share_root_of(one)
+            .is_some_and(|root| self.network_share_root_of(other) == Some(root))
+    }
+
+    /// Whether `path`, which was found to name nothing, names something on a
+    /// share that is not mounted, so that nothing is known of the file. A
+    /// real folder can stand where shares appear, and what is missing from
+    /// one is missing: only where the share's own folder is absent too is the
+    /// share the reason. One probe of the local disk, and only for a path
+    /// where shares appear that no mounted share holds.
+    pub(crate) fn share_is_not_mounted(&self, path: &Path) -> bool {
+        let Ok(below) = path.strip_prefix(NETWORK_ROOT) else {
+            return false;
+        };
+        let mut parts = below.components();
+        let (Some(Component::Normal(server)), Some(Component::Normal(share))) =
+            (parts.next(), parts.next())
+        else {
+            return false;
+        };
+        if self.is_on_network_share(path) {
+            return false;
+        }
+        let root = Path::new(NETWORK_ROOT).join(server).join(share);
+        root == path
+            || self
+                .call("lstat", || self.inner.backend.lstat(&root))
+                .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+    }
+
+    /// The outcome of a call on `path`, with "nothing is there" told as a
+    /// share that cannot be reached where the path is on one that is not
+    /// mounted: the file may well be there, so no reader may take it as gone.
+    /// Probes as [`Self::share_is_not_mounted`], only after a "not found".
+    pub(crate) fn unless_unmounted<T>(&self, path: &Path, outcome: io::Result<T>) -> io::Result<T> {
+        match outcome {
+            Err(error)
+                if error.kind() == io::ErrorKind::NotFound && self.share_is_not_mounted(path) =>
+            {
+                Err(io::Error::new(
+                    io::ErrorKind::HostUnreachable,
+                    PathFaultCause::ShareNotConnected,
+                ))
+            }
+            outcome => outcome,
+        }
+    }
+
     /// Connect to the share once, on a connection of its own, and read its
-    /// size. Blocking, and bounded by the share timings' connect and call
-    /// limits. Mounts nothing.
-    pub fn check_network_share(share: &NetworkShare) -> Result<FilesystemSpace, ShareProblem> {
+    /// size and how the connection is protected. Blocking, and bounded by the
+    /// share timings' connect and call limits. Mounts nothing.
+    pub fn check_network_share(share: &NetworkShare) -> Result<NetworkShareCheck, ShareProblem> {
         #[cfg(feature = "smb")]
         {
             super::share::check(share)
@@ -357,9 +468,11 @@ impl Disk {
 
     /// The SMB servers that answer on the local network within `listen`,
     /// named ones first. Asked by mDNS and WS-Discovery over IPv4 on the
-    /// interface multicast leaves by; a machine with no such network finds
-    /// none. Blocking for about `listen`. Nothing is dialled, and what is
-    /// found is a suggestion: any machine can claim any name.
+    /// networks this machine is on. An empty answer means that the question
+    /// went out and nobody answered; [`ShareProblem::Unreachable`] that it
+    /// could not be asked, as on a machine with no IPv4 network. Blocking for
+    /// about `listen`. Nothing is dialled, and what is found is a suggestion:
+    /// any machine can claim any name.
     pub fn find_network_servers(listen: Duration) -> Result<Vec<FoundServer>, ShareProblem> {
         #[cfg(feature = "smb")]
         {

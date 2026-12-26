@@ -33,6 +33,9 @@ pub struct CallerRequestFacts {
     pub host_allows_access_without_login: bool,
     /// The request came from an address trusted to skip sign-in.
     pub trusted_local_address: bool,
+    /// The request came from the screen of the app that runs this instance
+    /// and carried the secret that app shares with its server.
+    pub device_session: bool,
 }
 
 /// A caller identified from a credential, with today's permissions.
@@ -261,7 +264,18 @@ impl AppUseCase {
         &self,
         facts: CallerRequestFacts,
     ) -> AppResult<Option<IdentifiedCaller>> {
-        let (user, token_claims, authentication) = if !facts.login_required {
+        let (user, token_claims, authentication) = if facts.device_session {
+            // The owner of the device at its own screen: nothing to type, so
+            // no sign-in and no second factor.
+            let Some(user) = self.access_without_login_account(true).await else {
+                return Ok(None);
+            };
+            (
+                user,
+                trusted_local_address_claims(),
+                CallerAuthentication::DeviceSession,
+            )
+        } else if !facts.login_required {
             if !facts.host_allows_access_without_login {
                 return Ok(None);
             }
@@ -311,7 +325,9 @@ impl AppUseCase {
         user: User,
         token_claims: AuthenticatedTokenClaims,
     ) -> AppResult<IdentifiedCaller> {
-        let caller = if !token_claims.is_oauth_access_token() {
+        let caller = if token_claims.paired_device_id.is_some() {
+            CallerIdentity::new(CallerKind::Person, CallerAuthentication::PairedDevice)
+        } else if !token_claims.is_oauth_access_token() {
             CallerIdentity::new(
                 CallerKind::Person,
                 match token_claims.sign_in {
@@ -354,6 +370,9 @@ impl AppUseCase {
                     .expect("OAuth token includes a grant ID"),
             )
             .await?;
+        }
+        if let Some(device_id) = token_claims.paired_device_id.as_deref() {
+            self.ensure_device_still_paired(device_id).await?;
         }
         let mut user = user;
         user.set_caller(caller);

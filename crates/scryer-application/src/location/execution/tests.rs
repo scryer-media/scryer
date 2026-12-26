@@ -4798,3 +4798,34 @@ async fn one_folder_under_two_spellings_is_never_two_entries_by_listing() {
     assert!(!distinct_entries_in(Sameness::CannotTell, &source, &folded).await);
     assert_eq!(std::fs::read(&source).unwrap(), b"hello world");
 }
+
+/// Two names on a network share are told apart by its listing, as on a disk.
+#[tokio::test]
+async fn two_names_on_a_network_share_are_two_entries_as_listed() {
+    let share = scryer_disk::test_support::TestShare::mount();
+    share.put_file("a/movie.mkv", b"synthetic");
+    share.put_file("a/other.mkv", b"synthetic");
+    let source = share.path("a/movie.mkv");
+    let listed = |name: &str| {
+        let destination = share.path(name);
+        let source = source.clone();
+        async move {
+            crate::test_wait::within_deadline(
+                "the listing",
+                distinct_entries_in(Sameness::Same, &source, &destination),
+            )
+            .await
+        }
+    };
+    assert!(listed("a/other.mkv").await);
+    assert!(!listed("a/absent.mkv").await);
+
+    share.refuse(
+        scryer_disk::test_support::ShareCall::List,
+        Some(scryer_disk::test_support::CallRefusal::AccessDenied),
+    );
+    assert!(
+        !listed("a/other.mkv").await,
+        "a refused listing shows nothing"
+    );
+}

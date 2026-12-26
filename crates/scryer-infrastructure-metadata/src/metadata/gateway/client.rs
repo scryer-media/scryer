@@ -2877,6 +2877,10 @@ fn series_metadata_from_item(s: SeriesItem) -> SeriesMetadata {
                 number: season.number,
                 label: season.label,
                 episode_type: season.episode_type,
+                poster_url: season
+                    .poster_url
+                    .map(|url| url.trim().to_string())
+                    .filter(|url| !url.is_empty()),
             })
             .collect(),
         episodes: s
@@ -6373,7 +6377,9 @@ mod tests {
                 "tmdb_id": 3030,
                 "name": "TMDB Primary Series",
                 "seasons": [
-                    { "tvdb_id": null, "tmdb_id": 71, "number": 1, "label": "Season 1", "episode_type": "official" }
+                    { "tvdb_id": null, "tmdb_id": 71, "number": 1, "label": "Season 1", "episode_type": "official", "poster_url": " https://image.example/season-1.jpg " },
+                    { "tvdb_id": null, "tmdb_id": 72, "number": 2, "label": "Season 2", "episode_type": "official", "poster_url": "" },
+                    { "tvdb_id": null, "tmdb_id": 73, "number": 3, "label": "Season 3", "episode_type": "official" }
                 ],
                 "episodes": [{
                     "tvdb_id": null,
@@ -6459,6 +6465,12 @@ mod tests {
         assert_eq!(series.tmdb_id, Some(3030));
         assert_eq!(series.seasons[0].tvdb_id, 0);
         assert_eq!(series.seasons[0].tmdb_id, Some(71));
+        assert_eq!(
+            series.seasons[0].poster_url.as_deref(),
+            Some("https://image.example/season-1.jpg")
+        );
+        assert_eq!(series.seasons[1].poster_url, None);
+        assert_eq!(series.seasons[2].poster_url, None);
         assert_eq!(series.episodes[0].tvdb_id, 0);
         assert_eq!(series.episodes[0].tmdb_id, Some(9101));
         assert_eq!(series.episode_orders.len(), 1);
@@ -6806,7 +6818,7 @@ mod tests {
         assert!(query.contains("movies {"));
         assert!(query.contains("series {"));
         assert!(query.contains("includeEpisodeOrders: $includeEpisodeOrders"));
-        assert!(query.contains("seasons { tvdb_id tmdb_id number label episode_type }"));
+        assert!(query.contains("seasons { tvdb_id tmdb_id number label episode_type poster_url }"));
     }
 
     #[tokio::test]
@@ -8905,6 +8917,8 @@ struct SeriesSeasonItem {
     number: i32,
     label: String,
     episode_type: String,
+    #[serde(default)]
+    poster_url: Option<String>,
 }
 
 #[derive(Deserialize)]

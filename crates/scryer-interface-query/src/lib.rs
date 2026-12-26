@@ -42,7 +42,7 @@ mod browse_path_tests {
 
         let directories = {
             let path = path.clone();
-            tokio::task::spawn_blocking(move || browse_path_entries(&path, false))
+            tokio::task::spawn_blocking(move || browse_path_entries(&path, false, false))
                 .await
                 .expect("join")
                 .expect("list directories")
@@ -54,17 +54,17 @@ mod browse_path_tests {
         assert_eq!(names, ["ashgrove", "Cinderwake", "Emberfall"]);
         assert!(directories.iter().all(|entry| entry.is_directory));
 
-        let with_files = browse_path_entries(&path, true).expect("list with files");
+        let with_files = browse_path_entries(&path, true, false).expect("list with files");
         let names: Vec<_> = with_files.iter().map(|entry| entry.name.as_str()).collect();
         assert_eq!(names, ["ashgrove", "Cinderwake", "Emberfall", "Notes.txt"]);
         assert!(!with_files[3].is_directory);
 
         let file_path = root.join("Notes.txt").to_string_lossy().into_owned();
-        assert!(browse_path_entries(&file_path, false).is_err());
-        assert!(browse_path_entries("relative/path", false).is_err());
+        assert!(browse_path_entries(&file_path, false, false).is_err());
+        assert!(browse_path_entries("relative/path", false, false).is_err());
 
         // Where a picker with no folder yet starts, on every platform.
-        let start = browse_path_entries("/", false).expect("list the start folder");
+        let start = browse_path_entries("/", false, false).expect("list the start folder");
         assert!(start.iter().all(|entry| entry.is_directory));
 
         let _ = std::fs::remove_dir_all(root);
@@ -5326,7 +5326,16 @@ impl UtilityQueries {
         require_library_settings_permission(ctx).await?;
         let include_files = include_files.unwrap_or(false);
         // Directory reads block, so they run off the async runtime.
-        match tokio::task::spawn_blocking(move || browse_path_entries(&path, include_files)).await {
+        // The figures cost a capacity call per volume, so they are read only
+        // when the request selects them.
+        let look_ahead = ctx.look_ahead();
+        let with_space =
+            look_ahead.field("availableBytes").exists() || look_ahead.field("totalBytes").exists();
+        match tokio::task::spawn_blocking(move || {
+            browse_path_entries(&path, include_files, with_space)
+        })
+        .await
+        {
             Ok(entries) => entries.map_err(to_gql_error),
             Err(error) => std::panic::resume_unwind(error.into_panic()),
         }

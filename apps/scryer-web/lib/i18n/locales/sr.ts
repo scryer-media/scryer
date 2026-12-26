@@ -39,6 +39,8 @@ const sr: LocaleDictionary = {
     "Scryer нема дозволу да чита датотеку или фасциклу у сукобу.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Датотека или фасцикла у сукобу није могла да се прочита. Проверите приступ складишту и освежите преглед.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Фасцикле на мрежном дељењу не могу да се обједине.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Преглед сукоба није могао да се припреми. Освежите преглед и проверите дневнике сервера ако и даље не успева.",
   "pendingImports.conflict.actionableCount":
@@ -106,7 +108,7 @@ const sr: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Задржи једну фасциклу",
   "settings.copyVerificationTitle": "Провера копирања",
   "settings.copyVerificationScope":
-    "Важи за увоз из клијената за преузимање и за премештање библиотека и коренских фасцикли. Брзо је подразумевано. Изаберите „Потпуно“ када премештате са диска који планирате да обришете.",
+    "Важи за увоз из клијената за преузимање и за премештање библиотека и коренских фасцикли. Брзо је подразумевано.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Медији нису могли да се провере, па не могу да замене постојећу датотеку у библиотеци.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -300,6 +302,26 @@ const sr: LocaleDictionary = {
     "Распакивање архиве је блокирано док не покушате поново",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Фасцикла наслова захтева пажњу",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Завршено преузимање није на својој локацији.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Приступ завршеном преузимању је одбијен.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Мрежни дељени ресурс са завршеним преузимањем није повезан.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Сервер са завршеним преузимањем није доступан.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Сервер са завршеним преузимањем је одбио везу.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Истекло је време за читање завршеног преузимања.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Веза са сервером је прекинута током читања завршеног преузимања.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Сервер је одбио пријаву на мрежни дељени ресурс.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Сервер нема мрежни дељени ресурс са тим називом.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Завршено преузимање није могло да се прочита.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Провајдер листе је затражио мање захтева.",
   "error.reason.LIST_SOURCE_UNAVAILABLE": "Провајдер листе није доступан.",
@@ -1199,6 +1221,16 @@ const sr: LocaleDictionary = {
     "Подешена коренска фасцикла медија није доступна.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Подешена коренска фасцикла медија не може да се чита.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Мрежни дељени ресурс не дозвољава приступ овој путањи.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Ова датотека је на мрежном дељеном ресурсу, који не наводи да ли она има друге чврсте везе, па је задржана.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Мрежни дељени ресурс није повезан.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Мрежни дељени ресурс није одговорио.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Ова путања на мрежном дељеном ресурсу није могла да се прочита.",
   "error.reason.HTTP_API_EXPLORER_DISABLED": "API истраживач је искључен.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
     "Дуплирани режим приступа API истраживачу.",
@@ -1417,6 +1449,8 @@ const sr: LocaleDictionary = {
     "Метаподаци извора архиве морају да означавају обичну датотеку.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Извор архиве није обична фасцикла.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Архиве на мрежном дељеном ресурсу не могу се распаковати. Преузимање мора бити у локалној фасцикли.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Извор архиве не сме бити симболичка веза.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -1633,6 +1667,8 @@ const sr: LocaleDictionary = {
     "Надоградња је одбијена јер је стара датотека ван тренутних коренских фасцикли медија; задржите стару коренску фасциклу подешеном док се постојеће датотеке не преместе, замене или обришу.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Власништво над фасциклом садржаја није проверено; дељена фасцикла неће бити обрисана.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Фасцикла мрежног дељеног ресурса из које је ово преузимање увезено више не води до сачуване локације; његове датотеке су задржане.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Садржај се преклапа са коренском фасциклом корпе за отпатке.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -6010,11 +6046,11 @@ const sr: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Ставке у .scry-ex фасциклама коренских фасцикли библиотеке које није направио Scryer, па остају на месту: {{unmarked}}",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Weaver клијенти за преузимање чију је везу Weaver прекинуо: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
+    "Weaver клијенти за преузимање чију је везу Weaver прекинуо: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver клијенти за преузимање чији Weaver више не препознаје Scryer: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
+    "Weaver клијенти за преузимање чији Weaver више не препознаје Scryer: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Weaver клијенти за преузимање који сада воде до другог Weaver-а, а не до повезаног: {{clients}}. Повежите их поново у подешавањима клијената за преузимање.",
+    "Weaver клијенти за преузимање који сада воде до другог Weaver-а, а не до повезаног: {{clients}}.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Наслови: {{titles}}, библиотеке: {{libraries}} са врстом медија коју ова верзија Scryer-а не може да прочита. За њих се ништа не ради, а њихове датотеке остају на месту.",
   "jobs.triggerSource.manual": "Ручно",
@@ -7509,6 +7545,8 @@ const sr: LocaleDictionary = {
     "Фасцикла наслова захтева опоравак",
   "pendingImports.invalidOwnershipHelp":
     "Овај наслов погрешно присваја коренску фасциклу библиотеке или њену надређену фасциклу. Проверите опоравак фасцикле наслова у Активности. Изворне датотеке су сачуване; не премештајте датотеке у забележени корен.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Ниједан резултат метаподатака није се довољно подударао",
   "pendingImports.reason.title_already_owns_another_folder":
     "Наслову већ припада друга фасцикла",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -10224,7 +10262,7 @@ const sr: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "Клијент за преузимање је одбио ово преузимање.",
   "plugins.failure.pathNotWritable":
-    "Додатак није могао да пише у подешену фасциклу. Проверите да постоји и да је дозвољено писање.",
+    "Додатак није могао да пише у подешену фасциклу.",
   "plugins.failure.unknown": "Додатак је пријавио проблем: {{code}}.",
   "status.testingIndexerConnection": "Тестирање везе…",
   "status.indexerConnectionTestPassed": "Тест везе са индексером је успео.",
@@ -11175,6 +11213,7 @@ const sr: LocaleDictionary = {
   "history.placement": "Смештај",
   "history.placementHardLink": "Чврста веза",
   "history.placementCopy": "Копирано",
+  "history.placementServerCopy": "Копирао сервер",
   "history.placementSymlink": "Симболичка веза",
   "history.placementRenamed": "Премештено на место",
   "history.placementAlreadyPresent": "Већ у библиотеци",
@@ -17451,20 +17490,20 @@ const sr: LocaleDictionary = {
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Завршите пријаву у прегледачу у којем сте је започели.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Овај Weaver не подржава повезивање. Користите API кључ.",
+    "Овај Weaver не подржава повезивање.",
   "error.reason.WEAVER_LINK_UNREACHABLE": "Weaver није доступан.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
     "Само Weaver клијент за преузимање може да се повеже на овај начин.",
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "Адреса клијента за преузимање није исправна.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "Адреса Weaver-а за ваш прегледач није исправна. Унесите пуну http или https адресу.",
+    "Адреса Weaver-а за ваш прегледач није исправна.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Отворите Scryer на његовој јавној URL адреси да бисте се повезали или исправите јавну URL адресу у подешавањима.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "Повезивање је истекло или је започето у другом прегледачу. Повежите поново.",
+    "Повезивање је истекло или је започето у другом прегледачу.",
   "error.reason.WEAVER_LINK_BUSY":
-    "Превише повезивања чека одговор. Покушајте поново ускоро.",
+    "Превише повезивања чека одговор.",
   "error.reason.WEAVER_LINK_DENIED": "Приступ је одбијен у Weaver-у.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Weaver је одбио захтев за повезивање.",
@@ -17475,13 +17514,13 @@ const sr: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Weaver је послао одговор који Scryer не може да користи.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Weaver је прекинуо ову везу. Повежите поново.",
+    "Weaver је прекинуо ову везу.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Weaver више не препознаје Scryer. Повежите поново.",
+    "Weaver више не препознаје Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Адреса сада води до другог Weaver-а, а не до повезаног. Повежите поново.",
+    "Адреса сада води до другог Weaver-а, а не до повезаног.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Weaver не дозвољава ово повезаној апликацији. Ажурирајте Weaver.",
+    "Weaver не дозвољава ово повезаној апликацији.",
   "error.reason.WEAVER_LINK_FAILED": "Scryer није могао да доврши повезивање.",
   "sso.issuerChangeTitle": "Променити издаваоца?",
   "sso.issuerChangeConfirm":
@@ -17606,6 +17645,166 @@ const sr: LocaleDictionary = {
     "Време почетка OCR-а мора бити доба дана у облику HH:MM.",
   "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
     "Трајање покретања OCR-а мора бити од 1 до 24 сата.",
+  "pairing.title": "Други уређаји",
+  "pairing.addDevice": "Додај уређај",
+  "pairing.instructions": "Скенирајте кôд или отворите ову адресу и унесите кôд испод.",
+  "pairing.newCodeIn": "Нови кôд за {{time}}",
+  "pairing.paused": "Упаривање је паузирано после превише погрешних кодова. Нови кôд ће се појавити за {{time}}.",
+  "pairing.networkOff": "Scryer слуша само овај уређај.",
+  "pairing.noDevices": "Нема других упарених уређаја.",
+  "pairing.deviceLabel": "{{browser}} на {{platform}}",
+  "pairing.unknownDevice": "Непознат уређај",
+  "pairing.added": "Додато {{date}}",
+  "pairing.qrLabel": "QR кôд за упаривање",
+  "pairing.failed": "Нешто је пошло наопако.",
+  "pairing.enterTitle": "Упари овај уређај",
+  "pairing.enterDescription": "Унесите кôд приказан на уређају на ком ради Scryer, у Подешавањима, Безбедност.",
+  "pairing.codeLabel": "Кôд за упаривање",
+  "pairing.pair": "Упари",
+  "pairing.pairing": "Упаривање…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Кôд за упаривање није понуђен.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG": "То није кôд са екрана.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Превише погрешних кодова.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Упарено је превише уређаја.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Овај уређај је уклоњен.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Само уређај на ком ради Scryer може да додаје или уклања уређаје.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Упарени уређај не може да започне другу сесију.",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "НАЗАД",
+  "tvSetup.hintChoose": "Изабери",
+  "tvSetup.hintMove": "Помери",
+  "tvSetup.hintBack": "Претходни корак",
+  "tvSetup.hintToggle": "Укључи или искључи",
+  "tvSetup.hintItsFolders": "Његове фасцикле",
+  "tvSetup.hintOpenFolder": "Отвори фасциклу",
+  "tvSetup.progressCollect": "Библиотека",
+  "tvSetup.progressStorage": "Складиште",
+  "tvSetup.progressQuality": "Квалитет",
+  "tvSetup.progressDownloader": "Преузимач",
+  "tvSetup.progressIndexer": "Индексер",
+  "tvSetup.welcomeTitle": "Подешавање Scryer-а",
+  "tvSetup.fromPhoneShort": "Са телефона",
+  "tvSetup.skip": "Прескочи за сада",
+  "tvSetup.recommended": "Препоручено",
+  "tvSetup.phoneWaiting": "Чека се телефон или лаптоп",
+  "tvSetup.phoneTitle": "Завршите на телефону или лаптопу",
+  "tvSetup.phoneStep1": "Повежите се на исту мрежу као овај телевизор",
+  "tvSetup.phoneStep2": "Скенирајте кôд",
+  "tvSetup.phoneStep2Note": "Или отворите адресу у прегледачу и укуцајте кôд.",
+  "tvSetup.phoneStep3": "Наставите тамо",
+  "tvSetup.phoneStep3Note": "Телефон остаје пријављен. Уклоните га било када у Подешавањима.",
+  "tvSetup.phoneHere": "Ипак подеси овде",
+  "tvSetup.pairOrOpen": "или отворите ову адресу и укуцајте кôд",
+  "tvSetup.pairNetworkOff": "Scryer за сада одговара само овом телевизору. Телефон или лаптоп може да се придружи када Scryer буде одговарао и на кућној мрежи.",
+  "tvSetup.pairAllow": "Дозволи друге уређаје",
+  "tvSetup.pairAllowNote": "Scryer се поново покреће, што траје неколико секунди. Уређају је и даље потребан кôд са овог екрана да би ушао.",
+  "tvSetup.collectTitle": "Шта сакупљате?",
+  "tvSetup.storageTitle": "Где да буде ваша библиотека?",
+  "tvSetup.storageOwn": "Сопствена фасцикла Scryer-а",
+  "tvSetup.storageInternal": "Унутрашња меморија",
+  "tvSetup.storageRoom": "Слободно {{available}} од {{total}}",
+  "tvSetup.storageRoomUnknown": "Слободан простор није познат",
+  "tvSetup.storageSmall": "Премало за библиотеку",
+  "tvSetup.storageNone": "Складиште није пронађено.",
+  "tvSetup.storagePlanTitle": "Нова библиотека на: {{name}}",
+  "tvSetup.storageFits": "Филмова који стају у 1080p: око {{count}}",
+  "tvSetup.storageShared": "Медијски сервер на овом телевизору може одмах да чита нове датотеке.",
+  "tvSetup.storageOwnPrivate": "Друге апликације не могу да читају ову фасциклу.",
+  "tvSetup.storageUse": "Користи овај диск",
+  "tvSetup.chooseFolders": "Изабери фасцикле",
+  "tvSetup.foldersTitle": "Изаберите фасцикле",
+  "tvSetup.foldersBody": "За библиотеку коју већ имате. Scryer чита оно што је тамо и слаже ново поред.",
+  "tvSetup.foldersChoose": "Изаберите фасциклу",
+  "tvSetup.foldersChoosing": "Бира се",
+  "tvSetup.foldersChosen": "Изабрано",
+  "tvSetup.foldersLeft": "Изаберите фасциклу за сваку ставку да бисте наставили.",
+  "tvSetup.foldersFor": "Фасцикла за: {{name}}",
+  "tvSetup.foldersUp": "Једна фасцикла навише",
+  "tvSetup.foldersUse": "Користи: {{name}}",
+  "tvSetup.foldersNew": "Нова фасцикла: {{name}}",
+  "tvSetup.foldersTooMany": "Приказане су прве фасцикле: {{count}}.",
+  "tvSetup.foldersAllChosen": "Све фасцикле су изабране.",
+  "tvSetup.qualityTitle": "Колико добро треба да изгледа?",
+  "tvSetup.qualityBody": "Слика којој Scryer тежи. Узима најбоље издање до овог нивоа и замењује га када се појави боље.",
+  "tvSetup.qualityFilmSize": "Филм заузима око",
+  "tvSetup.qualityFits": "Филмова који стају, око",
+  "tvSetup.qualityCounted": "Рачунато према {{available}} слободног простора на: {{name}}. Филмови, Серије и Аниме касније могу да се разликују, у Подешавањима.",
+  "tvSetup.qualityLater": "Филмови, Серије и Аниме касније могу да се разликују, у Подешавањима.",
+  "tvSetup.scryerDoes": "Проналази и слаже",
+  "tvSetup.weaverDoes": "Преузима",
+  "tvSetup.weaverLooking": "Тражи се Weaver на овом телевизору…",
+  "tvSetup.weaverHere": "Weaver је на овом телевизору",
+  "tvSetup.weaverHereBody": "Scryer тражи приступ од Weaver-а. Једном потврдите на екрану Weaver-а и ништа не морате да куцате.",
+  "tvSetup.weaverConnect": "Повежи Weaver",
+  "tvSetup.weaverConnected": "Weaver је повезан",
+  "tvSetup.weaverMay": "Scryer сме",
+  "tvSetup.weaverRuns": "Weaver ради",
+  "tvSetup.weaverOnThisTv": "На овом телевизору",
+  "tvSetup.otherDownloader": "Користи други преузимач",
+  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent и други на вашој мрежи",
+  "tvSetup.downloaderTitle": "Шта треба да преузима за Scryer?",
+  "tvSetup.weaverNotInstalled": "Weaver још није на овом телевизору.",
+  "tvSetup.weaverNotStarted": "Weaver је на овом телевизору, али није покренут.",
+  "tvSetup.weaverNotAnswering": "Weaver не одговара.",
+  "tvSetup.weaverNotRecognised": "Weaver на овом телевизору не прихвата захтеве од ове копије Scryer-а.",
+  "tvSetup.weaverNoAddress": "Weaver није рекао где ради.",
+  "tvSetup.lookAgain": "Погледај поново",
+  "tvSetup.lookAgainNote": "Weaver је сада инсталиран и покренут",
+  "tvSetup.skipDownloaderNote": "Scryer може да претражује, али се још ништа не преузима",
+  "tvSetup.weaverWhat": "Usenet и торенти, на овом телевизору",
+  "tvSetup.indexerTitle": "За један корак треба тастатура",
+  "tvSetup.indexerBody": "Индексер је место где Scryer претражује. За додавање су потребни адреса и дугачак кључ, па то урадите са телефона или лаптопа.",
+  "tvSetup.indexerWaiting": "Чека се индексер",
+  "tvSetup.indexerSaved": "Индексер је сачуван",
+  "tvSetup.indexerPaired": "Телефон или лаптоп је упарен",
+  "tvSetup.indexerPairedNote": "Додајте индексер тамо, у Подешавањима",
+  "tvSetup.readyTitle": "Scryer је спреман",
+  "tvSetup.readyCollecting": "Сакупља се",
+  "tvSetup.readyWeaverHere": "Weaver, на овом телевизору",
+  "tvSetup.readyAdded": "Додато",
+  "tvSetup.readyDownloaderNone": "Још нема, па се ништа не преузима",
+  "tvSetup.readyIndexerNone": "Још нема, па се ништа не проналази",
+  "tvSetup.readyOpen": "Отвори Scryer",
+  "tvSetup.readyAddIndexer": "Додај индексер",
+  "tvApp.rail": "Главни мени",
+  "tvApp.newest": "Најновије у вашој библиотеци",
+  "tvApp.recentlyAdded": "Недавно додато",
+  "tvApp.seeAll": "Прикажи све",
+  "tvApp.downloading": "Преузима се сада",
+  "tvApp.watchIn": "Гледај у {{server}}",
+  "tvApp.searchBetter": "Пронађи боље издање",
+  "tvApp.searchTitle": "Потражи",
+  "tvApp.searchEpisodes": "Потражи епизоде које недостају",
+  "tvApp.searchStarted": "Тражи се {{title}}",
+  "tvApp.searchSeasonStarted": "Тражи се сезона {{number}}: {{title}}",
+  "tvApp.searchFailed": "Претрага није могла да почне",
+  "tvApp.saveFailed": "Није могуће сачувати",
+  "tvApp.loadFailed": "Није могуће учитати",
+  "tvApp.emptyHome": "Ваша библиотека је празна",
+  "tvApp.emptyLibrary": "Овде још нема ничега",
+  "tvApp.titleGone": "Овај наслов више није у библиотеци",
+  "tvApp.titlesCount": "Наслови: {{count}}",
+  "tvApp.onDisk": "На диску: {{size}}",
+  "tvApp.noFile": "Још нема датотеке",
+  "tvApp.noFileWatching": "Scryer чека издање.",
+  "tvApp.noFileNotWatching": "Овај наслов се не прати, па га Scryer не тражи.",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "Специјали",
+  "tvApp.episodesHave": "Епизоде: {{have}} од {{expected}}",
+  "tvApp.activityEmpty": "Ништа се не преузима",
+  "tvApp.timeLeft": "преостало {{time}}",
+  "tvApp.searchPrompt": "Пронађите наслов у својој библиотеци или нови за додавање",
+  "tvApp.searchNew": "Још није у вашој библиотеци",
+  "tvApp.addOptions": "Опције",
+  "tvApp.addTo": "Додај у: {{library}}",
+  "tvApp.alreadyInLibrary": "{{name}} је већ у вашој библиотеци",
+  "tvApp.addFailed": "Није могуће додати",
+  "tvApp.tomorrow": "Сутра",
+  "tvApp.calendarEmpty": "Ништа у наредне две недеље",
+  "tvApp.storageEmpty": "Још нема фасцикли библиотеке.",
+  "tvApp.seasonEmpty": "У овој сезони још нема епизода",
+  "tvApp.searchNewFailed": "Претрага нових наслова није успела",
+  "tvApp.emptyHomeSearchNote": "Потражите филм или серију да бисте их додали.",
   "label.scrollDownIn": "{{label}}: помери надоле",
   "title.metadataInactive": "Метаподаци неактивни",
   "title.table.ratingScryer": "Scryer оцена",
@@ -18394,7 +18593,7 @@ const sr: LocaleDictionary = {
     "Предложене епизоде су повезане са насловима који их нису имали.",
   "optical.suggestions.undone": "Опозвано: предложене везе су уклоњене.",
   "networkShares.title": "Мрежна дељења",
-  "networkShares.help": "Scryer се сам повезује са дељењем на NAS-у или другом рачунару. Након додавања користите фасцикле испод његове путање за библиотеке и преузимања.",
+  "networkShares.help": "Scryer се сам повезује са дељењем на NAS-у или другом рачунару.",
   "networkShares.empty": "Још нема мрежних дељења.",
   "networkShares.share": "Дељење",
   "networkShares.passwordKeep": "Оставите празно да задржите тренутну лозинку",
@@ -18404,6 +18603,9 @@ const sr: LocaleDictionary = {
   "networkShares.changeAccount": "Промени налог",
   "networkShares.checking": "Провера…",
   "networkShares.space": "Слободно {{available}} од {{total}}",
+  "networkShares.protectionEncrypted": "Шифрована веза",
+  "networkShares.protectionSigned": "Потписана веза, није шифрована",
+  "networkShares.protectionUnprotected": "Незаштићена веза",
   "networkShares.failed": "Захтев за мрежно дељење није успео.",
   "networkShares.noSharesFound": "Сервер овом налогу не нуди ниједно дељење.",
   "error.reason.NETWORK_SHARE_HOST_INVALID": "Сервер мора бити назив хоста или IP адреса.",
@@ -18411,29 +18613,33 @@ const sr: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Порт мора бити од 1 до 65535.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Корисничко име, лозинка или домен су предугачки.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Ово дељење је већ додато.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Није могуће додати још мрежних дељења. Прво уклоните једно.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Није могуће додати још мрежних дељења.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Ово мрежно дељење више не постоји.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Фасцикла библиотеке или корпа за отпатке налази се на овом дељењу. Прво је преместите.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Фасцикла библиотеке или корпа за отпатке налази се на овом дељењу.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Назив сервера није пронађен.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Сервер није доступан.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Сервер је одбио везу. Проверите да ли је дељење датотека укључено и да ли је порт исправан.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Сервер је одбио везу.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Сервер није одговорио на време.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Веза са сервером је прекинута.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Сервер је одбио корисничко име или лозинку.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Сервер је пријавио овај налог као госта. Проверите корисничко име и лозинку.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Сервер је пријавио овај налог као госта.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Сервер је одбио да отвори сесију за овај налог.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Сервер не може да шифрује везу.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Сервер захтева шифровање, за које су потребни корисничко име и лозинка.",
   "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Сервер нема дељење са тим називом.",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Овај налог не сме да отвори дељење.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Одговор сервера није могао да се прочита или му се не може веровати.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Ово издање Scryer-а не може да се повеже са мрежним дељењима.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Слике дискова и дијагностика медија не могу се читати са мрежног дељеног ресурса.",
   "error.reason.NETWORK_SHARE_FAILED": "Дељење није могло да се користи.",
   "networkShares.stepServer": "Сервер",
   "networkShares.stepAccount": "Налог",
   "networkShares.chooseServer": "Изаберите сервер",
   "networkShares.searchAgain": "Претражи поново",
   "networkShares.searching": "Тражење сервера датотека у вашој мрежи…",
-  "networkShares.searchFailed": "Мрежу није било могуће претражити. Унесите испод име или адресу сервера.",
-  "networkShares.noServersFound": "Ниједан сервер датотека није одговорио. Унесите испод име или адресу сервера.",
+  "networkShares.searchFailed": "Мрежу није било могуће претражити.",
+  "networkShares.noServersFound": "Ниједан сервер датотека није одговорио.",
   "networkShares.unnamedServer": "Сервер без имена",
   "networkShares.foundNote": "Ови сервери су одговорили у вашој мрежи. Scryer се повезује само са оним који изаберете.",
   "networkShares.typeAddress": "Унесите име или адресу сервера",
@@ -18447,6 +18653,36 @@ const sr: LocaleDictionary = {
   "networkShares.connectedAs": "Повезано као {{username}}.",
   "networkShares.useAccount": "Користи налог",
   "networkShares.typeShare": "Унесите име дељења",
+  "tvApp.comingUp": "Ускоро",
+  "tvApp.recentlyFinished": "Недавно завршено",
+  "tvApp.recentSearches": "Недавне претраге",
+  "tvApp.removeRecentSearch": "Уклони „{{text}}“ из недавних претрага",
+  "tvApp.downloadNoTitle":
+    "„{{name}}“ није повезано са насловом у вашој библиотеци",
+  "tvApp.moreOptions": "Још опција",
+  "tvApp.phoneSetup": "Подесите на телефону или рачунару",
+  "tvApp.phoneSetupNote": "Цео Scryer, са тастатуром",
+  "tvApp.phoneShareNote": "Унесите адресу и лозинку тамо",
+  "tvApp.serverNote":
+    "Адреса, верзија, приступ датотекама и заустављање сервера",
+  "tvApp.openFullAppHere": "Отвори целу апликацију овде",
+  "tvApp.openFullAppNote":
+    "Направљена за миш или додир, не за даљински управљач",
+  "tvApp.shareAdded": "Додато: {{share}}",
+  "tvApp.shareRemoved": "Уклоњено: {{share}}",
+  "tvApp.shareRemoveNote":
+    "Када се уклони, Scryer престаје да користи дељење и заборавља његов налог. Ниједна датотека се не брише.",
+  "tvApp.more": "Још",
+  "tvApp.refreshTitle": "Освежи овај наслов",
+  "tvApp.refreshStarted": "Освежава се {{title}}",
+  "tvApp.searchEpisode": "Потражи ову епизоду",
+  "tvApp.emptyHomeNote": "Додајте наслове са телефона или рачунара.",
+  "tvSetup.lookTitle": "Изаберите изглед",
+  "tvSetup.lookBody":
+    "OK укључује изглед да бисте га видели. Промените га било када у Подешавањима.",
+  "tvSetup.privacySrrdbShort": "Опоравак имена датотека",
+  "tvSetup.privacyDiscdbShort": "Претрага Blu-ray наслова",
+  "tvApp.shareRemoveAsk": "Уклонити {{share}}?",
 };
 
 export default sr;

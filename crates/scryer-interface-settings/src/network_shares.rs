@@ -1,10 +1,6 @@
+use crate::resolve::*;
 use chrono::{DateTime, Utc};
-use graphql_turbo::{Context, ID, InputObject, Object, Result as GqlResult, SimpleObject};
-use scryer_application::disk::network_shares::{
-    FoundNetworkServer, NetworkShareAccount, NetworkShareDescription, NetworkShareRecord,
-    NetworkShareSpace,
-};
-use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
+use graphql_turbo::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use scryer_interface_media::types::Long;
 
 /// A network share Scryer serves as a folder. A library root, a download
@@ -13,41 +9,25 @@ use scryer_interface_media::types::Long;
 #[graphql(name = "NetworkShare")]
 pub struct NetworkSharePayload {
     /// The share's id.
-    id: ID,
+    pub(crate) id: ID,
     /// The server's host name or address.
-    host: String,
+    pub(crate) host: String,
     /// The server's port.
-    port: i32,
+    pub(crate) port: i32,
     /// The share's name on the server.
-    share: String,
+    pub(crate) share: String,
     /// The account name the share is opened with; empty for a guest.
-    username: String,
+    pub(crate) username: String,
     /// The account's domain or workgroup; empty when it has none.
-    domain: String,
+    pub(crate) domain: String,
     /// Whether the connection must be encrypted.
-    require_encryption: bool,
+    pub(crate) require_encryption: bool,
     /// The folder the share's files appear under.
-    root: String,
+    pub(crate) root: String,
     /// When the share was added.
-    created_at: DateTime<Utc>,
+    pub(crate) created_at: DateTime<Utc>,
     /// When its account was last changed.
-    updated_at: DateTime<Utc>,
-}
-
-fn payload(record: NetworkShareRecord) -> GqlResult<NetworkSharePayload> {
-    let root = record.root().map_err(to_gql_error)?;
-    Ok(NetworkSharePayload {
-        id: record.id.into(),
-        host: record.host,
-        port: i32::from(record.port),
-        share: record.share,
-        username: record.username,
-        domain: record.domain,
-        require_encryption: record.require_encryption,
-        root,
-        created_at: record.created_at,
-        updated_at: record.updated_at,
-    })
+    pub(crate) updated_at: DateTime<Utc>,
 }
 
 /// What one connection to a share found.
@@ -55,57 +35,66 @@ fn payload(record: NetworkShareRecord) -> GqlResult<NetworkSharePayload> {
 #[graphql(name = "NetworkShareCheck")]
 pub struct NetworkShareCheckPayload {
     /// The share's size in bytes.
-    total_bytes: Long,
+    pub(crate) total_bytes: Long,
     /// The space left on the share in bytes.
-    available_bytes: Long,
+    pub(crate) available_bytes: Long,
+    /// What kept others on the network from this connection.
+    pub(crate) protection: NetworkShareProtectionValue,
+    /// Why the connection had that protection.
+    pub(crate) protection_cause: NetworkShareProtectionCauseValue,
 }
 
-impl From<NetworkShareSpace> for NetworkShareCheckPayload {
-    fn from(space: NetworkShareSpace) -> Self {
-        Self {
-            total_bytes: Long(i64::try_from(space.total_bytes).unwrap_or(i64::MAX)),
-            available_bytes: Long(i64::try_from(space.available_bytes).unwrap_or(i64::MAX)),
-        }
-    }
+/// What keeps others on the network from a share's traffic.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum NetworkShareProtectionValue {
+    /// Nobody else can read or change it.
+    Encrypted,
+    /// Nobody else can change it; anyone on the way can read it.
+    Signed,
+    /// Anyone on the way can read and change it.
+    Unprotected,
+}
+
+/// Why a connection to a share has the protection it has.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum NetworkShareProtectionCauseValue {
+    /// Encrypted, because the share is set to require it.
+    RequiredHere,
+    /// Encrypted, because the server requires it.
+    RequiredByServer,
+    /// Encrypted, because the server signs too slowly.
+    FasterThanSigning,
+    /// Signed: the server offered encryption and then did not answer an
+    /// encrypted request.
+    EncryptionNotAnswered,
+    /// Signed, with nothing that asked for more.
+    NothingMoreAsked,
+    /// Unprotected, because a session without an account has no key.
+    NoAccount,
 }
 
 /// A network share, described.
 #[derive(InputObject)]
 pub struct NetworkShareInput {
     /// The server's host name or address.
-    host: String,
+    pub(crate) host: String,
     /// The server's port, 1 to 65535; 445 when omitted.
-    port: Option<i32>,
+    pub(crate) port: Option<i32>,
     /// The share's name on the server. Ignored when listing a server's shares.
     #[graphql(default)]
-    share: String,
+    pub(crate) share: String,
     /// The account name; empty for a guest.
     #[graphql(default)]
-    username: String,
+    pub(crate) username: String,
     /// The account's password.
     #[graphql(default, secret)]
-    password: String,
+    pub(crate) password: String,
     /// The account's domain or workgroup.
     #[graphql(default)]
-    domain: String,
+    pub(crate) domain: String,
     /// Refuse a server that cannot encrypt the connection.
     #[graphql(default)]
-    require_encryption: bool,
-}
-
-impl From<NetworkShareInput> for NetworkShareDescription {
-    fn from(input: NetworkShareInput) -> Self {
-        Self {
-            host: input.host,
-            // A port out of range becomes 0, which is refused by its code.
-            port: input.port.map(|port| u16::try_from(port).unwrap_or(0)),
-            share: input.share,
-            username: input.username,
-            password: input.password,
-            domain: input.domain,
-            require_encryption: input.require_encryption,
-        }
-    }
+    pub(crate) require_encryption: bool,
 }
 
 /// The account a stored share is opened with.
@@ -139,30 +128,17 @@ pub struct RemoveNetworkSharePayload {
 #[graphql(name = "LocalNetworkServer")]
 pub struct LocalNetworkServerPayload {
     /// The name the server gave; null when it gave none.
-    name: Option<String>,
+    pub(crate) name: Option<String>,
     /// The address to reach it at, as a network share's `host`.
-    address: String,
+    pub(crate) address: String,
     /// Every address it answered from. At most 8.
-    addresses: Vec<String>,
+    pub(crate) addresses: Vec<String>,
     /// The port it serves shares on.
-    port: i32,
+    pub(crate) port: i32,
     /// The workgroup it says it is in; null when it names none.
-    workgroup: Option<String>,
+    pub(crate) workgroup: Option<String>,
     /// The domain it says it is joined to; null when it names none.
-    domain: Option<String>,
-}
-
-impl From<FoundNetworkServer> for LocalNetworkServerPayload {
-    fn from(server: FoundNetworkServer) -> Self {
-        Self {
-            name: server.name,
-            address: server.address,
-            addresses: server.addresses,
-            port: i32::from(server.port),
-            workgroup: server.workgroup,
-            domain: server.domain,
-        }
-    }
+    pub(crate) domain: Option<String>,
 }
 
 #[derive(Default)]
@@ -178,7 +154,7 @@ impl NetworkShareQueries {
             .await
             .map_err(to_gql_error)?
             .into_iter()
-            .map(payload)
+            .map(network_share_payload)
             .collect()
     }
 
@@ -263,7 +239,7 @@ impl NetworkShareMutations {
             .add_network_share(&actor, input.into())
             .await
             .map_err(to_gql_error)?;
-        payload(record)
+        network_share_payload(record)
     }
 
     /// Change the account a stored share is opened with. The new account is
@@ -289,7 +265,7 @@ impl NetworkShareMutations {
             )
             .await
             .map_err(to_gql_error)?;
-        payload(record)
+        network_share_payload(record)
     }
 
     /// Stop serving a network share and forget its account. Refused while a

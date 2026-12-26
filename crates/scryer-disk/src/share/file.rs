@@ -6,15 +6,17 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use smb_share::{Delivered, ReadHandle, SharePath, Upload, UploadOptions, Verify};
 
+use super::calls::ShareCall;
 use super::driver::Link;
 use super::failure::{ShareFailure, ShareUnsupported, unsupported};
 use crate::backend::{Extra, RawStat, SyncOutcome};
 use crate::handle::BackendFile;
 use crate::{DiskFile, EntryKind, FileIdentity, OwnerOnly, Replace};
 
-/// The most one request to a share carries here. A reader that asks for
-/// less is read ahead of by this much, since each request is a round trip;
-/// a writer's small writes are gathered to it.
+/// The most one call to an open file on a share carries. A writer's small
+/// writes are gathered to it, since each call is a round trip. A reader's
+/// are not: the share client reads ahead of calls that follow one another
+/// through the file, and asks for no more than the bytes of one that jumps.
 const CHUNK_BYTES: usize = 1024 * 1024;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -27,7 +29,7 @@ fn request_len(len: usize) -> u32 {
 
 /// Opens the file at `at`, already read as the regular file `stat`.
 pub(super) fn reading(link: &Arc<Link>, at: SharePath, stat: RawStat) -> io::Result<DiskFile> {
-    let handle = link.read(move |share| {
+    let handle = link.read(ShareCall::OpenToRead, move |share| {
         let at = at.clone();
         async move { share.open_read(&at).await }
     })?;
@@ -35,7 +37,7 @@ pub(super) fn reading(link: &Arc<Link>, at: SharePath, stat: RawStat) -> io::Res
         link: Arc::clone(link),
         handle: Arc::new(handle),
         stat,
-        cursor: Mutex::default(),
+        at: Mutex::default(),
     })))
 }
 
@@ -44,16 +46,8 @@ struct Reading {
     handle: Arc<ReadHandle>,
     /// What the file read as when it was opened.
     stat: RawStat,
-    cursor: Mutex<Cursor>,
-}
-
-#[derive(Default)]
-struct Cursor {
-    at: u64,
-    /// Bytes read ahead of the caller, starting at `ahead_from`. Empty until
-    /// the first read, and never more than one chunk.
-    ahead: Vec<u8>,
-    ahead_from: u64,
+    /// Where the next read starts.
+    at: Mutex<u64>,
 }
 
 impl Reading {
@@ -61,8 +55,9 @@ impl Reading {
     fn fetch(&self, offset: u64, len: usize) -> io::Result<Vec<u8>> {
         let handle = Arc::clone(&self.handle);
         let len = request_len(len);
-        self.link
-            .wait(async move { handle.read_at(offset, len).await })
+        self.link.wait(ShareCall::ReadBytes, async move {
+            handle.read_at(offset, len).await
+        })
     }
 }
 
@@ -71,23 +66,11 @@ impl BackendFile for Reading {
         if buf.is_empty() {
             return Ok(0);
         }
-        let mut cursor = lock(&self.cursor);
-        let held = cursor
-            .at
-            .checked_sub(cursor.ahead_from)
-            .and_then(|skip| usize::try_from(skip).ok())
-            .filter(|skip| *skip < cursor.ahead.len());
-        let skip = match held {
-            Some(skip) => skip,
-            None => {
-                cursor.ahead = self.fetch(cursor.at, buf.len().max(CHUNK_BYTES))?;
-                cursor.ahead_from = cursor.at;
-                0
-            }
-        };
-        let taken = (cursor.ahead.len() - skip).min(buf.len());
-        buf[..taken].copy_from_slice(&cursor.ahead[skip..skip + taken]);
-        cursor.at = cursor.at.saturating_add(taken as u64);
+        let mut at = lock(&self.at);
+        let bytes = self.fetch(*at, buf.len())?;
+        let taken = bytes.len().min(buf.len());
+        buf[..taken].copy_from_slice(&bytes[..taken]);
+        *at = at.saturating_add(taken as u64);
         Ok(taken)
     }
 
@@ -100,14 +83,14 @@ impl BackendFile for Reading {
     }
 
     fn seek(&self, to: SeekFrom) -> io::Result<u64> {
-        let mut cursor = lock(&self.cursor);
+        let mut at = lock(&self.at);
         let to = match to {
             SeekFrom::Start(to) => Some(to),
-            SeekFrom::Current(by) => cursor.at.checked_add_signed(by),
+            SeekFrom::Current(by) => at.checked_add_signed(by),
             SeekFrom::End(by) => self.stat.len.checked_add_signed(by),
         };
-        cursor.at = to.ok_or(io::ErrorKind::InvalidInput)?;
-        Ok(cursor.at)
+        *at = to.ok_or(io::ErrorKind::InvalidInput)?;
+        Ok(*at)
     }
 
     fn read_exact_at(&self, mut buf: &mut [u8], mut offset: u64) -> io::Result<()> {
@@ -155,7 +138,9 @@ pub(super) fn writing(link: &Arc<Link>, at: SharePath, replace: Replace) -> io::
         modified: None,
         replace: replace == Replace::Allowed,
     };
-    let upload = link.change(move |share| async move { share.upload(&at, options).await })?;
+    let upload = link.change(ShareCall::StartFile, move |share| async move {
+        share.upload(&at, options).await.map(Box::new)
+    })?;
     Ok(DiskFile::of_backend(Box::new(Writing {
         link: Arc::clone(link),
         pen: Mutex::new(Pen::Open {
@@ -173,7 +158,7 @@ struct Writing {
 
 enum Pen {
     Open {
-        upload: Upload,
+        upload: Box<Upload>,
         /// Bytes taken from the caller and not yet sent: under one chunk.
         pending: Vec<u8>,
         /// Every byte taken so far.
@@ -205,7 +190,7 @@ impl Pen {
                 Ok(()) => Ok(upload),
                 Err(error) => {
                     // The write's own failure is the answer.
-                    let _ = upload.finish().await;
+                    upload.abort().await;
                     Err(error)
                 }
             }
@@ -214,9 +199,9 @@ impl Pen {
 
     /// Runs `step` on the upload and keeps what it hands back. Anything but
     /// an upload handed back ends the write.
-    fn with_upload<F>(&mut self, link: &Link, step: impl FnOnce(Upload) -> F) -> io::Result<()>
+    fn with_upload<F>(&mut self, link: &Link, step: impl FnOnce(Box<Upload>) -> F) -> io::Result<()>
     where
-        F: Future<Output = Result<Upload, smb_share::ShareError>> + Send + 'static,
+        F: Future<Output = Result<Box<Upload>, smb_share::ShareError>> + Send + 'static,
     {
         let failed = ShareFailure::Unsupported(ShareUnsupported::WritingAFinishedFile);
         let Self::Open {
@@ -227,7 +212,7 @@ impl Pen {
         else {
             return self.check();
         };
-        let failure = match link.hold(step(upload)) {
+        let failure = match link.hold(ShareCall::WriteBytes, step(upload)) {
             Ok(Ok(upload)) => {
                 *self = Self::Open {
                     upload,
@@ -261,7 +246,7 @@ impl Pen {
         let Self::Open { upload, .. } = std::mem::replace(self, Self::Failed(failed)) else {
             return self.check();
         };
-        *self = match link.hold(upload.finish()) {
+        *self = match link.hold(ShareCall::FinishFile, upload.finish()) {
             Ok(Ok(delivered)) => Self::Named(delivered),
             Ok(Err(error)) => Self::Failed(ShareFailure::Share(error)),
             Err(failure) => Self::Failed(failure),
@@ -340,7 +325,7 @@ impl BackendFile for Writing {
         let pen = lock(&self.pen);
         let (len, identity) = match &*pen {
             Pen::Open { written, .. } => (*written, None),
-            Pen::Named(delivered) => (delivered.size, delivered.identity),
+            Pen::Named(delivered) => (delivered.size, self.link.numbers(delivered.identity)),
             Pen::Failed(failure) => return Err(Pen::failure(failure)),
         };
         Ok(RawStat {

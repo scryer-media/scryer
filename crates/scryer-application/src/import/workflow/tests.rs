@@ -161,6 +161,8 @@ mod tests {
 
     fn completed_download_with_parameters(parameters: Vec<(&str, &str)>) -> CompletedDownload {
         CompletedDownload { client_job_protocol: None,
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             subtitle_paths: Vec::new(),
             client_type: "sabnzbd".to_string(),
             client_id: "client-1".to_string(),
@@ -1212,6 +1214,7 @@ mod tests {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         assert_eq!(
@@ -1389,6 +1392,7 @@ mod tests {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         assert_eq!(
@@ -1430,6 +1434,7 @@ mod tests {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         for message in [
@@ -1514,6 +1519,46 @@ mod tests {
         assert_eq!(facts.container_format.as_deref(), Some("matroska"));
         assert_eq!(facts.video_codec.as_deref(), Some("h264"));
         assert!(facts.duration_seconds.is_some_and(|duration| duration > 0));
+    }
+
+    #[cfg(feature = "runtime-media-analysis")]
+    #[tokio::test]
+    async fn manual_import_probes_an_extensionless_video_on_a_network_share() {
+        let share = scryer_disk::test_support::TestShare::mount();
+        let mut bytes = include_bytes!("../../../test-fixtures/media/h264_aac.mkv").to_vec();
+        bytes.resize(16 * 1024 * 1024, 0);
+        share.put_file("downloads/opaque", &bytes);
+        let source = share.path("downloads/opaque");
+
+        let candidate = qualify_manual_import_video_candidate(&source, &source)
+            .await
+            .expect("qualify candidate")
+            .expect("extensionless video candidate");
+
+        let facts = candidate.video_facts.expect("video facts");
+        assert_eq!(facts.container_format.as_deref(), Some("matroska"));
+        assert_eq!(facts.video_codec.as_deref(), Some("h264"));
+        assert_eq!(facts.audio_codec.as_deref(), Some("aac"));
+        assert_eq!(
+            (facts.video_width, facts.video_height),
+            (Some(128), Some(72))
+        );
+    }
+
+    #[cfg(feature = "runtime-media-analysis")]
+    #[tokio::test]
+    async fn manual_import_says_a_disc_image_on_a_network_share_cannot_be_inspected() {
+        let share = scryer_disk::test_support::TestShare::mount();
+        share.put_file("downloads/Example Movie.iso", &[0; 64]);
+        let source = share.path("downloads/Example Movie.iso");
+
+        let error = qualify_manual_import_video_candidate(&source, &source)
+            .await
+            .expect_err("a disc image on a share is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some("NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED")
+        );
     }
 
     #[cfg(feature = "runtime-media-analysis")]
@@ -2030,6 +2075,7 @@ mod pack_blocklist_ledger_tests {
             skip_reason: Some(ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: vec!["quality_contradicted:1080P->720P".to_string()],
             declared_extent: None,
+            source_fault: None,
         }
     }
 
@@ -2176,6 +2222,7 @@ mod pack_blocklist_ledger_tests {
             skip_reason: Some(scryer_domain::ImportSkipReason::PostDownloadRuleBlocked),
             blocking_rule_codes: vec!["no_eight_bit".to_string()],
             declared_extent: None,
+            source_fault: None,
         };
         assert_eq!(
             crate::import_decide::prepare_rejection_disposition_for_origin(
@@ -2191,6 +2238,7 @@ mod pack_blocklist_ledger_tests {
             skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
             blocking_rule_codes: Vec::new(),
             declared_extent: None,
+            source_fault: None,
         };
         assert_eq!(
             crate::import_decide::prepare_rejection_disposition_for_origin(

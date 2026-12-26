@@ -150,6 +150,13 @@ impl AppUseCase {
             }
             visited_roots.push(root);
 
+            // Nothing on a network share is removed here: the checks before a
+            // removal compare device numbers, which a share does not give.
+            if stored_path_to_path_buf(root).starts_with(scryer_disk::NETWORK_ROOT) {
+                info!(root = %root, "one-time title folder cleanup does not run on a network share");
+                continue;
+            }
+
             // Titles whose recorded folder is directly under this root and is
             // itself named after the title.
             let siblings = recorded

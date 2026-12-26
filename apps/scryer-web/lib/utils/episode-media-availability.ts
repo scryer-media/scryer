@@ -1,11 +1,14 @@
+/** What the server says about an episode's file. */
+export type EpisodeMediaAvailabilityState =
+  | "AVAILABLE"
+  | "PENDING_SCAN"
+  | "SCAN_FAILED"
+  | "REVIEW_REQUIRED"
+  | "MISSING"
+  | "UNMONITORED";
+
 export type EpisodeMediaAvailability = {
-  state:
-    | "AVAILABLE"
-    | "PENDING_SCAN"
-    | "SCAN_FAILED"
-    | "REVIEW_REQUIRED"
-    | "MISSING"
-    | "UNMONITORED";
+  state: EpisodeMediaAvailabilityState;
   primaryQualityLabel: string | null;
 };
 

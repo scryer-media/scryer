@@ -3,6 +3,7 @@
 
 mod indexer_clients;
 mod mutation;
+mod network_shares;
 mod optical;
 mod optical_imports;
 mod optical_menus;
@@ -17,9 +18,11 @@ mod transcode_records;
 mod transcode_worker_capabilities;
 mod transcode_worker_schedules;
 mod transcode_workers;
+mod weaver_links;
 
 pub(crate) use indexer_clients::*;
 pub(crate) use mutation::*;
+pub(crate) use network_shares::*;
 pub(crate) use optical::*;
 pub(crate) use optical_imports::*;
 pub use optical_menus::*;
@@ -28,6 +31,7 @@ pub(crate) use single_sign_on::*;
 pub(crate) use transcode_executors::*;
 pub(crate) use transcode_profiles::*;
 
+pub(crate) use scryer_application::disk::network_shares::NetworkShareAccount;
 pub(crate) use scryer_application::optical::{OpticalImportTitleParts, OpticalTitleProgress};
 pub(crate) use scryer_application::transcoding::jobs::plan::TranscodePass;
 pub(crate) use scryer_application::transcoding::jobs::{TranscodeJobQuery, TranscodeJobState};
@@ -35,6 +39,7 @@ pub(crate) use scryer_application::transcoding::storage_mappings::StorageMapping
 pub(crate) use scryer_application::transcoding::workers::{
     self as app_workers, TranscodeWorkerView, capabilities as app_capabilities,
 };
+pub(crate) use scryer_application::weaver_link::LINK_COOKIE_MAX_AGE_SECS;
 pub(crate) use scryer_application::{
     AcquisitionSettings as AppAcquisitionSettings, ApiKeyExpiryPreset as AppApiKeyExpiryPreset,
     AppError, CreateApiKey, CreateOAuthClientRegistration, LoginFailureTimingClass,
@@ -57,9 +62,9 @@ pub(crate) use scryer_interface_core::{
     login_verification_required_gql_error, mfa_enrollment_actor_from_ctx,
     mfa_verification_from_ctx, oidc_code_binding_from_ctx, password_change_required_actor_from_ctx,
     persist_session_or_default, request_client_ip_from_ctx, request_host_from_ctx,
-    require_config_app_permission, to_gql_error, to_login_gql_error,
-    to_login_gql_error_after_timing, totp_enrollment_actor_from_ctx,
-    totp_management_actor_from_ctx,
+    request_public_origin_from_ctx, require_config_app_permission, to_gql_error,
+    to_login_gql_error, to_login_gql_error_after_timing, totp_enrollment_actor_from_ctx,
+    totp_management_actor_from_ctx, weaver_link_cookie,
 };
 pub(crate) use scryer_interface_media::mappers::{
     from_api_key, from_download_client_config_with_fields, from_download_client_routing_entry,

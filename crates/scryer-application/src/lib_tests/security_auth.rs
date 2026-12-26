@@ -568,6 +568,7 @@ async fn token_signed_without_auth_session_version_authenticates() {
         .await
         .unwrap();
     let claims = JwtClaims {
+        paired_device_id: None,
         sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
@@ -618,6 +619,7 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
         .await
         .unwrap();
     let claims = JwtClaims {
+        paired_device_id: None,
         sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
@@ -1044,6 +1046,7 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
         .expect("seed signing key cache");
 
     let claims = JwtClaims {
+        paired_device_id: None,
         sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
@@ -1105,6 +1108,7 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
         .expect("seed signing key cache");
 
     let claims = JwtClaims {
+        paired_device_id: None,
         sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
@@ -1893,6 +1897,7 @@ async fn expired_token_returns_unauthorized() {
         .unwrap();
     // Encode a token with an exp 100 seconds in the past
     let claims = JwtClaims {
+        paired_device_id: None,
         sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() - 100,
@@ -1938,6 +1943,7 @@ async fn wrong_issuer_token_returns_unauthorized() {
         .await
         .unwrap();
     let claims = JwtClaims {
+        paired_device_id: None,
         sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
@@ -2652,6 +2658,7 @@ async fn token_permission_claims_do_not_override_database_authorization() {
         .expect("seed signing key cache");
 
     let claims = JwtClaims {
+        paired_device_id: None,
         sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,

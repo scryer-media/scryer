@@ -1,9 +1,9 @@
 use super::{
     AfterFileDeleteValue, DownloadClientRoutingEntryInput, DownloadClientRoutingEntryPayload,
     DownloadSourceKindValue, FillerPolicyValue, ImportDecisionValue, ImportModeValue,
-    ImportSkipReasonValue, ImportStatusValue, ImportTypeValue, IndexerRoutingEntryInput,
-    IndexerRoutingEntryPayload, JobRunPayload, LibraryNumberingValue, Long,
-    ManualImportCandidateMappingInput, MediaFacetValue, MediaFileDeletionExclusionValue,
+    ImportSkipReasonValue, ImportSourceFaultValue, ImportStatusValue, ImportTypeValue,
+    IndexerRoutingEntryInput, IndexerRoutingEntryPayload, JobRunPayload, LibraryNumberingValue,
+    Long, ManualImportCandidateMappingInput, MediaFacetValue, MediaFileDeletionExclusionValue,
     MonitorSelectionInput, MonitorTypeValue, PendingImportStatusValue, RecapPolicyValue,
     ReleaseNumberingValue, RenameCollisionPolicyValue, RenameMissingMetadataPolicyValue,
     ScoringPersonaValue, StopMonitoringDefaultValue,
@@ -182,6 +182,9 @@ pub struct ImportResultPayload {
     pub dest_path: Option<String>,
     /// Error message, or null when the operation completed without an error.
     pub error_message: Option<String>,
+    /// Why the import could not read its source, or null when that is not what
+    /// failed.
+    pub source_fault: Option<ImportSourceFaultValue>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -207,6 +210,9 @@ pub struct ImportRecordPayload {
     pub decision: Option<ImportDecisionValue>,
     /// Skip reason, or null when not skipped.
     pub skip_reason: Option<ImportSkipReasonValue>,
+    /// Why the import could not read its source, or null when that is not what
+    /// failed.
+    pub source_fault: Option<ImportSourceFaultValue>,
     /// Bound title ID, or null when no title was selected.
     pub title_id: Option<ID>,
     /// Source path, or null when not recorded.

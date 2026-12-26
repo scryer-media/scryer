@@ -457,6 +457,7 @@ impl DownloadQueueSnapshotCache {
         let crate::integration::workflow::ImportRecordResultOverlay {
             reason_code,
             declared_extent,
+            source_fault,
             skip_reason,
             ..
         } = overlay;
@@ -491,6 +492,9 @@ impl DownloadQueueSnapshotCache {
             item.attention_reason_code = None;
             item.attention_declared_extent = None;
         }
+        // Any earlier fault was this record's own, or the tracker's before the
+        // import ran; the record now says whether one is left.
+        item.attention_source_fault = None;
         item.import_status = Some(record.status);
         item.import_type = Some(record.import_type);
         item.import_error_code = error_code;
@@ -507,6 +511,7 @@ impl DownloadQueueSnapshotCache {
                     .to_string()
             }));
             item.attention_declared_extent = declared_extent;
+            item.attention_source_fault = source_fault;
         }
         item.import_transfer_phase = record.import_transfer_phase;
         item.import_transfer_bytes = record.import_transfer_bytes;
@@ -771,6 +776,7 @@ mod download_queue_snapshot_cache_tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         }
     }
 

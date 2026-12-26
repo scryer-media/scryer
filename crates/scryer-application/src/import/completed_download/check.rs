@@ -209,6 +209,21 @@ pub(crate) async fn check_with_lookup(
             }
             return;
         }
+        CompletedDownloadPathState::Refused(fault) => {
+            tracing::warn!(
+                id = %td.id,
+                dest_dir = %completed.dest_dir,
+                fault = fault.code(),
+                "completed download path refused the read; blocking import until manual retry"
+            );
+            set_state_to_import_blocked_with_reason(
+                app,
+                td,
+                crate::tracked_downloads::ImportBlockedReason::SourceUnreadable(fault),
+            )
+            .await;
+            return;
+        }
         CompletedDownloadPathState::Blocked => {
             tracing::warn!(
                 id = %td.id,
@@ -816,6 +831,7 @@ async fn notify_manual_interaction_once(app: &AppUseCase, td: &mut TrackedDownlo
             skip_reason: None,
             episode_ids: Vec::new(),
             reason_code: None,
+            source_fault: td.source_fault(),
         })
     };
     let event = match title.as_ref() {

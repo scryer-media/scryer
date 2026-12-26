@@ -301,16 +301,7 @@ export type CollectionEpisode = {
   imageUrl?: string | null;
   monitored: boolean;
   playbackLinks?: import("@/components/common/watch-in-media-server-menu").MediaServerPlaybackLink[];
-  mediaAvailability: {
-    state:
-      | "AVAILABLE"
-      | "PENDING_SCAN"
-      | "SCAN_FAILED"
-      | "REVIEW_REQUIRED"
-      | "MISSING"
-      | "UNMONITORED";
-    primaryQualityLabel: string | null;
-  };
+  mediaAvailability: import("@/lib/utils/episode-media-availability").EpisodeMediaAvailability;
   createdAt: string;
 };
 

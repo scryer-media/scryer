@@ -87,7 +87,9 @@ fn resolve_bootstrap_password(
     Ok(password)
 }
 
-pub(crate) async fn ensure_admin_password_configured(
+/// Refuses to start with sign-in required while the default administrator
+/// still has the password every install once shipped with.
+pub(crate) async fn ensure_default_admin_password_changed(
     app_use_case: &AppUseCase,
 ) -> Result<(), String> {
     if app_use_case
@@ -99,6 +101,13 @@ pub(crate) async fn ensure_admin_password_configured(
             "form login is enabled, but the default admin password is still 'admin'; change it before enabling auth".to_string(),
         );
     }
+    Ok(())
+}
+
+pub(crate) async fn ensure_admin_password_configured(
+    app_use_case: &AppUseCase,
+) -> Result<(), String> {
+    ensure_default_admin_password_changed(app_use_case).await?;
 
     if !app_use_case
         .usable_admin_login_exists()

@@ -119,6 +119,29 @@ test("a wait for another import of the client job is translated by its code", ()
   );
 });
 
+test("an unreadable source shows its label instead of the server's sentences", () => {
+  const item = queueItem({
+    attentionReasonCode: "UNKNOWN",
+    attentionReason: "changed server wording",
+    importErrorMessage: "changed server wording",
+    trackedStatusMessages: ["changed server wording"],
+    attentionSourceFault: "IMPORT_SOURCE_SIGN_IN_REFUSED",
+  });
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(item, (key) => key),
+    "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED",
+  );
+  const unknown = queueItem({
+    ...item,
+    attentionSourceFault: "IMPORT_SOURCE_FUTURE" as never,
+  });
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(unknown, (key) => key),
+    "changed server wording",
+  );
+  assert.equal(downloadQueue.sameDownloadQueueItem(item, unknown), false);
+});
+
 test("a truncated-container hold names its structure and sizes", () => {
   const item = queueItem({
     attentionReasonCode: "MEDIA_PROBE_CONTAINER_TRUNCATED",
@@ -192,6 +215,7 @@ test("import blocks translate the code and suppress duplicated server prose", ()
     "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE",
     "IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE",
     "IMPORT_DESTINATION_PARENT_CHANGED",
+    "IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE",
     "IMPORT_DISC_TITLE_UNCLEAR",
     "IMPORT_DISC_FORMAT_UNSUPPORTED",
   ] as const) {

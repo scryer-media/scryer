@@ -534,6 +534,21 @@ impl SettingsQueries {
             .map_err(to_gql_error)
     }
 
+    /// Devices paired with this instance, newest first. Only the screen of the app that runs this instance may ask.
+    async fn paired_devices(&self, ctx: &Context<'_>) -> GqlResult<Vec<PairedDevicePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.list_paired_devices(&actor)
+            .await
+            .map(|devices| {
+                devices
+                    .into_iter()
+                    .map(PairedDevicePayload::from_application)
+                    .collect()
+            })
+            .map_err(to_gql_error)
+    }
+
     /// Returns effective authentication and MFA requirements after runtime overrides are applied.
     async fn auth_runtime_state(&self, ctx: &Context<'_>) -> GqlResult<AuthRuntimeStatePayload> {
         let app = app_from_ctx(ctx)?;
@@ -549,6 +564,10 @@ impl SettingsQueries {
             default_persist_session_from_ctx(ctx),
         );
         payload.initial_authentication_stage = setup.as_ref().map(|state| state.stage().to_owned());
+        payload.pairs_devices = auth_runtime.pairs_devices();
+        payload.device_session = actor_from_ctx(ctx).is_ok_and(|actor| {
+            actor.caller().authentication == scryer_domain::CallerAuthentication::DeviceSession
+        });
         let choice_pending = matches!(
             setup,
             Some(scryer_application::initial_auth::SetupState::Choice)

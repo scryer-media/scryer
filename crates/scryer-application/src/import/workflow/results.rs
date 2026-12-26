@@ -334,6 +334,7 @@ async fn execute_history_retry(
             let result = ImportResult {
                 decision: ImportDecision::Failed,
                 skip_reason,
+                source_fault: error.import_source_fault(),
                 error_message: Some(error.to_string()),
                 reason_code: error.reason().map(str::to_string),
                 // A failure the operator must settle, such as a source cleanup
@@ -422,6 +423,7 @@ async fn retry_tracked_snapshot(
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     };
     Ok(Some(
         crate::tracked_downloads::TrackedDownloadService::build_new_tracked_download(
@@ -551,15 +553,18 @@ async fn compute_history_retry_state(
     } else {
         td.state = TrackedDownloadState::ImportBlocked;
         td.status = scryer_domain::TrackedDownloadStatus::Warning;
-        td.status_messages = vec![crate::tracked_downloads::TrackedStatusMessage::from(
-            result.error_message.clone().unwrap_or_else(|| {
-                if success {
-                    "Import is incomplete; review the retained files and retry import".into()
-                } else {
-                    "Import could not complete; review the source and retry import".into()
-                }
-            }),
-        )];
+        td.status_messages = vec![
+            crate::tracked_downloads::TrackedStatusMessage::of_source_fault(
+                result.source_fault,
+                result.error_message.clone().unwrap_or_else(|| {
+                    if success {
+                        "Import is incomplete; review the retained files and retry import".into()
+                    } else {
+                        "Import could not complete; review the source and retry import".into()
+                    }
+                }),
+            ),
+        ];
     }
     Ok(())
 }
@@ -574,7 +579,7 @@ pub(crate) async fn reconcile_history_retry_result(
 ) -> AppResult<()> {
     compute_history_retry_state(app, td, completed, release_evidence, result).await?;
     let reason = if td.state == scryer_domain::TrackedDownloadState::ImportBlocked {
-        Some(crate::tracked_downloads::ImportBlockedReason::AfterImport.as_str())
+        Some(crate::tracked_downloads::ImportBlockedReason::after_import(td).as_str())
     } else if td.burned_by_import_gate {
         Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON)
     } else {
@@ -1722,11 +1727,24 @@ pub(crate) enum HostPayloadDisposition {
     Unverified,
 }
 
-struct HostPayloadCleanupReport {
-    disposition: HostPayloadDisposition,
+/// What a host payload cleanup found where the client says the payload is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HostPayloadFound {
+    /// A file or folder was there.
+    Present,
+    /// The disk, or the share it is on, answered that nothing is there. A
+    /// share that cannot be asked is never this: that cleanup fails.
+    AlreadyGone,
+    /// An earlier attempt settled the payload, so nothing was read again.
+    SettledEarlier,
+}
+
+pub(crate) struct HostPayloadCleanupReport {
+    pub(crate) disposition: HostPayloadDisposition,
+    pub(crate) found: HostPayloadFound,
     filesystem_checkpoint: Option<std::path::PathBuf>,
     /// The cleanup row's payload checkpoint as this deletion left it.
-    stored_checkpoint: serde_json::Value,
+    pub(crate) stored_checkpoint: serde_json::Value,
 }
 
 /// One file Scryer expects to delete, captured before the first deletion and
@@ -1879,10 +1897,9 @@ fn earlier_entry_still_holds(
 /// title is in the library and whose import let it go, so the parts of each
 /// disc folder in it count too, whatever their type. A file beside those
 /// parts that is neither stays.
-// disk-guard: the inventory walks the job directory with one listing and one
-// lstat per entry, and must see a symlink planted a moment ago; the owner's
-// readings may be reused for up to a second.
-#[allow(clippy::disallowed_methods)]
+///
+/// Probes: one listing per folder, whose own kinds are used, and one fresh
+/// read, links not followed, of each payload-class file for its record.
 pub(crate) fn inventory_payload_directory_blocking(
     target: &std::path::Path,
     disc_let_go: bool,
@@ -1891,29 +1908,37 @@ pub(crate) fn inventory_payload_directory_blocking(
         target: target.to_string_lossy().into_owned(),
         ..PayloadInventory::default()
     };
+    let disk = Disk::process();
     let mut stack = vec![(target.to_path_buf(), 0usize, false)];
     let mut seen = 0usize;
-    let io_error = |what: &str, path: &std::path::Path, error: std::io::Error| {
-        AppError::Repository(format!("failed to {what} {}: {error}", path.display()))
-    };
     while let Some((directory, depth, in_disc_part)) = stack.pop() {
         let mut listed = Vec::new();
-        for entry in std::fs::read_dir(&directory)
-            .map_err(|error| io_error("inventory download payload directory", &directory, error))?
-        {
-            listed.push(
-                entry.map_err(|error| {
-                    io_error("read download payload directory", &directory, error)
-                })?,
-            );
-            if seen + listed.len() > PAYLOAD_INVENTORY_MAX_ENTRIES {
-                break;
+        let mut unread = None;
+        disk.visit_blocking(&directory, |entry| {
+            match entry {
+                Ok(entry) => listed.push(entry),
+                Err(error) => unread = Some(error),
             }
+            if unread.is_some() || seen + listed.len() > PAYLOAD_INVENTORY_MAX_ENTRIES {
+                std::ops::ControlFlow::Break(())
+            } else {
+                std::ops::ControlFlow::Continue(())
+            }
+        })
+        .map_err(|error| {
+            payload_disk_error("inventory download payload directory", &directory, error)
+        })?;
+        if let Some(error) = unread {
+            return Err(payload_disk_error(
+                "read download payload directory",
+                &directory,
+                error,
+            ));
         }
         let holds_disc = disc_let_go
             && listed
                 .iter()
-                .any(|entry| is_named_one_of(&entry.file_name(), &["BDMV"]));
+                .any(|entry| is_named_one_of(entry.name(), &["BDMV"]));
         for entry in listed {
             seen += 1;
             if seen > PAYLOAD_INVENTORY_MAX_ENTRIES {
@@ -1922,7 +1947,7 @@ pub(crate) fn inventory_payload_directory_blocking(
                     target.display()
                 )));
             }
-            let path = entry.path();
+            let path = entry.path().to_path_buf();
             let relative = path
                 .strip_prefix(target)
                 .map_err(|_| {
@@ -1934,30 +1959,36 @@ pub(crate) fn inventory_payload_directory_blocking(
                 })?
                 .to_string_lossy()
                 .into_owned();
-            let metadata = std::fs::symlink_metadata(&path)
-                .map_err(|error| io_error("inspect download payload entry", &path, error))?;
-            if metadata.file_type().is_symlink() {
+            let kind = entry.kind().map_err(|error| {
+                payload_disk_error("inspect download payload entry", &path, error)
+            })?;
+            if kind == EntryKind::Symlink {
                 inventory.retained.push(relative);
                 continue;
             }
-            if metadata.is_dir() {
+            if kind == EntryKind::Directory {
                 if depth + 1 > PAYLOAD_INVENTORY_MAX_DEPTH {
                     inventory.retained.push(relative);
                     continue;
                 }
                 inventory.directories.push(relative);
                 let disc_part = in_disc_part
-                    || (holds_disc && is_named_one_of(&entry.file_name(), DISC_PART_FOLDERS));
+                    || (holds_disc && is_named_one_of(entry.name(), DISC_PART_FOLDERS));
                 stack.push((path, depth + 1, disc_part));
                 continue;
             }
-            let disc_part = in_disc_part
-                || (holds_disc && is_named_one_of(&entry.file_name(), DISC_PART_FILES));
-            if !metadata.is_file() || !(disc_part || is_payload_class_file(&path)) {
+            let disc_part =
+                in_disc_part || (holds_disc && is_named_one_of(entry.name(), DISC_PART_FILES));
+            if kind != EntryKind::File || !(disc_part || is_payload_class_file(&path)) {
                 inventory.retained.push(relative);
                 continue;
             }
-            let Some(record) = Disk::process().record_of(&metadata) else {
+            let read = disk
+                .read_name_blocking(&path)
+                .map_err(|fault| payload_fault("inspect download payload entry", &path, &fault))?;
+            // `None` for anything but a regular file, such as a link put
+            // there since the listing.
+            let Some(record) = disk.record_of_read(&read.mark) else {
                 inventory.retained.push(relative);
                 continue;
             };
@@ -1969,6 +2000,153 @@ pub(crate) fn inventory_payload_directory_blocking(
         }
     }
     Ok(inventory)
+}
+
+/// Whether `path` is where network shares appear, connected or not.
+fn is_where_shares_appear(path: &std::path::Path) -> bool {
+    path.starts_with(scryer_disk::NETWORK_ROOT)
+}
+
+/// The cause when `error` says a share itself failed, so that nothing is
+/// known of the file asked for. `None` for an answer about the file, such as
+/// a refused removal, and for any error of a local disk.
+fn share_failure_cause(error: &std::io::Error) -> Option<crate::disk::PathFaultCause> {
+    use crate::disk::PathFaultCause as Cause;
+    use scryer_disk::ShareProblem as Problem;
+    Some(match Problem::of(error)? {
+        Problem::HostNotFound | Problem::Unreachable => Cause::HostUnreachable,
+        Problem::ConnectionRefused => Cause::ConnectionRefused,
+        Problem::TimedOut => Cause::TimedOut,
+        Problem::ConnectionLost => Cause::ConnectionLost,
+        Problem::SignInRefused | Problem::GuestOnly | Problem::SessionRefused => {
+            Cause::SignInRefused
+        }
+        Problem::ShareNotFound => Cause::ShareNotFound,
+        Problem::AccessDenied => Cause::AccessDenied,
+        Problem::NotBuiltIn => Cause::ShareNotConnected,
+        Problem::EncryptionUnavailable
+        | Problem::EncryptionRequired
+        | Problem::BadAnswer
+        | Problem::Other => Cause::Other,
+    })
+}
+
+/// Whether a read of a path where shares appear failed without an answer
+/// about the entry itself. A share that says the entry is missing, or that
+/// this account may not see it, has answered. Always false for a local path.
+fn share_left_unanswered(path: &std::path::Path, cause: crate::disk::PathFaultCause) -> bool {
+    use crate::disk::PathFaultCause as Cause;
+    is_where_shares_appear(path)
+        && match cause {
+            Cause::Missing | Cause::AccessDenied => false,
+            Cause::ShareNotConnected
+            | Cause::HostUnreachable
+            | Cause::ConnectionRefused
+            | Cause::TimedOut
+            | Cause::ConnectionLost
+            | Cause::SignInRefused
+            | Cause::ShareNotFound
+            | Cause::Other => true,
+        }
+}
+
+/// The failure of a payload cleanup that could not read `path`. It ends the
+/// attempt with everything not yet removed kept; the cleanup is retried and
+/// never settles as removed on it.
+fn payload_fault(what: &str, path: &std::path::Path, fault: &crate::disk::PathFault) -> AppError {
+    let reason = crate::import_read_reason_of(fault.cause()).code();
+    AppError::RepositoryFailed {
+        message: format!("failed to {what} {}: {fault}", path.display()),
+        reason,
+    }
+}
+
+/// [`payload_fault`] for a listing, a resolve or a removal that failed.
+fn payload_disk_error(
+    what: &str,
+    path: &std::path::Path,
+    error: crate::disk::DiskError,
+) -> AppError {
+    let error = std::io::Error::from(error);
+    let denied = share_failure_cause(&error).is_none()
+        && error.kind() == std::io::ErrorKind::PermissionDenied;
+    AppError::RepositoryFailed {
+        message: format!("failed to {what} {}: {error}", path.display()),
+        reason: if denied {
+            crate::ImportReason::PermissionDenied.code()
+        } else {
+            crate::ImportReason::IoFailed.code()
+        },
+    }
+}
+
+/// Holds the disk service's answer that `path` is already gone to the share
+/// it is on: a path of a share that is not connected reads as gone too. False
+/// when something is there after all. Probes: none for a local path, one read
+/// where shares appear.
+fn payload_is_gone_blocking(path: &std::path::Path) -> AppResult<bool> {
+    if !is_where_shares_appear(path) {
+        return Ok(true);
+    }
+    match Disk::process().read_name_blocking(path) {
+        Ok(_) => Ok(false),
+        Err(fault) if fault.cause() == crate::disk::PathFaultCause::Missing => Ok(true),
+        Err(fault) => Err(payload_fault("confirm the removal of", path, &fault)),
+    }
+}
+
+/// Removes one verified payload file, clearing a Windows read-only attribute
+/// as payload files always had it cleared. `AlreadyAbsent` only when the file
+/// is known to be gone.
+fn remove_payload_file_blocking(path: &std::path::Path) -> AppResult<Removal> {
+    match Disk::process().remove_blocking(path, Remove::FileEvenReadOnly) {
+        Ok(Removal::Removed) => Ok(Removal::Removed),
+        Ok(Removal::AlreadyAbsent) if payload_is_gone_blocking(path)? => Ok(Removal::AlreadyAbsent),
+        Ok(Removal::AlreadyAbsent) => Err(AppError::RepositoryFailed {
+            message: format!(
+                "download payload file {} was not removed: it is still there",
+                path.display()
+            ),
+            reason: crate::ImportReason::IoFailed.code(),
+        }),
+        Err(error) => Err(payload_disk_error(
+            "remove download payload file",
+            path,
+            error,
+        )),
+    }
+}
+
+/// Removes one payload folder if it is empty. `None` when it stays, because
+/// it holds something or may not be removed. A share that did not answer is
+/// an error: the folder may be there or not.
+fn remove_empty_payload_folder_blocking(path: &std::path::Path) -> AppResult<Option<Removal>> {
+    match Disk::process().remove_blocking(path, Remove::EmptyDir) {
+        Ok(removal) => Ok(Some(removal)),
+        Err(error) => {
+            let error = std::io::Error::from(error);
+            if share_failure_cause(&error).is_none() {
+                return Ok(None);
+            }
+            Err(AppError::RepositoryFailed {
+                message: format!(
+                    "failed to remove download payload directory {}: {error}",
+                    path.display()
+                ),
+                reason: crate::ImportReason::IoFailed.code(),
+            })
+        }
+    }
+}
+
+/// Whether a payload path and a protected root overlap. Where shares appear
+/// two spellings of one folder that differ in case also count: a share keeps
+/// names without regard to case, and has no real spelling to resolve to.
+fn payload_overlaps_root(path: &str, root: &str) -> bool {
+    use crate::catalog_workflow::library_root_paths_overlap;
+    library_root_paths_overlap(path, root)
+        || (is_where_shares_appear(std::path::Path::new(path))
+            && library_root_paths_overlap(&path.to_lowercase(), &root.to_lowercase()))
 }
 
 fn relative_payload_path_is_safe(relative: &str) -> bool {
@@ -1986,51 +2164,77 @@ fn relative_payload_path_is_safe(relative: &str) -> bool {
 /// and the file's real parent is still inside the job directory and outside
 /// every library and recycle root. An inode-and-hash match alone would follow
 /// a moved directory into a library.
-// disk-guard: these checks gate a deletion and must see a symlink planted a
-// moment ago; the owner's readings may be reused for up to a second.
-#[allow(clippy::disallowed_methods)]
+///
+/// A share follows no links, so there a folder that reads as a real one is
+/// its own real path: the job directory is read again as part of the chain
+/// instead of being resolved. A share that does not answer is an error, for
+/// the cleanup to stop on; any other unreadable folder is not verified.
+/// Probes: one fresh read per folder below the job directory, and one resolve
+/// of the parent, or on a share one read of the job directory.
 fn payload_file_location_is_verified(
     target: &std::path::Path,
     canonical_target: &std::path::Path,
     path: &std::path::Path,
     protected_roots: &[String],
-) -> bool {
+) -> AppResult<bool> {
+    let disk = Disk::process();
     let Ok(relative) = path.strip_prefix(target) else {
-        return false;
+        return Ok(false);
     };
     let components: Vec<_> = relative.components().collect();
     let Some((_, ancestors)) = components.split_last() else {
-        return false;
+        return Ok(false);
     };
+    let Some(parent) = path.parent() else {
+        return Ok(false);
+    };
+    let on_share = is_where_shares_appear(target);
     let mut cursor = target.to_path_buf();
+    let mut chain = Vec::with_capacity(components.len());
+    if on_share {
+        chain.push(cursor.clone());
+    }
     for component in ancestors {
         cursor.push(component);
-        match std::fs::symlink_metadata(&cursor) {
-            Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {}
-            _ => return false,
+        chain.push(cursor.clone());
+    }
+    for folder in &chain {
+        match disk.read_name_blocking(folder) {
+            Ok(read) if read.kind == EntryKind::Directory => {}
+            Err(fault) if share_left_unanswered(folder, fault.cause()) => {
+                return Err(payload_fault(
+                    "inspect download payload directory",
+                    folder,
+                    &fault,
+                ));
+            }
+            _ => return Ok(false),
         }
     }
-    let Some(parent) = path.parent() else {
-        return false;
-    };
-    let Ok(canonical_parent) = std::fs::canonicalize(parent) else {
-        return false;
+    let canonical_parent = if on_share {
+        parent.to_path_buf()
+    } else {
+        match disk.canonicalize_blocking(parent) {
+            Ok(canonical) => canonical,
+            Err(_) => return Ok(false),
+        }
     };
     if !canonical_parent.starts_with(canonical_target) {
-        return false;
+        return Ok(false);
     }
     let canonical_parent = canonical_parent.to_string_lossy();
-    !protected_roots
+    Ok(!protected_roots
         .iter()
-        .any(|root| crate::catalog_workflow::library_root_paths_overlap(&canonical_parent, root))
+        .any(|root| payload_overlaps_root(&canonical_parent, root)))
 }
 
-// disk-guard: this check gates a deletion and must see a symlink planted a
-// moment ago; the owner's readings may be reused for up to a second.
-#[allow(clippy::disallowed_methods)]
+/// The real path of the job directory, which must be a real directory. Probes:
+/// one fresh read, and one resolve for a local path; a share follows no links,
+/// so a real directory there is its own real path.
 fn canonical_payload_directory(target: &std::path::Path) -> AppResult<std::path::PathBuf> {
-    match std::fs::symlink_metadata(target) {
-        Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {}
+    let disk = Disk::process();
+    match disk.read_name_blocking(target) {
+        Ok(read) if read.kind == EntryKind::Directory => {}
         Ok(_) => {
             return Err(AppError::validation_refused(
                 crate::ImportReason::DownloadPayloadDirectoryNoLongerRealDirectory,
@@ -2040,19 +2244,19 @@ fn canonical_payload_directory(target: &std::path::Path) -> AppResult<std::path:
                 ),
             ));
         }
-        Err(error) => {
-            return Err(AppError::Repository(format!(
-                "failed to inspect download payload directory {}: {error}",
-                target.display()
-            )));
+        Err(fault) => {
+            return Err(payload_fault(
+                "inspect download payload directory",
+                target,
+                &fault,
+            ));
         }
     }
-    std::fs::canonicalize(target).map_err(|error| {
-        AppError::Repository(format!(
-            "failed to resolve download payload directory {}: {error}",
-            target.display()
-        ))
-    })
+    if is_where_shares_appear(target) {
+        return Ok(target.to_path_buf());
+    }
+    disk.canonicalize_blocking(target)
+        .map_err(|error| payload_disk_error("resolve download payload directory", target, error))
 }
 
 /// Deletes exactly the inventoried files the disk service says still fit
@@ -2062,6 +2266,9 @@ fn canonical_payload_directory(target: &std::path::Path) -> AppResult<std::path:
 /// file: the location checks and one fresh read of the name, links not
 /// followed. An entry an earlier build wrote adds the sample's open and
 /// reads, see [`earlier_entry_still_holds`].
+///
+/// A share that stops answering ends it with an error at that step: nothing
+/// further is removed, and the payload is never reported removed.
 fn remove_inventoried_payload_blocking(
     target: &std::path::Path,
     inventory: &PayloadInventory,
@@ -2079,7 +2286,7 @@ fn remove_inventoried_payload_blocking(
             )));
         }
         let path = target.join(&entry.path);
-        if !payload_file_location_is_verified(target, &canonical_target, &path, protected_roots) {
+        if !payload_file_location_is_verified(target, &canonical_target, &path, protected_roots)? {
             retained.push(entry.path.clone());
             continue;
         }
@@ -2090,28 +2297,24 @@ fn remove_inventoried_payload_blocking(
         };
         match fit {
             crate::disk::Fit::Fits => {}
-            crate::disk::Fit::Gone => continue,
-            crate::disk::Fit::Moved => {
+            crate::disk::Fit::Gone if payload_is_gone_blocking(&path)? => continue,
+            crate::disk::Fit::Gone | crate::disk::Fit::Moved => {
                 retained.push(entry.path.clone());
                 continue;
             }
             crate::disk::Fit::Unread(said) => {
-                return Err(AppError::Repository(format!(
-                    "failed to inspect download payload file {}: {said}",
-                    path.display()
-                )));
+                return Err(AppError::RepositoryFailed {
+                    message: format!(
+                        "failed to inspect download payload file {}: {said}",
+                        path.display()
+                    ),
+                    reason: crate::ImportReason::IoFailed.code(),
+                });
             }
         }
-        // A Windows read-only attribute was always cleared for payload files.
-        match disk.remove_blocking(&path, Remove::FileEvenReadOnly) {
-            Ok(Removal::Removed) => removed += 1,
-            Ok(Removal::AlreadyAbsent) => {}
-            Err(error) => {
-                return Err(AppError::Repository(format!(
-                    "failed to remove download payload file {}: {error}",
-                    path.display()
-                )));
-            }
+        match remove_payload_file_blocking(&path)? {
+            Removal::Removed => removed += 1,
+            Removal::AlreadyAbsent => {}
         }
     }
 
@@ -2126,9 +2329,13 @@ fn remove_inventoried_payload_blocking(
         std::cmp::Reverse(directory.matches(std::path::MAIN_SEPARATOR).count())
     });
     for directory in directories {
-        let _ = disk.remove_blocking(&target.join(directory), Remove::EmptyDir);
+        remove_empty_payload_folder_blocking(&target.join(directory))?;
     }
-    let directory_removed = disk.remove_blocking(target, Remove::EmptyDir).is_ok();
+    let directory_removed = match remove_empty_payload_folder_blocking(target)? {
+        Some(Removal::Removed) => true,
+        Some(Removal::AlreadyAbsent) => payload_is_gone_blocking(target)?,
+        None => false,
+    };
     if !directory_removed {
         // Report what is still there, bounded, so the outcome explains itself.
         let mut leftovers = Vec::new();
@@ -2161,6 +2368,92 @@ fn remove_inventoried_payload_blocking(
     Ok(PayloadRemovalResult {
         removed,
         retained,
+        directory_removed,
+    })
+}
+
+/// What the removal of a job's own imported files, and nothing else, did.
+#[derive(Debug, PartialEq, Eq)]
+struct ImportedSourcesRemoval {
+    removed: usize,
+    /// Sources that no longer resolve inside the job directory; kept.
+    displaced: Vec<std::path::PathBuf>,
+    directory_removed: bool,
+}
+
+/// Removes only the files Scryer itself imported from `target`, a folder that
+/// is not provably the job's own: each must still lie inside it as a regular
+/// file of the size the import recorded. With `prune_parents`, the folders
+/// that held them go too, up to `target`, while they are empty; `target`
+/// itself goes only when it is empty.
+///
+/// A share that stops answering ends it with an error at that step, and
+/// nothing further is removed. Probes per file: the location checks, one
+/// fresh read, one removal; per pruned folder the same.
+fn remove_imported_sources_blocking(
+    target: &std::path::Path,
+    sources: &[(std::path::PathBuf, Option<u64>)],
+    protected_roots: &[String],
+    prune_parents: bool,
+) -> AppResult<ImportedSourcesRemoval> {
+    let disk = Disk::process();
+    let canonical_target = canonical_payload_directory(target)?;
+    let mut removed = 0usize;
+    let mut displaced = Vec::new();
+    for (source, size) in sources {
+        if !payload_file_location_is_verified(target, &canonical_target, source, protected_roots)? {
+            displaced.push(source.clone());
+            continue;
+        }
+        match disk.read_name_blocking(source) {
+            Ok(read)
+                if read.kind == EntryKind::File && size.is_none_or(|size| size == read.size) =>
+            {
+                remove_payload_file_blocking(source)?;
+                removed += 1;
+            }
+            Ok(_) => continue,
+            Err(fault) if fault.cause() == crate::disk::PathFaultCause::Missing => {}
+            Err(fault) => return Err(payload_fault("inspect imported source", source, &fault)),
+        }
+        if !prune_parents {
+            continue;
+        }
+        // Prune only this imported source's empty ancestors, stopping before
+        // the job boundary or any retained entry.
+        for directory in source.ancestors().skip(1) {
+            if directory == target || !directory.starts_with(target) {
+                break;
+            }
+            if !payload_file_location_is_verified(
+                target,
+                &canonical_target,
+                directory,
+                protected_roots,
+            )? {
+                break;
+            }
+            match disk.read_name_blocking(directory) {
+                Ok(read) if read.kind == EntryKind::Directory => {}
+                Err(fault) if share_left_unanswered(directory, fault.cause()) => {
+                    return Err(payload_fault(
+                        "inspect download payload directory",
+                        directory,
+                        &fault,
+                    ));
+                }
+                _ => break,
+            }
+            if remove_empty_payload_folder_blocking(directory)? != Some(Removal::Removed) {
+                break;
+            }
+        }
+    }
+    // Only ever an empty-directory removal; anything left keeps it.
+    let directory_removed = remove_empty_payload_folder_blocking(target)? == Some(Removal::Removed);
+    Ok(ImportedSourcesRemoval {
+        removed,
+        displaced,
         directory_removed,
     })
 }
@@ -2229,29 +2522,26 @@ fn cleanup_retry_log_due(record: Option<&crate::DownloadCleanupRecord>) -> bool 
 // (identity already checked there), even on checkpoint recovery, and the
 // filesystem is inspected now: a recreated directory must never be deleted by
 // an otherwise entry-only retry.
-// disk-guard: a directory recreated a moment ago must be seen before NZBGet is
-// allowed to delete; the owner's readings may be reused for up to a second.
-#[allow(clippy::disallowed_methods)]
 async fn verify_nzbget_entry_cleanup(payload: &crate::DownloadCleanupPayload) -> AppResult<()> {
     for path in &payload.native_delete_paths {
         let path = std::path::Path::new(path);
-        if !path.is_absolute()
-            || path.parent().is_none()
-            || path
-                .components()
-                .any(|part| matches!(part, std::path::Component::ParentDir))
-        {
-            return Err(AppError::validation_refused(
-                crate::ImportReason::NzbgetNativeDeletionPathUnverified,
-                "NZBGet native deletion path is unverified",
-            ));
-        }
-        match tokio::fs::symlink_metadata(path).await {
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+        let parent = path.parent().filter(|_| {
+            path.is_absolute()
+                && !path
+                    .components()
+                    .any(|part| matches!(part, std::path::Component::ParentDir))
+        });
+        let Some(parent) = parent else {
+            return Err(AppError::validation_refused(crate::ImportReason::NzbgetNativeDeletionPathUnverified, "NZBGet native deletion path is unverified"));
+        };
+        let disk = Disk::process();
+        match disk.read_name(path).await {
+            Err(fault) if fault.cause() == crate::disk::PathFaultCause::Missing => {
                 // A missing mount or parent is not evidence that its data is gone.
-                if !tokio::fs::metadata(path.parent().expect("validated parent"))
+                if !disk
+                    .fingerprint_followed(parent)
                     .await
-                    .is_ok_and(|metadata| metadata.is_dir())
+                    .is_ok_and(|read| read.kind() == Some(EntryKind::Directory))
                 {
                     return Err(AppError::validation_refused(
                         crate::ImportReason::NzbgetNativeDeletionParentUnavailable,
@@ -2292,7 +2582,7 @@ async fn verify_nzbget_entry_cleanup(payload: &crate::DownloadCleanupPayload) ->
     clippy::too_many_arguments,
     reason = "host payload deletion carries client identity, the cleanup row, NZBGet's revalidated state, and a stored plan"
 )]
-async fn remove_host_payload(
+pub(crate) async fn remove_host_payload(
     app: &AppUseCase,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
     client_id: &str,
@@ -2315,7 +2605,19 @@ async fn remove_host_payload(
     )
     .await?
     {
-        Some(HostPayloadStep::Settled(report)) => Ok(Some(report)),
+        Some(HostPayloadStep::Settled(report)) => {
+            match report.found {
+                HostPayloadFound::AlreadyGone => tracing::info!(
+                    client_id,
+                    client_type,
+                    download_client_item_id,
+                    path = %report.stored_checkpoint["target"],
+                    "terminal download payload was already gone"
+                ),
+                HostPayloadFound::Present | HostPayloadFound::SettledEarlier => {}
+            }
+            Ok(Some(report))
+        }
         Some(HostPayloadStep::Planned(_)) => Err(AppError::Repository(
             "host payload deletion stopped at its plan".into(),
         )),
@@ -2355,6 +2657,60 @@ async fn plan_host_payload_backup(
     }))
 }
 
+/// Whether an import of this download read its files from a held share.
+async fn imported_from_a_held_share(
+    app: &AppUseCase,
+    imports: &[ImportRecord],
+    completed: &CompletedDownload,
+    canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+) -> AppResult<bool> {
+    let from_a_share: Vec<ImportRecord> = imports
+        .iter()
+        .filter(|import| import_read_a_held_share(import, completed))
+        .cloned()
+        .collect();
+    if from_a_share.is_empty() {
+        return Ok(false);
+    }
+    Ok(
+        !import_records_of_download(app, from_a_share, canonical_download_id)
+            .await?
+            .is_empty(),
+    )
+}
+
+fn import_read_a_held_share(import: &ImportRecord, completed: &CompletedDownload) -> bool {
+    if let Ok(request) =
+        scryer_codec::json::from_str::<StoredCompletedImportRequestPayload>(&import.payload_json)
+    {
+        let origin = match request {
+            StoredCompletedImportRequestPayload::Current(payload) => {
+                payload.completed.dest_dir_origin
+            }
+            StoredCompletedImportRequestPayload::Legacy(completed) => completed.dest_dir_origin,
+        };
+        return match origin {
+            DestDirOrigin::Client => false,
+            DestDirOrigin::HeldShare | DestDirOrigin::Unknown => true,
+        };
+    }
+    // A manual import keeps the files chosen and the folder they were chosen
+    // from. A client that itself reports a path where shares appear is
+    // cleaned up there as always.
+    if is_where_shares_appear(std::path::Path::new(completed.dest_dir.trim())) {
+        return false;
+    }
+    scryer_codec::json::from_str::<ManualImportRequestPayload>(&import.payload_json).is_ok_and(|request| {
+        // Files unpacked from an archive no longer say where it was.
+        (request.archive_workspace_root.is_some() && completed.output_share.is_some())
+            || request
+                .trusted_source_root
+                .iter()
+                .chain(request.files.iter().map(|file| &file.file_path))
+                .any(|path| is_where_shares_appear(&stored_path_to_path_buf(path)))
+    })
+}
+
 enum HostPayloadStep {
     /// The deletion plan, stored on the cleanup row; nothing was deleted.
     Planned(serde_json::Value),
@@ -2365,10 +2721,6 @@ enum HostPayloadStep {
     clippy::too_many_arguments,
     reason = "host payload deletion carries client identity, the cleanup row, NZBGet's revalidated state, a stored plan, and the plan-only mode"
 )]
-// disk-guard: the payload's kind and size, and each imported source's, decide
-// what is deleted and whether the payload is recorded as gone, so they come
-// from a current lstat; the owner's readings may be reused for up to a second.
-#[allow(clippy::disallowed_methods)]
 async fn run_host_payload_cleanup(
     app: &AppUseCase,
     canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
@@ -2429,6 +2781,7 @@ async fn run_host_payload_cleanup(
                 .get("disposition")
                 .and_then(|value| <HostPayloadDisposition as serde::Deserialize>::deserialize(value).ok())
                 .unwrap_or(HostPayloadDisposition::Removed),
+            found: HostPayloadFound::SettledEarlier,
             filesystem_checkpoint: saved
                 .get("filesystem_checkpoint")
                 .and_then(serde_json::Value::as_str)
@@ -2460,7 +2813,7 @@ async fn run_host_payload_cleanup(
     if client_type == "nzbget" {
         verify_nzbget_cleanup_identity(&completed, canonical_download_id, download_client_item_id)?;
     }
-    let authoritative_completed = completed.clone();
+    let reported_completed = completed.clone();
     let config = app
         .services
         .integrations
@@ -2474,7 +2827,43 @@ async fn run_host_payload_cleanup(
             )
         })?;
     let mappings = parse_download_client_remote_path_mappings(&config.config_json)?;
-    apply_remote_path_mappings_to_completed_download(&mut completed, &mappings);
+    let mapping = apply_remote_path_mappings_to_completed_download(&mut completed, &mappings);
+    let location =
+        crate::download_output_share::settle_cleanup_location(app, &mut completed, mapping)
+            .await?
+            .map_err(ShareCleanupRefusal::into_error)?;
+
+    // Every import of this job, read once: which files came from here is
+    // checked against it below.
+    let share_missing = match location {
+        HeldShareOutcome::Applied(_) | HeldShareOutcome::AlreadySettled => None,
+        HeldShareOutcome::NotReported => Some(ShareCleanupRefusal::NotReported),
+        HeldShareOutcome::Missed(miss) => Some(ShareCleanupRefusal::Unresolved(miss)),
+    };
+    let imports = if canonical_download_id.is_some() || share_missing.is_some() {
+        let locator =
+            crate::ClientJobLocator::new(Some(client_id), client_type, download_client_item_id);
+        app.services
+            .workflow
+            .imports
+            .list_imports_for_identities(&[locator])
+            .await?
+    } else {
+        Vec::new()
+    };
+    // The client's own path is not where files imported from a share are, so
+    // a folder there is not this download's to remove.
+    if let Some(refusal) = share_missing
+        && imported_from_a_held_share(app, &imports, &completed, canonical_download_id).await?
+    {
+        return Err(refusal.into_error());
+    }
+    // A location found on a share is kept in the plan, so a retry checks that
+    // same folder. Any other plan keeps the row as the client reported it.
+    let authoritative_completed = match completed.dest_dir_origin {
+        DestDirOrigin::HeldShare => completed.clone(),
+        DestDirOrigin::Client | DestDirOrigin::Unknown => reported_completed,
+    };
 
     // Mapped roots translate paths and, when one contains the payload, add the
     // root-availability and symlink-ancestor checks. Deletion authority itself
@@ -2536,7 +2925,14 @@ async fn run_host_payload_cleanup(
     }
     let containing_root = crate::fs_safety::most_specific_containing_root(&target, &roots);
     if let Some(root) = containing_root.as_deref() {
-        crate::fs_safety::resolve_available_root_for_path(&target, &roots)?;
+        let (root_target, root_choices) = (target.clone(), roots.clone());
+        tokio::task::spawn_blocking(move || {
+            crate::fs_safety::resolve_available_root_for_path(&root_target, &root_choices)
+        })
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("payload root check task panicked: {error}"))
+        })??;
         ensure_payload_target_parents_are_not_symlinks(root, &target).await?;
     }
 
@@ -2578,15 +2974,18 @@ async fn run_host_payload_cleanup(
     // actually lands on disk: a symlinked job folder must not reach a library.
     let mut protected_candidates = vec![target.to_string_lossy().into_owned()];
     let disk = Disk::process();
-    if let Ok(canonical) = disk.canonicalize(&target).await
+    // A path on a share is its own real path, so there is nothing to resolve.
+    if !is_where_shares_appear(&target)
+        && let Ok(canonical) = disk.canonicalize(&target).await
         && canonical != target
     {
         protected_candidates.push(canonical.to_string_lossy().into_owned());
     }
     for candidate in &protected_candidates {
-        if recycle_roots.iter().any(|root| {
-            crate::catalog_workflow::library_root_paths_overlap(candidate, &root.to_string_lossy())
-        }) {
+        if recycle_roots
+            .iter()
+            .any(|root| payload_overlaps_root(candidate, &root.to_string_lossy()))
+        {
             return Err(AppError::validation_refused(
                 crate::ImportReason::PayloadOverlapsRecycleRoot,
                 "payload overlaps a recycle root",
@@ -2594,7 +2993,7 @@ async fn run_host_payload_cleanup(
         }
         if library_roots
             .iter()
-            .any(|root| crate::catalog_workflow::library_root_paths_overlap(candidate, root))
+            .any(|root| payload_overlaps_root(candidate, root))
         {
             return Err(AppError::validation_refused(
                 crate::ImportReason::CleanupTargetOverlapsLibraryRoot,
@@ -2625,14 +3024,6 @@ async fn run_host_payload_cleanup(
     // Whether one of them placed a disc's title and let the disc go.
     let mut disc_let_go = false;
     if let Some(download_id) = canonical_download_id {
-        let locator =
-            crate::ClientJobLocator::new(Some(client_id), client_type, download_client_item_id);
-        let imports = app
-            .services
-            .workflow
-            .imports
-            .list_imports_for_identities(&[locator])
-            .await?;
         for import in imports {
             if import.status != ImportStatus::Completed
                 || app
@@ -2691,8 +3082,9 @@ async fn run_host_payload_cleanup(
         }
     };
 
-    let mut disposition = match tokio::fs::symlink_metadata(&target).await {
-        Ok(metadata) if metadata.file_type().is_symlink() || metadata.is_file() => {
+    let mut found = HostPayloadFound::Present;
+    let mut disposition = match disk.read_name(&target).await {
+        Ok(read) if matches!(read.kind, EntryKind::Symlink | EntryKind::File) => {
             // A single-file job: the client's path and name are not proof.
             // Require Scryer's persisted import result for this canonical job.
             if canonical_download_id.is_none() {
@@ -2711,13 +3103,25 @@ async fn run_host_payload_cleanup(
             // A file replaced since the import (a re-download into the same
             // name while cleanup waited on seeding or a retry) is not the one
             // Scryer imported: its recorded size must still match.
-            let current_size = if metadata.file_type().is_symlink() {
-                tokio::fs::metadata(&target)
+            let current_size = if read.kind == EntryKind::Symlink {
+                if is_where_shares_appear(&target)
+                    && imported_sources
+                        .iter()
+                        .any(|(source, size)| source.as_path() == target && size.is_some())
+                {
+                    // A share does not follow a link, so the size behind this
+                    // one cannot be held to the import's: nothing is removed.
+                    return Err(AppError::validation_refused(
+                        crate::ImportReason::FilePayloadOwnershipUnverified,
+                        "file payload is a link on a network share and cannot be verified; retaining source and client entry",
+                    ));
+                }
+                disk.fingerprint_followed(&target)
                     .await
                     .ok()
-                    .map(|resolved| resolved.len())
+                    .and_then(|resolved| resolved.len())
             } else {
-                Some(metadata.len())
+                Some(read.size)
             };
             let size_matches = imported_sources.iter().any(|(source, size)| {
                 source.as_path() == target
@@ -2740,10 +3144,15 @@ async fn run_host_payload_cleanup(
             if plan_only {
                 return Ok(Some(HostPayloadStep::Planned(plan)));
             }
-            crate::fs_safety::remove_file_safely_if_exists(&target).await?;
+            let remove_target = target.clone();
+            tokio::task::spawn_blocking(move || remove_payload_file_blocking(&remove_target))
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("payload removal task panicked: {error}"))
+                })??;
             HostPayloadDisposition::Removed
         }
-        Ok(metadata) if metadata.is_dir() => {
+        Ok(read) if read.kind == EntryKind::Directory => {
             // The release Scryer grabbed, from the durable cleanup row or the
             // submission it was copied from. Legacy jobs whose client-side id
             // is not a canonical Scryer id still have a submission for this
@@ -2863,69 +3272,31 @@ async fn run_host_payload_cleanup(
                 if plan_only {
                     return Ok(Some(HostPayloadStep::Planned(plan)));
                 }
-                let canonical_target = canonical_payload_directory(&target)?;
-                let mut removed = 0usize;
-                for (source, size) in imported_here {
-                    if !payload_file_location_is_verified(
-                        &target,
-                        &canonical_target,
-                        source,
-                        &protected_roots,
-                    ) {
-                        tracing::warn!(client_id, client_type, download_client_item_id,
-                            path = %source.display(),
-                            "imported source no longer resolves inside the job directory; retained");
-                        continue;
-                    }
-                    match tokio::fs::symlink_metadata(source).await {
-                        Ok(metadata)
-                            if metadata.is_file()
-                                && !metadata.file_type().is_symlink()
-                                && size.is_none_or(|size| size == metadata.len()) =>
-                        {
-                            crate::fs_safety::remove_file_safely_if_exists(source).await?;
-                            removed += 1;
-                        }
-                        Ok(_) => continue,
-                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                        Err(error) => {
-                            return Err(AppError::Repository(format!(
-                                "failed to inspect imported source {}: {error}",
-                                source.display()
-                            )));
-                        }
-                    }
-                    if matches!(client_type, "sabnzbd" | "nzbget") {
-                        // Prune only this imported source's empty ancestors,
-                        // stopping before the job boundary or any retained entry.
-                        for directory in source.ancestors().skip(1) {
-                            if directory == target || !directory.starts_with(&target) {
-                                break;
-                            }
-                            if !payload_file_location_is_verified(
-                                &target,
-                                &canonical_target,
-                                directory,
-                                &protected_roots,
-                            ) || !tokio::fs::symlink_metadata(directory).await.is_ok_and(
-                                |metadata| metadata.is_dir() && !metadata.file_type().is_symlink(),
-                            ) {
-                                break;
-                            }
-                            if !matches!(
-                                disk.remove(directory, Remove::EmptyDir).await,
-                                Ok(Removal::Removed)
-                            ) {
-                                break;
-                            }
-                        }
-                    }
+                let remove_target = target.clone();
+                let remove_sources: Vec<_> = imported_here.into_iter().cloned().collect();
+                let remove_protected = protected_roots.clone();
+                let prune_parents = matches!(client_type, "sabnzbd" | "nzbget");
+                let ImportedSourcesRemoval {
+                    removed,
+                    displaced,
+                    directory_removed,
+                } = tokio::task::spawn_blocking(move || {
+                    remove_imported_sources_blocking(
+                        &remove_target,
+                        &remove_sources,
+                        &remove_protected,
+                        prune_parents,
+                    )
+                })
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!("payload removal task panicked: {error}"))
+                })??;
+                for source in displaced {
+                    tracing::warn!(client_id, client_type, download_client_item_id,
+                        path = %source.display(),
+                        "imported source no longer resolves inside the job directory; retained");
                 }
-                // Only ever an empty-directory removal; anything left keeps it.
-                let directory_removed = matches!(
-                    disk.remove(&target, Remove::EmptyDir).await,
-                    Ok(Removal::Removed)
-                );
                 tracing::warn!(client_id, client_type, download_client_item_id,
                     path = %target.display(), removed, directory_removed,
                     "payload directory is not provably this job's; removed only Scryer's own imported files");
@@ -2947,7 +3318,7 @@ async fn run_host_payload_cleanup(
                 target.display()
             )));
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+        Err(fault) if fault.cause() == crate::disk::PathFaultCause::Missing => {
             if plan_only {
                 // Nothing to inventory; the backup still confirms absence
                 // and prunes empty job parents.
@@ -2958,13 +3329,15 @@ async fn run_host_payload_cleanup(
                 .await?;
                 return Ok(Some(HostPayloadStep::Planned(plan)));
             }
+            found = HostPayloadFound::AlreadyGone;
             HostPayloadDisposition::Removed
         }
-        Err(error) => {
-            return Err(AppError::Repository(format!(
-                "failed to inspect download client payload {}: {error}",
-                target.display()
-            )));
+        Err(fault) => {
+            return Err(payload_fault(
+                "inspect download client payload",
+                &target,
+                &fault,
+            ));
         }
     };
     if client_type == "sabnzbd"
@@ -3000,15 +3373,19 @@ async fn run_host_payload_cleanup(
     .await?;
     Ok(Some(HostPayloadStep::Settled(HostPayloadCleanupReport {
         disposition,
+        found,
         filesystem_checkpoint: checkpoint,
         stored_checkpoint,
     })))
 }
 
-// disk-guard: the ancestor and symlink checks gate each removal and must see a
-// symlink planted a moment ago; the owner's readings may be reused for up to a
-// second.
-#[allow(clippy::disallowed_methods)]
+/// Removes the job's own folder, and the folders in it that led to the
+/// payload at `target`, once they are empty. `None` when no folder above the
+/// payload is named for the release, `Some(false)` when one stays, and
+/// `Some(true)` only when the job's folder is known to be gone.
+///
+/// Every reading here is a fresh one, links not followed: each gates a
+/// removal and must see a link planted a moment ago.
 fn remove_empty_sab_job_parents(
     target: &std::path::Path,
     source_title: &str,
@@ -3034,11 +3411,16 @@ fn remove_empty_sab_job_parents(
     }
     // Check ancestors up to the explicitly configured output root. System
     // aliases above that root (such as /var on macOS) do not change ownership.
-    let boundary = crate::fs_safety::most_specific_containing_root(job, output_roots);
+    // Nothing above a share's own folder is on the share.
+    let disk = Disk::process();
+    let boundary = crate::fs_safety::most_specific_containing_root(job, output_roots)
+        .or_else(|| disk.network_share_root_of(job));
     for parent in job.ancestors() {
-        match std::fs::symlink_metadata(parent) {
-            Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {}
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound && parent == job => {
+        match disk.read_name_blocking(parent) {
+            Ok(read) if read.kind == EntryKind::Directory => {}
+            Err(fault)
+                if fault.cause() == crate::disk::PathFaultCause::Missing && parent == job =>
+            {
                 return Ok(Some(true));
             }
             _ => return Ok(Some(false)),
@@ -3048,24 +3430,28 @@ fn remove_empty_sab_job_parents(
         }
     }
     let canonical = canonical_payload_directory(job)?;
-    if protected_roots.iter().any(|root| {
-        crate::catalog_workflow::library_root_paths_overlap(&canonical.to_string_lossy(), root)
-    }) {
+    if protected_roots
+        .iter()
+        .any(|root| payload_overlaps_root(&canonical.to_string_lossy(), root))
+    {
         return Ok(Some(false));
     }
     for directory in &parents[..=index] {
         if *directory != job
-            && !payload_file_location_is_verified(job, &canonical, directory, protected_roots)
+            && !payload_file_location_is_verified(job, &canonical, directory, protected_roots)?
         {
             return Ok(Some(false));
         }
-        if std::fs::symlink_metadata(directory)
-            .is_ok_and(|metadata| metadata.file_type().is_symlink())
+        if disk
+            .read_name_blocking(directory)
+            .is_ok_and(|read| read.kind == EntryKind::Symlink)
         {
             return Ok(Some(false));
         }
-        match Disk::process().remove_blocking(directory, Remove::EmptyDir) {
-            Ok(_) => {}
+        match disk.remove_blocking(directory, Remove::EmptyDir) {
+            Ok(Removal::Removed) => {}
+            Ok(Removal::AlreadyAbsent) if payload_is_gone_blocking(directory)? => {}
+            Ok(Removal::AlreadyAbsent) => return Ok(Some(false)),
             Err(error) if error.reason() == reason::DISK_DIRECTORY_NOT_EMPTY => {
                 return Ok(Some(false));
             }
@@ -3146,9 +3532,8 @@ async fn clear_host_payload_cleanup_checkpoint(checkpoint: &std::path::Path) -> 
     }
 }
 
-// disk-guard: this check gates a deletion and must see a symlink planted a
-// moment ago; the owner's readings may be reused for up to a second.
-#[allow(clippy::disallowed_methods)]
+/// Refuses a payload that lies behind a link below its output root. Each
+/// folder on the way is read fresh, so a link planted a moment ago is seen.
 async fn ensure_payload_target_parents_are_not_symlinks(
     root: &std::path::Path,
     target: &std::path::Path,
@@ -3172,24 +3557,24 @@ async fn ensure_payload_target_parents_are_not_symlinks(
         if candidate == target {
             break;
         }
-        match tokio::fs::symlink_metadata(&candidate).await {
-            Ok(metadata) if metadata.file_type().is_symlink() => {
-                return Err(AppError::validation_refused(
-                    crate::ImportReason::DownloadClientPayloadPathTraversesSymlink,
-                    format!(
-                        "download client payload path {} traverses symlink {}",
-                        target.display(),
-                        candidate.display()
-                    ),
-                ));
-            }
-            Ok(_) => parent = candidate,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-            Err(error) => {
-                return Err(AppError::Repository(format!(
-                    "failed to inspect download client payload ancestor {}: {error}",
+        match Disk::process().read_name(&candidate).await {
+            Ok(read) if read.kind == EntryKind::Symlink => {
+                return Err(AppError::validation_refused(crate::ImportReason::DownloadClientPayloadPathTraversesSymlink, format!(
+                    "download client payload path {} traverses symlink {}",
+                    target.display(),
                     candidate.display()
                 )));
+            }
+            Ok(_) => parent = candidate,
+            Err(fault) if fault.cause() == crate::disk::PathFaultCause::Missing => {
+                return Ok(());
+            }
+            Err(fault) => {
+                return Err(payload_fault(
+                    "inspect download client payload ancestor",
+                    &candidate,
+                    &fault,
+                ));
             }
         }
     }
@@ -3397,7 +3782,7 @@ fn move_import_source_cleanup_guard(
         return Ok(None);
     }
 
-    // Archive extraction output renamed into place: the move already happened.
+    // The source itself was renamed into place: the move already happened.
     // Only that rename sets this disposition, and it never comes with a guard
     // or a copy to verify, so either one means the result cannot be trusted.
     if file_result.source_disposition == scryer_domain::ImportSourceDisposition::RenamedIntoPlace {
@@ -3600,7 +3985,7 @@ async fn finalize_import_source_cleanup(
         tracing::info!(
             dest_path = %file_result.dest_path.display(),
             verification = %verification.stamp(),
-            bytes = verification.hashes.size_bytes,
+            bytes = file_result.size_bytes,
             "verified import copy before removing the source"
         );
     }
@@ -3657,11 +4042,20 @@ async fn finalize_deferred_import_source_cleanup(
 /// a password-protected archive can never succeed without operator input, and
 /// disk-full / permission-denied skips are environmental and clear on their own.
 /// Source-change races carry their own skip reasons, regardless of wording.
+/// A source whose read was refused for a cause only the operator can change
+/// (access, sign-in, a share that does not exist) is never re-attempted.
 pub(crate) fn completed_import_result_is_retryable(result: &ImportResult) -> bool {
     // Its files are placed; only the removal of their sources is left, and
     // that is retried whatever else the attempt says.
     if result.source_cleanup_failed {
         return true;
+    }
+    // The source refused in a way no wait changes: the operator settles it.
+    if result
+        .source_fault
+        .is_some_and(scryer_domain::ImportSourceFault::needs_operator)
+    {
+        return false;
     }
     match result.decision {
         ImportDecision::Failed => !matches!(
@@ -4344,5 +4738,442 @@ mod move_import_source_cleanup_gate_tests {
         assert_eq!(result.removed, 2);
         assert!(result.directory_removed);
         assert_eq!(std::fs::read(&mount_file).unwrap(), b"synthetic streamed video");
+    }
+}
+
+/// Payload cleanup on a share Scryer reaches itself, held to what the same
+/// cleanup does on a local disk.
+#[cfg(test)]
+mod share_payload_cleanup_tests {
+    use super::*;
+    use crate::disk::test_support::{
+        CallRefusal, ConnectRefusal, LostAnswer, ShareCall, TestShare,
+    };
+    use crate::error_reasons::import::{IO_FAILED, PERMISSION_DENIED};
+
+    const COMPLETE: &str = "downloads/complete";
+    const JOB: &str = "downloads/complete/Fixture.Movie.2000.1080p-GRP";
+    const VIDEO: &str = "downloads/complete/Fixture.Movie.2000.1080p-GRP/fixture.mkv";
+    const NOTES: &str = "downloads/complete/Fixture.Movie.2000.1080p-GRP/fixture.nfo";
+    const NEIGHBOUR: &str = "downloads/complete/Other.Fixture.2001-GRP/other.mkv";
+
+    fn share_with_job() -> TestShare {
+        let share = TestShare::mount();
+        share.put_file(VIDEO, b"synthetic video");
+        share.put_file(NOTES, b"synthetic notes");
+        share.put_file(NEIGHBOUR, b"someone else's");
+        share
+    }
+
+    fn inventoried(share: &TestShare) -> PayloadInventory {
+        let inventory = inventory_payload_directory_blocking(&share.path(JOB), false).unwrap();
+        assert_eq!(inventory.entries.len(), 2);
+        share.reset_calls();
+        inventory
+    }
+
+    fn assert_neighbour(share: &TestShare) {
+        assert_eq!(
+            share.file_bytes(NEIGHBOUR).as_deref(),
+            Some(b"someone else's".as_slice())
+        );
+    }
+
+    fn assert_job_untouched(share: &TestShare) {
+        assert_eq!(
+            share.file_bytes(VIDEO).as_deref(),
+            Some(b"synthetic video".as_slice())
+        );
+        assert_eq!(
+            share.file_bytes(NOTES).as_deref(),
+            Some(b"synthetic notes".as_slice())
+        );
+        assert_neighbour(share);
+    }
+
+    #[test]
+    fn an_inventoried_payload_goes_and_its_neighbours_stay() {
+        let share = share_with_job();
+        share.reset_calls();
+        let inventory = inventory_payload_directory_blocking(&share.path(JOB), false).unwrap();
+        assert_eq!(inventory.entries.len(), 2);
+        assert!(inventory.retained.is_empty());
+        // One listing (opened, its names, its end), and one read per payload
+        // file for its record.
+        assert_eq!(share.calls(ShareCall::List), 1);
+        assert_eq!(share.calls(ShareCall::ListMore), 2);
+        assert_eq!(share.calls(ShareCall::Stat), 2);
+        assert_eq!(share.total_calls(), 5);
+
+        share.reset_calls();
+        let result =
+            remove_inventoried_payload_blocking(&share.path(JOB), &inventory, &[]).unwrap();
+        assert_eq!(result.removed, 2);
+        assert!(result.retained.is_empty());
+        assert!(result.directory_removed);
+        assert_eq!(
+            share.names(COMPLETE),
+            Some(vec!["Other.Fixture.2001-GRP".to_owned()])
+        );
+        assert_neighbour(&share);
+        // The folder once, then per file the folder again and the file.
+        assert_eq!(share.calls(ShareCall::Stat), 5);
+        assert_eq!(share.calls(ShareCall::List), 0);
+        assert_eq!(share.calls(ShareCall::RemoveFile), 2);
+        assert_eq!(share.calls(ShareCall::RemoveFolder), 1);
+        assert_eq!(share.total_calls(), 8);
+    }
+
+    #[test]
+    fn a_file_changed_or_unknown_since_the_inventory_stays_with_its_folder() {
+        let share = share_with_job();
+        let inventory = inventoried(&share);
+        Disk::process()
+            .remove_blocking(&share.path(VIDEO), Remove::File)
+            .unwrap();
+        share.put_file(VIDEO, b"another download of the same name");
+        share.put_file(&format!("{JOB}/keep.unknown"), b"not Scryer's");
+
+        let result =
+            remove_inventoried_payload_blocking(&share.path(JOB), &inventory, &[]).unwrap();
+
+        assert_eq!(result.removed, 1);
+        assert!(!result.directory_removed);
+        assert_eq!(result.retained, ["fixture.mkv", "keep.unknown"]);
+        assert_eq!(
+            share.file_bytes(VIDEO).as_deref(),
+            Some(b"another download of the same name".as_slice())
+        );
+        assert!(share.file_bytes(&format!("{JOB}/keep.unknown")).is_some());
+        assert_eq!(share.file_bytes(NOTES), None);
+        assert_neighbour(&share);
+    }
+
+    /// A share keeps names without regard to case, so a library folder written
+    /// another way is still the library folder.
+    #[test]
+    fn a_protected_root_in_another_spelling_keeps_the_payload() {
+        let share = share_with_job();
+        let inventory = inventoried(&share);
+        let protected = share
+            .path("downloads/COMPLETE/fixture.movie.2000.1080p-grp")
+            .display()
+            .to_string();
+
+        let result =
+            remove_inventoried_payload_blocking(&share.path(JOB), &inventory, &[protected])
+                .unwrap();
+
+        assert_eq!(result.removed, 0);
+        assert!(!result.directory_removed);
+        assert_job_untouched(&share);
+    }
+
+    #[test]
+    fn an_unreachable_share_keeps_the_payload_and_is_an_error() {
+        let share = share_with_job();
+        let inventory = inventoried(&share);
+        share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+
+        let error = remove_inventoried_payload_blocking(&share.path(JOB), &inventory, &[])
+            .err()
+            .expect("an unreachable share removes nothing");
+        assert_eq!(error.reason(), Some(IO_FAILED));
+        let error = inventory_payload_directory_blocking(&share.path(JOB), false)
+            .expect_err("an unreachable share lists nothing");
+        assert_eq!(error.reason(), Some(IO_FAILED));
+
+        share.refuse_connections(None);
+        assert_job_untouched(&share);
+    }
+
+    /// A share taken away reads as an empty local path; that is not "gone".
+    #[test]
+    fn a_share_that_is_no_longer_connected_is_an_error() {
+        let share = share_with_job();
+        let inventory = inventoried(&share);
+        let (job, video) = (share.path(JOB), share.path(VIDEO));
+        drop(share);
+
+        let error = remove_inventoried_payload_blocking(&job, &inventory, &[])
+            .err()
+            .expect("nothing is known of the payload");
+        assert_eq!(error.reason(), Some(IO_FAILED));
+        assert_eq!(
+            remove_payload_file_blocking(&video)
+                .expect_err("not known to be gone")
+                .reason(),
+            Some(IO_FAILED)
+        );
+    }
+
+    #[test]
+    fn a_refused_removal_keeps_the_payload_and_is_an_error() {
+        for (refusal, reason) in [
+            (CallRefusal::AccessDenied, PERMISSION_DENIED),
+            (CallRefusal::InUse, IO_FAILED),
+            (CallRefusal::TimedOut, IO_FAILED),
+        ] {
+            let share = share_with_job();
+            let inventory = inventoried(&share);
+            share.refuse(ShareCall::RemoveFile, Some(refusal));
+
+            let error = remove_inventoried_payload_blocking(&share.path(JOB), &inventory, &[])
+                .err()
+                .expect("a refused removal");
+
+            assert_eq!(error.reason(), Some(reason), "{refusal:?}");
+            assert_eq!(share.calls(ShareCall::RemoveFolder), 0, "{refusal:?}");
+            assert_job_untouched(&share);
+        }
+    }
+
+    /// A folder the server will not remove stays, as on a local disk; a server
+    /// that does not answer about it is an error.
+    #[test]
+    fn a_folder_that_stays_is_never_reported_removed() {
+        let share = share_with_job();
+        let inventory = inventoried(&share);
+        share.refuse(ShareCall::RemoveFolder, Some(CallRefusal::AccessDenied));
+        let result =
+            remove_inventoried_payload_blocking(&share.path(JOB), &inventory, &[]).unwrap();
+        assert_eq!(result.removed, 2);
+        assert!(!result.directory_removed);
+        assert_eq!(share.names(JOB), Some(Vec::new()));
+
+        share.refuse(ShareCall::RemoveFolder, Some(CallRefusal::TimedOut));
+        let error = remove_inventoried_payload_blocking(&share.path(JOB), &inventory, &[])
+            .err()
+            .expect("no answer about the folder");
+        assert_eq!(error.reason(), Some(IO_FAILED));
+        assert_eq!(share.names(JOB), Some(Vec::new()));
+    }
+
+    /// The connection is lost at every call of the removal in turn, before and
+    /// after the server carried it out. A read is asked again and the removal
+    /// goes on; a change is not, and is the last thing asked of the share.
+    #[test]
+    fn a_connection_lost_at_any_call_never_reads_as_removed() {
+        for when in [LostAnswer::BeforeItRan, LostAnswer::AfterItRan] {
+            let (mut finished, mut stopped) = (0, 0);
+            for nth in 1..=8 {
+                let share = share_with_job();
+                let inventory = inventoried(&share);
+                share.lose_connection_at(nth, when);
+                match remove_inventoried_payload_blocking(&share.path(JOB), &inventory, &[]) {
+                    Ok(result) => {
+                        finished += 1;
+                        assert!(result.directory_removed, "{when:?} {nth}");
+                        assert_eq!(share.names(JOB), None, "{when:?} {nth}");
+                    }
+                    Err(error) => {
+                        stopped += 1;
+                        assert_eq!(error.reason(), Some(IO_FAILED), "{when:?} {nth}");
+                        assert_eq!(share.total_calls(), u64::from(nth), "{when:?} {nth}");
+                    }
+                }
+                assert_neighbour(&share);
+            }
+            // Five reads, and three changes: two files and their folder.
+            assert_eq!((finished, stopped), (5, 3), "{when:?}");
+        }
+    }
+
+    #[test]
+    fn only_the_imported_files_leave_a_folder_that_is_not_the_jobs_own() {
+        let share = share_with_job();
+        let nested = format!("{COMPLETE}/unpacked/nested.mkv");
+        share.put_file(&nested, b"synthetic nested");
+        share.put_folder("library/Movies");
+        share.put_file("library/Movies/fixture.mkv", b"library file");
+        share.reset_calls();
+        let sources = [
+            (share.path(VIDEO), Some(15)),
+            // Another file took the name since the import.
+            (share.path(NOTES), Some(99)),
+            (share.path(&nested), None),
+            (share.path("library/Movies/fixture.mkv"), Some(12)),
+        ];
+
+        let result =
+            remove_imported_sources_blocking(&share.path(COMPLETE), &sources, &[], true).unwrap();
+
+        assert_eq!(
+            result,
+            ImportedSourcesRemoval {
+                removed: 2,
+                displaced: vec![share.path("library/Movies/fixture.mkv")],
+                directory_removed: false,
+            }
+        );
+        assert_eq!(share.file_bytes(VIDEO), None);
+        assert!(share.file_bytes(NOTES).is_some());
+        assert_eq!(share.names(&format!("{COMPLETE}/unpacked")), None);
+        assert!(share.file_bytes("library/Movies/fixture.mkv").is_some());
+        assert_neighbour(&share);
+        assert_eq!(share.calls(ShareCall::List), 0);
+        assert_eq!(share.calls(ShareCall::RemoveFile), 2);
+    }
+
+    #[test]
+    fn an_imported_source_is_removed_in_a_few_round_trips() {
+        let share = share_with_job();
+        share.reset_calls();
+        let sources = [(share.path(VIDEO), Some(15))];
+        let result =
+            remove_imported_sources_blocking(&share.path(JOB), &sources, &[], false).unwrap();
+        assert_eq!(result.removed, 1);
+        assert!(!result.directory_removed);
+        assert!(share.file_bytes(NOTES).is_some());
+        assert_eq!(share.calls(ShareCall::Stat), 3);
+        assert_eq!(share.calls(ShareCall::RemoveFile), 1);
+        assert_eq!(share.calls(ShareCall::RemoveFolder), 1);
+        assert_eq!(share.total_calls(), 5);
+    }
+
+    #[test]
+    fn imported_sources_stay_when_the_share_does_not_answer_or_refuses() {
+        let share = share_with_job();
+        let sources = [(share.path(VIDEO), Some(15)), (share.path(NOTES), Some(15))];
+        let removal = || remove_imported_sources_blocking(&share.path(JOB), &sources, &[], true);
+
+        share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+        assert_eq!(removal().unwrap_err().reason(), Some(IO_FAILED));
+        share.refuse_connections(None);
+        assert_job_untouched(&share);
+
+        share.refuse(ShareCall::RemoveFile, Some(CallRefusal::AccessDenied));
+        assert_eq!(removal().unwrap_err().reason(), Some(PERMISSION_DENIED));
+        share.refuse(ShareCall::RemoveFile, None);
+        assert_job_untouched(&share);
+
+        // Folder, folder, file, then the first removal.
+        share.reset_calls();
+        share.lose_connection_at(4, LostAnswer::BeforeItRan);
+        assert_eq!(removal().unwrap_err().reason(), Some(IO_FAILED));
+        assert_eq!(share.total_calls(), 4);
+        assert_job_untouched(&share);
+
+        // Asked again, everything goes; asked once more, nothing is there.
+        let result = removal().unwrap();
+        assert_eq!((result.removed, result.directory_removed), (2, true));
+        assert_eq!(share.names(JOB), None);
+        assert_eq!(
+            removal().unwrap_err().reason(),
+            Some(crate::ImportReason::FileNotFound.code())
+        );
+        assert_neighbour(&share);
+    }
+
+    /// What the same removal does on a local disk.
+    #[test]
+    fn imported_sources_leave_a_local_folder_the_same_way() {
+        let root = tempfile::tempdir().unwrap();
+        let shared = root.path().join("complete");
+        let (nested, kept, changed) = (
+            shared.join("unpacked/nested.mkv"),
+            shared.join("keep.mkv"),
+            shared.join("changed.mkv"),
+        );
+        std::fs::create_dir_all(shared.join("unpacked")).unwrap();
+        std::fs::write(&nested, b"synthetic nested").unwrap();
+        std::fs::write(&kept, b"someone else's").unwrap();
+        std::fs::write(&changed, b"another file").unwrap();
+        let outside = root.path().join("outside.mkv");
+        std::fs::write(&outside, b"outside").unwrap();
+        let sources = [
+            (nested.clone(), Some(16)),
+            (changed.clone(), Some(99)),
+            (outside.clone(), Some(7)),
+        ];
+
+        let result = remove_imported_sources_blocking(&shared, &sources, &[], true).unwrap();
+
+        assert_eq!(
+            result,
+            ImportedSourcesRemoval {
+                removed: 1,
+                displaced: vec![outside.clone()],
+                directory_removed: false,
+            }
+        );
+        assert!(!shared.join("unpacked").exists());
+        assert!(kept.is_file() && changed.is_file() && outside.is_file());
+    }
+
+    /// NZBGet may delete a job's folder itself only once it is known gone.
+    #[tokio::test]
+    async fn nzbget_may_only_delete_a_folder_a_share_says_is_gone() {
+        let share = share_with_job();
+        let payload = |below: &str| crate::DownloadCleanupPayload {
+            native_delete_paths: vec![share.path(below).display().to_string()],
+            download: scryer_domain::CompletedDownload {
+                output_share: None,
+                dest_dir_origin: scryer_domain::DestDirOrigin::Client,
+                client_job_protocol: None,
+                subtitle_paths: Vec::new(),
+                client_type: "nzbget".into(),
+                client_id: "client".into(),
+                download_client_item_id: "job".into(),
+                download_id: None,
+                name: "Fixture.Movie.2000.1080p-GRP".into(),
+                release_name: None,
+                dest_dir: share.path(JOB).display().to_string(),
+                category: None,
+                size_bytes: None,
+                completed_at: None,
+                parameters: Vec::new(),
+                posted_file_names: Vec::new(),
+            },
+        };
+        let gone = payload("downloads/complete/Absent.Fixture");
+        verify_nzbget_entry_cleanup(&gone).await.unwrap();
+        use crate::error_reasons::import as reasons;
+        let refused = async |payload| {
+            verify_nzbget_entry_cleanup(&payload)
+                .await
+                .unwrap_err()
+                .validation_reason()
+        };
+        let retained = reasons::NZBGET_HISTORY_REMOVAL_WOULD_DELETE_RETAINED_UNVERIFIED_DATA;
+        assert_eq!(refused(payload(JOB)).await, Some(retained));
+        assert_eq!(
+            refused(payload("elsewhere/Absent.Fixture")).await,
+            Some(reasons::NZBGET_NATIVE_DELETION_PARENT_UNAVAILABLE)
+        );
+        share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+        assert_eq!(refused(gone).await, Some(retained));
+    }
+
+    #[test]
+    fn empty_job_parents_on_a_share_are_pruned_only_when_known_empty() {
+        let share = TestShare::mount();
+        share.put_folder(JOB);
+        share.put_file(NEIGHBOUR, b"someone else's");
+        let leaf = share.path(VIDEO);
+        // With and without the output folder configured as a root.
+        for roots in [vec![share.path(COMPLETE)], Vec::new()] {
+            share.put_folder(JOB);
+            let prune =
+                || remove_empty_sab_job_parents(&leaf, "Fixture.Movie.2000.1080p-GRP", &roots, &[]);
+
+            share.refuse_connections(Some(ConnectRefusal::HostUnreachable));
+            assert_eq!(prune().unwrap(), Some(false));
+            share.refuse_connections(None);
+            assert_eq!(share.names(JOB), Some(Vec::new()));
+
+            assert_eq!(prune().unwrap(), Some(true));
+            assert_eq!(share.names(JOB), None);
+            // Already gone on a share that answers.
+            assert_eq!(prune().unwrap(), Some(true));
+        }
+        assert_neighbour(&share);
+
+        drop(share);
+        assert_eq!(
+            remove_empty_sab_job_parents(&leaf, "Fixture.Movie.2000.1080p-GRP", &[], &[]).unwrap(),
+            Some(false),
+            "a share that is not connected does not say the folder is gone"
+        );
     }
 }

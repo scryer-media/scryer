@@ -66,10 +66,7 @@ where
 
 pub(crate) fn require_directory_library_path(library_path: &str) -> AppResult<&Path> {
     let root = Path::new(library_path);
-    if !crate::disk::Disk::process()
-        .follow_blocking(root)
-        .is(crate::disk::EntryKind::Directory)
-    {
+    if !crate::fs_safety::settled_target_blocking(root)?.is(crate::disk::EntryKind::Directory) {
         return Err(AppError::validation_refused(
             crate::LibraryReason::PathNotDirectory,
             format!("library path is not a directory: {library_path}"),
@@ -108,7 +105,9 @@ impl Drop for LibraryScanSessionDropGuard {
         let app = self.app.clone();
         let session_id = self.session_id.clone();
         app.restore_coordinator().clone().spawn_task(async move {
-            LibraryScanCoordinator::new(app, session_id).fail().await;
+            LibraryScanCoordinator::new(app, session_id)
+                .fail(None)
+                .await;
         });
     }
 }

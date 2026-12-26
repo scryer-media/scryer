@@ -141,6 +141,10 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `IMPORT_QUALITY_PROFILE_NOT_ON_TITLE`: the download was grabbed for a
   quality profile the title no longer has, or has switched off, so it is held
   for manual import. Operator picks the quality profile in the manual import.
+- `IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE`: the download holds archives and
+  lies on a network share added in Scryer, where they cannot be extracted.
+  Nothing was changed. Operator has the download client extract them or
+  finish the download in a local folder, then retries the import.
 - `IMPORT_DESTINATION_PARENT_CHANGED`: the destination folder stopped
   resolving to the folder the import approved while the file was placed, so
   the placed file was not catalogued and the import is retried.
@@ -285,7 +289,8 @@ if they no longer want it.
 `importErrorCode` → likely cause:
 
 - FILE_NOT_FOUND: Scryer cannot see the client's output path: remote path
-  mapping or container volume
+  mapping, container volume, or a network share Weaver sends downloads to that
+  is not added in Scryer
 - PERMISSION_DENIED: file ownership or mount permissions
 - DISK_FULL: target filesystem full
 - IO_FAILED: filesystem or network share error
@@ -294,6 +299,30 @@ if they no longer want it.
 - SOURCE_JOB_FAILED: client reported failure
 - SCENE_SUBTITLE_PENDING: waiting for a subtitle file
 - UNKNOWN: read the log lines around the import
+
+`attentionSourceFault` on a queue item, `sourceFault` in import history,
+`importSourceFault` in title history: why Scryer could not read the finished
+download. Null for any other failure.
+
+- IMPORT_SOURCE_MISSING: nothing is at the location the client reported
+- IMPORT_SOURCE_ACCESS_DENIED: reading was refused by permissions
+- IMPORT_SOURCE_SHARE_NOT_CONNECTED: the network share is not connected
+- IMPORT_SOURCE_HOST_UNREACHABLE: no answer from the share's server
+- IMPORT_SOURCE_CONNECTION_REFUSED: the server refused the connection
+- IMPORT_SOURCE_TIMED_OUT: the read timed out
+- IMPORT_SOURCE_CONNECTION_LOST: the connection dropped during the read
+- IMPORT_SOURCE_SIGN_IN_REFUSED: the server refused the saved account
+- IMPORT_SOURCE_SHARE_NOT_FOUND: the server has no share with that name
+- IMPORT_SOURCE_UNREADABLE: any other read failure; the message has the detail
+
+ACCESS_DENIED, SIGN_IN_REFUSED and SHARE_NOT_FOUND stop the automatic
+retries: the item is import-blocked until the operator retries the import
+from the queue item. The others keep retrying.
+
+`IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED`: the network share folder a
+download was imported from no longer leads to the saved location, so cleanup
+kept the download's files. `IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED`:
+cleanup could not tell that the folder belongs to that download alone.
 
 Import `decision`: IMPORTED, REJECTED, SKIPPED, CONFLICT, UNMATCHED, FAILED.
 `skipReason`: ALREADY_IMPORTED, DUPLICATE_FILE, POST_DOWNLOAD_RULE_BLOCKED,
@@ -395,8 +424,9 @@ A search no indexer answered is refused with `TEMPORARY_UNAVAILABLE`:
 
 From `HealthChecks.graphql`: `summaryJson.checks[] = {source, status, message, reason?, facts?}`.
 `ArchiveWorkspaces`, `UnreadableFacets` and a Weaver connection's
-`DownloadClient` warning send a `reason` code, with their counts in `facts`;
-branch on `source` and `status` for the others.
+`DownloadClient` warning send a `reason` code, with their counts in `facts`.
+`RootFolder` sends a `reason` without facts when a network share gives no
+usable answer. Branch on `source` and `status` for the others.
 
 | source | status | condition |
 |---|---|---|
@@ -406,6 +436,10 @@ branch on `source` and `status` for the others.
 | Indexer | warning | no indexer configured, or all disabled |
 | Indexer | error | all indexers failing |
 | RootFolder | error / warning | root folder missing / read-only |
+| RootFolder | error | `FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED`: root folder is on a network share that is not connected |
+| RootFolder | error | `FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED`: the server refused the share's saved account, or refused it the folder |
+| RootFolder | error | `FS_SAFETY_NETWORK_SHARE_UNREACHABLE`: the server did not answer, refused or lost the connection, or no longer has the share |
+| RootFolder | error | `FS_SAFETY_NETWORK_SHARE_UNREADABLE`: the share answered, but the folder could not be read |
 | RecycleBin | error | recycle bin cleanup disabled |
 | DiskSpace | error / warning | under 100 MB / under 500 MB free |
 | ReleaseAgeUnknown | warning | an indexer returns releases with no publish time |

@@ -20,6 +20,7 @@ import {
 } from "@/lib/utils/vite-import-recovery";
 import { buildAppUrl } from "@/lib/runtime-config";
 import { installShiftClickRange } from "@/lib/utils/shift-click-range";
+import { installAppLook } from "@/lib/utils/app-look";
 
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
@@ -88,6 +89,7 @@ async function bootstrap() {
   installShiftClickRange();
   trackKeyboardViewport();
   trackThemeColor();
+  installAppLook();
 }
 
 void bootstrap();

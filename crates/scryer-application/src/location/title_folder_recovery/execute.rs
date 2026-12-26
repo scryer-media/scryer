@@ -11,6 +11,9 @@ use chrono::Utc;
 use scryer_domain::{DomainEventPayload, TitleUpdatedEventData};
 
 #[cfg(all(test, unix))]
+#[path = "share_tests.rs"]
+mod share_tests;
+#[cfg(all(test, unix))]
 #[path = "execute_tests.rs"]
 mod tests;
 
@@ -438,7 +441,7 @@ impl TitleAdmissionCheck for RecoveryExecution<'_> {
         for file in &self.plan.files {
             if let Some(expected) = &file.source_version {
                 let path = stored_path_to_path_buf(&file.media.file_path);
-                inspect_path(&path, false).await?;
+                inspect_before_version(&path).await?;
                 if !recovery_file_holds(&path, expected).await? {
                     return Ok(TitleAdmission::Stale(
                         "Source changed; originals preserved".into(),
@@ -479,9 +482,10 @@ impl TitleFileMover for RecoveryExecution<'_> {
             })?;
         let source = &request.file.source_path;
         let destination = &request.file.destination_path;
-        inspect_path(destination, true).await?;
+        // On a share the inspection's last read says whether it is there.
+        let found = inspect(destination, true).await?;
         if file.source_version.is_some() {
-            inspect_path(source, false).await?;
+            inspect_before_version(source).await?;
             if !recovery_file_holds(source, file.source_version.as_deref().unwrap_or_default())
                 .await?
             {
@@ -491,7 +495,12 @@ impl TitleFileMover for RecoveryExecution<'_> {
                 ));
             }
         }
-        if Disk::process().uncached(destination).await.exists() == Some(false) {
+        let destination_missing = match found {
+            Inspected::Local => settled_reading(destination).await?.exists() == Some(false),
+            Inspected::ShareMissing => true,
+            Inspected::ShareFound(_) => false,
+        };
+        if destination_missing {
             if file.source_version.is_none() {
                 return Err(fail(
                     crate::LocationReason::RecoverySourceAndDestinationNotFound,
@@ -592,7 +601,7 @@ async fn create_recovery_destination_directories(
     let mut current = parent;
     let disk = Disk::process();
     loop {
-        let reading = disk.uncached(current).await;
+        let reading = settled_reading(current).await?;
         match reading.exists() {
             Some(true) if reading.is(EntryKind::Directory) => break,
             Some(true) => {
@@ -621,7 +630,7 @@ async fn create_recovery_destination_directories(
             }
             Err(error) if error.reason() == DISK_DESTINATION_EXISTS => {
                 inspect_path(&directory, false).await?;
-                let reading = disk.uncached(&directory).await;
+                let reading = settled_reading(&directory).await?;
                 if reading.exists().is_none() {
                     return Err(unreadable(reading));
                 }
@@ -683,14 +692,10 @@ pub(super) async fn prove_file(
 async fn name_and_size_prove_file(file: &RecoveryFile) -> AppResult<()> {
     let source = stored_path_to_path_buf(&file.media.file_path);
     let destination = stored_path_to_path_buf(&file.destination);
-    inspect_path(&destination, false).await?;
+    inspect_before_version(&destination).await?;
     let before = recovery_file_version(&destination).await?;
     let named = source.file_name().is_some() && destination.file_name() == source.file_name();
-    let sized = Disk::process()
-        .fingerprint(&destination)
-        .await
-        .map_err(unreadable)?
-        .is_len(file.media.size_bytes.max(0) as u64);
+    let sized = destination_is_catalog_length(&destination, file).await?;
     if !named || !sized || !recovery_file_holds(&destination, &before).await? {
         return Err(fail(
             crate::LocationReason::RecoveryDestinationContentMismatch,
@@ -700,13 +705,24 @@ async fn name_and_size_prove_file(file: &RecoveryFile) -> AppResult<()> {
     Ok(())
 }
 
+/// Whether the destination has the catalog's length. One read of its name.
+async fn destination_is_catalog_length(destination: &Path, file: &RecoveryFile) -> AppResult<bool> {
+    let reading = settled_reading(destination).await?;
+    if reading.exists() != Some(true) {
+        return Err(unreadable(reading));
+    }
+    Ok(reading.size() == Some(file.media.size_bytes.max(0) as u64))
+}
+
 async fn quick_prove_file(file: &RecoveryFile, version: &str) -> AppResult<()> {
     let source = stored_path_to_path_buf(&file.media.file_path);
     let destination = stored_path_to_path_buf(&file.destination);
-    inspect_path(&destination, false).await?;
+    inspect_before_version(&destination).await?;
     let dest_before = recovery_file_version(&destination).await?;
-    inspect_path(&source, false).await?;
-    if !folder_paths_match(&file.media.file_path, &file.destination) && version == dest_before {
+    inspect_before_version(&source).await?;
+    if !folder_paths_match(&file.media.file_path, &file.destination)
+        && versions_name_one_file(version, &dest_before)
+    {
         return Err(fail(
             crate::LocationReason::RecoveryIndependentCopyRequired,
             "Recovery requires an independent destination copy, not a hardlink",
@@ -738,11 +754,7 @@ async fn quick_prove_file(file: &RecoveryFile, version: &str) -> AppResult<()> {
     };
     // The catalog's length, held to the destination as the full hash's
     // length is at full depth: one read of the destination's name.
-    let sized = Disk::process()
-        .fingerprint(&destination)
-        .await
-        .map_err(unreadable)?
-        .is_len(file.media.size_bytes.max(0) as u64);
+    let sized = destination_is_catalog_length(&destination, file).await?;
     if !same || !sized || !recovery_file_holds(&destination, &dest_before).await? {
         return Err(fail(
             crate::LocationReason::RecoveryDestinationContentMismatch,
@@ -758,12 +770,13 @@ async fn full_prove_file(
 ) -> AppResult<StreamedContentHashes> {
     let source = stored_path_to_path_buf(&file.media.file_path);
     let destination = stored_path_to_path_buf(&file.destination);
-    inspect_path(&destination, false).await?;
+    inspect_before_version(&destination).await?;
     let dest_before = recovery_file_version(&destination).await?;
     let destination_hash = hash_existing_file_with_progress(&destination, progress.clone()).await?;
     let expected = if let Some(version) = &file.source_version {
-        inspect_path(&source, false).await?;
-        if !folder_paths_match(&file.media.file_path, &file.destination) && *version == dest_before
+        inspect_before_version(&source).await?;
+        if !folder_paths_match(&file.media.file_path, &file.destination)
+            && versions_name_one_file(version, &dest_before)
         {
             return Err(fail(
                 crate::LocationReason::RecoveryIndependentCopyRequired,

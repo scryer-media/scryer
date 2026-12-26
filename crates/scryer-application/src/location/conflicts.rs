@@ -18,7 +18,9 @@ use super::preview::{
     LocationPlan, LocationPlanBuilder, LocationPlanHeader, PlanItem, PlanItemKind,
 };
 use super::root_move::{RootMoveExecutionPlan, RootMoveFileExecution, RootMoveTitleExecution};
-use crate::disk::{Disk, EntryKind, PathReading, Removal, Remove, Sameness, StoredVersion};
+use crate::disk::{
+    Disk, EntryKind, PathFaultCause, PathReading, Removal, Remove, Sameness, StoredVersion,
+};
 use crate::stored_paths::{folder_paths_match, path_to_stored_string, stored_path_to_path_buf};
 use crate::{
     AppError, AppResult, AppUseCase, InsertMediaFileInput, MediaFileRole, PendingImportStatus,
@@ -41,6 +43,9 @@ pub mod refusal {
     pub const PATH_PERMISSION_DENIED: &str = "LOCATION_CONFLICT_PATH_PERMISSION_DENIED";
     /// A filesystem operation failed for another reason.
     pub const PATH_IO_FAILED: &str = "LOCATION_CONFLICT_PATH_IO_FAILED";
+    /// A conflict folder is on a network share, where the checks that guard
+    /// consolidation (links on the way, hard link counts) have no answer.
+    pub const NETWORK_SHARE_UNSUPPORTED: &str = "LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED";
     /// Planning failed without a more specific refusal.
     pub const PLAN_FAILED: &str = "LOCATION_CONFLICT_PLAN_FAILED";
     /// A folder escapes its root, overlaps another folder, or contains links.
@@ -75,6 +80,7 @@ pub mod refusal {
         PATH_NOT_DIRECTORY,
         PATH_PERMISSION_DENIED,
         PATH_IO_FAILED,
+        NETWORK_SHARE_UNSUPPORTED,
         PLAN_FAILED,
         FOLDER_UNSAFE,
         OWNERSHIP_CHANGED,
@@ -300,6 +306,49 @@ fn conflict_io_error(error: std::io::Error) -> AppError {
     refused(reason, message)
 }
 
+/// Why a conflict path on a network share is not consolidated: nothing is
+/// there, the share gave no answer, or the path is there and the safeguards a
+/// disposal rests on cannot be kept on a share. One stat of the share, or none
+/// when the share is not connected.
+async fn share_conflict_refusal(path: &std::path::Path) -> AppError {
+    let (reason, message) = match Disk::process().read_name(path).await {
+        Ok(read) => match read.kind {
+            EntryKind::File | EntryKind::Directory => (
+                refusal::NETWORK_SHARE_UNSUPPORTED,
+                "Folders on a network share cannot be consolidated",
+            ),
+            EntryKind::Symlink | EntryKind::Other => (
+                refusal::FOLDER_UNSAFE,
+                "Only regular files and directories may be consolidated",
+            ),
+        },
+        Err(fault) => match fault.cause() {
+            PathFaultCause::Missing => (
+                refusal::PATH_MISSING,
+                "A conflict file or folder no longer exists",
+            ),
+            PathFaultCause::AccessDenied => (
+                refusal::PATH_PERMISSION_DENIED,
+                "Scryer cannot access a conflict file or folder",
+            ),
+            PathFaultCause::ShareNotConnected
+            | PathFaultCause::HostUnreachable
+            | PathFaultCause::ConnectionRefused
+            | PathFaultCause::TimedOut
+            | PathFaultCause::ConnectionLost
+            | PathFaultCause::SignInRefused
+            | PathFaultCause::ShareNotFound
+            | PathFaultCause::Other => (
+                refusal::PATH_IO_FAILED,
+                "A conflict file or folder could not be read",
+            ),
+        },
+    };
+    refused(reason, message)
+}
+
+/// Every conflict folder passes here before anything in it is listed, so a
+/// folder on a network share is refused before the walk and the disposal.
 #[allow(clippy::disallowed_methods)] // disk-guard: io-kind refusals
 async fn conflict_path_metadata(path: &str) -> AppResult<std::fs::Metadata> {
     if !crate::stored_paths::stored_path_is_native(path) {
@@ -309,9 +358,20 @@ async fn conflict_path_metadata(path: &str) -> AppResult<std::fs::Metadata> {
         ));
     }
     let path = stored_path_to_path_buf(path);
-    let metadata = tokio::fs::symlink_metadata(&path)
-        .await
-        .map_err(conflict_io_error)?;
+    if Disk::process().is_on_network_share(&path) {
+        return Err(share_conflict_refusal(&path).await);
+    }
+    let metadata = match tokio::fs::symlink_metadata(&path).await {
+        Ok(metadata) => metadata,
+        // A share that is not connected says nothing about the folder.
+        Err(error)
+            if error.kind() == std::io::ErrorKind::NotFound
+                && path.starts_with(scryer_disk::NETWORK_ROOT) =>
+        {
+            return Err(share_conflict_refusal(&path).await);
+        }
+        Err(error) => return Err(conflict_io_error(error)),
+    };
     if metadata.file_type().is_symlink() || !(metadata.is_file() || metadata.is_dir()) {
         return Err(refused(
             refusal::FOLDER_UNSAFE,
@@ -3685,6 +3745,65 @@ impl AppUseCase {
 mod hardlink_disposal_tests {
     use super::super::resolution::{FileResolution, ResolutionDisposition};
     use super::*;
+
+    async fn conflict_path_reason(path: &std::path::Path) -> Option<&'static str> {
+        conflict_path_metadata(&path_to_stored_string(path))
+            .await
+            .expect_err("a share path is refused")
+            .validation_reason()
+    }
+
+    #[tokio::test]
+    async fn a_conflict_path_on_a_share_is_refused_for_what_is_true_of_it() {
+        use crate::disk::test_support::{CallRefusal, ShareCall, TestShare};
+        let share = TestShare::mount();
+        share.put_file("movies/Fixture Movie (2000)/Fixture Movie.mkv", b"media");
+        let folder = share.path("movies/Fixture Movie (2000)");
+
+        for present in [folder.clone(), folder.join("Fixture Movie.mkv")] {
+            share.reset_calls();
+            assert_eq!(
+                conflict_path_reason(&present).await,
+                Some(refusal::NETWORK_SHARE_UNSUPPORTED)
+            );
+            assert_eq!(share.calls(ShareCall::Stat), 1);
+            assert_eq!(share.total_calls(), 1);
+        }
+        assert_eq!(
+            conflict_path_reason(&share.path("movies/Fixture Movie (2001)")).await,
+            Some(refusal::PATH_MISSING)
+        );
+        for (refused, reason) in [
+            (CallRefusal::TimedOut, refusal::PATH_IO_FAILED),
+            (CallRefusal::AccessDenied, refusal::PATH_PERMISSION_DENIED),
+        ] {
+            share.refuse(ShareCall::Stat, Some(refused));
+            assert_eq!(conflict_path_reason(&folder).await, Some(reason));
+        }
+        share.refuse(ShareCall::Stat, None);
+        assert_eq!(
+            conflict_path_reason(std::path::Path::new(
+                "/smb/fixture-absent.invalid/media/Fixture Movie (2000)"
+            ))
+            .await,
+            Some(refusal::PATH_IO_FAILED)
+        );
+        assert_eq!(
+            share
+                .file_bytes("movies/Fixture Movie (2000)/Fixture Movie.mkv")
+                .as_deref(),
+            Some(b"media".as_slice())
+        );
+    }
+
+    #[tokio::test]
+    async fn a_missing_local_conflict_path_is_missing() {
+        let temp = tempfile::tempdir().unwrap();
+        assert_eq!(
+            conflict_path_reason(&temp.path().join("Fixture Movie (2000)")).await,
+            Some(refusal::PATH_MISSING)
+        );
+    }
 
     #[tokio::test]
     async fn disposal_intent_accepts_only_its_own_unlink_and_historical_content() {

@@ -419,14 +419,15 @@ impl LibraryScanCoordinator {
         self.append_events(events).await;
     }
 
-    pub(crate) async fn fail(&self) {
+    /// End the session as failed, with the reason code of what ended it.
+    pub(crate) async fn fail(&self, reason: Option<&'static str>) {
         let mut events = self.take_pending_delta_events().await;
         let failed_session = self
             .app
             .runtime
             .library
             .library_scan_tracker
-            .fail_session(self.session_id())
+            .fail_session_with_reason(self.session_id(), reason)
             .await;
         self.app
             .clear_library_scan_cancellation_token(self.session_id())
@@ -448,6 +449,7 @@ impl LibraryScanCoordinator {
             DomainEventPayload::LibraryScanFailed(LibraryScanFailedEventData {
                 session_id: self.session_id.clone(),
                 error_message: "library scan failed".to_string(),
+                reason: reason.map(str::to_string),
             }),
         ));
         self.append_events(events).await;

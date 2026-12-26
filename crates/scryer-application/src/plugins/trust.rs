@@ -54,8 +54,9 @@ pub async fn verify_signed_blob(
 
 pub async fn prime_sigstore_trust_roots() -> AppResult<()> {
     install_embedded_trust_snapshot()?;
-    scryer_outbound_http::install_default_rustls_provider();
-    artifact_trust::prime_sigstore_trust_roots()
+    // Over Scryer's own client, so the fetch checks certificates the way
+    // every other outbound call does on this platform.
+    artifact_trust::prime_sigstore_trust_roots_with(scryer_outbound_http::generic_reqwest_client())
         .await
         .map_err(map_trust_error)
 }

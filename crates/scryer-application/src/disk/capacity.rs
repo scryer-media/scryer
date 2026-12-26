@@ -128,6 +128,17 @@ impl CapacityDisk for SystemDisk {
     }
 }
 
+/// Bytes available and in total on the volume `path` lies on, taken through
+/// the process's capacity owner, which bounds, shares and caches the call;
+/// `None` when the volume cannot be inspected. For a screen that shows the
+/// figures of a folder that is not a library root. Blocks on the disk call:
+/// call it only from a blocking thread.
+pub fn folder_space_blocking(path: &Path) -> Option<(i64, i64)> {
+    let space = StorageCapacity::process().refresh_blocking(path).ok()?;
+    let (available, total) = capacity_values(space)?;
+    Some((available, total))
+}
+
 /// Bytes free on `path`'s volume from the process sampler's newest current
 /// sample, read from its cache alone; `None` until one exists.
 pub fn sampled_available_bytes(path: &str, now: DateTime<Utc>) -> Option<i64> {

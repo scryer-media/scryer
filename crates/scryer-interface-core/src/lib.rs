@@ -71,6 +71,9 @@ pub struct AuthRuntimeStateHandle {
     epoch_tx: watch::Sender<u64>,
     user_revocations: Arc<Mutex<UserRevocationState>>,
     local_login_bypass_disabled: bool,
+    /// An app runs this instance on a phone or TV: other devices get in by
+    /// pairing with the code on its screen, not by signing in.
+    pairs_devices: bool,
 }
 
 /// How many recent per-user revocations are remembered for connections that
@@ -163,7 +166,19 @@ impl AuthRuntimeStateHandle {
             epoch_tx,
             user_revocations: Arc::new(Mutex::new(UserRevocationState::default())),
             local_login_bypass_disabled,
+            pairs_devices: false,
         }
+    }
+
+    /// Marks an instance that an app runs on a phone or TV.
+    pub fn with_device_pairing(mut self, pairs_devices: bool) -> Self {
+        self.pairs_devices = pairs_devices;
+        self
+    }
+
+    /// Whether other devices get in by pairing with a code.
+    pub fn pairs_devices(&self) -> bool {
+        self.pairs_devices
     }
 
     pub async fn initial_authentication_state(
@@ -474,6 +489,17 @@ pub struct RequestHost(pub Option<String>);
 /// Absent from schema-level and WebSocket contexts.
 #[derive(Clone)]
 pub struct RequestOidcCodeBinding(pub Option<String>);
+
+/// What the HTTP request's client says it is, cut to a bounded length.
+/// Free text from the client: a label, never a decision. Absent from
+/// schema-level and WebSocket contexts.
+#[derive(Clone)]
+pub struct RequestUserAgent(pub Option<String>);
+
+pub fn request_user_agent_from_ctx(ctx: &Context<'_>) -> Option<String> {
+    ctx.data_opt::<RequestUserAgent>()
+        .and_then(|user_agent| user_agent.0.clone())
+}
 
 pub fn oidc_code_binding_from_ctx(ctx: &Context<'_>) -> Option<String> {
     ctx.data_opt::<RequestOidcCodeBinding>()

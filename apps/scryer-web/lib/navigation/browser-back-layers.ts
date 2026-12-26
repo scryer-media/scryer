@@ -1,4 +1,5 @@
 import { BackLayers, type BackLayer } from "@/lib/navigation/back-layers";
+import { isAndroidApp } from "@/lib/utils/tv-setup";
 
 type RouterLike = {
   state: {
@@ -9,7 +10,22 @@ type RouterLike = {
   subscribe: (listener: () => void) => () => void;
 };
 
+declare global {
+  interface Window {
+    /** Asked by the Android app on Back; true when the page used the press. */
+    scryerBack?: () => boolean;
+  }
+}
+
+/**
+ * A menu is a short list of choices over the page. The browser's back button
+ * passes it by; the Android app's Back closes it like any other layer.
+ */
+export type BackLayerKind = "panel" | "menu";
+
 const TRAVERSAL_EXPIRY_MS = 1000;
+
+const inAndroidApp = isAndroidApp(window.navigator.userAgent);
 
 let backLayers: BackLayers | null = null;
 
@@ -28,6 +44,7 @@ export function installBackLayers(): { connect: (router: RouterLike) => void } {
   return {
     connect(router) {
       const layers = new BackLayers({
+        keepsEntries: !inAndroidApp,
         history: window.history,
         routerEntry: () => {
           const { location } = router.state;
@@ -40,6 +57,7 @@ export function installBackLayers(): { connect: (router: RouterLike) => void } {
         expire: (run) => void window.setTimeout(run, TRAVERSAL_EXPIRY_MS),
       });
       backLayers = layers;
+      if (inAndroidApp) window.scryerBack = () => layers.back();
       router.subscribe(() =>
         layers.navigated(router.state.historyAction === "PUSH"),
       );
@@ -48,12 +66,17 @@ export function installBackLayers(): { connect: (router: RouterLike) => void } {
 }
 
 /**
- * Registers an open layer with the back button. Phones and tablets only: with
- * a mouse, back keeps its usual meaning.
+ * Registers an open layer with the back button: every layer in the Android
+ * app, on a television too, and panels on phones and tablets. With a mouse,
+ * back keeps its usual meaning.
  */
-export function addBackLayer(layer: BackLayer): () => void {
-  if (!backLayers || !window.matchMedia("(pointer: coarse)").matches) {
-    return () => {};
-  }
-  return backLayers.add(layer);
+export function addBackLayer(
+  layer: BackLayer,
+  kind: BackLayerKind,
+): () => void {
+  if (!backLayers) return () => {};
+  const takesBack =
+    inAndroidApp ||
+    (kind === "panel" && window.matchMedia("(pointer: coarse)").matches);
+  return takesBack ? backLayers.add(layer) : () => {};
 }

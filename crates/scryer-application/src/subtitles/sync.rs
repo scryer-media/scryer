@@ -370,6 +370,8 @@ async fn align_subtitle(
     targets: SyncTargets,
     media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
 ) -> AppResult<(SyncResult, Option<(Vec<u8>, Access)>)> {
+    // The engine opens the video itself, from its folder on a local disk.
+    crate::media::probe::require_local_file(video_path)?;
     let audio_language = targets.audio.as_ref().map(|audio| audio.language.clone());
     let prepared = prepare_subtitle_sync_job_blocking(
         video_path.to_path_buf(),
@@ -1207,6 +1209,41 @@ mod tests {
         let jobs = client.jobs.lock().unwrap();
         assert_eq!(jobs[0].audio_language.as_deref(), Some("jpn"));
         assert_eq!(jobs[0].expected_codec, Some(SubtitleSyncAudioCodec::Eac3));
+    }
+
+    /// The engine opens the video's folder itself, which it cannot do on a
+    /// share: it is refused with a reason and the engine is never started.
+    #[tokio::test]
+    async fn a_video_on_a_network_share_is_refused_before_the_engine_runs() {
+        let share = scryer_disk::test_support::TestShare::mount();
+        share.put_file("Movies/synthetic.mkv", b"synthetic video");
+        let original = b"1\n00:00:01,000 --> 00:00:02,000\nHello\n".to_vec();
+        let client = Arc::new(RecordingSubtitleSyncClient::default());
+        share.reset_calls();
+
+        let refused = preview_subtitle_sync(
+            &share.path("Movies/synthetic.mkv"),
+            &share.path("Movies/synthetic.eng.srt"),
+            original,
+            60,
+            Some(client.clone()),
+            true,
+            SyncTargets {
+                reference: None,
+                audio: None,
+            },
+            None,
+        )
+        .await
+        .err()
+        .expect("a refusal");
+
+        assert_eq!(
+            refused.reason(),
+            Some("NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED")
+        );
+        assert!(client.jobs.lock().unwrap().is_empty());
+        assert_eq!(share.total_calls(), 0);
     }
 
     #[test]

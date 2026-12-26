@@ -4187,6 +4187,23 @@ pub mod fs_safety {
     /// A configured media root is empty.
     pub const CONFIGURED_MEDIA_ROOT_EMPTY: &str =
         crate::FsSafetyReason::ConfiguredMediaRootEmpty.code();
+    /// The path is on a network share that is not connected, so nothing is
+    /// known about the file and nothing was changed.
+    pub const NETWORK_SHARE_NOT_CONNECTED: &str =
+        crate::FsSafetyReason::NetworkShareNotConnected.code();
+    /// The server refused this account, or refused it the path.
+    pub const NETWORK_SHARE_ACCESS_DENIED: &str =
+        crate::FsSafetyReason::NetworkShareAccessDenied.code();
+    /// The server did not answer, refused the connection or lost it, or no
+    /// longer has the share.
+    pub const NETWORK_SHARE_UNREACHABLE: &str =
+        crate::FsSafetyReason::NetworkShareUnreachable.code();
+    /// The share answered, but not what is at the path.
+    pub const NETWORK_SHARE_UNREADABLE: &str = crate::FsSafetyReason::NetworkShareUnreadable.code();
+    /// A share does not say whether a file has other hard links, which this
+    /// removal has to know.
+    pub const NETWORK_SHARE_LINK_COUNT_UNKNOWN: &str =
+        crate::FsSafetyReason::NetworkShareLinkCountUnknown.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         CONFIGURED_MEDIA_ROOT_UNAVAILABLE,
@@ -4194,6 +4211,11 @@ pub mod fs_safety {
         CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY,
         CONFIGURED_MEDIA_ROOT_UNREADABLE,
         CONFIGURED_MEDIA_ROOT_EMPTY,
+        NETWORK_SHARE_NOT_CONNECTED,
+        NETWORK_SHARE_ACCESS_DENIED,
+        NETWORK_SHARE_UNREACHABLE,
+        NETWORK_SHARE_UNREADABLE,
+        NETWORK_SHARE_LINK_COUNT_UNKNOWN,
     ];
 }
 
@@ -7099,6 +7121,9 @@ pub mod import {
     /// Archive source must not be a symlink.
     pub const ARCHIVE_SOURCE_SYMLINK_FORBIDDEN: &str =
         crate::ImportReason::ArchiveSourceSymlinkForbidden.code();
+    /// The archives lie on a network share, where they cannot be extracted.
+    pub const ARCHIVE_SOURCE_ON_NETWORK_SHARE: &str =
+        crate::ImportReason::ArchiveSourceOnNetworkShare.code();
     /// The download holds more than 256 archive sets.
     pub const DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS: &str =
         crate::ImportReason::DownloadHoldsMoreArchiveSets.code();
@@ -7279,6 +7304,10 @@ pub mod import {
     /// Payload directory ownership is unverified; refusing shared-directory deletion.
     pub const PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED: &str =
         crate::ImportReason::PayloadDirectoryOwnershipUnverified.code();
+    /// The network share folder a download was imported from no longer resolves
+    /// to the location that was saved, so its files are kept.
+    pub const PAYLOAD_SHARE_LOCATION_UNRESOLVED: &str =
+        crate::ImportReason::PayloadShareLocationUnresolved.code();
     /// The download client payload path is not a file, directory, or symlink.
     pub const DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK: &str =
         crate::ImportReason::DownloadClientPayloadPathNotFileDirectorySymlink.code();
@@ -7520,6 +7549,7 @@ pub mod import {
         ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY,
         ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT,
         ARCHIVE_SOURCE_SYMLINK_FORBIDDEN,
+        ARCHIVE_SOURCE_ON_NETWORK_SHARE,
         DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS,
         ARCHIVE_SOURCE_METADATA_EXCEEDS_ENTRY_LIMIT,
         ARCHIVE_SOURCE_METADATA_MUST_IDENTIFY_REGULAR_FILE,
@@ -7581,6 +7611,7 @@ pub mod import {
         FILE_PAYLOAD_OWNERSHIP_UNVERIFIED,
         FILE_PAYLOAD_CHANGED_SINCE_IMPORT,
         PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED,
+        PAYLOAD_SHARE_LOCATION_UNRESOLVED,
         DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK,
         DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_CHECKPOINT_NOT_DIRECTORY,
         DOWNLOAD_CLIENT_PAYLOAD_PATH_OUTSIDE_OUTPUT_ROOT,
@@ -7605,6 +7636,9 @@ pub mod import {
 
     /// The path where a failed copy was kept.
     pub const KEPT_PATH_FACT: &str = "keptPath";
+    /// Why an import's source could not be read: a code of
+    /// `scryer_domain::ImportSourceFault`.
+    pub const SOURCE_FAULT_FACT: &str = "sourceFault";
     /// The quality profile key a refusal is about; empty for the main profile.
     pub const PROFILE_SLOT_FACT: &str = "profileSlot";
 
@@ -7630,6 +7664,7 @@ pub mod import {
     /// Every refusal fact key this area publishes.
     pub const ALL_FACTS: &[&str] = &[
         KEPT_PATH_FACT,
+        SOURCE_FAULT_FACT,
         PROFILE_SLOT_FACT,
         DISC_CANDIDATE_COUNT_FACT,
         DISC_TOP_DURATIONS_FACT,
@@ -8474,6 +8509,10 @@ mod tests {
             ("ACQUISITION_", acquisition::ALL),
             ("STANDBY_", standby::ALL),
             ("LOCATION_", location::ALL),
+            (
+                "LOCATION_CONFLICT_",
+                crate::location::conflicts::refusal::ALL,
+            ),
             ("PLUGIN_", plugins::ALL),
             ("PORTS_", ports::ALL),
             ("FOLDER_OWNERSHIP_", folder_ownership::ALL),

@@ -33,6 +33,7 @@ export const checkStoredNetworkShareMutation = `mutation CheckStoredNetworkShare
   checkStoredNetworkShare(id: $id) {
     totalBytes
     availableBytes
+    protection
   }
 }`;
 

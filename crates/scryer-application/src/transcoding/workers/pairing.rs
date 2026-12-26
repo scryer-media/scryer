@@ -248,7 +248,10 @@ impl ComparedKind for WorkerPairing {
     fn refused(condition: PairingCondition) -> AppError {
         match condition {
             PairingCondition::Busy => PairingReason::Busy.refusal(),
-            PairingCondition::NotFound => PairingReason::NotFound.refusal(),
+            // A worker types no code, so the last two are never met.
+            PairingCondition::NotFound
+            | PairingCondition::WrongCode
+            | PairingCondition::Paused { .. } => PairingReason::NotFound.refusal(),
             PairingCondition::CommitmentMismatch => PairingReason::CommitmentMismatch.refusal(),
             PairingCondition::NoRandomness => {
                 AppError::Repository("could not generate pairing randomness".to_string())

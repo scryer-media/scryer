@@ -433,6 +433,8 @@ async fn host_payload_fixture(
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: tracked.client_type.clone(),
@@ -1967,6 +1969,474 @@ async fn host_cleanup_in_an_unproven_directory_removes_only_scryer_imported_file
     assert_eq!(client.deleted_requests.lock().await.len(), 1);
 }
 
+const SHARE_COMPLETE: &str = "downloads/complete";
+const SHARE_JOB: &str = "downloads/complete/Fixture.Movie.2000.1080p-GRP";
+const SHARE_VIDEO: &str = "downloads/complete/Fixture.Movie.2000.1080p-GRP/fixture.mkv";
+const SHARE_NEIGHBOUR: &str = "downloads/complete/Other.Fixture.2001-GRP/other.mkv";
+
+/// A finished NZBGet job whose folder is on a share Scryer reaches itself.
+async fn share_payload_fixture(
+    client: &Arc<StubDownloadClient>,
+) -> (
+    AppUseCase,
+    TrackedDownload,
+    scryer_disk::test_support::TestShare,
+) {
+    let (app, user, _) = bootstrap_with_torrent_clients(client.clone());
+    let config = create_enabled_download_client_config(&app, &user, "NZBGet", "nzbget").await;
+    set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, true).await;
+    let title = movie_title(&app, &user, "Fixture.Movie.2000.1080p-GRP").await;
+    let tracked = tracked_for(
+        &config.id,
+        "nzbget",
+        "share-job",
+        &title,
+        TrackedDownloadState::Imported,
+        true,
+    );
+    let (_local, _) = host_payload_fixture(&app, &user, client, &tracked).await;
+    let share = scryer_disk::test_support::TestShare::mount();
+    share.put_file(SHARE_VIDEO, b"synthetic video");
+    share.put_file(SHARE_NEIGHBOUR, b"someone else's");
+    configure_host_cleanup_root(&app, &user, &config.id, &share.path(SHARE_COMPLETE)).await;
+    client.completed_downloads.lock().await[0].dest_dir =
+        share.path(SHARE_JOB).display().to_string();
+    share.reset_calls();
+    (app, tracked, share)
+}
+
+async fn clean_up_share_payload(
+    app: &AppUseCase,
+    tracked: &TrackedDownload,
+) -> crate::import::import::TerminalDownloadCleanup {
+    crate::import::import::reconcile_terminal_download_cleanup_for_tracked(
+        app,
+        tracked,
+        tracked.state,
+        None,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn host_cleanup_removes_a_payload_on_a_share_and_leaves_its_neighbours() {
+    use scryer_disk::test_support::ShareCall;
+    let client = Arc::new(StubDownloadClient::default());
+    let (app, tracked, share) = share_payload_fixture(&client).await;
+
+    let cleanup = clean_up_share_payload(&app, &tracked).await;
+
+    assert_eq!(cleanup, TerminalDownloadCleanupOutcome::Removed);
+    assert_eq!(
+        cleanup.payload,
+        Some(crate::import::import::HostPayloadDisposition::Removed)
+    );
+    assert_eq!(
+        share.names(SHARE_COMPLETE),
+        Some(vec!["Other.Fixture.2001-GRP".to_owned()])
+    );
+    assert!(share.file_bytes(SHARE_NEIGHBOUR).is_some());
+    assert_eq!(client.deleted_requests.lock().await.len(), 1);
+    // The output root, the job folder, the file's record; then before the
+    // removal the job folder twice and the file.
+    assert_eq!(share.calls(ShareCall::Stat), 6);
+    // The output root holds something; the job folder's names.
+    assert_eq!(share.calls(ShareCall::List), 2);
+    assert_eq!(share.calls(ShareCall::ListMore), 3);
+    assert_eq!(share.calls(ShareCall::RemoveFile), 1);
+    // The job folder and the cleanup's own marker folder.
+    assert_eq!(share.calls(ShareCall::CreateFolder), 1);
+    assert_eq!(share.calls(ShareCall::RemoveFolder), 2);
+    assert_eq!(share.total_calls(), 15);
+}
+
+#[tokio::test]
+async fn host_cleanup_tells_a_payload_gone_from_a_share_from_an_unreachable_one() {
+    use crate::import::import::{HostPayloadDisposition, HostPayloadFound, remove_host_payload};
+    let client = Arc::new(StubDownloadClient::default());
+    let (app, tracked, share) = share_payload_fixture(&client).await;
+    let clean = || {
+        remove_host_payload(
+            &app,
+            Some(&tracked.download_id),
+            &tracked.client_id,
+            "nzbget",
+            "share-job",
+            None,
+            None,
+            None,
+        )
+    };
+
+    share.refuse_connections(Some(
+        scryer_disk::test_support::ConnectRefusal::HostUnreachable,
+    ));
+    assert!(clean().await.is_err());
+    assert_eq!(
+        clean_up_share_payload(&app, &tracked).await,
+        TerminalDownloadCleanupOutcome::RetryableFailure
+    );
+    assert!(client.deleted_requests.lock().await.is_empty());
+    share.refuse_connections(None);
+    assert!(share.file_bytes(SHARE_VIDEO).is_some());
+
+    let report = clean().await.unwrap().expect("a known payload");
+    assert_eq!(report.found, HostPayloadFound::Present);
+    assert_eq!(report.disposition, HostPayloadDisposition::Removed);
+    assert_eq!(share.file_bytes(SHARE_VIDEO), None);
+
+    let report = clean().await.unwrap().expect("a known payload");
+    assert_eq!(report.found, HostPayloadFound::AlreadyGone);
+    assert_eq!(report.disposition, HostPayloadDisposition::Removed);
+    assert!(share.file_bytes(SHARE_NEIGHBOUR).is_some());
+}
+
+/// With no output root configured nothing but the payload's own reads can
+/// tell that the share is away, and they must not read it as gone.
+#[tokio::test]
+async fn host_cleanup_never_settles_a_payload_on_a_share_that_is_away() {
+    let client = Arc::new(StubDownloadClient::default());
+    let (app, tracked, share) = share_payload_fixture(&client).await;
+    let user = app.find_or_create_default_user().await.unwrap();
+    app.update_download_client_config(
+        &user,
+        crate::DownloadClientConfigUpdate {
+            id: tracked.client_id.clone(),
+            config_json: Some(serde_json::json!({"remote_path_mappings": ""}).to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    drop(share);
+
+    let cleanup = clean_up_share_payload(&app, &tracked).await;
+
+    assert_eq!(cleanup, TerminalDownloadCleanupOutcome::RetryableFailure);
+    assert_eq!(cleanup.payload, None);
+    assert!(client.deleted_requests.lock().await.is_empty());
+}
+
+/// The shares Scryer holds, changed by a test while the app runs.
+struct HeldShares(std::sync::Mutex<Vec<crate::disk::network_shares::NetworkShareRecord>>);
+
+impl HeldShares {
+    fn hold(&self, shares: Vec<crate::disk::network_shares::NetworkShareRecord>) {
+        *self.0.lock().unwrap() = shares;
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::disk::network_shares::NetworkShareRepository for HeldShares {
+    async fn list(&self) -> AppResult<Vec<crate::disk::network_shares::NetworkShareRecord>> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+
+    async fn get(
+        &self,
+        id: &str,
+    ) -> AppResult<Option<crate::disk::network_shares::NetworkShareRecord>> {
+        let held = self.0.lock().unwrap();
+        Ok(held.iter().find(|share| share.id == id).cloned())
+    }
+
+    async fn create(
+        &self,
+        _record: &crate::disk::network_shares::NetworkShareRecord,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn update_account(
+        &self,
+        _record: &crate::disk::network_shares::NetworkShareRecord,
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn delete(&self, _id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+}
+
+/// A finished Weaver job Weaver sent to a share Scryer holds. A folder of the
+/// same name is on this host where Weaver reports its own output folder; it
+/// is not this download's.
+struct ReportedShareJob {
+    app: AppUseCase,
+    user: User,
+    tracked: TrackedDownload,
+    share: scryer_disk::test_support::TestShare,
+    held: Arc<HeldShares>,
+    record: crate::disk::network_shares::NetworkShareRecord,
+    local: tempfile::TempDir,
+    local_job: std::path::PathBuf,
+}
+
+impl ReportedShareJob {
+    async fn start(client: &Arc<StubDownloadClient>) -> Self {
+        let (mut app, user, _) = bootstrap_with_torrent_clients(client.clone());
+        let config = create_enabled_download_client_config(&app, &user, "Weaver", "weaver").await;
+        set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, true).await;
+        let title = movie_title(&app, &user, "Fixture.Movie.2000.1080p-GRP").await;
+        let mut tracked = tracked_for(
+            &config.id,
+            "weaver",
+            "4242",
+            &title,
+            TrackedDownloadState::Imported,
+            true,
+        );
+        // A Weaver NZB row states its protocol.
+        tracked.client_item.client_job_protocol = Some(scryer_domain::ClientJobProtocol::Usenet);
+        tracked.job_protocol = crate::tracked_downloads::DownloadJobProtocol::Usenet;
+        let (local, local_job) = host_payload_fixture(&app, &user, client, &tracked).await;
+        let share = scryer_disk::test_support::TestShare::mount();
+        share.put_file(SHARE_VIDEO, b"synthetic video");
+        share.put_file(SHARE_NEIGHBOUR, b"someone else's");
+        let host = share
+            .root()
+            .parent()
+            .and_then(|server| server.file_name())
+            .and_then(|name| name.to_str())
+            .expect("the share's server")
+            .to_owned();
+        let record = crate::disk::network_shares::NetworkShareRecord {
+            id: "held-share".into(),
+            host: host.clone(),
+            port: 445,
+            share: "media".into(),
+            username: String::new(),
+            password: String::new(),
+            domain: String::new(),
+            require_encryption: false,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        };
+        let held = Arc::new(HeldShares(std::sync::Mutex::new(vec![record.clone()])));
+        app.services.catalog.network_shares = held.clone();
+        client.completed_downloads.lock().await[0].output_share =
+            Some(scryer_domain::DownloadOutputShare {
+                share_id: 3,
+                host,
+                share: "media".into(),
+                path: SHARE_JOB.into(),
+            });
+        let job = Self {
+            app,
+            user,
+            tracked,
+            share,
+            held,
+            record,
+            local,
+            local_job,
+        };
+        job.map_paths("").await;
+        job
+    }
+
+    async fn map_paths(&self, mappings: &str) {
+        self.app
+            .update_download_client_config(
+                &self.user,
+                crate::DownloadClientConfigUpdate {
+                    id: self.tracked.client_id.clone(),
+                    config_json: Some(
+                        serde_json::json!({"remote_path_mappings": mappings}).to_string(),
+                    ),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    /// The row an import works on.
+    async fn settled(&self, client: &StubDownloadClient) -> scryer_domain::CompletedDownload {
+        let mut row = client.completed_downloads.lock().await[0].clone();
+        crate::download_client_path_mappings::settle_completed_download_path(&self.app, &mut row)
+            .await;
+        row
+    }
+
+    /// Records a finished import of the download, asked for with `payload`.
+    async fn record_import(&mut self, payload: String) {
+        let imports = record_completed_download_import(&mut self.app, &self.tracked).await;
+        imports.records.lock().await[0].payload_json = payload;
+    }
+
+    async fn clean(
+        &self,
+        planned: Option<serde_json::Value>,
+    ) -> AppResult<Option<crate::import::import::HostPayloadCleanupReport>> {
+        crate::import::import::remove_host_payload(
+            &self.app,
+            Some(&self.tracked.download_id),
+            &self.tracked.client_id,
+            "weaver",
+            "4242",
+            None,
+            None,
+            planned,
+        )
+        .await
+    }
+
+    fn assert_share_job_kept(&self) {
+        assert!(self.share.file_bytes(SHARE_VIDEO).is_some());
+        assert!(self.share.file_bytes(SHARE_NEIGHBOUR).is_some());
+    }
+
+    fn assert_only_the_share_job_is_gone(&self) {
+        // Nothing of Scryer's own is left beside it either.
+        assert_eq!(
+            self.share.names(SHARE_COMPLETE),
+            Some(vec!["Other.Fixture.2001-GRP".to_owned()])
+        );
+        assert!(self.share.file_bytes(SHARE_NEIGHBOUR).is_some());
+        assert!(self.local_job.join("movie.mkv").exists());
+    }
+}
+
+#[tokio::test]
+async fn host_cleanup_removes_the_job_folder_on_the_share_the_client_names() {
+    let client = Arc::new(StubDownloadClient::default());
+    let job = ReportedShareJob::start(&client).await;
+
+    let cleanup = clean_up_share_payload(&job.app, &job.tracked).await;
+
+    assert_eq!(cleanup, TerminalDownloadCleanupOutcome::Removed);
+    assert_eq!(
+        cleanup.payload,
+        Some(crate::import::import::HostPayloadDisposition::Removed)
+    );
+    job.assert_only_the_share_job_is_gone();
+}
+
+/// The import read the share, and then the share was removed or a second one
+/// matches: the client's own path is not cleaned up in its place.
+#[tokio::test]
+async fn host_cleanup_keeps_everything_when_the_import_share_no_longer_resolves() {
+    use crate::import::import::HostPayloadDisposition;
+    for (manual, second_match) in [(false, false), (false, true), (true, false), (true, true)] {
+        let client = Arc::new(StubDownloadClient::default());
+        let mut job = ReportedShareJob::start(&client).await;
+        let row = job.settled(&client).await;
+        assert_eq!(row.dest_dir_origin, scryer_domain::DestDirOrigin::HeldShare);
+        let payload = if manual {
+            serde_json::json!({
+                "requested_by_user_id": null,
+                "title_id": null,
+                "download_client_item_id": "4242",
+                "client_type": "weaver",
+                "trusted_source_root": row.dest_dir,
+                "requested_at": "2026-01-01T00:00:00Z",
+            })
+            .to_string()
+        } else {
+            serde_json::to_string(&row).unwrap()
+        };
+        job.record_import(payload).await;
+        job.held.hold(if second_match {
+            let mut second = job.record.clone();
+            second.id = "second-share".into();
+            second.port = 1445;
+            vec![job.record.clone(), second]
+        } else {
+            Vec::new()
+        });
+
+        let Err(refusal) = job.clean(None).await else {
+            panic!("the cleanup is refused");
+        };
+        assert_eq!(
+            refusal.validation_reason(),
+            Some(crate::error_reasons::import::PAYLOAD_SHARE_LOCATION_UNRESOLVED)
+        );
+        let cleanup = clean_up_share_payload(&job.app, &job.tracked).await;
+        assert_eq!(cleanup.payload, Some(HostPayloadDisposition::Unverified));
+
+        // The client stops naming the share, as a downgraded one does.
+        client.completed_downloads.lock().await[0].output_share = None;
+        assert!(job.clean(None).await.is_err());
+
+        job.assert_share_job_kept();
+        assert!(job.local_job.join("movie.mkv").exists());
+    }
+}
+
+/// A saved plan names the folder on the share. A retry stays on it, also when
+/// the share is away for one attempt.
+#[tokio::test]
+async fn a_cleanup_retry_stays_on_the_share_its_plan_names() {
+    let client = Arc::new(StubDownloadClient::default());
+    let job = ReportedShareJob::start(&client).await;
+    let plan = serde_json::json!({
+        "completed": job.settled(&client).await,
+        "payload_removed": false,
+    });
+
+    job.held.hold(Vec::new());
+    assert!(job.clean(Some(plan.clone())).await.is_err());
+    job.assert_share_job_kept();
+    assert!(job.local_job.join("movie.mkv").exists());
+
+    job.held.hold(vec![job.record.clone()]);
+    let report = job.clean(Some(plan)).await.unwrap().expect("a payload");
+    let on_the_share = job.share.path(SHARE_JOB).display().to_string();
+    assert_eq!(report.stored_checkpoint["target"], on_the_share);
+    assert_eq!(
+        report.stored_checkpoint["completed"]["dest_dir"],
+        on_the_share
+    );
+    assert_eq!(
+        report.stored_checkpoint["completed"]["dest_dir_origin"],
+        "held_share"
+    );
+    job.assert_only_the_share_job_is_gone();
+}
+
+/// A mapping that matches decides, and a client that names no share is
+/// cleaned up where it always was.
+#[tokio::test]
+async fn host_cleanup_uses_the_reported_path_when_mapped_or_when_no_share_is_named() {
+    for mapped in [true, false] {
+        let client = Arc::new(StubDownloadClient::default());
+        let job = ReportedShareJob::start(&client).await;
+        if mapped {
+            let root = job.local.path().display();
+            job.map_paths(&format!("{root} => {root}")).await;
+        } else {
+            client.completed_downloads.lock().await[0].output_share = None;
+        }
+
+        let report = job.clean(None).await.unwrap().expect("a payload");
+
+        assert_eq!(
+            report.disposition,
+            crate::import::import::HostPayloadDisposition::Removed
+        );
+        assert!(!job.local_job.exists());
+        job.assert_share_job_kept();
+    }
+}
+
+#[tokio::test]
+async fn an_import_path_found_on_a_share_is_the_same_when_settled_again() {
+    let client = Arc::new(StubDownloadClient::default());
+    let job = ReportedShareJob::start(&client).await;
+    let mut row = job.settled(&client).await;
+    let on_the_share = job.share.path(SHARE_JOB).display().to_string();
+    assert_eq!(row.dest_dir, on_the_share);
+
+    // Neither a mapping typed since nor the share's removal moves it.
+    job.map_paths("/ => /mnt/client").await;
+    job.held.hold(Vec::new());
+    crate::download_client_path_mappings::settle_completed_download_path(&job.app, &mut row).await;
+    assert_eq!(row.dest_dir, on_the_share);
+}
+
 #[tokio::test]
 async fn host_cleanup_gives_up_after_the_retry_budget_and_removes_the_entry() {
     let client = Arc::new(StubDownloadClient::default());
@@ -2460,6 +2930,8 @@ async fn verified_manual_import_without_a_binding_still_removes_the_client_job()
     set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, true).await;
     let title = movie_title(&app, &user, "Foreign Manual Import").await;
     let completed = scryer_domain::CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         // A Weaver NZB row states its protocol.
         client_job_protocol: Some(scryer_domain::ClientJobProtocol::Usenet),
         subtitle_paths: Vec::new(),
@@ -4057,6 +4529,8 @@ async fn a_usenet_import_retained_by_policy_still_stops_being_tracked() {
 
 fn completed_for(client_id: &str, client_type: &str, item_id: &str) -> CompletedDownload {
     CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: client_type.to_string(),
@@ -5097,6 +5571,8 @@ async fn rtorrent_cleanup_retries_entry_removal_after_deleting_the_mapped_payloa
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
@@ -5202,6 +5678,8 @@ async fn rtorrent_cleanup_refuses_to_delete_an_output_root() {
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
@@ -5270,6 +5748,8 @@ async fn rtorrent_cleanup_refuses_a_symlinked_payload_ancestor() {
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
@@ -5339,6 +5819,8 @@ async fn rtorrent_cleanup_allows_an_output_root_below_a_symlinked_ancestor() {
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
@@ -5412,6 +5894,8 @@ async fn rtorrent_cleanup_deletes_a_direct_completed_file() {
         .lock()
         .await
         .push(scryer_domain::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: None,
             subtitle_paths: Vec::new(),
             client_type: "rtorrent".to_string(),
@@ -6132,6 +6616,98 @@ async fn one_import_observes_the_client_once_and_the_next_import_observes_again(
         );
     })
     .await;
+}
+
+// ── what becomes of the source ────────────────────────────────────────────
+
+/// The fate of the files of one completed download, as an import of it reads
+/// it before placing them.
+async fn source_fate(
+    client_type: &str,
+    remove_completed: bool,
+    seeding: Option<DownloadSeedingSnapshot>,
+) -> crate::ImportSourceAfterImport {
+    let item_id = "fixture-download-1";
+    let client = Arc::new(StubDownloadClient::default());
+    let (app, user, _) = bootstrap_with_torrent_clients(client.clone());
+    let config = create_enabled_download_client_config(&app, &user, "Client", client_type).await;
+    set_download_client_cleanup_routing(&app, &user, "movie", &config.id, remove_completed, true)
+        .await;
+    let title = movie_title(&app, &user, "Fixture Movie").await;
+    if let Some(snapshot) = seeding {
+        let mut tracked = tracked_for(
+            &config.id,
+            client_type,
+            item_id,
+            &title,
+            TrackedDownloadState::ImportedSeeding,
+            true,
+        );
+        observed(snapshot, &mut tracked);
+        client.history_items.lock().await.push(tracked.client_item);
+    }
+    crate::seeding_gate::source_after_download_import(
+        &app,
+        &title.library_id,
+        &title.facet,
+        Some(&completed_for(&config.id, client_type, item_id)),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_usenet_source_is_disposable_only_when_its_completed_download_is_removed() {
+    use crate::ImportSourceAfterImport::{Disposable, Kept};
+
+    assert_eq!(source_fate("nzbget", true, None).await, Disposable);
+    assert_eq!(source_fate("nzbget", false, None).await, Kept);
+}
+
+#[tokio::test]
+async fn a_torrent_source_is_disposable_only_once_its_seeding_is_discharged() {
+    use crate::ImportSourceAfterImport::{Disposable, Kept};
+    let snapshot = |can_remove: bool, can_move_files: bool| DownloadSeedingSnapshot {
+        can_remove: Some(can_remove),
+        can_move_files: Some(can_move_files),
+        seed_ratio: Some(5.0),
+        ..DownloadSeedingSnapshot::default()
+    };
+
+    let discharged = Some(snapshot(true, true));
+    assert_eq!(
+        source_fate("qbittorrent", true, discharged.clone()).await,
+        Disposable
+    );
+    // The client keeps its completed downloads.
+    assert_eq!(source_fate("qbittorrent", false, discharged).await, Kept);
+    // Still seeding.
+    assert_eq!(
+        source_fate("qbittorrent", true, Some(snapshot(false, true))).await,
+        Kept
+    );
+    // The client still has the files open where they are.
+    assert_eq!(
+        source_fate("qbittorrent", true, Some(snapshot(true, false))).await,
+        Kept
+    );
+    // The client could not be asked.
+    assert_eq!(source_fate("qbittorrent", true, None).await, Kept);
+}
+
+#[tokio::test]
+async fn a_source_with_no_download_behind_it_is_kept() {
+    let (app, user, _) = bootstrap_with_torrent_clients(Arc::new(StubDownloadClient::default()));
+    let title = movie_title(&app, &user, "Fixture Movie").await;
+    assert_eq!(
+        crate::seeding_gate::source_after_download_import(
+            &app,
+            &title.library_id,
+            &title.facet,
+            None,
+        )
+        .await,
+        crate::ImportSourceAfterImport::Kept
+    );
 }
 
 // ── per-tick batching ─────────────────────────────────────────────────────
@@ -8503,6 +9079,7 @@ async fn a_refused_torrent_is_failed_then_seeds_to_its_goal_before_removal() {
             disc_copy_end: None,
             source_cleanup_failed: false,
             declared_extent: None,
+            source_fault: None,
         };
 
         let settled = crate::completed_download_handler::apply_import_result_with_completed(
@@ -9314,6 +9891,8 @@ async fn a_kept_disc_download_without_a_canonical_id_is_held_by_its_entry() {
             keep_as_disc_download(&imports).await;
         }
         let completed = scryer_domain::CompletedDownload {
+            output_share: None,
+            dest_dir_origin: scryer_domain::DestDirOrigin::Client,
             client_job_protocol: Some(scryer_domain::ClientJobProtocol::Usenet),
             subtitle_paths: Vec::new(),
             client_type: "weaver".into(),

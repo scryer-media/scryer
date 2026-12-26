@@ -15,17 +15,23 @@
 //!   own and takes its name when it is synced, or when its handle is
 //!   dropped. A name is therefore claimed when the file is complete, never
 //!   before; a name taken in between fails the write and keeps what took it.
+//! - **Copying** from one name on the share to another is made by the server
+//!   where it offers that, so the file's bytes never come here.
 //! - **Removal.** A file, an empty folder or a whole tree, as on a local
 //!   disk. A link is removed itself and never entered. The read-only
 //!   attribute refuses a removal unless the caller asked for it to be
 //!   cleared, and then it is cleared only after the refusal.
 //! - **Listings** carry kind, size and time, so nothing is asked per entry.
 
+mod calls;
+mod copying;
 mod driver;
 mod failure;
 mod file;
 mod finding;
 mod mounting;
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) mod testing;
 
 use std::ffi::OsString;
 use std::io::{self, Read};
@@ -35,6 +41,7 @@ use std::time::{Duration, SystemTime};
 
 use smb_share::{NamePolicy, ShareError, ShareName, SharePath};
 
+pub use self::calls::ShareCall;
 pub(crate) use self::driver::Connect;
 pub(crate) use self::driver::Link;
 pub(crate) use self::failure::ShareFailure;
@@ -44,7 +51,8 @@ pub(crate) use self::finding::find_servers;
 pub(crate) use self::mounting::{check, list_shares, problem_of};
 use super::backend::{
     ClaimedRenameFailed, DirEntries, DiskBackend, Extra, FolderHold, FolderOpen, HeldFolder,
-    Listing, RawEntry, RawStat, RawVisit, Refused, SyncOutcome, WriteFailure,
+    ListedFile, Listing, RawEntry, RawStat, RawVisit, Refused, ServerCopying, SyncOutcome,
+    WriteFailure,
 };
 use super::{Access, DiskFile, EntryKind, FileIdentity, Open, OpenMode, OwnerOnly, Replace};
 
@@ -88,7 +96,7 @@ impl ShareBackend {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn over(root: PathBuf, link: Link) -> Self {
         Self {
             root,
@@ -131,13 +139,16 @@ impl ShareBackend {
         let at = self.share_path(path)?;
         if at.components().is_empty() {
             self.link
-                .read(move |share| async move { share.free_space().await })?;
+                .read(ShareCall::FreeSpace, move |share| async move {
+                    share.free_space().await
+                })?;
             return Ok(folder_stat());
         }
-        let entry = self.link.read(move |share| {
+        let mut entry = self.link.read(ShareCall::Stat, move |share| {
             let at = at.clone();
             async move { share.stat(&at).await }
         })?;
+        entry.identity = self.link.numbers(entry.identity);
         Ok(stat_of(&entry))
     }
 
@@ -146,7 +157,7 @@ impl ShareBackend {
     }
 
     fn entries_at(&self, at: SharePath) -> io::Result<Entries> {
-        let listing = self.link.read(move |share| {
+        let listing = self.link.read(ShareCall::List, move |share| {
             let at = at.clone();
             async move { share.list(&at).await }
         })?;
@@ -236,13 +247,14 @@ impl Iterator for Entries {
 
     fn next(&mut self) -> Option<Self::Item> {
         loop {
-            if let Some(entry) = self.batch.next() {
+            if let Some(mut entry) = self.batch.next() {
+                entry.identity = self.link.numbers(entry.identity);
                 return Some(Ok(entry));
             }
             let listing = Arc::clone(self.listing.as_ref()?);
-            let next = self
-                .link
-                .wait(async move { listing.lock().await.next_batch().await });
+            let next = self.link.wait(ShareCall::ListMore, async move {
+                listing.lock().await.next_batch().await
+            });
             match next {
                 Ok(Some(batch)) => self.batch = batch.into_iter(),
                 Ok(None) => self.listing = None,
@@ -276,6 +288,16 @@ impl RawVisit for Visit {
     }
     fn len(&self) -> io::Result<u64> {
         Ok(self.0.size)
+    }
+    fn listed_file(&self) -> Option<ListedFile> {
+        let stat = stat_of(&self.0);
+        (stat.kind == EntryKind::File)
+            .then_some(stat.modified)
+            .flatten()
+            .map(|modified| ListedFile {
+                size: stat.len,
+                modified,
+            })
     }
 }
 
@@ -321,7 +343,11 @@ enum ReadOnly {
 
 impl ShareBackend {
     fn remove_once(&self, at: SharePath, what: Removed) -> io::Result<()> {
-        self.link.change(move |share| async move {
+        let call = match what {
+            Removed::File => ShareCall::RemoveFile,
+            Removed::EmptyFolder => ShareCall::RemoveFolder,
+        };
+        self.link.change(call, move |share| async move {
             match what {
                 Removed::File => share.remove_file(&at).await,
                 Removed::EmptyFolder => share.remove_empty_dir(&at).await,
@@ -342,7 +368,7 @@ impl ShareBackend {
             }
             other => return other,
         };
-        let cleared = self.link.change({
+        let cleared = self.link.change(ShareCall::ClearReadOnly, {
             let at = at.clone();
             move |share| async move { share.clear_read_only(&at).await }
         });
@@ -409,7 +435,9 @@ impl DiskBackend for ShareBackend {
     fn capacity(&self, _path: &Path) -> io::Result<crate::capacity::CapacityProbeReading> {
         let space = self
             .link
-            .read(move |share| async move { share.free_space().await })?;
+            .read(ShareCall::FreeSpace, move |share| async move {
+                share.free_space().await
+            })?;
         Ok(crate::capacity::CapacityProbeReading {
             space: crate::capacity::FilesystemSpace {
                 total_bytes: space.total_bytes,
@@ -526,7 +554,7 @@ impl DiskBackend for ShareBackend {
     /// such step, so it moves only to a name nothing holds.
     fn rename(&self, source: &Path, dest: &Path) -> io::Result<()> {
         let (from, to) = (self.share_path(source)?, self.share_path(dest)?);
-        let replaced = self.link.change({
+        let replaced = self.link.change(ShareCall::RenameReplacing, {
             let (from, to) = (from.clone(), to.clone());
             move |share| async move { share.rename_replace(&from, &to).await }
         });
@@ -536,7 +564,9 @@ impl DiskBackend for ShareBackend {
                     && self.entry(source)?.kind == EntryKind::Directory =>
             {
                 self.link
-                    .change(move |share| async move { share.rename_no_replace(&from, &to).await })
+                    .change(ShareCall::RenameOntoFreeName, move |share| async move {
+                        share.rename_no_replace(&from, &to).await
+                    })
             }
             other => other,
         }
@@ -545,7 +575,9 @@ impl DiskBackend for ShareBackend {
     fn rename_no_replace(&self, source: &Path, dest: &Path) -> io::Result<()> {
         let (from, to) = (self.share_path(source)?, self.share_path(dest)?);
         self.link
-            .change(move |share| async move { share.rename_no_replace(&from, &to).await })
+            .change(ShareCall::RenameOntoFreeName, move |share| async move {
+                share.rename_no_replace(&from, &to).await
+            })
     }
 
     /// The protocol's no-replace rename already refuses a destination that
@@ -558,7 +590,17 @@ impl DiskBackend for ShareBackend {
     fn hard_link(&self, source: &Path, dest: &Path) -> io::Result<()> {
         let (from, to) = (self.share_path(source)?, self.share_path(dest)?);
         self.link
-            .change(move |share| async move { share.hard_link(&from, &to).await })
+            .change(ShareCall::HardLink, move |share| async move {
+                share.hard_link(&from, &to).await
+            })
+    }
+
+    fn start_server_copy(
+        &self,
+        source: &Path,
+        dest: &Path,
+    ) -> io::Result<Option<Box<dyn ServerCopying>>> {
+        copying::start(&self.link, self.share_path(source)?, self.share_path(dest)?)
     }
 
     fn symlink(&self, _target: &Path, _at: &Path) -> io::Result<()> {
@@ -568,13 +610,17 @@ impl DiskBackend for ShareBackend {
     fn create_dir_all(&self, path: &Path, _access: Access) -> io::Result<()> {
         let at = self.share_path(path)?;
         self.link
-            .change(move |share| async move { share.create_dir_all(&at).await })
+            .change(ShareCall::CreateFolder, move |share| async move {
+                share.create_dir_all(&at).await
+            })
     }
 
     fn create_dir(&self, path: &Path, _access: Access) -> io::Result<()> {
         let at = self.share_path(path)?;
         self.link
-            .change(move |share| async move { share.create_dir(&at).await })
+            .change(ShareCall::CreateFolder, move |share| async move {
+                share.create_dir(&at).await
+            })
     }
 
     fn write_new(
@@ -586,7 +632,7 @@ impl DiskBackend for ShareBackend {
         let at = self.share_path(path).map_err(WriteFailure::not_created)?;
         let bytes = bytes.to_vec();
         self.link
-            .change(move |share| async move {
+            .change(ShareCall::WriteWhole, move |share| async move {
                 share
                     .write_small(&at, &bytes)
                     .await
@@ -599,9 +645,11 @@ impl DiskBackend for ShareBackend {
                     ShareError::AlreadyExists
                     | ShareError::NotFound
                     | ShareError::NotADirectory
+                    | ShareError::IsALink
                     | ShareError::AccessDenied
                     | ShareError::SessionRefused
-                    | ShareError::NameInvalid(_),
+                    | ShareError::NameInvalid(_)
+                    | ShareError::FieldTooLong { .. },
                 )) => WriteFailure::not_created(error),
                 _ => WriteFailure::created(error),
             })
@@ -665,15 +713,16 @@ impl DiskBackend for ShareBackend {
     ) -> io::Result<()> {
         let at = self.share_path(path)?;
         let bytes = bytes.to_vec();
-        self.link.change(move |share| async move {
-            match replace {
-                Replace::Never => share
-                    .write_small(&at, &bytes)
-                    .await
-                    .map_err(taken_by_a_link),
-                Replace::Allowed => share.write_small_replacing(&at, &bytes).await,
-            }
-        })
+        self.link
+            .change(ShareCall::WriteWhole, move |share| async move {
+                match replace {
+                    Replace::Never => share
+                        .write_small(&at, &bytes)
+                        .await
+                        .map_err(taken_by_a_link),
+                    Replace::Allowed => share.write_small_replacing(&at, &bytes).await,
+                }
+            })
     }
 
     fn sync_handle(&self, file: &DiskFile) -> io::Result<SyncOutcome> {
@@ -696,6 +745,8 @@ impl DiskBackend for ShareBackend {
     fn set_modified(&self, path: &Path, at: SystemTime) -> io::Result<()> {
         let path = self.share_path(path)?;
         self.link
-            .change(move |share| async move { share.set_modified(&path, at).await })
+            .change(ShareCall::SetModified, move |share| async move {
+                share.set_modified(&path, at).await
+            })
     }
 }

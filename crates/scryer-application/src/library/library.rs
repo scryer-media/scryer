@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
 use super::*;
+use crate::disk::{Disk, EntryKind, PathFaultCause};
 use crate::domain_events::DomainEventActor;
 use crate::library_discovery::{
     BackgroundRefreshProbeOutcome, MovieTopLevelEntry, elapsed_ms_u64, matching_movie_nfo_path,
@@ -431,10 +432,13 @@ struct StartedLibraryScanRequest {
     scan_hints: Option<LibraryScanHintSet>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 struct InvalidLibraryRoot {
     path: String,
     reason: String,
+    /// Why nothing is known of a root on a network share. `None` for a root
+    /// the disk answered about.
+    refusal: Option<AppError>,
 }
 
 pub(crate) fn library_scan_cancel_requested(token: Option<&CancellationToken>) -> bool {
@@ -1812,7 +1816,7 @@ impl AppUseCase {
                     "library scan task failed"
                 );
                 LibraryScanCoordinator::new(app.clone(), session_id.clone())
-                    .fail()
+                    .fail(error.reason())
                     .await;
             }
         });
@@ -1888,7 +1892,7 @@ impl AppUseCase {
                 Err(error) => {
                     warn!(error = %error, session_id = %session_id, "library scan task failed");
                     LibraryScanCoordinator::new(app.clone(), session_id.clone())
-                        .fail()
+                        .fail(error.reason())
                         .await;
                 }
             }
@@ -1995,9 +1999,9 @@ impl AppUseCase {
         };
         let result = self.run_started_library_scan_session(&request).await;
 
-        if result.is_err() {
+        if let Err(error) = &result {
             LibraryScanCoordinator::new(self.clone(), session.session_id.clone())
-                .fail()
+                .fail(error.reason())
                 .await;
         }
 
@@ -2148,9 +2152,6 @@ impl AppUseCase {
     /// which is how a facet nobody uses looks: its default path was never
     /// created. Any other unreadable root, or a library with several roots, is
     /// `None`, so the job runs and reports the problem.
-    // disk-guard: a root under a regular file (NotADirectory) counts as
-    // missing here, and owner readings report that case only as unreachable.
-    #[allow(clippy::disallowed_methods)]
     pub(crate) async fn sole_missing_library_root(
         &self,
         facet: &MediaFacet,
@@ -2179,12 +2180,14 @@ impl AppUseCase {
         let [library_path] = library_paths.as_slice() else {
             return Ok(None);
         };
-        let missing = match tokio::fs::metadata(library_path).await {
-            Ok(metadata) => !metadata.is_dir(),
-            Err(error) => matches!(
-                error.kind(),
-                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-            ),
+        // A share that is not connected or did not answer is not a root that
+        // was never created: only the answer that nothing is there is.
+        let missing = match Disk::process()
+            .read_target(crate::stored_paths::stored_path_to_path_buf(library_path))
+            .await
+        {
+            Ok(root) => root.kind != EntryKind::Directory,
+            Err(fault) => fault.cause() == PathFaultCause::Missing || fault.is_below_a_file(),
         };
         Ok(missing.then(|| library_path.clone()))
     }
@@ -2193,9 +2196,6 @@ impl AppUseCase {
         clippy::too_many_arguments,
         reason = "library scan sessions carry explicit runtime, permission, and cancellation context"
     )]
-    // disk-guard: an unreadable root is reported with the system's own error
-    // text, which owner readings do not carry.
-    #[allow(clippy::disallowed_methods)]
     async fn execute_started_library_scan_session(
         &self,
         actor: &User,
@@ -2212,20 +2212,38 @@ impl AppUseCase {
         let mut invalid_roots = Vec::new();
 
         for library_path in library_paths {
-            match tokio::fs::metadata(library_path).await {
-                Ok(metadata) if metadata.is_dir() => valid_roots.push(library_path.as_str()),
+            let root = crate::stored_paths::stored_path_to_path_buf(library_path);
+            match Disk::process().read_target(&root).await {
+                Ok(read) if read.kind == EntryKind::Directory => {
+                    valid_roots.push(library_path.as_str())
+                }
                 Ok(_) => invalid_roots.push(InvalidLibraryRoot {
                     path: library_path.clone(),
                     reason: "path exists but is not a directory".to_string(),
+                    refusal: None,
                 }),
-                Err(error) => invalid_roots.push(InvalidLibraryRoot {
-                    path: library_path.clone(),
-                    reason: error.to_string(),
-                }),
+                Err(fault) => {
+                    let reason = fault.words().to_string();
+                    invalid_roots.push(InvalidLibraryRoot {
+                        path: library_path.clone(),
+                        reason,
+                        refusal: crate::fs_safety::share_fault(&root, fault)
+                            .ok()
+                            .map(AppError::from),
+                    });
+                }
             }
         }
 
         if valid_roots.is_empty() {
+            // What a network share said is a better reason than a path that
+            // is no folder, whichever root it is about.
+            if let Some(refusal) = invalid_roots
+                .iter_mut()
+                .find_map(|invalid_root| invalid_root.refusal.take())
+            {
+                return Err(refusal);
+            }
             if let Some(invalid_root) = invalid_roots.first() {
                 return Err(AppError::validation_refused(
                     crate::LibraryReason::PathNotDirectory,
@@ -2485,7 +2503,7 @@ impl AppUseCase {
             }
             Err(error) => {
                 LibraryScanCoordinator::new(self.clone(), session.session_id.clone())
-                    .fail()
+                    .fail(error.reason())
                     .await;
                 Err(error)
             }

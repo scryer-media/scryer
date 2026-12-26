@@ -1,3 +1,5 @@
+import { DevicePairingSignIn } from "@/components/auth/device-pairing-sign-in";
+import { devicePairingModeQuery } from "@/lib/graphql/queries";
 import { publicAssetUrl } from "@/lib/runtime-config";
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -321,6 +323,27 @@ export default function LoginPage() {
   const [oidcReturnTo, setOidcReturnTo] = useState<string | null>(null);
   const redirectTarget =
     oidcReturnTo ?? resolveRedirectTarget(searchParams.get("redirect"));
+
+  // An instance that an app runs on a phone or TV has no password: another
+  // device gets in with the code that device shows.
+  const [pairsDevices, setPairsDevices] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void backendClient
+      .query<{ authRuntimeState: { pairsDevices: boolean } }>(
+        devicePairingModeQuery,
+        {},
+      )
+      .toPromise()
+      .then(({ data }) => {
+        if (!cancelled) {
+          setPairsDevices(data?.authRuntimeState.pairsDevices === true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (error === null) setErrorReason(null);
@@ -1513,6 +1536,23 @@ export default function LoginPage() {
               </button>
             </>
           ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  if (pairsDevices) {
+    return (
+      <div className={AUTH_PAGE_CLASS}>
+        <div className={AUTH_PANEL_CLASS}>
+          <AuthBrand />
+          <h1 className={AUTH_HEADING_CLASS}>{t("pairing.enterTitle")}</h1>
+          <DevicePairingSignIn
+            onPaired={(token, pairedUser, persist) => {
+              adoptSession(token, pairedUser, persist);
+              navigate(redirectTarget, { replace: true });
+            }}
+          />
         </div>
       </div>
     );

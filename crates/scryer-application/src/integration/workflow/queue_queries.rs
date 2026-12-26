@@ -309,6 +309,8 @@ pub struct ImportRecordResultOverlay {
     /// For a `MEDIA_PROBE_CONTAINER_TRUNCATED` hold, the container's declared
     /// extent against the file's length.
     pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
+    /// Why the import could not read its source, when that is what failed.
+    pub source_fault: Option<scryer_domain::ImportSourceFault>,
     pub decision: Option<scryer_domain::ImportDecision>,
     pub skip_reason: Option<scryer_domain::ImportSkipReason>,
     pub title_id: Option<String>,
@@ -406,6 +408,7 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
             error_code,
             error_message,
             reason_code,
+            source_fault: first_failure.and_then(|file| file.source_fault),
             declared_extent,
             decision: None,
             skip_reason: None,
@@ -430,6 +433,7 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         error_message: non_empty(result.error_message),
         reason_code,
         declared_extent: result.declared_extent,
+        source_fault: result.source_fault,
         decision: Some(result.decision),
         skip_reason: result.skip_reason,
         title_id: non_empty(result.title_id),
@@ -457,6 +461,7 @@ fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &Impo
             .map(|code| code.as_str().to_string())
         });
         item.attention_declared_extent = overlay.declared_extent;
+        item.attention_source_fault = overlay.source_fault;
     }
 }
 fn apply_delete_command_to_queue_item(
@@ -469,6 +474,7 @@ fn apply_delete_command_to_queue_item(
         item.attention_reason = Some(error_text.clone());
         item.attention_reason_code = None;
         item.attention_declared_extent = None;
+        item.attention_source_fault = None;
     }
 }
 fn queue_item_import_state_eligible(item: &DownloadQueueItem) -> bool {
@@ -1282,6 +1288,7 @@ fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> Downloa
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -2338,6 +2345,7 @@ fn merge_download_queue_item(existing: &mut DownloadQueueItem, incoming: Downloa
         existing.attention_reason = incoming.attention_reason.clone();
         existing.attention_reason_code = incoming.attention_reason_code.clone();
         existing.attention_declared_extent = incoming.attention_declared_extent;
+        existing.attention_source_fault = incoming.attention_source_fault;
         existing.post_processing_stage = incoming.post_processing_stage;
     }
     if incoming.import_status.is_some() {
@@ -2434,6 +2442,7 @@ mod queue_query_unit_tests {
             tracked_import_retry_at: None,
             seeding: None,
             attention_declared_extent: None,
+            attention_source_fault: None,
         }
     }
 

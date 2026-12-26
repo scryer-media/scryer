@@ -2178,6 +2178,7 @@ pub(super) fn queue_history_fixture_item(
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 
@@ -2188,6 +2189,8 @@ pub(super) fn completed_download_fixture_item(
     dest_dir: &str,
 ) -> CompletedDownload {
     CompletedDownload {
+        output_share: None,
+        dest_dir_origin: scryer_domain::DestDirOrigin::Client,
         client_job_protocol: None,
         subtitle_paths: Vec::new(),
         client_type: "nzbget".to_string(),
@@ -2239,6 +2242,7 @@ pub(super) async fn insert_tracked_download_snapshot(
                 status: scryer_domain::TrackedDownloadStatus::Warning,
                 status_messages: vec![format!("tracked {}", state.as_str())],
                 stalled: None,
+                source_fault: None,
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
                 import_retry_at: None,
@@ -2345,6 +2349,7 @@ pub(super) fn failed_history_item(
         tracked_import_retry_at: None,
         seeding: None,
         attention_declared_extent: None,
+        attention_source_fault: None,
     }
 }
 

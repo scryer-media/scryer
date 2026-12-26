@@ -41,6 +41,8 @@ const el: LocaleDictionary = {
     "Το Scryer δεν έχει δικαίωμα ανάγνωσης ενός αρχείου ή φακέλου της διένεξης.",
   "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
     "Δεν ήταν δυνατή η ανάγνωση ενός αρχείου ή φακέλου της διένεξης. Ελέγξτε την πρόσβαση στον αποθηκευτικό χώρο και ανανεώστε την προεπισκόπηση.",
+  "error.reason.LOCATION_CONFLICT_NETWORK_SHARE_UNSUPPORTED":
+    "Οι φάκελοι σε κοινόχρηστο φάκελο δικτύου δεν μπορούν να ενοποιηθούν.",
   "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
     "Δεν ήταν δυνατή η προετοιμασία της προεπισκόπησης της διένεξης. Ανανεώστε την προεπισκόπηση και ελέγξτε τα αρχεία καταγραφής του διακομιστή αν εξακολουθεί να αποτυγχάνει.",
   "pendingImports.conflict.actionableCount":
@@ -108,7 +110,7 @@ const el: LocaleDictionary = {
   "move.operationType.FOLDER_KEEP_ONE": "Διατήρηση ενός φακέλου",
   "settings.copyVerificationTitle": "Επαλήθευση αντιγραφής",
   "settings.copyVerificationScope":
-    "Ισχύει για εισαγωγές από πρόγραμμα λήψης και για μετακινήσεις βιβλιοθηκών και ριζικών φακέλων. Η Γρήγορη είναι η προεπιλογή. Επιλέξτε Πλήρη όταν μετακινείτε δεδομένα από δίσκο που σκοπεύετε να διαγράψετε.",
+    "Ισχύει για εισαγωγές από πρόγραμμα λήψης και για μετακινήσεις βιβλιοθηκών και ριζικών φακέλων. Η Γρήγορη είναι η προεπιλογή.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Δεν ήταν δυνατή η επαλήθευση των πολυμέσων, οπότε δεν μπορούν να αντικαταστήσουν υπάρχον αρχείο της βιβλιοθήκης.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -309,6 +311,26 @@ const el: LocaleDictionary = {
     "Η αποσυμπίεση της αρχειοθήκης είναι αποκλεισμένη μέχρι να δοκιμάσετε ξανά",
   "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
     "Ο φάκελος του τίτλου χρειάζεται προσοχή",
+  "importHistory.sourceFault.IMPORT_SOURCE_MISSING":
+    "Η ολοκληρωμένη λήψη δεν βρίσκεται στη θέση της.",
+  "importHistory.sourceFault.IMPORT_SOURCE_ACCESS_DENIED":
+    "Δεν επιτράπηκε η πρόσβαση στην ολοκληρωμένη λήψη.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_CONNECTED":
+    "Ο κοινόχρηστος φάκελος δικτύου με την ολοκληρωμένη λήψη δεν είναι συνδεδεμένος.",
+  "importHistory.sourceFault.IMPORT_SOURCE_HOST_UNREACHABLE":
+    "Δεν είναι δυνατή η πρόσβαση στον διακομιστή με την ολοκληρωμένη λήψη.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_REFUSED":
+    "Ο διακομιστής με την ολοκληρωμένη λήψη αρνήθηκε τη σύνδεση.",
+  "importHistory.sourceFault.IMPORT_SOURCE_TIMED_OUT":
+    "Έληξε το χρονικό όριο ανάγνωσης της ολοκληρωμένης λήψης.",
+  "importHistory.sourceFault.IMPORT_SOURCE_CONNECTION_LOST":
+    "Η σύνδεση με τον διακομιστή χάθηκε κατά την ανάγνωση της ολοκληρωμένης λήψης.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SIGN_IN_REFUSED":
+    "Ο διακομιστής απέρριψε τη σύνδεση χρήστη στον κοινόχρηστο φάκελο δικτύου.",
+  "importHistory.sourceFault.IMPORT_SOURCE_SHARE_NOT_FOUND":
+    "Ο διακομιστής δεν έχει κοινόχρηστο φάκελο δικτύου με αυτό το όνομα.",
+  "importHistory.sourceFault.IMPORT_SOURCE_UNREADABLE":
+    "Δεν ήταν δυνατή η ανάγνωση της ολοκληρωμένης λήψης.",
   "error.reason.LIST_SOURCE_RATE_LIMITED":
     "Ο πάροχος της λίστας ζήτησε λιγότερα αιτήματα.",
   "error.reason.LIST_SOURCE_UNAVAILABLE":
@@ -1232,6 +1254,16 @@ const el: LocaleDictionary = {
     "Ένας ρυθμισμένος ριζικός φάκελος πολυμέσων δεν είναι διαθέσιμος.",
   "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
     "Ένας ρυθμισμένος ριζικός φάκελος πολυμέσων δεν είναι αναγνώσιμος.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_ACCESS_DENIED":
+    "Ο κοινόχρηστος φάκελος δικτύου δεν επιτρέπει την πρόσβαση σε αυτήν τη διαδρομή.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_LINK_COUNT_UNKNOWN":
+    "Αυτό το αρχείο βρίσκεται σε κοινόχρηστο φάκελο δικτύου, ο οποίος δεν δηλώνει αν το αρχείο έχει άλλα hard link, γι' αυτό διατηρήθηκε.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_NOT_CONNECTED":
+    "Ο κοινόχρηστος φάκελος δικτύου δεν είναι συνδεδεμένος.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREACHABLE":
+    "Ο κοινόχρηστος φάκελος δικτύου δεν απάντησε.",
+  "error.reason.FS_SAFETY_NETWORK_SHARE_UNREADABLE":
+    "Δεν ήταν δυνατή η ανάγνωση αυτής της διαδρομής στον κοινόχρηστο φάκελο δικτύου.",
   "error.reason.HTTP_API_EXPLORER_DISABLED":
     "Η εξερεύνηση API είναι απενεργοποιημένη.",
   "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
@@ -1453,6 +1485,8 @@ const el: LocaleDictionary = {
     "Τα μεταδεδομένα πηγής της αρχειοθήκης πρέπει να αναφέρονται σε κανονικό αρχείο.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
     "Η πηγή της αρχειοθήκης δεν είναι κανονικός κατάλογος.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE":
+    "Οι αρχειοθήκες σε κοινόχρηστο φάκελο δικτύου δεν μπορούν να αποσυμπιεστούν. Η λήψη πρέπει να βρίσκεται σε τοπικό φάκελο.",
   "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
     "Η πηγή της αρχειοθήκης δεν πρέπει να είναι συμβολικός σύνδεσμος.",
   "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
@@ -1669,6 +1703,8 @@ const el: LocaleDictionary = {
     "Η αναβάθμιση δεν θα γίνει, επειδή το παλιό αρχείο βρίσκεται έξω από τους τρέχοντες ριζικούς φακέλους πολυμέσων· κρατήστε τον παλιό ριζικό φάκελο ρυθμισμένο μέχρι να μετακινηθούν, να αντικατασταθούν ή να διαγραφούν τα υπάρχοντα αρχεία.",
   "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
     "Η κυριότητα του καταλόγου περιεχομένου δεν έχει επαληθευτεί· η διαγραφή κοινόχρηστου καταλόγου απορρίπτεται.",
+  "error.reason.IMPORT_PAYLOAD_SHARE_LOCATION_UNRESOLVED":
+    "Ο κοινόχρηστος φάκελος δικτύου από τον οποίο εισήχθη αυτή η λήψη δεν οδηγεί πλέον στην αποθηκευμένη θέση· τα αρχεία της διατηρήθηκαν.",
   "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
     "Το περιεχόμενο επικαλύπτεται με ριζικό φάκελο ανακύκλωσης.",
   "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
@@ -6112,11 +6148,11 @@ const el: LocaleDictionary = {
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
     "Στοιχεία στους φακέλους .scry-ex των ριζικών φακέλων βιβλιοθήκης που δεν δημιουργήθηκαν από το Scryer και παραμένουν στη θέση τους: {{unmarked}}",
   "jobs.healthCheckReason.WEAVER_LINK_ENDED":
-    "Προγράμματα λήψης Weaver των οποίων τη σύνδεση τερμάτισε το Weaver: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
+    "Προγράμματα λήψης Weaver των οποίων τη σύνδεση τερμάτισε το Weaver: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_CLIENT_REJECTED":
-    "Προγράμματα λήψης Weaver των οποίων το Weaver δεν αναγνωρίζει πλέον το Scryer: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
+    "Προγράμματα λήψης Weaver των οποίων το Weaver δεν αναγνωρίζει πλέον το Scryer: {{clients}}.",
   "jobs.healthCheckReason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Προγράμματα λήψης Weaver που οδηγούν πλέον σε άλλο Weaver από αυτό με το οποίο είχαν συνδεθεί: {{clients}}. Συνδέστε τα ξανά στις ρυθμίσεις των προγραμμάτων λήψης.",
+    "Προγράμματα λήψης Weaver που οδηγούν πλέον σε άλλο Weaver από αυτό με το οποίο είχαν συνδεθεί: {{clients}}.",
   "jobs.healthCheckReason.CATALOG_FACET_UNREADABLE":
     "Τίτλοι: {{titles}}, βιβλιοθήκες: {{libraries}} με τύπο πολυμέσων που αυτή η έκδοση του Scryer δεν μπορεί να διαβάσει. Δεν γίνεται καμία ενέργεια για αυτά και τα αρχεία τους παραμένουν στη θέση τους.",
   "jobs.triggerSource.manual": "Χειροκίνητα",
@@ -7663,6 +7699,8 @@ const el: LocaleDictionary = {
     "Ο φάκελος του τίτλου χρειάζεται ανάκτηση",
   "pendingImports.invalidOwnershipHelp":
     "Αυτός ο τίτλος έχει κατοχυρώσει εσφαλμένα μια ρίζα βιβλιοθήκης ή τον γονικό της φάκελο. Ελέγξτε την ανάκτηση φακέλου τίτλου στη Δραστηριότητα. Τα αρχικά αρχεία διατηρούνται· μη μετακινείτε αρχεία στην καταγεγραμμένη ρίζα.",
+  "pendingImports.reason.no_acceptable_metadata_match":
+    "Κανένα αποτέλεσμα μεταδεδομένων δεν ταίριαζε αρκετά",
   "pendingImports.reason.title_already_owns_another_folder":
     "Ο τίτλος έχει ήδη άλλον φάκελο",
   "pendingImports.reason.metadata_id_lookup_unresolved":
@@ -10457,7 +10495,7 @@ const el: LocaleDictionary = {
   "plugins.failure.downloadRejected":
     "Το πρόγραμμα λήψης αρνήθηκε αυτή τη λήψη.",
   "plugins.failure.pathNotWritable":
-    "Το πρόσθετο δεν μπόρεσε να γράψει στον ρυθμισμένο φάκελο. Ελέγξτε ότι υπάρχει και είναι εγγράψιμος.",
+    "Το πρόσθετο δεν μπόρεσε να γράψει στον ρυθμισμένο φάκελο.",
   "plugins.failure.unknown": "Το πρόσθετο ανέφερε πρόβλημα: {{code}}.",
   "status.testingIndexerConnection": "Δοκιμή σύνδεσης…",
   "status.indexerConnectionTestPassed": "Η δοκιμή σύνδεσης του indexer πέτυχε.",
@@ -11438,6 +11476,7 @@ const el: LocaleDictionary = {
   "history.placement": "Τοποθέτηση",
   "history.placementHardLink": "Με hard link",
   "history.placementCopy": "Αντιγράφηκε",
+  "history.placementServerCopy": "Αντιγράφηκε από τον διακομιστή",
   "history.placementSymlink": "Με symlink",
   "history.placementRenamed": "Μετακινήθηκε στη θέση του",
   "history.placementAlreadyPresent": "Ήδη στη βιβλιοθήκη",
@@ -17845,7 +17884,7 @@ const el: LocaleDictionary = {
   "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
     "Ολοκληρώστε τη σύνδεση στο πρόγραμμα περιήγησης όπου την ξεκινήσατε.",
   "error.reason.WEAVER_LINK_NOT_AVAILABLE":
-    "Αυτό το Weaver δεν υποστηρίζει σύνδεση. Χρησιμοποιήστε κλειδί API.",
+    "Αυτό το Weaver δεν υποστηρίζει σύνδεση.",
   "error.reason.WEAVER_LINK_UNREACHABLE":
     "Δεν ήταν δυνατή η πρόσβαση στο Weaver.",
   "error.reason.WEAVER_LINK_CLIENT_NOT_WEAVER":
@@ -17853,13 +17892,13 @@ const el: LocaleDictionary = {
   "error.reason.WEAVER_LINK_CLIENT_ADDRESS_INVALID":
     "Η διεύθυνση του προγράμματος λήψης δεν είναι έγκυρη.",
   "error.reason.WEAVER_LINK_BROWSER_ADDRESS_INVALID":
-    "Η διεύθυνση του Weaver για το πρόγραμμα περιήγησής σας δεν είναι έγκυρη. Εισαγάγετε πλήρη διεύθυνση http ή https.",
+    "Η διεύθυνση του Weaver για το πρόγραμμα περιήγησής σας δεν είναι έγκυρη.",
   "error.reason.WEAVER_LINK_PUBLIC_ADDRESS_REQUIRED":
     "Ανοίξτε το Scryer στη δημόσια διεύθυνση URL του για να συνδεθείτε ή διορθώστε τη δημόσια διεύθυνση URL στις ρυθμίσεις.",
   "error.reason.WEAVER_LINK_FLOW_EXPIRED":
-    "Η σύνδεση έληξε ή ξεκίνησε σε άλλο πρόγραμμα περιήγησης. Συνδεθείτε ξανά.",
+    "Η σύνδεση έληξε ή ξεκίνησε σε άλλο πρόγραμμα περιήγησης.",
   "error.reason.WEAVER_LINK_BUSY":
-    "Πάρα πολλές συνδέσεις περιμένουν απάντηση. Δοκιμάστε ξανά σε λίγο.",
+    "Πάρα πολλές συνδέσεις περιμένουν απάντηση.",
   "error.reason.WEAVER_LINK_DENIED": "Η πρόσβαση απορρίφθηκε στο Weaver.",
   "error.reason.WEAVER_LINK_AUTHORIZATION_REFUSED":
     "Το Weaver αρνήθηκε το αίτημα σύνδεσης.",
@@ -17870,13 +17909,13 @@ const el: LocaleDictionary = {
   "error.reason.WEAVER_LINK_ANSWER_INVALID":
     "Το Weaver έστειλε απάντηση που το Scryer δεν μπορεί να χρησιμοποιήσει.",
   "error.reason.WEAVER_LINK_ENDED":
-    "Το Weaver τερμάτισε αυτή τη σύνδεση. Συνδεθείτε ξανά.",
+    "Το Weaver τερμάτισε αυτή τη σύνδεση.",
   "error.reason.WEAVER_LINK_CLIENT_REJECTED":
-    "Το Weaver δεν αναγνωρίζει πλέον το Scryer. Συνδεθείτε ξανά.",
+    "Το Weaver δεν αναγνωρίζει πλέον το Scryer.",
   "error.reason.WEAVER_LINK_ADDRESS_CHANGED":
-    "Η διεύθυνση οδηγεί πλέον σε άλλο Weaver από αυτό που είχε συνδεθεί. Συνδεθείτε ξανά.",
+    "Η διεύθυνση οδηγεί πλέον σε άλλο Weaver από αυτό που είχε συνδεθεί.",
   "error.reason.WEAVER_LINK_ACCESS_INSUFFICIENT":
-    "Το Weaver δεν το επιτρέπει σε συνδεδεμένη εφαρμογή. Ενημερώστε το Weaver.",
+    "Το Weaver δεν το επιτρέπει σε συνδεδεμένη εφαρμογή.",
   "error.reason.WEAVER_LINK_FAILED":
     "Το Scryer δεν μπόρεσε να ολοκληρώσει τη σύνδεση.",
   "sso.issuerChangeTitle": "Αλλαγή εκδότη;",
@@ -18003,6 +18042,166 @@ const el: LocaleDictionary = {
     "Η ώρα έναρξης του OCR πρέπει να είναι ώρα της ημέρας στη μορφή HH:MM.",
   "error.reason.SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE":
     "Η διάρκεια εκτέλεσης του OCR πρέπει να είναι από 1 έως 24 ώρες.",
+  "pairing.title": "Άλλες συσκευές",
+  "pairing.addDevice": "Προσθήκη συσκευής",
+  "pairing.instructions": "Σαρώστε τον κωδικό ή ανοίξτε αυτή τη διεύθυνση και πληκτρολογήστε τον παρακάτω κωδικό.",
+  "pairing.newCodeIn": "Νέος κωδικός σε {{time}}",
+  "pairing.paused": "Η σύζευξη τέθηκε σε παύση μετά από πάρα πολλούς λανθασμένους κωδικούς. Νέος κωδικός θα εμφανιστεί σε {{time}}.",
+  "pairing.networkOff": "Το Scryer ακούει μόνο αυτή τη συσκευή.",
+  "pairing.noDevices": "Δεν έχει γίνει σύζευξη άλλων συσκευών.",
+  "pairing.deviceLabel": "{{browser}} σε {{platform}}",
+  "pairing.unknownDevice": "Άγνωστη συσκευή",
+  "pairing.added": "Προστέθηκε στις {{date}}",
+  "pairing.qrLabel": "Κωδικός QR σύζευξης",
+  "pairing.failed": "Κάτι πήγε στραβά.",
+  "pairing.enterTitle": "Σύζευξη αυτής της συσκευής",
+  "pairing.enterDescription": "Πληκτρολογήστε τον κωδικό που εμφανίζεται στη συσκευή όπου εκτελείται το Scryer, στις Ρυθμίσεις, Ασφάλεια.",
+  "pairing.codeLabel": "Κωδικός σύζευξης",
+  "pairing.pair": "Σύζευξη",
+  "pairing.pairing": "Σύζευξη…",
+  "error.reason.DEVICE_PAIRING_NOT_OFFERED": "Δεν προσφέρεται κωδικός σύζευξης.",
+  "error.reason.DEVICE_PAIRING_CODE_WRONG": "Αυτός δεν είναι ο κωδικός στην οθόνη.",
+  "error.reason.DEVICE_PAIRING_PAUSED": "Πάρα πολλοί λανθασμένοι κωδικοί.",
+  "error.reason.DEVICE_PAIRING_DEVICE_LIMIT": "Έχει γίνει σύζευξη πάρα πολλών συσκευών.",
+  "error.reason.DEVICE_PAIRING_REMOVED": "Αυτή η συσκευή αφαιρέθηκε.",
+  "error.reason.DEVICE_PAIRING_OWN_SCREEN_ONLY": "Μόνο η συσκευή όπου εκτελείται το Scryer μπορεί να προσθέτει ή να αφαιρεί συσκευές.",
+  "error.reason.DEVICE_PAIRING_SESSION_FIXED": "Μια συζευγμένη συσκευή δεν μπορεί να ξεκινήσει άλλη συνεδρία.",
+  "tvSetup.keyOk": "OK",
+  "tvSetup.keyBack": "ΠΙΣΩ",
+  "tvSetup.hintChoose": "Επιλογή",
+  "tvSetup.hintMove": "Μετακίνηση",
+  "tvSetup.hintBack": "Προηγούμενο βήμα",
+  "tvSetup.hintToggle": "Ενεργοποίηση ή απενεργοποίηση",
+  "tvSetup.hintItsFolders": "Οι φάκελοί του",
+  "tvSetup.hintOpenFolder": "Άνοιγμα φακέλου",
+  "tvSetup.progressCollect": "Βιβλιοθήκη",
+  "tvSetup.progressStorage": "Αποθήκευση",
+  "tvSetup.progressQuality": "Ποιότητα",
+  "tvSetup.progressDownloader": "Πρόγραμμα λήψης",
+  "tvSetup.progressIndexer": "Indexer",
+  "tvSetup.welcomeTitle": "Ρύθμιση του Scryer",
+  "tvSetup.fromPhoneShort": "Από τηλέφωνο",
+  "tvSetup.skip": "Παράλειψη προς το παρόν",
+  "tvSetup.recommended": "Προτείνεται",
+  "tvSetup.phoneWaiting": "Αναμονή για τηλέφωνο ή φορητό υπολογιστή",
+  "tvSetup.phoneTitle": "Ολοκληρώστε σε τηλέφωνο ή φορητό υπολογιστή",
+  "tvSetup.phoneStep1": "Συνδεθείτε στο ίδιο δίκτυο με αυτή την τηλεόραση",
+  "tvSetup.phoneStep2": "Σαρώστε τον κωδικό",
+  "tvSetup.phoneStep2Note": "Ή ανοίξτε τη διεύθυνση σε πρόγραμμα περιήγησης και πληκτρολογήστε τον κωδικό.",
+  "tvSetup.phoneStep3": "Συνεχίστε εκεί",
+  "tvSetup.phoneStep3Note": "Το τηλέφωνο παραμένει συνδεδεμένο. Αφαιρέστε το όποτε θέλετε από τις Ρυθμίσεις.",
+  "tvSetup.phoneHere": "Ρύθμιση εδώ τελικά",
+  "tvSetup.pairOrOpen": "ή ανοίξτε αυτή τη διεύθυνση και πληκτρολογήστε τον κωδικό",
+  "tvSetup.pairNetworkOff": "Προς το παρόν το Scryer απαντά μόνο σε αυτή την τηλεόραση. Ένα τηλέφωνο ή φορητός μπορεί να συνδεθεί όταν απαντά και στο οικιακό σας δίκτυο.",
+  "tvSetup.pairAllow": "Να επιτρέπονται άλλες συσκευές",
+  "tvSetup.pairAllowNote": "Το Scryer επανεκκινείται, κάτι που διαρκεί λίγα δευτερόλεπτα. Μια συσκευή εξακολουθεί να χρειάζεται τον κωδικό αυτής της οθόνης για να μπει.",
+  "tvSetup.collectTitle": "Τι συλλέγετε;",
+  "tvSetup.storageTitle": "Πού να βρίσκεται η βιβλιοθήκη σας;",
+  "tvSetup.storageOwn": "Ο φάκελος του ίδιου του Scryer",
+  "tvSetup.storageInternal": "Εσωτερικός χώρος αποθήκευσης",
+  "tvSetup.storageRoom": "{{available}} ελεύθερα από {{total}}",
+  "tvSetup.storageRoomUnknown": "Άγνωστος ελεύθερος χώρος",
+  "tvSetup.storageSmall": "Πολύ μικρός για βιβλιοθήκη",
+  "tvSetup.storageNone": "Δεν βρέθηκε χώρος αποθήκευσης.",
+  "tvSetup.storagePlanTitle": "Νέα βιβλιοθήκη σε: {{name}}",
+  "tvSetup.storageFits": "Ταινίες που χωρούν σε 1080p: περίπου {{count}}",
+  "tvSetup.storageShared": "Ένας διακομιστής πολυμέσων σε αυτή την τηλεόραση διαβάζει αμέσως τα νέα αρχεία.",
+  "tvSetup.storageOwnPrivate": "Άλλες εφαρμογές δεν μπορούν να διαβάσουν αυτόν τον φάκελο.",
+  "tvSetup.storageUse": "Χρήση αυτού του δίσκου",
+  "tvSetup.chooseFolders": "Επιλογή φακέλων",
+  "tvSetup.foldersTitle": "Επιλέξτε τους φακέλους",
+  "tvSetup.foldersBody": "Για βιβλιοθήκη που έχετε ήδη. Το Scryer διαβάζει ό,τι υπάρχει και τοποθετεί τα νέα δίπλα.",
+  "tvSetup.foldersChoose": "Επιλέξτε φάκελο",
+  "tvSetup.foldersChoosing": "Γίνεται επιλογή",
+  "tvSetup.foldersChosen": "Επιλέχθηκε",
+  "tvSetup.foldersLeft": "Επιλέξτε έναν φάκελο για το καθένα για να συνεχίσετε.",
+  "tvSetup.foldersFor": "Φάκελος για: {{name}}",
+  "tvSetup.foldersUp": "Έναν φάκελο πάνω",
+  "tvSetup.foldersUse": "Χρήση: {{name}}",
+  "tvSetup.foldersNew": "Νέος φάκελος: {{name}}",
+  "tvSetup.foldersTooMany": "Εμφανίζονται οι πρώτοι {{count}} φάκελοι.",
+  "tvSetup.foldersAllChosen": "Όλοι οι φάκελοι έχουν επιλεγεί.",
+  "tvSetup.qualityTitle": "Πόσο καλή να είναι η εικόνα;",
+  "tvSetup.qualityBody": "Η εικόνα που επιδιώκει το Scryer. Παίρνει την καλύτερη κυκλοφορία έως αυτό το επίπεδο και την αναβαθμίζει όταν εμφανιστεί καλύτερη.",
+  "tvSetup.qualityFilmSize": "Μια ταινία πιάνει περίπου",
+  "tvSetup.qualityFits": "Ταινίες που χωρούν, περίπου",
+  "tvSetup.qualityCounted": "Υπολογίστηκε με βάση τα {{available}} ελεύθερα σε: {{name}}. Οι Ταινίες, οι Σειρές και το Anime μπορούν να διαφέρουν αργότερα, στις Ρυθμίσεις.",
+  "tvSetup.qualityLater": "Οι Ταινίες, οι Σειρές και το Anime μπορούν να διαφέρουν αργότερα, στις Ρυθμίσεις.",
+  "tvSetup.scryerDoes": "Βρίσκει και τακτοποιεί",
+  "tvSetup.weaverDoes": "Κατεβάζει",
+  "tvSetup.weaverLooking": "Αναζήτηση του Weaver σε αυτή την τηλεόραση…",
+  "tvSetup.weaverHere": "Το Weaver είναι σε αυτή την τηλεόραση",
+  "tvSetup.weaverHereBody": "Το Scryer ζητά πρόσβαση από το Weaver. Λέτε ναι μία φορά, στην οθόνη του Weaver, και δεν χρειάζεται να πληκτρολογήσετε τίποτα.",
+  "tvSetup.weaverConnect": "Σύνδεση του Weaver",
+  "tvSetup.weaverConnected": "Το Weaver είναι συνδεδεμένο",
+  "tvSetup.weaverMay": "Το Scryer μπορεί",
+  "tvSetup.weaverRuns": "Το Weaver εκτελείται",
+  "tvSetup.weaverOnThisTv": "Σε αυτή την τηλεόραση",
+  "tvSetup.otherDownloader": "Χρήση άλλου προγράμματος λήψης",
+  "tvSetup.otherDownloaderNote": "SABnzbd, NZBGet, qBittorrent και άλλα στο δίκτυό σας",
+  "tvSetup.downloaderTitle": "Τι να κατεβάζει για το Scryer;",
+  "tvSetup.weaverNotInstalled": "Το Weaver δεν υπάρχει ακόμη σε αυτή την τηλεόραση.",
+  "tvSetup.weaverNotStarted": "Το Weaver υπάρχει σε αυτή την τηλεόραση αλλά δεν εκτελείται.",
+  "tvSetup.weaverNotAnswering": "Το Weaver δεν απαντά.",
+  "tvSetup.weaverNotRecognised": "Το Weaver σε αυτή την τηλεόραση δεν δέχεται αιτήματα από αυτό το αντίγραφο του Scryer.",
+  "tvSetup.weaverNoAddress": "Το Weaver δεν είπε πού εκτελείται.",
+  "tvSetup.lookAgain": "Έλεγχος ξανά",
+  "tvSetup.lookAgainNote": "Το Weaver είναι πλέον εγκατεστημένο και εκτελείται",
+  "tvSetup.skipDownloaderNote": "Το Scryer μπορεί να αναζητά, αλλά δεν κατεβαίνει τίποτα ακόμη",
+  "tvSetup.weaverWhat": "Usenet και torrent, σε αυτή την τηλεόραση",
+  "tvSetup.indexerTitle": "Ένα βήμα χρειάζεται πληκτρολόγιο",
+  "tvSetup.indexerBody": "Ο indexer είναι το μέρος όπου αναζητά το Scryer. Για να προσθέσετε έναν χρειάζονται μια διεύθυνση και ένα μακρύ κλειδί, οπότε κάντε το από τηλέφωνο ή φορητό.",
+  "tvSetup.indexerWaiting": "Αναμονή για indexer",
+  "tvSetup.indexerSaved": "Ένας indexer αποθηκεύτηκε",
+  "tvSetup.indexerPaired": "Ένα τηλέφωνο ή φορητός έχει συζευχθεί",
+  "tvSetup.indexerPairedNote": "Προσθέστε εκεί τον indexer, στις Ρυθμίσεις",
+  "tvSetup.readyTitle": "Το Scryer είναι έτοιμο",
+  "tvSetup.readyCollecting": "Συλλογή",
+  "tvSetup.readyWeaverHere": "Weaver, σε αυτή την τηλεόραση",
+  "tvSetup.readyAdded": "Προστέθηκε",
+  "tvSetup.readyDownloaderNone": "Κανένα ακόμη, οπότε δεν κατεβαίνει τίποτα",
+  "tvSetup.readyIndexerNone": "Κανένας ακόμη, οπότε δεν βρίσκεται τίποτα",
+  "tvSetup.readyOpen": "Άνοιγμα του Scryer",
+  "tvSetup.readyAddIndexer": "Προσθήκη indexer",
+  "tvApp.rail": "Κύριο μενού",
+  "tvApp.newest": "Νεότερο στη βιβλιοθήκη σας",
+  "tvApp.recentlyAdded": "Προστέθηκαν πρόσφατα",
+  "tvApp.seeAll": "Προβολή όλων",
+  "tvApp.downloading": "Λήψη τώρα",
+  "tvApp.watchIn": "Παρακολούθηση στο {{server}}",
+  "tvApp.searchBetter": "Εύρεση καλύτερης κυκλοφορίας",
+  "tvApp.searchTitle": "Αναζήτηση",
+  "tvApp.searchEpisodes": "Αναζήτηση επεισοδίων που λείπουν",
+  "tvApp.searchStarted": "Αναζήτηση για {{title}}",
+  "tvApp.searchSeasonStarted": "Αναζήτηση για τη σεζόν {{number}} του {{title}}",
+  "tvApp.searchFailed": "Η αναζήτηση δεν μπόρεσε να ξεκινήσει",
+  "tvApp.saveFailed": "Δεν ήταν δυνατή η αποθήκευση",
+  "tvApp.loadFailed": "Δεν ήταν δυνατή η φόρτωση",
+  "tvApp.emptyHome": "Η βιβλιοθήκη σας είναι άδεια",
+  "tvApp.emptyLibrary": "Τίποτα εδώ ακόμη",
+  "tvApp.titleGone": "Αυτός ο τίτλος δεν υπάρχει πλέον στη βιβλιοθήκη",
+  "tvApp.titlesCount": "Τίτλοι: {{count}}",
+  "tvApp.onDisk": "Στον δίσκο: {{size}}",
+  "tvApp.noFile": "Κανένα αρχείο ακόμη",
+  "tvApp.noFileWatching": "Το Scryer περιμένει μια κυκλοφορία.",
+  "tvApp.noFileNotWatching": "Αυτός ο τίτλος δεν παρακολουθείται, οπότε το Scryer δεν τον αναζητά.",
+  "tvApp.factHdr": "HDR",
+  "tvApp.specials": "Ειδικά επεισόδια",
+  "tvApp.episodesHave": "Επεισόδια: {{have}} από {{expected}}",
+  "tvApp.activityEmpty": "Δεν γίνεται καμία λήψη",
+  "tvApp.timeLeft": "απομένουν {{time}}",
+  "tvApp.searchPrompt": "Βρείτε έναν τίτλο στη βιβλιοθήκη σας ή έναν νέο για προσθήκη",
+  "tvApp.searchNew": "Δεν υπάρχει ακόμη στη βιβλιοθήκη σας",
+  "tvApp.addOptions": "Επιλογές",
+  "tvApp.addTo": "Προσθήκη σε: {{library}}",
+  "tvApp.alreadyInLibrary": "Το {{name}} υπάρχει ήδη στη βιβλιοθήκη σας",
+  "tvApp.addFailed": "Δεν ήταν δυνατή η προσθήκη",
+  "tvApp.tomorrow": "Αύριο",
+  "tvApp.calendarEmpty": "Τίποτα τις επόμενες δύο εβδομάδες",
+  "tvApp.storageEmpty": "Δεν υπάρχουν ακόμη φάκελοι βιβλιοθήκης.",
+  "tvApp.seasonEmpty": "Δεν υπάρχουν ακόμη επεισόδια σε αυτή τη σεζόν",
+  "tvApp.searchNewFailed": "Δεν ήταν δυνατή η αναζήτηση νέων τίτλων",
+  "tvApp.emptyHomeSearchNote": "Αναζητήστε μια ταινία ή μια σειρά για να την προσθέσετε.",
   "label.scrollDownIn": "{{label}}: κύλιση κάτω",
   "title.metadataInactive": "Ανενεργά μεταδεδομένα",
   "title.table.ratingScryer": "Βαθμολογία Scryer",
@@ -18835,7 +19034,7 @@ const el: LocaleDictionary = {
   "optical.suggestions.undone":
     "Αναιρέθηκε: οι προτεινόμενες συνδέσεις αφαιρέθηκαν.",
   "networkShares.title": "Κοινόχρηστοι φάκελοι δικτύου",
-  "networkShares.help": "Το Scryer συνδέεται το ίδιο σε έναν κοινόχρηστο φάκελο σε NAS ή άλλον υπολογιστή. Μετά την προσθήκη, χρησιμοποιήστε φακέλους κάτω από τη διαδρομή του για βιβλιοθήκες και λήψεις.",
+  "networkShares.help": "Το Scryer συνδέεται το ίδιο σε έναν κοινόχρηστο φάκελο σε NAS ή άλλον υπολογιστή.",
   "networkShares.empty": "Δεν υπάρχουν ακόμη κοινόχρηστοι φάκελοι δικτύου.",
   "networkShares.share": "Κοινόχρηστος φάκελος",
   "networkShares.passwordKeep": "Αφήστε το κενό για να διατηρηθεί ο τρέχων κωδικός",
@@ -18845,6 +19044,9 @@ const el: LocaleDictionary = {
   "networkShares.changeAccount": "Αλλαγή λογαριασμού",
   "networkShares.checking": "Έλεγχος…",
   "networkShares.space": "{{available}} ελεύθερα από {{total}}",
+  "networkShares.protectionEncrypted": "Κρυπτογραφημένη σύνδεση",
+  "networkShares.protectionSigned": "Υπογεγραμμένη σύνδεση, χωρίς κρυπτογράφηση",
+  "networkShares.protectionUnprotected": "Απροστάτευτη σύνδεση",
   "networkShares.failed": "Το αίτημα για τον κοινόχρηστο φάκελο δικτύου απέτυχε.",
   "networkShares.noSharesFound": "Ο διακομιστής δεν προσφέρει κοινόχρηστους φακέλους σε αυτόν τον λογαριασμό.",
   "error.reason.NETWORK_SHARE_HOST_INVALID": "Ο διακομιστής πρέπει να είναι όνομα κεντρικού υπολογιστή ή διεύθυνση IP.",
@@ -18852,29 +19054,33 @@ const el: LocaleDictionary = {
   "error.reason.NETWORK_SHARE_PORT_INVALID": "Η θύρα πρέπει να είναι από 1 έως 65535.",
   "error.reason.NETWORK_SHARE_ACCOUNT_INVALID": "Το όνομα χρήστη, ο κωδικός ή ο τομέας είναι πολύ μεγάλα.",
   "error.reason.NETWORK_SHARE_ALREADY_ADDED": "Αυτός ο κοινόχρηστος φάκελος έχει ήδη προστεθεί.",
-  "error.reason.NETWORK_SHARE_LIMIT": "Δεν μπορούν να προστεθούν άλλοι κοινόχρηστοι φάκελοι δικτύου. Αφαιρέστε πρώτα έναν.",
+  "error.reason.NETWORK_SHARE_LIMIT": "Δεν μπορούν να προστεθούν άλλοι κοινόχρηστοι φάκελοι δικτύου.",
   "error.reason.NETWORK_SHARE_NOT_FOUND": "Αυτός ο κοινόχρηστος φάκελος δικτύου δεν υπάρχει πλέον.",
-  "error.reason.NETWORK_SHARE_IN_USE": "Ένας φάκελος βιβλιοθήκης ή ο κάδος ανακύκλωσης βρίσκεται σε αυτόν τον κοινόχρηστο φάκελο. Μετακινήστε τον πρώτα.",
+  "error.reason.NETWORK_SHARE_IN_USE": "Ένας φάκελος βιβλιοθήκης ή ο κάδος ανακύκλωσης βρίσκεται σε αυτόν τον κοινόχρηστο φάκελο.",
   "error.reason.NETWORK_SHARE_HOST_NOT_FOUND": "Το όνομα του διακομιστή δεν βρέθηκε.",
   "error.reason.NETWORK_SHARE_UNREACHABLE": "Δεν είναι δυνατή η πρόσβαση στον διακομιστή.",
-  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Ο διακομιστής αρνήθηκε τη σύνδεση. Ελέγξτε ότι η κοινή χρήση αρχείων είναι ενεργή και ότι η θύρα είναι σωστή.",
+  "error.reason.NETWORK_SHARE_CONNECTION_REFUSED": "Ο διακομιστής αρνήθηκε τη σύνδεση.",
   "error.reason.NETWORK_SHARE_TIMED_OUT": "Ο διακομιστής δεν απάντησε εγκαίρως.",
   "error.reason.NETWORK_SHARE_CONNECTION_LOST": "Η σύνδεση με τον διακομιστή χάθηκε.",
   "error.reason.NETWORK_SHARE_SIGN_IN_REFUSED": "Ο διακομιστής απέρριψε το όνομα χρήστη ή τον κωδικό.",
-  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Ο διακομιστής συνέδεσε αυτόν τον λογαριασμό ως επισκέπτη. Ελέγξτε το όνομα χρήστη και τον κωδικό.",
+  "error.reason.NETWORK_SHARE_GUEST_ONLY": "Ο διακομιστής συνέδεσε αυτόν τον λογαριασμό ως επισκέπτη.",
+  "error.reason.NETWORK_SHARE_SESSION_REFUSED": "Ο διακομιστής αρνήθηκε να ανοίξει συνεδρία για αυτόν τον λογαριασμό.",
   "error.reason.NETWORK_SHARE_ENCRYPTION_UNAVAILABLE": "Ο διακομιστής δεν μπορεί να κρυπτογραφήσει τη σύνδεση.",
+  "error.reason.NETWORK_SHARE_ENCRYPTION_REQUIRED": "Ο διακομιστής απαιτεί κρυπτογράφηση, για την οποία χρειάζονται όνομα χρήστη και κωδικός.",
   "error.reason.NETWORK_SHARE_SHARE_NOT_FOUND": "Ο διακομιστής δεν έχει κοινόχρηστο φάκελο με αυτό το όνομα.",
   "error.reason.NETWORK_SHARE_ACCESS_DENIED": "Αυτός ο λογαριασμός δεν επιτρέπεται να ανοίξει τον κοινόχρηστο φάκελο.",
   "error.reason.NETWORK_SHARE_BAD_ANSWER": "Η απάντηση του διακομιστή δεν ήταν δυνατό να διαβαστεί ή να θεωρηθεί αξιόπιστη.",
   "error.reason.NETWORK_SHARE_NOT_BUILT_IN": "Αυτή η έκδοση του Scryer δεν μπορεί να συνδεθεί σε κοινόχρηστους φακέλους δικτύου.",
+  "error.reason.NETWORK_SHARE_MEDIA_INSPECTION_UNSUPPORTED":
+    "Τα είδωλα δίσκων και τα διαγνωστικά πολυμέσων δεν μπορούν να διαβαστούν από κοινόχρηστο φάκελο δικτύου.",
   "error.reason.NETWORK_SHARE_FAILED": "Ο κοινόχρηστος φάκελος δεν ήταν δυνατό να χρησιμοποιηθεί.",
   "networkShares.stepServer": "Διακομιστής",
   "networkShares.stepAccount": "Λογαριασμός",
   "networkShares.chooseServer": "Επιλέξτε διακομιστή",
   "networkShares.searchAgain": "Νέα αναζήτηση",
   "networkShares.searching": "Αναζήτηση διακομιστών αρχείων στο δίκτυό σας…",
-  "networkShares.searchFailed": "Δεν ήταν δυνατή η αναζήτηση στο δίκτυο. Πληκτρολογήστε παρακάτω το όνομα ή τη διεύθυνση του διακομιστή.",
-  "networkShares.noServersFound": "Δεν απάντησε κανένας διακομιστής αρχείων. Πληκτρολογήστε παρακάτω το όνομα ή τη διεύθυνση του διακομιστή.",
+  "networkShares.searchFailed": "Δεν ήταν δυνατή η αναζήτηση στο δίκτυο.",
+  "networkShares.noServersFound": "Δεν απάντησε κανένας διακομιστής αρχείων.",
   "networkShares.unnamedServer": "Διακομιστής χωρίς όνομα",
   "networkShares.foundNote": "Αυτοί οι διακομιστές απάντησαν στο δίκτυό σας. Το Scryer συνδέεται μόνο σε αυτόν που θα επιλέξετε.",
   "networkShares.typeAddress": "Πληκτρολογήστε όνομα ή διεύθυνση διακομιστή",
@@ -18888,6 +19094,38 @@ const el: LocaleDictionary = {
   "networkShares.connectedAs": "Συνδεθήκατε ως {{username}}.",
   "networkShares.useAccount": "Χρήση λογαριασμού",
   "networkShares.typeShare": "Πληκτρολογήστε το όνομα του κοινόχρηστου φακέλου",
+  "tvApp.comingUp": "Προσεχώς",
+  "tvApp.recentlyFinished": "Ολοκληρώθηκαν πρόσφατα",
+  "tvApp.recentSearches": "Πρόσφατες αναζητήσεις",
+  "tvApp.removeRecentSearch":
+    "Αφαίρεση «{{text}}» από τις πρόσφατες αναζητήσεις",
+  "tvApp.downloadNoTitle":
+    "Το «{{name}}» δεν συνδέεται με τίτλο στη βιβλιοθήκη σας",
+  "tvApp.moreOptions": "Περισσότερες επιλογές",
+  "tvApp.phoneSetup": "Ρύθμιση από το κινητό ή τον υπολογιστή",
+  "tvApp.phoneSetupNote": "Όλο το Scryer, με πληκτρολόγιο",
+  "tvApp.phoneShareNote":
+    "Πληκτρολογήστε εκεί τη διεύθυνση και τον κωδικό πρόσβασης",
+  "tvApp.serverNote":
+    "Διεύθυνση, έκδοση, πρόσβαση σε αρχεία και διακοπή του διακομιστή",
+  "tvApp.openFullAppHere": "Άνοιγμα πλήρους εφαρμογής εδώ",
+  "tvApp.openFullAppNote":
+    "Σχεδιασμένη για ποντίκι ή αφή, όχι για τηλεχειριστήριο",
+  "tvApp.shareAdded": "Προστέθηκε: {{share}}",
+  "tvApp.shareRemoved": "Αφαιρέθηκε: {{share}}",
+  "tvApp.shareRemoveNote":
+    "Με την αφαίρεση, το Scryer σταματά να χρησιμοποιεί τον κοινόχρηστο φάκελο και ξεχνά τον λογαριασμό του. Δεν διαγράφεται κανένα αρχείο.",
+  "tvApp.more": "Περισσότερα",
+  "tvApp.refreshTitle": "Ανανέωση αυτού του τίτλου",
+  "tvApp.refreshStarted": "Ανανέωση: {{title}}",
+  "tvApp.searchEpisode": "Αναζήτηση αυτού του επεισοδίου",
+  "tvApp.emptyHomeNote": "Προσθέστε τίτλους από τηλέφωνο ή υπολογιστή.",
+  "tvSetup.lookTitle": "Επιλέξτε εμφάνιση",
+  "tvSetup.lookBody":
+    "Με το OK εφαρμόζεται μια εμφάνιση για να τη δείτε. Αλλάξτε την όποτε θέλετε στις Ρυθμίσεις.",
+  "tvSetup.privacySrrdbShort": "Ανάκτηση ονομάτων αρχείων",
+  "tvSetup.privacyDiscdbShort": "Αναζήτηση τίτλου Blu-ray",
+  "tvApp.shareRemoveAsk": "Κατάργηση του {{share}};",
 };
 
 export default el;

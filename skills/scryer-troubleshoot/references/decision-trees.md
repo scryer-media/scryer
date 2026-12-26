@@ -54,7 +54,9 @@ not run them.
      `with_remote_path_mappings` in `summary.download_clients`. In containers
      both services need the same host path mounted, or a remote path mapping
      (`REMOTE => LOCAL`) on the client. Health check "output path
-     unresolvable" confirms it.
+     unresolvable" confirms it. Weaver 0.18.2 or newer that sends downloads
+     to a network share: the same share must be added in Scryer, once, with
+     the server named as Weaver names it.
    - `PERMISSION_DENIED`: ownership or mount mode. Operator fixes it on the
      host.
    - `DISK_FULL`: `jq '.filesystems.roots' $B/environment.json`.
@@ -97,6 +99,18 @@ not run them.
    - `attentionReasonCode` `IMPORT_RETRY_LIMIT_REACHED`: six passes in a row
      made no progress. Read the import's last `skipReason` and error (step 3)
      for the cause; operator retries from the queue item once it is fixed.
+   - `attentionSourceFault` set: Scryer could not read the finished download.
+     `IMPORT_SOURCE_SIGN_IN_REFUSED`: the share's saved account no longer
+     works; operator changes it in the network share settings.
+     `IMPORT_SOURCE_ACCESS_DENIED`: the account or the Scryer process may not
+     read the folder. `IMPORT_SOURCE_SHARE_NOT_FOUND`: the share was renamed
+     or removed on the server. These three do not retry by themselves:
+     operator retries the import from the queue item once the cause is
+     fixed. `IMPORT_SOURCE_HOST_UNREACHABLE`,
+     `IMPORT_SOURCE_CONNECTION_REFUSED`, `IMPORT_SOURCE_TIMED_OUT`,
+     `IMPORT_SOURCE_CONNECTION_LOST`, `IMPORT_SOURCE_SHARE_NOT_CONNECTED`:
+     the server or its connection is down; the import retries by itself.
+     `IMPORT_SOURCE_MISSING`: treat as `FILE_NOT_FOUND`.
 3. `ImportHistory.graphql` with limit 25, group by `decision` and
    `skipReason`. `UNRESOLVED_IDENTITY`, `UNPARSEABLE_EPISODE`: file name did
    not map to a title or episode. Operator resolves it from the queue item's
@@ -105,7 +119,9 @@ not run them.
 5. Hardlinks: `same_filesystem_pairs` empty while operator expects hardlinks
    = download and library roots on different filesystems. For files already
    imported, `TitleHistory.graphql` with `eventTypes: ["IMPORTED"]` shows
-   `filePlacements` per file. `placement` `COPY` with `linkFallback.cause`
+   `filePlacements` per file. `placement` `SERVER_COPY` = the file server
+   that holds both paths copied the file itself; read its `linkFallback` as
+   for `COPY`. `placement` `COPY` with `linkFallback.cause`
    `FAILED` = the hard link call failed and the file was copied; `reason` and
    `osErrorCode` carry the error, and the log has a WARN
    `hard link failed; handing import to copy lane` for it. `NOT_POSSIBLE` =

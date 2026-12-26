@@ -1,38 +1,5 @@
 async fn remap_completed_download_for_client(app: &AppUseCase, completed: &mut CompletedDownload) {
-    let client_id = completed.client_id.trim();
-    if client_id.is_empty() {
-        return;
-    }
-
-    let config = match app
-        .services
-        .integrations
-        .download_client_configs
-        .get_by_id(client_id)
-        .await
-    {
-        Ok(Some(config)) => config,
-        Ok(None) => return,
-        Err(error) => {
-            tracing::warn!(
-                client_id,
-                error = %error,
-                "import: failed to load download client config for remote path mapping"
-            );
-            return;
-        }
-    };
-
-    match parse_download_client_remote_path_mappings(&config.config_json) {
-        Ok(mappings) => apply_remote_path_mappings_to_completed_download(completed, &mappings),
-        Err(error) => {
-            tracing::warn!(
-                client_id,
-                error = %error,
-                "import: failed to parse remote path mappings"
-            );
-        }
-    }
+    crate::download_client_path_mappings::settle_completed_download_path(app, completed).await;
 }
 
 #[derive(Clone, Debug)]
@@ -729,10 +696,7 @@ pub(crate) fn discover_video_files(
             .collect()
     }
 
-    match import_source_kind(dir).map_err(|message| AppError::ImportSourceInspection {
-        path: dir.display().to_string(),
-        message,
-    })? {
+    match import_source_kind(dir).map_err(|fault| source_not_inspected(dir, &fault))? {
         EntryKind::File => {
             tracing::info!(
                 path = %dir.display(),
@@ -750,27 +714,26 @@ pub(crate) fn discover_video_files(
 
     let walked = match crate::filesystem_walk::FilesystemWalker::new()
         .skip_unreadable_subdirectories()
-        .walk(dir)
+        .walk_keeping_cause(dir)
     {
         Ok(walked) => walked,
         Err(walk_error) => match import_source_kind(dir) {
             Ok(EntryKind::File) => return Ok(single_file(dir, filter_samples)),
             Ok(EntryKind::Directory) => {
-                return Err(AppError::ImportSourceInspection {
-                    path: dir.display().to_string(),
-                    message: walk_error.to_string(),
-                });
+                return Err(source_not_listed(dir, walk_error));
             }
             Ok(_) => {
                 return Err(AppError::ImportSourceChanged {
                     path: dir.display().to_string(),
                     message: "source changed to an unsupported filesystem object".to_string(),
+                    fault: None,
                 });
             }
-            Err(error) => {
+            Err(fault) => {
                 return Err(AppError::ImportSourceChanged {
                     path: dir.display().to_string(),
-                    message: error.to_string(),
+                    message: fault.to_string(),
+                    fault: Some(crate::import_source_fault_of(fault.cause())),
                 });
             }
         },
@@ -785,16 +748,27 @@ pub(crate) fn discover_video_files(
 
 /// What an import source resolves to through any links, or why that is not
 /// known.
-fn import_source_kind(path: &Path) -> Result<EntryKind, String> {
-    match Disk::process().follow_blocking(path) {
-        PathReading::Known { kind, .. } => Ok(kind),
-        PathReading::Missing { .. } => {
-            Err(std::io::Error::from(std::io::ErrorKind::NotFound).to_string())
-        }
-        reading => Err(reading
-            .unknown_reason()
-            .unwrap_or(reason::DISK_PATH_UNREACHABLE)
-            .to_string()),
+fn import_source_kind(path: &Path) -> Result<EntryKind, crate::disk::PathFault> {
+    Disk::process()
+        .read_target_blocking(path)
+        .map(|read| read.kind)
+}
+
+/// The refusal of a source whose own read failed.
+fn source_not_inspected(path: &Path, fault: &crate::disk::PathFault) -> AppError {
+    AppError::ImportSourceInspection {
+        path: path.display().to_string(),
+        message: fault.to_string(),
+        fault: Some(crate::import_source_fault_of(fault.cause())),
+    }
+}
+
+/// The refusal of a source folder that is there and could not be listed.
+fn source_not_listed(path: &Path, failure: crate::filesystem_walk::WalkFailure) -> AppError {
+    AppError::ImportSourceInspection {
+        path: path.display().to_string(),
+        message: failure.to_string(),
+        fault: failure.cause().map(crate::import_source_fault_of),
     }
 }
 
@@ -817,10 +791,7 @@ pub(crate) fn find_video_files(dir: &Path, filter_samples: bool) -> AppResult<Ve
 /// Every regular file of a completed download source, which may be a single
 /// file. Read only to classify a download that produced no video.
 pub(crate) fn find_download_files(dir: &Path) -> AppResult<Vec<PathBuf>> {
-    match import_source_kind(dir).map_err(|message| AppError::ImportSourceInspection {
-        path: dir.display().to_string(),
-        message,
-    })? {
+    match import_source_kind(dir).map_err(|fault| source_not_inspected(dir, &fault))? {
         EntryKind::File => return Ok(vec![dir.to_path_buf()]),
         EntryKind::Directory => {}
         _ => {
@@ -831,17 +802,14 @@ pub(crate) fn find_download_files(dir: &Path) -> AppResult<Vec<PathBuf>> {
     }
     crate::filesystem_walk::FilesystemWalker::new()
         .skip_unreadable_subdirectories()
-        .walk(dir)
+        .walk_keeping_cause(dir)
         .map(|walked| {
             walked
                 .into_iter()
                 .flat_map(|entry| entry.files.into_iter())
                 .collect()
         })
-        .map_err(|error| AppError::ImportSourceInspection {
-            path: dir.display().to_string(),
-            message: error.to_string(),
-        })
+        .map_err(|failure| source_not_listed(dir, failure))
 }
 
 /// The executable that a completed download with no video delivered instead,
@@ -996,28 +964,29 @@ fn opaque_video_probe_applies(path: &Path, len: u64) -> bool {
 
 /// Bounded content probe of `path`: the video facts when it is a valid video
 /// (or, with `disc_image`, any analyzable disc image), `Ok(None)` when its
-/// content is not video, and `Err` with the I/O failure. Blocking; it never
-/// renices the calling thread.
+/// content is not video, and a coded refusal when it could not be read or
+/// lies where it cannot be probed. `named` is what the refusal calls the
+/// file. Blocking; it never renices the calling thread.
 fn probe_video_content(
     path: &Path,
     disc_image: bool,
-) -> Result<Option<ManualImportVideoFacts>, String> {
+    named: &Path,
+) -> AppResult<Option<ManualImportVideoFacts>> {
     #[cfg(feature = "runtime-media-analysis")]
     {
         let started = std::time::Instant::now();
-        let result = if disc_image {
-            mediaprobe::probe_disc(
-                path,
-                Default::default(),
-                &mediaprobe::ProbeOptions::new(),
-            )
+        let options = mediaprobe::ProbeOptions::new();
+        let (disc, options) = if disc_image {
+            (Some(Default::default()), options)
         } else {
-            mediaprobe::probe_path(
-                path,
-                &mediaprobe::ProbeOptions::new()
-                    .with_depth(mediaprobe::ProbeDepth::Identify),
-            )
+            (None, options.with_depth(mediaprobe::ProbeDepth::Identify))
         };
+        let result = crate::media::probe::probe_blocking(
+            path,
+            disc,
+            &options,
+            crate::media::probe::ChangeCheck::Here,
+        )?;
         crate::media::metrics::record_probe(
             crate::media::metrics::ProbeOperation::Discovery,
             started.elapsed(),
@@ -1050,12 +1019,19 @@ fn probe_video_content(
             Ok(_)
             | Err(mediaprobe::ProbeError::Malformed(_))
             | Err(mediaprobe::ProbeError::Unsupported(_)) => Ok(None),
-            Err(error) => Err(error.message().to_owned()),
+            Err(error) => Err(AppError::validation_refused(
+                crate::ImportReason::ManualImportFileUnavailable,
+                format!(
+                    "manual import file is not accessible: {} ({})",
+                    named.display(),
+                    error.message()
+                ),
+            )),
         }
     }
     #[cfg(not(feature = "runtime-media-analysis"))]
     {
-        let _ = (path, disc_image);
+        let _ = (path, disc_image, named);
         Ok(None)
     }
 }
@@ -1075,12 +1051,12 @@ fn content_qualify_opaque_video(path: &Path) -> Option<ContentQualifiedVideo> {
     if !opaque_video_probe_applies(path, len) {
         return None;
     }
-    match probe_video_content(path, false) {
+    match probe_video_content(path, false, path) {
         Ok(facts) => facts.as_ref().map(ContentQualifiedVideo::from_video_facts),
         Err(error) => {
             tracing::debug!(
                 path = %path.display(),
-                error,
+                %error,
                 "extensionless file could not be content-probed; not treated as video"
             );
             None

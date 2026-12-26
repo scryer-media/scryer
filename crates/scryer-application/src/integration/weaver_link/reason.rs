@@ -98,7 +98,7 @@ impl WeaverLinkReason {
     /// The English sentence a client shows for a code it does not know.
     pub fn sentence(self) -> &'static str {
         match self {
-            Self::NotAvailable => "this Weaver does not support linking; use an API key",
+            Self::NotAvailable => "this Weaver does not support linking",
             Self::Unreachable => "Weaver could not be reached",
             Self::ClientNotWeaver => "only a Weaver download client can be linked",
             Self::ClientAddressInvalid => "the download client's address is not valid",
@@ -107,20 +107,18 @@ impl WeaverLinkReason {
                 "open Scryer at its public URL to connect, or correct the public URL"
             }
             Self::FlowExpired => "the connection expired or was started in another browser",
-            Self::Busy => "too many connections are waiting; try again shortly",
+            Self::Busy => "too many connections are waiting for an answer",
             Self::Denied => "access was declined at Weaver",
             Self::AuthorizationRefused => "Weaver refused the request to connect",
             Self::PermissionLost => "you may no longer change download clients",
             Self::RegistrationRefused => "Weaver would not register Scryer",
             Self::AnswerInvalid => "Weaver sent an answer Scryer cannot use",
-            Self::Ended => "the link was ended at Weaver; connect again",
-            Self::ClientRejected => "Weaver no longer knows Scryer; connect again",
+            Self::Ended => "the link was ended at Weaver",
+            Self::ClientRejected => "Weaver no longer knows Scryer",
             Self::AddressChanged => {
                 "the download client points at another Weaver than the one it is linked to"
             }
-            Self::AccessInsufficient => {
-                "Weaver does not let a connected app do this; update Weaver"
-            }
+            Self::AccessInsufficient => "Weaver does not let a connected app do this",
             Self::Failed => "Scryer could not finish the connection",
         }
     }

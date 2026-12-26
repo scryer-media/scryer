@@ -12,6 +12,7 @@ import {
   MEDIA_REFUSAL_KEYS,
   containerTruncatedDetail,
 } from "./media-error-message.ts";
+import { importSourceFaultLabelKey } from "./import-source-fault.ts";
 import { HTTP_RELEASE_REFUSAL_KEYS } from "./http-release-error-message.ts";
 import { TORBOX_REFUSAL_KEYS } from "./torbox-error-message.ts";
 
@@ -30,6 +31,7 @@ export type DownloadQueueDisplayStateInput = Pick<
   | "attentionReason"
   | "attentionReasonCode"
   | "attentionDeclaredExtent"
+  | "attentionSourceFault"
   | "importStatus"
   | "importErrorMessage"
   | "deleteStatus"
@@ -72,6 +74,7 @@ const QUEUE_ITEM_VALUE_KEYS: readonly QueueItemValueKey[] = [
   "attentionRequired",
   "attentionReason",
   "attentionReasonCode",
+  "attentionSourceFault",
   "downloadClientItemId",
   "downloadId",
   "passwordFailureCode",
@@ -356,6 +359,8 @@ function fillMissingQueueItemFields(
       primary.attentionReasonCode ?? secondary.attentionReasonCode,
     attentionDeclaredExtent:
       primary.attentionDeclaredExtent ?? secondary.attentionDeclaredExtent,
+    attentionSourceFault:
+      primary.attentionSourceFault ?? secondary.attentionSourceFault,
     importStatus: primary.importStatus ?? secondary.importStatus,
     importTransferPhase: primaryHasImportOverlay
       ? primary.importTransferPhase
@@ -531,6 +536,8 @@ const IMPORT_ATTENTION_REFUSAL_KEYS: AttentionReasonKeys = {
     "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE",
   IMPORT_DESTINATION_PARENT_CHANGED:
     "error.reason.IMPORT_DESTINATION_PARENT_CHANGED",
+  IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE:
+    "error.reason.IMPORT_ARCHIVE_SOURCE_ON_NETWORK_SHARE",
   IMPORT_DISC_TITLE_UNCLEAR: "error.reason.IMPORT_DISC_TITLE_UNCLEAR",
   IMPORT_DISC_STREAMS_UNCLEAR: "error.reason.IMPORT_DISC_STREAMS_UNCLEAR",
   IMPORT_DISC_SCRAMBLED: "error.reason.IMPORT_DISC_SCRAMBLED",
@@ -594,6 +601,20 @@ export function buildQueueStatusDetail(
   queueItem: DownloadQueueDisplayStateInput,
   t?: Translate,
 ): string {
+  const sourceFaultKey = importSourceFaultLabelKey(
+    queueItem.attentionSourceFault,
+  );
+  // An unreadable source is the whole reason of its hold, so its label
+  // replaces the server's sentences for the same condition.
+  if (sourceFaultKey && t) {
+    return Array.from(
+      new Set(
+        [t(sourceFaultKey), queueItem.deleteErrorMessage?.trim()].filter(
+          (value): value is string => Boolean(value),
+        ),
+      ),
+    ).join("\n");
+  }
   const reason = queueItem.attentionReason;
   const code = queueItem.attentionReasonCode;
   const key = code
@@ -628,6 +649,18 @@ export function buildQueueStatusDetail(
     .filter((value): value is string => Boolean(value));
 
   return Array.from(new Set(messages)).join("\n");
+}
+
+/** The import error of a row: the source fault's label, or the server's sentence. */
+export function importErrorText(
+  queueItem: Pick<
+    DownloadQueueItem,
+    "attentionSourceFault" | "importErrorMessage"
+  >,
+  t: Translate,
+): string | null {
+  const key = importSourceFaultLabelKey(queueItem.attentionSourceFault);
+  return key ? t(key) : queueItem.importErrorMessage;
 }
 
 /** The display state a row's own fields add up to, as the server derives it. */
