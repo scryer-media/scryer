@@ -176,6 +176,17 @@ pub struct OpticalMenuTargetPayload {
     pub(crate) chapter: Option<i32>,
     /// The DVD title set a menu target names.
     pub(crate) title_set: Option<i32>,
+    /// The number, from 1, of the audio stream the button newly selects on
+    /// the way. Null when it selects none, which is neither "no audio" nor
+    /// the disc's default. Of titles played in turn, what was selected last.
+    /// Buttons with one target and different selections are different choices.
+    pub(crate) audio: Option<i32>,
+    /// The number of the subtitle stream, as `audio`. It does not say whether
+    /// subtitles are then shown.
+    pub(crate) subtitle: Option<i32>,
+    /// The number of the angle, as `audio`. Only a Java menu's buttons give
+    /// one.
+    pub(crate) angle: Option<i32>,
     /// Whether the disc computes the target while it plays.
     pub(crate) computed: bool,
     /// Whether a worker found the target by running the disc's commands,

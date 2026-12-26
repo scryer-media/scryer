@@ -109,7 +109,16 @@ export type GeneralSettings = {
   disabledFacets: Facet[];
   /** Whether each user may opt in to adult titles at all. */
   adultContentAllowed: boolean;
-  /** Subsystems hidden in the web app for every user; display only. */
+  /**
+   * Whether Scryer announces itself on the local network, for the transcode
+   * app to find. Has no effect while transcoding is off.
+   */
+  localNetworkAnnounceEnabled: boolean;
+  /**
+   * Subsystems hidden in the web app for every user. For all but transcoding
+   * that is display only; while transcoding is off, new workers cannot pair
+   * and Scryer does not announce itself on the local network.
+   */
   hiddenSubsystems: Subsystem[];
   /**
    * Instance-wide metadata language (ISO 639-3). Read-only here; it changes
@@ -123,6 +132,7 @@ export type GeneralSettingsUpdate = Partial<
     GeneralSettings,
     | "disabledFacets"
     | "adultContentAllowed"
+    | "localNetworkAnnounceEnabled"
     | "hiddenSubsystems"
     | "apiExplorerEnabled"
     | "experimentalFeaturesEnabled"

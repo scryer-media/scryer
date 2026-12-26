@@ -6722,7 +6722,11 @@ const nb: LocaleDictionary = {
     "Sender et sammendrag av biblioteket ditt til metadata-gatewayen, slik at Utforsk kan anbefale titler ut fra det du eier. Visningsdata sendes IKKE til gatewayen: Det du og brukerne dine ser på, blir på serveren din. Slå av for å begrense Utforsk til offentlige feeder.",
   "settings.hiddenSubsystemsLabel": "Funksjoner",
   "settings.hiddenSubsystemsHelp":
-    "Slå av en funksjon ingen her bruker, for å fjerne den fra menyene og søket for alle. Dette endrer bare hva som vises: alt som allerede er satt opp, fortsetter å kjøre, og ingenting slettes.",
+    "Slå av en funksjon ingen her bruker, for å fjerne den fra menyene og søket for alle. Dette endrer bare hva som vises: alt som allerede er satt opp, fortsetter å kjøre, og ingenting slettes. Omkoding er unntaket: mens den er slått av, kan ikke nye arbeidere be om å koble til, og Scryer kunngjør seg ikke på det lokale nettverket. Når omkoding slås på, åpnes porten arbeiderne kobler til, og når den slås av, lukkes ikke porten før Scryer startes på nytt.",
+  "settings.localNetworkAnnounceLabel":
+    "Kunngjør Scryer på det lokale nettverket",
+  "settings.localNetworkAnnounceHelp":
+    "Omkodingsappen på en annen datamaskin kan da finne denne Scryer og foreslå URL-en. Dette gjelder bare mens omkoding er slått på. En Scryer i Docker kan vanligvis ikke finnes på denne måten: skriv inn URL-en i appen i stedet.",
   "settings.adultContentAllowedLabel": "Tillat innhold for voksne",
   "settings.adultContentAllowedHelp":
     "Lar hver enkelt velge å se titler for voksne i Utforsk og søk. Ingen får dem vist før de også slår det på i sin egen profil. Titler du allerede har, påvirkes ikke.",
@@ -16756,6 +16760,12 @@ const nb: LocaleDictionary = {
     "Scryer starter denne arbeideren selv. Endre den via SSH-verten eller innstillingen for den lokale arbeideren.",
   "transcoding.refusal.workerNameTaken":
     "Det finnes allerede en arbeider med dette navnet.",
+  "transcoding.refusal.pairingNotFound":
+    "Denne arbeideren venter ikke lenger. Koble til på nytt fra appen.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Denne datamaskinen er allerede registrert som arbeider. Fjern den fra listen for å koble den til på nytt.",
+  "transcoding.refusal.pairingDisabled":
+    "Arbeidere kan ikke koble til på denne måten mens omkoding er slått av eller Scryer ikke lytter etter arbeidere.",
   "transcoding.refusal.workerNotFound": "Denne arbeideren finnes ikke lenger.",
   "transcoding.health.scratchNotWritable":
     "Den midlertidige mappen besto ikke skrivetesten.",
@@ -16778,6 +16788,19 @@ const nb: LocaleDictionary = {
     "ffmpeg {{release}} hos arbeideren er eldre enn {{minimum}}, den eldste utgivelsen Scryer bruker, så den får ingen jobber.",
   "transcoding.health.ffmpegReleaseUnknown":
     "ffmpeg hos arbeideren oppgir ikke noe utgivelsesnummer. Scryer trenger ffmpeg {{minimum}} eller nyere, så den får ingen jobber.",
+  "transcoding.pairing.title": "Venter på å koble til",
+  "transcoding.pairing.help":
+    "Åpne omkodingsappen på en annen datamaskin, og skriv inn URL-en til denne Scryer. Appen viser en kode og venter her i fem minutter. Godkjenn den bare når kodene er like.",
+  "transcoding.pairing.empty": "Ingen arbeider venter.",
+  "transcoding.pairing.loadFailed":
+    "Arbeiderne som venter, kunne ikke lastes inn.",
+  "transcoding.pairing.code": "Kode",
+  "transcoding.pairing.address": "Adresse",
+  "transcoding.pairing.timeLeft": "Tid igjen",
+  "transcoding.pairing.approveTitle": "Godkjenne denne arbeideren?",
+  "transcoding.pairing.approveHelp":
+    "Godkjenn bare hvis appen viser den samme koden. Arbeideren kan deretter koble til og kjøre kodinger for Scryer.",
+  "transcoding.pairing.approved": "{{name}} er godkjent og kan koble til.",
   "transcoding.workers.title": "Arbeidere",
   "transcoding.workers.help":
     "En arbeider er en maskin som kjører ffmpeg-kodinger for Scryer. Registrer en her, og gi den deretter tokenet sitt.",
@@ -16791,7 +16814,17 @@ const nb: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Gi denne registreringsstrengen til arbeideren for å koble den til. Den inneholder Scryers koblingsadresse, fingeravtrykket til nøkkelen og et token. Den vises bare nå, virker én gang og utløper hvis den ikke brukes.",
   "transcoding.workers.linkNotListening":
-    "Arbeiderkoblingen lytter ikke, så bare tokenet vises. Angi SCRYER_TRANSCODE_LINK_BIND og SCRYER_TRANSCODE_LINK_ADDRESS og start Scryer på nytt for å utstede registreringsstrenger.",
+    "Scryer har ingen adresse å gi denne arbeideren, så bare tokenet vises. Hvis Scryer lytter etter arbeidere, angir du SCRYER_TRANSCODE_LINK_ADDRESS og starter Scryer på nytt for å utstede registreringsstrenger.",
+  "transcoding.link.listening":
+    "Arbeidere kobler til Scryer på TCP-port {{port}}. Hvis Scryer kjører i Docker, må du publisere den porten også.",
+  "transcoding.link.portInUse":
+    "Arbeidere kan ikke koble til: et annet program på denne serveren bruker TCP-port {{port}}. Frigjør porten, og slå omkoding av og på igjen, eller angi en annen port i SCRYER_TRANSCODE_LINK_BIND og start Scryer på nytt.",
+  "transcoding.link.settingInvalid":
+    "Arbeidere kan ikke koble til: SCRYER_TRANSCODE_LINK_BIND eller SCRYER_TRANSCODE_LINK_ADDRESS er ikke riktig angitt. Rett den og start Scryer på nytt.",
+  "transcoding.link.failed":
+    "Arbeidere kan ikke koble til: Scryer kunne ikke åpne porten for dem. Årsaken står i Scryers logg.",
+  "transcoding.link.stopped":
+    "Arbeidere kan ikke koble til: Scryer har sluttet å lytte etter dem. Så lenge omkoding er på, prøver Scryer selv å lytte igjen.",
   "transcoding.workers.disconnected": "Ikke tilkoblet",
   "transcoding.workers.holdsJob": "Holder en jobb",
   "transcoding.workers.tokenExpires": "Tokenet utløper {{time}}",
@@ -17742,6 +17775,9 @@ const nb: LocaleDictionary = {
   "optical.menu.selectsTitle": "Velger {{title}}",
   "optical.menu.selectsTitleChapter":
     "Velger {{title}} fra kapittel {{chapter}}",
+  "optical.menu.audioTrack": "lydspor {{number}}",
+  "optical.menu.subtitleTrack": "undertekstspor {{number}}",
+  "optical.menu.angle": "vinkel {{number}}",
   "optical.menu.playAll":
     "Spiller av {{count}} titler etter hverandre og velger ingenting",
   "optical.menu.playAllAs": "Spiller av alt som {{title}} og velger ingenting",

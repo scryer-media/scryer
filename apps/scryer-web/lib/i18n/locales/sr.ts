@@ -6737,7 +6737,10 @@ const sr: LocaleDictionary = {
     "Шаље сажетак ваше библиотеке мрежном пролазу за метаподатке да би Откривање могло да препоручује наслове на основу онога што имате. Подаци о гледању се НЕ шаљу мрежном пролазу: оно што гледате ви и ваши корисници остаје на вашем серверу. Искључите да би Откривање користило само јавне фидове.",
   "settings.hiddenSubsystemsLabel": "Функције",
   "settings.hiddenSubsystemsHelp":
-    "Искључите функцију коју овде нико не користи да бисте је свима уклонили из менија и претраге. Мења се само оно што се приказује: све што је већ подешено наставља да ради и ништа се не брише.",
+    "Искључите функцију коју овде нико не користи да бисте је свима уклонили из менија и претраге. Мења се само оно што се приказује: све што је већ подешено наставља да ради и ништа се не брише. Изузетак је транскодирање: док је искључено, нови радници не могу да затраже повезивање и Scryer се не објављује на локалној мрежи. Укључивање транскодирања отвара порт на који се радници повезују, а искључивање га не затвара док се Scryer поново не покрене.",
+  "settings.localNetworkAnnounceLabel": "Објављуј Scryer на локалној мрежи",
+  "settings.localNetworkAnnounceHelp":
+    "Апликација за транскодирање на другом рачунару тада може да пронађе овај Scryer и понуди његов URL. Важи само док је транскодирање укључено. Scryer у Docker-у се обично не може пронаћи овако: унесите његов URL у апликацији.",
   "settings.adultContentAllowedLabel": "Дозволи садржај за одрасле",
   "settings.adultContentAllowedHelp":
     "Омогућава сваком кориснику да изабере да ли ће видети наслове за одрасле у откривању и претрази. Никоме се не приказују док то не укључи и у свом профилу. То не утиче на наслове које већ имате.",
@@ -16750,6 +16753,12 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "Scryer сам покреће овог радника. Промените га преко његовог SSH хоста или подешавања локалног радника.",
   "transcoding.refusal.workerNameTaken": "Радник са овим именом већ постоји.",
+  "transcoding.refusal.pairingNotFound":
+    "Овај радник више не чека. Повежите га поново из његове апликације.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Овај рачунар је већ регистрован као радник. Уклоните га са листе да бисте га поново повезали.",
+  "transcoding.refusal.pairingDisabled":
+    "Радници не могу овако да се повежу док је транскодирање искључено или док Scryer не ослушкује раднике.",
   "transcoding.refusal.workerNotFound": "Овај радник више не постоји.",
   "transcoding.health.scratchNotWritable":
     "Радна фасцикла није прошла тест уписа.",
@@ -16772,6 +16781,18 @@ const sr: LocaleDictionary = {
     "ffmpeg {{release}} радника је старији од {{minimum}}, најстаријег издања које Scryer користи, па не добија послове.",
   "transcoding.health.ffmpegReleaseUnknown":
     "ffmpeg радника не наводи број издања. Scryer-у је потребан ffmpeg {{minimum}} или новији, па радник не добија послове.",
+  "transcoding.pairing.title": "Чекају на повезивање",
+  "transcoding.pairing.help":
+    "Отворите апликацију за транскодирање на другом рачунару и унесите URL овог Scryer-а. Она приказује код и овде чека пет минута. Одобрите је само ако се кодови поклапају.",
+  "transcoding.pairing.empty": "Ниједан радник не чека.",
+  "transcoding.pairing.loadFailed": "Учитавање радника на чекању није успело.",
+  "transcoding.pairing.code": "Код",
+  "transcoding.pairing.address": "Адреса",
+  "transcoding.pairing.timeLeft": "Преостало време",
+  "transcoding.pairing.approveTitle": "Одобрити овог радника?",
+  "transcoding.pairing.approveHelp":
+    "Одобрите само ако апликација приказује исти код. Радник затим може да се повеже и покреће кодирања за Scryer.",
+  "transcoding.pairing.approved": "{{name}} је одобрен и може да се повеже.",
   "transcoding.workers.title": "Радници",
   "transcoding.workers.help":
     "Радник је рачунар који покреће ffmpeg кодирања за Scryer. Региструјте га овде, па му дајте његов токен.",
@@ -16785,7 +16806,17 @@ const sr: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Дајте овај низ за упис раднику да бисте га повезали. Садржи адресу Scryer-ове везе, отисак његовог кључа и токен. Приказује се само сада, ради једном и истиче ако се не искористи.",
   "transcoding.workers.linkNotListening":
-    "Веза за раднике не ослушкује, па се приказује само токен. Подесите SCRYER_TRANSCODE_LINK_BIND и SCRYER_TRANSCODE_LINK_ADDRESS и поново покрените Scryer да бисте издавали низове за упис.",
+    "Scryer нема адресу коју би дао овом раднику, па се приказује само токен. Ако Scryer ослушкује раднике, подесите SCRYER_TRANSCODE_LINK_ADDRESS и поново покрените Scryer да бисте издавали низове за упис.",
+  "transcoding.link.listening":
+    "Радници се повезују са Scryer-ом преко TCP порта {{port}}. Ако Scryer ради у Docker-у, објавите и тај порт.",
+  "transcoding.link.portInUse":
+    "Радници не могу да се повежу: други програм на овом серверу користи TCP порт {{port}}. Ослободите порт, па искључите и поново укључите транскодирање, или подесите други порт у SCRYER_TRANSCODE_LINK_BIND и поново покрените Scryer.",
+  "transcoding.link.settingInvalid":
+    "Радници не могу да се повежу: SCRYER_TRANSCODE_LINK_BIND или SCRYER_TRANSCODE_LINK_ADDRESS није исправно подешена. Исправите је и поново покрените Scryer.",
+  "transcoding.link.failed":
+    "Радници не могу да се повежу: Scryer није могао да отвори порт за њих. Разлог је у Scryer дневнику.",
+  "transcoding.link.stopped":
+    "Радници не могу да се повежу: Scryer је престао да их ослушкује. Док је транскодирање укључено, Scryer сам покушава да поново почне да ослушкује.",
   "transcoding.workers.disconnected": "Није повезан",
   "transcoding.workers.holdsJob": "Држи посао",
   "transcoding.workers.tokenExpires": "Токен истиче {{time}}",
@@ -17725,6 +17756,9 @@ const sr: LocaleDictionary = {
     "Изаберите дугме да бисте изабрали наслов који оно пушта. Дугмад која ништа не бирају су приказана, али ништа не раде.",
   "optical.menu.selectsTitle": "Бира {{title}}",
   "optical.menu.selectsTitleChapter": "Бира {{title}} од поглавља {{chapter}}",
+  "optical.menu.audioTrack": "аудио запис {{number}}",
+  "optical.menu.subtitleTrack": "запис титлова {{number}}",
+  "optical.menu.angle": "угао {{number}}",
   "optical.menu.playAll": "Пушта наслове редом ({{count}}) и ништа не бира",
   "optical.menu.playAllAs": "Пушта све као {{title}} и ништа не бира",
   "optical.menu.titleNotOffered": "Пушта наслов који није понуђен за увоз",

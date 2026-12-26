@@ -215,8 +215,16 @@ pub struct OpticalMenuTarget {
     pub number: Option<u32>,
     pub chapter: Option<u32>,
     pub title_set: Option<u8>,
+    /// The audio stream, by its number from 1, the button newly selects on
+    /// the way. `None` says it selects none: neither that there is no audio
+    /// nor that the disc's default plays. Of a run, what was selected last.
     pub audio: Option<u16>,
+    /// The subtitle stream, as `audio`. Whether subtitles are then shown is
+    /// not known.
     pub subtitle: Option<u16>,
+    /// Java: the angle, as `audio`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angle: Option<u16>,
     pub computed: bool,
     /// DVD: found by running the button's commands, which came to it every
     /// time.
@@ -637,6 +645,8 @@ pub(super) mod reading {
             title_set: target.title_set,
             audio: target.audio,
             subtitle: target.subtitle,
+            // The navigation files name none.
+            angle: None,
             computed: target.computed,
             by_running: false,
             run,

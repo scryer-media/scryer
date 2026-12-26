@@ -159,6 +159,7 @@ fn the_text_read_has_the_language_of_the_pages_it_was_read_on() {
         title_set: None,
         audio: None,
         subtitle: None,
+        angle: None,
         computed: false,
         by_running: false,
         run: Vec::new(),

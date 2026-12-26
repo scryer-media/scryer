@@ -130,6 +130,9 @@ const menu: DiscMenu = {
               kind: "CHAPTER",
               number: 1,
               chapter: 8,
+              audio: null,
+              subtitle: null,
+              angle: null,
               computed: false,
               resolved: {
                 kind: "TITLES",

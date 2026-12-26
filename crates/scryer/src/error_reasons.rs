@@ -49,6 +49,9 @@ pub const HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED: &str = "HTTP_OPTICAL_KEY_FILE
 /// A disc key file could not be kept for a reason other than a refusal.
 pub const HTTP_OPTICAL_KEY_FILE_FAILED: &str = "HTTP_OPTICAL_KEY_FILE_FAILED";
 
+/// A transcode worker's pairing call failed for a reason other than a refusal.
+pub const HTTP_TRANSCODE_PAIRING_FAILED: &str = "HTTP_TRANSCODE_PAIRING_FAILED";
+
 /// An import's menu pictures and preview files need a signed-in, fully authenticated session or an API key.
 pub const HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED: &str =
     "HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED";
@@ -194,6 +197,7 @@ const ALL: &[&str] = &[
     HTTP_OPTICAL_KEY_FILE_AUTHENTICATION_REQUIRED,
     HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED,
     HTTP_OPTICAL_KEY_FILE_FAILED,
+    HTTP_TRANSCODE_PAIRING_FAILED,
     HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED,
     HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED,
     HTTP_OPTICAL_PREVIEW_NOT_FOUND,

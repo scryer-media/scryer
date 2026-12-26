@@ -187,7 +187,7 @@ async fn only_enrolled_workers_count_as_online_or_offline() {
             .expect("workers")
     };
     f.app
-        .register_transcode_worker(&f.admin, "Not enrolled")
+        .register_transcode_worker(&f.admin, "Not enrolled", None)
         .await
         .expect("registered");
     assert_eq!(workers().await, TranscodeWorkerCounts::default());

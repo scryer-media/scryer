@@ -6621,7 +6621,10 @@ const tr: LocaleDictionary = {
     "Keşif'in sahip olduklarınıza göre yapım önerebilmesi için kitaplığınızın bir özetini üst veri ağ geçidine gönderir. İzleme verileri ağ geçidine GÖNDERİLMEZ: sizin ve kullanıcılarınızın izledikleri sunucunuzda kalır. Keşif'i yalnızca genel akışlarla sınırlı tutmak için kapatın.",
   "settings.hiddenSubsystemsLabel": "Özellikler",
   "settings.hiddenSubsystemsHelp":
-    "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez.",
+    "Burada kimsenin kullanmadığı bir özelliği kapatarak herkes için menülerden ve aramadan kaldırın. Bu yalnızca gösterileni değiştirir: zaten ayarlanmış olan her şey çalışmaya devam eder ve hiçbir şey silinmez. Dönüştürme bunun dışındadır: kapalıyken yeni çalışanlar bağlanma isteğinde bulunamaz ve Scryer kendini yerel ağda duyurmaz. Dönüştürmeyi açmak, çalışanların bağlandığı bağlantı noktasını açar; kapatmak ise Scryer yeniden başlatılana kadar onu kapatmaz.",
+  "settings.localNetworkAnnounceLabel": "Scryer'ı yerel ağda duyur",
+  "settings.localNetworkAnnounceHelp":
+    "Başka bir bilgisayardaki dönüştürme uygulaması bu Scryer'ı bulup URL'sini önerebilir. Yalnızca dönüştürme açıkken geçerlidir. Docker'daki bir Scryer genellikle bu yolla bulunamaz: URL'sini uygulamaya girin.",
   "settings.adultContentAllowedLabel": "Yetişkin içeriğine izin ver",
   "settings.adultContentAllowedHelp":
     "Herkesin keşifte ve aramada yetişkin yapımlarını görmeyi seçmesine olanak tanır. Kişi kendi profilinde de açana kadar bunlar kimseye gösterilmez. Zaten sahip olduğunuz yapımlar etkilenmez.",
@@ -16480,6 +16483,12 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.workerStartedByScryer":
     "Bu çalışanı Scryer kendisi başlatır. Onu SSH ana bilgisayarı veya yerel çalışan ayarı üzerinden değiştirin.",
   "transcoding.refusal.workerNameTaken": "Bu adda bir çalışan zaten var.",
+  "transcoding.refusal.pairingNotFound":
+    "Bu çalışan artık beklemiyor. Uygulamasından yeniden bağlanın.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Bu bilgisayar zaten çalışan olarak kayıtlı. Yeniden bağlamak için listeden kaldırın.",
+  "transcoding.refusal.pairingDisabled":
+    "Dönüştürme kapalıyken veya Scryer çalışanları dinlemiyorken çalışanlar bu yolla bağlanamaz.",
   "transcoding.refusal.workerNotFound": "Bu çalışan artık yok.",
   "transcoding.health.scratchNotWritable":
     "Geçici klasör yazma testini geçemedi.",
@@ -16502,6 +16511,18 @@ const tr: LocaleDictionary = {
     "Çalışanın ffmpeg'i ({{release}}), Scryer'ın kullandığı en eski sürüm olan {{minimum}} sürümünden eski, bu yüzden ona iş verilmiyor.",
   "transcoding.health.ffmpegReleaseUnknown":
     "Çalışanın ffmpeg'i sürüm numarası bildirmiyor. Scryer ffmpeg {{minimum}} veya daha yenisini gerektirir, bu yüzden ona iş verilmiyor.",
+  "transcoding.pairing.title": "Bağlanmayı bekleyenler",
+  "transcoding.pairing.help":
+    "Başka bir bilgisayarda dönüştürme uygulamasını açın ve bu Scryer'ın URL'sini girin. Uygulama bir kod gösterir ve burada beş dakika bekler. Yalnızca kodlar aynıysa onaylayın.",
+  "transcoding.pairing.empty": "Bekleyen çalışan yok.",
+  "transcoding.pairing.loadFailed": "Bekleyen çalışanlar yüklenemedi.",
+  "transcoding.pairing.code": "Kod",
+  "transcoding.pairing.address": "Adres",
+  "transcoding.pairing.timeLeft": "Kalan süre",
+  "transcoding.pairing.approveTitle": "Bu çalışan onaylansın mı?",
+  "transcoding.pairing.approveHelp":
+    "Yalnızca uygulama aynı kodu gösteriyorsa onaylayın. Çalışan daha sonra bağlanıp Scryer için kodlama yapabilir.",
+  "transcoding.pairing.approved": "{{name}} onaylandı ve bağlanabilir.",
   "transcoding.workers.title": "Çalışanlar",
   "transcoding.workers.help":
     "Çalışan, Scryer için ffmpeg kodlamaları çalıştıran bir makinedir. Burada bir tane kaydedin, ardından ona belirtecini verin.",
@@ -16515,7 +16536,17 @@ const tr: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Bağlamak için bu kayıt dizesini çalışana verin. Scryer'ın bağlantı adresini, anahtarının parmak izini ve bir belirteci taşır. Yalnızca şimdi gösterilir, bir kez çalışır ve kullanılmazsa süresi dolar.",
   "transcoding.workers.linkNotListening":
-    "Çalışan bağlantısı dinlemiyor, bu yüzden yalnızca belirteç gösteriliyor. Kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_BIND ve SCRYER_TRANSCODE_LINK_ADDRESS değerlerini ayarlayıp Scryer'ı yeniden başlatın.",
+    "Scryer'ın bu çalışana verecek bir adresi yok, bu yüzden yalnızca belirteç gösteriliyor. Scryer çalışanları dinliyorsa kayıt dizeleri vermek için SCRYER_TRANSCODE_LINK_ADDRESS değerini ayarlayıp Scryer'ı yeniden başlatın.",
+  "transcoding.link.listening":
+    "Çalışanlar Scryer'a {{port}} numaralı TCP bağlantı noktasından bağlanır. Scryer Docker'da çalışıyorsa bu bağlantı noktasını da yayımlayın.",
+  "transcoding.link.portInUse":
+    "Çalışanlar bağlanamıyor: bu sunucuda başka bir program {{port}} numaralı TCP bağlantı noktasını kullanıyor. Bağlantı noktasını boşaltıp dönüştürmeyi kapatıp yeniden açın ya da SCRYER_TRANSCODE_LINK_BIND için başka bir bağlantı noktası ayarlayıp Scryer'ı yeniden başlatın.",
+  "transcoding.link.settingInvalid":
+    "Çalışanlar bağlanamıyor: SCRYER_TRANSCODE_LINK_BIND veya SCRYER_TRANSCODE_LINK_ADDRESS doğru ayarlanmamış. Düzeltip Scryer'ı yeniden başlatın.",
+  "transcoding.link.failed":
+    "Çalışanlar bağlanamıyor: Scryer onlar için bağlantı noktasını açamadı. Nedeni Scryer günlüğünde yazıyor.",
+  "transcoding.link.stopped":
+    "Çalışanlar bağlanamıyor: Scryer onları dinlemeyi bıraktı. Dönüştürme açık olduğu sürece Scryer yeniden dinlemeyi kendiliğinden dener.",
   "transcoding.workers.disconnected": "Bağlı değil",
   "transcoding.workers.holdsJob": "Bir işi tutuyor",
   "transcoding.workers.tokenExpires": "Belirtecin sona ermesi: {{time}}",
@@ -17452,6 +17483,9 @@ const tr: LocaleDictionary = {
     "Oynattığı başlığı seçmek için bir düğme seçin. Hiçbir şey seçmeyen düğmeler gösterilir ama bir şey yapmaz.",
   "optical.menu.selectsTitle": "{{title}} seçer",
   "optical.menu.selectsTitleChapter": "{{title}} seçer, {{chapter}}. bölümden",
+  "optical.menu.audioTrack": "ses parçası {{number}}",
+  "optical.menu.subtitleTrack": "altyazı parçası {{number}}",
+  "optical.menu.angle": "açı {{number}}",
   "optical.menu.playAll":
     "{{count}} başlığı sırayla oynatır ve hiçbir şey seçmez",
   "optical.menu.playAllAs":

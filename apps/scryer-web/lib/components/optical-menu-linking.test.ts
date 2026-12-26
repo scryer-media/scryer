@@ -47,6 +47,9 @@ const button = (
       kind: "TITLE",
       number: null,
       chapter: null,
+      audio: null,
+      subtitle: null,
+      angle: null,
       computed: false,
       resolved: target,
     },
@@ -159,6 +162,43 @@ const element = (html: string, id: string, tag: string) => {
   const from = html.lastIndexOf(`<${tag}`, html.indexOf(`id="${id}"`));
   return html.slice(from, html.indexOf(`</${tag}>`, from));
 };
+
+test("buttons of one title say the streams and the angle they select", () => {
+  const plays = (number: number, selection: object): MenuButton => {
+    const plain = button(
+      number,
+      number * 200,
+      resolved({ kind: "TITLES", titleIds: ["t1"] }),
+    );
+    return { ...plain, targets: [{ ...plain.targets[0], ...selection }] };
+  };
+  const html = renderPanel({
+    menu: {
+      ...menu,
+      pages: [
+        {
+          ...page,
+          buttons: [
+            plays(1, {}),
+            plays(2, { audio: 2 }),
+            plays(3, { audio: 2, subtitle: 3, angle: 4 }),
+          ],
+        },
+      ],
+    },
+  });
+  const labels = [0, 1, 2].map(
+    (index) =>
+      /title="([^"]*)"/.exec(
+        element(html, `menu-page-button-${index}`, "button"),
+      )?.[1],
+  );
+  assert.deepEqual(labels, [
+    "Selects Title t1",
+    "Selects Title t1 · audio track 2",
+    "Selects Title t1 · audio track 2 · subtitle track 3 · angle 4",
+  ]);
+});
 
 test("nothing that comes and goes is drawn above the menu page", () => {
   const plain = above(renderPanel(), "menu-page");

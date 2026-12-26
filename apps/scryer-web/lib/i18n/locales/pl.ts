@@ -6805,7 +6805,10 @@ const pl: LocaleDictionary = {
     "Wysyła podsumowanie twojej biblioteki do bramy metadanych, aby Odkrywanie mogło polecać tytuły na podstawie tego, co masz. Dane o oglądaniu NIE są wysyłane do bramy: to, co oglądasz ty i twoi użytkownicy, pozostaje na twoim serwerze. Wyłącz, aby Odkrywanie korzystało tylko z publicznych kanałów.",
   "settings.hiddenSubsystemsLabel": "Funkcje",
   "settings.hiddenSubsystemsHelp":
-    "Wyłącz funkcję, której nikt tutaj nie używa, aby usunąć ją z menu i wyszukiwania u wszystkich. Zmienia to tylko to, co jest wyświetlane: wszystko, co już skonfigurowano, działa dalej i nic nie jest usuwane.",
+    "Wyłącz funkcję, której nikt tutaj nie używa, aby usunąć ją z menu i wyszukiwania u wszystkich. Zmienia to tylko to, co jest wyświetlane: wszystko, co już skonfigurowano, działa dalej i nic nie jest usuwane. Wyjątkiem jest transkodowanie: gdy jest wyłączone, nowe procesy robocze nie mogą prosić o połączenie, a Scryer nie ogłasza się w sieci lokalnej. Włączenie transkodowania otwiera port, z którym łączą się procesy robocze, a wyłączenie nie zamyka go do czasu ponownego uruchomienia Scryera.",
+  "settings.localNetworkAnnounceLabel": "Ogłaszaj Scryera w sieci lokalnej",
+  "settings.localNetworkAnnounceHelp":
+    "Aplikacja do transkodowania na innym komputerze może wtedy znaleźć tego Scryera i podpowiedzieć jego adres URL. Działa to tylko wtedy, gdy transkodowanie jest włączone. Scryera w Dockerze zwykle nie da się tak znaleźć: wpisz jego adres URL w aplikacji.",
   "settings.adultContentAllowedLabel": "Zezwalaj na treści dla dorosłych",
   "settings.adultContentAllowedHelp":
     "Pozwala każdej osobie zdecydować, czy chce widzieć tytuły dla dorosłych w odkrywaniu i wyszukiwaniu. Nikt ich nie zobaczy, dopóki nie włączy tej opcji także w swoim profilu. Nie dotyczy to tytułów, które już masz.",
@@ -16879,6 +16882,12 @@ const pl: LocaleDictionary = {
     "Scryer sam uruchamia ten proces roboczy. Zmień go przez jego host SSH lub ustawienie lokalnego procesu roboczego.",
   "transcoding.refusal.workerNameTaken":
     "Proces roboczy o tej nazwie już istnieje.",
+  "transcoding.refusal.pairingNotFound":
+    "Ten proces roboczy już nie czeka. Połącz się ponownie z jego aplikacji.",
+  "transcoding.refusal.pairingAlreadyRegistered":
+    "Ten komputer jest już zarejestrowany jako proces roboczy. Usuń go z listy, aby połączyć go ponownie.",
+  "transcoding.refusal.pairingDisabled":
+    "Procesy robocze nie mogą się tak łączyć, gdy transkodowanie jest wyłączone lub Scryer nie nasłuchuje procesów roboczych.",
   "transcoding.refusal.workerNotFound": "Ten proces roboczy już nie istnieje.",
   "transcoding.health.scratchNotWritable":
     "Folder roboczy nie przeszedł testu zapisu.",
@@ -16901,6 +16910,19 @@ const pl: LocaleDictionary = {
     "ffmpeg {{release}} procesu roboczego jest starszy niż {{minimum}}, najstarsze wydanie używane przez Scryera, więc proces roboczy nie dostaje zadań.",
   "transcoding.health.ffmpegReleaseUnknown":
     "ffmpeg procesu roboczego nie podaje numeru wydania. Scryer wymaga ffmpeg {{minimum}} lub nowszego, więc proces roboczy nie dostaje zadań.",
+  "transcoding.pairing.title": "Oczekujące na połączenie",
+  "transcoding.pairing.help":
+    "Otwórz aplikację do transkodowania na innym komputerze i wpisz adres URL tego Scryera. Aplikacja pokaże kod i będzie tu czekać pięć minut. Zatwierdź ją tylko wtedy, gdy kody są takie same.",
+  "transcoding.pairing.empty": "Żaden proces roboczy nie czeka.",
+  "transcoding.pairing.loadFailed":
+    "Nie udało się wczytać oczekujących procesów roboczych.",
+  "transcoding.pairing.code": "Kod",
+  "transcoding.pairing.address": "Adres",
+  "transcoding.pairing.timeLeft": "Pozostały czas",
+  "transcoding.pairing.approveTitle": "Zatwierdzić ten proces roboczy?",
+  "transcoding.pairing.approveHelp":
+    "Zatwierdź tylko wtedy, gdy aplikacja pokazuje ten sam kod. Proces roboczy będzie mógł się połączyć i wykonywać kodowania dla Scryera.",
+  "transcoding.pairing.approved": "{{name}}: zatwierdzono, może się połączyć.",
   "transcoding.workers.title": "Procesy robocze",
   "transcoding.workers.help":
     "Proces roboczy działa na komputerze, który wykonuje kodowania ffmpeg dla Scryera. Zarejestruj go tutaj, a następnie przekaż mu jego token.",
@@ -16914,7 +16936,17 @@ const pl: LocaleDictionary = {
   "transcoding.workers.enrolmentHelp":
     "Przekaż ten ciąg rejestracji procesowi roboczemu, aby go połączyć. Zawiera adres łącza Scryera, odcisk jego klucza i token. Jest pokazywany tylko teraz, działa raz i wygasa, jeśli nie zostanie użyty.",
   "transcoding.workers.linkNotListening":
-    "Łącze procesów roboczych nie nasłuchuje, więc pokazano tylko token. Ustaw SCRYER_TRANSCODE_LINK_BIND i SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
+    "Scryer nie ma adresu, który mógłby podać temu procesowi roboczemu, więc pokazano tylko token. Jeśli Scryer nasłuchuje procesów roboczych, ustaw SCRYER_TRANSCODE_LINK_ADDRESS i uruchom ponownie Scryera, aby wydawać ciągi rejestracji.",
+  "transcoding.link.listening":
+    "Procesy robocze łączą się ze Scryerem przez port TCP {{port}}. Jeśli Scryer działa w Dockerze, opublikuj także ten port.",
+  "transcoding.link.portInUse":
+    "Procesy robocze nie mogą się połączyć: inny program na tym serwerze używa portu TCP {{port}}. Zwolnij port, a następnie wyłącz i ponownie włącz transkodowanie albo ustaw inny port w SCRYER_TRANSCODE_LINK_BIND i uruchom ponownie Scryera.",
+  "transcoding.link.settingInvalid":
+    "Procesy robocze nie mogą się połączyć: zmienna SCRYER_TRANSCODE_LINK_BIND lub SCRYER_TRANSCODE_LINK_ADDRESS nie jest poprawnie ustawiona. Popraw ją i uruchom ponownie Scryera.",
+  "transcoding.link.failed":
+    "Procesy robocze nie mogą się połączyć: Scryer nie mógł otworzyć dla nich portu. Przyczynę podaje dziennik Scryera.",
+  "transcoding.link.stopped":
+    "Procesy robocze nie mogą się połączyć: Scryer przestał ich nasłuchiwać. Dopóki transkodowanie jest włączone, Scryer sam próbuje wznowić nasłuchiwanie.",
   "transcoding.workers.disconnected": "Niepołączony",
   "transcoding.workers.holdsJob": "Trzyma zadanie",
   "transcoding.workers.tokenExpires": "Token wygasa {{time}}",
@@ -17867,6 +17899,9 @@ const pl: LocaleDictionary = {
   "optical.menu.selectsTitle": "Zaznacza {{title}}",
   "optical.menu.selectsTitleChapter":
     "Zaznacza {{title}} od rozdziału {{chapter}}",
+  "optical.menu.audioTrack": "ścieżka dźwiękowa {{number}}",
+  "optical.menu.subtitleTrack": "ścieżka napisów {{number}}",
+  "optical.menu.angle": "ujęcie {{number}}",
   "optical.menu.playAll":
     "Odtwarza kolejno tytuły ({{count}}) i niczego nie zaznacza",
   "optical.menu.playAllAs":

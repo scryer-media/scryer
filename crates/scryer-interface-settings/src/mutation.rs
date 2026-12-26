@@ -475,6 +475,7 @@ impl SettingsMutations {
                     srrdb_filename_recovery_enabled: input.srrdb_filename_recovery_enabled,
                     thediscdb_lookup_enabled: input.thediscdb_lookup_enabled,
                     adult_content_allowed: input.adult_content_allowed,
+                    local_network_announce_enabled: input.local_network_announce_enabled,
                     keep_history_forever: input.keep_history_forever,
                     history_retention_days: input.history_retention_days,
                     image_cache_max_size_mb: input.image_cache_max_size_mb,

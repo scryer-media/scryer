@@ -388,7 +388,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
 
     let registered = ctx
         .app
-        .register_transcode_worker(&admin, "Synthetic worker")
+        .register_transcode_worker(&admin, "Synthetic worker", None)
         .await
         .expect("registered");
     let worker = registered.worker.worker.id.clone();
@@ -403,7 +403,7 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     assert_eq!(enrolment.token, registered.enrolment_token);
     assert_eq!(
         Some(enrolment.fingerprint.as_str()),
-        ctx.transcode_link.fingerprint()
+        ctx.transcode_link.fingerprint().as_deref()
     );
 
     // A token that was never issued is refused for good.
@@ -664,7 +664,7 @@ async fn an_unknown_key_is_refused_and_a_bad_body_carries_its_code() {
 
     let registered = ctx
         .app
-        .register_transcode_worker(&admin, "Synthetic worker")
+        .register_transcode_worker(&admin, "Synthetic worker", None)
         .await
         .expect("registered");
     let me = Identity::generate();
@@ -783,7 +783,7 @@ async fn a_worker_scryer_starts_is_served_only_on_its_own_stream_and_its_name_is
     for name in ["ssh:synthetic-host", "Local", "box: attic"] {
         let error = ctx
             .app
-            .register_transcode_worker(&admin, name)
+            .register_transcode_worker(&admin, name, None)
             .await
             .expect_err(name);
         assert_eq!(
@@ -1348,7 +1348,7 @@ async fn a_worker_runs_a_job_over_the_wire_resumes_it_and_is_cancelled() {
     // stream before any job is queued.
     let registered = ctx
         .app
-        .register_transcode_worker(&admin, "Synthetic worker")
+        .register_transcode_worker(&admin, "Synthetic worker", None)
         .await
         .expect("registered");
     let pin = CorePin::Fingerprint(
@@ -1781,7 +1781,7 @@ impl Wire {
     ) -> (Connected, Control, String) {
         let registered = ctx
             .app
-            .register_transcode_worker(admin, name)
+            .register_transcode_worker(admin, name, None)
             .await
             .expect("registered");
         let pin = CorePin::Fingerprint(

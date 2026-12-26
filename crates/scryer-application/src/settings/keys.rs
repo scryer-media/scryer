@@ -112,6 +112,9 @@ pub const THEDISCDB_LOOKUP_ENABLED_KEY: &str = "imports.thediscdb_lookup.enabled
 // Whether adult content is allowed on this instance at all. Absent row means
 // it is not. Allowing it shows nobody an adult title: each user still opts in.
 pub const ADULT_CONTENT_ALLOWED_KEY: &str = "content.adult.allowed";
+// Whether Scryer announces itself on the local network while transcoding is
+// on. Absent row means it does.
+pub const LOCAL_NETWORK_ANNOUNCE_ENABLED_KEY: &str = "network.local_announce.enabled";
 pub const HISTORY_KEEP_FOREVER_KEY: &str = "history.keep_forever";
 pub const HISTORY_RETENTION_DAYS_KEY: &str = "history.retention_days";
 pub const IMAGE_CACHE_MAX_SIZE_MB_KEY: &str = "images.cache.max_size_mb";
