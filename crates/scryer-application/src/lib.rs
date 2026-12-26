@@ -521,6 +521,7 @@ pub use catalog::interactive_release_search::{
     RAW_SEARCH_PAGE_SIZE, RawSearchOutputLease, RawSearchPage, RawSearchRow,
     RawSearchSourceProgress, SearchPrincipal,
 };
+pub use catalog::release_search::IndexerQueryBudgetReason;
 pub use catalog::release_search::{all_releases_blocklisted, release_candidate_fingerprint};
 pub use catalog::title_artwork::{
     TitleArtworkGoneReporter, TitleArtworkOptionView, TitleArtworkView, is_image_source_gone,
@@ -608,7 +609,13 @@ pub use import_workflow::{
     manual_import_other_pick_queued, manual_import_verdicts, manual_pick_payload_is_queued,
     release_held_import_sources, retry_failed_import, start_background_manual_import_poller,
 };
+pub use indexer_category::IndexerCategoryReason;
+pub use indexer_clients::IndexerClientReason;
+pub use indexer_requests::{
+    IndexerDailyQuotaReason, IndexerMonthlyQuotaReason, IndexerUsageLimitReason,
+};
 pub use integration::download_queue_commands::start_background_download_delete_poller;
+pub use integration::indexer_caps_cache::IndexerCapsReason;
 pub(crate) use integration::integration::ManualImportSourceResolution;
 pub use integration::refusal::IntegrationReason;
 pub use integration::workflow::{
@@ -1761,19 +1768,22 @@ impl AppError {
 
     /// The stable code of a local monthly or daily indexer limit refusal, when
     /// this error is one. See [`Self::is_indexer_monthly_limit_refusal`].
-    pub fn indexer_monthly_limit_refusal_reason(&self) -> Option<&'static str> {
-        use error_reasons::{indexer_daily_quota as daily, indexer_monthly_quota as quota};
-        let reason = self.reason()?;
-        [
-            quota::REQUEST_LIMIT_REACHED,
-            quota::GRAB_LIMIT_REACHED,
-            quota::ACCOUNTING_UNAVAILABLE,
-            daily::REQUEST_LIMIT_REACHED,
-            daily::GRAB_LIMIT_REACHED,
-            daily::ACCOUNTING_UNAVAILABLE,
-        ]
-        .into_iter()
-        .find(|code| *code == reason)
+    pub fn indexer_monthly_limit_refusal_reason(&self) -> Option<IndexerUsageLimitReason> {
+        use IndexerDailyQuotaReason as Daily;
+        use IndexerMonthlyQuotaReason as Monthly;
+        let reason = IndexerUsageLimitReason::of(self)?;
+        match reason {
+            IndexerUsageLimitReason::Monthly(
+                Monthly::RequestLimitReached
+                | Monthly::GrabLimitReached
+                | Monthly::AccountingUnavailable,
+            )
+            | IndexerUsageLimitReason::Daily(
+                Daily::RequestLimitReached | Daily::GrabLimitReached | Daily::AccountingUnavailable,
+            ) => Some(reason),
+            IndexerUsageLimitReason::Monthly(Monthly::ConfigurationInvalid)
+            | IndexerUsageLimitReason::Daily(Daily::ConfigurationInvalid) => None,
+        }
     }
 
     pub fn is_download_submit_ambiguous(&self) -> bool {

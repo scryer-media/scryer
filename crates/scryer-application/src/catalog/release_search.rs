@@ -12,6 +12,20 @@ use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 use uuid::Uuid;
 
+crate::reason_codes! {
+    /// Why an interactive search did not wait for an indexer's query budget.
+    /// Clients key translations on the codes, so adding, renaming, or removing one
+    /// must be deliberate.
+    pub enum IndexerQueryBudgetReason {
+        /// The indexer's next request slot lay beyond the longest wait an
+        /// interactive search allows, so nothing was sent to it.
+        NotSearched => "INDEXER_QUERY_BUDGET_NOT_SEARCHED",
+        /// Some of the indexer's requests were sent; the next slot for the rest
+        /// lay beyond the longest wait an interactive search allows.
+        PartlySearched => "INDEXER_QUERY_BUDGET_PARTLY_SEARCHED",
+    }
+}
+
 /// Preparation belongs to one walk; scope-specific inputs remain on each call.
 #[derive(Default)]
 pub(crate) struct WalkSearchContext {
@@ -1321,7 +1335,8 @@ impl IncompleteIndexerReason {
     /// Whether the indexer answered part of the search before its query
     /// budget stopped the rest; its results are kept.
     pub fn is_partly_searched(&self) -> bool {
-        self.code == Some(crate::error_reasons::indexer_query_budget::PARTLY_SEARCHED)
+        self.code.and_then(IndexerQueryBudgetReason::parse)
+            == Some(IndexerQueryBudgetReason::PartlySearched)
     }
 
     /// Whether an indexer that delivered rows still counts as answered with
@@ -1335,7 +1350,8 @@ impl IncompleteIndexerReason {
     /// Whether the indexer was never asked because its query budget had no
     /// slot within the wait an interactive search allows.
     pub fn is_not_searched_for_query_budget(&self) -> bool {
-        self.code == Some(crate::error_reasons::indexer_query_budget::NOT_SEARCHED)
+        self.code.and_then(IndexerQueryBudgetReason::parse)
+            == Some(IndexerQueryBudgetReason::NotSearched)
     }
 }
 impl std::ops::Deref for IncompleteIndexerReason {
@@ -1446,11 +1462,11 @@ pub(crate) fn incomplete_indexer_reason(
         IndexerSearchOutcome::Partial {
             reason: Some(IndexerSearchIncompleteReason::QueryBudgetExhausted),
             ..
-        } => Some(crate::error_reasons::indexer_query_budget::NOT_SEARCHED),
+        } => Some(IndexerQueryBudgetReason::NotSearched.code()),
         IndexerSearchOutcome::Partial {
             reason: Some(IndexerSearchIncompleteReason::QueryBudgetPartial),
             ..
-        } => Some(crate::error_reasons::indexer_query_budget::PARTLY_SEARCHED),
+        } => Some(IndexerQueryBudgetReason::PartlySearched.code()),
         _ => None,
     };
     Some(IncompleteIndexerReason {
@@ -4424,7 +4440,7 @@ mod structured_dispatch_query_tests {
             IndexerSearchOutcome::Unsupported,
             IndexerSearchOutcome::BackedOff { until: None },
             IndexerSearchOutcome::LocalLimit {
-                reason: "SYNTHETIC_LOCAL_LIMIT",
+                reason: crate::IndexerMonthlyQuotaReason::RequestLimitReached.into(),
             },
             IndexerSearchOutcome::ClientUnavailable {
                 reason: "SYNTHETIC_CLIENT_UNAVAILABLE",

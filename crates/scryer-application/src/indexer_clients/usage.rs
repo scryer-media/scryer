@@ -120,7 +120,7 @@ mod tests {
         );
         assert_eq!(
             IndexerClientUseOutcome::from_error(&AppError::unauthorized_reason(
-                super::super::reasons::PROTOCOL_FORBIDDEN,
+                crate::IndexerClientReason::ProtocolForbidden,
                 "any wording"
             )),
             IndexerClientUseOutcome::Refused,

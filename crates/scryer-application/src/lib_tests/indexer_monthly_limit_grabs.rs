@@ -12,7 +12,7 @@ const OPEN_INDEXER: &str = "indexer-open";
 /// reached limit once admission has refused it, and not a failed check.
 struct PerIndexerGrabLimit {
     /// Indexer id to the reason code its admission is refused with.
-    refused: HashMap<String, &'static str>,
+    refused: HashMap<String, crate::IndexerMonthlyQuotaReason>,
     admissions: std::sync::Mutex<HashMap<String, usize>>,
     remembered: std::sync::Mutex<HashSet<String>>,
     /// Set once the limit lifts, as a raised limit or a new month does.
@@ -23,11 +23,11 @@ impl PerIndexerGrabLimit {
     fn refusing(indexer_id: &str) -> Self {
         Self::refusing_with(
             indexer_id,
-            crate::error_reasons::indexer_monthly_quota::GRAB_LIMIT_REACHED,
+            crate::IndexerMonthlyQuotaReason::GrabLimitReached,
         )
     }
 
-    fn refusing_with(indexer_id: &str, reason: &'static str) -> Self {
+    fn refusing_with(indexer_id: &str, reason: crate::IndexerMonthlyQuotaReason) -> Self {
         Self {
             refused: HashMap::from([(indexer_id.to_string(), reason)]),
             admissions: std::sync::Mutex::new(HashMap::new()),
@@ -86,9 +86,9 @@ impl crate::IndexerStatsTracker for PerIndexerGrabLimit {
                 return Ok(());
             }
             match self.refused.get(indexer_id).copied() {
-                Some(crate::error_reasons::indexer_monthly_quota::ACCOUNTING_UNAVAILABLE) => {
+                Some(crate::IndexerMonthlyQuotaReason::AccountingUnavailable) => {
                     Err(AppError::temporary_unavailable_reason(
-                        crate::error_reasons::indexer_monthly_quota::ACCOUNTING_UNAVAILABLE,
+                        crate::IndexerMonthlyQuotaReason::AccountingUnavailable,
                         "monthly usage could not be checked",
                         None,
                     ))
@@ -389,7 +389,7 @@ async fn auto_search_keeps_a_release_eligible_when_monthly_usage_cannot_be_check
         ],
         PerIndexerGrabLimit::refusing_with(
             CAPPED_INDEXER,
-            crate::error_reasons::indexer_monthly_quota::ACCOUNTING_UNAVAILABLE,
+            crate::IndexerMonthlyQuotaReason::AccountingUnavailable,
         ),
     );
     let (title, _) = seed_movie_wanted_for_acquisition(
@@ -768,8 +768,10 @@ async fn operator_grab_of_a_pending_release_returns_the_monthly_limit_refusal() 
         .expect_err("the monthly grab limit refuses the operator's grab");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::indexer_monthly_quota::GRAB_LIMIT_REACHED)
+        error
+            .validation_reason()
+            .and_then(crate::IndexerMonthlyQuotaReason::parse),
+        Some(crate::IndexerMonthlyQuotaReason::GrabLimitReached)
     );
     assert!(
         title_blocklist_entries(&fixture.app, &title.id)
@@ -925,8 +927,10 @@ async fn replace_early_refused_by_a_monthly_limit_keeps_the_existing_download() 
         .expect_err("the replacement's indexer is at its monthly limit");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::indexer_monthly_quota::GRAB_LIMIT_REACHED)
+        error
+            .validation_reason()
+            .and_then(crate::IndexerMonthlyQuotaReason::parse),
+        Some(crate::IndexerMonthlyQuotaReason::GrabLimitReached)
     );
     assert!(
         download_client.deleted_items.lock().await.is_empty(),
@@ -1019,8 +1023,10 @@ async fn retry_refused_by_a_monthly_limit_keeps_the_failed_submission_it_would_r
         .expect_err("the retry's indexer is at its monthly limit");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::indexer_monthly_quota::GRAB_LIMIT_REACHED)
+        error
+            .validation_reason()
+            .and_then(crate::IndexerMonthlyQuotaReason::parse),
+        Some(crate::IndexerMonthlyQuotaReason::GrabLimitReached)
     );
     assert_eq!(limit.admissions(CAPPED_INDEXER), 1);
     let submissions = download_submissions.store.lock().await.clone();

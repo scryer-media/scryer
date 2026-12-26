@@ -492,7 +492,7 @@ async fn a_raw_query_reports_indexers_that_were_never_asked_as_skipped_with_a_re
         .with_outcome(
             "idx-monthly-limit",
             IndexerSearchOutcome::LocalLimit {
-                reason: crate::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                reason: crate::IndexerMonthlyQuotaReason::RequestLimitReached.into(),
             },
         )
         .await;
@@ -534,7 +534,7 @@ async fn a_raw_query_reports_indexers_that_were_never_asked_as_skipped_with_a_re
         (
             "idx-monthly-limit",
             InteractiveIndexerSkipReason::MonthlyLimit {
-                code: crate::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                code: crate::IndexerMonthlyQuotaReason::RequestLimitReached.into(),
             },
             None,
         ),
@@ -558,7 +558,7 @@ async fn a_raw_query_reports_indexers_that_were_never_asked_as_skipped_with_a_re
     }
     assert_eq!(
         indexer_view(&done, "idx-monthly-limit").failure_reason_code,
-        Some(crate::error_reasons::indexer_monthly_quota::REQUEST_LIMIT_REACHED),
+        Some(crate::IndexerMonthlyQuotaReason::RequestLimitReached.code()),
         "the monthly limit travels as a code beside the sentence"
     );
 }
@@ -1018,8 +1018,6 @@ fn budget_release(title: &str, guid: &str) -> IndexerSearchResult {
 
 #[tokio::test]
 async fn a_title_search_keeps_the_results_of_an_indexer_its_query_budget_stopped_part_way() {
-    use crate::error_reasons::indexer_query_budget::PARTLY_SEARCHED;
-
     let client = ScriptedIndexerClient::default()
         .with_releases(
             "idx-budget",
@@ -1063,7 +1061,10 @@ async fn a_title_search_keeps_the_results_of_an_indexer_its_query_budget_stopped
         InteractiveReleaseSearchIndexerStatus::Completed
     );
     assert_eq!(view.skip_reason, None);
-    assert_eq!(view.failure_reason_code, Some(PARTLY_SEARCHED));
+    assert_eq!(
+        view.failure_reason_code,
+        Some(crate::IndexerQueryBudgetReason::PartlySearched.code())
+    );
     assert_eq!(view.retry_after, Some(Duration::from_secs(45)));
     assert!(view.rate_limited, "a query budget reads as a cooldown");
 }
@@ -1071,7 +1072,6 @@ async fn a_title_search_keeps_the_results_of_an_indexer_its_query_budget_stopped
 #[tokio::test]
 async fn a_title_search_shows_an_indexer_over_its_query_budget_before_any_request_as_skipped() {
     use crate::InteractiveIndexerSkipReason;
-    use crate::error_reasons::indexer_query_budget::NOT_SEARCHED;
 
     let client = ScriptedIndexerClient::default()
         .with_outcome(
@@ -1107,7 +1107,10 @@ async fn a_title_search_shows_an_indexer_over_its_query_budget_before_any_reques
         view.skip_reason,
         Some(InteractiveIndexerSkipReason::QueryBudget)
     );
-    assert_eq!(view.failure_reason_code, Some(NOT_SEARCHED));
+    assert_eq!(
+        view.failure_reason_code,
+        Some(crate::IndexerQueryBudgetReason::NotSearched.code())
+    );
     assert_eq!(view.retry_after, Some(Duration::from_secs(50)));
     assert!(view.rate_limited, "a query budget reads as a cooldown");
     let until = view.skipped_until.expect("the next slot is known");
@@ -1120,7 +1123,6 @@ async fn a_title_search_shows_an_indexer_over_its_query_budget_before_any_reques
 #[tokio::test]
 async fn a_raw_query_keeps_the_pages_an_indexer_answered_before_its_query_budget_ran_out() {
     use crate::InteractiveIndexerSkipReason;
-    use crate::error_reasons::indexer_query_budget::{NOT_SEARCHED, PARTLY_SEARCHED};
 
     let over_budget = crate::IndexerSearchOutcome::Partial {
         empty: true,
@@ -1163,7 +1165,10 @@ async fn a_raw_query_keeps_the_pages_an_indexer_answered_before_its_query_budget
         "{partial:?}"
     );
     assert_eq!(partial.result_count, 1);
-    assert_eq!(partial.failure_reason_code, Some(PARTLY_SEARCHED));
+    assert_eq!(
+        partial.failure_reason_code,
+        Some(crate::IndexerQueryBudgetReason::PartlySearched.code())
+    );
     assert_eq!(partial.retry_after, Some(Duration::from_secs(40)));
     assert!(partial.rate_limited);
 
@@ -1177,7 +1182,10 @@ async fn a_raw_query_keeps_the_pages_an_indexer_answered_before_its_query_budget
         unasked.skip_reason,
         Some(InteractiveIndexerSkipReason::QueryBudget)
     );
-    assert_eq!(unasked.failure_reason_code, Some(NOT_SEARCHED));
+    assert_eq!(
+        unasked.failure_reason_code,
+        Some(crate::IndexerQueryBudgetReason::NotSearched.code())
+    );
     assert_eq!(unasked.retry_after, Some(Duration::from_secs(40)));
     assert!(unasked.rate_limited);
 }

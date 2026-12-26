@@ -11,39 +11,41 @@ pub mod metadata_gateway {
 
 pub mod indexer_clients {
     /// Client management requires an authenticated interactive session.
-    pub const INTERACTIVE_SESSION_REQUIRED: &str = "INDEXER_CLIENTS_INTERACTIVE_SESSION_REQUIRED";
+    pub const INTERACTIVE_SESSION_REQUIRED: &str =
+        crate::IndexerClientReason::InteractiveSessionRequired.code();
     /// The acting user does not hold every application permission.
-    pub const ALL_PERMISSIONS_REQUIRED: &str = "INDEXER_CLIENTS_ALL_PERMISSIONS_REQUIRED";
+    pub const ALL_PERMISSIONS_REQUIRED: &str =
+        crate::IndexerClientReason::AllPermissionsRequired.code();
     /// A client whose key was revoked cannot be enabled until a key is rotated in.
-    pub const ENABLE_REQUIRES_KEY: &str = "INDEXER_CLIENTS_ENABLE_REQUIRES_KEY";
+    pub const ENABLE_REQUIRES_KEY: &str = crate::IndexerClientReason::EnableRequiresKey.code();
     /// The submitted client key is malformed or does not verify.
-    pub const KEY_INVALID: &str = "INDEXER_CLIENTS_KEY_INVALID";
+    pub const KEY_INVALID: &str = crate::IndexerClientReason::KeyInvalid.code();
     /// The client repository is unavailable in this runtime.
-    pub const UNAVAILABLE: &str = "INDEXER_CLIENTS_UNAVAILABLE";
+    pub const UNAVAILABLE: &str = crate::IndexerClientReason::Unavailable.code();
     /// A management target no longer exists.
-    pub const NOT_FOUND: &str = "INDEXER_CLIENTS_NOT_FOUND";
+    pub const NOT_FOUND: &str = crate::IndexerClientReason::NotFound.code();
     /// A concurrent management mutation changed the expected revision.
-    pub const CONFIGURATION_CHANGED: &str = "INDEXER_CLIENTS_CONFIGURATION_CHANGED";
+    pub const CONFIGURATION_CHANGED: &str = crate::IndexerClientReason::ConfigurationChanged.code();
     /// A label is empty, too long, or contains a control character.
-    pub const NAME_INVALID: &str = "INDEXER_CLIENTS_NAME_INVALID";
+    pub const NAME_INVALID: &str = crate::IndexerClientReason::NameInvalid.code();
     /// A grant is duplicated, missing, targets a manager, or has an invalid category.
-    pub const GRANT_INVALID: &str = "INDEXER_CLIENTS_GRANT_INVALID";
+    pub const GRANT_INVALID: &str = crate::IndexerClientReason::GrantInvalid.code();
     /// The persistent revision counter cannot advance further.
-    pub const REVISION_EXHAUSTED: &str = "INDEXER_CLIENTS_REVISION_EXHAUSTED";
+    pub const REVISION_EXHAUSTED: &str = crate::IndexerClientReason::RevisionExhausted.code();
     /// This client is not granted the requested compatibility protocol.
-    pub const PROTOCOL_FORBIDDEN: &str = "INDEXER_CLIENTS_PROTOCOL_FORBIDDEN";
+    pub const PROTOCOL_FORBIDDEN: &str = crate::IndexerClientReason::ProtocolForbidden.code();
     /// No granted source can honor the complete operation and parameter set.
-    pub const SEARCH_UNSUPPORTED: &str = "INDEXER_CLIENTS_SEARCH_UNSUPPORTED";
+    pub const SEARCH_UNSUPPORTED: &str = crate::IndexerClientReason::SearchUnsupported.code();
     /// A compatibility request contains a non-numeric category identifier.
-    pub const CATEGORY_INVALID: &str = "INDEXER_CLIENTS_CATEGORY_INVALID";
+    pub const CATEGORY_INVALID: &str = crate::IndexerClientReason::CategoryInvalid.code();
     /// Source configuration changed while a page was being produced.
-    pub const SOURCE_CHANGED: &str = "INDEXER_CLIENTS_SOURCE_CHANGED";
+    pub const SOURCE_CHANGED: &str = crate::IndexerClientReason::SourceChanged.code();
     /// Compatibility parameters cannot be parsed without changing their meaning.
-    pub const REQUEST_INVALID: &str = "INDEXER_CLIENTS_REQUEST_INVALID";
+    pub const REQUEST_INVALID: &str = crate::IndexerClientReason::RequestInvalid.code();
     /// More than one credential transport supplied different key values.
-    pub const CREDENTIALS_AMBIGUOUS: &str = "INDEXER_CLIENTS_CREDENTIALS_AMBIGUOUS";
+    pub const CREDENTIALS_AMBIGUOUS: &str = crate::IndexerClientReason::CredentialsAmbiguous.code();
     /// The retrieval reference is malformed, unauthenticated or no longer authorized.
-    pub const REFERENCE_INVALID: &str = "INDEXER_CLIENTS_REFERENCE_INVALID";
+    pub const REFERENCE_INVALID: &str = crate::IndexerClientReason::ReferenceInvalid.code();
     pub const ALL: &[&str] = &[
         INTERACTIVE_SESSION_REQUIRED,
         ALL_PERMISSIONS_REQUIRED,
@@ -3649,7 +3651,7 @@ pub mod folder_ownership {
 
 pub mod indexer_category {
     /// The indexer category does not match the release subject.
-    pub const MISMATCH: &str = "INDEXER_CATEGORY_MISMATCH";
+    pub const MISMATCH: &str = crate::IndexerCategoryReason::Mismatch.code();
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[MISMATCH];
 }
@@ -4851,9 +4853,9 @@ pub mod media_servers {
 
 pub mod indexer_caps {
     /// Capability discovery failed; the previous snapshot remains usable.
-    pub const REFRESH_FAILED: &str = "INDEXER_CAPS_REFRESH_FAILED";
+    pub const REFRESH_FAILED: &str = crate::IndexerCapsReason::RefreshFailed.code();
     /// Discovery did not provide a usable replacement for missing or stale caps.
-    pub const REFRESH_DEFERRED: &str = "INDEXER_CAPS_REFRESH_DEFERRED";
+    pub const REFRESH_DEFERRED: &str = crate::IndexerCapsReason::RefreshDeferred.code();
     /// Every reason owned by capability resolution.
     pub const ALL: &[&str] = &[REFRESH_FAILED, REFRESH_DEFERRED];
 
@@ -4879,10 +4881,10 @@ pub mod indexer_caps {
 pub mod indexer_query_budget {
     /// The indexer's next request slot lay beyond the longest wait an
     /// interactive search allows, so nothing was sent to it.
-    pub const NOT_SEARCHED: &str = "INDEXER_QUERY_BUDGET_NOT_SEARCHED";
+    pub const NOT_SEARCHED: &str = crate::IndexerQueryBudgetReason::NotSearched.code();
     /// Some of the indexer's requests were sent; the next slot for the rest
     /// lay beyond the longest wait an interactive search allows.
-    pub const PARTLY_SEARCHED: &str = "INDEXER_QUERY_BUDGET_PARTLY_SEARCHED";
+    pub const PARTLY_SEARCHED: &str = crate::IndexerQueryBudgetReason::PartlySearched.code();
     /// Every reason owned by interactive query-budget pacing.
     pub const ALL: &[&str] = &[NOT_SEARCHED, PARTLY_SEARCHED];
 
@@ -4906,13 +4908,16 @@ pub mod indexer_query_budget {
 
 pub mod indexer_monthly_quota {
     /// The configured local monthly request limit has been reached.
-    pub const REQUEST_LIMIT_REACHED: &str = "INDEXER_MONTHLY_QUOTA_REQUEST_LIMIT_REACHED";
+    pub const REQUEST_LIMIT_REACHED: &str =
+        crate::IndexerMonthlyQuotaReason::RequestLimitReached.code();
     /// The configured local monthly grab limit has been reached.
-    pub const GRAB_LIMIT_REACHED: &str = "INDEXER_MONTHLY_QUOTA_GRAB_LIMIT_REACHED";
+    pub const GRAB_LIMIT_REACHED: &str = crate::IndexerMonthlyQuotaReason::GrabLimitReached.code();
     /// Durable monthly usage could not be checked or recorded.
-    pub const ACCOUNTING_UNAVAILABLE: &str = "INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE";
+    pub const ACCOUNTING_UNAVAILABLE: &str =
+        crate::IndexerMonthlyQuotaReason::AccountingUnavailable.code();
     /// A configured monthly request or grab limit is outside the supported range.
-    pub const CONFIGURATION_INVALID: &str = "INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID";
+    pub const CONFIGURATION_INVALID: &str =
+        crate::IndexerMonthlyQuotaReason::ConfigurationInvalid.code();
     /// Every reason owned by local indexer monthly quota admission.
     pub const ALL: &[&str] = &[
         REQUEST_LIMIT_REACHED,
@@ -4943,14 +4948,17 @@ pub mod indexer_monthly_quota {
 /// monthly ones.
 pub mod indexer_daily_quota {
     /// The configured local daily request limit has been reached.
-    pub const REQUEST_LIMIT_REACHED: &str = "INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED";
+    pub const REQUEST_LIMIT_REACHED: &str =
+        crate::IndexerDailyQuotaReason::RequestLimitReached.code();
     /// The configured local daily grab limit has been reached.
-    pub const GRAB_LIMIT_REACHED: &str = "INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED";
+    pub const GRAB_LIMIT_REACHED: &str = crate::IndexerDailyQuotaReason::GrabLimitReached.code();
     /// Durable daily usage could not be checked or recorded for an indexer that
     /// has only daily limits.
-    pub const ACCOUNTING_UNAVAILABLE: &str = "INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE";
+    pub const ACCOUNTING_UNAVAILABLE: &str =
+        crate::IndexerDailyQuotaReason::AccountingUnavailable.code();
     /// A configured daily request or grab limit is outside the supported range.
-    pub const CONFIGURATION_INVALID: &str = "INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID";
+    pub const CONFIGURATION_INVALID: &str =
+        crate::IndexerDailyQuotaReason::ConfigurationInvalid.code();
     /// Every reason owned by local indexer daily quota admission.
     pub const ALL: &[&str] = &[
         REQUEST_LIMIT_REACHED,

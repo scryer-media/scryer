@@ -16,7 +16,6 @@ use axum::{
 use request::{Format, Operation};
 use scryer_application::{
     AppError, AppResult, AppUseCase, ResolvedDownloadArtifact,
-    error_reasons::indexer_clients as reasons,
     indexer_clients::{
         IndexerClientArtifactReference, IndexerClientProtocol, IndexerClientUseOutcome,
     },
@@ -76,16 +75,22 @@ async fn torznab(
 }
 
 fn invalid_key() -> AppError {
-    AppError::unauthorized_reason(reasons::KEY_INVALID, "Invalid indexer client key")
+    AppError::unauthorized_reason(
+        scryer_application::IndexerClientReason::KeyInvalid,
+        "Invalid indexer client key",
+    )
 }
 
 fn invalid_reference() -> AppError {
-    AppError::unauthorized_reason(reasons::REFERENCE_INVALID, "Invalid artifact reference")
+    AppError::unauthorized_reason(
+        scryer_application::IndexerClientReason::ReferenceInvalid,
+        "Invalid artifact reference",
+    )
 }
 
 fn unavailable() -> AppError {
     AppError::temporary_unavailable_reason(
-        reasons::UNAVAILABLE,
+        scryer_application::IndexerClientReason::Unavailable,
         "Compatibility response unavailable",
         None,
     )

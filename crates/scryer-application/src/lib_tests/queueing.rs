@@ -44,7 +44,7 @@ impl crate::IndexerStatsTracker for GrabAdmissionProbe {
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if self.deny {
                 Err(AppError::validation_refused(
-                    crate::error_reasons::indexer_monthly_quota::GRAB_LIMIT_REACHED,
+                    crate::IndexerMonthlyQuotaReason::GrabLimitReached,
                     "monthly grab limit reached",
                 ))
             } else {
@@ -729,8 +729,10 @@ async fn exhausted_monthly_grab_limit_precedes_artifact_fetch_and_client_submiss
         .expect_err("the local monthly grab cap should refuse the submission");
 
     assert_eq!(
-        error.validation_reason(),
-        Some(crate::error_reasons::indexer_monthly_quota::GRAB_LIMIT_REACHED)
+        error
+            .validation_reason()
+            .and_then(crate::IndexerMonthlyQuotaReason::parse),
+        Some(crate::IndexerMonthlyQuotaReason::GrabLimitReached)
     );
     assert_eq!(admissions.attempts(), 1);
     assert_eq!(

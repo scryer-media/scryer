@@ -1097,8 +1097,8 @@ fn an_indexer_over_its_query_budget_reads_as_a_wait_with_its_next_slot() {
         IncompleteIndexerKind::RateLimited | IncompleteIndexerKind::QueryBudget
     );
     assert_eq!(
-        reason.code,
-        Some(crate::error_reasons::indexer_query_budget::NOT_SEARCHED)
+        reason.code.and_then(crate::IndexerQueryBudgetReason::parse),
+        Some(crate::IndexerQueryBudgetReason::NotSearched)
     );
     assert_eq!(reason.retry_after, Some(std::time::Duration::from_secs(45)));
     assert!(reason.is_not_searched_for_query_budget());
@@ -1115,8 +1115,8 @@ fn an_indexer_its_query_budget_stopped_part_way_reads_as_searched_in_part() {
     .expect("a partly searched indexer is an incomplete outcome");
 
     assert_eq!(
-        reason.code,
-        Some(crate::error_reasons::indexer_query_budget::PARTLY_SEARCHED)
+        reason.code.and_then(crate::IndexerQueryBudgetReason::parse),
+        Some(crate::IndexerQueryBudgetReason::PartlySearched)
     );
     assert_eq!(reason.retry_after, Some(std::time::Duration::from_secs(52)));
     assert!(reason_is_rate_limit(&reason));
@@ -1197,8 +1197,10 @@ fn an_indexer_reason_does_not_depend_on_which_query_finishes_first() {
         assert_eq!(budget_first, budget_last, "{partial_reason:?}");
         assert!(budget_first.0, "{partial_reason:?}: rows mean it was asked");
         assert_ne!(
-            budget_first.2,
-            Some(crate::error_reasons::indexer_query_budget::NOT_SEARCHED),
+            budget_first
+                .2
+                .and_then(crate::IndexerQueryBudgetReason::parse),
+            Some(crate::IndexerQueryBudgetReason::NotSearched),
             "{partial_reason:?}"
         );
     }

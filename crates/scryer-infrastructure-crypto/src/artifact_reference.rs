@@ -6,7 +6,7 @@ use aws_lc_rs::{
     hmac,
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use scryer_application::{AppError, AppResult, error_reasons::indexer_clients as reasons};
+use scryer_application::{AppError, AppResult};
 
 const PREFIX: &str = "nab1.";
 const CONTEXT: &[u8] = b"scryer-indexer-artifact-reference-v1";
@@ -83,7 +83,10 @@ impl ArtifactReferenceCipher {
 }
 
 fn invalid() -> AppError {
-    AppError::unauthorized_reason(reasons::REFERENCE_INVALID, "Invalid artifact reference")
+    AppError::unauthorized_reason(
+        scryer_application::IndexerClientReason::ReferenceInvalid,
+        "Invalid artifact reference",
+    )
 }
 
 #[cfg(test)]
@@ -108,8 +111,9 @@ mod tests {
             ArtifactReferenceCipher::new(&EncryptionKey::from_bytes([43; 32]))
                 .open(&reference)
                 .unwrap_err()
-                .reason(),
-            Some(reasons::REFERENCE_INVALID)
+                .reason()
+                .and_then(scryer_application::IndexerClientReason::parse),
+            Some(scryer_application::IndexerClientReason::ReferenceInvalid)
         );
     }
 
@@ -125,8 +129,12 @@ mod tests {
             "nab1.++++",
         ] {
             assert_eq!(
-                cipher.open(input).unwrap_err().reason(),
-                Some(reasons::REFERENCE_INVALID)
+                cipher
+                    .open(input)
+                    .unwrap_err()
+                    .reason()
+                    .and_then(scryer_application::IndexerClientReason::parse),
+                Some(scryer_application::IndexerClientReason::ReferenceInvalid)
             );
         }
         let reference = cipher.seal(b"fixture payload").unwrap();
@@ -140,8 +148,9 @@ mod tests {
                 cipher
                     .open(&format!("{PREFIX}{}", URL_SAFE_NO_PAD.encode(corrupted)))
                     .unwrap_err()
-                    .reason(),
-                Some(reasons::REFERENCE_INVALID)
+                    .reason()
+                    .and_then(scryer_application::IndexerClientReason::parse),
+                Some(scryer_application::IndexerClientReason::ReferenceInvalid)
             );
         }
     }

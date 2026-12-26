@@ -3,9 +3,7 @@ use scryer_application::indexer_clients::{
     IndexerClientProtocol, IndexerClientSearchOperation as PluginNabOperation,
     IndexerClientSearchRequest,
 };
-use scryer_application::{
-    AppError, AppResult, RAW_SEARCH_PAGE_SIZE, error_reasons::indexer_clients as reasons,
-};
+use scryer_application::{AppError, AppResult, RAW_SEARCH_PAGE_SIZE};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,13 +35,16 @@ impl std::fmt::Debug for NabRequest {
 
 fn invalid() -> AppError {
     AppError::validation_refused(
-        reasons::REQUEST_INVALID,
+        scryer_application::IndexerClientReason::RequestInvalid,
         "Invalid compatibility request parameters",
     )
 }
 
 fn invalid_key() -> AppError {
-    AppError::unauthorized_reason(reasons::KEY_INVALID, "Invalid indexer client key")
+    AppError::unauthorized_reason(
+        scryer_application::IndexerClientReason::KeyInvalid,
+        "Invalid indexer client key",
+    )
 }
 
 /// Transport credentials are removed before constructing search constraints.
@@ -60,7 +61,7 @@ pub(super) fn parse(
         }
         if key.as_deref().is_some_and(|current| current != value) {
             return Err(AppError::unauthorized_reason(
-                reasons::CREDENTIALS_AMBIGUOUS,
+                scryer_application::IndexerClientReason::CredentialsAmbiguous,
                 "Conflicting indexer client credentials",
             ));
         }
@@ -147,7 +148,7 @@ pub(super) fn parse(
         }
         _ => {
             return Err(AppError::validation_refused(
-                reasons::SEARCH_UNSUPPORTED,
+                scryer_application::IndexerClientReason::SearchUnsupported,
                 "Function not available",
             ));
         }
@@ -217,15 +218,17 @@ mod tests {
                 IndexerClientProtocol::Newznab
             )
             .unwrap_err()
-            .reason(),
-            Some(reasons::CREDENTIALS_AMBIGUOUS)
+            .reason()
+            .and_then(scryer_application::IndexerClientReason::parse),
+            Some(scryer_application::IndexerClientReason::CredentialsAmbiguous)
         );
         headers.append("x-api-key", "second".parse().unwrap());
         assert_eq!(
             parse(&headers, "t=caps", IndexerClientProtocol::Newznab)
                 .unwrap_err()
-                .reason(),
-            Some(reasons::CREDENTIALS_AMBIGUOUS)
+                .reason()
+                .and_then(scryer_application::IndexerClientReason::parse),
+            Some(scryer_application::IndexerClientReason::CredentialsAmbiguous)
         );
         for query in [
             "t=search&q=a&q=b",
@@ -235,8 +238,9 @@ mod tests {
             assert_eq!(
                 parse(&HeaderMap::new(), query, IndexerClientProtocol::Newznab)
                     .unwrap_err()
-                    .reason(),
-                Some(reasons::REQUEST_INVALID)
+                    .reason()
+                    .and_then(scryer_application::IndexerClientReason::parse),
+                Some(scryer_application::IndexerClientReason::RequestInvalid)
             );
         }
     }
@@ -264,8 +268,9 @@ mod tests {
         assert_eq!(
             parse(&headers, "t=caps", IndexerClientProtocol::Newznab)
                 .unwrap_err()
-                .reason(),
-            Some(reasons::KEY_INVALID)
+                .reason()
+                .and_then(scryer_application::IndexerClientReason::parse),
+            Some(scryer_application::IndexerClientReason::KeyInvalid)
         );
     }
 }

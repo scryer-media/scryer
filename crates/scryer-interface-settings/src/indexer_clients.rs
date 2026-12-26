@@ -224,7 +224,7 @@ fn revision(value: Long) -> GqlResult<u64> {
         .filter(|revision| *revision > 0)
         .ok_or_else(|| {
             to_gql_error(scryer_application::AppError::validation_refused(
-                scryer_application::error_reasons::indexer_clients::CONFIGURATION_CHANGED,
+                scryer_application::IndexerClientReason::ConfigurationChanged,
                 "Indexer client revision is invalid; reload it",
             ))
         })
