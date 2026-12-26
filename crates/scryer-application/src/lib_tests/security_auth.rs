@@ -2411,6 +2411,84 @@ async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users
 }
 
 #[tokio::test]
+async fn passkey_client_data_past_its_bounds_is_refused_with_the_registration_reason() {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
+    let users = Arc::new(MockUserRepo::default());
+    let mut user = test_user_with_app_permissions("passkey_bounds", AppPermissionMask::NONE);
+    user.authorization.actor_capabilities = scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT;
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
+    let (app, _) = bootstrap_with_user_repo(users);
+    let mut app = app.with_test_overrides(|services| {
+        services.with_webauthn_store(Arc::new(InMemoryWebauthnChallengeRepository::default()))
+    });
+    let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
+    let webauthn = scryer_media_auth::passkey::WebauthnBuilder::new("scryer.test", &origin)
+        .expect("valid WebAuthn builder")
+        .build()
+        .expect("valid WebAuthn runtime");
+    app.webauthn = services::RuntimeFeature::enabled(Arc::new(webauthn));
+
+    let nested = |depth: usize| format!("{}1{}", "[".repeat(depth), "]".repeat(depth));
+    // The outer object is one level of the eight. Client data within bounds
+    // gets as far as the attestation, which is empty here.
+    for (extra, past_bounds) in [
+        (nested(7), false),
+        (nested(8), true),
+        (format!("\"{}\"", "a".repeat(64 * 1024)), true),
+    ] {
+        let start = app
+            .webauthn_register_start(&user, true)
+            .await
+            .expect("registration starts");
+        let options: serde_json::Value =
+            serde_json::from_str(&start.options_json).expect("registration options");
+        let challenge = options["publicKey"]["challenge"]
+            .as_str()
+            .expect("a challenge");
+        let client_data = format!(
+            r#"{{"type":"webauthn.create","challenge":"{challenge}","origin":"https://scryer.test","extra":{extra}}}"#
+        );
+        let response = serde_json::json!({
+            "id": "AQID",
+            "rawId": "AQID",
+            "type": "public-key",
+            "response": {
+                "attestationObject": "",
+                "clientDataJSON": URL_SAFE_NO_PAD.encode(client_data),
+            },
+        });
+
+        let refused = app
+            .webauthn_register_complete(
+                &user,
+                &start.challenge_id,
+                &response.to_string(),
+                None,
+                true,
+            )
+            .await
+            .expect_err("the registration is refused");
+        let AppError::ValidationRefused {
+            message, reason, ..
+        } = &refused
+        else {
+            panic!("expected a coded refusal, got {refused:?}");
+        };
+        assert_eq!(*reason, "SECURITY_FAILED_FINISH_PASSKEY_REGISTRATION");
+        assert_eq!(
+            message == "failed to finish passkey registration: invalid client data",
+            past_bounds,
+            "{message}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn password_change_invalidates_existing_token_immediately() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(

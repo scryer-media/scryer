@@ -4,7 +4,7 @@ use scryer_media_auth::passkey::prelude::{
     DiscoverableAuthentication, DiscoverableKey, Passkey, PasskeyAuthentication,
     PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential,
 };
-use scryer_media_auth::passkey::{WebauthnError, WebauthnResult};
+use scryer_media_auth::passkey::{StoredPasskeyError, StoredPasskeyFault, StoredPasskeyField};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -12,22 +12,38 @@ use super::*;
 
 const WEBAUTHN_CHALLENGE_TTL_MINUTES: i64 = 5;
 
-/// Size bound on the browser's `clientDataJSON`, well above any real client data,
-/// which is a small flat object.
-const CLIENT_DATA_JSON_LIMITS: scryer_codec::json::Limits = scryer_codec::json::Limits {
-    max_bytes: 64 * 1024,
-    ..scryer_codec::json::Limits::DEFAULT
-};
-
-/// Refuses client data that is too large, not valid UTF-8 or not JSON before
-/// the ceremony reads it.
-fn check_client_data_bounds(client_data_json: &[u8]) -> WebauthnResult<()> {
-    scryer_codec::json::from_slice_bounded::<serde::de::IgnoredAny>(
-        client_data_json,
-        CLIENT_DATA_JSON_LIMITS,
-    )
-    .map(|_| ())
-    .map_err(|_| WebauthnError::InvalidClientData)
+/// The error for a stored passkey that cannot be read, naming the record and
+/// the cause, never what is stored.
+fn unreadable_stored_passkey(record_id: &str, error: StoredPasskeyError) -> AppError {
+    let cause = match error {
+        StoredPasskeyError::OutOfBounds => "the record is past its size or nesting bound",
+        StoredPasskeyError::Malformed { line, column } => {
+            return AppError::Repository(format!(
+                "failed to decode stored passkey {record_id}: not JSON at line {line}, column {column}"
+            ));
+        }
+        StoredPasskeyError::Unreadable(fault) => match fault {
+            StoredPasskeyFault::MissingCredential => "missing legacy credential",
+            StoredPasskeyFault::MissingPublicKey => "missing legacy public key",
+            StoredPasskeyFault::MissingAlgorithm => "missing legacy algorithm",
+            StoredPasskeyFault::UnsupportedAlgorithm => "unsupported legacy algorithm",
+            StoredPasskeyFault::MissingKey => "missing legacy ES256 key",
+            StoredPasskeyFault::MissingCurve => "missing legacy key curve",
+            StoredPasskeyFault::UnsupportedCurve => "unsupported legacy ES256 curve",
+            StoredPasskeyFault::PublicKeyEncoding => "could not encode legacy public key",
+            StoredPasskeyFault::MissingField(field) | StoredPasskeyFault::InvalidField(field) => {
+                match field {
+                    StoredPasskeyField::CredentialId => "missing or invalid legacy credential id",
+                    StoredPasskeyField::X | StoredPasskeyField::Y => {
+                        "missing or invalid legacy key coordinate"
+                    }
+                }
+            }
+        },
+    };
+    AppError::Repository(format!(
+        "failed to decode stored passkey {record_id}: {cause}"
+    ))
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -152,12 +168,8 @@ impl AppUseCase {
     }
 
     fn deserialize_passkey(record: &WebauthnCredentialRecord) -> AppResult<Passkey> {
-        scryer_codec::json::from_str(&record.credential_json).map_err(|error| {
-            AppError::Repository(format!(
-                "failed to decode stored passkey {}: {error}",
-                record.id
-            ))
-        })
+        Passkey::from_stored_json(record.credential_json.as_bytes())
+            .map_err(|error| unreadable_stored_passkey(&record.id, error))
     }
 
     fn passkey_summary(record: WebauthnCredentialRecord) -> PasskeySummary {
@@ -401,8 +413,8 @@ impl AppUseCase {
         };
 
         let webauthn = self.webauthn_runtime()?;
-        let passkey = check_client_data_bounds(&registration.response.client_data_json)
-            .and_then(|()| webauthn.finish_passkey_registration(&registration, &state))
+        let passkey = webauthn
+            .finish_passkey_registration(&registration, &state)
             .map_err(|error| {
                 AppError::validation_refused(
                     crate::error_reasons::security::FAILED_FINISH_PASSKEY_REGISTRATION,
@@ -747,10 +759,8 @@ impl AppUseCase {
                 let original_credential_json = record.credential_json.clone();
                 let mut passkey = Self::deserialize_passkey(&record)?;
                 let webauthn = self.webauthn_runtime()?;
-                let auth_result = check_client_data_bounds(&credential.response.client_data_json)
-                    .and_then(|()| {
-                        webauthn.finish_passkey_authentication(&credential, &state, &passkey)
-                    })
+                let auth_result = webauthn
+                    .finish_passkey_authentication(&credential, &state, &passkey)
                     .map_err(|error| {
                         AppError::unauthorized_reason(
                             crate::error_reasons::security::FAILED_FINISH_PASSKEY_AUTHENTICATION,
@@ -809,14 +819,8 @@ impl AppUseCase {
                 let mut passkey = Self::deserialize_passkey(&record)?;
                 let discoverable_key: DiscoverableKey = passkey.clone().into();
                 let webauthn = self.webauthn_runtime()?;
-                let auth_result = check_client_data_bounds(&credential.response.client_data_json)
-                    .and_then(|()| {
-                        webauthn.finish_discoverable_authentication(
-                            &credential,
-                            state,
-                            &[discoverable_key],
-                        )
-                    })
+                let auth_result = webauthn
+                    .finish_discoverable_authentication(&credential, state, &[discoverable_key])
                     .map_err(|error| {
                         AppError::unauthorized_reason(crate::error_reasons::security::FAILED_FINISH_DISCOVERABLE_PASSKEY_AUTHENTICATION, format!(
                             "failed to finish discoverable passkey authentication: {error}"
@@ -997,18 +1001,47 @@ mod tests {
     use super::*;
 
     #[test]
-    fn client_data_past_its_bounds_is_refused() {
-        let long = format!(r#"{{"type":"{}"}}"#, "a".repeat(64 * 1024));
-        check_client_data_bounds(br#"{"type":"webauthn.get","extra":[1]}"#).unwrap();
-        for refused in [
-            long.as_bytes(),
-            b"{\"type\":\"webauthn.get\",\"extra\":\"\xff\"}",
-            b"not json",
+    fn an_unreadable_stored_passkey_names_the_record_and_cause_and_quotes_nothing() {
+        for (stored, cause) in [
+            (
+                r#"{"other":"synthetic-secret"}"#,
+                "missing legacy credential",
+            ),
+            (
+                r#"{"cred":{"cred":{"type_":"synthetic-secret"}}}"#,
+                "unsupported legacy algorithm",
+            ),
+            (
+                r#"{"cred":{"cred":{"type_":"ES256","key":{"EC_EC2":{"curve":"SECP256R1","x":7}}}}}"#,
+                "missing or invalid legacy key coordinate",
+            ),
+            (
+                r#"{"cred": synthetic-secret"#,
+                "not JSON at line 1, column 10",
+            ),
+            (
+                "[[[[[[[[[\"synthetic-secret\"]]]]]]]]]",
+                "the record is past its size or nesting bound",
+            ),
         ] {
-            assert!(matches!(
-                check_client_data_bounds(refused),
-                Err(WebauthnError::InvalidClientData)
-            ));
+            let record = WebauthnCredentialRecord {
+                id: "passkey-1".into(),
+                user_id: "user-1".into(),
+                credential_id: "credential-1".into(),
+                credential_json: stored.into(),
+                friendly_name: None,
+                created_at: "2026-01-01T00:00:00Z".into(),
+                last_used_at: None,
+            };
+            let refused = AppUseCase::deserialize_passkey(&record).map(|_| ());
+            assert!(
+                matches!(
+                    &refused,
+                    Err(AppError::Repository(message))
+                        if *message == format!("failed to decode stored passkey passkey-1: {cause}")
+                ),
+                "{stored}: {refused:?}"
+            );
         }
     }
 
