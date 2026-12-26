@@ -104,6 +104,11 @@ const ALLOWED: &[(&str, Option<&str>, &str)] = &[
         "converts a facet scope to and from its GraphQL value",
     ),
     (
+        "scryer-application/src/discovery/gateway_item.rs",
+        Some("impl TargetKeyKind"),
+        "reads the kind part of a target key, where anime names an id catalogue, not a facet",
+    ),
+    (
         "scryer-release-parser/src/",
         None,
         "reads words in release names, which are not facets",
